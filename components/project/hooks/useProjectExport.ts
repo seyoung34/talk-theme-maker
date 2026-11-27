@@ -5,19 +5,16 @@ import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { claimSignupBonusFromClient } from "@/lib/billing/signupBonusClient";
 import { readJsonResponse } from "@/lib/shared/api/http";
-import { cancelAsyncExport, createExportFormData, getDownloadFileName, getExportNotice, getExportProgressSteps, pollAsyncExportStatus, triggerDownload } from "@/components/project/exportClient";
+import { cancelAsyncExport, createExportFormData, getDownloadFileName, getExportNotice, getExportProgressSteps, pollAsyncExportStatus, readPayloadTooLargeError, triggerDownload } from "@/components/project/exportClient";
+import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
 import { getExportFailureReasonFromStatus, isNetworkError, toExportFailureReason, type ExportFailureReason } from "@/lib/theme/export/failureReason";
 import { UploadSourceUnavailableError } from "@/lib/theme/project/state";
 import type { SlotCandidateSelections, SlotColors, SlotUploads } from "@/components/project/projectModel";
 import type { AccountState, ExportDownloadResult, ExportErrorResponse, ExportMode } from "@/components/project/exportModel";
+import type { ProjectNotice } from "@/components/project/editorTypes";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
 import type { RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
-
-type ProjectNotice = {
-  tone: "info" | "success" | "warning" | "error";
-  message: string;
-};
 
 type UseProjectExportOptions = {
   activeTemplate: ThemeTemplate;
@@ -226,7 +223,8 @@ export function useProjectExport({
           throw new Error("크레딧이 부족합니다. 크레딧 충전 후 다시 시도해 주세요.");
         }
         if (errorBody?.refunded) await refreshAccountState();
-        throw new Error(errorBody?.error ?? "내보내기에 실패했습니다.");
+        // 용량 초과(413)는 서버가 보낸 상세로 사전 검사와 같은 오류·문구를 만든다. 상세가 없으면 서버 문구를 쓴다.
+        throw readPayloadTooLargeError(errorBody, slots) ?? new Error(errorBody?.error ?? "내보내기에 실패했습니다.");
       }
 
       // 202: 비동기(Cloud Run Job) 큐잉 경로. 완료/실패까지 status를 폴링한 뒤 서명 URL로 다운로드한다.
@@ -300,9 +298,18 @@ export function useProjectExport({
         ? "network_error"
         : error instanceof UploadSourceUnavailableError
           ? error.reason
-          : failureReason;
+          : error instanceof ExportPayloadTooLargeError
+            ? "payload_too_large"
+            : failureReason;
       if (!isCreditBlocked) trackAnalyticsEvent("export_failed", { platform, export_mode: exportMode, failure_reason: reason });
-      setNotice({ tone: "error", message: error instanceof Error ? error.message : `${platform === "android" ? "Android" : "iOS"} 내보내기 중 오류가 발생했습니다.` });
+      setNotice({
+        tone: "error",
+        message: error instanceof Error ? error.message : `${platform === "android" ? "Android" : "iOS"} 내보내기 중 오류가 발생했습니다.`,
+        // 줄일 이미지를 알려 주는 안내는 길다. 2.5초 만에 사라지면 읽을 수 없으므로 사용자가 닫을 때까지 남긴다.
+        ...(error instanceof ExportPayloadTooLargeError ? { persistent: true } : {}),
+      });
+      // 알림은 대화상자 배경 막 뒤에 깔려 흐리고 누를 수 없다. 이 오류는 이미지를 고쳐야 풀리므로 대화상자를 닫아 보이게 한다.
+      if (error instanceof ExportPayloadTooLargeError) setExportDialogOpen(false);
     } finally {
       if (progressTimer) window.clearInterval(progressTimer);
       exportSubmittingRef.current = false;
