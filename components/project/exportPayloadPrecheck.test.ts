@@ -59,8 +59,11 @@ describe("assertAndroidExportPayloadWithinLimit", () => {
 
     expect(error.details.totalBytes).toBe(52 * MB);
     expect(error.details.maxBytes).toBe(50 * MB);
-    expect(error.message).toContain("52.0MB");
-    expect(error.message).toContain(`${mainBackground.label} 40.0MB(2개 경로)`);
+    // 사용자에게는 슬롯 이름과 비율만 보인다. 메인 배경은 40MB / 52MB = 77%, 52MB를 50MB로 줄이려면 약 4%.
+    expect(error.message).toContain(`• ${mainBackground.label} · 전체의 77%`);
+    expect(error.message).toContain(`• ${chatBackground.label} · 전체의 23%`);
+    expect(error.message).toContain("약 4% 줄인 뒤");
+    expect(error.message).not.toMatch(/경로|MB/);
   });
 
   it("한도와 정확히 같은 합계는 통과한다", () => {
@@ -88,8 +91,8 @@ describe("readPayloadTooLargeError", () => {
     const error = readPayloadTooLargeError({ details: { totalBytes: 60 * MB, maxBytes: 50 * MB, largest: [{ path, bytes: 30 * MB }] } }, androidThemeSlots);
 
     expect(error).toBeInstanceOf(ExportPayloadTooLargeError);
-    expect(error?.message).toContain("60.0MB");
-    expect(error?.message).toContain(`${slot.label} 30.0MB`);
+    expect(error?.message).toContain(`• ${slot.label} · 전체의 50%`);
+    expect(error?.message).toContain("약 17% 줄인 뒤");
   });
 
   it.each([

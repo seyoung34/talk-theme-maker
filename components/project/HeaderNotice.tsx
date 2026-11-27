@@ -40,7 +40,8 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
   return (
     <div className={`pointer-events-auto fixed left-1/2 top-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-[0_18px_40px_rgba(15,23,42,0.14)] backdrop-blur-sm ${noticeToneClass}`}>
       {/* 자르지 않는다. 어느 슬롯이 막고 있는지 같은 정보가 잘리면 알림의 쓸모가 없어진다. */}
-      <span className="min-w-0 flex-1">{notice.message}</span>
+      {/* 줄바꿈이 있는 안내(예: 용량이 큰 이미지 목록)를 그대로 그린다. 줄바꿈이 없는 알림에는 영향이 없다. */}
+      <span className="min-w-0 flex-1 whitespace-pre-line">{notice.message}</span>
       {notice.action ? (
         <button
           type="button"

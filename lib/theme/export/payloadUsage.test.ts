@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportPayloadLargestCount, formatExportPayloadMessage, formatMegabytes, isExportPayloadDetails, measureExportPayload } from "@/lib/theme/export/payloadUsage";
+import { exportPayloadLargestCount, formatExportPayloadMessage, isExportPayloadDetails, measureExportPayload } from "@/lib/theme/export/payloadUsage";
 
 const MB = 1024 * 1024;
 
@@ -64,41 +64,53 @@ describe("formatExportPayloadMessage", () => {
     "x/xxhdpi/chat.png": "채팅방 배경 이미지",
   };
   const labelForPath = (path: string) => labels[path];
+  const details = {
+    totalBytes: 60 * MB,
+    maxBytes: 50 * MB,
+    largest: [
+      { path: "x/xxhdpi/bg.png", bytes: 24 * MB },
+      { path: "x/sw600dp/bg.png", bytes: 24 * MB },
+      { path: "x/xxhdpi/chat.png", bytes: 12 * MB },
+    ],
+  };
 
-  it("합계와 한도를 MB로 보여 준다", () => {
-    const message = formatExportPayloadMessage({ totalBytes: 59.73 * MB, maxBytes: 50 * MB, largest: [] }, labelForPath);
+  it("사용자가 모르는 내부 용어와 서버 기준 숫자를 보여 주지 않는다", () => {
+    const message = formatExportPayloadMessage(details, labelForPath);
 
-    expect(message).toContain("59.7MB");
-    expect(message).toContain("50.0MB");
+    // 경로 수, 해상도 폴더, MB 단위, 한도 숫자는 사용자가 이해하거나 행동할 수 없는 정보다.
+    expect(message).not.toMatch(/경로|dpi|sw600|MB|50|한도|각각 계산/);
   });
 
-  it("같은 슬롯의 여러 경로는 합쳐서 경로 수와 함께 보여 준다", () => {
-    const message = formatExportPayloadMessage(
-      {
-        totalBytes: 60 * MB,
-        maxBytes: 50 * MB,
-        largest: [
-          { path: "x/xxhdpi/bg.png", bytes: 5 * MB },
-          { path: "x/sw600dp/bg.png", bytes: 5 * MB },
-          { path: "x/xxhdpi/chat.png", bytes: 4 * MB },
-        ],
-      },
-      labelForPath,
-    );
+  it("같은 슬롯의 여러 경로를 합쳐 전체에서 차지하는 비율로 보여 준다", () => {
+    const message = formatExportPayloadMessage(details, labelForPath);
 
-    expect(message).toContain("메인 배경 이미지 10.0MB(2개 경로)");
-    expect(message).toContain("채팅방 배경 이미지 4.0MB");
+    // 메인 배경은 24 + 24 = 48MB로 전체 60MB의 80%, 채팅방 배경은 20%.
+    expect(message).toContain("• 메인 배경 이미지 · 전체의 80%");
+    expect(message).toContain("• 채팅방 배경 이미지 · 전체의 20%");
     // 합계가 큰 슬롯이 먼저 나온다.
     expect(message.indexOf("메인 배경 이미지")).toBeLessThan(message.indexOf("채팅방 배경 이미지"));
   });
 
-  it("슬롯 이름을 모르는 경로는 파일 이름으로 보여 준다", () => {
-    const message = formatExportPayloadMessage({ totalBytes: 60 * MB, maxBytes: 50 * MB, largest: [{ path: "src/main/theme/drawable-xxhdpi/unknown.png", bytes: 2 * MB }] }, () => undefined);
-
-    expect(message).toContain("unknown.png 2.0MB");
+  it("얼마나 줄이면 되는지를 한도를 넘은 비율로 알려 준다", () => {
+    // 60MB를 50MB로: (60-50)/60 = 16.7% → 올려서 17%.
+    expect(formatExportPayloadMessage(details, labelForPath)).toContain("약 17% 줄인 뒤");
   });
 
-  it("상위 3개 슬롯만 보여 준다", () => {
+  it("줄이는 비율은 100%를 넘지 않고 최소 1%다", () => {
+    expect(formatExportPayloadMessage({ totalBytes: 50 * MB + 1, maxBytes: 50 * MB, largest: [] }, () => undefined)).toContain("약 1% 줄인 뒤");
+    expect(formatExportPayloadMessage({ totalBytes: 5000 * MB, maxBytes: 50 * MB, largest: [] }, () => undefined)).toContain("약 99% 줄인 뒤");
+  });
+
+  it("슬롯 이름을 모르는 경로는 파일 이름으로 보여 준다", () => {
+    const message = formatExportPayloadMessage(
+      { totalBytes: 60 * MB, maxBytes: 50 * MB, largest: [{ path: "src/main/theme/drawable-xxhdpi/unknown.png", bytes: 30 * MB }] },
+      () => undefined,
+    );
+
+    expect(message).toContain("• unknown.png · 전체의 50%");
+  });
+
+  it("상위 3개 이미지만 보여 준다", () => {
     const message = formatExportPayloadMessage(
       {
         totalBytes: 60 * MB,
@@ -113,14 +125,17 @@ describe("formatExportPayloadMessage", () => {
     expect(message).not.toContain("d.png");
   });
 
-  it("같은 이미지가 여러 경로에서 각각 계산된다는 설명을 넣는다", () => {
-    expect(formatExportPayloadMessage({ totalBytes: 60 * MB, maxBytes: 50 * MB, largest: [] }, () => undefined)).toContain("각각 계산됩니다");
-  });
-});
+  it("목록이 있으면 제목·목록·행동 안내가 줄을 나눠 나온다", () => {
+    const lines = formatExportPayloadMessage(details, labelForPath).split("\n");
 
-describe("formatMegabytes", () => {
-  it("소수 첫째 자리까지 MB로 바꾼다", () => {
-    expect(formatMegabytes(1.5 * MB)).toBe("1.5MB");
-    expect(formatMegabytes(0)).toBe("0.0MB");
+    expect(lines[0]).toBe("이미지 용량이 너무 커서 내보낼 수 없어요.");
+    expect(lines[1]).toBe("용량을 많이 차지하는 이미지");
+    expect(lines.at(-1)).toContain("다시 시도해 주세요.");
+  });
+
+  it("합계가 0이면 비율을 계산하지 않고 일반 안내만 보여 준다", () => {
+    const message = formatExportPayloadMessage({ totalBytes: 0, maxBytes: 50 * MB, largest: [] }, () => undefined);
+
+    expect(message).toBe("이미지 용량이 너무 커서 내보낼 수 없어요.\n이미지 크기를 줄이거나 올린 이미지 수를 줄인 뒤 다시 시도해 주세요.");
   });
 });
