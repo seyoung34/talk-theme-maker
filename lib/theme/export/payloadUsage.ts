@@ -14,29 +14,28 @@ export type ExportPayloadEntry = { path: string; bytes: number };
 
 export type ExportPayloadUsage = {
   totalBytes: number;
-  /** 크기 내림차순. 같은 크기는 경로 이름순. */
-  largest: ExportPayloadEntry[];
+  /**
+   * 경로별 크기. 큰 순서이고 같은 크기는 경로 이름순이다.
+   *
+   * **자르지 않는다.** 서버는 경로가 어느 슬롯인지 모르고, 슬롯 단위로 합치는 것은 클라이언트다. 합치기 전에
+   * 일부만 남기면 슬롯의 작은 경로가 빠져 비율과 순위가 틀어진다. 실제 Android 매니페스트는 이미지 슬롯 45개·
+   * 출력 경로 82개라 고정 개수로 자르면 모자란다. 매니페스트가 최대 300개 파일로 제한되므로(`maxAndroidExportFiles`)
+   * 응답은 수십 KB를 넘지 않는다.
+   */
+  entries: ExportPayloadEntry[];
 };
 
 /** 서버가 413 응답에 싣고 클라이언트가 읽는 계약. */
 export type ExportPayloadDetails = ExportPayloadUsage & { maxBytes: number };
 
-/**
- * 응답에 싣는 항목 수. 문구는 슬롯 단위로 합쳐 상위 3개만 보여 주지만, 서버는 경로가 어느 슬롯인지
- * 모른다. 경로 8개만 싣고 클라이언트가 합치면 슬롯의 작은 경로(예: 스플래시 `xhdpi`)가 빠져 합계가 실제보다
- * 작게 나온다. 파일을 올리는 경로는 보통 40개 안팎이라 64개면 사실상 전부 담기고, 응답은 수 KB다.
- */
-export const exportPayloadLargestCount = 64;
+/** 상세를 알 수 없을 때(예: `content-length` 초과) 쓰는 일반 안내. 서버 응답과 클라이언트가 같은 문구를 쓴다. */
+export const exportPayloadTooLargeMessage = "이미지 용량이 너무 커서 내보낼 수 없어요.\n이미지 크기를 줄이거나 올린 이미지 수를 줄인 뒤 다시 시도해 주세요.";
 
 export function measureExportPayload(entries: Iterable<ExportPayloadEntry>): ExportPayloadUsage {
-  const all = [...entries];
+  const sorted = [...entries].sort((left, right) => right.bytes - left.bytes || left.path.localeCompare(right.path));
   let totalBytes = 0;
-  for (const entry of all) totalBytes += entry.bytes;
-  const largest = all
-    .slice()
-    .sort((left, right) => right.bytes - left.bytes || left.path.localeCompare(right.path))
-    .slice(0, exportPayloadLargestCount);
-  return { totalBytes, largest };
+  for (const entry of sorted) totalBytes += entry.bytes;
+  return { totalBytes, entries: sorted };
 }
 
 export function isExportPayloadDetails(value: unknown): value is ExportPayloadDetails {
@@ -45,8 +44,8 @@ export function isExportPayloadDetails(value: unknown): value is ExportPayloadDe
   return (
     isNonNegativeNumber(details.totalBytes) &&
     isNonNegativeNumber(details.maxBytes) &&
-    Array.isArray(details.largest) &&
-    details.largest.every(
+    Array.isArray(details.entries) &&
+    details.entries.every(
       (entry) => typeof entry === "object" && entry !== null && typeof (entry as ExportPayloadEntry).path === "string" && isNonNegativeNumber((entry as ExportPayloadEntry).bytes),
     )
   );
@@ -73,39 +72,43 @@ const shownLargestCount = 3;
  * 줄바꿈(`\n`)이 들어가므로 알림은 `whitespace-pre-line`으로 그려야 한다.
  */
 export function formatExportPayloadMessage(details: ExportPayloadDetails, labelForPath: (path: string) => string | undefined) {
+  // 비율의 분모가 없으면 숫자를 지어내지 않고 일반 안내만 준다.
+  if (!(details.totalBytes > 0)) return exportPayloadTooLargeMessage;
+
   const bytesByLabel = new Map<string, number>();
-  for (const entry of details.largest) {
+  for (const entry of details.entries) {
     const label = labelForPath(entry.path) ?? entry.path.split("/").at(-1) ?? entry.path;
     bytesByLabel.set(label, (bytesByLabel.get(label) ?? 0) + entry.bytes);
   }
 
-  const canShowRatio = details.totalBytes > 0;
-  const largest = canShowRatio
-    ? [...bytesByLabel.entries()]
-        .sort((left, right) => right[1] - left[1])
-        .slice(0, shownLargestCount)
-        .map(([label, bytes]) => `• ${label} · 전체의 ${Math.max(1, Math.round((bytes / details.totalBytes) * 100))}%`)
-    : [];
+  const largestLines = [...bytesByLabel.entries()]
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, shownLargestCount)
+    .map(([label, bytes]) => `• ${label} · 전체의 ${Math.max(1, Math.round((bytes / details.totalBytes) * 100))}%`);
 
   // 한도를 넘은 만큼. 소수는 올려서 "이만큼 줄이면 된다"가 모자라지 않게 한다.
-  const reducePercent = canShowRatio ? Math.min(99, Math.max(1, Math.ceil((1 - details.maxBytes / details.totalBytes) * 100))) : undefined;
+  const reducePercent = Math.min(99, Math.max(1, Math.ceil((1 - details.maxBytes / details.totalBytes) * 100)));
 
   return [
     "이미지 용량이 너무 커서 내보낼 수 없어요.",
-    largest.length > 0 ? ["용량을 많이 차지하는 이미지", ...largest].join("\n") : null,
-    reducePercent
-      ? `이미지 크기를 줄이거나 올린 이미지 수를 줄여 전체 용량을 약 ${reducePercent}% 줄인 뒤 다시 시도해 주세요.`
-      : "이미지 크기를 줄이거나 올린 이미지 수를 줄인 뒤 다시 시도해 주세요.",
+    largestLines.length > 0 ? ["용량을 많이 차지하는 이미지", ...largestLines].join("\n") : null,
+    `이미지 크기를 줄이거나 올린 이미지 수를 줄여 전체 용량을 약 ${reducePercent}% 줄인 뒤 다시 시도해 주세요.`,
   ]
     .filter((line): line is string => line !== null)
     .join("\n");
 }
 
-/** 클라이언트 사전 검사가 던진다. 업로드 전에 한도 초과를 알린다. */
+/**
+ * 용량 초과를 알리는 오류. 업로드 전 사전 검사와 서버의 413 응답이 모두 이 오류가 된다.
+ *
+ * 알림 표시 방식(남겨 두기, 대화상자 닫기)이 이 클래스로 결정되므로, **용량 초과로 판정한 모든 경로**가
+ * 같은 오류를 만들어야 한다. `details`는 있으면 슬롯 이름과 비율이 들어간 문구를 만들 수 있다는 뜻이고,
+ * 없어도(예: `content-length` 413) 일반 안내로 같은 방식으로 표시된다.
+ */
 export class ExportPayloadTooLargeError extends Error {
   constructor(
-    public readonly details: ExportPayloadDetails,
     message: string,
+    public readonly details?: ExportPayloadDetails,
   ) {
     super(message);
     this.name = "ExportPayloadTooLargeError";

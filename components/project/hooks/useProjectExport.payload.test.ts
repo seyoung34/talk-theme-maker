@@ -1,0 +1,153 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useProjectExport } from "@/components/project/hooks/useProjectExport";
+import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
+import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
+import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
+
+/**
+ * 용량 초과 오류의 표시 방식.
+ *
+ * 알림은 내보내기 대화상자의 배경 막 뒤에 깔려 흐리고 누를 수 없고, 기본은 2.5초 뒤 사라진다. 그래서 용량 초과로
+ * 판정한 모든 경로는 알림을 남기고 대화상자를 닫아야 한다. 상세가 없는 413(`content-length` 초과, 프록시가 만든
+ * 413)도 마찬가지다 — 이 파일은 그 경로들이 같은 방식으로 표시되는지를 고정한다.
+ */
+const { createExportFormData, trackAnalyticsEvent } = vi.hoisted(() => ({
+  createExportFormData: vi.fn(async () => new FormData()),
+  trackAnalyticsEvent: vi.fn(),
+}));
+
+vi.mock("@/components/project/exportClient", async () => {
+  const actual = await vi.importActual<typeof import("@/components/project/exportClient")>("@/components/project/exportClient");
+  return { ...actual, createExportFormData };
+});
+vi.mock("@/lib/analytics/ga4", () => ({ trackAnalyticsEvent }));
+vi.mock("@/lib/billing/signupBonusClient", () => ({ claimSignupBonusFromClient: vi.fn(async () => null) }));
+
+const platform = "android" as const;
+const template = getThemeTemplate("basic");
+const slots = getThemeSlots(platform);
+
+function renderExport() {
+  const setNotice = vi.fn();
+  const view = renderHook(() =>
+    useProjectExport({
+      activeTemplate: template,
+      bubbleGeometry: {},
+      bubbleInsets: {},
+      bubbleMarkers: {},
+      bubbleStretch: {},
+      bubbleFlipX: {},
+      candidateSelections: getInitialSlotCandidateSelections(slots, "basic", template),
+      colors: {},
+      displayTemplateName: "기본 템플릿",
+      ensureSystemTemplateUploadsHydrated: async () => ({}),
+      platform,
+      setNotice,
+      slots,
+      templateId: "basic",
+    }),
+  );
+  return { ...view, setNotice };
+}
+
+async function submitWithOpenDialog(view: ReturnType<typeof renderExport>) {
+  act(() => view.result.current.setExportDialogOpen(true));
+  expect(view.result.current.exportDialogOpen).toBe(true);
+  await act(async () => {
+    await view.result.current.submitExport();
+  });
+}
+
+function mockExportResponse(status: number, body: unknown) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/api/export/android")) {
+      return new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ user: null, credits: 0, isAdmin: false }), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+beforeEach(() => {
+  createExportFormData.mockClear();
+  createExportFormData.mockImplementation(async () => new FormData());
+  trackAnalyticsEvent.mockClear();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("useProjectExport - 용량 초과 표시", () => {
+  const persistentError = expect.objectContaining({ tone: "error", persistent: true });
+
+  it("업로드 전 사전 검사가 막으면 알림을 남기고 대화상자를 닫으며 서버로 보내지 않는다", async () => {
+    createExportFormData.mockImplementation(async () => {
+      throw new ExportPayloadTooLargeError("이미지 용량이 너무 커서 내보낼 수 없어요.");
+    });
+    const fetchMock = mockExportResponse(200, {});
+    const view = renderExport();
+
+    await submitWithOpenDialog(view);
+
+    expect(view.setNotice).toHaveBeenLastCalledWith(persistentError);
+    expect(view.result.current.exportDialogOpen).toBe(false);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/export/android"))).toBe(false);
+    expect(trackAnalyticsEvent).toHaveBeenCalledWith("export_failed", expect.objectContaining({ failure_reason: "payload_too_large" }));
+  });
+
+  it("서버 413이 상세를 담으면 슬롯 이름과 비율 문구를 남기고 대화상자를 닫는다", async () => {
+    const mainBackground = slots.find((slot) => slot.id === "android-main-background")!;
+    mockExportResponse(413, {
+      error: "서버 문구",
+      reason: "export_payload_too_large",
+      details: { totalBytes: 60, maxBytes: 50, entries: [{ path: mainBackground.path, bytes: 30 }] },
+    });
+    const view = renderExport();
+
+    await submitWithOpenDialog(view);
+
+    expect(view.setNotice).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tone: "error", persistent: true, message: expect.stringContaining(`• ${mainBackground.label} · 전체의 50%`) }),
+    );
+    expect(view.result.current.exportDialogOpen).toBe(false);
+  });
+
+  it("상세 없는 413(content-length 초과)도 같은 방식으로 표시한다", async () => {
+    mockExportResponse(413, { error: "서버 문구", reason: "payload_too_large", maxBytes: 50 * 1024 * 1024 });
+    const view = renderExport();
+
+    await submitWithOpenDialog(view);
+
+    expect(view.setNotice).toHaveBeenLastCalledWith(expect.objectContaining({ tone: "error", persistent: true, message: "서버 문구" }));
+    expect(view.result.current.exportDialogOpen).toBe(false);
+    expect(trackAnalyticsEvent).toHaveBeenCalledWith("export_failed", expect.objectContaining({ failure_reason: "payload_too_large" }));
+  });
+
+  it("JSON이 아닌 413(프록시가 만든 응답)도 일반 안내로 같은 방식으로 표시한다", async () => {
+    mockExportResponse(413, "<html>Request Entity Too Large</html>");
+    const view = renderExport();
+
+    await submitWithOpenDialog(view);
+
+    expect(view.setNotice).toHaveBeenLastCalledWith(expect.objectContaining({ tone: "error", persistent: true, message: expect.stringContaining("이미지 용량이 너무 커서") }));
+    expect(view.result.current.exportDialogOpen).toBe(false);
+  });
+
+  it("용량 초과가 아닌 서버 오류는 기존대로 남기지 않고 대화상자도 닫지 않는다", async () => {
+    mockExportResponse(500, { error: "내보내기에 실패했습니다.", reason: "android_export_failed" });
+    const view = renderExport();
+
+    await submitWithOpenDialog(view);
+
+    const notice = view.setNotice.mock.calls.at(-1)?.[0] as { persistent?: boolean; message: string };
+    expect(notice.message).toBe("내보내기에 실패했습니다.");
+    expect(notice.persistent).toBeUndefined();
+    expect(view.result.current.exportDialogOpen).toBe(true);
+  });
+});

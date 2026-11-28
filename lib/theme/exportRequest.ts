@@ -1,3 +1,5 @@
+import { exportPayloadTooLargeMessage } from "@/lib/theme/export/payloadUsage";
+
 export const maxExportRequestBytes = 50 * 1024 * 1024;
 
 /**
@@ -24,7 +26,7 @@ export function isExportRequestTooLarge(request: Request) {
 
 export function getExportRequestTooLargePayload() {
   return {
-    error: "이미지 용량이 너무 커서 내보낼 수 없어요.\n이미지 크기를 줄이거나 올린 이미지 수를 줄인 뒤 다시 시도해 주세요.",
+    error: exportPayloadTooLargeMessage,
     reason: "payload_too_large",
     maxBytes: maxExportRequestBytes,
   };

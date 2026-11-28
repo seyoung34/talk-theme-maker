@@ -1,5 +1,5 @@
 import { maxExportRequestBytes } from "@/lib/theme/exportRequest";
-import { measureExportPayload, type ExportPayloadDetails, type ExportPayloadEntry } from "@/lib/theme/export/payloadUsage";
+import { exportPayloadTooLargeMessage, measureExportPayload, type ExportPayloadDetails, type ExportPayloadEntry } from "@/lib/theme/export/payloadUsage";
 import { parseCatalogAssetSelection } from "@/lib/theme/assetCatalog/registry";
 import { parseCatalogTransform } from "@/lib/theme/export/catalogTransform";
 
@@ -126,11 +126,7 @@ export function parseManifest(value: string): AndroidExportManifestItem[] {
 export function addInputBytes(current: number, size: number) {
   const next = current + size;
   if (next > maxExportRequestBytes) {
-    throw new AndroidExportRequestError(
-      "export_payload_too_large",
-      "이미지 용량이 너무 커서 내보낼 수 없어요.\n이미지 크기를 줄이거나 올린 이미지 수를 줄인 뒤 다시 시도해 주세요.",
-      413,
-    );
+    throw new AndroidExportRequestError("export_payload_too_large", exportPayloadTooLargeMessage, 413);
   }
   return next;
 }

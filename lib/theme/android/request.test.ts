@@ -122,8 +122,8 @@ describe("readAndroidBundleUpload", () => {
     // 경로마다 더하므로 실제 업로드(20MB + 1KB)보다 크다.
     expect(details?.totalBytes).toBe(3 * big.byteLength + small.byteLength);
     expect(details?.maxBytes).toBe(50 * 1024 * 1024);
-    expect(details?.largest[0]).toEqual({ path: drawablePath("xhdpi"), bytes: big.byteLength });
-    expect(details?.largest.map((entry) => entry.path)).toContain("src/main/theme/drawable-xxhdpi/theme_chatroom_background_image.png");
+    expect(details?.entries[0]).toEqual({ path: drawablePath("xhdpi"), bytes: big.byteLength });
+    expect(details?.entries.map((entry) => entry.path)).toContain("src/main/theme/drawable-xxhdpi/theme_chatroom_background_image.png");
   });
 
   it("한도 이내면 상세를 만들지 않고 그대로 통과한다", async () => {

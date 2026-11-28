@@ -1,5 +1,5 @@
 import { buildAndroidThemeExportFiles, getAndroidSlotExportPaths, type AndroidExportFile } from "@/lib/theme/android/export";
-import { ExportPayloadTooLargeError, formatExportPayloadMessage, isExportPayloadDetails, measureExportPayload } from "@/lib/theme/export/payloadUsage";
+import { ExportPayloadTooLargeError, exportPayloadTooLargeMessage, formatExportPayloadMessage, isExportPayloadDetails, measureExportPayload } from "@/lib/theme/export/payloadUsage";
 import { maxExportRequestBytes } from "@/lib/theme/exportRequest";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import { buildIosThemeExportFiles } from "@/lib/theme/ios/export";
@@ -45,17 +45,32 @@ export function assertAndroidExportPayloadWithinLimit(exportFiles: readonly Andr
   const usage = measureExportPayload(exportFiles.flatMap((file) => ("blob" in file ? [{ path: file.path, bytes: file.blob.size }] : [])));
   if (usage.totalBytes <= maxExportRequestBytes) return;
   const details = { ...usage, maxBytes: maxExportRequestBytes };
-  throw new ExportPayloadTooLargeError(details, formatExportPayloadMessage(details, createExportPathLabeler(slots)));
+  throw new ExportPayloadTooLargeError(formatExportPayloadMessage(details, createExportPathLabeler(slots)), details);
 }
 
+/** 서버가 용량 초과로 판정했음을 알리는 `reason`. `content-length` 413은 `payload_too_large`, 합산 초과는 `export_payload_too_large`. */
+const payloadTooLargeReasons = new Set(["payload_too_large", "export_payload_too_large"]);
+
 /**
- * 서버가 413에 실어 보낸 상세로 사전 검사와 같은 오류를 만든다. 상세가 없거나 형식이 다르면 `undefined`라서
- * 호출부가 서버 문구로 넘어간다.
+ * 서버의 용량 초과 응답을 `ExportPayloadTooLargeError`로 만든다. 용량 초과가 아니면 `undefined`.
+ *
+ * 알림 표시 방식(남겨 두기, 대화상자 닫기)이 이 오류로 정해지므로 **상세 유무와 무관하게** 용량 초과로 판정한 응답은
+ * 모두 이 오류가 되어야 한다. 상세가 있으면 사전 검사와 같은 문구(슬롯 이름·비율)를 만들고, 없거나 형식이 다르면
+ * (예: `content-length` 413, 프록시가 만든 413) 서버 문구로, 그것도 없으면 일반 안내로 간다.
  */
-export function readPayloadTooLargeError(body: { details?: unknown } | null | undefined, slots: readonly ThemeAssetSlot[]) {
+export function readPayloadTooLargeError(
+  response: { status: number },
+  body: { error?: string; reason?: string; details?: unknown } | null | undefined,
+  slots: readonly ThemeAssetSlot[],
+) {
   const details = body?.details;
-  if (!isExportPayloadDetails(details)) return undefined;
-  return new ExportPayloadTooLargeError(details, formatExportPayloadMessage(details, createExportPathLabeler(slots)));
+  if (isExportPayloadDetails(details)) {
+    return new ExportPayloadTooLargeError(formatExportPayloadMessage(details, createExportPathLabeler(slots)), details);
+  }
+  if (response.status === 413 || (body?.reason !== undefined && payloadTooLargeReasons.has(body.reason))) {
+    return new ExportPayloadTooLargeError(body?.error || exportPayloadTooLargeMessage);
+  }
+  return undefined;
 }
 
 export function isAndroidExportMode(mode: ExportMode): mode is "project" | "apk" | "apk-zip" {

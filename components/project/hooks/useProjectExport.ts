@@ -224,7 +224,7 @@ export function useProjectExport({
         }
         if (errorBody?.refunded) await refreshAccountState();
         // 용량 초과(413)는 서버가 보낸 상세로 사전 검사와 같은 오류·문구를 만든다. 상세가 없으면 서버 문구를 쓴다.
-        throw readPayloadTooLargeError(errorBody, slots) ?? new Error(errorBody?.error ?? "내보내기에 실패했습니다.");
+        throw readPayloadTooLargeError(response, errorBody, slots) ?? new Error(errorBody?.error ?? "내보내기에 실패했습니다.");
       }
 
       // 202: 비동기(Cloud Run Job) 큐잉 경로. 완료/실패까지 status를 폴링한 뒤 서명 URL로 다운로드한다.
