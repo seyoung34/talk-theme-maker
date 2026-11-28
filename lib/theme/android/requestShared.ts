@@ -1,4 +1,5 @@
 import { maxExportRequestBytes } from "@/lib/theme/exportRequest";
+import { exportPayloadTooLargeMessage, measureExportPayload, type ExportPayloadDetails, type ExportPayloadEntry } from "@/lib/theme/export/payloadUsage";
 import { parseCatalogAssetSelection } from "@/lib/theme/assetCatalog/registry";
 import { parseCatalogTransform } from "@/lib/theme/export/catalogTransform";
 
@@ -18,6 +19,8 @@ export class AndroidExportRequestError extends Error {
     public readonly code: string,
     message: string,
     public readonly status = 400,
+    /** 413 응답에 싣는 용량 상세. 클라이언트가 어떤 이미지를 줄일지 안내하는 데 쓴다. */
+    public readonly details?: ExportPayloadDetails,
   ) {
     super(message);
     this.name = "AndroidExportRequestError";
@@ -25,6 +28,28 @@ export class AndroidExportRequestError extends Error {
 }
 
 export async function readAndroidBundleUpload(formData: FormData, manifestRaw: string) {
+  try {
+    return await readAndroidBundleUploadBytes(formData, manifestRaw);
+  } catch (error) {
+    if (error instanceof AndroidExportRequestError && error.code === "export_payload_too_large" && !error.details) {
+      // 합산 중간에 던져진 오류에는 전체 크기가 없다. 파일 바이트를 더 읽지 않고 `File.size`만으로 다시 센다.
+      throw new AndroidExportRequestError(error.code, error.message, error.status, describeUploadPayload(formData, manifestRaw));
+    }
+    throw error;
+  }
+}
+
+function describeUploadPayload(formData: FormData, manifestRaw: string): ExportPayloadDetails {
+  const entries: ExportPayloadEntry[] = [];
+  for (const item of parseManifest(manifestRaw)) {
+    if (!("field" in item) || typeof item.field !== "string") continue;
+    const file = formData.get(item.field);
+    if (file instanceof File) entries.push({ path: item.path, bytes: file.size });
+  }
+  return { ...measureExportPayload(entries), maxBytes: maxExportRequestBytes };
+}
+
+async function readAndroidBundleUploadBytes(formData: FormData, manifestRaw: string) {
   const manifest = parseManifest(manifestRaw);
   const bytesByField = new Map<string, Uint8Array>();
   const paths = new Set<string>();
@@ -101,7 +126,7 @@ export function parseManifest(value: string): AndroidExportManifestItem[] {
 export function addInputBytes(current: number, size: number) {
   const next = current + size;
   if (next > maxExportRequestBytes) {
-    throw new AndroidExportRequestError("export_payload_too_large", "내보낼 파일의 전체 크기는 50MB 이하여야 합니다.", 413);
+    throw new AndroidExportRequestError("export_payload_too_large", exportPayloadTooLargeMessage, 413);
   }
   return next;
 }

@@ -22,6 +22,7 @@ import { settleFailedExportJob } from "@/lib/theme/export/asyncExportRoute";
 import { recoverStalePendingExportBeforeReservation } from "@/lib/theme/export/asyncExportStatus";
 import { elapsedMs } from "@/lib/theme/export/http";
 import { getExportRequestTooLargePayload, isExportRequestTooLarge } from "@/lib/theme/exportRequest";
+import type { ExportPayloadDetails } from "@/lib/theme/export/payloadUsage";
 import { CatalogExportResolutionError, resolveCatalogManifestForExport } from "@/lib/theme/assetCatalog/workerResolve";
 import { recordExportCatalogObservation } from "@/lib/theme/assetCatalog/recordExportObservation";
 
@@ -181,9 +182,19 @@ export async function handleAsyncAndroidExportRequest(
       mode,
       durationMs,
       errorCode: failure.code,
+      // 용량 거절은 `warn`이라 알림에 걸리지 않는다. 어느 정도 넘었는지는 로그에서 바로 읽을 수 있어야 한다.
+      ...(failure.details ? { payloadBytes: failure.details.totalBytes, payloadMaxBytes: failure.details.maxBytes } : {}),
     });
     if (failureEvent) safeTelemetry(() => scheduleOpsEvent(failureEvent));
-    return NextResponse.json({ error: failure.message, reason: failure.code, ...(refunded ? { refunded: true } : {}) }, { status: failure.status });
+    return NextResponse.json(
+      {
+        error: failure.message,
+        reason: failure.code,
+        ...(failure.details ? { details: failure.details } : {}),
+        ...(refunded ? { refunded: true } : {}),
+      },
+      { status: failure.status },
+    );
   }
 }
 
@@ -225,8 +236,8 @@ async function readFormData(request: Request) {
   }
 }
 
-function classifyFailure(error: unknown) {
-  if (error instanceof AndroidExportRequestError) return { code: error.code, message: error.message, status: error.status };
+function classifyFailure(error: unknown): { code: string; message: string; status: number; details?: ExportPayloadDetails } {
+  if (error instanceof AndroidExportRequestError) return { code: error.code, message: error.message, status: error.status, details: error.details };
   if (error instanceof AndroidValidationError) return { code: error.code, message: error.message, status: error.status };
   if (error instanceof CatalogExportResolutionError) return { code: error.code, message: error.message, status: error.status };
   if (isInsufficientCreditsError(error)) return { code: "insufficient_credits", message: "크레딧이 부족합니다.", status: 402 };

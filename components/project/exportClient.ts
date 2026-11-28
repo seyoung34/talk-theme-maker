@@ -1,4 +1,7 @@
-import { buildAndroidThemeExportFiles } from "@/lib/theme/android/export";
+import { buildAndroidThemeExportFiles, getAndroidSlotExportPaths, type AndroidExportFile } from "@/lib/theme/android/export";
+import { ExportPayloadTooLargeError, exportPayloadTooLargeMessage, formatExportPayloadMessage, isExportPayloadDetails, measureExportPayload } from "@/lib/theme/export/payloadUsage";
+import { maxExportRequestBytes } from "@/lib/theme/exportRequest";
+import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import { buildIosThemeExportFiles } from "@/lib/theme/ios/export";
 import { toExportFailureReason, type ExportFailureReason } from "@/lib/theme/export/failureReason";
 import type { AndroidExportPayloadOptions, ExportMode, ExportPayloadOptions, IosExportPayloadOptions } from "@/components/project/exportModel";
@@ -19,6 +22,55 @@ export async function createExportFormData(options: ExportPayloadOptions) {
   const sourceBundleId = attribution.systemTemplateBundleId ? null : normalizeSourceSystemTemplateBundleId(options.sourceSystemTemplateBundleId);
   if (sourceBundleId) form.set("sourceSystemTemplateBundleId", sourceBundleId);
   return form;
+}
+
+/** 출력 경로를 슬롯 이름으로 바꾼다. 안내 문구에서 사용자가 줄일 이미지를 가리키는 데 쓴다. */
+export function createExportPathLabeler(slots: readonly ThemeAssetSlot[]) {
+  const labels = new Map<string, string>();
+  for (const slot of slots) {
+    if (slot.platform !== "android") continue;
+    for (const path of getAndroidSlotExportPaths(slot)) labels.set(path, slot.label);
+  }
+  return (path: string) => labels.get(path);
+}
+
+/**
+ * 업로드 전에 서버와 같은 규칙으로 크기를 확인한다.
+ *
+ * 서버는 경로마다 파일 크기를 더하므로, 같은 이미지를 여러 경로가 공유하면 실제 업로드보다 크게 센다.
+ * 그 합계를 그대로 계산해야 "브라우저는 통과, 서버는 거절"이 생기지 않는다. `serverAsset`·`catalogAsset`은
+ * 바이트가 브라우저에 없어 세지 못하므로 이 검사는 서버 판단의 **하한**이다.
+ */
+export function assertAndroidExportPayloadWithinLimit(exportFiles: readonly AndroidExportFile[], slots: readonly ThemeAssetSlot[]) {
+  const usage = measureExportPayload(exportFiles.flatMap((file) => ("blob" in file ? [{ path: file.path, bytes: file.blob.size }] : [])));
+  if (usage.totalBytes <= maxExportRequestBytes) return;
+  const details = { ...usage, maxBytes: maxExportRequestBytes };
+  throw new ExportPayloadTooLargeError(formatExportPayloadMessage(details, createExportPathLabeler(slots)), details);
+}
+
+/** 서버가 용량 초과로 판정했음을 알리는 `reason`. `content-length` 413은 `payload_too_large`, 합산 초과는 `export_payload_too_large`. */
+const payloadTooLargeReasons = new Set(["payload_too_large", "export_payload_too_large"]);
+
+/**
+ * 서버의 용량 초과 응답을 `ExportPayloadTooLargeError`로 만든다. 용량 초과가 아니면 `undefined`.
+ *
+ * 알림 표시 방식(남겨 두기, 대화상자 닫기)이 이 오류로 정해지므로 **상세 유무와 무관하게** 용량 초과로 판정한 응답은
+ * 모두 이 오류가 되어야 한다. 상세가 있으면 사전 검사와 같은 문구(슬롯 이름·비율)를 만들고, 없거나 형식이 다르면
+ * (예: `content-length` 413, 프록시가 만든 413) 서버 문구로, 그것도 없으면 일반 안내로 간다.
+ */
+export function readPayloadTooLargeError(
+  response: { status: number },
+  body: { error?: string; reason?: string; details?: unknown } | null | undefined,
+  slots: readonly ThemeAssetSlot[],
+) {
+  const details = body?.details;
+  if (isExportPayloadDetails(details)) {
+    return new ExportPayloadTooLargeError(formatExportPayloadMessage(details, createExportPathLabeler(slots)), details);
+  }
+  if (response.status === 413 || (body?.reason !== undefined && payloadTooLargeReasons.has(body.reason))) {
+    return new ExportPayloadTooLargeError(body?.error || exportPayloadTooLargeMessage);
+  }
+  return undefined;
 }
 
 export function isAndroidExportMode(mode: ExportMode): mode is "project" | "apk" | "apk-zip" {
@@ -345,6 +397,9 @@ async function createAndroidExportFormData({
     bubbleEditsBySlotId,
     catalogExportUserId,
   });
+
+  // FormData를 만들기 전에 확인해, 거절될 요청의 `File` 사본과 업로드를 만들지 않는다.
+  assertAndroidExportPayloadWithinLimit(exportFiles, slots);
 
   const formData = new FormData();
   const manifest = appendExportFilesToFormData(formData, exportFiles);

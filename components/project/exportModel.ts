@@ -24,6 +24,8 @@ export type ExportErrorResponse = {
   error?: string;
   reason?: string;
   refunded?: boolean;
+  /** 413(`export_payload_too_large`)일 때만 있다. 값은 외부 입력이므로 `isExportPayloadDetails`로 확인해 쓴다. */
+  details?: unknown;
 };
 
 export type AndroidExportPayloadOptions = {
