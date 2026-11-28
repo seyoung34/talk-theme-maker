@@ -11,6 +11,7 @@ Core theme domain layer: slot vocabulary, templates, project state resolution, d
 - `project/state.ts`, `project/diagnostics.ts`, `project/export.ts`: shared project resolution and export readiness.
 - `android/`, `ios/`: platform-specific packaging and validation.
 - `systemTemplates/`, `adminAssets.ts`, `userTemplates.ts`: separate template/asset persistence paths.
+- `engineResult/`: read-only import adapter for the external AI engine (factory-v2) result manifest → `UserTemplateRecord` draft. Hand-written guards mirror the engine contract (no `zod`); nothing imports it yet. Bubble composition, engine calls, credits and DB are out of scope.
 
 ## Rules
 
