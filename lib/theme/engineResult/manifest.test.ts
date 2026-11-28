@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
-import { listBubbleMaterialPaths, listSlotAssetPaths, parseEngineResultManifest, themeExpectedEngineSlots } from "@/lib/theme/engineResult/manifest";
+import { engineManifestLimits, listBubbleMaterialPaths, listSlotAssetPaths, parseEngineResultManifest, themeExpectedEngineSlots } from "@/lib/theme/engineResult/manifest";
 
 // 픽스처: factory-v2의 가짜 이미지 제공자로 끝낸 작업이 `GET /api/engine/jobs/:id/manifest`로 내주는 매니페스트
 // (factory-v2 PR #1, `integration/step-0-1-result-contract` 0eba4c8). 슬롯 id는 이 저장소의 `lib/theme/manifest`와 같은 이름이다.
@@ -168,6 +168,82 @@ describe("parseEngineResultManifest", () => {
     // 말풍선 재료는 슬롯 파일 목록에 섞이지 않는다.
     expect(ios).not.toContain(result.manifest.bubbles.characterPath);
     expect(listBubbleMaterialPaths(result.manifest)).toEqual([result.manifest.bubbles.characterPath, result.manifest.bubbles.partnerPath]);
+  });
+
+  describe("input size limits", () => {
+    const limits = engineManifestLimits;
+    const size = (issues: string[]) => issues.join("\n").length;
+
+    it("keeps the real fixture and the app slot list well inside the limits", () => {
+      const value = sample();
+      expect(Math.max(value.slots.ios.length, value.slots.android.length)).toBeLessThan(limits.slotsPerPlatform);
+      expect(value.assets.length).toBeLessThan(limits.assets);
+      expect(parseEngineResultManifest(value).ok).toBe(true);
+    });
+
+    it("rejects an oversized slot or asset array without reading its elements", () => {
+      const slots = sample();
+      slots.slots.ios = Array.from({ length: limits.slotsPerPlatform + 1 }, () => slots.slots.ios[0]);
+      const slotIssues = issuesOf(slots);
+      expect(slotIssues.join("\n")).toContain("slots.ios: 원소는");
+      // 원소를 읽었다면 중복 슬롯 id 진단이 쏟아진다
+      expect(slotIssues.some((issue) => issue.includes("중복"))).toBe(false);
+
+      const assets = sample();
+      assets.assets = Array.from({ length: limits.assets + 1 }, () => assets.assets[0]);
+      const assetIssues = issuesOf(assets);
+      expect(assetIssues.join("\n")).toContain("assets: 원소는");
+      expect(assetIssues.some((issue) => issue.includes("중복"))).toBe(false);
+    });
+
+    it("rejects oversized palette and integrated bubble arrays", () => {
+      const palette = sample(); palette.plan.palette = Array.from({ length: limits.palette + 1 }, () => "#ffffff");
+      expect(issuesOf(palette).join("\n")).toContain("plan.palette: 원소는");
+      const integrated = sample();
+      integrated.bubbles.integrated = { assetPath: "a.png", bubbles: Array.from({ length: 5000 }, () => ({ role: "bubble_me_1", path: "a.png", geometryPath: "a.json" })) };
+      const issues = issuesOf(integrated);
+      expect(issues.join("\n")).toContain("bubbles.integrated.bubbles: 원소는");
+      expect(issues.length).toBeLessThan(5);
+    });
+
+    it("rejects oversized strings and does not echo them in the diagnostics", () => {
+      const huge = "가".repeat(100_000);
+      const cases: [string, (value: Loose) => void][] = [
+        ["slotId", (value) => { value.slots.ios[0].slotId = huge; }],
+        ["role", (value) => { value.slots.ios[0].role = huge; }],
+        ["label", (value) => { value.slots.ios[0].label = huge; }],
+        ["section", (value) => { value.slots.ios[0].section = huge; }],
+        ["assetPath", (value) => { value.slots.ios.find((slot: { status: string }) => slot.status === "kit").assetPath = huge; }],
+        ["asset path", (value) => { value.assets[0].path = huge; }],
+        ["assetId", (value) => { value.assets[0].assetId = huge; }],
+        ["sha256", (value) => { value.assets[0].sha256 = huge; }],
+        ["jobId", (value) => { value.jobId = huge; }],
+        ["createdAt", (value) => { value.createdAt = huge; }],
+        ["version", (value) => { value.version = huge; }],
+        ["titleKo", (value) => { value.plan.titleKo = huge; }],
+        ["palette entry", (value) => { value.plan.palette = [huge]; }],
+        ["hex", (value) => { value.slots.ios.find((slot: { status: string }) => slot.status === "color").hex = huge; }],
+        ["fileName", (value) => { value.slots.ios.find((slot: { status: string }) => slot.status === "kit").fileName = huge; }],
+        ["enum", (value) => { value.slots.ios[0].status = huge; }],
+      ];
+      for (const [name, mutate] of cases) {
+        const value = sample(); mutate(value);
+        const issues = issuesOf(value);
+        expect(issues.length, name).toBeGreaterThan(0);
+        expect(size(issues), name).toBeLessThan(2000);
+      }
+    });
+
+    it("bounds the diagnostics when every element of a maximum-size manifest is wrong", () => {
+      const value = sample();
+      const slot = value.slots.ios[0];
+      value.slots.ios = Array.from({ length: limits.slotsPerPlatform }, (_, index) => ({ ...slot, slotId: `made-up-${index}`, label: 3 }));
+      value.slots.android = value.slots.ios.map((item: object) => ({ ...item }));
+      value.assets = Array.from({ length: limits.assets }, () => ({ path: "../x" }));
+      const issues = issuesOf(value);
+      expect(issues.length).toBeLessThanOrEqual(31);
+      expect(size(issues)).toBeLessThan(6000);
+    });
   });
 
   it("stops collecting after a bounded number of issues", () => {

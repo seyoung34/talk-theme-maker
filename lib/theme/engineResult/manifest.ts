@@ -136,6 +136,25 @@ export type EngineManifestParseResult =
 const platforms: readonly ThemePlatform[] = ["ios", "android"];
 const maxIssues = 30;
 
+/** 입력 크기 상한. 큰 매니페스트를 끝까지 순회하거나 큰 결과 객체를 만들지 않도록, 넘는 배열은 순회 전에 거절한다. */
+export const engineManifestLimits = {
+  slotsPerPlatform: 256,
+  assets: 512,
+  palette: 12,
+  integratedBubbles: 4,
+  id: 120,
+  section: 60,
+  label: 200,
+  assetId: 200,
+  slotKey: 300,
+  reason: 500,
+  text: 500,
+  jobId: 30,
+  timestamp: 40,
+  sha256: 64,
+  hex: 7,
+} as const;
+
 /** 앱이 실제로 쓰는 슬롯 목록. 엔진 매니페스트는 이 목록의 id·역할·종류와 정확히 맞아야 한다. */
 export function themeExpectedEngineSlots(): ExpectedEngineSlots {
   const of = (platform: ThemePlatform) => getThemeSlots(platform).map((slot) => ({ slotId: slot.id, role: slot.role, kind: slot.kind }));
@@ -196,10 +215,12 @@ function readObject(value: unknown, path: string, issues: IssueList): Raw | unde
   return undefined;
 }
 
+/** 길이 상한은 항상 있다. 값이 길면 진단에 값을 싣지 않고 경로와 상한만 적는다. */
 function readString(value: unknown, path: string, issues: IssueList, options: { nonEmpty?: boolean; max?: number } = {}): string | undefined {
   if (typeof value !== "string") { issues.add(path, "문자열이어야 합니다"); return undefined; }
+  const max = options.max ?? engineManifestLimits.text;
+  if (value.length > max) { issues.add(path, `${max}자를 넘을 수 없습니다`); return undefined; }
   if (options.nonEmpty && value.length === 0) { issues.add(path, "비어 있을 수 없습니다"); return undefined; }
-  if (options.max !== undefined && value.length > options.max) { issues.add(path, `${options.max}자를 넘을 수 없습니다`); return undefined; }
   return value;
 }
 
@@ -247,10 +268,11 @@ function readOptionalJobPath(raw: Raw, key: string, path: string, issues: IssueL
   return raw[key] === undefined ? undefined : readJobPath(raw[key], `${path}.${key}`, issues);
 }
 
-function readArray(value: unknown, path: string, issues: IssueList): unknown[] | undefined {
-  if (Array.isArray(value)) return value;
-  issues.add(path, "배열이어야 합니다");
-  return undefined;
+/** 길이가 상한을 넘으면 원소를 읽지 않고 거절한다. */
+function readArray(value: unknown, path: string, issues: IssueList, max: number): unknown[] | undefined {
+  if (!Array.isArray(value)) { issues.add(path, "배열이어야 합니다"); return undefined; }
+  if (value.length > max) { issues.add(path, `원소는 ${max}개를 넘을 수 없습니다(받은 개수: ${value.length})`); return undefined; }
+  return value;
 }
 
 const assetKinds = ["character", "partner", "background", "part-sheet", "tab-icon", "integrated", "kit"] as const;
@@ -262,18 +284,18 @@ const bodyRoles = ["independent", "character-body", "object", "stretchy-material
 function readManifest(input: unknown, issues: IssueList): EngineResultManifest | undefined {
   const raw = readObject(input, "manifest", issues);
   if (!raw) return undefined;
-  if (raw.version !== ENGINE_RESULT_VERSION) issues.add("version", `${ENGINE_RESULT_VERSION}만 지원합니다(받은 값: ${String(raw.version)})`);
-  const jobId = readString(raw.jobId, "jobId", issues);
+  if (raw.version !== ENGINE_RESULT_VERSION) issues.add("version", `${ENGINE_RESULT_VERSION}만 지원합니다${typeof raw.version === "number" ? `(받은 값: ${raw.version})` : ""}`);
+  const jobId = readString(raw.jobId, "jobId", issues, { max: engineManifestLimits.jobId });
   if (jobId !== undefined && !/^[0-9]{8}T[0-9]{6}Z-[a-z0-9]{6}$/.test(jobId)) issues.add("jobId", "YYYYMMDDTHHMMSSZ-xxxxxx 형식이어야 합니다");
   const revision = readInt(raw.revision, "revision", issues, 1);
-  const createdAt = readString(raw.createdAt, "createdAt", issues);
+  const createdAt = readString(raw.createdAt, "createdAt", issues, { max: engineManifestLimits.timestamp });
   if (createdAt !== undefined && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(createdAt) && !Number.isNaN(Date.parse(createdAt)))) issues.add("createdAt", "UTC ISO 시각이어야 합니다");
 
   const plan = readPlan(raw.plan, issues);
   const slotsRaw = readObject(raw.slots, "slots", issues);
   const slots = slotsRaw ? { ios: readSlots(slotsRaw.ios, "ios", issues), android: readSlots(slotsRaw.android, "android", issues) } : undefined;
   const bubbles = readBubbles(raw.bubbles, issues);
-  const assetsRaw = readArray(raw.assets, "assets", issues);
+  const assetsRaw = readArray(raw.assets, "assets", issues, engineManifestLimits.assets);
   const assets = assetsRaw?.map((asset, index) => readAsset(asset, `assets[${index}]`, issues));
 
   if (issues.count || !plan || !slots?.ios || !slots.android || !bubbles || !assets || jobId === undefined || revision === undefined || createdAt === undefined) return undefined;
@@ -294,10 +316,10 @@ function readAsset(value: unknown, path: string, issues: IssueList): EngineResul
   if (!raw) return undefined;
   const assetPath = readJobPath(raw.path, `${path}.path`, issues);
   const kind = readEnum(raw.kind, assetKinds, `${path}.kind`, issues);
-  const assetId = raw.assetId === undefined ? undefined : readString(raw.assetId, `${path}.assetId`, issues, { nonEmpty: true });
+  const assetId = raw.assetId === undefined ? undefined : readString(raw.assetId, `${path}.assetId`, issues, { nonEmpty: true, max: engineManifestLimits.assetId });
   const mediaType = readEnum(raw.mediaType, ["image/png", "application/json"] as const, `${path}.mediaType`, issues);
   const bytes = readInt(raw.bytes, `${path}.bytes`, issues, 0);
-  const sha256 = readString(raw.sha256, `${path}.sha256`, issues);
+  const sha256 = readString(raw.sha256, `${path}.sha256`, issues, { max: engineManifestLimits.sha256 });
   if (sha256 !== undefined && !/^[0-9a-f]{64}$/.test(sha256)) issues.add(`${path}.sha256`, "소문자 16진수 sha-256이어야 합니다");
   const width = raw.width === undefined ? undefined : readInt(raw.width, `${path}.width`, issues, 1);
   const height = raw.height === undefined ? undefined : readInt(raw.height, `${path}.height`, issues, 1);
@@ -315,9 +337,8 @@ function readPlan(value: unknown, issues: IssueList): EngineResultPlan | undefin
   const raw = readObject(value, "plan", issues);
   if (!raw) return undefined;
   const palette: string[] = [];
-  const paletteRaw = readArray(raw.palette, "plan.palette", issues);
+  const paletteRaw = readArray(raw.palette, "plan.palette", issues, engineManifestLimits.palette);
   if (paletteRaw) {
-    if (paletteRaw.length > 12) issues.add("plan.palette", "12개를 넘을 수 없습니다");
     paletteRaw.forEach((entry, index) => { const color = readString(entry, `plan.palette[${index}]`, issues, { max: 100 }); if (color !== undefined) palette.push(color); });
   }
   const generationMode = readEnum(raw.generationMode, generationModes, "plan.generationMode", issues);
@@ -347,18 +368,18 @@ function readPlan(value: unknown, issues: IssueList): EngineResultPlan | undefin
 }
 
 function readSlots(value: unknown, platform: ThemePlatform, issues: IssueList): (EngineResultSlot | undefined)[] | undefined {
-  const raws = readArray(value, `slots.${platform}`, issues);
+  const raws = readArray(value, `slots.${platform}`, issues, engineManifestLimits.slotsPerPlatform);
   return raws?.map((raw, index) => readSlot(raw, platform, `slots.${platform}[${index}]`, issues));
 }
 
 function readSlot(value: unknown, platform: ThemePlatform, path: string, issues: IssueList): EngineResultSlot | undefined {
   const raw = readObject(value, path, issues);
   if (!raw) return undefined;
-  const slotId = readString(raw.slotId, `${path}.slotId`, issues, { nonEmpty: true });
-  const role = readString(raw.role, `${path}.role`, issues, { nonEmpty: true });
-  const section = readString(raw.section, `${path}.section`, issues);
-  const group = readString(raw.group, `${path}.group`, issues);
-  const label = readString(raw.label, `${path}.label`, issues);
+  const slotId = readString(raw.slotId, `${path}.slotId`, issues, { nonEmpty: true, max: engineManifestLimits.id });
+  const role = readString(raw.role, `${path}.role`, issues, { nonEmpty: true, max: engineManifestLimits.id });
+  const section = readString(raw.section, `${path}.section`, issues, { max: engineManifestLimits.section });
+  const group = readString(raw.group, `${path}.group`, issues, { max: engineManifestLimits.section });
+  const label = readString(raw.label, `${path}.label`, issues, { max: engineManifestLimits.label });
   const slotPlatform = readEnum(raw.platform, platforms, `${path}.platform`, issues);
   if (slotPlatform !== undefined && slotPlatform !== platform) issues.add(`${path}.platform`, `${platform} 목록에 다른 플랫폼(${slotPlatform}) 슬롯이 있습니다`);
   const status = readEnum(raw.status, ["generated", "kit", "code-background", "color", "app-default", "bubble-material", "missing"] as const, `${path}.status`, issues);
@@ -378,8 +399,8 @@ function readSlot(value: unknown, platform: ThemePlatform, path: string, issues:
     }
     case "color": {
       if (raw.kind !== "color") issues.add(`${path}.kind`, "color여야 합니다");
-      const key = readString(raw.key, `${path}.key`, issues);
-      const hex = readString(raw.hex, `${path}.hex`, issues);
+      const key = readString(raw.key, `${path}.key`, issues, { max: engineManifestLimits.slotKey });
+      const hex = readString(raw.hex, `${path}.hex`, issues, { max: engineManifestLimits.hex });
       if (hex !== undefined && !/^#[0-9a-f]{6}$/.test(hex)) issues.add(`${path}.hex`, "소문자 #rrggbb여야 합니다");
       const alpha = raw.alpha === undefined ? undefined : readNumber(raw.alpha, `${path}.alpha`, issues);
       if (alpha !== undefined && (alpha < 0 || alpha > 1)) issues.add(`${path}.alpha`, "0..1이어야 합니다");
@@ -398,7 +419,7 @@ function readSlot(value: unknown, platform: ThemePlatform, path: string, issues:
     }
     case "missing": {
       const kind = readEnum(raw.kind, slotKinds, `${path}.kind`, issues);
-      const reason = readString(raw.reason, `${path}.reason`, issues);
+      const reason = readString(raw.reason, `${path}.reason`, issues, { max: engineManifestLimits.reason });
       return kind === undefined || reason === undefined ? undefined : { ...base, status, kind, reason };
     }
   }
@@ -447,7 +468,7 @@ function readIntegrated(value: unknown, issues: IssueList): EngineBubbleMaterial
   const raw = readObject(value, "bubbles.integrated", issues);
   if (!raw) return undefined;
   const assetPath = readJobPath(raw.assetPath, "bubbles.integrated.assetPath", issues);
-  const list = readArray(raw.bubbles, "bubbles.integrated.bubbles", issues);
+  const list = readArray(raw.bubbles, "bubbles.integrated.bubbles", issues, engineManifestLimits.integratedBubbles);
   if (list && list.length !== 4) issues.add("bubbles.integrated.bubbles", "정확히 4개여야 합니다");
   const bubbles: EngineIntegratedBubble[] = [];
   list?.forEach((entry, index) => {
