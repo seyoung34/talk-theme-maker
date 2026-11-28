@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "integration/**"]
   push:
-    branches: [main]
+    branches: [main, "integration/**"]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
