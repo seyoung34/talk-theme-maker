@@ -67,3 +67,11 @@ const archetypeAxes: Readonly<Record<ArchetypeId, BubbleAxes>> = {
 export function axesFromArchetype(id: ArchetypeId): BubbleAxes {
   return { ...archetypeAxes[id] };
 }
+
+/** 3축만 알 때 가장 가까운 원형(factory-v2 `closestArchetype`). 손실 변환이라 `compose.archetype`이 없을 때만 쓴다. */
+export function closestArchetype(axes: BubbleAxes): ArchetypeId {
+  if (axes.body === "character-body") return "body-bubble";
+  if (axes.position === "bottom-right" || axes.position === "bottom-left") return "below-speaker";
+  if (axes.contact === "apart" || axes.contact === "fused") return "corner-companion";
+  return "edge-lean";
+}
