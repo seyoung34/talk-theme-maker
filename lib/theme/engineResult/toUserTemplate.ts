@@ -1,5 +1,5 @@
 import { withThemeColorAlpha } from "@/lib/theme/color";
-import { getInitialSlotCandidateSelections, getSelectedCandidate, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
+import { getInitialSlotCandidateSelections, getSelectedCandidate, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -47,8 +47,16 @@ export type EngineImportResult =
 
 export const defaultEngineTemplateName = "AI 테마";
 
-export function engineResultToUserTemplate(manifest: EngineResultManifest, options: EngineImportOptions): EngineImportResult {
-  const { platform, files } = options;
+/** 한 플랫폼 슬롯 목록을 읽은 결과. `engineResultToUserTemplate`과 `engineResultToRoleDraft`가 같은 규칙을 쓰도록 한 곳에 둔다. */
+export type EnginePlatformImport = {
+  uploads: SlotUploads;
+  colors: SlotColors;
+  candidateSelections: SlotCandidateSelections;
+  report: EngineImportReport;
+  issues: string[];
+};
+
+export function importEnginePlatform(manifest: EngineResultManifest, platform: ThemePlatform, files: ReadonlyMap<string, Blob>): EnginePlatformImport {
   const slots = getThemeSlots(platform);
   const slotsById = new Map(slots.map((slot) => [slot.id, slot]));
   const template = getThemeTemplate("basic");
@@ -106,7 +114,12 @@ export function engineResultToUserTemplate(manifest: EngineResultManifest, optio
         break;
     }
   }
+  return { uploads, colors, candidateSelections, report, issues };
+}
 
+export function engineResultToUserTemplate(manifest: EngineResultManifest, options: EngineImportOptions): EngineImportResult {
+  const { platform, files } = options;
+  const { uploads, colors, candidateSelections, report, issues } = importEnginePlatform(manifest, platform, files);
   if (issues.length) return { ok: false, issues };
 
   const draft: EngineTemplateDraft = {
