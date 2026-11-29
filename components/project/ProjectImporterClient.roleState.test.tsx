@@ -11,11 +11,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * 스텁이 붙잡은 props(`quickEditProps`)로 화면 핸들러를 호출하고, `window.__editorDebug`로 정본을 읽는다.
  */
 
+type SlotLike = { id: string; role: string; kind: string; section: string };
+type QuickEditProps = {
+  colors: Record<string, string>;
+  uploads: Record<string, Array<{ id: string }> | undefined>;
+  selections: Record<string, string | undefined>;
+  onColorChange: (slot: SlotLike, value: string) => void;
+  onSelectAdminAsset: (slot: SlotLike, asset: unknown) => void;
+  onCopyBubbleToPair: (slot: SlotLike) => void;
+  onOpenBubbleBuilder: () => void;
+};
+type PreviewProps = { onSelectSlot: (slotId: string) => void };
 const harness = vi.hoisted(() => ({
   bootstrap: undefined as undefined | Record<string, (...args: never[]) => unknown>,
-  quickEditProps: undefined as undefined | Record<string, (...args: never[]) => unknown> & Record<string, unknown>,
-  bubbleDialogProps: undefined as undefined | Record<string, unknown> & { onApply: (result: unknown, files: unknown) => unknown },
+  quickEditProps: undefined as unknown,
+  previewProps: undefined as unknown,
+  bubbleDialogProps: undefined as unknown,
 }));
+const quickProps = () => harness.quickEditProps as QuickEditProps;
+const previewProps = () => harness.previewProps as PreviewProps;
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
@@ -23,6 +37,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/link", () => ({ default: ({ children, href, ...rest }: { children: ReactNode; href: string }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@/lib/analytics/ga4", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/analytics/ga4")>()), trackAnalyticsEvent: vi.fn() }));
+const adminAssetToFile = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/theme/adminAssets", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/theme/adminAssets")>()), adminAssetToFile }));
 vi.mock("@/components/project/hooks/useSingleEditorTab", () => ({ useSingleEditorTab: () => "acquired" }));
 vi.mock("@/components/project/hooks/useViewportMode", () => ({ useViewportMode: () => "desktop" }));
 vi.mock("@/components/project/hooks/useUnsavedChangesWarning", () => ({ useUnsavedChangesWarning: () => undefined }));
@@ -48,12 +64,12 @@ vi.mock("@/components/project/hooks/useProjectExport", () => ({
 }));
 // 화면 조각: 이 테스트가 보는 것은 상태 배선이라 그리지 않는다. 편집 핸들러가 들어 있는 두 컴포넌트는 props를 붙잡는다.
 vi.mock("@/components/project/ProjectQuickEditPanel", () => ({
-  ProjectQuickEditPanel: (props: Record<string, never>) => { harness.quickEditProps = props; return null; },
+  ProjectQuickEditPanel: (props: unknown) => { harness.quickEditProps = props; return null; },
 }));
 vi.mock("@/components/editor/BubbleBuilderDialog", () => ({
-  BubbleBuilderDialog: (props: never) => { harness.bubbleDialogProps = props; return null; },
+  BubbleBuilderDialog: (props: unknown) => { harness.bubbleDialogProps = props; return null; },
 }));
-vi.mock("@/components/project/ProjectPreviewPanel", () => ({ ProjectPreviewPanel: () => null }));
+vi.mock("@/components/project/ProjectPreviewPanel", () => ({ ProjectPreviewPanel: (props: unknown) => { harness.previewProps = props; return null; } }));
 vi.mock("@/components/project/MobileQuickEditPanel", () => ({ MobileQuickEditPanel: () => null }));
 vi.mock("@/components/project/MobileScaledPreview", () => ({ MobileScaledPreview: () => null }));
 vi.mock("@/components/project/MobileEditActionBar", () => ({ MobileEditActionBar: () => null }));
@@ -70,9 +86,9 @@ import { createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/dr
 import { clearAutosaveDraft, readAutosaveDraft, writeAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { clearRecoveryDraft, readRecoveryDraft, saveRecoveryDraft } from "@/lib/theme/project/recoveryDraft";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
-import { liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
+import type { RoleDraft } from "@/lib/theme/role/projection";
 import { roleToSlot, rolesVisibleOn, type CanonicalRole } from "@/lib/theme/role/registry";
-import { listUserTemplateRecords } from "@/lib/theme/userTemplates";
+import { getThemeSlots } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 const androidOnlyRole = [...rolesVisibleOn("android")].find((role) => !rolesVisibleOn("ios").has(role) && roleToSlot(role, "android")!.kind === "color" && !roleToSlot(role, "android")!.autoColorRecipe) as CanonicalRole;
@@ -85,6 +101,19 @@ const slotId = (role: CanonicalRole, platform: ThemePlatform) => roleToSlot(role
 
 type Debug = { getPlatform: () => ThemePlatform; switchPlatform: (p: ThemePlatform) => { ok: boolean; reason?: string }; snapshot: () => { platform: ThemePlatform; roleDraft: null | { colors: Record<string, string | undefined> } } };
 const debug = () => (window as unknown as { __editorDebug: Debug }).__editorDebug;
+
+/** 활성 플랫폼의 기본 상태를 부트스트랩이 하는 방식 그대로 심고 편집기를 준비 상태로 만든다. */
+async function loadPlatform(platform: ThemePlatform) {
+  const view = createInitialThemeDraft(platform, "basic");
+  await act(async () => {
+    harness.bootstrap!.setTemplateId("basic" as never);
+    harness.bootstrap!.setPlatform(platform as never);
+    harness.bootstrap!.replaceDraft(view as never);
+    harness.bootstrap!.seedRoleDraft!(createRoleDraftFromView(view, platform, "basic") as never);
+    harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
+    harness.bootstrap!.onAutosaveArmed(null as never);
+  });
+}
 
 /** iOS가 활성이고 숨겨진 Android 전용 색을 가진 편집 상태를 부트스트랩이 하는 방식 그대로 심는다. */
 async function loadIosStateWithHiddenAndroidValue() {
@@ -156,12 +185,12 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     await act(async () => { expect(debug().switchPlatform("ios")).toEqual({ ok: true }); });
     await act(async () => { expect(debug().switchPlatform("android")).toEqual({ ok: true }); });
     expect(debug().snapshot().roleDraft?.colors).toEqual({});
-    const colors = harness.quickEditProps!.colors as Record<string, string>;
+    const colors = quickProps().colors;
     expect(Object.values(colors)).not.toContain("#FF334455");
     expect(Object.values(colors)).not.toContain("#FF778899");
     // 전환 왕복 뒤 iOS 뷰에서도 iOS 전용 값이 돌아오지 않는다.
     await act(async () => { debug().switchPlatform("ios"); });
-    expect(Object.values(harness.quickEditProps!.colors as Record<string, string>)).not.toContain("#FF778899");
+    expect(Object.values(quickProps().colors)).not.toContain("#FF778899");
   });
 
   it("자동 저장 레코드와 복구 초안을 모두 지운다", async () => {
@@ -180,7 +209,7 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     await renderIosStateThenStartDefault();
     await waitFor(() => expect(debug().getPlatform()).toBe("android"));
     // 새 작업에서 편집 한 번 → 자동 저장(2.5초 debounce)
-    await act(async () => { (harness.quickEditProps!.onColorChange as (slot: unknown, value: string) => void)({ id: slotId("main_title_color", "android"), role: "main_title_color", kind: "color", section: "main" }, "#FF010203"); });
+    await act(async () => { quickProps().onColorChange({ id: slotId("main_title_color", "android"), role: "main_title_color", kind: "color", section: "main" }, "#FF010203"); });
     await waitFor(async () => {
       const record = await readAutosaveDraft("user");
       expect(record).not.toBeNull();
@@ -207,6 +236,87 @@ describe("ProjectImporterClient: 플래그 꺼짐", () => {
   });
 });
 
-// 같은 하네스를 비동기 경합 테스트가 쓴다(아래 describe는 경합 수정과 함께 채운다).
-void liftDraftFromPlatform;
-void listUserTemplateRecords;
+describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플랫폼 전환", () => {
+  const defer = <T,>() => {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => { resolve = r; });
+    return { promise, resolve };
+  };
+  const androidSlot = (role: string) => getThemeSlots("android").find((slot) => slot.role === role)!;
+
+  it("추천 에셋 파일을 변환하는 동안에는 전환을 막고, 끝난 뒤 결과는 원래 플랫폼 슬롯에 쓰이며 전환이 가능해진다", async () => {
+    const deferred = defer<File>();
+    adminAssetToFile.mockReturnValue(deferred.promise);
+    render(<ProjectImporterClient mode="user" />);
+    await loadPlatform("android");
+    const slot = androidSlot("chat_background");
+
+    act(() => quickProps().onSelectAdminAsset(slot, { id: "asset-1", name: "a" }));
+    let result!: { ok: boolean; reason?: string };
+    act(() => { result = debug().switchPlatform("ios"); });
+    expect(result).toEqual({ ok: false, reason: "materialization-pending" });
+    expect(debug().getPlatform()).toBe("android");
+
+    await act(async () => { deferred.resolve(new File([new Uint8Array(2)], "a.png", { type: "image/png" })); });
+    expect(quickProps().uploads[slot.id]?.[0]?.id).toBe("asset-1");
+    expect(quickProps().selections[slot.id]).toBe("asset-1");
+
+    act(() => { result = debug().switchPlatform("ios"); });
+    expect(result).toEqual({ ok: true });
+    const iosSlot = getThemeSlots("ios").find((candidate) => candidate.role === "chat_background")!;
+    expect(quickProps().uploads[iosSlot.id]?.[0]?.id).toBe("asset-1");
+    // 이전 플랫폼 슬롯 키가 새 뷰에 새어 들어가지 않는다.
+    expect(Object.keys(quickProps().uploads)).not.toContain(slot.id);
+  });
+
+  it("말풍선 짝 복사가 실패해도 대기 횟수가 풀려 전환할 수 있다", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("network"))));
+    render(<ProjectImporterClient mode="user" />);
+    await loadPlatform("android");
+    await act(async () => { quickProps().onCopyBubbleToPair(androidSlot("bubble_me_1")); });
+    let result!: { ok: boolean };
+    act(() => { result = debug().switchPlatform("ios"); });
+    expect(result).toEqual({ ok: true });
+    vi.unstubAllGlobals();
+  });
+
+  it("말풍선 짝 복사의 fetch가 진행 중이면 전환을 막고, 끝난 뒤 복사본은 원래 플랫폼 슬롯에 쓰인다", async () => {
+    const deferred = defer<Response>();
+    vi.stubGlobal("fetch", vi.fn(() => deferred.promise));
+    render(<ProjectImporterClient mode="user" />);
+    await loadPlatform("android");
+    const source = androidSlot("bubble_me_1");
+    const target = androidSlot("bubble_me_2");
+
+    act(() => quickProps().onCopyBubbleToPair(source));
+    let result!: { ok: boolean; reason?: string };
+    act(() => { result = debug().switchPlatform("ios"); });
+    expect(result).toEqual({ ok: false, reason: "materialization-pending" });
+
+    await act(async () => { deferred.resolve(new Response(new Blob([new Uint8Array(3)], { type: "image/png" }))); });
+    expect(Object.keys(quickProps().uploads)).toContain(target.id);
+    act(() => { result = debug().switchPlatform("ios"); });
+    expect(result).toEqual({ ok: true });
+    expect(Object.keys(quickProps().uploads)).not.toContain(target.id);
+    vi.unstubAllGlobals();
+  });
+
+  it("말풍선 빌더가 열려 있는 동안에는 전환을 막고, 닫으면 전환할 수 있다", async () => {
+    render(<ProjectImporterClient mode="user" />);
+    await loadPlatform("android");
+    const bubble = androidSlot("bubble_me_1");
+    act(() => previewProps().onSelectSlot(bubble.id));
+    act(() => quickProps().onOpenBubbleBuilder());
+    const dialog = () => harness.bubbleDialogProps as { open: boolean; onOpenChange: (open: boolean) => void };
+    expect(dialog().open).toBe(true);
+
+    let result!: { ok: boolean; reason?: string };
+    act(() => { result = debug().switchPlatform("ios"); });
+    expect(result).toEqual({ ok: false, reason: "busy" });
+    expect(debug().getPlatform()).toBe("android");
+
+    act(() => dialog().onOpenChange(false));
+    act(() => { result = debug().switchPlatform("ios"); });
+    expect(result).toEqual({ ok: true });
+  });
+});

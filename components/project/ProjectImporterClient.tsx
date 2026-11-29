@@ -225,8 +225,19 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const roleDraftEnabled = isRoleDraftReadEnabled();
   const platformSwitchBusyRef = useRef(false);
   const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
+  // 슬롯 키로 결과를 쓰는데 await가 끼는 작업(말풍선 짝 복사의 fetch, 추천 에셋 파일 변환). 끝나기 전에 플랫폼이 바뀌면 이전 플랫폼의
+  // 슬롯 키가 새 뷰에 써진다. 저장·내보내기 차단(`blockWhileMaterializationPending`)과는 따로 세어, 그쪽 동작은 바꾸지 않고 전환만 막는다.
+  const platformBoundInflightRef = useRef(0);
+  const runPlatformBound = useCallback(async <T,>(task: () => Promise<T>): Promise<T> => {
+    platformBoundInflightRef.current += 1;
+    try {
+      return await task();
+    } finally {
+      platformBoundInflightRef.current -= 1;
+    }
+  }, []);
   const isMaterializationPending = useCallback(
-    () => pendingSlotReadCountRef.current > 0 || pendingBubbleDecorationReadsRef.current,
+    () => pendingSlotReadCountRef.current > 0 || pendingBubbleDecorationReadsRef.current || platformBoundInflightRef.current > 0,
     [],
   );
   const handlePlatformSwitchBlocked = useCallback((reason: string) => {
@@ -687,7 +698,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   const exportExitGuardActive = isExporting && !isExportQueued;
   // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
-  platformSwitchBusyRef.current = isSavingTemplate || isSavingSystemTemplate || isExporting || isPreparingExport || exportDialogOpen || saveDialogOpen || systemSaveDialogOpen || exitConfirmOpen;
+  // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
+  platformSwitchBusyRef.current = isSavingTemplate || isSavingSystemTemplate || isExporting || isPreparingExport || exportDialogOpen || saveDialogOpen || systemSaveDialogOpen || exitConfirmOpen || bubbleBuilderOpen;
   const hasPendingSlotReads = pendingSlotReadCount > 0;
   const hasPendingMaterialization = hasPendingSlotReads || pendingBubbleDecorationReads;
   shouldConfirmExitRef.current = hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization;
@@ -1195,7 +1207,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     trackAnalyticsEvent("candidate_selected", buildCandidateSelectedParams({ slotRole: slot.role, section: slot.section, assetSource }));
   };
 
-  const copyBubbleToPair = async (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => {
+  const copyBubbleToPair = (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => runPlatformBound(() => copyBubbleToPairInner(sourceSlot, targetSlot));
+  const copyBubbleToPairInner = async (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => {
     invalidatePendingSlotUpload(targetSlot.id);
     const uploadPlan = planSharedUploadCopy(sourceSlot, targetSlot, uploads, candidateSelections, slots);
     const sourceCandidate = getSelectedCandidate(sourceSlot, candidateSelections, templateId, activeTemplate);
@@ -1259,7 +1272,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     void copyBubbleToPair(sourceSlot, targetSlot);
   };
 
-  const selectAdminAsset = async (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => {
+  const selectAdminAsset = (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => runPlatformBound(() => selectAdminAssetInner(slot, asset));
+  const selectAdminAssetInner = async (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => {
     invalidatePendingSlotUpload(slot.id);
     // canary 계정 여부는 export dialog에서 인증 상태를 확인한 뒤 확정된다. 선택 시에는
     // metadata와 File을 함께 보존해 비-canary 사용자가 catalog ref를 보내지 않고 기존
