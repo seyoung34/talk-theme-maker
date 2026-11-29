@@ -237,10 +237,17 @@ describe("composedBubblesToDraftPatch", () => {
     const result = await composeEngineBubbles(manifest, loadAll, { platforms: ["ios"], dom: fakeDom({ read: [], generate: [] }) });
     if (!result.ok) throw new Error(result.issues.join());
     const patch = composedBubblesToDraftPatch(result.platforms.ios!, "ios");
+    const replaced = Object.keys(patch.uploads)[0];
+    imported.draft.bubbleEdits.flipX = { [replaced]: true, unrelated: true };
+    const oldRange = { start: 1, end: 2 };
+    imported.draft.bubbleEdits.markers[replaced] = { top: oldRange, right: oldRange, bottom: oldRange, left: oldRange };
     const merged = applyDraftPatch(imported.draft, patch);
     expect(Object.keys(merged.uploads).length).toBe(Object.keys(imported.draft.uploads).length + 4);
     for (const slotId of Object.keys(imported.draft.uploads)) expect(merged.uploads[slotId]).toBe(imported.draft.uploads[slotId]);
     expect(merged.colors).toBe(imported.draft.colors);
+    expect(merged.bubbleEdits.flipX).toEqual({ unrelated: true });
+    expect(merged.bubbleEdits.markers[replaced]).toBeUndefined();
+    expect(imported.draft.bubbleEdits.flipX?.[replaced]).toBe(true);
     expect(Object.keys(imported.draft.bubbleDesigns ?? {})).toEqual([]);
     expect(Object.keys(merged.bubbleDesigns ?? {}).sort()).toEqual(["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"]);
   });

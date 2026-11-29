@@ -43,16 +43,18 @@ export function composedBubblesToDraftPatch(set: GeneratedBubbleSet, platform: T
 
 /** 조각을 draft에 합친다. draft의 다른 슬롯 값은 건드리지 않는다. */
 export function applyDraftPatch(draft: EngineTemplateDraft, patch: BubbleDraftPatch): EngineTemplateDraft {
+  const replaced = new Set(Object.keys(patch.uploads));
+  const keepOtherSlots = <T,>(values: Partial<Record<string, T>>) => Object.fromEntries(Object.entries(values).filter(([id]) => !replaced.has(id))) as Partial<Record<string, T>>;
   return {
     ...draft,
     uploads: { ...draft.uploads, ...patch.uploads },
     candidateSelections: { ...draft.candidateSelections, ...patch.candidateSelections },
     bubbleEdits: {
-      geometry: { ...draft.bubbleEdits.geometry, ...patch.bubbleEdits.geometry },
-      markers: { ...draft.bubbleEdits.markers, ...patch.bubbleEdits.markers },
-      insets: { ...draft.bubbleEdits.insets, ...patch.bubbleEdits.insets },
-      stretch: { ...draft.bubbleEdits.stretch, ...patch.bubbleEdits.stretch },
-      flipX: { ...draft.bubbleEdits.flipX },
+      geometry: { ...keepOtherSlots(draft.bubbleEdits.geometry), ...patch.bubbleEdits.geometry },
+      markers: { ...keepOtherSlots(draft.bubbleEdits.markers), ...patch.bubbleEdits.markers },
+      insets: { ...keepOtherSlots(draft.bubbleEdits.insets), ...patch.bubbleEdits.insets },
+      stretch: { ...keepOtherSlots(draft.bubbleEdits.stretch), ...patch.bubbleEdits.stretch },
+      flipX: { ...keepOtherSlots(draft.bubbleEdits.flipX ?? {}), ...patch.bubbleEdits.flipX },
     },
     bubbleDesigns: { ...draft.bubbleDesigns, ...patch.bubbleDesigns },
     bubbleDecorationSources: { ...draft.bubbleDecorationSources, ...patch.bubbleDecorationSources },
