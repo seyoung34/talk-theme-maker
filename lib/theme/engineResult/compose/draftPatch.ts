@@ -1,4 +1,6 @@
-import { getBubbleVariantGeometry, getIosBubbleGeometry, type BubbleDecorationSources, type BubbleDesigns } from "@/lib/theme/bubbleBuilder";
+import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
+import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
+import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
 import type { SlotCandidateSelections, SlotUploads } from "@/lib/theme/project/state";
 import { getThemeSlots } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -23,30 +25,20 @@ export type BubbleDraftPatch = {
 
 export function composedBubblesToDraftPatch(set: GeneratedBubbleSet, platform: ThemePlatform): BubbleDraftPatch {
   const slots = getThemeSlots(platform);
-  const patch: BubbleDraftPatch = {
-    uploads: {},
-    candidateSelections: {},
-    bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} },
-    bubbleDesigns: {},
-    bubbleDecorationSources: {},
-  };
+  let draft = createEmptyThemeDraft();
   for (const bubble of set.bubbles) {
     const slot = slots.find((item) => item.role === bubble.role);
     if (!slot) throw new Error(`${platform} 슬롯에 ${bubble.role}이(가) 없습니다.`);
     const spec = set.recipes[bubble.side];
-    const uploadId = `${slot.id}:bubble-builder:${spec.familyId}:${spec.updatedAt}:${bubble.variant}`;
-    patch.uploads[slot.id] = [{ id: uploadId, file: bubble.file, source: "user" }];
-    patch.candidateSelections[slot.id] = uploadId;
-    if (bubble.asset.markers) patch.bubbleEdits.markers[slot.id] = bubble.asset.markers;
-    if (bubble.asset.insets) patch.bubbleEdits.insets[slot.id] = bubble.asset.insets;
-    if (bubble.asset.stretch) patch.bubbleEdits.stretch[slot.id] = bubble.asset.stretch;
-    const geometry = getIosBubbleGeometry(getBubbleVariantGeometry(spec.design, bubble.variant));
-    patch.bubbleEdits.geometry[slot.id] = { stretch: geometry.stretch, contentInsets: geometry.insets };
-    patch.bubbleDesigns[bubble.role] = spec;
+    draft = applyBubbleDesignToDraft(draft, slot, slots, { spec, asset: bubble.asset, warnings: [] }, set.decorationSources[bubble.side], spec.updatedAt, false);
   }
   // 장식 원본은 레이어 id가 key다. 같은 쪽(me/you)의 first·group 레이어를 모두 둔다: 레시피가 둘 다 가리킨다.
-  for (const side of ["me", "you"] as const) Object.assign(patch.bubbleDecorationSources, set.decorationSources[side]);
-  return patch;
+  for (const side of ["me", "you"] as const) Object.assign(draft.bubbleDecorationSources, set.decorationSources[side]);
+  return {
+    uploads: draft.uploads, candidateSelections: draft.candidateSelections,
+    bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch, flipX: draft.bubbleFlipX },
+    bubbleDesigns: draft.bubbleDesigns, bubbleDecorationSources: draft.bubbleDecorationSources,
+  };
 }
 
 /** 조각을 draft에 합친다. draft의 다른 슬롯 값은 건드리지 않는다. */

@@ -73,7 +73,7 @@ import { getAdminCompatibilitySlots, getAuthoringSlots } from "@/lib/theme/proje
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { clearRecoveryDraft, saveRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import type { EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
-import { getBubbleDecorationLayers, getBubbleVariantGeometry, getIosBubbleGeometry } from "@/lib/theme/bubbleBuilder";
+import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
 import { createLatestRequestTracker, materializeFile } from "@/lib/theme/project/materializeFile";
 import type { BubbleBuilderSide, BubbleBuilderVariant, BubbleDesigns, BubbleFamilyDesignSpec, GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
@@ -531,6 +531,12 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const selectedBubblePairSlot = selectedSlot ? slots.find((slot) => slot.role === getBubblePairRole(selectedSlot.role)) : undefined;
   const selectedBubbleVariant = selectedSlot ? bubbleVariantFromRole(selectedSlot.role) : null;
   const selectedBubbleDesign = selectedSlot && selectedBubbleSlot ? getBubbleDesign(bubbleDesigns, selectedSlot.role, selectedBubbleSlot) : undefined;
+  const openBubbleBuilder = () => {
+    if (selectedBubbleDesign?.design.variants) {
+      if (!window.confirm("합성 말풍선은 다시 편집할 수 없습니다. 새 말풍선을 만들까요? 적용하기 전까지 기존 말풍선은 유지됩니다.")) return;
+    }
+    setBubbleBuilderOpen(true);
+  };
   const completion = getCompletion(slots, uploads, colors, candidateSelections, templateId, activeTemplate, authoringSlots);
   const {
     adminAssetCursor,
@@ -1252,57 +1258,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       return false;
     }
     invalidatePendingSlotUpload(selectedSlot.id);
-    const generatedAt = Date.now();
-    const uploadId = `${selectedSlot.id}:bubble-builder:${result.spec.familyId}:${generatedAt}:${result.asset.variant}`;
-
-    const nextDraft = {
-      ...draft,
-      uploads: { ...uploads },
-      remoteUploadRefs: { ...remoteUploadRefs },
-      candidateSelections: { ...candidateSelections },
-      bubbleGeometry: { ...bubbleGeometry },
-      bubbleMarkers: { ...bubbleMarkers },
-      bubbleInsets: { ...bubbleInsets },
-      bubbleStretch: { ...bubbleStretch },
-      bubbleFlipX: { ...bubbleFlipX },
-      bubbleDesigns: { ...bubbleDesigns, [selectedSlot.role]: result.spec },
-      bubbleDecorationSources: { ...bubbleDecorationSources },
-      colors: { ...colors },
-    };
-    nextDraft.uploads[selectedSlot.id] = [...(nextDraft.uploads[selectedSlot.id] ?? []), { id: uploadId, file: result.asset.file, source: "user" as const }];
-    delete nextDraft.remoteUploadRefs[selectedSlot.id];
-    nextDraft.candidateSelections[selectedSlot.id] = uploadId;
-    delete nextDraft.bubbleMarkers[selectedSlot.id];
-    delete nextDraft.bubbleInsets[selectedSlot.id];
-    delete nextDraft.bubbleStretch[selectedSlot.id];
-    delete nextDraft.bubbleGeometry[selectedSlot.id];
-    // 빌더가 만든 그림은 이미 원하는 방향으로 그려져 있다. 이전 그림의 반전을 물려받지 않는다.
-    delete nextDraft.bubbleFlipX[selectedSlot.id];
-    if (result.asset.markers) nextDraft.bubbleMarkers[selectedSlot.id] = result.asset.markers;
-    if (result.asset.insets) nextDraft.bubbleInsets[selectedSlot.id] = result.asset.insets;
-    if (result.asset.stretch) nextDraft.bubbleStretch[selectedSlot.id] = result.asset.stretch;
-    const generatedGeometry = getIosBubbleGeometry(getBubbleVariantGeometry(result.spec.design, result.asset.variant));
-    nextDraft.bubbleGeometry[selectedSlot.id] = { stretch: generatedGeometry.stretch, contentInsets: generatedGeometry.insets };
-    if (result.spec.design.syncTextColorOnApply) {
-      const colorRole = result.spec.side === "me" ? "chat_bubble_me_color" : "chat_bubble_you_color";
-      const colorSlot = slots.find((slot) => slot.role === colorRole);
-      if (colorSlot) nextDraft.colors[colorSlot.id] = result.spec.design.textColor;
-    }
-    // 장식 원본은 레이어 id를 key로 보관한다. 제거된 레이어와 단일 장식 시절 key는 함께 정리한다.
-    const previousDesign = bubbleDesigns[selectedSlot.role];
-    const nextLayers = result.spec.design.decorations ?? [];
-    const nextLayerIds = new Set(nextLayers.map((layer) => layer.id));
-    if (previousDesign) {
-      for (const previousLayer of getBubbleDecorationLayers(previousDesign)) {
-        if (!nextLayerIds.has(previousLayer.id)) delete nextDraft.bubbleDecorationSources[previousLayer.id];
-      }
-    }
-    delete nextDraft.bubbleDecorationSources[result.spec.familyId];
-    for (const layer of nextLayers) {
-      const file = decorationFiles[layer.id];
-      if (file) nextDraft.bubbleDecorationSources[layer.id] = file;
-    }
-    replaceDraft(nextDraft);
+    replaceDraft(applyBubbleDesignToDraft(draft, selectedSlot, slots, result, decorationFiles, Date.now()));
     const warningSuffix = result.warnings.length ? ` ${result.warnings[0].message}` : "";
     setNotice({ tone: result.warnings.length ? "warning" : "success", message: `${selectedSlot.label} 슬롯에 말풍선을 적용했습니다.${warningSuffix}` });
     if (selectedSlot) scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "builder" });
@@ -1427,7 +1383,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       onStretchChange={(stretch) => { if (!selectedSlot) return; setBubbleGeometry((current) => omitBubbleEditValue(current, selectedSlot.id)); setBubbleStretch((current) => ({ ...current, [selectedSlot.id]: stretch })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "stretch" }); }}
       candidateOpen={candidateOpen}
       onToggleCandidates={() => setCandidateOpen((current) => !current)}
-      onOpenBubbleBuilder={() => setBubbleBuilderOpen(true)}
+      onOpenBubbleBuilder={openBubbleBuilder}
       onCopyBubbleToPair={requestBubbleCopyToPair}
       onBubblePreviewChange={(edit) => { if (selectedSlot) setLiveBubblePreview({ role: selectedSlot.role, edit }); }}
     />
@@ -1482,7 +1438,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       onMarkersChange={(markers) => { if (!selectedSlot) return; setBubbleMarkers((current) => ({ ...current, [selectedSlot.id]: markers })); }}
       onInsetsChange={(insets) => { if (!selectedSlot) return; setBubbleInsets((current) => ({ ...current, [selectedSlot.id]: insets })); }}
       onStretchChange={(stretch) => { if (!selectedSlot) return; setBubbleStretch((current) => ({ ...current, [selectedSlot.id]: stretch })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "geometry" }); }}
-      onOpenBubbleBuilder={() => setBubbleBuilderOpen(true)}
+      onOpenBubbleBuilder={openBubbleBuilder}
       onCopyBubbleToPair={requestBubbleCopyToPair}
       onBubblePreviewChange={(edit) => { if (selectedSlot) setLiveBubblePreview({ role: selectedSlot.role, edit }); }}
       candidateGridExpanded={mobileCandidateGridExpanded}
@@ -1529,7 +1485,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   // 1/3이라 색상 밀림은 일어나지 않는다. 면끼리의 차이라 축소에도 그대로 남는다.
   return (
     <main className="min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#eef1f5] px-3 py-3 text-[#111827] md:px-4 md:py-4 lg:h-[100dvh] lg:overflow-hidden">
-      {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
+      {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign?.design.variants ? undefined : selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
       {notice ? <HeaderNotice notice={notice} onDismiss={dismissNotice} /> : null}
       {pendingAutosave ? (
         <AutosaveResumeDialog
