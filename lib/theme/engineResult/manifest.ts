@@ -6,7 +6,8 @@ import type { ThemePlatform, ThemeSlotKind } from "@/lib/theme/types";
  *
  * 계약 원본은 factory-v2의 `src/contracts/engine-result.ts`(zod)와 `docs/decisions/0020`이다.
  * 이 저장소에는 `zod`가 없고 Workers 번들에 의존성을 늘리지 않으려고, 같은 규칙을 손으로 쓴 타입 가드로 옮겼다.
- * 계약이 바뀌면 매니페스트의 `version`이 올라가므로 여기서는 `version === 1`만 받는다.
+ * 선택 필드의 추가는 `version`을 올리지 않는다(결정 0021). 필드를 지우거나 필수로 바꾸거나 의미를 바꿀 때만 `version`이 오르므로
+ * 여기서는 `version === 1`만 받고, 모르는 선택 필드는 버린다.
  *
  * 아직 어떤 화면·라우트에서도 부르지 않는다(합치기 2단계). 엔진 호출·말풍선 합성은 이 파일의 범위가 아니다.
  */
@@ -98,6 +99,26 @@ export type EngineBubbleAdjust = {
   accent?: { offsetX: number; offsetY: number; scale: number; flipX: boolean };
 };
 
+export const engineComposeArchetypes = ["corner-companion", "edge-lean", "body-bubble", "below-speaker"] as const;
+export const engineComposePoseKinds = ["sitting", "lying-on-edge", "standing", "hanging", "peeking", "other"] as const;
+export const engineComposePoseContacts = ["on-edge", "beside"] as const;
+export const engineComposeFacings = ["left", "right", "front"] as const;
+
+/**
+ * 말풍선 합성이 읽는 선택 입력(`bubbles.compose`, 결정 0021). **필드마다 따로, 관대하게** 읽는다: 모르는 값이면 그 필드만 비우고
+ * 합성의 기본값으로 물러난다. 한 필드가 틀려도 매니페스트나 `compose` 전체를 거절하지 않는다. 읽을 수 있는 필드가 없으면 `compose`가 없다.
+ * 값은 모두 열거형이나 참/거짓이라 길이 상한이 따로 필요 없다.
+ */
+export type EngineBubbleCompose = {
+  archetype?: (typeof engineComposeArchetypes)[number];
+  generated?: boolean;
+  bodyShape?: "square";
+  poseKind?: (typeof engineComposePoseKinds)[number];
+  poseContact?: (typeof engineComposePoseContacts)[number];
+  characterFacing?: (typeof engineComposeFacings)[number];
+  partnerFacing?: (typeof engineComposeFacings)[number];
+};
+
 export type EngineIntegratedBubble = { role: EngineBubbleRole; path: string; geometryPath: string };
 
 /** 말풍선 4종의 합성 전 재료. 합성은 원본 브라우저가 한다(3단계). */
@@ -110,6 +131,8 @@ export type EngineBubbleMaterials = {
   characterPath?: string;
   partnerPath?: string;
   adjust?: EngineBubbleAdjust;
+  /** 합성 입력(분리형에서만). 없으면 합성이 기본값으로 물러난다. */
+  compose?: EngineBubbleCompose;
   /** `integrated`에서 필수. 엔진이 한 장으로 그린 그림과 그 말풍선 4장·기하 파일. */
   integrated?: { assetPath: string; bubbles: EngineIntegratedBubble[] };
 };
@@ -449,6 +472,7 @@ function readBubbles(value: unknown, issues: IssueList): EngineBubbleMaterials |
   const partnerPath = readOptionalJobPath(raw, "partnerPath", "bubbles", issues);
   const adjust = raw.adjust === undefined ? undefined : readAdjust(raw.adjust, issues);
   const integrated = raw.integrated === undefined ? undefined : readIntegrated(raw.integrated, issues);
+  const compose = mode === "separated" ? readCompose(raw.compose, partnerPath !== undefined) : undefined;
 
   if (mode === "separated" && characterPath === undefined) issues.add("bubbles.characterPath", "separated 모드는 캐릭터 이미지가 필요합니다");
   if (mode === "integrated" && integrated === undefined) issues.add("bubbles.integrated", "integrated 모드는 엔진이 만든 일체형 그림이 필요합니다");
@@ -460,8 +484,37 @@ function readBubbles(value: unknown, issues: IssueList): EngineBubbleMaterials |
     ...(characterPath !== undefined ? { characterPath } : {}),
     ...(partnerPath !== undefined ? { partnerPath } : {}),
     ...(adjust ? { adjust } : {}),
+    ...(compose ? { compose } : {}),
     ...(integrated ? { integrated } : {}),
   };
+}
+
+/**
+ * `bubbles.compose`를 필드별로 관대하게 읽는다(결정 0021의 읽기 규칙). 이슈를 쌓지 않는다: 틀린 필드는 조용히 버려서
+ * 합성이 기본값으로 물러나게 한다. 일체형에는 합성 입력이 없으므로 호출하지 않는다. 전제가 없는 필드도 버린다:
+ * `partnerFacing`은 `partnerPath`가, `poseContact`는 `poseKind`가 있어야 한다.
+ */
+function readCompose(value: unknown, hasPartner: boolean): EngineBubbleCompose | undefined {
+  if (!isRecord(value)) return undefined;
+  const pick = <T extends string>(candidate: unknown, options: readonly T[]): T | undefined =>
+    typeof candidate === "string" && (options as readonly string[]).includes(candidate) ? (candidate as T) : undefined;
+  const archetype = pick(value.archetype, engineComposeArchetypes);
+  const generated = typeof value.generated === "boolean" ? value.generated : undefined;
+  const bodyShape = pick(value.bodyShape, ["square"] as const);
+  const poseKind = pick(value.poseKind, engineComposePoseKinds);
+  const poseContact = poseKind !== undefined ? pick(value.poseContact, engineComposePoseContacts) : undefined;
+  const characterFacing = pick(value.characterFacing, engineComposeFacings);
+  const partnerFacing = hasPartner ? pick(value.partnerFacing, engineComposeFacings) : undefined;
+  const compose: EngineBubbleCompose = {
+    ...(archetype !== undefined ? { archetype } : {}),
+    ...(generated !== undefined ? { generated } : {}),
+    ...(bodyShape !== undefined ? { bodyShape } : {}),
+    ...(poseKind !== undefined ? { poseKind } : {}),
+    ...(poseContact !== undefined ? { poseContact } : {}),
+    ...(characterFacing !== undefined ? { characterFacing } : {}),
+    ...(partnerFacing !== undefined ? { partnerFacing } : {}),
+  };
+  return Object.keys(compose).length > 0 ? compose : undefined;
 }
 
 function readIntegrated(value: unknown, issues: IssueList): EngineBubbleMaterials["integrated"] {
