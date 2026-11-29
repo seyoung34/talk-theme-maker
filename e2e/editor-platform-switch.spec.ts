@@ -71,6 +71,22 @@ test.describe("편집기 플랫폼 전환 (정본 투영 재선택)", () => {
     expect(state.roleDraft?.colors[iosOnlyRole]).toBe("#FF0A0B0C");
   });
 
+  test("전환만 해도(다른 편집 없이) 활성 플랫폼이 자동 저장되어 새로고침 뒤 유지된다", async ({ page }) => {
+    await page.goto("/edit");
+    await waitForEditorReady(page);
+    await uploadSlotImage(page, { name: "e2e-switch-only.png", rgb: [60, 90, 200] });
+    await expectAutosaveSaved(page);
+
+    expect(await switchTo(page, "ios")).toEqual({ ok: true });
+    await page.waitForTimeout(autosaveDebounceMs + 1_000);
+    await expectAutosaveSaved(page);
+
+    await page.reload();
+    await page.getByRole("button", { name: "이어서 편집" }).click();
+    await waitForEditorReady(page);
+    expect((await snapshot(page)).platform).toBe("ios");
+  });
+
   test("전환만으로는 저장 안 한 변경이 되지 않는다(이탈 경고 없음)", async ({ page }) => {
     await page.goto("/edit");
     await waitForEditorReady(page);
