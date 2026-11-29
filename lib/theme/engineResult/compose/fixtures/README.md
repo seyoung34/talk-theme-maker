@@ -14,9 +14,9 @@
 
 ## 한계 (같은 결과를 기대하면 안 되는 곳)
 
-- 이미지의 **불투명 영역 상자**(`getOpaqueContentBox`)는 브라우저 캔버스로 재야 한다. 골든은 Node에서 같은 규칙으로(축소 없이) 잰 값을 **입력으로** 저장했고, 양쪽이 같은 값을 쓴다. 브라우저에서 잰 값과 같은지는 3-3에서 본다.
+- 이미지의 **불투명 영역 상자**(`getOpaqueContentBox`)는 브라우저 캔버스로 재야 한다. 골든은 Node에서 같은 규칙으로(축소 없이) 잰 값을 **입력으로** 저장했고, 양쪽이 같은 값을 쓴다. 브라우저에서 잰 값은 256px로 줄여 훑고 가장자리를 한 칸 넓히므로 최대 약 0.01(1200px 이미지에서 11px) 어긋난다. 그 결과 `generateBubbleSet` 안의 캔버스 맞춤이 골든보다 최대 1px 다를 수 있다(3-3의 `scripts/verify-compose-browser.mjs`가 측정·보고한다).
 - 캐릭터·상대 이미지는 같은 PNG다. 상대 쪽 경로(`partnerFile`)를 실제로 다르게 그린 이미지는 시험하지 않았다.
-- `autoStretchVariant`(그림을 그려 늘림점을 푸는 단계)와 `generateBubbleSet`은 캔버스가 필요해서 비교하지 않았다. 풀이기 자체(`solveStretch`)만 합성 이미지로 비교한다.
+- `autoStretchVariant`(그림을 그려 늘림점을 푸는 단계)와 `generateBubbleSet`은 캔버스가 필요해서 이 골든으로는 비교하지 않았다. 풀이기 자체(`solveStretch`)만 합성 이미지로 비교한다. 캔버스 쪽은 `scripts/verify-compose-browser.mjs`가 헤드리스 Chromium에서 factory 코드와 직접 비교한다(`FACTORY_V2_DIR`를 주면).
 - 매니페스트의 `continuation`·`partner`는 엔진이 작업의 말풍선 값(`bubbleValue`)을 먼저 읽고 계획(`plan`)으로 물러난다. factory 화면은 계획만 읽는다. 골든은 factory 쪽 입력을 매니페스트 값에 맞췄다(두 값이 다른 작업은 비교하지 않았다).
 
 ## 방향·가장자리 겹침 골든 (`facing-ledge-golden.json`)
