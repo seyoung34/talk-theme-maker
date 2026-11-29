@@ -18,3 +18,9 @@
 - 캐릭터·상대 이미지는 같은 PNG다. 상대 쪽 경로(`partnerFile`)를 실제로 다르게 그린 이미지는 시험하지 않았다.
 - `autoStretchVariant`(그림을 그려 늘림점을 푸는 단계)와 `generateBubbleSet`은 캔버스가 필요해서 비교하지 않았다. 풀이기 자체(`solveStretch`)만 합성 이미지로 비교한다.
 - 매니페스트의 `continuation`·`partner`는 엔진이 작업의 말풍선 값(`bubbleValue`)을 먼저 읽고 계획(`plan`)으로 물러난다. factory 화면은 계획만 읽는다. 골든은 factory 쪽 입력을 매니페스트 값에 맞췄다(두 값이 다른 작업은 비교하지 않았다).
+
+## 방향·가장자리 겹침 골든 (`facing-ledge-golden.json`)
+
+- `facing[]`: `estimateFacingFromMask`의 상수(`topShare`, `decisiveShift`)가 갈리는 경계 근처의 합성 실루엣(몸통 사각형 + 머리 사각형, 머리 위치를 한 칸씩 옮김)과 factory 함수의 결과(방향·점수·상자). `sensitiveTo`는 그 상수를 바꾸면 결과가 달라지는 케이스다. factory에도 이 추정만 보는 테스트가 없다.
+- `ledge[]`: 테두리 두께 2~6에서 `placeOnLedge`·`fitLedge`의 factory 결과. 겹침 상한(`ledgeSpec.overlapMax`)이 걸리는 4 이상을 포함한다.
+- 만든 스크립트: `generate-facing-ledge-golden.factory-v2.txt`(factory 복사본의 `src/zzgolden/facing.test.ts`에서 실행, factory 저장소에는 파일을 만들지 않았다).
