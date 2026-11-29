@@ -10,6 +10,7 @@ import { saveUserTemplate } from "@/lib/theme/userTemplates";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
+import type { RoleDraft } from "@/lib/theme/role/projection";
 import { validateTemplateName } from "@/lib/theme/templateName";
 import { resolveWorkOriginBundleId } from "@/lib/theme/templateOrigin";
 
@@ -26,6 +27,11 @@ type UseTemplatePersistenceOptions = {
   candidateSelections: SlotCandidateSelections;
   colors: SlotColors;
   ensureSystemTemplateUploadsHydrated: () => Promise<SlotUploads>;
+  /**
+   * 편집기 상태의 정본(`RoleDraft`)을 지금 시점으로 만든다(읽기 플래그 켬). `uploads`는 저장 직전에 수화한 업로드다.
+   * 정본을 넘기면 내 템플릿 저장이 숨겨진 role 값까지 그대로 싣는다(새 id·덮어쓰기 모두). 없으면 지금처럼 활성 플랫폼만 쓴다.
+   */
+  getRoleDraft?: (overrides?: { uploads: SlotUploads }) => RoleDraft | undefined;
   isAdminMode: boolean;
   mode: "user" | "admin";
   /** 저장에 성공한 시점을 알린다. 이탈 경고의 기준선을 갱신하는 데 쓴다. */
@@ -90,6 +96,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         bubbleEdits: { geometry: options.bubbleGeometry, markers: options.bubbleMarkers, insets: options.bubbleInsets, stretch: options.bubbleStretch, flipX: options.bubbleFlipX },
         bubbleDesigns: options.bubbleDesigns,
         bubbleDecorationSources: options.bubbleDecorationSources,
+        roleDraft: options.getRoleDraft?.({ uploads }),
         sourceSystemTemplateBundleId: originBundleId,
       });
       options.setSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId ?? null);
