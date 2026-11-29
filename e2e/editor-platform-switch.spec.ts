@@ -118,6 +118,28 @@ test.describe("편집기 플랫폼 전환 (정본 투영 재선택)", () => {
     expect(state.roleDraft?.colors[iosOnlyRole]).toBe("#FF0A0B0C");
   });
 
+  test("불러오기 실패 뒤 \"기본 템플릿으로 시작\"은 Android 기본 정본으로 돌아가고 전환이 정상 동작한다", async ({ page }) => {
+    // 없는 시스템 템플릿을 iOS로 여는 세션 → 불러오기 실패 화면(편집기 상태는 iOS).
+    await page.goto("/");
+    await page.evaluate(() => localStorage.setItem(
+      "kakaotalk-theme-maker:editor-session:user:v1",
+      JSON.stringify({ templateId: "basic", platform: "ios", systemTemplateId: "system-template:missing", editMode: "user" }),
+    ));
+    await page.goto("/edit");
+    const startDefault = page.getByRole("button", { name: "기본 템플릿으로 시작" });
+    await expect(startDefault).toBeVisible();
+    expect((await snapshot(page)).platform).toBe("ios");
+
+    await startDefault.click();
+    await waitForEditorReady(page);
+    const state = await snapshot(page);
+    expect(state.platform).toBe("android");
+    expect(state.roleDraft?.colors).toEqual({});
+    expect(await switchTo(page, "ios")).toEqual({ ok: true });
+    expect(await switchTo(page, "android")).toEqual({ ok: true });
+    expect((await snapshot(page)).roleDraft?.colors).toEqual({});
+  });
+
   test("새로 시작하면 숨겨진 role 값까지 지워진다", async ({ page }) => {
     await page.goto("/edit");
     await waitForEditorReady(page);
