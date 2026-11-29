@@ -1,0 +1,66 @@
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, it } from "vitest";
+import { estimateFacingFromMask, placeOnLedge, supportProfileFromMask, type RgbaImage } from "@/harness";
+import { fitLedge } from "@/harness/compose/ledgeFit";
+
+type Rect = [number, number, number, number];
+function mask(width: number, height: number, rects: Rect[]): RgbaImage {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (const [x0, y0, x1, y1] of rects) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) data[(y * width + x) * 4 + 3] = 255;
+  return { width, height, data };
+}
+// local parametrised copy only to *find* boundary candidates; the dumped expectations come from the real factory function
+function est(image: RgbaImage, topShare: number, decisive: number) {
+  const { width, height, data } = image; let x0 = width, y0 = height, x1 = -1, y1 = -1, c = 0;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3]! > 16) { c++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (c < 64) return "front";
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, topEnd = y0 + Math.max(1, Math.floor(bh * topShare)); let sa = 0, st = 0, nt = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (data[(y * width + x) * 4 + 3]! > 16) { sa += x; if (y < topEnd) { st += x; nt++; } }
+  if (!nt) return "front"; const s = (st / nt - sa / c) / bw; return s > decisive ? "right" : s < -decisive ? "left" : "front";
+}
+
+describe("facing golden", () => {
+  it("dump", async () => {
+    const OUT = process.env.GOLDEN_OUT!;
+    const cands: { name: string; width: number; height: number; rects: Rect[] }[] = [];
+    for (const hh of [10, 20, 30, 40, 60]) for (let hx = 4; hx <= 66; hx += 1) {
+      cands.push({ name: `head${hh}-x${hx}`, width: 100, height: 120, rects: [[10, 70, 90, 110], [hx, 70 - hh, hx + 30, 70]] });
+    }
+    const out: Record<string, unknown>[] = [];
+    const picked: typeof cands = [];
+    const want = (c: typeof cands[number]) => {
+      const m = mask(c.width, c.height, c.rects);
+      const base = est(m, 0.4, 0.025);
+      const ts = est(m, 0.5, 0.025), ds = est(m, 0.4, 0.05);
+      const sensitive = base !== ts || base !== ds;
+      return { base, sensitive };
+    };
+    const counts = new Map<string, number>();
+    const take = (key: string, max: number) => { const n = counts.get(key) ?? 0; if (n >= max) return false; counts.set(key, n + 1); return true; };
+    for (const c of cands) {
+      const m = mask(c.width, c.height, c.rects);
+      const base = est(m, 0.4, 0.025);
+      const byTop = est(m, 0.5, 0.025) !== base, byShift = est(m, 0.4, 0.05) !== base;
+      const keys = [byTop ? `top-${base}` : "", byShift ? `shift-${base}` : "", !byTop && !byShift ? `plain-${base}` : ""].filter(Boolean);
+      if (keys.some((k) => take(k, 3))) picked.push(c);
+    }
+    for (const c of picked) {
+      const m = mask(c.width, c.height, c.rects);
+      const e = estimateFacingFromMask(m);
+      out.push({ ...c, sensitiveTo: [est(mask(c.width, c.height, c.rects), 0.5, 0.025) !== est(mask(c.width, c.height, c.rects), 0.4, 0.025) ? 'topShare' : '', est(mask(c.width, c.height, c.rects), 0.4, 0.05) !== est(mask(c.width, c.height, c.rects), 0.4, 0.025) ? 'decisiveShift' : ''].filter(Boolean), expected: { facing: e.facing, score: e.score, box: e.box } });
+    }
+    // placeOnLedge / fitLedge with border widths where the overlap cap (overlapMax) binds
+    const sitting = mask(240, 240, [[40, 0, 200, 80], [40, 80, 200, 190], [60, 190, 170, 240], [0, 110, 40, 130], [225, 225, 240, 240]]);
+    const box = { x: 0, y: 0, width: 1, height: 1 };
+    const ledge: Record<string, unknown>[] = [];
+    for (const borderWidth of [2, 3, 4, 5, 6]) {
+      const size = { width: 240, height: 240, content: box, support: supportProfileFromMask(sitting) };
+      const fit = fitLedge({ body: { width: 70, height: 70 }, borderWidth, radiusShare: 0.45, character: size, sign: 1, flipX: true });
+      const placed = placeOnLedge({ body: { width: 70, height: 70 }, borderWidth, radius: 32, character: { width: 240, height: 240, content: box }, sign: 1, flipX: true });
+      ledge.push({ borderWidth, fit: JSON.parse(JSON.stringify(fit)), placed: JSON.parse(JSON.stringify(placed)) });
+    }
+    await writeFile(path.join(OUT, "facing.json"), JSON.stringify({ facing: out, ledge }));
+    console.log("picked", out.length, JSON.stringify(out.map((o) => [o.name, (o.expected as { facing: string }).facing, o.sensitiveTo])));
+  });
+});

@@ -1,10 +1,12 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { getBubbleVariantGeometry } from "@/lib/theme/bubbleBuilder";
 import { solveStretch, type RgbaImage } from "./stretch";
 import { createPlannedConfigs, type ComposePlan } from "./planned";
 import { toDesignSpec, type BuilderSideConfig } from "./config";
 import { fitLedge, ledgeMaxBodyWidth, ledgeMinFace, ledgeMinRadiusShare, ledgeMinSafeRun } from "./ledgeFit";
-import { drawnSize, ledgeSpec, supportProfileFromMask, type ImageSize } from "./placement";
+import { drawnSize, ledgeOverlap, ledgeSpec, placeOnLedge, supportProfileFromMask, type ImageSize } from "./placement";
 
 type Mask = { width: number; height: number; data: Uint8ClampedArray };
 
@@ -126,5 +128,23 @@ describe("ledge fit against the real stretch solver", () => {
     expect(groupWidth(r.configs.you, "you")).toBe(r.configs.you.bodyWidth);
     expect(solveConfig(r.configs.you, "you", wideSize, sitting).ok).toBe(true);
     expect(solveConfig(r.configs.me, "me", narrowSize, narrow).ok).toBe(true);
+  });
+});
+
+describe("ledge overlap cap (ledgeSpec.overlapMax) against factory-v2", () => {
+  // border width 2 -> 4 px (min), 3 -> 6 px, 4 or more -> capped at 8 px. factory-v2 produced the expected placements below.
+  const golden = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/facing-ledge-golden.json"), "utf8")) as { ledge: { borderWidth: number; fit: unknown; placed: { overlap: number } }[] };
+
+  it("clamps the overlap between overlapMin and overlapMax", () => {
+    expect([2, 3, 4, 5, 6].map(ledgeOverlap)).toEqual([4, 6, 8, 8, 8]);
+  });
+
+  it.each(golden.ledge)("border $borderWidth: placement and fit equal factory-v2", ({ borderWidth, fit, placed }) => {
+    const box = { x: 0, y: 0, width: 1, height: 1 };
+    const body = { width: 70, height: 70 };
+    const roundTrip = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+    expect(roundTrip(placeOnLedge({ body, borderWidth, radius: 32, character: { width: 240, height: 240, content: box }, sign: 1, flipX: true }))).toEqual(placed);
+    const size = { ...sizeOf(sitting), content: box, support: supportProfileFromMask(sitting) };
+    expect(roundTrip(fitLedge({ body, borderWidth, radiusShare: 0.45, character: size, sign: 1, flipX: true }))).toEqual(fit);
   });
 });
