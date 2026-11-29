@@ -265,12 +265,25 @@ describe("자동 저장 레코드", () => {
     expect(next.record.roleDraft?.colors.main_title_color).toBe("#FF777777");
     expect(next.record.roleDraft?.colors.main_header_color).toBe("#FF334455");
 
-    const replaced = await writeAutosaveDraft(
-      autosaveInput("ios", { source: { templateId: "basic", platform: "ios", templateName: "다른 작업", activeUserTemplate: { id: "user-template:other", name: "다른", createdAt: 1 } } }),
-      next.record.updatedAt,
-    );
-    if (replaced.status !== "saved") throw new Error();
-    expect(replaced.record.roleDraft?.colors.main_header_color).toBeUndefined();
+    // 작업을 가르는 값이 하나라도 다르면(템플릿 종류·내 템플릿·시스템 템플릿·번들) 이어받지 않는다.
+    const baseSource = { templateId: "basic" as const, platform: "ios" as const, templateName: "다른 작업" };
+    const differentWork: Record<string, EditorAutosaveInput["source"]> = {
+      templateId: { ...baseSource, templateId: "dark" as never },
+      activeUserTemplate: { ...baseSource, activeUserTemplate: { id: "user-template:other", name: "다른", createdAt: 1 } },
+      activeSystemTemplate: { ...baseSource, activeSystemTemplate: { id: "system-template:other", bundleId: "b", title: "t", tags: [], status: "draft", visibility: "private", pricingType: "free", createdAt: 1 } },
+      systemTemplateBundleId: { ...baseSource, systemTemplateBundleId: "bundle-1" },
+    };
+    for (const [name, differing] of Object.entries(differentWork)) {
+      const seededAgain = await readAutosaveDraft("user");
+      await withThemeDatabaseStore(themeDatabaseStores.editorAutosaveDrafts, "readwrite", (store) => store.put({ ...seededAgain, roleDraft: roleDraftWithHidden("ios") }));
+      const reseeded = await readAutosaveDraft("user");
+      const replaced = await writeAutosaveDraft(autosaveInput("ios", { source: differing }), reseeded!.updatedAt);
+      if (replaced.status !== "saved") throw new Error(name);
+      expect(replaced.record.roleDraft?.colors.main_header_color, name).toBeUndefined();
+      // 다음 반복을 위해 원래 작업으로 되돌려 둔다.
+      const restored = await writeAutosaveDraft(autosaveInput("ios"), replaced.record.updatedAt);
+      if (restored.status !== "saved") throw new Error(name);
+    }
   });
 
   it("stale 쓰기는 레코드를 바꾸지 않는다", async () => {
