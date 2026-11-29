@@ -85,6 +85,23 @@ test.describe("모바일 편집기", () => {
     await expect(page.getByRole("button", { name: "친구·메인", exact: true })).toBeVisible();
   });
 
+  test("모바일에서 플랫폼을 왕복하고 마지막 선택을 복원한다", async ({ page }) => {
+    await page.goto("/edit");
+    const toggle = page.getByRole("group", { name: "편집 플랫폼" });
+    const ios = toggle.getByRole("button", { name: "iOS" });
+    const android = toggle.getByRole("button", { name: "Android" });
+    await expect(android).toHaveAttribute("aria-pressed", "true");
+    await ios.click();
+    await expect(ios).toHaveAttribute("aria-pressed", "true");
+    await android.click();
+    await expect(android).toHaveAttribute("aria-pressed", "true");
+    await ios.click();
+    await expectAutosaveSaved(page);
+    await page.reload();
+    await page.getByRole("button", { name: "이어서 편집" }).click();
+    await expect(ios).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("편집 시트를 펼쳐 슬롯 이미지를 올릴 수 있다", async ({ page }) => {
     await page.goto("/edit");
     await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();

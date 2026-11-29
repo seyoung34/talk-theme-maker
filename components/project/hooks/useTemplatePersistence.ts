@@ -12,6 +12,7 @@ import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } fro
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import { validateTemplateName } from "@/lib/theme/templateName";
 import { resolveWorkOriginBundleId } from "@/lib/theme/templateOrigin";
+import type { PlatformDrafts } from "@/lib/theme/project/draft";
 
 type UseTemplatePersistenceOptions = {
   activeSystemTemplate: ActiveSystemTemplate | null;
@@ -31,6 +32,7 @@ type UseTemplatePersistenceOptions = {
   /** 저장에 성공한 시점을 알린다. 이탈 경고의 기준선을 갱신하는 데 쓴다. */
   onTemplateSaved?: () => void;
   platform: ThemePlatform;
+  platformDrafts?: PlatformDrafts;
   saveMode: "overwrite" | "saveAs";
   saveName: string;
   setActiveSystemTemplate: Dispatch<SetStateAction<ActiveSystemTemplate | null>>;
@@ -84,6 +86,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         name: nameValidation.value,
         templateId: options.templateId,
         platform: options.platform,
+        platformDrafts: options.platformDrafts,
         uploads,
         colors: options.colors,
         candidateSelections: options.candidateSelections,

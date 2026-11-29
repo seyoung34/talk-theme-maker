@@ -24,6 +24,7 @@ import { ProjectGroupRail } from "@/components/project/ProjectGroupRail";
 import { MobileEditActionBar } from "@/components/project/MobileEditActionBar";
 import { MobileEditActionRail } from "@/components/project/MobileEditActionRail";
 import { ProjectPreviewPanel } from "@/components/project/ProjectPreviewPanel";
+import { PlatformToggle } from "@/components/project/PlatformToggle";
 import { ProjectQuickEditPanel } from "@/components/project/ProjectQuickEditPanel";
 import { ProjectSectionRail } from "@/components/project/ProjectSectionRail";
 import { MobileEditSheet, mobileSheetHeight, type MobileSheetSnap } from "@/components/project/MobileEditSheet";
@@ -74,6 +75,7 @@ import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { clearRecoveryDraft, saveRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import type { EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
+import { createInitialThemeDraft, type PlatformDrafts } from "@/lib/theme/project/draft";
 import { createLatestRequestTracker, materializeFile } from "@/lib/theme/project/materializeFile";
 import type { BubbleBuilderSide, BubbleBuilderVariant, BubbleDesigns, BubbleFamilyDesignSpec, GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
@@ -105,6 +107,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const [templateId, setTemplateId] = useState<ThemeTemplateId>("basic");
   const [initialLoadState, setInitialLoadState] = useState<InitialLoadState>({ status: "idle" });
   const [platform, setPlatform] = useState<ThemePlatform>("android");
+  const [platformDrafts, setPlatformDrafts] = useState<PlatformDrafts>({});
   const [activeSection, setActiveSection] = useState<ThemeSection>("main");
   const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
@@ -239,7 +242,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   // 저장하지 않은 변경 추적. 부트스트랩이 끝난 시점을 기준선으로 잡고, 이후 내용이 달라지면
   // 이탈 경고를 켠다. 내 템플릿으로 저장하면 그 시점을 새 기준선으로 삼는다.
-  const draftSignature = useMemo(() => createEditorSignature(draft, systemTemplateMetadata), [draft, systemTemplateMetadata]);
+  const draftSignature = useMemo(() => JSON.stringify([platform, createEditorSignature(draft, systemTemplateMetadata), ...(["android", "ios"] as const).filter((key) => key !== platform).map((key) => platformDrafts[key] ? createEditorSignature(platformDrafts[key]!, null) : null)]), [draft, platform, platformDrafts, systemTemplateMetadata]);
   const draftSignatureRef = useRef(draftSignature);
   draftSignatureRef.current = draftSignature;
   const savedSignatureRef = useRef<string | null>(null);
@@ -370,6 +373,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       },
       editor: { activeSection, activeGroup, selectedSlotId, systemTemplateMetadata: systemTemplateMetadata ?? undefined },
       draft,
+      platformDrafts,
     }),
     onSaved: handleAutosaveSaved,
   });
@@ -424,6 +428,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
           selectedSlotId,
         },
         draft: { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources },
+        platformDrafts,
         exportOptions,
       });
       const returnTo = `/edit?resume=${encodeURIComponent(recovery.resume.token)}`;
@@ -436,7 +441,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       if (!continueWithoutRecovery) return;
       router.push(destination === "login" ? "/login?returnTo=%2Fedit&reason=export" : "/credits?entry=export_block&returnTo=%2Fedit");
     }
-  }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, blockWhileMaterializationPending, bubbleDecorationSources, bubbleDesigns, bubbleFlipX, bubbleGeometry, bubbleInsets, bubbleMarkers, bubbleStretch, candidateSelections, colors, mode, platform, remoteUploadRefs, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId, uploads]);
+  }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, blockWhileMaterializationPending, bubbleDecorationSources, bubbleDesigns, bubbleFlipX, bubbleGeometry, bubbleInsets, bubbleMarkers, bubbleStretch, candidateSelections, colors, mode, platform, platformDrafts, remoteUploadRefs, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId, uploads]);
 
   useEffect(() => {
     if (skipDefaultSelectionResetRef.current) {
@@ -565,6 +570,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     mode,
     onTemplateSaved: markDraftSaved,
     platform,
+    platformDrafts,
     saveMode,
     saveName,
     setActiveSystemTemplate,
@@ -636,6 +642,17 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const exportExitGuardActive = isExporting && !isExportQueued;
   const hasPendingSlotReads = pendingSlotReadCount > 0;
   const hasPendingMaterialization = hasPendingSlotReads || pendingBubbleDecorationReads;
+  const switchPlatform = (next: ThemePlatform) => {
+    if (next === platform || blockWhileMaterializationPending()) return;
+    setPlatformDrafts((current) => ({ ...current, [platform]: draft }));
+    skipDefaultSelectionResetRef.current = true;
+    replaceDraft(platformDrafts[next] ?? createInitialThemeDraft(next, templateId));
+    setPlatform(next);
+    setSelectedSlotId(undefined);
+    setLiveBubblePreview(null);
+    setMobileEditSheetOpen(false);
+    setCandidateOpen(false);
+  };
   shouldConfirmExitRef.current = hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization;
 
   /**
@@ -772,6 +789,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setSystemVisibility,
     setTemplateId,
     replaceDraft,
+    setPlatformDrafts,
     skipDefaultSelectionReset,
   });
 
@@ -828,6 +846,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   }, []);
 
   const startDefaultTemplate = () => {
+    setPlatformDrafts({});
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });
     skipDefaultSelectionResetRef.current = true;
@@ -1657,9 +1676,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
               </div>
 
               <div className="flex items-center min-w-0 col-span-2 row-start-3 gap-2 overflow-hidden justify-self-stretch md:col-span-1 md:row-auto md:gap-3 md:justify-self-center">
-                <div className="hidden shrink-0 rounded-full border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-semibold text-[#475569] md:block">
-                  {platform === "android" ? "Android" : "iOS"}
-                </div>
+                {!isAdminMode && <div className="grid justify-items-center gap-1"><PlatformToggle platform={platform} disabled={Boolean(activeSystemTemplate && !activeUserTemplate) || hasPendingMaterialization || isExporting || isPreparingExport || bubbleBuilderOpen || isSavingTemplate} onChange={switchPlatform} />{activeSystemTemplate && !activeUserTemplate && <span className="text-[10px] text-slate-600">내 템플릿 저장 후 전환</span>}</div>}
                 <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-[#e5e7eb] md:w-24 md:flex-none">
                   <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${completion.total > 0 ? Math.round((completion.ready / completion.total) * 100) : 0}%` }} />
                 </div>
@@ -1721,6 +1738,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
                 onExport={() => requestExport()}
               />
+              {!isAdminMode && <div className="grid justify-items-center gap-1 py-1"><PlatformToggle platform={platform} disabled={Boolean(activeSystemTemplate && !activeUserTemplate) || hasPendingMaterialization || isExporting || isPreparingExport || bubbleBuilderOpen || isSavingTemplate} onChange={switchPlatform} />{activeSystemTemplate && !activeUserTemplate && <span className="text-[10px] text-slate-600">내 템플릿 저장 후 전환</span>}</div>}
               <div
                 className="relative flex-1 min-h-0 overflow-hidden"
                 style={{

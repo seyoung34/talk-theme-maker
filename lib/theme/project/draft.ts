@@ -34,6 +34,9 @@ export type ThemeDraft = {
   bubbleDecorationSources: BubbleDecorationSources;
 };
 
+/** Stored alongside the active draft so older single-platform records remain readable. */
+export type PlatformDrafts = Partial<Record<ThemePlatform, ThemeDraft>>;
+
 export function createEmptyThemeDraft(): ThemeDraft {
   return {
     uploads: {},

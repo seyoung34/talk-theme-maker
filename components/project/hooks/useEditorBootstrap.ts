@@ -4,7 +4,7 @@ import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession, takeTemplateStartPayload } from "@/components/project/editorSession";
 import { clearAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import type { ActiveSystemTemplate, ActiveUserTemplate, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
-import { createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
+import { createInitialThemeDraft, type PlatformDrafts, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploads } from "@/components/project/projectModel";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
@@ -51,6 +51,7 @@ type UseEditorBootstrapOptions = {
   setSystemVisibility: Dispatch<SetStateAction<"private" | "public">>;
   setTemplateId: Dispatch<SetStateAction<ThemeTemplateId>>;
   replaceDraft: (draft: ThemeDraft) => void;
+  setPlatformDrafts?: Dispatch<SetStateAction<PlatformDrafts>>;
   skipDefaultSelectionReset: () => void;
 };
 
@@ -83,6 +84,7 @@ export function useEditorBootstrap({
   setSystemVisibility,
   setTemplateId,
   replaceDraft,
+  setPlatformDrafts,
   skipDefaultSelectionReset,
 }: UseEditorBootstrapOptions) {
   useEffect(() => {
@@ -94,7 +96,16 @@ export function useEditorBootstrap({
     let autosaveExpectedUpdatedAt: number | null = null;
     let deferredReplacement = false;
 
+    const restorePlatformDrafts = async (drafts: PlatformDrafts | undefined, templateId: ThemeTemplateId) => {
+      const entries = await Promise.all(Object.entries(drafts ?? {}).map(async ([platform, draft]) => {
+        const uploads = await hydrateCatalogPreviewUrls(draft.uploads);
+        return [platform, normalizeLegacyThemeDraft(platform as ThemePlatform, templateId, { ...draft, uploads })] as const;
+      }));
+      if (active) setPlatformDrafts?.(Object.fromEntries(entries));
+    };
+
     const applyAutosave = async (record: EditorAutosaveDraft) => {
+      await restorePlatformDrafts(record.platformDrafts, record.source.templateId);
       // 자동 저장은 만료되는 preview URL을 떼고 저장한다. 시스템 템플릿은 `remoteUploadRefs`로
       // 다시 수화되지만 일반 프로젝트에는 그 경로가 없어, 여기서 채우지 않으면 이어하기 직후
       // catalog 타일이 빈 채로 열린다.
@@ -154,6 +165,7 @@ export function useEditorBootstrap({
           const recovery = await readRecoveryDraft(mode, resumeToken);
           if (!active) return;
           if (recovery) {
+            await restorePlatformDrafts(recovery.platformDrafts, recovery.editor.templateId);
             // 복구 초안도 저장할 때 만료되는 preview URL을 떼어 낸다. 로그인·크레딧 처리를 거쳐
             // 내보내기를 재개하는 경로라 여기서 채우지 않으면 타일과 미리보기가 빈 채로 열린다.
             const recoveredUploads = await hydrateCatalogPreviewUrls(recovery.draft.uploads);
@@ -363,6 +375,7 @@ export function useEditorBootstrap({
           setNotice({ tone: "warning", message: "저장한 템플릿을 찾을 수 없어 기본 템플릿으로 시작합니다." });
           return;
         }
+        await restorePlatformDrafts(savedTemplate.platformDrafts, savedTemplate.templateId);
 
         skipDefaultSelectionReset();
         const normalizedOverrides = normalizeLegacyColorOverrides(savedTemplate.platform, savedTemplate.colors, savedTemplate.candidateSelections, {
@@ -412,7 +425,7 @@ export function useEditorBootstrap({
   }, [
     enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored,
     requestAutosaveDecision, resumeToken, setActiveGroup, setActiveSection,
-    setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform,
+    setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform, setPlatformDrafts,
     setSelectedSlotId, setSystemCreditCost, setSystemDescription, setSystemPriceAmount, setSystemPricingType,
     setSourceSystemTemplateBundleId, setSystemStatus, setSystemTags, setSystemTemplateBundleId, setSystemTitle, setSystemVisibility, setTemplateId,
     replaceDraft, skipDefaultSelectionReset,

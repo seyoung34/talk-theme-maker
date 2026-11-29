@@ -7,6 +7,7 @@ import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDa
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
+import type { PlatformDrafts } from "@/lib/theme/project/draft";
 
 const storeName = themeDatabaseStores.userTemplates;
 
@@ -32,6 +33,7 @@ export type UserTemplateRecord = {
   bubbleEdits: UserTemplateBubbleEdits;
   bubbleDesigns?: BubbleDesigns;
   bubbleDecorationSources?: BubbleDecorationSources;
+  platformDrafts?: PlatformDrafts;
   /**
    * 이 작업이 시작된 시스템 템플릿의 bundle ID(집계용 출처). 원본을 수정 없이 썼다는 뜻이 아니다.
    * 저장 호출은 항상 명시해야 한다(`null` = 출처가 없거나 알 수 없음). 저장 함수에서 `undefined`는
@@ -66,6 +68,7 @@ export async function saveUserTemplate(record: Omit<UserTemplateRecord, "id" | "
     uploads: normalizeIndexedDbOnlyUploads(record.uploads),
     bubbleDesigns: record.bubbleDesigns ?? {},
     bubbleDecorationSources: normalizeDecorationSources(record.bubbleDecorationSources),
+    platformDrafts: record.platformDrafts && Object.fromEntries(Object.entries(record.platformDrafts).map(([platform, draft]) => [platform, { ...draft, uploads: normalizeIndexedDbOnlyUploads(draft.uploads), bubbleDecorationSources: normalizeDecorationSources(draft.bubbleDecorationSources) }])),
   };
 
   await withThemeDatabaseStore(storeName, "readwrite", (store) => store.put(next));

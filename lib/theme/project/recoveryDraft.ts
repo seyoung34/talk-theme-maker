@@ -1,7 +1,7 @@
 import { normalizeSystemTemplateVisibility, type RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { stripVolatileUploadFields } from "@/lib/theme/project/state";
 import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDatabase";
-import type { EditorActiveSystemTemplate, EditorActiveUserTemplate, EditorMode } from "@/lib/theme/project/draft";
+import type { EditorActiveSystemTemplate, EditorActiveUserTemplate, EditorMode, PlatformDrafts } from "@/lib/theme/project/draft";
 import type { SlotCandidateSelections, SlotColors, SlotUploads } from "@/lib/theme/project/state";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
@@ -54,6 +54,7 @@ export type EditorRecoveryDraft = {
     bubbleDecorationSources: BubbleDecorationSources;
   };
   exportOptions: RecoveryExportOptions;
+  platformDrafts?: PlatformDrafts;
 };
 
 type RecoveryDraftInput = Omit<EditorRecoveryDraft, "id" | "version" | "createdAt" | "updatedAt" | "expiresAt" | "resume"> & {
@@ -74,6 +75,7 @@ export async function saveRecoveryDraft(input: RecoveryDraftInput) {
     ...input,
     // 만료되는 서명 URL은 저장하지 않는다. 복구 draft는 TTL이 7일이라 특히 오래 남는다.
     draft: { ...input.draft, uploads: stripVolatileUploadFields(input.draft.uploads) },
+    platformDrafts: input.platformDrafts && Object.fromEntries(Object.entries(input.platformDrafts).map(([platform, draft]) => [platform, { ...draft, uploads: stripVolatileUploadFields(draft.uploads) }])),
     id: recoveryId(input.editor.mode),
     version: 1,
     createdAt: now,

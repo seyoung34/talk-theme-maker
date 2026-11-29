@@ -37,6 +37,14 @@ beforeEach(async () => {
 });
 
 describe("writeAutosaveDraft / readAutosaveDraft", () => {
+  it("활성 초안과 다른 플랫폼 초안을 함께 복원한다", async () => {
+    const other = createDraftWithUpload("ios-upload");
+    const result = await writeAutosaveDraft(createInput({ platformDrafts: { ios: other } }), null);
+    expect(result.status).toBe("saved");
+    const restored = await readAutosaveDraft("user");
+    expect(restored?.platformDrafts?.ios?.uploads["slot-a"]?.[0]?.id).toBe("ios-upload");
+    expect(restored?.platformDrafts?.ios?.colors["slot-b"]).toBe("#ff0000");
+  });
   it("저장한 초안의 구조와 업로드 항목을 되읽는다", async () => {
     const result = await writeAutosaveDraft(createInput({ draft: createDraftWithUpload("slot-a:upload:1") }), null);
     expect(result.status).toBe("saved");

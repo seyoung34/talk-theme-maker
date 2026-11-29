@@ -6,6 +6,7 @@ import type {
   EditorMode,
   EditorSystemTemplateMetadata,
   ThemeDraft,
+  PlatformDrafts,
 } from "@/lib/theme/project/draft";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
@@ -44,6 +45,7 @@ export type EditorAutosaveDraft = {
     systemTemplateMetadata?: EditorSystemTemplateMetadata;
   };
   draft: ThemeDraft;
+  platformDrafts?: PlatformDrafts;
 };
 
 export type EditorAutosaveInput = Omit<EditorAutosaveDraft, "id" | "version" | "createdAt" | "updatedAt" | "expiresAt">;
@@ -99,6 +101,7 @@ export async function writeAutosaveDraft(
     ...input,
     // 만료되는 서명 URL은 저장하지 않는다. 다음 세션에서 죽은 주소를 그리게 된다.
     draft: { ...input.draft, uploads: stripVolatileUploadFields(input.draft.uploads) },
+    platformDrafts: input.platformDrafts && Object.fromEntries(Object.entries(input.platformDrafts).map(([platform, draft]) => [platform, { ...draft, uploads: stripVolatileUploadFields(draft.uploads) }])),
     id: autosaveDraftId(input.mode),
     version: 1,
     createdAt: now,

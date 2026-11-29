@@ -24,6 +24,13 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("로그인·충전 왕복 복구 저장소", () => {
+  it("다른 플랫폼의 초안도 토큰 복구에 포함한다", async () => {
+    const other = createEmptyThemeDraft();
+    other.colors = { "ios-color": "#abcdef" };
+    const saved = await saveRecoveryDraft({ ...input(), platformDrafts: { ios: other } });
+    const restored = await readRecoveryDraft("user", saved.resume.token);
+    expect(restored?.platformDrafts?.ios?.colors).toEqual({ "ios-color": "#abcdef" });
+  });
   it("토큰으로 저장한 편집 값과 내보내기 옵션을 복원하고 삭제한다", async () => {
     const saved = await saveRecoveryDraft(input());
     expect(saved.resume.reopenExportDialog).toBe(true);
