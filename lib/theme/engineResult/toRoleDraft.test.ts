@@ -51,6 +51,10 @@ const summarize = (uploads: ThemeDraft["uploads"]) =>
     ]),
   );
 
+/** 업로드 ID는 role 접두라(`<role>:upload:…`) 어느 플랫폼 슬롯의 항목인지 ID로는 알 수 없다. 원본 파일 이름으로 가린다. */
+const ownerPlatform = (manifest: EngineResultManifest, role: string, entry: { file?: File } | undefined) =>
+  platforms.filter((platform) => manifest.slots[platform].some((slot) => slot.role === role && "fileName" in slot && slot.fileName === entry?.file?.name));
+
 const roleOf = (manifest: EngineResultManifest, platform: ThemePlatform) => new Map(manifest.slots[platform].map((slot) => [slot.slotId, slot.role]));
 
 describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같은 에셋은 role당 하나)", () => {
@@ -88,8 +92,8 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
             { role: "profile_image_1", canonical: { platform: "ios", width: 240, height: 240 }, target: { platform: "android", width: 220, height: 220 } },
           ]),
         );
-        const iosSlot = manifest.slots.ios.find((slot) => slot.role === "theme_icon")!;
-        expect(result.draft.uploads.theme_icon?.[0]?.id.startsWith(`${iosSlot.slotId}:`)).toBe(true); // 큰 쪽(iOS) 항목
+        expect(result.draft.uploads.theme_icon?.[0]?.id.startsWith("theme_icon:upload:")).toBe(true); // 업로드 ID는 role 접두
+        expect(ownerPlatform(manifest, "theme_icon", result.draft.uploads.theme_icon?.[0])).toEqual(["ios"]); // 큰 쪽(iOS) 항목
       });
 
       for (const platform of platforms) {
@@ -156,8 +160,9 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
     expect(Object.keys(android.uploads).sort()).toEqual(Object.keys(ios.uploads).sort());
     for (const role of resizeRoles) expect(summarize({ r: android.uploads[role as "theme_icon"] })).toEqual(summarize({ r: ios.uploads[role as "theme_icon"] }));
     // 크기가 같은 role은 활성 플랫폼 슬롯의 항목이 정본이다.
-    expect(ios.uploads.tab_icon_friends?.[0]?.id.startsWith("ios-")).toBe(true);
-    expect(android.uploads.tab_icon_friends?.[0]?.id.startsWith("android-")).toBe(true);
+    expect(ownerPlatform(manifest, "tab_icon_friends", ios.uploads.tab_icon_friends?.[0])).toEqual(["ios"]);
+    expect(ownerPlatform(manifest, "tab_icon_friends", android.uploads.tab_icon_friends?.[0])).toEqual(["android"]);
+    expect(ios.uploads.tab_icon_friends?.[0]?.id.startsWith("tab_icon_friends:upload:")).toBe(true);
   });
 
   it("플랫폼 전환 왕복에서 양쪽 값과 숨겨진 role이 보존된다", () => {
@@ -236,7 +241,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
       const result = roleDraftOk(changed, active);
       expect(result.report.needsResize.map((entry) => entry.role)).not.toContain("tab_icon_chats");
       expect(result.report.conflicts).toEqual([expect.objectContaining({ role: "tab_icon_chats", active: expect.objectContaining({ platform: active }) })]);
-      expect(result.draft.uploads.tab_icon_chats?.[0]?.id.startsWith(`${active}-`)).toBe(true);
+      expect(ownerPlatform(changed, "tab_icon_chats", result.draft.uploads.tab_icon_chats?.[0])).toEqual([active]);
     }
   });
 
@@ -247,7 +252,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     });
     for (const active of platforms) {
       const result = roleDraftOk(flipped, active);
-      expect(result.draft.uploads.tab_icon_chats?.[0]?.id.startsWith("android-")).toBe(true);
+      expect(ownerPlatform(flipped, "tab_icon_chats", result.draft.uploads.tab_icon_chats?.[0])).toEqual(["android"]);
       expect(result.report.needsResize).toContainEqual(expect.objectContaining({ role: "tab_icon_chats", canonical: expect.objectContaining({ platform: "android", width: 300 }), target: expect.objectContaining({ platform: "ios" }) }));
     }
   });
@@ -312,7 +317,9 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
       // 두 플랫폼 투영이 같은 업로드(iOS 에셋)를 쓴다.
       const android = projectDraftToPlatform(result.draft, "android").draft;
       const ios = projectDraftToPlatform(result.draft, "ios").draft;
-      expect(android.uploads[missing.slotId]?.[0]?.id).toBe(ios.uploads["ios-tab-chats"]?.[0]?.id);
+      // 같은 업로드(role 접두 ID)라 슬롯 ID 접두만 다르고 나머지는 같다.
+      expect(android.uploads[missing.slotId]?.[0]?.id.replace(/^[^:]+/, "")).toBe(ios.uploads["ios-tab-chats"]?.[0]?.id.replace(/^[^:]+/, ""));
+      expect(android.uploads[missing.slotId]?.[0]?.file).toBe(ios.uploads["ios-tab-chats"]?.[0]?.file);
       expect(android.candidateSelections[missing.slotId]).toBe(android.uploads[missing.slotId]![0]!.id);
     }
   });

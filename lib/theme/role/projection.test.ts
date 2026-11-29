@@ -353,3 +353,110 @@ describe("mergePlatformRoleDrafts: 플랫폼별로 올린 정본 둘을 하나�
     expect(JSON.stringify([a, o])).toBe(frozen);
   });
 });
+
+describe("업로드·후보 ID의 소유자 접두는 role 키로 번역된다 (`:base`와 같은 방식)", () => {
+  const slot = (role: CanonicalRole, platform: ThemePlatform) => roleToSlot(role, platform)!;
+  const entry = (id: string) => ({ id, source: "user" as const });
+
+  it("lift는 슬롯 접두(`<slotId>:upload:…`, `:edited:`, `:bubble-copy:`, `:base`)를 `<role>:…`로 바꾼다", () => {
+    for (const platform of platforms) {
+      const s = createEmptyThemeDraft();
+      const bg = slot("chat_background", platform);
+      s.uploads[bg.id] = [entry(`${bg.id}:upload:1789`), entry(`${bg.id}:edited:1790`)];
+      s.candidateSelections[bg.id] = `${bg.id}:edited:1790`;
+      const tab = slot("main_background", platform);
+      s.candidateSelections[tab.id] = `${tab.id}:base`;
+      const { draft, unmapped } = liftDraftFromPlatform(s, platform);
+      expect(unmapped).toEqual([]);
+      expect(draft.uploads.chat_background?.map((item) => item.id)).toEqual(["chat_background:upload:1789", "chat_background:edited:1790"]);
+      expect(draft.selections.chat_background).toBe("chat_background:edited:1790");
+      expect(draft.selections.main_background).toBe("main_background:base");
+    }
+  });
+
+  it("project는 반대로 그 플랫폼 슬롯 접두를 붙이고, 왕복하면 원래 값이다(양 플랫폼)", () => {
+    for (const platform of platforms) {
+      const s = createEmptyThemeDraft();
+      const bg = slot("chat_background", platform);
+      s.uploads[bg.id] = [entry(`${bg.id}:upload:1`)];
+      s.remoteUploadRefs[bg.id] = [{ id: `${bg.id}:upload:2`, fileName: "a.png", mimeType: "image/png", size: 1 }];
+      s.candidateSelections[bg.id] = `${bg.id}:upload:1`;
+      const lifted = liftDraftFromPlatform(s, platform).draft;
+      expect(lifted.remoteUploadRefs.chat_background?.[0]?.id).toBe("chat_background:upload:2");
+      expect(projectDraftToPlatform(lifted, platform).draft).toEqual(normalizeForCompare(s));
+      // 반대 플랫폼으로 투영하면 그 플랫폼의 슬롯 접두가 붙는다.
+      const other: ThemePlatform = platform === "android" ? "ios" : "android";
+      const otherSlot = slot("chat_background", other);
+      const projected = projectDraftToPlatform(lifted, other).draft;
+      expect(projected.uploads[otherSlot.id]?.[0]?.id).toBe(`${otherSlot.id}:upload:1`);
+      expect(projected.candidateSelections[otherSlot.id]).toBe(`${otherSlot.id}:upload:1`);
+      expect(projected.remoteUploadRefs[otherSlot.id]?.[0]?.id).toBe(`${otherSlot.id}:upload:2`);
+    }
+  });
+
+  it("공유 말풍선: 짝 슬롯 버킷의 업로드를 가리키는 선택도 같은 role 접두로 맞는다", () => {
+    for (const platform of platforms) {
+      const me1 = slot("bubble_me_1", platform);
+      const me2 = slot("bubble_me_2", platform);
+      const s = createEmptyThemeDraft();
+      s.uploads[me1.id] = [entry(`${me1.id}:upload:9`)];
+      s.candidateSelections[me1.id] = `${me1.id}:upload:9`;
+      s.candidateSelections[me2.id] = `${me1.id}:upload:9`; // me_2가 me_1의 업로드를 고른다
+      const lifted = liftDraftFromPlatform(s, platform).draft;
+      expect(lifted.uploads.bubble_me_1?.[0]?.id).toBe("bubble_me_1:upload:9");
+      expect(lifted.selections.bubble_me_2).toBe("bubble_me_1:upload:9");
+      expect(projectDraftToPlatform(lifted, platform).draft.candidateSelections).toEqual(s.candidateSelections);
+    }
+  });
+
+  it("두 플랫폼 슬롯 접두를 단 같은 업로드는 같은 role ID로 모인다", () => {
+    const a = createEmptyThemeDraft();
+    const i = createEmptyThemeDraft();
+    const aSlot = slot("tab_icon_chats", "android");
+    const iSlot = slot("tab_icon_chats", "ios");
+    const shared = entry(`${iSlot.id}:upload:engine-1-r1`); // iOS 슬롯 접두를 단 항목을 Android도 쓴다(엔진 결과)
+    a.uploads[aSlot.id] = [shared];
+    i.uploads[iSlot.id] = [shared];
+    expect(liftDraftFromPlatform(a, "android").draft.uploads.tab_icon_chats?.[0]?.id).toBe("tab_icon_chats:upload:engine-1-r1");
+    expect(liftDraftFromPlatform(i, "ios").draft.uploads.tab_icon_chats?.[0]?.id).toBe("tab_icon_chats:upload:engine-1-r1");
+  });
+
+  it("슬롯 ID가 아닌 접두와 접두 없는 ID(관리자 UUID, 자동 후보 등)는 불투명하게 통과한다", () => {
+    const opaque = ["6f1c2b8e-0000-4000-8000-000000000000", "__none__", "weird:thing:1", "main_background_x:base"];
+    for (const platform of platforms) {
+      const bg = slot("main_background", platform);
+      const s = createEmptyThemeDraft();
+      s.uploads[bg.id] = opaque.map(entry);
+      s.candidateSelections[bg.id] = opaque[0];
+      const lifted = liftDraftFromPlatform(s, platform).draft;
+      expect(lifted.uploads.main_background?.map((item) => item.id)).toEqual(opaque);
+      expect(lifted.selections.main_background).toBe(opaque[0]);
+      expect(projectDraftToPlatform(lifted, platform).draft.uploads[bg.id]?.map((item) => item.id)).toEqual(opaque);
+    }
+  });
+
+  it("숨겨진 role의 업로드 ID는 투영에서 그대로 두고 지우지 않는다", () => {
+    const d = createEmptyRoleDraft();
+    d.uploads.splash = [entry("splash:upload:5")]; // Android에만 있는 role
+    const { draft, omitted } = projectDraftToPlatform(d, "ios");
+    expect(draft.uploads).toEqual({});
+    expect(omitted.map((o) => o.role)).toContain("splash");
+    expect(d.uploads.splash?.[0]?.id).toBe("splash:upload:5");
+    expect(projectDraftToPlatform(d, "android").draft.uploads[slot("splash", "android").id]?.[0]?.id).toBe(`${slot("splash", "android").id}:upload:5`);
+  });
+
+  it("매니페스트의 슬롯 ID는 `:`를 포함하지 않고 어떤 role 키와도 겹치지 않는다(접두 번역의 전제)", () => {
+    const roleKeys = new Set(allCanonicalRoles());
+    for (const platform of platforms) {
+      for (const role of rolesVisibleOn(platform)) {
+        const { id } = roleToSlot(role, platform)!;
+        expect(id.includes(":"), id).toBe(false);
+        expect(roleKeys.has(id as CanonicalRole), id).toBe(false);
+      }
+    }
+  });
+});
+
+function normalizeForCompare(draft: ThemeDraft): ThemeDraft {
+  return JSON.parse(JSON.stringify(draft)) as ThemeDraft;
+}

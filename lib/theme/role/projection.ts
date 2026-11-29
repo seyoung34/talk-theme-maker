@@ -9,7 +9,8 @@ import { createEmptyThemeDraft, normalizeThemeDraft, type PersistedThemeDraft, t
 import { getPreviewColorRole, getSplitAlphaSourceRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import type { SlotUploadEntry } from "@/lib/theme/project/state";
 import { aliasKeyToPlatformRole, findProposedAlias, resolveAliasConflict, resolveRoleAlias, type AliasConflictInput } from "@/lib/theme/role/aliases";
-import { isBubbleRole, roleToSlot, rolesVisibleOn, slotToRole, type BubbleRole, type CanonicalRole } from "@/lib/theme/role/registry";
+import { ownedId, ownerTokenOf } from "@/lib/theme/role/ownedId";
+import { isBubbleRole, isCanonicalRole, roleToSlot, rolesVisibleOn, slotToRole, type BubbleRole, type CanonicalRole } from "@/lib/theme/role/registry";
 import type { RemoteUploadEntry } from "@/lib/theme/systemTemplates/types";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
@@ -125,16 +126,47 @@ function keyOf(role: CanonicalRole): CanonicalRole {
   return resolveRoleAlias(role).canonical;
 }
 
-const baseSuffix = ":base";
+const allPlatforms: readonly ThemePlatform[] = ["android", "ios"];
 
-// 기본 후보 토큰은 저장 키(확정 별칭이면 합쳐진 키) 기준이다. 플랫폼 role 기준이면 별칭 role의 기본 선택이
-// 반대 플랫폼 슬롯으로 투영될 때 알 수 없는 후보 ID가 되어 버린다.
-function selectionToRole(selection: string, slotId: string, key: CanonicalRole) {
-  return selection === `${slotId}${baseSuffix}` ? `${key}${baseSuffix}` : selection;
+/**
+ * 후보·업로드 ID의 소유자 접두(`<slotId>:base`, `<slotId>:upload:…` …)를 role 키로 바꾼다.
+ * 접두가 어느 플랫폼의 슬롯 ID든 같은 role로 읽는다 — 두 플랫폼이 한 업로드를 공유하는 정본(엔진 결과 등)에서
+ * 반대 플랫폼 슬롯 접두를 단 ID도 같은 `<role>:…`로 모이게 하려는 것이다. 슬롯 ID가 아닌 접두와 접두 없는 ID는 그대로 둔다.
+ * 접두는 저장 키(확정 별칭이면 합쳐진 키) 기준이다. 플랫폼 role 기준이면 별칭 role의 기본 선택이
+ * 반대 플랫폼 슬롯으로 투영될 때 알 수 없는 후보 ID가 되어 버린다.
+ */
+export function candidateIdToRoleKey(id: string): string {
+  const token = ownerTokenOf(id);
+  if (!token) return id;
+  for (const platform of allPlatforms) {
+    const role = slotToRole({ id: token.owner, platform });
+    if (role) return ownedId(keyOf(role), token.rest);
+  }
+  return id;
 }
 
-function selectionToSlot(selection: string, slotId: string, key: CanonicalRole) {
-  return selection === `${key}${baseSuffix}` ? `${slotId}${baseSuffix}` : selection;
+/**
+ * `candidateIdToRoleKey`의 반대. 접두가 role 키이고 그 role의 슬롯이 `platform`에 있으면 슬롯 ID 접두로 바꾼다.
+ * 슬롯이 없으면(숨겨진 role) 그대로 둔다 — 지우거나 추측하지 않는다.
+ */
+export function candidateIdToSlotId(id: string, platform: ThemePlatform): string {
+  const token = ownerTokenOf(id);
+  // 접두는 저장 키여야 한다. 별칭 role 이름(예: iOS의 chat_button_foreground_color)이 접두면 번역하지 않고 그대로 둔다.
+  if (!token || !isCanonicalRole(token.owner) || keyOf(token.owner) !== token.owner) return id;
+  const role = platformRoleForKey(token.owner, platform);
+  const slot = role ? roleToSlot(role, platform) : undefined;
+  return slot ? ownedId(slot.id, token.rest) : id;
+}
+
+function mapEntryIds<T extends { id: string }>(entries: T[], mapId: (id: string) => string): T[] {
+  let changed = false;
+  const next = entries.map((entry) => {
+    const id = mapId(entry.id);
+    if (id === entry.id) return entry;
+    changed = true;
+    return { ...entry, id };
+  });
+  return changed ? next : entries;
 }
 
 /**
@@ -172,9 +204,9 @@ export function projectDraftToPlatform(
     (Object.entries(map) as [CanonicalRole, T | undefined][]).filter((entry): entry is [CanonicalRole, T] => entry[1] !== undefined);
 
   for (const [key, value] of entries(draft.colors)) place(key, (kind) => kind === "color", (slotId) => { out.colors[slotId] = value; });
-  for (const [key, value] of entries(draft.selections)) place(key, () => true, (slotId) => { out.candidateSelections[slotId] = selectionToSlot(value, slotId, key); });
-  for (const [key, value] of entries(draft.uploads)) place(key, (kind) => kind !== "color", (slotId) => { out.uploads[slotId] = value; });
-  for (const [key, value] of entries(draft.remoteUploadRefs)) place(key, (kind) => kind !== "color", (slotId) => { out.remoteUploadRefs[slotId] = value; });
+  for (const [key, value] of entries(draft.selections)) place(key, () => true, (slotId) => { out.candidateSelections[slotId] = candidateIdToSlotId(value, platform); });
+  for (const [key, value] of entries(draft.uploads)) place(key, (kind) => kind !== "color", (slotId) => { out.uploads[slotId] = mapEntryIds(value, (id) => candidateIdToSlotId(id, platform)); });
+  for (const [key, value] of entries(draft.remoteUploadRefs)) place(key, (kind) => kind !== "color", (slotId) => { out.remoteUploadRefs[slotId] = mapEntryIds(value, (id) => candidateIdToSlotId(id, platform)); });
 
   for (const [role, geometry] of entries(draft.bubble.geometry)) {
     place(role, (kind) => kind !== "color", (slotId) => {
@@ -272,9 +304,9 @@ export function liftDraftFromPlatform(
   };
 
   lift("colors", src.colors, (role, _slotId, value) => { draft.colors[keyOf(role)] = value; });
-  lift("candidateSelections", src.candidateSelections, (role, slotId, value) => { draft.selections[keyOf(role)] = selectionToRole(value, slotId, keyOf(role)); });
-  lift("uploads", src.uploads, (role, _slotId, value) => { draft.uploads[keyOf(role)] = value; });
-  lift("remoteUploadRefs", src.remoteUploadRefs, (role, _slotId, value) => { draft.remoteUploadRefs[keyOf(role)] = value; });
+  lift("candidateSelections", src.candidateSelections, (role, _slotId, value) => { draft.selections[keyOf(role)] = candidateIdToRoleKey(value); });
+  lift("uploads", src.uploads, (role, _slotId, value) => { draft.uploads[keyOf(role)] = mapEntryIds(value, candidateIdToRoleKey); });
+  lift("remoteUploadRefs", src.remoteUploadRefs, (role, _slotId, value) => { draft.remoteUploadRefs[keyOf(role)] = mapEntryIds(value, candidateIdToRoleKey); });
   lift("bubbleFlipX", src.bubbleFlipX, (role, _slotId, value) => { if (value) draft.bubble.flipX[role] = true; });
 
   lift("bubbleGeometry", src.bubbleGeometry, (role, slotId, value) => {
