@@ -8,7 +8,7 @@ import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleB
 import { createEmptyThemeDraft, normalizeThemeDraft, type PersistedThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { getPreviewColorRole, getSplitAlphaSourceRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import type { SlotUploadEntry } from "@/lib/theme/project/state";
-import { aliasKeyToPlatformRole, findProposedAlias, resolveRoleAlias, type AliasConflictInput } from "@/lib/theme/role/aliases";
+import { aliasKeyToPlatformRole, findProposedAlias, resolveAliasConflict, resolveRoleAlias, type AliasConflictInput } from "@/lib/theme/role/aliases";
 import { isBubbleRole, roleToSlot, rolesVisibleOn, slotToRole, type BubbleRole, type CanonicalRole } from "@/lib/theme/role/registry";
 import type { RemoteUploadEntry } from "@/lib/theme/systemTemplates/types";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
@@ -127,12 +127,14 @@ function keyOf(role: CanonicalRole): CanonicalRole {
 
 const baseSuffix = ":base";
 
-function selectionToRole(selection: string, slotId: string, role: CanonicalRole) {
-  return selection === `${slotId}${baseSuffix}` ? `${role}${baseSuffix}` : selection;
+// 기본 후보 토큰은 저장 키(확정 별칭이면 합쳐진 키) 기준이다. 플랫폼 role 기준이면 별칭 role의 기본 선택이
+// 반대 플랫폼 슬롯으로 투영될 때 알 수 없는 후보 ID가 되어 버린다.
+function selectionToRole(selection: string, slotId: string, key: CanonicalRole) {
+  return selection === `${slotId}${baseSuffix}` ? `${key}${baseSuffix}` : selection;
 }
 
-function selectionToSlot(selection: string, slotId: string, role: CanonicalRole) {
-  return selection === `${role}${baseSuffix}` ? `${slotId}${baseSuffix}` : selection;
+function selectionToSlot(selection: string, slotId: string, key: CanonicalRole) {
+  return selection === `${key}${baseSuffix}` ? `${slotId}${baseSuffix}` : selection;
 }
 
 /**
@@ -170,7 +172,7 @@ export function projectDraftToPlatform(
     (Object.entries(map) as [CanonicalRole, T | undefined][]).filter((entry): entry is [CanonicalRole, T] => entry[1] !== undefined);
 
   for (const [key, value] of entries(draft.colors)) place(key, (kind) => kind === "color", (slotId) => { out.colors[slotId] = value; });
-  for (const [key, value] of entries(draft.selections)) place(key, () => true, (slotId, role) => { out.candidateSelections[slotId] = selectionToSlot(value, slotId, role); });
+  for (const [key, value] of entries(draft.selections)) place(key, () => true, (slotId) => { out.candidateSelections[slotId] = selectionToSlot(value, slotId, key); });
   for (const [key, value] of entries(draft.uploads)) place(key, (kind) => kind !== "color", (slotId) => { out.uploads[slotId] = value; });
   for (const [key, value] of entries(draft.remoteUploadRefs)) place(key, (kind) => kind !== "color", (slotId) => { out.remoteUploadRefs[slotId] = value; });
 
@@ -270,7 +272,7 @@ export function liftDraftFromPlatform(
   };
 
   lift("colors", src.colors, (role, _slotId, value) => { draft.colors[keyOf(role)] = value; });
-  lift("candidateSelections", src.candidateSelections, (role, slotId, value) => { draft.selections[keyOf(role)] = selectionToRole(value, slotId, role); });
+  lift("candidateSelections", src.candidateSelections, (role, slotId, value) => { draft.selections[keyOf(role)] = selectionToRole(value, slotId, keyOf(role)); });
   lift("uploads", src.uploads, (role, _slotId, value) => { draft.uploads[keyOf(role)] = value; });
   lift("remoteUploadRefs", src.remoteUploadRefs, (role, _slotId, value) => { draft.remoteUploadRefs[keyOf(role)] = value; });
   lift("bubbleFlipX", src.bubbleFlipX, (role, _slotId, value) => { if (value) draft.bubble.flipX[role] = true; });
@@ -341,6 +343,69 @@ export function promoteLegacyBubbleGeometry(draft: RoleDraft, imageSize: BubbleI
   if (Object.keys(remaining).length) next.bubble.legacy = remaining;
   else delete next.bubble.legacy;
   return next;
+}
+
+export type MergeConflict = {
+  bucket: "selections" | "uploads" | "remoteUploadRefs" | "geometry" | "flipX";
+  role: CanonicalRole;
+};
+
+function sameUploadEntries(a: SlotUploadEntry[], b: SlotUploadEntry[]) {
+  return a.length === b.length && a.every((left, index) => {
+    const right = b[index]!;
+    const sameFile = left.file === right.file || (left.file !== undefined && right.file !== undefined && left.file.name === right.file.name && left.file.size === right.file.size && left.file.type === right.file.type);
+    return sameFile && left.id === right.id && left.source === right.source;
+  });
+}
+
+/**
+ * 플랫폼마다 따로 올린 정본 둘(`liftDraftFromPlatform`을 base 없이 각각 호출한 결과)을 하나로 합친다. 활성 플랫폼 값이 정본이다.
+ *
+ * - 한쪽에만 있는 값은 그대로 담는다. 같은 값이면 한 번만 담는다.
+ * - 색이 서로 다르면(확정 별칭 P1 포함) 활성 값이 정본이고 반대 값은 `shadow`로 한 번 보관한다(`resolveAliasConflict`, 조용한 폐기 금지).
+ *   `shadow`의 `role`은 반대 플랫폼에서의 role 이름이다.
+ * - 색 밖의 값(후보 선택, 업로드, geometry …)이 서로 다르면 활성 값을 쓰고 `conflicts`에 보고한다. `shadow`는 색 문자열 계약이라 담지 못한다.
+ *   호출하는 쪽은 합치기 전에 같은 값으로 맞추는 것이 정상이고, 남은 충돌만 사람에게 보여 준다.
+ * - 입력은 바꾸지 않는다. `designs`/`decorationSources`는 role·레이어 키라 활성 값을 우선해 합친다.
+ */
+export function mergePlatformRoleDrafts(
+  active: RoleDraft,
+  other: RoleDraft,
+  otherPlatform: ThemePlatform,
+): { draft: RoleDraft; conflicts: MergeConflict[] } {
+  const draft = cloneRoleDraft(active);
+  const conflicts: MergeConflict[] = [];
+  const keysOf = (a: object, b: object) => new Set([...Object.keys(a), ...Object.keys(b)]) as Set<CanonicalRole>;
+
+  for (const key of keysOf(active.colors, other.colors)) {
+    const a = active.colors[key];
+    const o = other.colors[key];
+    if (a === undefined) { if (o !== undefined) draft.colors[key] = o; continue; }
+    if (o === undefined) continue;
+    const resolved = resolveAliasConflict<string>({ role: key, value: a }, { role: aliasKeyToPlatformRole(key, otherPlatform), value: o });
+    if (resolved.shadow) draft.shadow = { ...draft.shadow, [key]: resolved.shadow };
+  }
+
+  const mergeBucket = <T,>(bucket: MergeConflict["bucket"], a: Partial<Record<CanonicalRole, T>>, o: Partial<Record<CanonicalRole, T>>, into: Partial<Record<CanonicalRole, T>>, equals: (x: T, y: T) => boolean) => {
+    for (const key of keysOf(a, o)) {
+      const left = a[key];
+      const right = o[key];
+      if (left === undefined) { if (right !== undefined) into[key] = right; continue; }
+      if (right !== undefined && !equals(left, right)) conflicts.push({ bucket, role: key });
+    }
+  };
+  const json = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  mergeBucket("selections", active.selections, other.selections, draft.selections, (x, y) => x === y);
+  mergeBucket("uploads", active.uploads, other.uploads, draft.uploads, sameUploadEntries);
+  mergeBucket("remoteUploadRefs", active.remoteUploadRefs, other.remoteUploadRefs, draft.remoteUploadRefs, json);
+  mergeBucket("geometry", active.bubble.geometry, other.bubble.geometry, draft.bubble.geometry as Partial<Record<CanonicalRole, BubbleGeometry>>, json);
+  mergeBucket("flipX", active.bubble.flipX, other.bubble.flipX, draft.bubble.flipX, (x, y) => x === y);
+
+  draft.bubble.designs = { ...other.bubble.designs, ...active.bubble.designs };
+  draft.bubble.decorationSources = { ...other.bubble.decorationSources, ...active.bubble.decorationSources };
+  if (other.bubble.legacy) draft.bubble.legacy = { ...other.bubble.legacy, ...active.bubble.legacy };
+  if (other.shadow) draft.shadow = { ...other.shadow, ...draft.shadow };
+  return { draft, conflicts };
 }
 
 /**
