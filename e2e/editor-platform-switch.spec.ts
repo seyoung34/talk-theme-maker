@@ -134,10 +134,16 @@ test.describe("편집기 플랫폼 전환 (정본 투영 재선택)", () => {
     await waitForEditorReady(page);
     const state = await snapshot(page);
     expect(state.platform).toBe("android");
-    expect(state.roleDraft?.colors).toEqual({});
+    expect(state.roleDraft).not.toBeNull();
+    // 자동 팔레트가 색을 쓰므로 colors가 비어 있지는 않다. 숨겨진 값이 없다는 것만 본다(이 시나리오에서 전환은 값을 만들지도 지우지도 않는다).
+    const before = JSON.stringify(state.roleDraft?.colors);
     expect(await switchTo(page, "ios")).toEqual({ ok: true });
     expect(await switchTo(page, "android")).toEqual({ ok: true });
-    expect((await snapshot(page)).roleDraft?.colors).toEqual({});
+    const after = await snapshot(page);
+    expect(after.platform).toBe("android");
+    expect(after.roleDraft?.colors[androidOnlyRole]).toBeUndefined();
+    expect(after.roleDraft?.colors[iosOnlyRole]).toBeUndefined();
+    expect(JSON.stringify(after.roleDraft?.colors)).toBe(before);
   });
 
   test("새로 시작하면 숨겨진 role 값까지 지워진다", async ({ page }) => {
