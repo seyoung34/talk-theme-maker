@@ -404,6 +404,58 @@ describe("자동 저장 레코드", () => {
   });
 });
 
+describe("플래그 꺼짐에서 편집·저장한 레코드를 플래그 켠 읽기로 복구", () => {
+  beforeEach(async () => {
+    await clearAutosaveDraft("user");
+  });
+
+  it("자동 저장: 꺼짐 상태의 더 새로운 편집이 켠 상태에서 저장했던 roleDraft보다 이기고, 숨겨진 role은 보존된다", async () => {
+    // 켠 상태에서 저장: 숨겨진 Android 전용 role을 가진 정본(활성 iOS).
+    const first = await writeAutosaveDraft(autosaveInput("ios", { roleDraft: roleDraftWithHidden("ios") }), null);
+    if (first.status !== "saved") throw new Error();
+    // 꺼짐 상태에서 편집·저장: 정본을 넘기지 않고 최상위만 바뀐 초안으로 같은 작업을 이어 쓴다.
+    const second = await writeAutosaveDraft(autosaveInput("ios", { draft: topLevel("ios", "#FF999999") }), first.record.updatedAt);
+    if (second.status !== "saved") throw new Error();
+
+    const stored = (await readAutosaveDraft("user"))!;
+    const resolved = resolveRecordDraft({ platform: "ios", templateId: "basic", draft: stored.draft, schema: stored.schema, roleDraft: stored.roleDraft, mirrorSig: stored.mirrorSig }, { enabled: true });
+    if (!resolved.ok) throw new Error();
+    expect(resolved.draft.colors[slotId("main_title_color", "ios")]).toBe("#FF999999"); // 편집이 이긴다
+    expect(resolved.roleDraft?.colors.main_title_color).toBe("#FF999999");
+    expect(resolved.roleDraft?.colors.main_header_color).toBe("#FF334455"); // 숨겨진 role 보존
+    expect(resolved.roleDraft?.uploads.splash?.[0]?.id).toBe("splash:upload:9");
+  });
+
+  it("자동 저장: 꺼짐 상태에서 지운 값은 켠 읽기에서도 지워진 채로 읽힌다(옛 roleDraft가 되살리지 않는다)", async () => {
+    const first = await writeAutosaveDraft(autosaveInput("ios", { roleDraft: roleDraftWithHidden("ios") }), null);
+    if (first.status !== "saved") throw new Error();
+    const cleared = topLevel("ios");
+    delete cleared.colors[slotId("main_title_color", "ios")];
+    const second = await writeAutosaveDraft(autosaveInput("ios", { draft: cleared }), first.record.updatedAt);
+    if (second.status !== "saved") throw new Error();
+    const stored = (await readAutosaveDraft("user"))!;
+    const resolved = resolveRecordDraft({ platform: "ios", templateId: "basic", draft: stored.draft, schema: stored.schema, roleDraft: stored.roleDraft, mirrorSig: stored.mirrorSig }, { enabled: true });
+    if (!resolved.ok) throw new Error();
+    expect(resolved.draft.colors[slotId("main_title_color", "ios")]).toBeUndefined();
+    expect(resolved.roleDraft?.colors.main_title_color).toBeUndefined();
+    expect(resolved.roleDraft?.colors.main_header_color).toBe("#FF334455");
+  });
+
+  it("내 템플릿: 정본 없이 같은 id로 다시 저장(꺼짐)하면 켠 읽기에서 새 편집이 이기고 숨겨진 role이 보존된다", async () => {
+    const hidden = roleDraftWithHidden("ios");
+    hidden.uploads.splash = [{ id: "splash:upload:9", catalog: catalogRef, source: "user" }];
+    const first = await saveUserTemplate({ ...templateInput("ios"), roleDraft: hidden });
+    const second = await saveUserTemplate({ ...templateInput("ios", "#FF666666"), id: first.id, createdAt: first.createdAt });
+    const read = (await getUserTemplate(second.id))!;
+    const resolved = resolveRecordDraft({ platform: read.platform, templateId: read.templateId, draft: userTemplateRecordToThemeDraft(read), schema: read.schema, roleDraft: read.roleDraft, mirrorSig: read.mirrorSig }, { enabled: true });
+    if (!resolved.ok) throw new Error();
+    expect(resolved.draft.colors[slotId("main_title_color", "ios")]).toBe("#FF666666");
+    expect(resolved.roleDraft?.colors.main_title_color).toBe("#FF666666");
+    expect(resolved.roleDraft?.colors.main_header_color).toBe("#FF334455");
+    expect(resolved.roleDraft?.uploads.splash?.[0]?.id).toBe("splash:upload:9");
+  });
+});
+
 describe("복구 초안 레코드", () => {
   it("version 1과 구형 필드를 유지하면서 roleDraft·mirrorSig를 덧붙인다", async () => {
     const draft = topLevel("android");
