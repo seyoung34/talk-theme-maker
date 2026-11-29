@@ -77,8 +77,8 @@ describe("factory parity: bubble composition pure logic", () => {
       if (!parsed.ok) throw new Error(parsed.issues.join("\n"));
       const input = composeInputFromManifest(parsed.manifest)!;
       const { bytes, mask } = await decode(item.input.image);
-      const characterFile = new File([bytes], path.basename(parsed.manifest.bubbles.characterPath!), { type: "image/png" });
-      const partnerFile = input.hasPartnerImage ? new File([bytes], path.basename(parsed.manifest.bubbles.partnerPath!), { type: "image/png" }) : undefined;
+      const characterFile = new File([new Uint8Array(bytes)], path.basename(parsed.manifest.bubbles.characterPath!), { type: "image/png" });
+      const partnerFile = input.hasPartnerImage ? new File([new Uint8Array(bytes)], path.basename(parsed.manifest.bubbles.partnerPath!), { type: "image/png" }) : undefined;
       const characterSize = item.input.characterSize as { width: number; height: number };
       const planned = createPlannedConfigs(input.plan, characterFile, {
         ...input.artwork,
