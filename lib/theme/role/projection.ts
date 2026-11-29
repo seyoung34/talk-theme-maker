@@ -8,7 +8,7 @@ import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleB
 import { createEmptyThemeDraft, normalizeThemeDraft, type PersistedThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { getPreviewColorRole, getSplitAlphaSourceRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import type { SlotUploadEntry } from "@/lib/theme/project/state";
-import { aliasKeyToPlatformRole, findProposedAlias, resolveAliasConflict, resolveRoleAlias } from "@/lib/theme/role/aliases";
+import { aliasKeyToPlatformRole, findProposedAlias, resolveAliasConflict, resolveRoleAlias, type AliasConflictInput } from "@/lib/theme/role/aliases";
 import { isBubbleRole, roleToSlot, rolesVisibleOn, slotToRole, type BubbleRole, type CanonicalRole } from "@/lib/theme/role/registry";
 import type { RemoteUploadEntry } from "@/lib/theme/systemTemplates/types";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
@@ -46,86 +46,9 @@ export type RoleDraft = {
     decorationSources: BubbleDecorationSources;
     legacy?: Partial<Record<BubbleRole, LegacyBubbleEdit>>;
   };
-  /**
-   * 정본과 다른 값을 가진 플랫폼의 값(UI에 노출하지 않는다). `projectDraftToPlatform(draft, p)`는 `shadow[p]`에 키가 있으면
-   * 정본 대신 그 값을 쓴다(`null` = 그 플랫폼에는 값이 없다). 같은 role인데 두 플랫폼 값이 다를 때(확정 별칭 충돌, 엔진이 플랫폼별로 따로 만든 에셋)
-   * 활성 플랫폼 값이 정본이 되고 반대 값이 여기 한 번 보관된다(`resolveAliasConflict`, 조용한 폐기 금지).
-   */
-  shadow?: Partial<Record<ThemePlatform, PlatformShadow>>;
+  /** 별칭 충돌에서 밀려난 반대 플랫폼 값. UI에 노출하지 않는다(`resolveAliasConflict`). */
+  shadow?: Partial<Record<CanonicalRole, AliasConflictInput<string>>>;
 };
-
-/** `null`은 "이 플랫폼에는 값이 없다(정본을 쓰지 않는다)"는 명시다. 값이 없는데 정본이 있을 때만 필요하다. */
-type ShadowBucket<K extends string, T> = Partial<Record<K, T | null>>;
-
-export type PlatformShadow = {
-  colors?: ShadowBucket<CanonicalRole, string>;
-  selections?: ShadowBucket<CanonicalRole, string>;
-  uploads?: ShadowBucket<CanonicalRole, SlotUploadEntry[]>;
-  remoteUploadRefs?: ShadowBucket<CanonicalRole, RemoteUploadEntry[]>;
-  geometry?: ShadowBucket<BubbleRole, BubbleGeometry>;
-  flipX?: ShadowBucket<CanonicalRole, true>;
-};
-
-type BucketName = keyof PlatformShadow;
-const bucketNames: readonly BucketName[] = ["colors", "selections", "uploads", "remoteUploadRefs", "geometry", "flipX"];
-type AnyMap = Partial<Record<string, unknown>>;
-
-function canonicalBucket(draft: RoleDraft, bucket: BucketName): AnyMap {
-  switch (bucket) {
-    case "geometry": return draft.bubble.geometry;
-    case "flipX": return draft.bubble.flipX;
-    default: return draft[bucket];
-  }
-}
-
-function sameUploadEntries(a: SlotUploadEntry[], b: SlotUploadEntry[]) {
-  if (a.length !== b.length) return false;
-  return a.every((left, index) => {
-    const right = b[index]!;
-    const sameFile = left.file === right.file || (left.file !== undefined && right.file !== undefined && left.file.name === right.file.name && left.file.size === right.file.size && left.file.type === right.file.type);
-    return sameFile && left.id === right.id && left.source === right.source && JSON.stringify([left.catalog, left.imageEdit]) === JSON.stringify([right.catalog, right.imageEdit]);
-  });
-}
-
-const bucketEquals: Record<BucketName, (a: never, b: never) => boolean> = {
-  colors: (a, b) => a === b,
-  selections: (a, b) => a === b,
-  flipX: (a, b) => a === b,
-  uploads: (a: SlotUploadEntry[], b: SlotUploadEntry[]) => sameUploadEntries(a, b),
-  remoteUploadRefs: (a, b) => JSON.stringify(a) === JSON.stringify(b),
-  geometry: (a, b) => JSON.stringify(a) === JSON.stringify(b),
-} as Record<BucketName, (a: never, b: never) => boolean>;
-
-/** 그 플랫폼이 실제로 보게 되는 값: `shadow[platform]`에 키가 있으면 그 값(`null`은 없음), 아니면 정본. */
-function effectiveBuckets(draft: RoleDraft, platform: ThemePlatform): Record<BucketName, AnyMap> {
-  const out = {} as Record<BucketName, AnyMap>;
-  for (const bucket of bucketNames) {
-    const merged: AnyMap = { ...canonicalBucket(draft, bucket) };
-    const shadow = (draft.shadow?.[platform]?.[bucket] ?? {}) as AnyMap;
-    for (const [key, value] of Object.entries(shadow)) {
-      if (value === null || value === undefined) delete merged[key];
-      else merged[key] = value;
-    }
-    out[bucket] = merged;
-  }
-  return out;
-}
-
-function removeShadow(draft: RoleDraft, platform: ThemePlatform, bucket: BucketName, key: string) {
-  const bucketMap = draft.shadow?.[platform]?.[bucket] as AnyMap | undefined;
-  if (!bucketMap || !(key in bucketMap)) return;
-  delete bucketMap[key];
-  if (Object.keys(bucketMap).length === 0) delete draft.shadow![platform]![bucket];
-  if (Object.keys(draft.shadow![platform]!).length === 0) delete draft.shadow![platform];
-  if (Object.keys(draft.shadow!).length === 0) delete draft.shadow;
-}
-
-function setShadow(draft: RoleDraft, platform: ThemePlatform, bucket: BucketName, key: string, value: unknown) {
-  draft.shadow ??= {};
-  const forPlatform = (draft.shadow[platform] ??= {});
-  const bucketMap = ((forPlatform as Record<string, AnyMap>)[bucket] ??= {});
-  bucketMap[key] = value;
-}
 
 export function createEmptyRoleDraft(): RoleDraft {
   return {
@@ -248,16 +171,12 @@ export function projectDraftToPlatform(
   const entries = <T,>(map: Partial<Record<CanonicalRole, T>>) =>
     (Object.entries(map) as [CanonicalRole, T | undefined][]).filter((entry): entry is [CanonicalRole, T] => entry[1] !== undefined);
 
-  // 그 플랫폼의 값은 `shadow[platform]`이 정본을 덮어쓴 결과다(`effectiveBuckets`).
-  const view = effectiveBuckets(draft, platform);
-  const viewEntries = <T,>(bucket: BucketName) => entries(view[bucket] as Partial<Record<CanonicalRole, T>>);
+  for (const [key, value] of entries(draft.colors)) place(key, (kind) => kind === "color", (slotId) => { out.colors[slotId] = value; });
+  for (const [key, value] of entries(draft.selections)) place(key, () => true, (slotId) => { out.candidateSelections[slotId] = selectionToSlot(value, slotId, key); });
+  for (const [key, value] of entries(draft.uploads)) place(key, (kind) => kind !== "color", (slotId) => { out.uploads[slotId] = value; });
+  for (const [key, value] of entries(draft.remoteUploadRefs)) place(key, (kind) => kind !== "color", (slotId) => { out.remoteUploadRefs[slotId] = value; });
 
-  for (const [key, value] of viewEntries<string>("colors")) place(key, (kind) => kind === "color", (slotId) => { out.colors[slotId] = value; });
-  for (const [key, value] of viewEntries<string>("selections")) place(key, () => true, (slotId) => { out.candidateSelections[slotId] = selectionToSlot(value, slotId, key); });
-  for (const [key, value] of viewEntries<SlotUploadEntry[]>("uploads")) place(key, (kind) => kind !== "color", (slotId) => { out.uploads[slotId] = value; });
-  for (const [key, value] of viewEntries<RemoteUploadEntry[]>("remoteUploadRefs")) place(key, (kind) => kind !== "color", (slotId) => { out.remoteUploadRefs[slotId] = value; });
-
-  for (const [role, geometry] of viewEntries<BubbleGeometry>("geometry")) {
+  for (const [role, geometry] of entries(draft.bubble.geometry)) {
     place(role, (kind) => kind !== "color", (slotId) => {
       out.bubbleGeometry[slotId] = geometry;
       const size = ctx.imageSize?.(role as BubbleRole);
@@ -269,14 +188,14 @@ export function projectDraftToPlatform(
     });
   }
   for (const [role, legacy] of entries(draft.bubble.legacy ?? {})) {
-    if (view.geometry[role]) continue;
+    if (draft.bubble.geometry[role as BubbleRole]) continue;
     place(role, (kind) => kind !== "color", (slotId) => {
       if (legacy.markers) out.bubbleMarkers[slotId] = legacy.markers;
       if (legacy.insets) out.bubbleInsets[slotId] = legacy.insets;
       if (legacy.stretch) out.bubbleStretch[slotId] = legacy.stretch;
     });
   }
-  for (const [role, flip] of viewEntries<true>("flipX")) place(role, (kind) => kind !== "color", (slotId) => { out.bubbleFlipX[slotId] = flip; });
+  for (const [role, flip] of entries(draft.bubble.flipX)) place(role, (kind) => kind !== "color", (slotId) => { out.bubbleFlipX[slotId] = flip; });
 
   out.bubbleDesigns = { ...draft.bubble.designs };
   out.bubbleDecorationSources = { ...draft.bubble.decorationSources };
@@ -300,14 +219,7 @@ function cloneRoleDraft(base: RoleDraft | undefined): RoleDraft {
     },
   };
   if (base.bubble.legacy) next.bubble.legacy = { ...base.bubble.legacy };
-  if (base.shadow) {
-    next.shadow = {};
-    for (const platform of Object.keys(base.shadow) as ThemePlatform[]) {
-      const copy: Record<string, AnyMap> = {};
-      for (const [bucket, map] of Object.entries(base.shadow[platform] ?? {})) copy[bucket] = { ...map };
-      next.shadow[platform] = copy as PlatformShadow;
-    }
-  }
+  if (base.shadow) next.shadow = { ...base.shadow };
   return next;
 }
 
@@ -315,64 +227,37 @@ function sameLegacyFields(a: LegacyBubbleEdit, b: LegacyBubbleEdit) {
   return JSON.stringify([a.markers, a.insets, a.stretch]) === JSON.stringify([b.markers, b.insets, b.stretch]);
 }
 
-function keyVisibleOn(key: CanonicalRole, platform: ThemePlatform) {
-  return platformRoleForKey(key, platform) !== undefined;
-}
-
-/**
- * 한 플랫폼이 가진 값(`incoming`, 없으면 `undefined`)을 정본에 쓴다. 이 플랫폼의 값이 정본이 되고, 반대 플랫폼이 지금 보던 값이
- * 다르면 `shadow`로 한 번 옮겨 보관한다(`resolveAliasConflict`, 조용한 폐기 금지). 같으면 shadow는 없다.
- *
- * 반대 플랫폼에 값이 없던 경우(`undefined`)는 기본적으로 "값을 모른다"로 보고 정본을 공유한다. 두 플랫폼을 모두 아는 호출
- * (`knownOtherPlatform`)에서만 "그 플랫폼에는 값이 없다"(`null`)를 명시한다.
- */
-function assignPlatformValue(draft: RoleDraft, bucket: BucketName, key: CanonicalRole, platform: ThemePlatform, incoming: unknown, knownOtherPlatform: boolean) {
-  const other: ThemePlatform = platform === "android" ? "ios" : "android";
-  const canonical = canonicalBucket(draft, bucket);
-  const otherShadow = draft.shadow?.[other]?.[bucket] as AnyMap | undefined;
-  const hasMarker = otherShadow !== undefined && key in otherShadow;
-  const otherCurrent = (hasMarker ? otherShadow[key] : canonical[key]) ?? undefined;
-
-  removeShadow(draft, platform, bucket, key);
-  const set = (value: unknown) => { if (value === undefined) delete canonical[key]; else canonical[key] = value; };
-
-  if (!keyVisibleOn(key, other)) {
-    set(incoming);
-    removeShadow(draft, other, bucket, key);
-    return;
-  }
-  const equals = bucketEquals[bucket] as (a: unknown, b: unknown) => boolean;
-  const resolved = resolveAliasConflict<unknown>(
-    { role: key, value: incoming },
-    { role: key, value: otherCurrent },
-    (a, b) => (a === undefined || b === undefined ? a === b : equals(a, b)),
-  );
-  set(resolved.value);
-  if (!resolved.shadow) return void removeShadow(draft, other, bucket, key);
-  if (otherCurrent !== undefined || hasMarker || knownOtherPlatform) setShadow(draft, other, bucket, key, otherCurrent ?? null);
-  else removeShadow(draft, other, bucket, key);
-}
-
 /**
  * 활성 플랫폼 슬롯 키 초안 → 정본. `base`가 있으면 활성 플랫폼에서 보이는 role만 덮어쓰고(없는 값은 지움),
  * 나머지(숨겨진 role)는 `base` 값을 그대로 보존한다(R3). 슬롯 ID로 role을 찾지 못한 값은 `unmapped`에 보고한다.
  *
- * 활성 플랫폼 값이 정본이 된다. 반대 플랫폼이 `base`에서 보던 값이 다르면 `shadow`로 옮겨 그 플랫폼 투영이 그대로 유지된다
- * (`assignPlatformValue`). 확정 별칭은 한 키라서 이 규칙이 별칭 충돌에도 그대로 적용된다.
- *
  * `opts.imageSize`를 주면 geometry 없는 옛 말풍선 값을 바로 geometry로 승격한다. 안 주면 `bubble.legacy`에 둔다.
- * `opts.knownOtherPlatform`은 `base`가 반대 플랫폼의 값을 빠짐없이 담고 있을 때(엔진 결과 합치기) 켠다.
+ * 확정 별칭은 한 키라서, 활성 플랫폼의 값(없으면 비움)이 그 키를 대표한다.
  */
 export function liftDraftFromPlatform(
   slotDraft: PersistedThemeDraft,
   platform: ThemePlatform,
   base?: RoleDraft,
-  opts: { imageSize?: BubbleImageSize; knownOtherPlatform?: boolean } = {},
+  opts: { imageSize?: BubbleImageSize } = {},
 ): { draft: RoleDraft; unmapped: UnmappedEntry[] } {
   const src = normalizeThemeDraft(slotDraft);
   const draft = cloneRoleDraft(base);
-  const incoming = createEmptyRoleDraft();
   const unmapped: UnmappedEntry[] = [];
+
+  // 활성 플랫폼에서 보이는 role은 슬롯 초안이 정본이다. 먼저 비우고 채운다.
+  const priorLegacy = base?.bubble.legacy;
+  for (const role of rolesVisibleOn(platform)) {
+    const key = keyOf(role);
+    delete draft.colors[key];
+    delete draft.selections[key];
+    delete draft.uploads[key];
+    delete draft.remoteUploadRefs[key];
+    delete draft.bubble.flipX[role];
+    if (isBubbleRole(role)) {
+      delete draft.bubble.geometry[role];
+      if (draft.bubble.legacy) delete draft.bubble.legacy[role];
+    }
+  }
 
   const lift = <T,>(bucket: string, map: SlotMap<T>, write: (role: CanonicalRole, slotId: string, value: T) => void) => {
     for (const [slotId, value] of Object.entries(map)) {
@@ -386,33 +271,23 @@ export function liftDraftFromPlatform(
     }
   };
 
-  lift("colors", src.colors, (role, _slotId, value) => { incoming.colors[keyOf(role)] = value; });
-  lift("candidateSelections", src.candidateSelections, (role, slotId, value) => { incoming.selections[keyOf(role)] = selectionToRole(value, slotId, keyOf(role)); });
-  lift("uploads", src.uploads, (role, _slotId, value) => { incoming.uploads[keyOf(role)] = value; });
-  lift("remoteUploadRefs", src.remoteUploadRefs, (role, _slotId, value) => { incoming.remoteUploadRefs[keyOf(role)] = value; });
-  lift("bubbleFlipX", src.bubbleFlipX, (role, _slotId, value) => { if (value) incoming.bubble.flipX[role] = true; });
+  lift("colors", src.colors, (role, _slotId, value) => { draft.colors[keyOf(role)] = value; });
+  lift("candidateSelections", src.candidateSelections, (role, slotId, value) => { draft.selections[keyOf(role)] = selectionToRole(value, slotId, keyOf(role)); });
+  lift("uploads", src.uploads, (role, _slotId, value) => { draft.uploads[keyOf(role)] = value; });
+  lift("remoteUploadRefs", src.remoteUploadRefs, (role, _slotId, value) => { draft.remoteUploadRefs[keyOf(role)] = value; });
+  lift("bubbleFlipX", src.bubbleFlipX, (role, _slotId, value) => { if (value) draft.bubble.flipX[role] = true; });
+
   lift("bubbleGeometry", src.bubbleGeometry, (role, slotId, value) => {
-    if (isBubbleRole(role)) incoming.bubble.geometry[role] = value;
+    if (isBubbleRole(role)) draft.bubble.geometry[role] = value;
     else unmapped.push({ slotId, bucket: "bubbleGeometry" });
   });
-
-  // 활성 플랫폼에서 보이는 role은 슬롯 초안이 정본이다. 없는 값은 정본에서 지운다.
-  const priorLegacy = base?.bubble.legacy;
-  for (const role of rolesVisibleOn(platform)) {
-    const key = keyOf(role);
-    for (const bucket of bucketNames) {
-      if (bucket === "geometry" && !isBubbleRole(role)) continue;
-      assignPlatformValue(draft, bucket, key, platform, canonicalBucket(incoming, bucket)[key], opts.knownOtherPlatform === true);
-    }
-    if (isBubbleRole(role) && draft.bubble.legacy) delete draft.bubble.legacy[role];
-  }
 
   const legacyByRole = new Map<BubbleRole, LegacyBubbleEdit>();
   const collectLegacy = <T,>(bucket: string, map: SlotMap<T>, field: "markers" | "insets" | "stretch") => {
     lift(bucket, map, (role, slotId, value) => {
       // geometry가 있으면 이 필드들은 거기서 파생된 값이다. 저장하지 않는다.
       if (!isBubbleRole(role)) return void unmapped.push({ slotId, bucket });
-      if (incoming.bubble.geometry[role]) return;
+      if (draft.bubble.geometry[role]) return;
       const entry = legacyByRole.get(role) ?? { platform };
       (entry as Record<string, unknown>)[field] = value;
       legacyByRole.set(role, entry);
@@ -470,11 +345,73 @@ export function promoteLegacyBubbleGeometry(draft: RoleDraft, imageSize: BubbleI
   return next;
 }
 
+export type MergeConflict = {
+  bucket: "selections" | "uploads" | "remoteUploadRefs" | "geometry" | "flipX";
+  role: CanonicalRole;
+};
+
+function sameUploadEntries(a: SlotUploadEntry[], b: SlotUploadEntry[]) {
+  return a.length === b.length && a.every((left, index) => {
+    const right = b[index]!;
+    const sameFile = left.file === right.file || (left.file !== undefined && right.file !== undefined && left.file.name === right.file.name && left.file.size === right.file.size && left.file.type === right.file.type);
+    return sameFile && left.id === right.id && left.source === right.source;
+  });
+}
+
+/**
+ * 플랫폼마다 따로 올린 정본 둘(`liftDraftFromPlatform`을 base 없이 각각 호출한 결과)을 하나로 합친다. 활성 플랫폼 값이 정본이다.
+ *
+ * - 한쪽에만 있는 값은 그대로 담는다. 같은 값이면 한 번만 담는다.
+ * - 색이 서로 다르면(확정 별칭 P1 포함) 활성 값이 정본이고 반대 값은 `shadow`로 한 번 보관한다(`resolveAliasConflict`, 조용한 폐기 금지).
+ *   `shadow`의 `role`은 반대 플랫폼에서의 role 이름이다.
+ * - 색 밖의 값(후보 선택, 업로드, geometry …)이 서로 다르면 활성 값을 쓰고 `conflicts`에 보고한다. `shadow`는 색 문자열 계약이라 담지 못한다.
+ *   호출하는 쪽은 합치기 전에 같은 값으로 맞추는 것이 정상이고, 남은 충돌만 사람에게 보여 준다.
+ * - 입력은 바꾸지 않는다. `designs`/`decorationSources`는 role·레이어 키라 활성 값을 우선해 합친다.
+ */
+export function mergePlatformRoleDrafts(
+  active: RoleDraft,
+  other: RoleDraft,
+  otherPlatform: ThemePlatform,
+): { draft: RoleDraft; conflicts: MergeConflict[] } {
+  const draft = cloneRoleDraft(active);
+  const conflicts: MergeConflict[] = [];
+  const keysOf = (a: object, b: object) => new Set([...Object.keys(a), ...Object.keys(b)]) as Set<CanonicalRole>;
+
+  for (const key of keysOf(active.colors, other.colors)) {
+    const a = active.colors[key];
+    const o = other.colors[key];
+    if (a === undefined) { if (o !== undefined) draft.colors[key] = o; continue; }
+    if (o === undefined) continue;
+    const resolved = resolveAliasConflict<string>({ role: key, value: a }, { role: aliasKeyToPlatformRole(key, otherPlatform), value: o });
+    if (resolved.shadow) draft.shadow = { ...draft.shadow, [key]: resolved.shadow };
+  }
+
+  const mergeBucket = <T,>(bucket: MergeConflict["bucket"], a: Partial<Record<CanonicalRole, T>>, o: Partial<Record<CanonicalRole, T>>, into: Partial<Record<CanonicalRole, T>>, equals: (x: T, y: T) => boolean) => {
+    for (const key of keysOf(a, o)) {
+      const left = a[key];
+      const right = o[key];
+      if (left === undefined) { if (right !== undefined) into[key] = right; continue; }
+      if (right !== undefined && !equals(left, right)) conflicts.push({ bucket, role: key });
+    }
+  };
+  const json = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  mergeBucket("selections", active.selections, other.selections, draft.selections, (x, y) => x === y);
+  mergeBucket("uploads", active.uploads, other.uploads, draft.uploads, sameUploadEntries);
+  mergeBucket("remoteUploadRefs", active.remoteUploadRefs, other.remoteUploadRefs, draft.remoteUploadRefs, json);
+  mergeBucket("geometry", active.bubble.geometry, other.bubble.geometry, draft.bubble.geometry as Partial<Record<CanonicalRole, BubbleGeometry>>, json);
+  mergeBucket("flipX", active.bubble.flipX, other.bubble.flipX, draft.bubble.flipX, (x, y) => x === y);
+
+  draft.bubble.designs = { ...other.bubble.designs, ...active.bubble.designs };
+  draft.bubble.decorationSources = { ...other.bubble.decorationSources, ...active.bubble.decorationSources };
+  if (other.bubble.legacy) draft.bubble.legacy = { ...other.bubble.legacy, ...active.bubble.legacy };
+  if (other.shadow) draft.shadow = { ...other.shadow, ...draft.shadow };
+  return { draft, conflicts };
+}
+
 /**
  * 정본에서 한 role의 최종 CSS 색을 얻는다. 내보내기·프리뷰와 같은 `resolvePlatformPreviewColor`를 호출하므로
  * 대체 읽기(β)와 알파 처리가 한 곳에서만 정의된다.
  */
 export function resolveProjectedColor(draft: RoleDraft, role: ThemeResourceRole, fallback: string, platform: ThemePlatform) {
-  const colors = effectiveBuckets(draft, platform).colors as Partial<Record<CanonicalRole, string>>;
-  return resolvePlatformPreviewColor((candidate) => colors[keyOf(candidate as CanonicalRole)], role, fallback, platform);
+  return resolvePlatformPreviewColor((candidate) => draft.colors[keyOf(candidate as CanonicalRole)], role, fallback, platform);
 }
