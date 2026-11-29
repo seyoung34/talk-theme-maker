@@ -48,8 +48,9 @@ describe("createMirrorSignature", () => {
     const a = topLevel("ios");
     const reordered: ThemeDraft = { ...a, colors: Object.fromEntries(Object.entries(a.colors).reverse()) };
     expect(createMirrorSignature(reordered)).toBe(createMirrorSignature(a));
-    const { bubbleGeometry: _g, bubbleFlipX: _f, bubbleDesigns: _d, bubbleDecorationSources: _s, ...legacyShape } = a;
-    expect(createMirrorSignature(legacyShape)).toBe(createMirrorSignature(a));
+    const legacyShape: Partial<ThemeDraft> = { ...a };
+    for (const key of ["bubbleGeometry", "bubbleFlipX", "bubbleDesigns", "bubbleDecorationSources"] as const) delete legacyShape[key];
+    expect(createMirrorSignature(legacyShape as ThemeDraft)).toBe(createMirrorSignature(a));
 
     const colorChanged = topLevel("ios", "#FF222222");
     expect(createMirrorSignature(colorChanged)).not.toBe(createMirrorSignature(a));
