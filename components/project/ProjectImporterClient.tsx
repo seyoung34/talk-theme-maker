@@ -1,5 +1,6 @@
 "use client";
 
+import { isOwnCandidate, ownedId } from "@/lib/theme/role/ownedId";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -970,7 +971,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       }
       if (!uploadRequestTrackerRef.current.isCurrent(slot.id, request)) return;
 
-      const uploadId = `${slot.id}:upload:${Date.now()}`;
+      const uploadId = ownedId(slot, "upload", Date.now());
       setUploads((current) => ({
         ...current,
         [slot.id]: [...(current[slot.id] ?? []), { id: uploadId, file, source: "user" as const }],
@@ -990,7 +991,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   const uploadEditedSlot = (slot: ThemeAssetSlot, file: File, editState: ImageEditState, sourceFile: File, target?: ImageEditTarget) => {
     invalidatePendingSlotUpload(slot.id);
-    const uploadId = `${slot.id}:edited:${Date.now()}`;
+    const uploadId = ownedId(slot, "edited", Date.now());
     setUploads((current) => ({
       ...current,
       [slot.id]: [
@@ -1131,7 +1132,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       clearBubbleEdits(slot.id);
       setLiveBubblePreview(null);
     }
-    const assetSource = candidateId.startsWith(`${slot.id}:`) ? "user" : adminAssetsWithPreview.some((asset) => asset.id === candidateId) ? "admin" : "template";
+    const assetSource = isOwnCandidate(slot, candidateId) ? "user" : adminAssetsWithPreview.some((asset) => asset.id === candidateId) ? "admin" : "template";
     // 일반 후보 경로에는 asset_key를 붙이지 않는다. 템플릿 사본이 추천 에셋과 같은 UUID를 가질 수 있어
     // 목록 일치만으로는 추천 선택이 아니다. 추천 카드는 selectAdminAsset 경로에서만 키를 보낸다.
     trackAnalyticsEvent("candidate_selected", buildCandidateSelectedParams({ slotRole: slot.role, section: slot.section, assetSource }));
@@ -1162,7 +1163,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
           const response = await fetch(sourceCandidate.assetUrl);
           if (!response.ok) throw new Error("선택한 말풍선 이미지를 복사하지 못했습니다.");
           const blob = await response.blob();
-          const copiedId = `${targetSlot.id}:bubble-copy:${copiedAt}`;
+          const copiedId = ownedId(targetSlot, "bubble-copy", copiedAt);
           const file = new File([blob], targetSlot.fileName ?? `${targetSlot.id}.png`, { type: blob.type || "image/png" });
           setUploads((current) => ({ ...current, [targetSlot.id]: [...(current[targetSlot.id] ?? []), { id: copiedId, file, source: "user" }] }));
           setCandidateSelections((current) => ({ ...current, [targetSlot.id]: copiedId }));

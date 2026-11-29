@@ -1,3 +1,4 @@
+import { ownedId } from "@/lib/theme/role/ownedId";
 import {
   getInheritedSourceSlot,
   getResolvedColor,
@@ -454,7 +455,7 @@ function buildPaletteCandidates(
       // 지금 이 슬롯의 색과 같은 스와치가 선택 상태다. 기본값 카드와 마찬가지로 색으로 판정한다.
       const matchesCurrent = normalizeColor(currentColor) === normalizeColor(item.color);
       return {
-        id: `${activeSlot.id}:palette:${item.color}`,
+        id: ownedId(activeSlot, "palette", item.color),
         title: item.color.toUpperCase(),
         status: `${item.count}개 슬롯에서 사용 중`,
         active: matchesCurrent,
