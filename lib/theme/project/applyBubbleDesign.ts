@@ -1,3 +1,4 @@
+import { ownedId } from "@/lib/theme/role/ownedId";
 import { getBubbleDecorationLayers, getBubbleVariantGeometry, getIosBubbleGeometry, type GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import type { ThemeDraft } from "./draft";
@@ -5,7 +6,7 @@ import type { ThemeDraft } from "./draft";
 /** Apply one builder result without mutating the current editor draft. */
 export function applyBubbleDesignToDraft(draft: ThemeDraft, slot: ThemeAssetSlot, slots: readonly ThemeAssetSlot[], result: GeneratedBubbleDesign, files: Partial<Record<string, File>>, generatedAt: number, syncTextColor = true): ThemeDraft {
   if (result.asset.role !== slot.role) throw new Error("선택한 말풍선 슬롯과 생성 결과가 일치하지 않습니다.");
-  const uploadId = `${slot.id}:bubble-builder:${result.spec.familyId}:${generatedAt}:${result.asset.variant}`;
+  const uploadId = ownedId(slot, "bubble-builder", result.spec.familyId, generatedAt, result.asset.variant);
   const next: ThemeDraft = {
     ...draft, uploads: { ...draft.uploads }, remoteUploadRefs: { ...draft.remoteUploadRefs },
     candidateSelections: { ...draft.candidateSelections }, bubbleGeometry: { ...draft.bubbleGeometry },

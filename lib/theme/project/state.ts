@@ -1,3 +1,4 @@
+import { baseCandidateId } from "@/lib/theme/role/ownedId";
 import { normalizeThemeTemplateId, type ThemeAssetSlot, type ThemeSlotCandidate, type ThemeStartPayload, type ThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, BubbleSlot, Insets, Markers, StretchPoint, ThemeResourceRole, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
@@ -382,7 +383,7 @@ export function getSlotCandidates(slot: ThemeAssetSlot | undefined, templateId: 
   if (slot.kind === "color") {
     return [
       {
-        id: `${slot.id}:base`,
+        id: baseCandidateId(slot),
         label: "기본값",
         note: slot.note,
         sourceType: "template-color",
@@ -409,7 +410,7 @@ export function getSlotCandidates(slot: ThemeAssetSlot | undefined, templateId: 
   return [
     ...(canDisableImageSlot(slot) ? [disabledCandidate] : []),
     {
-      id: `${slot.id}:base`,
+      id: baseCandidateId(slot),
       label: "기본값",
       note: slot.note,
       sourceType: "template-asset",

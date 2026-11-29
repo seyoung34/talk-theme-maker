@@ -7,6 +7,7 @@ import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDa
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
+import { buildRoleDraftFields, readRoleDraftFromRecord, userTemplateRecordToThemeDraft, type RoleDraftRecordFields } from "@/lib/theme/role/persistence";
 
 const storeName = themeDatabaseStores.userTemplates;
 
@@ -19,7 +20,7 @@ export type UserTemplateBubbleEdits = {
   flipX?: Partial<Record<string, boolean>>;
 };
 
-export type UserTemplateRecord = {
+export type UserTemplateRecord = RoleDraftRecordFields & {
   id: string;
   name: string;
   templateId: ThemeTemplateId;
@@ -67,9 +68,12 @@ export async function saveUserTemplate(record: Omit<UserTemplateRecord, "id" | "
     bubbleDesigns: record.bubbleDesigns ?? {},
     bubbleDecorationSources: normalizeDecorationSources(record.bubbleDecorationSources),
   };
+  // 구형 최상위 필드(위 값)를 계속 쓰면서 roleDraft를 함께 쓴다. 같은 id의 같은 템플릿을 덮어쓰면 이전 레코드의 숨겨진 role을 이어받는다.
+  const base = existing && existing.templateId === next.templateId ? readRoleDraftBase(existing) : undefined;
+  const withRole: UserTemplateRecord = { ...next, ...buildRoleDraftFields(userTemplateRecordToThemeDraft({ ...next, bubbleEdits: normalizeBubbleEdits(next.bubbleEdits) }), next.platform, base) };
 
-  await withThemeDatabaseStore(storeName, "readwrite", (store) => store.put(next));
-  return next;
+  await withThemeDatabaseStore(storeName, "readwrite", (store) => store.put(withRole));
+  return withRole;
 }
 
 export async function getUserTemplate(id: string) {
@@ -100,18 +104,28 @@ export function toUserTemplateSummary(record: UserTemplateRecord): UserTemplateS
   };
 }
 
-function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTemplateRecord {
+function readRoleDraftBase(existing: UserTemplateRecord) {
+  const normalized = normalizeUserTemplateRecord(existing);
+  const read = readRoleDraftFromRecord({ ...normalized, draft: userTemplateRecordToThemeDraft(normalized) });
+  return read.ok ? read.roleDraft : undefined;
+}
+
+function normalizeBubbleEdits(edits: UserTemplateBubbleEdits | undefined): UserTemplateBubbleEdits {
+  return {
+    geometry: parseBubbleGeometryMap(edits?.geometry),
+    markers: edits?.markers ?? {},
+    insets: edits?.insets ?? {},
+    stretch: edits?.stretch ?? {},
+    flipX: edits?.flipX ?? {},
+  };
+}
+
+export function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTemplateRecord {
   const templateId = normalizeThemeTemplateId(record.templateId);
   return {
     ...(templateId === record.templateId ? record : { ...record, templateId }),
     uploads: normalizeIndexedDbOnlyUploads(record.uploads),
-    bubbleEdits: {
-      geometry: parseBubbleGeometryMap(record.bubbleEdits?.geometry),
-      markers: record.bubbleEdits?.markers ?? {},
-      insets: record.bubbleEdits?.insets ?? {},
-      stretch: record.bubbleEdits?.stretch ?? {},
-      flipX: record.bubbleEdits?.flipX ?? {},
-    },
+    bubbleEdits: normalizeBubbleEdits(record.bubbleEdits),
     bubbleDesigns: record.bubbleDesigns ?? {},
     bubbleDecorationSources: normalizeDecorationSources(record.bubbleDecorationSources),
     // 필드가 없는 기존 레코드는 null(출처 미기록)로 읽는다. 다른 값으로 추정해 채우지 않는다.

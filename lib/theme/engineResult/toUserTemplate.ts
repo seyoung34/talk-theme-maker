@@ -1,3 +1,4 @@
+import { ownedId } from "@/lib/theme/role/ownedId";
 import { withThemeColorAlpha } from "@/lib/theme/color";
 import { getInitialSlotCandidateSelections, getSelectedCandidate, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
@@ -86,7 +87,7 @@ export function importEnginePlatform(manifest: EngineResultManifest, platform: T
         if (blob.size !== asset.bytes) { issues.push(`${slot.slotId}: ${slot.assetPath} 크기가 매니페스트(${asset.bytes}바이트)와 다릅니다(${blob.size}바이트)`); break; }
         // 같은 에셋이 슬롯 여러 곳에 쓰일 수 있어(채팅방·메인 배경) 슬롯마다 File을 따로 만든다.
         const file = new File([blob], slot.fileName, { type: asset.mediaType });
-        const uploadId = `${slot.slotId}:upload:engine-${manifest.jobId}-r${manifest.revision}`;
+        const uploadId = ownedId(slot.slotId, "upload", `engine-${manifest.jobId}-r${manifest.revision}`);
         uploads[slot.slotId] = [{ id: uploadId, file, source: "user" }];
         candidateSelections[slot.slotId] = uploadId;
         report.uploads += 1;

@@ -1,3 +1,4 @@
+import { isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { disabledImageCandidateId, getDefaultSelectedCandidate } from "@/lib/theme/project/state";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeResourceRole } from "@/lib/theme/types";
@@ -60,7 +61,7 @@ export function convertSystemTemplateOverridesByRole({
       continue;
     }
 
-    if (selectedId.startsWith(`${sourceSlot.id}:`)) {
+    if (isOwnCandidate(sourceSlot, selectedId)) {
       candidateSelections[targetSlot.id] = getDefaultSelectedCandidate(targetSlot, templateId, template)?.id;
       continue;
     }

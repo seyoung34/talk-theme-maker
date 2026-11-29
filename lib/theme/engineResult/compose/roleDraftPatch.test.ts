@@ -116,8 +116,11 @@ describe("composedBubblesToRoleDraft: 말풍선 그림 하나(테두리 없는 a
         const projected = projectDraftToPlatform(draft, "android", { imageSize: () => ({ width: 250, height: 230 }) }).draft;
         for (const role of ["bubble_me_1", "bubble_you_2"] as const) {
           const slotId = roleToSlot(role, "android")!.id;
-          expect(projected.uploads[slotId]).toEqual(draft.uploads[role]); // 같은 항목(테두리 없는 iOS artwork)
-          expect(projected.candidateSelections[slotId]).toBe(draft.uploads[role]![0]!.id);
+          // 같은 항목(테두리 없는 iOS artwork). 업로드 ID는 role 접두라 투영하면 이 플랫폼 슬롯 접두로 바뀐다.
+          const withoutOwner = (entries: typeof draft.uploads.bubble_me_1) => entries?.map((entry) => ({ ...entry, id: entry.id.replace(/^[^:]+/, "") }));
+          expect(withoutOwner(projected.uploads[slotId])).toEqual(withoutOwner(draft.uploads[role]));
+          expect(projected.uploads[slotId]![0]!.id.startsWith(`${slotId}:`)).toBe(true);
+          expect(projected.candidateSelections[slotId]).toBe(projected.uploads[slotId]![0]!.id);
           expect(projected.bubbleGeometry[slotId]).toEqual(draft.bubble.geometry[role]);
           // 내보내기 경로: 일반 PNG 이름이면 마커 테두리를 새로 붙이고, 마커는 geometry에서 나온다(저장된 markers가 아니다).
           const geometry = draft.bubble.geometry[role]!;

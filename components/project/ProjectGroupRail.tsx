@@ -1,5 +1,6 @@
 "use client";
 
+import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, Info, Link2, SlidersHorizontal } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -80,8 +81,8 @@ export function ProjectGroupRail({
     if (selections[slot.id] === autoMainPaletteCandidateId) return false;
     if (colors[slot.id]) return true;
     const selectedId = selections[slot.id];
-    if (!selectedId || selectedId === disabledImageCandidateId || selectedId === `${slot.id}:base`) return false;
-    return Boolean(uploads[slot.id]?.length) || !selectedId.startsWith(`${slot.id}:`);
+    if (!selectedId || selectedId === disabledImageCandidateId || selectedId === baseCandidateId(slot)) return false;
+    return Boolean(uploads[slot.id]?.length) || !isOwnCandidate(slot, selectedId);
   }).length;
 
   useEffect(() => {
