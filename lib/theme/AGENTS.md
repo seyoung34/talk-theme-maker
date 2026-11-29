@@ -11,6 +11,7 @@ Core theme domain layer: slot vocabulary, templates, project state resolution, d
 - `project/state.ts`, `project/diagnostics.ts`, `project/export.ts`: shared project resolution and export readiness.
 - `android/`, `ios/`: platform-specific packaging and validation.
 - `systemTemplates/`, `adminAssets.ts`, `userTemplates.ts`: separate template/asset persistence paths.
+- `engineResult/`: read-only import adapter for the external AI engine (factory-v2) result manifest → `UserTemplateRecord` draft. Hand-written guards mirror the engine contract (no `zod`); nothing imports it yet. `engineResult/compose/` is a copy-port of factory-v2's bubble composition (placement, stretch solver, canvas fit, planned configs; no `zod`) — nothing calls it yet. Its `dom/` subfolder (canvas render, `generateBubbleSet`, `composeEngineBubbles`) is **browser-only**: never import it from server routes or the `services/*` builder graphs. `fixtures/README.md` there says how the factory golden is made; `node scripts/verify-compose-browser.mjs` (not in CI; needs the installed Playwright Chromium) replays it in headless Chromium. Engine calls, credits and DB are out of scope.
 
 ## Rules
 
