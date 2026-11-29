@@ -1,5 +1,8 @@
 import type { EditorSystemTemplateMetadata, ThemeDraft } from "@/lib/theme/project/draft";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import type { RoleDraft } from "@/lib/theme/role/projection";
+import type { CanonicalRole } from "@/lib/theme/role/registry";
+import type { RemoteUploadEntry } from "@/lib/theme/systemTemplates/types";
 
 /**
  * 편집 초안의 내용 서명.
@@ -98,4 +101,41 @@ function stableStringify(value: unknown): string {
     .filter(([, entryValue]) => entryValue !== undefined)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return `{${entries.map(([key, entryValue]) => `${JSON.stringify(key)}:${stableStringify(entryValue)}`).join(",")}}`;
+}
+
+/**
+ * `RoleDraft`(정본) 기준 서명. 읽기 플래그가 켜진 편집기가 "저장 안 한 변경"과 자동 저장 판정에 쓴다.
+ *
+ * 슬롯 ID가 아니라 role 키로 계산하므로 **활성 플랫폼을 바꿔도(투영 재선택) 값이 같으면 서명이 같다.** 슬롯 키 서명(`createThemeDraftSignature`)은
+ * 플랫폼마다 키가 달라 전환만으로 바뀐다. 숨겨진 role의 값도 서명에 들어가므로, 반대 플랫폼에 값이 생기거나 사라지는 변경은 놓치지 않는다.
+ *
+ * 규칙은 슬롯 키 서명과 같다: 파일은 업로드 id로 대신하고, 원격(`source: "template"`) 로딩은 편집으로 세지 않으며,
+ * 자동 팔레트가 쓴 색은 사용자 편집이 아니다(그 role의 선택이 자동 후보일 때). 활성 플랫폼을 서명에 넣지 않는 것이 이 함수의 요점이다.
+ */
+export function createRoleDraftSignature(draft: RoleDraft): string {
+  const userAuthoredColors = Object.fromEntries(
+    Object.entries(draft.colors).filter(([role]) => draft.selections[role as CanonicalRole] !== autoMainPaletteCandidateId),
+  );
+
+  return stableStringify({
+    uploads: collectUserAuthoredUploadIds(draft.uploads as ThemeDraft["uploads"]),
+    remoteUploadRefs: mapRecord(draft.remoteUploadRefs as Record<string, RemoteUploadEntry[] | undefined>, (entries) =>
+      entries.map((entry) => (entry.catalog ? `${entry.id}:${entry.catalog.revision}:${entry.catalog.variantKey}` : entry.id)),
+    ),
+    colors: userAuthoredColors,
+    selections: draft.selections,
+    bubbleGeometry: draft.bubble.geometry,
+    // geometry 없이 남은 옛 편집값(`legacy`)과 반전·디자인은 슬롯 키 서명의 markers/insets/stretch/flipX/designs 자리다.
+    bubbleLegacy: draft.bubble.legacy ?? {},
+    bubbleFlipX: draft.bubble.flipX,
+    bubbleDesigns: draft.bubble.designs,
+    bubbleDecorationSources: mapRecord(draft.bubble.decorationSources, (file) => `${file.name}:${file.size}:${file.lastModified}`),
+    // 충돌에서 밀려난 반대 플랫폼 색. 사용자에게 보이지 않지만 저장 내용이다.
+    shadow: draft.shadow ?? {},
+  });
+}
+
+/** `createEditorSignature`의 `RoleDraft` 판. 관리자 메타데이터 서명을 같은 방식으로 합친다. */
+export function createRoleEditorSignature(draft: RoleDraft, metadata: EditorSystemTemplateMetadata | null): string {
+  return `${createRoleDraftSignature(draft)}|${createSystemTemplateMetadataSignature(metadata)}`;
 }
