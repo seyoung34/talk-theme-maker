@@ -7,6 +7,7 @@ import type {
   EditorSystemTemplateMetadata,
   ThemeDraft,
 } from "@/lib/theme/project/draft";
+import { buildRoleDraftFields, readRoleDraftFromRecord, type RoleDraftRecordFields } from "@/lib/theme/role/persistence";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
@@ -18,7 +19,7 @@ import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/ty
  * 소비된다. 이 레코드는 편집 중 계속 갱신되며, 사용자가 명시적으로 이어할지 결정하기 전에는
  * 적용되지 않는다. 그래서 store와 id를 분리해 서로 덮어쓰거나 지우지 않게 한다.
  */
-export type EditorAutosaveDraft = {
+export type EditorAutosaveDraft = RoleDraftRecordFields & {
   id: `editor-autosave:${EditorMode}`;
   version: 1;
   mode: EditorMode;
@@ -43,6 +44,10 @@ export type EditorAutosaveDraft = {
     /** 관리자 모드에서 저장 전 편집 중인 시스템 템플릿 메타데이터. 일반 사용자 편집에는 없다. */
     systemTemplateMetadata?: EditorSystemTemplateMetadata;
   };
+  /**
+   * 구형 최상위 필드(슬롯 키). 활성 플랫폼 투영으로 계속 쓴다. 같은 레코드의 `roleDraft`/`mirrorSig`는
+   * 쓸 때마다 이 값에서 다시 만들어지므로 입력으로 넘길 필요가 없다(넘겨도 덮어쓴다).
+   */
   draft: ThemeDraft;
 };
 
@@ -99,6 +104,9 @@ export async function writeAutosaveDraft(
     ...input,
     // 만료되는 서명 URL은 저장하지 않는다. 다음 세션에서 죽은 주소를 그리게 된다.
     draft: { ...input.draft, uploads: stripVolatileUploadFields(input.draft.uploads) },
+    // roleDraft/mirrorSig는 아래에서 이전 레코드(숨겨진 role)를 보고 다시 만든다. 호출자가 넘긴 값은 쓰지 않는다.
+    roleDraft: undefined,
+    mirrorSig: undefined,
     id: autosaveDraftId(input.mode),
     version: 1,
     createdAt: now,
@@ -106,6 +114,7 @@ export async function writeAutosaveDraft(
     expiresAt: now + autosaveDraftTtlMs,
   };
 
+  let written = record;
   try {
     const outcome = await withThemeDatabaseTransaction<AutosaveWriteResult["status"]>(
       themeDatabaseStores.editorAutosaveDrafts,
@@ -118,14 +127,18 @@ export async function writeAutosaveDraft(
             setResult("stale");
             return;
           }
+          // 같은 작업을 이어 쓰는 경우에만 이전 레코드의 숨겨진 role을 이어받는다. 새 템플릿으로 교체하는 쓰기는 이어받지 않는다.
+          const base = existing && isSameWork(existing, record) ? readRoleDraftBase(existing) : undefined;
+          written = { ...record, ...buildRoleDraftFields(record.draft, record.source.platform, base) };
           // createdAt은 최초 저장 시각을 유지한다. "언제부터 편집 중인지"를 잃지 않기 위해서다.
-          store.put(existing ? { ...record, createdAt: existing.createdAt } : record);
+          if (existing) written = { ...written, createdAt: existing.createdAt };
+          store.put(written);
           setResult("saved");
         };
       },
     );
 
-    return outcome === "stale" ? { status: "stale" } : { status: "saved", record };
+    return outcome === "stale" ? { status: "stale" } : { status: "saved", record: written };
   } catch (error) {
     if (isQuotaExceeded(error)) throw new AutosaveQuotaExceededError();
     throw error;
@@ -158,6 +171,19 @@ export function describeAutosaveDraft(record: EditorAutosaveDraft) {
   ]);
 
   return { uploadCount, colorCount, bubbleEditCount: bubbleEditSlotIds.size };
+}
+
+/** 같은 작업(같은 템플릿·같은 내 템플릿·같은 시스템 템플릿)을 이어 쓰는가. */
+function isSameWork(existing: EditorAutosaveDraft, next: EditorAutosaveDraft) {
+  return existing.source.templateId === next.source.templateId
+    && existing.source.activeUserTemplate?.id === next.source.activeUserTemplate?.id
+    && existing.source.activeSystemTemplate?.id === next.source.activeSystemTemplate?.id
+    && (existing.source.systemTemplateBundleId ?? null) === (next.source.systemTemplateBundleId ?? null);
+}
+
+function readRoleDraftBase(existing: EditorAutosaveDraft) {
+  const read = readRoleDraftFromRecord({ ...existing, platform: existing.source.platform, templateId: existing.source.templateId });
+  return read.ok ? read.roleDraft : undefined;
 }
 
 export function isStaleWrite(existing: EditorAutosaveDraft | undefined, expectedUpdatedAt: number | null) {

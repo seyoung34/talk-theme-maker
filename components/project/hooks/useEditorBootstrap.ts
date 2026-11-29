@@ -4,7 +4,7 @@ import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession, takeTemplateStartPayload } from "@/components/project/editorSession";
 import { clearAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import type { ActiveSystemTemplate, ActiveUserTemplate, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
-import { createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
+import { createInitialThemeDraft, normalizeThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploads } from "@/components/project/projectModel";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
@@ -14,6 +14,7 @@ import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
+import { resolveRecordDraft, userTemplateRecordToThemeDraft } from "@/lib/theme/role/persistence";
 import { hydrateCatalogPreviewUrls } from "@/lib/theme/project/catalogPreviewHydration";
 import { getThemeSlots, getThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
@@ -94,18 +95,28 @@ export function useEditorBootstrap({
     let autosaveExpectedUpdatedAt: number | null = null;
     let deferredReplacement = false;
 
-    const applyAutosave = async (record: EditorAutosaveDraft) => {
+    // 알 수 없는 더 높은 schema로 저장된 레코드(읽기 플래그가 켜진 경우만). 읽지 않고 레코드도 건드리지 않는다.
+    const unsupportedSchemaNotice = { tone: "error", message: "더 새로운 버전에서 저장된 편집 내용이라 열 수 없어요. 저장된 내용은 그대로 남아 있어요." } as const;
+
+    const applyAutosave = async (record: EditorAutosaveDraft): Promise<boolean> => {
+      const restored = resolveRecordDraft({ platform: record.source.platform, templateId: record.source.templateId, draft: record.draft, schema: record.schema, roleDraft: record.roleDraft, mirrorSig: record.mirrorSig });
+      if (!restored.ok) {
+        // autosaveExpectedUpdatedAt을 갱신하지 않으므로 이후 자동 저장은 stale로 거절되어 이 레코드를 덮어쓰지 않는다.
+        setInitialLoadState({ status: "ready" });
+        setNotice(unsupportedSchemaNotice);
+        return false;
+      }
       // 자동 저장은 만료되는 preview URL을 떼고 저장한다. 시스템 템플릿은 `remoteUploadRefs`로
       // 다시 수화되지만 일반 프로젝트에는 그 경로가 없어, 여기서 채우지 않으면 이어하기 직후
       // catalog 타일이 빈 채로 열린다.
-      const uploads = await hydrateCatalogPreviewUrls(record.draft.uploads);
+      const uploads = await hydrateCatalogPreviewUrls(restored.draft.uploads);
       skipDefaultSelectionReset();
       setTemplateId(record.source.templateId);
       setPlatform(record.source.platform);
       setActiveSection(record.editor.activeSection);
       setActiveGroup(record.editor.activeGroup);
       setSelectedSlotId(record.editor.selectedSlotId);
-      replaceDraft(normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, { ...record.draft, uploads }));
+      replaceDraft(normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, { ...restored.draft, uploads }));
       setActiveUserTemplate(record.source.activeUserTemplate ?? null);
       setActiveSystemTemplate(record.source.activeSystemTemplate ?? null);
       setSystemTemplateBundleId(record.source.systemTemplateBundleId ?? record.source.activeSystemTemplate?.bundleId ?? null);
@@ -146,6 +157,7 @@ export function useEditorBootstrap({
       setInitialLoadState({ status: "ready" });
       setNotice({ tone: "success", message: "저장하지 않았던 편집 내용을 복원했어요." });
       onAutosaveRestored();
+      return true;
     };
 
     const loadStartedTemplate = async () => {
@@ -156,14 +168,17 @@ export function useEditorBootstrap({
           if (recovery) {
             // 복구 초안도 저장할 때 만료되는 preview URL을 떼어 낸다. 로그인·크레딧 처리를 거쳐
             // 내보내기를 재개하는 경로라 여기서 채우지 않으면 타일과 미리보기가 빈 채로 열린다.
-            const recoveredUploads = await hydrateCatalogPreviewUrls(recovery.draft.uploads);
+            const restored = resolveRecordDraft({ platform: recovery.editor.platform, templateId: recovery.editor.templateId, draft: recovery.draft, schema: recovery.schema, roleDraft: recovery.roleDraft, mirrorSig: recovery.mirrorSig });
+            // 읽지 못하면 아래 catch의 "복원하지 못했습니다" 안내로 이어진다. 레코드는 그대로 둔다.
+            if (!restored.ok) throw new Error(`unsupported recovery schema ${restored.schema}`);
+            const recoveredUploads = await hydrateCatalogPreviewUrls(restored.draft.uploads);
             if (!active) return;
             setTemplateId(recovery.editor.templateId);
             setPlatform(recovery.editor.platform);
             setActiveSection(recovery.editor.activeSection);
             setActiveGroup(recovery.editor.activeGroup);
             setSelectedSlotId(recovery.editor.selectedSlotId);
-            replaceDraft(normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, { ...recovery.draft, uploads: recoveredUploads }));
+            replaceDraft(normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, { ...restored.draft, uploads: recoveredUploads }));
             setActiveUserTemplate(recovery.editor.activeUserTemplate ?? null);
             setActiveSystemTemplate(recovery.editor.activeSystemTemplate ?? null);
             setSystemTemplateBundleId(recovery.editor.systemTemplateBundleId ?? recovery.editor.activeSystemTemplate?.bundleId ?? null);
@@ -208,8 +223,7 @@ export function useEditorBootstrap({
         // navigation entry가 /template → /edit 이동 뒤에도 "reload"로 남아 있을 수 있다.
         // 새 템플릿을 명시적으로 고른 payload가 있으면 그 선택이 항상 자동 저장보다 우선한다.
         if (payload?.autosaveAction === "resume" || (!payload && resumedAfterReload)) {
-          await applyAutosave(autosave);
-          autosaveExpectedUpdatedAt = autosave.updatedAt;
+          if (await applyAutosave(autosave)) autosaveExpectedUpdatedAt = autosave.updatedAt;
           return;
         }
         if (payload?.autosaveAction === "replace") {
@@ -222,8 +236,7 @@ export function useEditorBootstrap({
           const decision = await requestAutosaveDecision(autosave);
           if (!active) return;
           if (decision === "resume") {
-            await applyAutosave(autosave);
-            autosaveExpectedUpdatedAt = autosave.updatedAt;
+            if (await applyAutosave(autosave)) autosaveExpectedUpdatedAt = autosave.updatedAt;
             return;
           }
           await clearAutosaveDraft(mode).catch((error) => console.error(error));
@@ -364,8 +377,14 @@ export function useEditorBootstrap({
           return;
         }
 
+        const restored = resolveRecordDraft({ platform: savedTemplate.platform, templateId: savedTemplate.templateId, draft: userTemplateRecordToThemeDraft(savedTemplate), schema: savedTemplate.schema, roleDraft: savedTemplate.roleDraft, mirrorSig: savedTemplate.mirrorSig });
+        if (!restored.ok) {
+          setNotice(unsupportedSchemaNotice);
+          return;
+        }
+        const restoredDraft = normalizeThemeDraft(restored.draft);
         skipDefaultSelectionReset();
-        const normalizedOverrides = normalizeLegacyColorOverrides(savedTemplate.platform, savedTemplate.colors, savedTemplate.candidateSelections, {
+        const normalizedOverrides = normalizeLegacyColorOverrides(savedTemplate.platform, restoredDraft.colors, restoredDraft.candidateSelections, {
           templateId: savedTemplate.templateId,
           template: getThemeTemplate(savedTemplate.templateId),
           slots: getThemeSlots(savedTemplate.platform),
@@ -375,20 +394,20 @@ export function useEditorBootstrap({
         // catalog 참조만 있는 항목은 저장 시 만료되는 preview URL을 떼어 낸다. 사용자 템플릿에는
         // 시스템 템플릿 같은 재수화 경로가 없으므로(`remoteUploadRefs`가 비어 있다) 여기서
         // `legacyStoragePath`를 다시 서명해 채운다. 없으면 타일과 미리보기가 빈 채로 열린다.
-        const uploads = await hydrateCatalogPreviewUrls(savedTemplate.uploads);
+        const uploads = await hydrateCatalogPreviewUrls(restoredDraft.uploads);
         if (!active) return;
         replaceDraft({
           uploads,
           remoteUploadRefs: {},
           colors: normalizedOverrides.colors,
           candidateSelections: normalizedOverrides.candidateSelections,
-          bubbleGeometry: savedTemplate.bubbleEdits.geometry ?? {},
-          bubbleMarkers: savedTemplate.bubbleEdits.markers,
-          bubbleInsets: savedTemplate.bubbleEdits.insets,
-          bubbleStretch: savedTemplate.bubbleEdits.stretch,
-          bubbleFlipX: savedTemplate.bubbleEdits.flipX ?? {},
-          bubbleDesigns: savedTemplate.bubbleDesigns ?? {},
-          bubbleDecorationSources: savedTemplate.bubbleDecorationSources ?? {},
+          bubbleGeometry: restoredDraft.bubbleGeometry,
+          bubbleMarkers: restoredDraft.bubbleMarkers,
+          bubbleInsets: restoredDraft.bubbleInsets,
+          bubbleStretch: restoredDraft.bubbleStretch,
+          bubbleFlipX: restoredDraft.bubbleFlipX,
+          bubbleDesigns: restoredDraft.bubbleDesigns,
+          bubbleDecorationSources: restoredDraft.bubbleDecorationSources,
         });
         setActiveUserTemplate({ id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt });
         setSourceSystemTemplateBundleId(normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId));
