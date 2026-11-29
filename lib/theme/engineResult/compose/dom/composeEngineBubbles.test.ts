@@ -37,7 +37,7 @@ const mask = createImage(120, 100);
 drawEllipse(mask, 50, 62, 40, 26, [200, 140, 90]);
 drawEllipse(mask, 78, 30, 18, 22, [200, 140, 90]);
 
-function fakeBubble(platform: ThemePlatform, side: BubbleSide, variant: BubbleVariant, spec: GeneratedBubbleSet["recipes"][BubbleSide]): GeneratedBubble {
+function fakeBubble(platform: ThemePlatform, side: BubbleSide, variant: BubbleVariant): GeneratedBubble {
   const role = bubbleRole(side, variant);
   const file = new File(["png"], `${role}.png`, { type: "image/png" });
   const geometry = { stretch: { x: 40, y: 30 }, contentInsets: { top: 10, right: 12, bottom: 10, left: 12 } };
@@ -52,7 +52,7 @@ function fakeBubble(platform: ThemePlatform, side: BubbleSide, variant: BubbleVa
 function fakeSet(configs: Parameters<ComposeDomAdapter["generateBubbleSet"]>[0], platform: ThemePlatform): GeneratedBubbleSet {
   const recipes = { me: toDesignSpec("me", configs.me), you: toDesignSpec("you", configs.you) };
   return {
-    bubbles: (["me", "you"] as const).flatMap((side) => (["first", "group"] as const).map((variant) => fakeBubble(platform, side, variant, recipes[side]))),
+    bubbles: (["me", "you"] as const).flatMap((side) => (["first", "group"] as const).map((variant) => fakeBubble(platform, side, variant))),
     recipes,
     decorationSources: { me: configs.me.decorationFile ? { "builder-deco-me": configs.me.decorationFile } : {}, you: configs.you.decorationFile ? { "builder-deco-you": configs.you.decorationFile } : {} },
     textColor: { me: "#000000", you: "#000000" },
