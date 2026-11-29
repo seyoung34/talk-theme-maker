@@ -13,6 +13,8 @@ import type { ThemePlatform } from "@/lib/theme/types";
 type Loose = Record<string, any>;
 
 const platforms: ThemePlatform[] = ["ios", "android"];
+/** 픽스처에서 내용(sha256)이 달라 큰 쪽이 정본이 되는 정사각 role 둘. */
+const resizeRoles = ["profile_image_1", "theme_icon"];
 
 function load(mutate?: (value: Loose) => void): EngineResultManifest {
   const value = structuredClone(fixture) as unknown as Loose;
@@ -41,7 +43,7 @@ function legacyOk(manifest: EngineResultManifest, platform: ThemePlatform) {
 }
 
 /** File은 구조 비교가 안 되므로 id·이름·크기·종류·출처로 요약한다. */
-const summarizeUploads = (uploads: ThemeDraft["uploads"]) =>
+const summarize = (uploads: ThemeDraft["uploads"]) =>
   Object.fromEntries(
     Object.entries(uploads).map(([slotId, entries]) => [
       slotId,
@@ -49,53 +51,96 @@ const summarizeUploads = (uploads: ThemeDraft["uploads"]) =>
     ]),
   );
 
-describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로", () => {
+const roleOf = (manifest: EngineResultManifest, platform: ThemePlatform) => new Map(manifest.slots[platform].map((slot) => [slot.slotId, slot.role]));
+
+describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같은 에셋은 role당 하나)", () => {
   const manifest = load();
 
   for (const active of platforms) {
     describe(`활성 플랫폼 ${active}`, () => {
       const result = roleDraftOk(manifest, active);
 
-      for (const platform of platforms) {
-        it(`${platform} 투영 = engineResultToUserTemplate(${platform}) 초안 (색·후보·업로드·말풍선)`, () => {
-          const legacy = legacyOk(manifest, platform).draft;
-          const { draft: projected, omitted } = projectDraftToPlatform(result.draft, platform);
-          expect(projected.colors).toEqual(legacy.colors);
-          expect(projected.candidateSelections).toEqual(legacy.candidateSelections);
-          expect(summarizeUploads(projected.uploads)).toEqual(summarizeUploads(legacy.uploads));
-          expect(projected.remoteUploadRefs).toEqual({});
-          expect({ geometry: projected.bubbleGeometry, markers: projected.bubbleMarkers, insets: projected.bubbleInsets, stretch: projected.bubbleStretch, flipX: projected.bubbleFlipX }).toEqual({
-            geometry: {},
-            markers: {},
-            insets: {},
-            stretch: {},
-            flipX: {},
-          });
-          expect(projected.bubbleDesigns).toEqual(legacy.bubbleDesigns);
-          // 반대 플랫폼에만 있는 role의 값은 이 플랫폼 초안에서 빠지고, 지워지지 않고 보고된다.
-          for (const entry of omitted) expect(rolesVisibleOn(platform).has(entry.role)).toBe(false);
-        });
-      }
-
-      it("플랫폼별로 같은 값은 정본 하나, 다른 값(업로드)만 shadow에 한 번 보관한다", () => {
-        const other = active === "ios" ? "android" : "ios";
-        expect(result.draft.shadow?.[active]).toBeUndefined();
-        const shadow = result.draft.shadow?.[other];
-        expect(shadow?.colors).toBeUndefined();
-        expect(shadow?.selections).toBeDefined(); // 업로드 후보 ID가 슬롯 ID를 접두로 써서 달라진다
-        expect(Object.keys(shadow?.uploads ?? {}).length).toBe(27); // 공통 이미지 role 27개: kit 25 + code-background 2
-        // 색은 공통 12개를 한 번만 담고, 한쪽에만 있는 role(Android만 2, iOS만 3)도 그대로 담는다.
-        expect(Object.keys(result.draft.colors).length).toBe(12 + 2 + 3);
-        expect(result.report.shadowed).toBeGreaterThan(0);
+      it("같은 에셋(sha256+바이트)은 role당 업로드 하나, 큰 정사각이 정본, 서로 다른 값 보고는 비어 있다", () => {
+        const slotsByRole = new Map(manifest.slots[active].map((slot) => [slot.role, slot]));
+        const other = platforms.find((platform) => platform !== active)!;
+        const otherByRole = new Map(manifest.slots[other].map((slot) => [slot.role, slot]));
+        const commonImageRoles = [...slotsByRole.keys()].filter((role) => "assetPath" in slotsByRole.get(role)! && otherByRole.has(role) && "assetPath" in otherByRole.get(role)!);
+        expect(commonImageRoles.length).toBe(27); // 공통 이미지 role: kit 25 + code-background 2
+        // 정본에는 role당 업로드가 하나. 합계 = 공통 27 + Android만 1(kit).
+        expect(Object.keys(result.draft.uploads).length).toBe(28);
+        for (const role of commonImageRoles) expect(result.draft.uploads[role as keyof typeof result.draft.uploads]).toHaveLength(1);
+        expect(result.report.needsResize.map((entry) => entry.role).sort()).toEqual(resizeRoles);
+        expect(result.report.conflicts).toEqual([]);
+        expect(result.report.shared).toEqual([]);
+        // 남는 합치기 충돌은 색이 아니라 시작 후보 선택뿐이다: 알림·직접 공유 색 4개는 Android만 "자동 색" 시작 선택을 가진다. 활성 값이 이긴다.
+        expect(result.report.mergeConflicts.map((entry) => `${entry.bucket}:${entry.role}`).sort()).toEqual([
+          "selections:direct_share_background_color", "selections:direct_share_text_color", "selections:notification_background_color", "selections:notification_text_color",
+        ]);
+        expect(result.report.shadowedColors).toBe(0);
+        expect(result.draft.shadow).toBeUndefined();
         expect(result.unmapped).toEqual([]);
       });
 
-      it("정본 업로드 값은 활성 플랫폼 자기 값이다", () => {
-        const legacy = legacyOk(manifest, active).draft;
-        // 정본의 업로드 role = 공통 27 + Android만 1(kit). 반대 플랫폼에만 있는 role 값도 지워지지 않고 정본에 남는다.
-        expect(Object.keys(result.draft.uploads).length).toBe(28);
-        expect(summarizeUploads(projectDraftToPlatform(result.draft, active).draft.uploads)).toEqual(summarizeUploads(legacy.uploads));
+      it("정사각 role은 큰 쪽(iOS 162·240)이 정본이고 줄여야 할 플랫폼 크기를 알린다", () => {
+        expect(result.report.needsResize).toEqual(
+          expect.arrayContaining([
+            { role: "theme_icon", canonical: { platform: "ios", width: 162, height: 162 }, target: { platform: "android", width: 144, height: 144 } },
+            { role: "profile_image_1", canonical: { platform: "ios", width: 240, height: 240 }, target: { platform: "android", width: 220, height: 220 } },
+          ]),
+        );
+        const iosSlot = manifest.slots.ios.find((slot) => slot.role === "theme_icon")!;
+        expect(result.draft.uploads.theme_icon?.[0]?.id.startsWith(`${iosSlot.slotId}:`)).toBe(true); // 큰 쪽(iOS) 항목
       });
+
+      for (const platform of platforms) {
+        describe(`${platform} 투영 vs engineResultToUserTemplate(${platform})`, () => {
+          const legacy = legacyOk(manifest, platform).draft;
+          const { draft: projected, omitted } = projectDraftToPlatform(result.draft, platform);
+          const roles = roleOf(manifest, platform);
+          const uploadSlotIds = Object.keys(legacy.uploads);
+
+          it("색·remote 참조·말풍선 편집·designs는 동일", () => {
+            expect(projected.colors).toEqual(legacy.colors);
+            expect(projected.remoteUploadRefs).toEqual({});
+            expect({ geometry: projected.bubbleGeometry, markers: projected.bubbleMarkers, insets: projected.bubbleInsets, stretch: projected.bubbleStretch, flipX: projected.bubbleFlipX }).toEqual({ geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} });
+            expect(projected.bubbleDesigns).toEqual(legacy.bubbleDesigns);
+            for (const entry of omitted) expect(rolesVisibleOn(platform).has(entry.role)).toBe(false); // 반대 플랫폼에만 있는 role은 지워지지 않고 보고된다
+          });
+
+          it("업로드는 같은 슬롯에 같은 내용(바이트 수)으로 들어간다. 다른 것은 큰 쪽을 정본으로 한 두 role의 크기와 id·파일명뿐", () => {
+            expect(Object.keys(projected.uploads).sort()).toEqual(uploadSlotIds.sort());
+            const diffs: Record<string, string[]> = {};
+            for (const slotId of uploadSlotIds) {
+              const a = summarize({ [slotId]: legacy.uploads[slotId] })[slotId]![0]!;
+              const b = summarize({ [slotId]: projected.uploads[slotId] })[slotId]![0]!;
+              const what = (["id", "name", "size"] as const).filter((field) => a[field] !== b[field]);
+              if (what.length) diffs[roles.get(slotId) ?? slotId] = what;
+              if (!resizeRoles.includes(roles.get(slotId) ?? "")) expect(b.size).toBe(a.size);
+              expect(b.type).toBe(a.type);
+              expect(b.source).toBe(a.source);
+            }
+            // 정본을 가진 플랫폼(활성)은 id·파일명까지 같고, 반대 플랫폼은 정본의 id·파일명을 그대로 받는다.
+            const differing = Object.keys(diffs).sort();
+            if (platform === active) expect(differing).toEqual(Object.entries(diffs).filter(([role]) => resizeRoles.includes(role) && platform !== "ios").map(([role]) => role).sort());
+            // 반대 플랫폼: 공통 이미지 role 전부 정본의 id·파일명을 받는다(큰 정사각 둘은 크기도 다르다). 단 iOS가 반대 플랫폼이면
+            // 큰 정사각 둘의 정본이 iOS 항목이라 이 둘은 legacy와 같다. 한쪽에만 있는 kit은 해당 없음.
+            else expect(differing.length).toBe(platform === "ios" ? 25 : 27);
+          });
+
+          it("후보 선택은 업로드 role만 정본 업로드 id를 가리키고 나머지는 동일", () => {
+            const startSelections = new Set(["notification_background_color", "notification_text_color", "direct_share_background_color", "direct_share_text_color"]);
+            const differing = Object.keys(legacy.candidateSelections).filter((slotId) => legacy.candidateSelections[slotId] !== projected.candidateSelections[slotId]);
+            // 업로드가 없는 슬롯에서 다른 것은 위 4개 시작 선택(활성 플랫폼 값이 이김)뿐이다.
+            for (const slotId of differing) if (!projected.uploads[slotId]) expect(startSelections.has(roles.get(slotId) ?? "")).toBe(true);
+            for (const slotId of differing) if (projected.uploads[slotId]) expect(projected.candidateSelections[slotId]).toBe(projected.uploads[slotId]![0]!.id);
+            // 선택은 항상 자기 슬롯의 업로드 항목을 가리킨다(미리보기·내보내기가 같은 읽기 경로로 읽는다).
+            for (const slotId of Object.keys(projected.uploads)) expect(projected.candidateSelections[slotId]).toBe(projected.uploads[slotId]![0]!.id);
+            // 값이 undefined인 키(iOS `*_selected` 말풍선 시작 선택)는 정본에 없고 투영에도 없다.
+            const defined = (map: Record<string, unknown>) => Object.keys(map).filter((key) => map[key] !== undefined).sort();
+            expect(defined(projected.candidateSelections)).toEqual(defined(legacy.candidateSelections));
+          });
+        });
+      }
     });
   }
 
@@ -104,39 +149,33 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로", () =
     for (const platform of platforms) expect(result.report.byPlatform[platform]).toEqual(legacyOk(manifest, platform).report);
   });
 
-  it("활성 플랫폼이 바뀌어도 두 플랫폼 투영은 같다(정본 소유만 바뀐다)", () => {
-    const a = roleDraftOk(manifest, "ios");
-    const b = roleDraftOk(manifest, "android");
-    for (const platform of platforms) {
-      const left = projectDraftToPlatform(a.draft, platform).draft;
-      const right = projectDraftToPlatform(b.draft, platform).draft;
-      expect(left.colors).toEqual(right.colors);
-      expect(left.candidateSelections).toEqual(right.candidateSelections);
-      expect(summarizeUploads(left.uploads)).toEqual(summarizeUploads(right.uploads));
-    }
-    expect(a.name).toBe(b.name);
+  it("활성 플랫폼이 바뀌어도 정본 값이 같다(같은 에셋은 활성 항목, 큰 정사각은 항상 iOS)", () => {
+    const ios = roleDraftOk(manifest, "ios").draft;
+    const android = roleDraftOk(manifest, "android").draft;
+    expect(android.colors).toEqual(ios.colors);
+    expect(Object.keys(android.uploads).sort()).toEqual(Object.keys(ios.uploads).sort());
+    for (const role of resizeRoles) expect(summarize({ r: android.uploads[role as "theme_icon"] })).toEqual(summarize({ r: ios.uploads[role as "theme_icon"] }));
+    // 크기가 같은 role은 활성 플랫폼 슬롯의 항목이 정본이다.
+    expect(ios.uploads.tab_icon_friends?.[0]?.id.startsWith("ios-")).toBe(true);
+    expect(android.uploads.tab_icon_friends?.[0]?.id.startsWith("android-")).toBe(true);
   });
 
   it("플랫폼 전환 왕복에서 양쪽 값과 숨겨진 role이 보존된다", () => {
     const { draft } = roleDraftOk(manifest, "android");
     const androidBefore = projectDraftToPlatform(draft, "android").draft;
     const iosBefore = projectDraftToPlatform(draft, "ios").draft;
-    // iOS에서 색 하나를 바꾸고 다시 올린다 → Android 값은 그대로, 바꾼 값은 iOS에만 있다.
+    // iOS에서 색 하나를 바꾸고 다시 올린다.
     const edited: ThemeDraft = { ...iosBefore, colors: { ...iosBefore.colors, "ios-main-background-color": "#FF010203" } };
     const afterIos = liftDraftFromPlatform(edited, "ios", draft).draft;
-    const androidAfter = projectDraftToPlatform(afterIos, "android").draft;
-    expect(androidAfter.colors).toEqual(androidBefore.colors); // 공통 role인데 반대 플랫폼 색은 건드리지 않는다
-    expect(summarizeUploads(androidAfter.uploads)).toEqual(summarizeUploads(androidBefore.uploads));
     expect(projectDraftToPlatform(afterIos, "ios").draft.colors["ios-main-background-color"]).toBe("#FF010203");
+    // 업로드는 role당 하나라 어느 플랫폼에서 올려도 값이 같다.
+    expect(summarize(projectDraftToPlatform(afterIos, "android").draft.uploads)).toEqual(summarize(androidBefore.uploads));
+    expect(summarize(projectDraftToPlatform(afterIos, "ios").draft.uploads)).toEqual(summarize(iosBefore.uploads));
     // 숨겨진(Android만) role 값은 iOS 편집을 거쳐도 보존된다.
-    const androidOnly = [...rolesVisibleOn("android")].filter((role) => !rolesVisibleOn("ios").has(role));
-    expect(androidOnly.length).toBeGreaterThan(0);
+    expect([...rolesVisibleOn("android")].filter((role) => !rolesVisibleOn("ios").has(role)).length).toBeGreaterThan(0);
     expect(draft.colors.main_header_color).toBeDefined();
     expect(afterIos.colors.main_header_color).toBe(draft.colors.main_header_color);
-    // 반대 방향으로 한 번 더 돌아와도 iOS 편집과 처음 iOS 업로드가 그대로다.
-    const back = liftDraftFromPlatform(androidAfter, "android", afterIos).draft;
-    expect(projectDraftToPlatform(back, "ios").draft.colors["ios-main-background-color"]).toBe("#FF010203");
-    expect(summarizeUploads(projectDraftToPlatform(back, "ios").draft.uploads)).toEqual(summarizeUploads(iosBefore.uploads));
+    expect(summarize(afterIos.uploads as ThemeDraft["uploads"])).toEqual(summarize(draft.uploads as ThemeDraft["uploads"])); // Android만 있는 kit 업로드 포함
   });
 
   it("다른 플랫폼 파일이 없으면 실패하고 입력을 바꾸지 않는다", () => {
@@ -156,7 +195,7 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로", () =
   });
 });
 
-describe("규칙: 별칭 충돌 · 한쪽에만 있는 role · missing · app-default", () => {
+describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · 별칭 색 충돌", () => {
   const colorSlot = (value: Loose, platform: ThemePlatform, role: string, hex: string, alpha?: number) => {
     const index = value.slots[platform].findIndex((slot: { role: string }) => slot.role === role);
     const slot = value.slots[platform][index];
@@ -165,6 +204,53 @@ describe("규칙: 별칭 충돌 · 한쪽에만 있는 role · missing · app-de
       status: "color", kind: "color", key: `${role} › color`, hex, ...(alpha === undefined ? {} : { alpha }),
     };
   };
+  const assetOf = (value: Loose, platform: ThemePlatform, role: string) => {
+    const slot = value.slots[platform].find((item: { role: string }) => item.role === role);
+    return { slot, asset: value.assets.find((item: { path: string }) => item.path === slot.assetPath) };
+  };
+
+  it("경로·파일명이 달라도 sha256과 바이트 수가 같으면 같은 에셋이다(role당 하나)", () => {
+    const { draft } = roleDraftOk(load(), "ios");
+    expect(draft.uploads.tab_icon_friends).toHaveLength(1);
+    // 판정은 경로가 아니라 sha256: 한 글자만 바꾸면 같은 크기에서도 충돌로 보고된다.
+    const changed = load((value) => { assetOf(value, "android", "tab_icon_chats").asset.sha256 = "0".repeat(64); });
+    const result = roleDraftOk(changed, "ios");
+    expect(result.report.conflicts.map((entry) => entry.role)).toEqual(["tab_icon_chats"]);
+  });
+
+  it("바이트 수만 달라도 같은 에셋이 아니다", () => {
+    const changed = load((value) => {
+      const { asset } = assetOf(value, "android", "tab_icon_chats");
+      asset.bytes += 1;
+    });
+    const result = engineResultToRoleDraft(changed, filesOf(changed), { activePlatform: "ios" });
+    expect(result.ok && result.report.conflicts.map((entry) => entry.role)).toEqual(["tab_icon_chats"]);
+  });
+
+  it("크기가 달라도 정사각이 아니면 큰 쪽 규칙을 쓰지 않고 활성 값 + 충돌 보고(조용한 폐기 금지)", () => {
+    const changed = load((value) => {
+      const a = assetOf(value, "android", "tab_icon_chats");
+      a.asset.sha256 = "1".repeat(64); a.asset.width = 100; a.asset.height = 50; a.slot.size = { width: 100, height: 50 };
+    });
+    for (const active of platforms) {
+      const result = roleDraftOk(changed, active);
+      expect(result.report.needsResize.map((entry) => entry.role)).not.toContain("tab_icon_chats");
+      expect(result.report.conflicts).toEqual([expect.objectContaining({ role: "tab_icon_chats", active: expect.objectContaining({ platform: active }) })]);
+      expect(result.draft.uploads.tab_icon_chats?.[0]?.id.startsWith(`${active}-`)).toBe(true);
+    }
+  });
+
+  it("정사각이고 크기만 다르면 활성 플랫폼과 상관없이 큰 쪽이 정본이다(Android가 클 때도)", () => {
+    const flipped = load((value) => {
+      const a = assetOf(value, "android", "tab_icon_chats");
+      a.asset.sha256 = "2".repeat(64); a.asset.width = 300; a.asset.height = 300; a.slot.size = { width: 300, height: 300 };
+    });
+    for (const active of platforms) {
+      const result = roleDraftOk(flipped, active);
+      expect(result.draft.uploads.tab_icon_chats?.[0]?.id.startsWith("android-")).toBe(true);
+      expect(result.report.needsResize).toContainEqual(expect.objectContaining({ role: "tab_icon_chats", canonical: expect.objectContaining({ platform: "android", width: 300 }), target: expect.objectContaining({ platform: "ios" }) }));
+    }
+  });
 
   it("확정 별칭 P1: 두 플랫폼 색이 다르면 활성 값이 키 하나를 대표하고 반대 값은 shadow에 한 번 남는다", () => {
     const conflict = load((value) => {
@@ -173,24 +259,22 @@ describe("규칙: 별칭 충돌 · 한쪽에만 있는 role · missing · app-de
     });
     const active = roleDraftOk(conflict, "ios");
     expect(active.draft.colors.chat_menu_icon_color).toBe("#445566");
-    expect(active.draft.shadow?.android?.colors?.chat_menu_icon_color).toBe("#112233");
+    expect(active.draft.shadow?.chat_menu_icon_color).toEqual({ role: "chat_menu_icon_color", value: "#112233" }); // 반대(Android) role 이름과 값
     expect(active.draft.colors).not.toHaveProperty("chat_button_foreground_color");
-    for (const platform of platforms) expect(projectDraftToPlatform(active.draft, platform).draft.colors).toEqual(legacyOk(conflict, platform).draft.colors);
-    // 활성 플랫폼이 바뀌면 정본이 바뀌지만 투영은 같다.
+    expect(active.report.shadowedColors).toBe(1);
     const flipped = roleDraftOk(conflict, "android");
     expect(flipped.draft.colors.chat_menu_icon_color).toBe("#112233");
-    expect(flipped.draft.shadow?.ios?.colors?.chat_menu_icon_color).toBe("#445566");
-    for (const platform of platforms) expect(projectDraftToPlatform(flipped.draft, platform).draft.colors).toEqual(legacyOk(conflict, platform).draft.colors);
+    expect(flipped.draft.shadow?.chat_menu_icon_color).toEqual({ role: "chat_button_foreground_color", value: "#445566" });
   });
 
-  it("확정 별칭 P1: 두 플랫폼 색이 같으면 shadow 없이 키 하나", () => {
+  it("확정 별칭 P1: 두 플랫폼 색이 같으면 shadow 없이 키 하나, 투영은 각자 슬롯에 같은 색", () => {
     const same = load((value) => {
       colorSlot(value, "android", "chat_menu_icon_color", "#112233", 0.5);
       colorSlot(value, "ios", "chat_button_foreground_color", "#112233", 0.5);
     });
     const { draft } = roleDraftOk(same, "android");
     expect(draft.colors.chat_menu_icon_color).toBe("#80112233");
-    expect(draft.shadow?.ios?.colors).toBeUndefined();
+    expect(draft.shadow).toBeUndefined();
     for (const platform of platforms) expect(projectDraftToPlatform(draft, platform).draft.colors).toEqual(legacyOk(same, platform).draft.colors);
   });
 
@@ -202,7 +286,7 @@ describe("규칙: 별칭 충돌 · 한쪽에만 있는 role · missing · app-de
     const { draft } = roleDraftOk(split, "ios");
     expect(draft.colors.chat_input_text_color).toBe("#111111");
     expect(draft.colors.chat_button_text_color).toBe("#222222");
-    expect(draft.shadow?.android?.colors).toBeUndefined();
+    expect(draft.shadow).toBeUndefined();
   });
 
   it("한쪽에만 있는 role은 그대로 담고, 반대 플랫폼 투영에서는 빠진 채 보고된다", () => {
@@ -214,23 +298,22 @@ describe("규칙: 별칭 충돌 · 한쪽에만 있는 role · missing · app-de
     expect(ios.draft.colors["android-main-header-color"]).toBeUndefined();
   });
 
-  it("missing: 보고서에 남기고, 그 플랫폼에는 값이 없으며 에셋 있는 반대 플랫폼 값이 새지 않는다", () => {
+  it("missing: 보고서에 남기고, 반대 플랫폼에 에셋이 있으면 그 role은 그 에셋을 함께 쓴다(shared 보고)", () => {
     const withMissing = load((value) => {
-      const index = value.slots.android.findIndex((slot: { status: string }) => slot.status === "kit");
+      const index = value.slots.android.findIndex((slot: { role: string }) => slot.role === "tab_icon_chats");
       const slot = value.slots.android[index];
       value.slots.android[index] = { slotId: slot.slotId, role: slot.role, section: slot.section, group: slot.group, platform: "android", label: slot.label, status: "missing", kind: slot.kind, reason: "file not found" };
     });
     const missing = withMissing.slots.android.find((slot) => slot.status === "missing")!;
     for (const active of platforms) {
       const result = roleDraftOk(withMissing, active);
-      expect(result.report.missing).toEqual([{ platform: "android", slotId: missing.slotId, role: missing.role, reason: "file not found" }]);
-      for (const platform of platforms) {
-        const projected = projectDraftToPlatform(result.draft, platform).draft;
-        const legacy = legacyOk(withMissing, platform).draft;
-        expect(summarizeUploads(projected.uploads)).toEqual(summarizeUploads(legacy.uploads));
-        expect(projected.candidateSelections).toEqual(legacy.candidateSelections);
-      }
-      expect(projectDraftToPlatform(result.draft, "android").draft.uploads[missing.slotId]).toBeUndefined();
+      expect(result.report.missing).toEqual([{ platform: "android", slotId: missing.slotId, role: "tab_icon_chats", reason: "file not found" }]);
+      expect(result.report.shared).toEqual([{ role: "tab_icon_chats", from: "ios", to: "android" }]);
+      // 두 플랫폼 투영이 같은 업로드(iOS 에셋)를 쓴다.
+      const android = projectDraftToPlatform(result.draft, "android").draft;
+      const ios = projectDraftToPlatform(result.draft, "ios").draft;
+      expect(android.uploads[missing.slotId]?.[0]?.id).toBe(ios.uploads["ios-tab-chats"]?.[0]?.id);
+      expect(android.candidateSelections[missing.slotId]).toBe(android.uploads[missing.slotId]![0]!.id);
     }
   });
 

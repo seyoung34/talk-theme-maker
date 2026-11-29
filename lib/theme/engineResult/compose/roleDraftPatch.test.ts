@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { bubbleGeometryToLegacyEdit } from "@/lib/theme/bubbleGeometry";
+import { bubbleGeometryToAndroidMarkers, bubbleGeometryToLegacyEdit } from "@/lib/theme/bubbleGeometry";
+import { resolveAndroidNinePatchMarkers } from "@/lib/theme/android/export";
 import { projectDraftToPlatform } from "@/lib/theme/role/projection";
 import { roleToSlot } from "@/lib/theme/role/registry";
 import type { BubbleGeometry, ThemePlatform } from "@/lib/theme/types";
@@ -12,7 +13,7 @@ import { engineResultToUserTemplate } from "../toUserTemplate";
 import { defaultSideConfig, toDesignSpec } from "./config";
 import { applyDraftPatch, composedBubblesToDraftPatch } from "./draftPatch";
 import { bubbleRole, type GeneratedBubble, type GeneratedBubbleSet } from "./dom/generate";
-import { composedSetsToRoleDraft } from "./roleDraftPatch";
+import { composedBubblesToRoleDraft } from "./roleDraftPatch";
 import type { BubbleSide, BubbleVariant } from "./types";
 
 /**
@@ -68,117 +69,108 @@ function bothPlatformFiles(manifest: EngineResultManifest) {
 const summarize = (uploads: Record<string, { id: string; file?: File; source?: string }[] | undefined>) =>
   Object.fromEntries(Object.entries(uploads).map(([slotId, entries]) => [slotId, (entries ?? []).map((entry) => ({ id: entry.id, name: entry.file?.name, size: entry.file?.size, source: entry.source }))]));
 
-describe("composedSetsToRoleDraft: 말풍선 합성 결과를 RoleDraft.bubble에 반영", () => {
+describe("composedBubblesToRoleDraft: 말풍선 그림 하나(테두리 없는 artwork) + geometry가 정본", () => {
   const manifest = manifestOf("real-sitting-on-edge");
   const base = (active: ThemePlatform) => {
     const result = engineResultToRoleDraft(manifest, bothPlatformFiles(manifest), { activePlatform: active });
     if (!result.ok) throw new Error(result.issues.join("\n"));
     return result.draft;
   };
-  const legacyWithBubbles = (platform: ThemePlatform, sets: Record<ThemePlatform, GeneratedBubbleSet>) => {
-    const imported = engineResultToUserTemplate(manifest, { platform, files: bothPlatformFiles(manifest) });
-    if (!imported.ok) throw new Error(imported.issues.join("\n"));
-    return applyDraftPatch(imported.draft, composedBubblesToDraftPatch(sets[platform], platform));
-  };
-
-  /** 레시피의 생성 시각은 세트를 만든 순간의 값이라 플랫폼 세트마다 다르다(`checkComposedBubbles`도 비교에서 뺀다). */
-  const stripTimes = (spec: unknown) => JSON.parse(JSON.stringify(spec, (key, value) => (key === "createdAt" || key === "updatedAt" ? undefined : value)));
+  const sets = { ios: fakeSet("ios", () => sharedGeometry), android: fakeSet("android", () => sharedGeometry) };
 
   for (const active of platforms) {
     describe(`활성 ${active}`, () => {
-      const sets = { ios: fakeSet("ios", () => sharedGeometry), android: fakeSet("android", () => sharedGeometry) };
-      const draft = composedSetsToRoleDraft(base(active), sets, active);
+      const before = base(active);
+      const draft = composedBubblesToRoleDraft(before, sets.ios);
 
-      for (const platform of platforms) {
-        it(`${platform} 투영 = 기존 슬롯 키 경로(업로드·선택·geometry·flipX·designs·장식 원본)`, () => {
-          const legacy = legacyWithBubbles(platform, sets);
-          const projected = projectDraftToPlatform(draft, platform).draft;
-          expect(summarize(projected.uploads)).toEqual(summarize(legacy.uploads));
-          expect(projected.candidateSelections).toEqual(legacy.candidateSelections);
-          expect(projected.bubbleGeometry).toEqual(legacy.bubbleEdits.geometry);
-          expect(Object.keys(projected.bubbleGeometry)).toHaveLength(4);
-          expect(projected.bubbleFlipX).toEqual(legacy.bubbleEdits.flipX ?? {});
-          expect(projected.colors).toEqual(legacy.colors);
-          // designs는 role 키 하나라 플랫폼 구분이 없다: 활성 플랫폼 세트의 레시피가 정본이고 다른 플랫폼 세트와는 생성 시각만 다르다.
-          expect(Object.keys(projected.bubbleDesigns).sort()).toEqual(Object.keys(legacy.bubbleDesigns ?? {}).sort());
-          for (const [role, spec] of Object.entries(legacy.bubbleDesigns ?? {})) expect(stripTimes(projected.bubbleDesigns[role as keyof typeof projected.bubbleDesigns])).toEqual(stripTimes(spec));
-          // 장식 원본은 레이어 ID 키(플랫폼 구분 없음). 가짜 세트는 플랫폼마다 File을 따로 만드므로 이름으로 비교한다.
-          const names = (sources: Record<string, File | undefined>) => Object.fromEntries(Object.entries(sources).map(([id, file]) => [id, file?.name]));
-          expect(names(projected.bubbleDecorationSources)).toEqual(names(legacy.bubbleDecorationSources ?? {}));
-        });
-      }
+      it("정본에 role당 말풍선 업로드 하나(iOS artwork)와 geometry·designs·장식 원본이 들어간다", () => {
+        for (const role of ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const) {
+          expect(draft.uploads[role]).toHaveLength(1);
+          expect(draft.uploads[role]![0]!.file?.name).toBe(`ios-${role}.png`);
+          expect(draft.selections[role]).toBe(draft.uploads[role]![0]!.id);
+          expect(draft.bubble.geometry[role]).toBeDefined();
+          expect(draft.bubble.designs[role]).toBeDefined();
+        }
+        expect(Object.keys(draft.bubble.decorationSources).sort()).toEqual(["builder-deco-me", "builder-deco-you"]);
+        expect(draft.shadow).toBeUndefined();
+      });
 
-      it("geometry는 레시피에서 나와 두 플랫폼이 같으므로 정본 하나, 말풍선 그림은 플랫폼마다 달라 shadow에 한 번 보관된다", () => {
-        const other = active === "ios" ? "android" : "ios";
-        const slotId = roleToSlot("bubble_me_1", active)!.id;
-        expect(draft.bubble.geometry.bubble_me_1).toEqual(legacyWithBubbles(active, sets).bubbleEdits.geometry[slotId]);
-        expect(draft.shadow?.[other]?.geometry).toBeUndefined();
-        expect(draft.uploads.bubble_me_1?.[0]?.file?.name).toBe(`${active}-bubble_me_1.png`);
-        expect(draft.shadow?.[other]?.uploads?.bubble_me_1?.[0]?.file?.name).toBe(`${other}-bubble_me_1.png`);
+      it("iOS 투영 = 기존 슬롯 키 경로(업로드·선택·geometry·flipX·designs·장식 원본), 같은 세트라 designs도 같은 객체", () => {
+        const imported = engineResultToUserTemplate(manifest, { platform: "ios", files: bothPlatformFiles(manifest) });
+        if (!imported.ok) throw new Error(imported.issues.join("\n"));
+        const legacy = applyDraftPatch(imported.draft, composedBubblesToDraftPatch(sets.ios, "ios"));
+        const projected = projectDraftToPlatform(draft, "ios").draft;
+        for (const role of ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const) {
+          const slotId = roleToSlot(role, "ios")!.id;
+          expect(summarize({ s: projected.uploads[slotId] }).s).toEqual(summarize({ s: legacy.uploads[slotId] }).s);
+          expect(projected.candidateSelections[slotId]).toBe(legacy.candidateSelections[slotId]);
+          expect(projected.bubbleGeometry[slotId]).toEqual(legacy.bubbleEdits.geometry[slotId]);
+          expect(projected.bubbleDesigns[role]).toBe(legacy.bubbleDesigns?.[role]);
+        }
+        expect(projected.bubbleFlipX).toEqual(legacy.bubbleEdits.flipX ?? {});
+        expect(projected.colors).toEqual(legacy.colors);
+        expect(projected.bubbleDecorationSources).toEqual(legacy.bubbleDecorationSources);
+      });
+
+      it("Android 투영은 같은 artwork·geometry를 쓴다(다시 그리지 않음). 마커 테두리는 내보낼 때 geometry에서 붙는다", () => {
+        const projected = projectDraftToPlatform(draft, "android", { imageSize: () => ({ width: 250, height: 230 }) }).draft;
+        for (const role of ["bubble_me_1", "bubble_you_2"] as const) {
+          const slotId = roleToSlot(role, "android")!.id;
+          expect(projected.uploads[slotId]).toEqual(draft.uploads[role]); // 같은 항목(테두리 없는 iOS artwork)
+          expect(projected.candidateSelections[slotId]).toBe(draft.uploads[role]![0]!.id);
+          expect(projected.bubbleGeometry[slotId]).toEqual(draft.bubble.geometry[role]);
+          // 내보내기 경로: 일반 PNG 이름이면 마커 테두리를 새로 붙이고, 마커는 geometry에서 나온다(저장된 markers가 아니다).
+          const geometry = draft.bubble.geometry[role]!;
+          const exported = resolveAndroidNinePatchMarkers({ geometry, flipX: false } as never, { top: { start: 0, end: 0 }, left: { start: 0, end: 0 }, right: { start: 0, end: 0 }, bottom: { start: 0, end: 0 } }, 250, 230);
+          expect(exported).toEqual(bubbleGeometryToAndroidMarkers(geometry, 250, 230));
+          expect(projected.bubbleMarkers[slotId]).toEqual(bubbleGeometryToLegacyEdit(geometry, 250, 230).markers);
+        }
+        expect(projected.uploads[roleToSlot("bubble_me_1", "android")!.id]![0]!.file?.name.endsWith(".9.png")).toBe(false);
+      });
+
+      it("kit·색 등 말풍선 밖 값은 그대로다", () => {
+        expect(draft.colors).toEqual(before.colors);
+        expect(draft.uploads.tab_icon_friends).toEqual(before.uploads.tab_icon_friends);
       });
     });
   }
 
-  it("markers·insets·stretch는 저장하지 않는 파생값이다: 정본에 없고, 그림 크기를 주면 geometry에서 다시 만들어진다", () => {
-    const sets = { ios: fakeSet("ios", () => sharedGeometry), android: fakeSet("android", () => sharedGeometry) };
-    const draft = composedSetsToRoleDraft(base("android"), sets, "android");
-    const slotId = roleToSlot("bubble_me_1", "android")!.id;
-    const legacy = legacyWithBubbles("android", sets);
-    // 기존 경로는 Android 에셋이 가진 markers·insets·stretch를 함께 쓴다. 정본에는 이 필드들이 없다.
-    expect(legacy.bubbleEdits.markers[slotId]).toBeDefined();
-    expect(Object.keys(draft)).not.toContain("markers");
-    expect(projectDraftToPlatform(draft, "android").draft.bubbleMarkers).toEqual({});
-    const derived = projectDraftToPlatform(draft, "android", { imageSize: () => ({ width: 250, height: 230 }) }).draft;
-    const expected = bubbleGeometryToLegacyEdit(draft.bubble.geometry.bubble_me_1!, 250, 230);
-    expect(derived.bubbleInsets[slotId]).toEqual(expected.insets);
-    expect(derived.bubbleStretch[slotId]).toEqual(expected.stretch);
-    expect(derived.bubbleMarkers[slotId]).toEqual(expected.markers);
+  it("Android 세트(마커 테두리가 붙은 9-patch)는 정본이 될 수 없다", () => {
+    expect(() => composedBubblesToRoleDraft(base("ios"), sets.android)).toThrow("iOS");
   });
 
-  it("입력 RoleDraft를 바꾸지 않고, 말풍선 외 값(색·kit 업로드)은 그대로 둔다", () => {
+  it("입력 RoleDraft를 바꾸지 않는다", () => {
     const before = base("ios");
     const frozen = JSON.stringify(Object.keys(before.uploads).sort());
-    const sets = { ios: fakeSet("ios", () => sharedGeometry), android: fakeSet("android", () => sharedGeometry) };
-    const after = composedSetsToRoleDraft(before, sets, "ios");
+    composedBubblesToRoleDraft(before, sets.ios);
     expect(JSON.stringify(Object.keys(before.uploads).sort())).toBe(frozen);
     expect(before.bubble.geometry).toEqual({});
-    expect(after.colors).toEqual(before.colors);
-    const kitRole = "tab_icon_friends";
-    expect(after.uploads[kitRole]).toEqual(before.uploads[kitRole]);
-    expect(after.shadow?.android?.uploads?.[kitRole]).toEqual(before.shadow?.android?.uploads?.[kitRole]);
-  });
-
-  it("한 플랫폼 세트만 주면 그 플랫폼만 바뀐다", () => {
-    const before = base("ios");
-    const after = composedSetsToRoleDraft(before, { ios: fakeSet("ios", () => sharedGeometry) }, "ios");
-    expect(projectDraftToPlatform(after, "ios").draft.bubbleGeometry).not.toEqual({});
-    expect(projectDraftToPlatform(after, "android").draft.bubbleGeometry).toEqual({});
   });
 });
 
 describe("applyComposedBubblesToRoleDraft", () => {
-  it("두 플랫폼을 합성해 반영하고, 한 플랫폼이라도 빠지면 실패를 돌려준다", async () => {
+  it("두 플랫폼을 합성하고 iOS artwork 한 벌만 정본에 반영하며, 한 플랫폼이라도 빠지면 실패를 돌려준다", async () => {
     const compose = vi.fn();
     vi.doMock("./dom/composeEngineBubbles", () => ({ composeEngineBubbles: compose }));
     vi.resetModules();
     const { applyComposedBubblesToRoleDraft } = await import("./applyComposedRoleBubbles");
     const manifest = manifestOf("real-sitting-on-edge");
-    const draft = engineResultToRoleDraft(manifest, bothPlatformFiles(manifest), { activePlatform: "ios" });
+    const draft = engineResultToRoleDraft(manifest, bothPlatformFiles(manifest), { activePlatform: "android" });
     if (!draft.ok) throw new Error(draft.issues.join("\n"));
     const files = new Map([["art.png", new Blob(["x"])]]);
 
     compose.mockResolvedValueOnce({ ok: false, issues: ["bad"], diagnostics: [] });
-    expect(await applyComposedBubblesToRoleDraft(draft.draft, manifest, files, "ios")).toEqual({ ok: false, issues: ["bad"], diagnostics: [] });
+    expect(await applyComposedBubblesToRoleDraft(draft.draft, manifest, files)).toEqual({ ok: false, issues: ["bad"], diagnostics: [] });
     expect(compose.mock.calls[0][2]).toEqual({ platforms: ["ios", "android"] });
     expect(await compose.mock.calls[0][1]("art.png")).toBe(files.get("art.png"));
 
     compose.mockResolvedValueOnce({ ok: true, platforms: { ios: fakeSet("ios", () => sharedGeometry) }, diagnostics: [] });
-    expect(await applyComposedBubblesToRoleDraft(draft.draft, manifest, files, "ios")).toMatchObject({ ok: false });
+    expect(await applyComposedBubblesToRoleDraft(draft.draft, manifest, files)).toMatchObject({ ok: false });
 
     compose.mockResolvedValueOnce({ ok: true, platforms: { ios: fakeSet("ios", () => sharedGeometry), android: fakeSet("android", () => sharedGeometry) }, diagnostics: [] });
-    const done = await applyComposedBubblesToRoleDraft(draft.draft, manifest, files, "ios");
+    const done = await applyComposedBubblesToRoleDraft(draft.draft, manifest, files);
     expect(done.ok).toBe(true);
-    if (done.ok) expect(Object.keys(done.draft.bubble.geometry).sort()).toEqual(["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"]);
+    if (done.ok) expect(done.draft.uploads.bubble_me_1?.[0]?.file?.name).toBe("ios-bubble_me_1.png");
     vi.doUnmock("./dom/composeEngineBubbles");
   });
 });
