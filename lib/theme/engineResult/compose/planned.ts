@@ -12,9 +12,9 @@ import type { RgbaImage } from "./stretch";
  * 합성이 읽는 계획 값. factory-v2의 `ThemePlan`(zod) 가운데 `createPlannedConfigs`가 실제로 읽는 필드만 옮겼다.
  * 원본에서는 매니페스트의 `plan`·`bubbles`·`bubbles.compose`에서 채운다(`composeInputFromManifest`).
  *
- * **가드 없음(3-3 주의)**: factory의 `ThemePlan.parse`가 하던 검증(원형 id·열거 값·palette 길이 상한 12·문자열 길이)을 여기서는 하지 않는다.
- * 지금 유일한 호출 경로(`composeInputFromManifest`)는 `parseEngineResultManifest`를 통과한 값만 받아 이미 보장한다. 3-3에서 다른 곳이
- * `ComposePlan`을 직접 만들면(예: 저장된 값, 화면 입력) 같은 검증을 하는 가드를 먼저 더해야 한다.
+ * **가드 없음**: factory의 `ThemePlan.parse`가 하던 검증(원형 id·열거 값·palette 길이 상한 12·문자열 길이)을 여기서는 하지 않는다.
+ * 유일한 호출 경로(`composeInputFromManifest`, 3-3의 `planEngineBubbles`·`composeEngineBubbles`가 거쳐 간다)는 `parseEngineResultManifest`를 통과한 값만 받아 이미 보장한다.
+ * 3-3은 `ComposePlan`을 직접 만들지 않았다. 앞으로 다른 곳이(예: 저장된 값, 화면 입력) 직접 만들면 같은 검증을 하는 가드를 먼저 더해야 한다.
  */
 export type ComposePlan = {
   /** 옛 id도 받는다(`readArchetypeId`). */
