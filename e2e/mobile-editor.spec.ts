@@ -11,6 +11,44 @@ import { createSolidPng } from "./fixtures/image";
  * 데스크톱 스펙이 담당한다.
  */
 test.describe("모바일 편집기", () => {
+  test("합성 레시피를 다시 편집하지 않고 새 말풍선으로 시작한다", async ({ page }) => {
+    await page.goto("/edit");
+    await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("kakaotalk-theme-maker");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const spec = { version: 1, familyId: "engine-test", presetVersion: "bubble-builder-v1", side: "me", createdAt: 1, updatedAt: 1,
+        design: { side: "me", preset: "rounded", radius: 20, fill: "#ffffff", borderColor: "#000000", borderWidth: 1, textColor: "#000000", syncTextColorOnApply: true, decorations: [], variants: { first: { canvasWidth: 200 } } } };
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("user-templates", "readwrite");
+        tx.objectStore("user-templates").put({ id: "engine-test", name: "합성 테스트", templateId: "basic", platform: "android", createdAt: 1, updatedAt: 1, colors: {}, uploads: {}, candidateSelections: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} }, bubbleDesigns: { bubble_me_1: spec }, bubbleDecorationSources: {} });
+        tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      localStorage.setItem("kakaotalk-theme-maker:editor-session:user:v1", JSON.stringify({ templateId: "basic", platform: "android", userTemplateId: "engine-test", editMode: "user" }));
+    });
+    await page.goto("/edit");
+    await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+    await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
+    await page.getByRole("button", { name: "채팅방", exact: true }).click();
+    await page.getByRole("button", { name: "말풍선", exact: true }).click();
+    page.once("dialog", async (dialog) => { expect(dialog.message()).toContain("다시 편집할 수 없습니다"); await dialog.dismiss(); });
+    await page.getByRole("button", { name: "나만의 말풍선 만들기" }).click();
+    await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeHidden();
+    const preserved = await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open("kakaotalk-theme-maker"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      const record = await new Promise<{ bubbleDesigns: { bubble_me_1: { familyId: string } } }>((resolve, reject) => { const r = db.transaction("user-templates").objectStore("user-templates").get("engine-test"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      db.close();
+      return record.bubbleDesigns.bubble_me_1.familyId;
+    });
+    expect(preserved).toBe("engine-test");
+    page.once("dialog", async (dialog) => { expect(dialog.message()).toContain("기존 말풍선은 유지됩니다"); await dialog.accept(); });
+    await page.getByRole("button", { name: "나만의 말풍선 만들기" }).click();
+    await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeVisible();
+  });
   for (const width of [320, 412]) {
     test(`${width}px 색상 팝오버가 화면 안에 열리고 Escape로 닫힌다`, async ({ page }) => {
       await page.setViewportSize({ width, height: 740 });

@@ -12,6 +12,9 @@ import { createImage, drawEllipse } from "../stretch/testImages";
 import { engineResultToUserTemplate } from "../../toUserTemplate";
 import { checkComposedBubbles, composeEngineBubbles, type ComposeDomAdapter } from "./composeEngineBubbles";
 import { bubbleRole, type GeneratedBubble, type GeneratedBubbleSet } from "./generate";
+import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
+import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
+import { getThemeSlots } from "@/lib/theme/templates";
 
 /**
  * 가짜 DOM 접점(`ComposeDomAdapter`)으로 조립 흐름만 본다. **캔버스 합성 자체는 여기서 시험하지 않는다**(happy-dom에는 canvas가 없다).
@@ -174,6 +177,39 @@ describe("checkComposedBubbles", () => {
 });
 
 describe("composedBubblesToDraftPatch", () => {
+  it("applies a builder result without mutating unrelated editor state", async () => {
+    const result = await composeEngineBubbles(manifestOf("real-sitting-on-edge"), loadAll, { platforms: ["android"], dom: fakeDom({ read: [], generate: [] }) });
+    if (!result.ok) throw new Error(result.issues.join());
+    const set = result.platforms.android!;
+    const bubble = set.bubbles[0];
+    const slots = getThemeSlots("android");
+    const slot = slots.find((s) => s.role === bubble.role)!;
+    const draft = createEmptyThemeDraft();
+    draft.colors.other = "#123456";
+    draft.bubbleFlipX[slot.id] = true;
+    const next = applyBubbleDesignToDraft(draft, slot, slots, { asset: bubble.asset, spec: set.recipes[bubble.side], warnings: [] }, set.decorationSources[bubble.side], 123);
+    expect(next.uploads[slot.id]?.[0].file).toBe(bubble.file);
+    expect(next.candidateSelections[slot.id]).toBe(next.uploads[slot.id]?.[0].id);
+    expect(next.bubbleFlipX[slot.id]).toBeUndefined();
+    expect(next.colors.other).toBe("#123456");
+    expect(draft.uploads[slot.id]).toBeUndefined();
+    expect(draft.bubbleFlipX[slot.id]).toBe(true);
+  });
+
+  it("keeps sources of an existing variant recipe used by the paired slot", async () => {
+    const result = await composeEngineBubbles(manifestOf("real-sitting-on-edge"), loadAll, { platforms: ["ios"], dom: fakeDom({ read: [], generate: [] }) });
+    if (!result.ok) throw new Error(result.issues.join());
+    const set = result.platforms.ios!;
+    const bubble = set.bubbles[0];
+    const slot = getThemeSlots("ios").find((s) => s.role === bubble.role)!;
+    const draft = createEmptyThemeDraft();
+    const source = new File(["source"], "old.png");
+    const spec = set.recipes[bubble.side];
+    draft.bubbleDesigns[slot.role] = { ...spec, design: { ...spec.design, decorations: [{ id: "shared", offsetX: 0, offsetY: 0, scale: 1, flipX: false }], variants: { group: { decorations: [] } } } };
+    draft.bubbleDecorationSources.shared = source;
+    const next = applyBubbleDesignToDraft(draft, slot, getThemeSlots("ios"), { asset: bubble.asset, spec, warnings: [] }, {}, 123);
+    expect(next.bubbleDecorationSources.shared).toBe(source);
+  });
   it.each(["ios", "android"] as const)("fills the four %s bubble slots the way applyBubbleDesign does", async (platform) => {
     const result = await composeEngineBubbles(manifestOf("real-sitting-on-edge"), loadAll, { dom: fakeDom({ read: [], generate: [] }) });
     if (!result.ok) throw new Error(result.issues.join());
@@ -201,10 +237,17 @@ describe("composedBubblesToDraftPatch", () => {
     const result = await composeEngineBubbles(manifest, loadAll, { platforms: ["ios"], dom: fakeDom({ read: [], generate: [] }) });
     if (!result.ok) throw new Error(result.issues.join());
     const patch = composedBubblesToDraftPatch(result.platforms.ios!, "ios");
+    const replaced = Object.keys(patch.uploads)[0];
+    imported.draft.bubbleEdits.flipX = { [replaced]: true, unrelated: true };
+    const oldRange = { start: 1, end: 2 };
+    imported.draft.bubbleEdits.markers[replaced] = { top: oldRange, right: oldRange, bottom: oldRange, left: oldRange };
     const merged = applyDraftPatch(imported.draft, patch);
     expect(Object.keys(merged.uploads).length).toBe(Object.keys(imported.draft.uploads).length + 4);
     for (const slotId of Object.keys(imported.draft.uploads)) expect(merged.uploads[slotId]).toBe(imported.draft.uploads[slotId]);
     expect(merged.colors).toBe(imported.draft.colors);
+    expect(merged.bubbleEdits.flipX).toEqual({ unrelated: true });
+    expect(merged.bubbleEdits.markers[replaced]).toBeUndefined();
+    expect(imported.draft.bubbleEdits.flipX?.[replaced]).toBe(true);
     expect(Object.keys(imported.draft.bubbleDesigns ?? {})).toEqual([]);
     expect(Object.keys(merged.bubbleDesigns ?? {}).sort()).toEqual(["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"]);
   });
