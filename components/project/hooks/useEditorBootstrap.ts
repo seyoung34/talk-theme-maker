@@ -15,6 +15,8 @@ import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } fro
 import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
 import { resolveRecordDraft, userTemplateRecordToThemeDraft } from "@/lib/theme/role/persistence";
+import { createRoleDraftFromView, prepareRestoredEditorState } from "@/lib/theme/role/editorState";
+import type { RoleDraft } from "@/lib/theme/role/projection";
 import { hydrateCatalogPreviewUrls } from "@/lib/theme/project/catalogPreviewHydration";
 import { getThemeSlots, getThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
@@ -52,6 +54,11 @@ type UseEditorBootstrapOptions = {
   setSystemVisibility: Dispatch<SetStateAction<"private" | "public">>;
   setTemplateId: Dispatch<SetStateAction<ThemeTemplateId>>;
   replaceDraft: (draft: ThemeDraft) => void;
+  /**
+   * 편집기 상태의 정본(`RoleDraft`)을 불러온 값으로 바꾼다. 읽기 플래그가 꺼져 있으면 넘기지 않는다(그 경우 전부 지금과 같다).
+   * `replaceDraft`와 같은 시점에 불러야 한다. 반대 플랫폼 role은 값이 비어 있고 시작 선택만 채워진다.
+   */
+  seedRoleDraft?: (roleDraft: RoleDraft | undefined) => void;
   skipDefaultSelectionReset: () => void;
 };
 
@@ -84,6 +91,7 @@ export function useEditorBootstrap({
   setSystemVisibility,
   setTemplateId,
   replaceDraft,
+  seedRoleDraft,
   skipDefaultSelectionReset,
 }: UseEditorBootstrapOptions) {
   useEffect(() => {
@@ -109,14 +117,15 @@ export function useEditorBootstrap({
       // 자동 저장은 만료되는 preview URL을 떼고 저장한다. 시스템 템플릿은 `remoteUploadRefs`로
       // 다시 수화되지만 일반 프로젝트에는 그 경로가 없어, 여기서 채우지 않으면 이어하기 직후
       // catalog 타일이 빈 채로 열린다.
-      const uploads = await hydrateCatalogPreviewUrls(restored.draft.uploads);
+      const prepared = await prepareRestoredEditorState(restored, record.source.platform, record.source.templateId, hydrateCatalogPreviewUrls);
       skipDefaultSelectionReset();
       setTemplateId(record.source.templateId);
       setPlatform(record.source.platform);
       setActiveSection(record.editor.activeSection);
       setActiveGroup(record.editor.activeGroup);
       setSelectedSlotId(record.editor.selectedSlotId);
-      replaceDraft(normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, { ...restored.draft, uploads }));
+      replaceDraft(normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, prepared.draft));
+      seedRoleDraft?.(prepared.roleDraft);
       setActiveUserTemplate(record.source.activeUserTemplate ?? null);
       setActiveSystemTemplate(record.source.activeSystemTemplate ?? null);
       setSystemTemplateBundleId(record.source.systemTemplateBundleId ?? record.source.activeSystemTemplate?.bundleId ?? null);
@@ -171,14 +180,15 @@ export function useEditorBootstrap({
             const restored = resolveRecordDraft({ platform: recovery.editor.platform, templateId: recovery.editor.templateId, draft: recovery.draft, schema: recovery.schema, roleDraft: recovery.roleDraft, mirrorSig: recovery.mirrorSig });
             // 읽지 못하면 아래 catch의 "복원하지 못했습니다" 안내로 이어진다. 레코드는 그대로 둔다.
             if (!restored.ok) throw new Error(`unsupported recovery schema ${restored.schema}`);
-            const recoveredUploads = await hydrateCatalogPreviewUrls(restored.draft.uploads);
+            const prepared = await prepareRestoredEditorState(restored, recovery.editor.platform, recovery.editor.templateId, hydrateCatalogPreviewUrls);
             if (!active) return;
             setTemplateId(recovery.editor.templateId);
             setPlatform(recovery.editor.platform);
             setActiveSection(recovery.editor.activeSection);
             setActiveGroup(recovery.editor.activeGroup);
             setSelectedSlotId(recovery.editor.selectedSlotId);
-            replaceDraft(normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, { ...restored.draft, uploads: recoveredUploads }));
+            replaceDraft(normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, prepared.draft));
+            seedRoleDraft?.(prepared.roleDraft);
             setActiveUserTemplate(recovery.editor.activeUserTemplate ?? null);
             setActiveSystemTemplate(recovery.editor.activeSystemTemplate ?? null);
             setSystemTemplateBundleId(recovery.editor.systemTemplateBundleId ?? recovery.editor.activeSystemTemplate?.bundleId ?? null);
@@ -259,6 +269,8 @@ export function useEditorBootstrap({
       setSelectedSlotId(undefined);
       const initialDraft = createInitialThemeDraft(payload.platform, payload.templateId);
       replaceDraft(initialDraft);
+      // 새 작업은 이전 작업의 숨겨진 role을 이어받지 않는다. 읽기 플래그가 켜져 있으면 정본도 이 초안에서 새로 만든다.
+      seedRoleDraft?.(createRoleDraftFromView(initialDraft, payload.platform, payload.templateId));
       setActiveUserTemplate(null);
       setActiveSystemTemplate(null);
       setSystemTemplateBundleId(payload.systemTemplateBundleId ?? null);
@@ -296,7 +308,7 @@ export function useEditorBootstrap({
           });
           if (!active) return;
           setInitialLoadState(createInitialLoadProgress("편집 화면을 구성하는 중입니다.", progressTotal - 1, progressTotal));
-          replaceDraft({
+          const variantDraft: ThemeDraft = {
             uploads: previewUploads,
             remoteUploadRefs: savedTemplate.overrides.uploadRefs,
             colors: normalizedOverrides.colors,
@@ -308,7 +320,10 @@ export function useEditorBootstrap({
             bubbleFlipX: savedTemplate.overrides.bubbleEdits.flipX ?? {},
             bubbleDesigns: savedTemplate.overrides.bubbleEdits.designs ?? {},
             bubbleDecorationSources: {},
-          });
+          };
+          replaceDraft(variantDraft);
+          // 시스템 템플릿은 variant 하나(플랫폼 하나)다. 그 variant만 올리고 반대 플랫폼 role은 비워 둔다(합치지 않는다).
+          seedRoleDraft?.(createRoleDraftFromView(variantDraft, payload.platform, savedTemplate.baseTemplateId));
           setActiveSystemTemplate({ id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt });
           setNotice({ tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
           setInitialLoadState({ status: "ready" });
@@ -338,7 +353,7 @@ export function useEditorBootstrap({
             template: baseTemplate,
             slots: getThemeSlots(payload.platform),
           });
-          replaceDraft({
+          const convertedDraft: ThemeDraft = {
             uploads: converted.uploads,
             remoteUploadRefs: {},
             colors: normalizedOverrides.colors,
@@ -350,7 +365,10 @@ export function useEditorBootstrap({
             bubbleFlipX: converted.bubbleEdits.flipX ?? {},
             bubbleDesigns: converted.bubbleEdits.designs ?? {},
             bubbleDecorationSources: {},
-          });
+          };
+          replaceDraft(convertedDraft);
+          // 시작 variant를 목표 플랫폼으로 변환한 뷰다. 그 뷰만 올리고 반대 플랫폼 role은 비워 둔다.
+          seedRoleDraft?.(createRoleDraftFromView(convertedDraft, payload.platform, sourceTemplate.baseTemplateId));
           setSystemTitle(sourceTemplate.title);
           setSystemDescription(sourceTemplate.description ?? "");
           setSystemTags(sourceTemplate.tags.join(", "));
@@ -377,12 +395,16 @@ export function useEditorBootstrap({
           return;
         }
 
-        const restored = resolveRecordDraft({ platform: savedTemplate.platform, templateId: savedTemplate.templateId, draft: userTemplateRecordToThemeDraft(savedTemplate), schema: savedTemplate.schema, roleDraft: savedTemplate.roleDraft, mirrorSig: savedTemplate.mirrorSig });
-        if (!restored.ok) {
+        const resolved = resolveRecordDraft({ platform: savedTemplate.platform, templateId: savedTemplate.templateId, draft: userTemplateRecordToThemeDraft(savedTemplate), schema: savedTemplate.schema, roleDraft: savedTemplate.roleDraft, mirrorSig: savedTemplate.mirrorSig });
+        if (!resolved.ok) {
           setNotice(unsupportedSchemaNotice);
           return;
         }
-        const restoredDraft = normalizeThemeDraft(restored.draft);
+        // catalog 참조만 있는 항목은 저장 시 만료되는 preview URL을 떼어 낸다. 사용자 템플릿에는 시스템 템플릿 같은
+        // 재수화 경로가 없으므로(`remoteUploadRefs`가 비어 있다) 여기서 `legacyStoragePath`를 다시 서명해 채운다. 없으면 타일과 미리보기가 빈 채로 열린다.
+        const prepared = await prepareRestoredEditorState(resolved, savedTemplate.platform, savedTemplate.templateId, hydrateCatalogPreviewUrls);
+        if (!active) return;
+        const restoredDraft = normalizeThemeDraft(prepared.draft);
         skipDefaultSelectionReset();
         const normalizedOverrides = normalizeLegacyColorOverrides(savedTemplate.platform, restoredDraft.colors, restoredDraft.candidateSelections, {
           templateId: savedTemplate.templateId,
@@ -391,13 +413,8 @@ export function useEditorBootstrap({
         });
         setTemplateId(savedTemplate.templateId);
         setPlatform(savedTemplate.platform);
-        // catalog 참조만 있는 항목은 저장 시 만료되는 preview URL을 떼어 낸다. 사용자 템플릿에는
-        // 시스템 템플릿 같은 재수화 경로가 없으므로(`remoteUploadRefs`가 비어 있다) 여기서
-        // `legacyStoragePath`를 다시 서명해 채운다. 없으면 타일과 미리보기가 빈 채로 열린다.
-        const uploads = await hydrateCatalogPreviewUrls(restoredDraft.uploads);
-        if (!active) return;
         replaceDraft({
-          uploads,
+          uploads: restoredDraft.uploads,
           remoteUploadRefs: {},
           colors: normalizedOverrides.colors,
           candidateSelections: normalizedOverrides.candidateSelections,
@@ -409,6 +426,7 @@ export function useEditorBootstrap({
           bubbleDesigns: restoredDraft.bubbleDesigns,
           bubbleDecorationSources: restoredDraft.bubbleDecorationSources,
         });
+        seedRoleDraft?.(prepared.roleDraft);
         setActiveUserTemplate({ id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt });
         setSourceSystemTemplateBundleId(normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId));
         setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 불러왔습니다.` });
@@ -434,7 +452,7 @@ export function useEditorBootstrap({
     setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform,
     setSelectedSlotId, setSystemCreditCost, setSystemDescription, setSystemPriceAmount, setSystemPricingType,
     setSourceSystemTemplateBundleId, setSystemStatus, setSystemTags, setSystemTemplateBundleId, setSystemTitle, setSystemVisibility, setTemplateId,
-    replaceDraft, skipDefaultSelectionReset,
+    replaceDraft, seedRoleDraft, skipDefaultSelectionReset,
   ]);
 }
 
