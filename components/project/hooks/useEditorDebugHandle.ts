@@ -5,6 +5,7 @@ import type { PlatformSwitchResult } from "@/components/project/hooks/useRoleEdi
 import type { PlatformSwitchBlock } from "@/lib/theme/role/editorState";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
+import { getThemeSlots } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 /**
@@ -18,6 +19,8 @@ export type EditorDebugHandle = {
   getPlatform: () => ThemePlatform;
   getSwitchBlock: (next: ThemePlatform) => PlatformSwitchBlock | null;
   switchPlatform: (next: ThemePlatform) => PlatformSwitchResult;
+  /** 활성 플랫폼에 슬롯이 있는 색 role의 값을 정한다(편집 UI를 거치지 않는 e2e 입력). 슬롯이 없으면 false. */
+  setColorByRole: (role: string, value: string) => boolean;
   /** 정본 요약. 값 자체가 아니라 role 키 목록과 개수만 돌려준다(이미지 바이트·File은 직렬화하지 않는다). */
   snapshot: () => {
     platform: ThemePlatform;
@@ -37,6 +40,7 @@ type Options = {
   getRoleDraft: (overrides?: Partial<ThemeDraft>) => RoleDraft | undefined;
   getSwitchBlock: (next: ThemePlatform) => PlatformSwitchBlock | null;
   switchPlatform: (next: ThemePlatform) => PlatformSwitchResult;
+  setColors: (updater: (colors: Record<string, string | undefined>) => Record<string, string | undefined>) => void;
 };
 
 export function useEditorDebugHandle(options: Options) {
@@ -49,6 +53,12 @@ export function useEditorDebugHandle(options: Options) {
       getPlatform: () => latest.current.platform,
       getSwitchBlock: (next) => latest.current.getSwitchBlock(next),
       switchPlatform: (next) => latest.current.switchPlatform(next),
+      setColorByRole: (role, value) => {
+        const slot = getThemeSlots(latest.current.platform).find((candidate) => candidate.role === role && candidate.kind === "color");
+        if (!slot) return false;
+        latest.current.setColors((colors) => ({ ...colors, [slot.id]: value }));
+        return true;
+      },
       snapshot: () => {
         const roleDraft = latest.current.getRoleDraft();
         return {

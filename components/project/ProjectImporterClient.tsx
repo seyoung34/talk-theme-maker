@@ -255,7 +255,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     onPlatformSwitched: handlePlatformSwitched,
     skipDefaultSelectionReset,
   });
-  useEditorDebugHandle({ platform, roleDraft, getRoleDraft, getSwitchBlock, switchPlatform });
+  useEditorDebugHandle({ platform, roleDraft, getRoleDraft, getSwitchBlock, switchPlatform, setColors });
 
   const mobileEditSheetRef = useRef<HTMLDivElement | null>(null);
   const mobileEditTriggerButtonRef = useRef<HTMLButtonElement | null>(null);

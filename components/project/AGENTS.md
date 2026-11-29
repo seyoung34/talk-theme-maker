@@ -10,6 +10,8 @@ Main `/edit` editor UI. Key files: `ProjectImporterClient.tsx` orchestrates edit
 - Keep the editor dense and stable; this is a repeated-use tool.
 - Large files should get narrow patches or small extractions, not whole-file rewrites.
 
+- With `NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1` the editor also holds a canonical `RoleDraft` (`hooks/useRoleEditorState.ts`); `draft` stays the active-platform slot view. Do not add per-platform value copies — switch with `switchPlatform` (re-projection). New persisted editor state must go through the `RoleDraft`, not only the slot view, or it is dropped on a platform switch.
+
 ## Avoid
 
 - Preview-only overrides that export cannot observe.
