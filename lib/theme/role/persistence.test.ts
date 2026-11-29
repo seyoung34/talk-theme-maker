@@ -13,7 +13,7 @@ import {
   userTemplateRecordToThemeDraft,
   type RoleDraftSource,
 } from "@/lib/theme/role/persistence";
-import { createEmptyRoleDraft, liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
+import { liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
 import { roleToSlot, type CanonicalRole } from "@/lib/theme/role/registry";
 import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDatabase";
 import { getUserTemplate, normalizeUserTemplateRecord, saveUserTemplate, type UserTemplateRecord } from "@/lib/theme/userTemplates";
@@ -303,12 +303,45 @@ describe("자동 저장 레코드", () => {
     expect(read).toMatchObject({ ok: true, via: "roleDraft" });
   });
 
-  it("호출자가 넘긴 roleDraft·mirrorSig는 쓰지 않고 최상위에서 다시 만든다", async () => {
-    const forged = { ...autosaveInput("ios"), schema: 2, roleDraft: createEmptyRoleDraft(), mirrorSig: "forged" } as EditorAutosaveInput;
+  it("정본(roleDraft)을 넘기지 않으면 최상위에서 다시 만들고 호출자가 넘긴 mirrorSig는 쓰지 않는다", async () => {
+    const forged = { ...autosaveInput("ios"), schema: 2, mirrorSig: "forged" } as EditorAutosaveInput;
     await writeAutosaveDraft(forged, null);
     const stored = await readAutosaveDraft("user");
     expect(stored?.mirrorSig).not.toBe("forged");
     expect(stored?.roleDraft?.colors.main_title_color).toBe("#FF111111");
+  });
+
+  it("편집기가 정본을 넘기면(플래그 켬) 그 정본을 그대로 저장하고 mirrorSig만 최상위에서 만든다 — 숨겨진 role이 이어진다", async () => {
+    const hidden = roleDraftWithHidden("ios");
+    const written = await writeAutosaveDraft(autosaveInput("ios", { roleDraft: hidden }), null);
+    if (written.status !== "saved") throw new Error();
+    expect(written.record.roleDraft?.colors.main_header_color).toBe("#FF334455");
+    expect(written.record.roleDraft?.uploads.splash?.[0]?.id).toBe("splash:upload:9");
+    expect(written.record.mirrorSig).toBe(createMirrorSignature(written.record.draft));
+    const stored = (await readAutosaveDraft("user"))!;
+    const read = readRoleDraftFromRecord({ ...stored, platform: "ios", templateId: "basic" });
+    expect(read).toMatchObject({ ok: true });
+    if (read.ok) expect(read.roleDraft.colors.main_header_color).toBe("#FF334455");
+  });
+
+  it("초기화한 정본을 넘기면 이전 레코드의 숨겨진 role을 되살리지 않는다(정본이 전부다)", async () => {
+    const first = await writeAutosaveDraft(autosaveInput("ios", { roleDraft: roleDraftWithHidden("ios") }), null);
+    if (first.status !== "saved") throw new Error();
+    // 같은 작업을 이어 쓰는 쓰기(예전 경로는 이전 레코드의 숨겨진 role을 이어받는다)라도, 정본을 넘겼으면 그 정본만 쓴다.
+    const reset = await writeAutosaveDraft(autosaveInput("ios", { roleDraft: liftDraftFromPlatform(topLevel("ios"), "ios").draft }), first.record.updatedAt);
+    if (reset.status !== "saved") throw new Error();
+    expect(reset.record.roleDraft?.colors.main_header_color).toBeUndefined();
+    expect(reset.record.roleDraft?.uploads.splash).toBeUndefined();
+  });
+
+  it("정본의 업로드에서도 만료되는 previewUrl을 떼어 저장한다", async () => {
+    const catalog = { selection: { kind: "catalog" as const, assetId: "x", revision: 1, variantKey: "canonical" }, fileName: "a.png", mimeType: "image/png", size: 1, sourceScale: 1 as const, width: 1, height: 1, pngSignatureVerified: true as const, legacyStoragePath: "p/a.png" };
+    const roleDraft = roleDraftWithHidden("ios");
+    roleDraft.uploads.splash = [{ id: "splash:upload:9", catalog: { ...catalog, previewUrl: "https://example.com/expiring" } as never, source: "user" }];
+    const written = await writeAutosaveDraft(autosaveInput("ios", { roleDraft }), null);
+    if (written.status !== "saved") throw new Error();
+    expect((written.record.roleDraft?.uploads.splash?.[0]?.catalog as { previewUrl?: string })?.previewUrl).toBeUndefined();
+    expect((written.record.roleDraft?.uploads.splash?.[0]?.catalog as { legacyStoragePath?: string })?.legacyStoragePath).toBe("p/a.png");
   });
 
   it("같은 작업을 이어 쓰면 이전 레코드의 숨겨진 role을 이어받고, 다른 작업으로 교체하면 이어받지 않는다", async () => {
@@ -388,6 +421,26 @@ describe("복구 초안 레코드", () => {
     expect(read?.draft.colors[slotId("main_title_color", "android")]).toBe("#FF111111");
     await clearRecoveryDraft("user");
   });
+
+  it("편집기가 정본을 넘기면 숨겨진 role까지 그대로 싣는다(복구 후 전환해도 값이 이어진다)", async () => {
+    const hidden = roleDraftWithHidden("android");
+    hidden.colors.chat_button_background_color = "#FF778899"; // iOS에만 있는 role
+    const draft = topLevel("android");
+    const record = await saveRecoveryDraft({
+      editor: { mode: "user", templateId: "basic", platform: "android", activeSection: "main", activeGroup: "background" },
+      draft: { ...draft, bubbleGeometry: {}, bubbleDecorationSources: {} },
+      roleDraft: hidden,
+      exportOptions: { exportMode: "project", name: "x" },
+      resume: { reason: "login_required" },
+    });
+    expect(record.roleDraft?.colors.main_header_color).toBe("#FF334455");
+    expect(record.roleDraft?.colors.chat_button_background_color).toBe("#FF778899");
+    const read = (await readRecoveryDraft("user", record.resume.token))!;
+    const resolved = resolveRecordDraft({ platform: "android", templateId: "basic", draft: read.draft, schema: read.schema, roleDraft: read.roleDraft, mirrorSig: read.mirrorSig }, { enabled: true });
+    expect(resolved).toMatchObject({ ok: true });
+    if (resolved.ok) expect(resolved.roleDraft?.colors.chat_button_background_color).toBe("#FF778899");
+    await clearRecoveryDraft("user");
+  });
 });
 
 // fake-indexeddb는 File을 보존하지 않아(userTemplates.test.ts 참고) 읽기 왕복은 catalog 참조처럼 순수 데이터인 업로드로 확인한다.
@@ -418,16 +471,37 @@ describe("내 템플릿 레코드", () => {
     expect(readRoleDraftFromRecord({ ...read, draft: userTemplateRecordToThemeDraft(read) })).toMatchObject({ ok: true, via: "roleDraft" });
   });
 
-  it("같은 id로 다시 저장하면 숨겨진 role을 이어받고, 호출자가 넘긴 roleDraft는 쓰지 않는다", async () => {
+  it("정본을 넘기지 않고 같은 id로 다시 저장하면 숨겨진 role을 이어받는다(플래그 꺼짐 경로)", async () => {
     const first = await saveUserTemplate(templateInput("ios"));
     await withThemeDatabaseStore(themeDatabaseStores.userTemplates, "readwrite", (store) => store.put({ ...first, roleDraft: roleDraftWithHidden("ios") }));
-    const again = await saveUserTemplate({ ...templateInput("ios", "#FF666666"), id: first.id, createdAt: first.createdAt, roleDraft: createEmptyRoleDraft(), mirrorSig: "forged" });
+    const again = await saveUserTemplate({ ...templateInput("ios", "#FF666666"), id: first.id, createdAt: first.createdAt, mirrorSig: "forged" });
     expect(again.roleDraft?.colors.main_title_color).toBe("#FF666666");
     expect(again.roleDraft?.colors.main_header_color).toBe("#FF334455");
     expect(again.mirrorSig).not.toBe("forged");
     // 같은 id라도 템플릿 종류가 다르면 이어받지 않는다.
     const other = await saveUserTemplate({ ...templateInput("ios"), id: first.id, templateId: "dark" as never });
     expect(other.roleDraft?.colors.main_header_color).toBeUndefined();
+  });
+
+  it("편집기가 정본을 넘기면 새 id로 저장해도 덮어쓰기로 저장해도 숨겨진 role이 보존된다", async () => {
+    const hidden = roleDraftWithHidden("ios");
+    // 내 템플릿은 File도 catalog 참조도 없는 업로드를 버린다(최상위와 같은 규칙). 순수 데이터로 남는 catalog 참조를 쓴다.
+    hidden.uploads.splash = [{ id: "splash:upload:9", catalog: catalogRef, source: "user" }];
+    const input = { ...templateInput("ios"), roleDraft: hidden };
+    // 새 id: 이전 레코드가 없어도(그래서 이어받을 base가 없어도) 정본의 숨겨진 role이 저장된다.
+    const created = await saveUserTemplate(input);
+    expect(created.roleDraft?.colors.main_header_color).toBe("#FF334455");
+    expect(created.roleDraft?.uploads.splash?.[0]?.id).toBe("splash:upload:9");
+    expect(created.mirrorSig).toBe(createMirrorSignature(userTemplateRecordToThemeDraft(created)));
+    // 되읽어 전환 상황(Android 활성으로 열기)을 만들면 숨겨진 role이 투영된다.
+    const read = (await getUserTemplate(created.id))!;
+    const resolved = resolveRecordDraft({ platform: read.platform, templateId: read.templateId, draft: userTemplateRecordToThemeDraft(read), schema: read.schema, roleDraft: read.roleDraft, mirrorSig: read.mirrorSig }, { enabled: true });
+    expect(resolved).toMatchObject({ ok: true });
+    if (resolved.ok) expect(resolved.roleDraft?.colors.main_header_color).toBe("#FF334455");
+    // 덮어쓰기: 이전 레코드와 무관하게 넘긴 정본이 저장된다(이전 숨겨진 값이 있었어도 새 정본이 전부다).
+    const reset = await saveUserTemplate({ ...templateInput("ios", "#FF666666"), id: created.id, createdAt: created.createdAt, roleDraft: liftDraftFromPlatform(topLevel("ios", "#FF666666"), "ios").draft });
+    expect(reset.roleDraft?.colors.main_title_color).toBe("#FF666666");
+    expect(reset.roleDraft?.colors.main_header_color).toBeUndefined();
   });
 
   it("구버전 레코드(필드 없음)는 그대로 읽히고 normalizeUserTemplateRecord는 최상위 필드를 바꾸지 않는다", async () => {

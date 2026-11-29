@@ -7,7 +7,7 @@ import type {
   EditorSystemTemplateMetadata,
   ThemeDraft,
 } from "@/lib/theme/project/draft";
-import { buildRoleDraftFields, readRoleDraftFromRecord, type RoleDraftRecordFields } from "@/lib/theme/role/persistence";
+import { buildRoleDraftFields, buildRoleDraftFieldsFromState, readRoleDraftFromRecord, type RoleDraftRecordFields } from "@/lib/theme/role/persistence";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
@@ -100,6 +100,7 @@ export async function writeAutosaveDraft(
   expectedUpdatedAt: number | null,
 ): Promise<AutosaveWriteResult> {
   const now = Date.now();
+  const stateRoleDraft = input.roleDraft;
   const record: EditorAutosaveDraft = {
     ...input,
     // 만료되는 서명 URL은 저장하지 않는다. 다음 세션에서 죽은 주소를 그리게 된다.
@@ -127,9 +128,15 @@ export async function writeAutosaveDraft(
             setResult("stale");
             return;
           }
-          // 같은 작업을 이어 쓰는 경우에만 이전 레코드의 숨겨진 role을 이어받는다. 새 템플릿으로 교체하는 쓰기는 이어받지 않는다.
-          const base = existing && isSameWork(existing, record) ? readRoleDraftBase(existing) : undefined;
-          written = { ...record, ...buildRoleDraftFields(record.draft, record.source.platform, base) };
+          // 편집기가 정본을 들고 있으면(읽기 플래그 켬) 그 정본이 곧 저장할 값이다. 이전 레코드에서 숨겨진 role을 이어받지 않으므로
+          // 초기화한 뒤의 첫 저장이 옛 숨겨진 값을 되살리지 않는다.
+          // 정본이 없으면(플래그 꺼짐) 같은 작업을 이어 쓰는 경우에만 이전 레코드의 숨겨진 role을 이어받는다. 새 템플릿으로 교체하는 쓰기는 이어받지 않는다.
+          if (stateRoleDraft) {
+            written = { ...record, ...buildRoleDraftFieldsFromState(stateRoleDraft, record.draft, stripVolatileUploadFields) };
+          } else {
+            const base = existing && isSameWork(existing, record) ? readRoleDraftBase(existing) : undefined;
+            written = { ...record, ...buildRoleDraftFields(record.draft, record.source.platform, base) };
+          }
           // createdAt은 최초 저장 시각을 유지한다. "언제부터 편집 중인지"를 잃지 않기 위해서다.
           if (existing) written = { ...written, createdAt: existing.createdAt };
           store.put(written);

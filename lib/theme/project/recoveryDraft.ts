@@ -3,7 +3,7 @@ import { stripVolatileUploadFields } from "@/lib/theme/project/state";
 import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDatabase";
 import type { EditorActiveSystemTemplate, EditorActiveUserTemplate, EditorMode } from "@/lib/theme/project/draft";
 import type { SlotCandidateSelections, SlotColors, SlotUploads } from "@/lib/theme/project/state";
-import { buildRoleDraftFields, type RoleDraftRecordFields } from "@/lib/theme/role/persistence";
+import { buildRoleDraftFields, buildRoleDraftFieldsFromState, type RoleDraftRecordFields } from "@/lib/theme/role/persistence";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
@@ -76,8 +76,11 @@ export async function saveRecoveryDraft(input: RecoveryDraftInput) {
     ...input,
     // 만료되는 서명 URL은 저장하지 않는다. 복구 draft는 TTL이 7일이라 특히 오래 남는다.
     draft,
-    // 구형 최상위 필드(위 draft)를 계속 쓰면서 roleDraft를 함께 쓴다. 한 번 쓰고 소비되는 레코드라 이어받을 이전 값은 없다.
-    ...buildRoleDraftFields(draft, input.editor.platform),
+    // 구형 최상위 필드(위 draft)를 계속 쓰면서 roleDraft를 함께 쓴다. 편집기가 정본을 넘기면(읽기 플래그 켬) 숨겨진 role까지 그대로 싣고,
+    // 아니면 활성 플랫폼 초안에서 만든다. 한 번 쓰고 소비되는 레코드라 이어받을 이전 값은 없다.
+    ...(input.roleDraft
+      ? buildRoleDraftFieldsFromState(input.roleDraft, draft, stripVolatileUploadFields)
+      : buildRoleDraftFields(draft, input.editor.platform)),
     id: recoveryId(input.editor.mode),
     version: 1,
     createdAt: now,
