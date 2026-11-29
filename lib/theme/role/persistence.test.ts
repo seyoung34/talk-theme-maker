@@ -73,6 +73,60 @@ describe("createMirrorSignature", () => {
   });
 });
 
+describe("mirrorSig: Blob 크기", () => {
+  const withFile = (file: File) => {
+    const draft = topLevel("ios");
+    const bg = slotId("chat_background", "ios");
+    draft.uploads[bg]![0]!.file = file;
+    return draft;
+  };
+  const named = (bytes: number) => new File([new Uint8Array(bytes)], "bg.png", { type: "image/png", lastModified: 7 });
+
+  it("이름·type·lastModified가 같고 size만 다른 업로드는 서명이 다르다", () => {
+    expect(createMirrorSignature(withFile(named(2)))).not.toBe(createMirrorSignature(withFile(named(3))));
+    expect(createMirrorSignature(withFile(named(2)))).toBe(createMirrorSignature(withFile(named(2))));
+    // 원본 이미지(imageEdit.originalFile)의 크기도 같다.
+    const edited = (originalBytes: number) => {
+      const draft = withFile(named(2));
+      const bg = slotId("chat_background", "ios");
+      draft.uploads[bg]![0]!.imageEdit = { originalName: "o.png", originalSize: 9, originalFile: named(originalBytes), editedAt: 1, state: {} as never };
+      return draft;
+    };
+    expect(createMirrorSignature(edited(4))).not.toBe(createMirrorSignature(edited(5)));
+  });
+
+  it("같은 메타에 바이트만 교체한 쓰기를 구버전이 저장하면 불일치로 읽혀 merged가 된다(숨겨진 role 보존)", () => {
+    const hidden = roleDraftWithHidden("ios");
+    const signed = createMirrorSignature(withFile(named(2)));
+    const result = readRoleDraftFromRecord(source("ios", { schema: 2, roleDraft: hidden, mirrorSig: signed, draft: withFile(named(3)) }));
+    expect(result).toMatchObject({ ok: true, via: "merged" });
+    if (!result.ok) throw new Error();
+    expect(result.roleDraft.uploads.chat_background?.[0]?.file?.size).toBe(3); // 활성 플랫폼은 최상위가 이긴다
+    expect(result.roleDraft.colors.main_header_color).toBe("#FF334455");
+  });
+
+  it("이전 형식(m1)으로 저장된 mirrorSig는 불일치로 읽혀 merged가 되고 데이터를 잃지 않는다", () => {
+    const hidden = roleDraftWithHidden("ios");
+    const current = topLevel("ios");
+    const oldFormatSig = "m1:2akg3wuxmcc:8n"; // 크기를 넣기 전(m1) 형식으로 저장돼 있던 서명
+    expect(createMirrorSignature(current)).not.toBe(oldFormatSig);
+    expect(createMirrorSignature(current).startsWith("m2:")).toBe(true);
+    const result = readRoleDraftFromRecord(source("ios", { schema: 2, roleDraft: hidden, mirrorSig: oldFormatSig, draft: current }));
+    expect(result).toMatchObject({ ok: true, via: "merged" });
+    if (!result.ok) throw new Error();
+    // 활성 플랫폼 값은 그대로 최상위에서 올라오고, 숨겨진 role은 roleDraft 값이 남는다(손실 없음).
+    expect(result.roleDraft.colors.main_title_color).toBe("#FF111111");
+    expect(result.roleDraft.uploads.chat_background?.[0]?.id).toBe("chat_background:upload:1");
+    expect(result.roleDraft.colors.main_header_color).toBe("#FF334455");
+    expect(result.roleDraft.uploads.splash?.[0]?.id).toBe("splash:upload:9");
+    // 플래그를 켠 에디터가 쓰는 투영도 최상위와 같은 활성 플랫폼 초안을 만든다.
+    const resolved = resolveRecordDraft(source("ios", { schema: 2, roleDraft: hidden, mirrorSig: oldFormatSig, draft: current }), { enabled: true });
+    if (!resolved.ok) throw new Error();
+    expect(resolved.draft.colors).toEqual(current.colors);
+    expect(resolved.draft.candidateSelections[slotId("chat_background", "ios")]).toBe(current.candidateSelections[slotId("chat_background", "ios")]);
+  });
+});
+
 describe("readRoleDraftFromRecord: 경우별 결과", () => {
   it("① roleDraft가 없는 v1 레코드: 최상위에서 올린다(반대 플랫폼 role은 비어 있다)", () => {
     const result = readRoleDraftFromRecord(source("ios"));
@@ -232,7 +286,11 @@ describe("자동 저장 레코드", () => {
   });
 
   it("구형 최상위 필드와 version 1을 그대로 쓰고 schema 2·roleDraft·mirrorSig를 덧붙인다", async () => {
-    const result = await writeAutosaveDraft(autosaveInput("ios"), null);
+    // fake-indexeddb는 File을 size 없는 메타데이터 객체로 낮추므로(실제 브라우저는 보존), 서명 왕복은 File 없는 업로드 항목으로 확인한다.
+    const draft = topLevel("ios");
+    const bg = slotId("chat_background", "ios");
+    draft.uploads[bg] = [{ id: `${bg}:upload:1`, source: "user" }];
+    const result = await writeAutosaveDraft(autosaveInput("ios", { draft }), null);
     expect(result.status).toBe("saved");
     const stored = await readAutosaveDraft("user");
     expect(stored?.version).toBe(1);

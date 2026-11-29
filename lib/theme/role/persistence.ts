@@ -11,6 +11,14 @@ import type { UserTemplateRecord } from "@/lib/theme/userTemplates";
  * - 쓰기: 구형 최상위 필드(슬롯 키)를 활성 플랫폼 투영으로 계속 쓰면서 `roleDraft`와 `mirrorSig`를 함께 쓴다.
  *   기존 `version`은 건드리지 않고 `schema: 2`를 별도 필드로 둔다. 구버전 앱은 모르는 필드를 무시하므로 그대로 동작한다.
  * - 읽기: 기능 플래그(`NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1`)가 켜졌을 때만 `roleDraft`를 쓴다. 꺼져 있으면 지금처럼 구형 필드만 읽는다.
+ *
+ * **보장 범위와 알려진 한계:** 보장하는 것은 "활성 플랫폼 편집"까지다.
+ * - 구버전 앱은 레코드를 통째로 새로 쓴다(자동 저장·복구 초안은 새 객체를 `put`, 내 템플릿은 호출자가 만든 필드만 `put`). 그러면 `roleDraft`가
+ *   사라진다. 예: 신형에서 Android 전용 role A·B를 저장 -> 구버전으로 롤백해 iOS를 편집·저장 -> 다시 신형(플래그 on)에서 복구하면
+ *   반대 플랫폼 전용 role 값(B)은 소실되고 활성 플랫폼 값만 최상위에서 올라온다. 반대 방향(iOS 전용 값)도 대칭이다.
+ * - `mirrorSig` 불일치 경로(`merged`)가 지켜 주는 것은 레코드를 통째로 복사하면서 `roleDraft`를 남긴 쓰기뿐이다.
+ * - 노출을 줄이는 장치: 읽기 플래그 기본 꺼짐(숨겨진 role이 에디터로 올라오지 않는다), 관리자 우선 공개.
+ * - 완화 후보(이번에 하지 않음, 후속 검토): `roleDraft`를 구버전이 덮어쓰지 못하는 별도 IndexedDB 레코드 키에 둔다.
  */
 
 /** 이 앱이 쓰고 읽을 수 있는 레코드 스키마. 더 높은 값은 읽지 않는다. */
@@ -34,23 +42,26 @@ export function isRoleDraftReadEnabled(): boolean {
 // 서명
 // ---------------------------------------------------------------------------
 
-const signatureVersion = "m1";
+// 서명 형식이 바뀌면 올린다. 이전 형식으로 저장된 레코드는 불일치로 읽혀 `merged`(최상위로 활성 플랫폼 갱신, 숨겨진 role은 `roleDraft` 보존)로 안전하게 처리된다.
+// m1: 이름·종류·수정 시각 / m2: 크기(바이트 수) 추가.
+const signatureVersion = "m2";
 
 function isBlobLike(value: unknown): value is Blob {
   return typeof Blob !== "undefined" && value instanceof Blob;
 }
 
 /**
- * 키 순서와 `undefined`에 흔들리지 않는 직렬화. `File`/`Blob`은 내용을 읽지 않고 메타(이름·종류·수정 시각)만 쓴다.
+ * 키 순서와 `undefined`에 흔들리지 않는 직렬화. `File`/`Blob`은 바이트를 읽거나 해시하지 않고(큰 이미지에서 비싸다) 메타(이름·종류·수정 시각·크기)만 쓴다.
+ * 메타와 크기가 모두 같은 바이트 교체는 놓친다(한계). 업로드 ID에 시각이 들어 있어 실제 편집 흐름에서는 ID가 먼저 달라진다.
  * 만료되는 `previewUrl`은 저장 때 떼어 내는 값이라 서명에서도 뺀다.
  */
 function canonicalize(value: unknown): unknown {
   if (value === null || typeof value !== "object") return value === undefined ? null : value;
   if (isBlobLike(value)) {
-    // 크기는 넣지 않는다: File을 메타데이터 객체로 낮추는 저장소(테스트용 fake-indexeddb)는 size를 남기지 않아 서명이 어긋난다.
-    // 업로드 ID에 시각이 들어 있어 이름·종류·수정 시각으로 충분하다.
+    // 참고: File을 메타데이터 객체로 낮추는 저장소(테스트용 fake-indexeddb)는 size를 남기지 않아 그 환경에서는 쓰기·읽기 서명이 어긋난다
+    // (실제 브라우저 IndexedDB는 File을 보존한다). 어긋나도 `merged` 경로로 안전하게 읽히므로 데이터는 잃지 않는다.
     const file = value as Partial<File>;
-    return { lastModified: file.lastModified ?? null, name: file.name ?? null, type: value.type };
+    return { lastModified: file.lastModified ?? null, name: file.name ?? null, size: value.size, type: value.type };
   }
   if (Array.isArray(value)) return value.map(canonicalize);
   const out: Record<string, unknown> = {};
