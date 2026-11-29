@@ -76,6 +76,11 @@ import { listUserTemplateRecords } from "@/lib/theme/userTemplates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 const androidOnlyRole = [...rolesVisibleOn("android")].find((role) => !rolesVisibleOn("ios").has(role) && roleToSlot(role, "android")!.kind === "color" && !roleToSlot(role, "android")!.autoColorRecipe) as CanonicalRole;
+/**
+ * iOS가 활성일 때 보이는 iOS 전용 값. "기본 템플릿으로 시작"은 Android로 돌아가므로 이 값이 **숨겨진 role**이 된다 — 정본을 새로 심지 않으면 남는 쪽이 이 값이다.
+ * (Android 전용 값은 Android로 돌아가면 다시 보이는 role이라 lift가 어차피 비운다. 변조를 잡으려면 iOS 전용 값이 필요하다.)
+ */
+const iosOnlyRole = [...rolesVisibleOn("ios")].find((role) => !rolesVisibleOn("android").has(role) && roleToSlot(role, "ios")!.kind === "color" && !roleToSlot(role, "ios")!.autoColorRecipe) as CanonicalRole;
 const slotId = (role: CanonicalRole, platform: ThemePlatform) => roleToSlot(role, platform)!.id;
 
 type Debug = { getPlatform: () => ThemePlatform; switchPlatform: (p: ThemePlatform) => { ok: boolean; reason?: string }; snapshot: () => { platform: ThemePlatform; roleDraft: null | { colors: Record<string, string | undefined> } } };
@@ -84,6 +89,7 @@ const debug = () => (window as unknown as { __editorDebug: Debug }).__editorDebu
 /** iOS가 활성이고 숨겨진 Android 전용 색을 가진 편집 상태를 부트스트랩이 하는 방식 그대로 심는다. */
 async function loadIosStateWithHiddenAndroidValue() {
   const iosView = createInitialThemeDraft("ios", "basic");
+  iosView.colors[slotId(iosOnlyRole, "ios")] = "#FF778899";
   const roleDraft: RoleDraft = createRoleDraftFromView(iosView, "ios", "basic");
   roleDraft.colors[androidOnlyRole] = "#FF334455";
   await act(async () => {
@@ -114,6 +120,7 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
   async function renderIosStateThenStartDefault() {
     // 이전 작업이 남긴 로컬 초안: 자동 저장 레코드와 복구 초안 둘 다 숨겨진 값을 갖고 있다.
     const iosView = createInitialThemeDraft("ios", "basic");
+    iosView.colors[slotId(iosOnlyRole, "ios")] = "#FF778899";
     const hidden = createRoleDraftFromView(iosView, "ios", "basic");
     hidden.colors[androidOnlyRole] = "#FF334455";
     await writeAutosaveDraft({ mode: "user", source: { templateId: "basic", platform: "ios", templateName: "x" }, editor: { activeSection: "main", activeGroup: "background" }, draft: iosView, roleDraft: hidden }, null);
@@ -126,6 +133,7 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     render(<ProjectImporterClient mode="user" />);
     await loadIosStateWithHiddenAndroidValue();
     expect(debug().snapshot().roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
+    expect(debug().snapshot().roleDraft?.colors[iosOnlyRole]).toBe("#FF778899");
     expect(debug().getPlatform()).toBe("ios");
 
     // 불러오기 실패 화면 → "기본 템플릿으로 시작"
@@ -139,6 +147,7 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     const state = debug().snapshot();
     expect(state.roleDraft?.colors).toEqual({});
     expect(state.roleDraft?.colors[androidOnlyRole]).toBeUndefined();
+    expect(state.roleDraft?.colors[iosOnlyRole]).toBeUndefined();
   });
 
   it("직후 전환해도 이전 값이 되살아나지 않고, 화면 뷰에도 이전 값이 없다", async () => {
@@ -149,6 +158,10 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     expect(debug().snapshot().roleDraft?.colors).toEqual({});
     const colors = harness.quickEditProps!.colors as Record<string, string>;
     expect(Object.values(colors)).not.toContain("#FF334455");
+    expect(Object.values(colors)).not.toContain("#FF778899");
+    // 전환 왕복 뒤 iOS 뷰에서도 iOS 전용 값이 돌아오지 않는다.
+    await act(async () => { debug().switchPlatform("ios"); });
+    expect(Object.values(harness.quickEditProps!.colors as Record<string, string>)).not.toContain("#FF778899");
   });
 
   it("자동 저장 레코드와 복구 초안을 모두 지운다", async () => {
@@ -172,6 +185,7 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
       const record = await readAutosaveDraft("user");
       expect(record).not.toBeNull();
       expect(record!.roleDraft?.colors[androidOnlyRole]).toBeUndefined();
+      expect(record!.roleDraft?.colors[iosOnlyRole]).toBeUndefined();
       expect(record!.roleDraft?.colors.main_title_color).toBe("#FF010203");
     }, { timeout: 8000 });
   }, 15000);
