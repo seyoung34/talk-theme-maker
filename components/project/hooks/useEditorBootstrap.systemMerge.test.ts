@@ -174,6 +174,49 @@ describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽�
     expect(seeded(options)!.colors.tab_text_color).toBeUndefined();
   });
 
+  // 무한 대기 회귀 방지: 반대 variant 조회·수화가 영영 끝나지 않아도 편집기는 열리고 이 variant만 연다(`systemVariantTimeoutMs`로 시간을 줄여 시험한다).
+  describe("반대 variant 조회·수화가 끝나지 않으면 시간 초과 뒤 단일 variant로 연다", () => {
+    const expectSingleVariantFallback = (options: Options) => {
+      expect(options.setInitialLoadState).toHaveBeenLastCalledWith({ status: "ready" });
+      expect(activeSystemTemplate(options)?.roleMerge).toBeUndefined();
+      const view = systemVariantToThemeDraft(androidVariant(), {});
+      expect(replaced(options)).toEqual(view);
+      expect(seeded(options)).toEqual(createRoleDraftFromView(view, "android", "basic"));
+      expect(seeded(options)!.colors.tab_text_color).toBeUndefined();
+    };
+
+    it("조회가 끝나지 않는다", async () => {
+      getVariantMetadataByBundle.mockReturnValue(new Promise(() => undefined));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const options = createOptions({ systemVariantTimeoutMs: 40 });
+      await open("android", options);
+      expect(getVariantMetadataByBundle).toHaveBeenCalledWith("bundle-1", "ios");
+      expect(warn).toHaveBeenCalled();
+      expectSingleVariantFallback(options);
+    });
+
+    it("반대 variant 에셋 수화가 끝나지 않는다", async () => {
+      getVariantMetadataByBundle.mockResolvedValue(iosVariant());
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const hydratePreviewUploads = vi.fn()
+        .mockResolvedValueOnce({}) // 활성 variant
+        .mockReturnValueOnce(new Promise(() => undefined)); // 반대 variant
+      const options = createOptions({ systemVariantTimeoutMs: 40, hydratePreviewUploads });
+      await open("android", options);
+      expect(hydratePreviewUploads).toHaveBeenCalledTimes(2);
+      expectSingleVariantFallback(options);
+    });
+
+    it("시간 안에 끝나면 합치고, 시간 초과 경고도 없다", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      warn.mockClear(); // 앞 테스트의 스파이가 복원되지 않아 호출 기록이 이어진다.
+      const options = createOptions({ systemVariantTimeoutMs: 2_000 });
+      await open("android", options);
+      expect(activeSystemTemplate(options)?.roleMerge).toBeDefined();
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
   it("서버에서 읽은 두 variant 행은 합치는 동안 바뀌지 않는다", async () => {
     const android = androidVariant();
     const ios = iosVariant();
