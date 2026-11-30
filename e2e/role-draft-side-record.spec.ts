@@ -74,6 +74,39 @@ const oldBuildOverwrite = (page: Page, options: { titleColor: string; recreate?:
     options,
   );
 
+/**
+ * 구버전이 복구 초안·내 템플릿을 같은 최상위 필드로 다시 쓰는 동작: `schema`/`roleDraft`/`mirrorSig`만 모른다(`createdAt`·토큰은 그대로).
+ * `key`가 없으면 그 store의 모든 레코드에 적용한다.
+ */
+const oldBuildStripRoleFields = (page: Page, store: string, key?: string) =>
+  page.evaluate(
+    ({ storeName, id }) => new Promise<number>((resolve, reject) => {
+      const open = indexedDB.open("kakaotalk-theme-maker");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction(storeName, "readwrite");
+        const objectStore = tx.objectStore(storeName);
+        const all = objectStore.getAll();
+        all.onsuccess = () => {
+          let changed = 0;
+          for (const record of all.result as Record<string, unknown>[]) {
+            if (id && record.id !== id) continue;
+            const rewritten = { ...record };
+            delete rewritten.schema;
+            delete rewritten.roleDraft;
+            delete rewritten.mirrorSig;
+            objectStore.put(rewritten);
+            changed += 1;
+          }
+          tx.oncomplete = () => { db.close(); resolve(changed); };
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    }),
+    { storeName: store, id: key },
+  );
+
 test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨겨진 role 보존", () => {
   test.skip(!flagOn, "읽기 플래그를 켠 빌드(NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1)에서만 실행한다.");
 
@@ -121,6 +154,53 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     await expectAutosaveSaved(page);
     const mainAfter = (await readAutosaveStore(page, "editor-autosave:user")) as Record<string, unknown>;
     expect(mainAfter.schema).toBe(2);
+  });
+
+  test("내 템플릿: 구버전이 레코드를 다시 써도(roleDraft 없음) 다시 열면 숨겨진 Android 전용 값이 남는다", async ({ page }) => {
+    await page.goto("/edit");
+    await waitForEditorReady(page);
+    expect(await setColor(page, androidOnlyRole, "#FF334455")).toBe(true);
+    expect(await switchTo(page, "ios")).toEqual({ ok: true });
+    expect(await setColor(page, iosOnlyRole, "#FF0A0B0C")).toBe(true);
+    await page.getByRole("button", { name: "내 템플릿으로 저장" }).click();
+    await expect(page.getByRole("heading", { name: "내 템플릿 저장" })).toBeVisible();
+    await page.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "내 템플릿 저장" })).toHaveCount(0);
+
+    const stripped = await oldBuildStripRoleFields(page, "user-templates");
+    expect(stripped).toBe(1);
+
+    await page.reload();
+    await waitForEditorReady(page);
+    const state = await snapshot(page);
+    expect(state.platform).toBe("ios");
+    expect(state.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
+    expect(state.roleDraft?.colors[iosOnlyRole]).toBe("#FF0A0B0C"); // iOS 값은 구버전이 다시 쓴 최상위에도 들어 있다
+  });
+
+  test("복구 초안: 구버전이 레코드를 다시 써도(roleDraft 없음) 로그인 뒤 복구하면 숨겨진 Android 전용 값이 남는다", async ({ page }) => {
+    await page.route("**/api/me", (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+    await page.route("**/api/credits/signup-bonus", (route) => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+    await page.goto("/edit");
+    await waitForEditorReady(page);
+    expect(await setColor(page, androidOnlyRole, "#FF334455")).toBe(true);
+    expect(await switchTo(page, "ios")).toEqual({ ok: true });
+    expect(await setColor(page, iosOnlyRole, "#FF0A0B0C")).toBe(true);
+    await page.getByRole("button", { name: "다운로드", exact: true }).click();
+    await page.getByRole("button", { name: "로그인·가입 후 받기" }).click();
+    await expect(page).toHaveURL(/\/login\?/);
+    const returnTo = new URL(page.url()).searchParams.get("returnTo");
+    expect(returnTo).toMatch(/^\/edit\?resume=/);
+    expect(await readAutosaveStore(page, "role-draft-side:recovery:editor-recovery:user")).not.toBeNull();
+
+    expect(await oldBuildStripRoleFields(page, "editor-recovery-drafts", "editor-recovery:user")).toBe(1);
+    await page.goto(returnTo!);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "다운로드 창 닫기" }).click();
+    await waitForEditorReady(page);
+    const state = await snapshot(page);
+    expect(state.platform).toBe("ios");
+    expect(state.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
   });
 
   test("구버전이 초기화 뒤 새로 만든 레코드(createdAt 다름)에는 옛 숨겨진 값이 붙지 않는다", async ({ page }) => {
