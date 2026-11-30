@@ -23,7 +23,7 @@ export function parseArgs(args) {
   return result;
 }
 
-export async function run(options, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+export async function run(options, { env = process.env, fetchImpl = globalThis.fetch, onFailures = () => {} } = {}) {
   const { buildSystemRoleDraft } = await import("@/lib/theme/role/systemStore/draft");
   const { isRoleDraftFresh, computeVariantSig } = await import("@/lib/theme/role/systemStore/signature");
   const { composeRoleDraft, canon } = await import("@/lib/theme/role/systemStore/classify");
@@ -34,7 +34,7 @@ export async function run(options, { env = process.env, fetchImpl = globalThis.f
   if (options.apply || options.restore) {
     let hostname;
     try { hostname = new URL(base).hostname; } catch { throw new Error("접속 설정이 올바르지 않습니다."); }
-    if (hostname !== `${options.project}.supabase.co`) throw new Error("프로젝트가 일치하지 않습니다.");
+    if (options.project === "local" ? !["127.0.0.1", "localhost"].includes(hostname) : hostname !== `${options.project}.supabase.co`) throw new Error("프로젝트가 일치하지 않습니다.");
   }
   const headers = { apikey: key, authorization: `Bearer ${key}` };
   const request = async (path, init) => {
@@ -106,13 +106,14 @@ export async function run(options, { env = process.env, fetchImpl = globalThis.f
     writeFileSync(options.backup, JSON.stringify(pending.map(({ bundle }) => ({ id: bundle.id, ...fields(bundle) })), null, 2), { flag: "wx", mode: 0o600 });
     for (const item of pending) await patch(item.bundle.id, item.values);
   }
+  onFailures(results["실패"].length);
   return Object.entries(results).map(([name, rows]) => `${name}: ${rows.length}건${rows.length ? `\n${rows.join("\n")}` : ""}`).join("\n");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     register("./lib/ts-alias-hooks.mjs", import.meta.url);
-    process.stdout.write(`${await run(parseArgs(process.argv.slice(2)))}\n`);
+    process.stdout.write(`${await run(parseArgs(process.argv.slice(2)), { onFailures: (count) => { if (count > 0) process.exitCode = 1; } })}\n`);
   } catch {
     process.stderr.write("실행에 실패했습니다. 옵션, 입력 및 백업 경로를 확인하세요.\n");
     process.exitCode = 1;

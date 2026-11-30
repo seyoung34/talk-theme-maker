@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,10 +7,36 @@ import { makeRow } from "../lib/theme/role/systemStore/testFixtures";
 import { parseArgs, run } from "./backfill-system-template-role-drafts.mjs";
 
 describe("role draft backfill", () => {
+  it("sets CLI exit status for verification failures while retaining stdout", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "role-backfill-cli-"));
+    const dump = path.join(dir, "dump.json");
+    const cli = (...args) => spawnSync(process.execPath, ["--experimental-transform-types", "--no-warnings", "scripts/backfill-system-template-role-drafts.mjs", "--dump", dump, ...args], { encoding: "utf8" });
+    try {
+      writeFileSync(dump, JSON.stringify({ bundles: [], variants: [] }));
+      const success = cli("--verify");
+      expect(success.status).toBe(0);
+      expect(success.stdout).toContain("실패: 0건");
+      writeFileSync(dump, JSON.stringify({ bundles: [{ id: "b1", title: "stale" }], variants: [] }));
+      const failure = cli("--verify");
+      expect(failure.status).toBe(1);
+      expect(failure.stdout).toContain("실패: 1건");
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it("requires explicit apply safeguards", () => {
     expect(() => parseArgs(["--apply"])).toThrow();
     expect(() => parseArgs(["--apply", "--project", "sentinel"])).toThrow();
     expect(() => parseArgs(["--apply", "--backup", "file"])).toThrow();
+  });
+  it("limits local project confirmation to loopback and preserves remote ref checks", async () => {
+    const fetchImpl = async () => ({ ok: true, json: async () => [] });
+    const check = (url, project) => run({ restore: "missing-backup.json", project }, { env: { NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_SECRET_KEY: "test" }, fetchImpl });
+    for (const url of ["http://127.0.0.1:54321", "http://localhost:54321"]) {
+      await expect(check(url, "local")).rejects.toThrow(/ENOENT/);
+      await expect(check(url, "other")).rejects.toThrow("프로젝트가 일치하지 않습니다.");
+    }
+    await expect(check("https://example.supabase.co", "local")).rejects.toThrow("프로젝트가 일치하지 않습니다.");
+    await expect(check("https://example.supabase.co", "example")).rejects.toThrow(/ENOENT/);
+    await expect(check("https://example.supabase.co", "other")).rejects.toThrow("프로젝트가 일치하지 않습니다.");
   });
   it("backs up before writing, skips fresh rows and restores only five columns", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "role-backfill-"));
