@@ -64,4 +64,8 @@ for (const platform of ["ios", "android"] as const) test(`${platform} 엔진 합
   expect(result).toEqual({ platform, name: expect.any(String), bubbleCount: 4, images: [true, true, true, true], sources: 2, sourceBytes: [true, true], designs: 4, geometry: 4, designsEqual: true, geometryEqual: true });
   await page.reload();
   await expect(page.getByText(`${(result as { name: string }).name} 템플릿을 불러왔습니다.`)).toBeVisible();
+  const readEnabled = process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED?.trim() === "1";
+  await expect.poll(() => page.evaluate(() => window.__editorDebug?.snapshot().roleDraft ?? null)).toEqual(
+    readEnabled ? expect.objectContaining({ colors: expect.objectContaining({ main_header_color: expect.any(String), tab_text_color: expect.any(String) }), uploadRoles: expect.arrayContaining(["bubble_me_1", "bubble_you_2"]) }) : null,
+  );
 });
