@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { projectDraftToPlatform } from "@/lib/theme/role/projection";
 import { allCanonicalRoles, roleToSlot } from "@/lib/theme/role/registry";
 import { classifyBundleVariants, composeRoleDraft, isKindMismatchRole, type BundleClassification } from "@/lib/theme/role/systemStore/classify";
+import { projectSystemStoreDraft } from "@/lib/theme/role/systemStore/projection";
 import { bundleOf, deepFreeze, makeRow, slotIdOf, squareGeometry, type RowSpec } from "@/lib/theme/role/systemStore/testFixtures";
 import { systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -231,6 +232,10 @@ describe("classifyBundleVariants: 라운드트립", () => {
     const other = makeRow("ios", { images: { profile_image_1: [{ n: "other", catalog: { assetId: scenario === "same-asset" ? "shared" : "ios" } }] } });
     const result = classifyBundleVariants({ bundle: bundleOf(), variants: [row, other] });
     expect(result.roundTrip.android).toEqual({ platform: "android", ok: true, mismatches: [], identityPreserved: true });
+    const ids = JSON.parse(JSON.stringify(result.ids.android));
+    const view = projectSystemStoreDraft(composeRoleDraft(result.base, result.overrides.android), "android", ids);
+    expect(view.candidateSelections[androidSlot]).toBe(`${iosSlot}:upload:x`);
+    expect(view.remoteUploadRefs[androidSlot]?.[0].id).toBe(`${iosSlot}:upload:x`);
   });
 });
 

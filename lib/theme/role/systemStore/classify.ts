@@ -15,6 +15,7 @@ import { judgeRemoteImagePair, mergeSystemVariantViews, remoteImageSize, systemV
 import type { RemoteSlotUploads, RemoteUploadEntry, SystemTemplateMetadataRecord, ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
 import type { BaseTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
+import { captureSystemStoreIds, projectSystemStoreDraft, type SystemStoreIds } from "@/lib/theme/role/systemStore/projection";
 
 /**
  * 서버 시스템 템플릿 감사용 분류기 (S10-0). **읽기 전용 순수 함수**다.
@@ -114,6 +115,7 @@ export type BundleClassification = {
   variantIds: Partial<Record<ThemePlatform, string>>;
   base: RoleDraft;
   overrides: Record<ThemePlatform, RoleDraft>;
+  ids: Partial<Record<ThemePlatform, SystemStoreIds>>;
   carried: Partial<Record<ThemePlatform, CarriedValues>>;
   entries: ClassifiedEntry[];
   /** role(저장 키)별 가장 심각한 분류. `derived` entry는 제외한다. */
@@ -312,8 +314,8 @@ export function collectEntryIdentities(uploadRefs: RemoteSlotUploads): string[] 
   return out.sort();
 }
 
-function verifyRoundTrip(view: ThemeDraft, platform: ThemePlatform, carried: CarriedValues, base: RoleDraft, override: RoleDraft): RoundTripResult {
-  const projected = projectDraftToPlatform(composeRoleDraft(base, override), platform).draft;
+function verifyRoundTrip(view: ThemeDraft, platform: ThemePlatform, carried: CarriedValues, base: RoleDraft, override: RoleDraft, ids: SystemStoreIds): RoundTripResult {
+  const projected = projectSystemStoreDraft(composeRoleDraft(base, override), platform, ids);
   const carriedKeys = new Set<string>();
   for (const entry of carried.unmapped) {
     const field = unmappedBucketField[entry.bucket];
@@ -469,12 +471,14 @@ export function classifyBundleVariants(input: BundleVariantsInput): BundleClassi
 
   const carried: Partial<Record<ThemePlatform, CarriedValues>> = {};
   const roundTrip: Partial<Record<ThemePlatform, RoundTripResult>> = {};
+  const ids: Partial<Record<ThemePlatform, SystemStoreIds>> = {};
   for (const platform of platforms) {
     const view = views[platform];
     const lifted = lifts[platform];
     if (!view || !lifted) continue;
     carried[platform] = computeCarried(view.view, platform, lifted);
-    roundTrip[platform] = verifyRoundTrip(view.view, platform, carried[platform], base, overrides[platform]);
+    ids[platform] = captureSystemStoreIds(view.view, projectDraftToPlatform(composeRoleDraft(base, overrides[platform]), platform).draft);
+    roundTrip[platform] = verifyRoundTrip(view.view, platform, carried[platform], base, overrides[platform], ids[platform]);
   }
 
   const mergeSimulation: MergeSimulation[] = [];
@@ -509,6 +513,7 @@ export function classifyBundleVariants(input: BundleVariantsInput): BundleClassi
     variantIds: Object.fromEntries(present.map((platform) => [platform, views[platform]!.rowId])),
     base,
     overrides,
+    ids,
     carried,
     entries,
     roles,
