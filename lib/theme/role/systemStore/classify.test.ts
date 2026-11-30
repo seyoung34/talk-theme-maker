@@ -219,19 +219,18 @@ describe("classifyBundleVariants: 라운드트립", () => {
     expect(result.roundTrip.android?.ok).toBe(true);
   });
 
-  it("다른 플랫폼 슬롯 접두를 단 업로드 id는 투영에서 바뀌므로 라운드트립이 실패로 드러난다(조용히 통과하지 않는다)", () => {
-    const iosSlot = slotIdOf("main_background", "ios");
-    const androidSlot = slotIdOf("main_background", "android");
+  it.each(["same-asset", "unknown-size", "selection"])("반대 플랫폼 접두 ID를 보존한다: %s", (scenario) => {
+    const iosSlot = slotIdOf("profile_image_1", "ios");
+    const androidSlot = slotIdOf("profile_image_1", "android");
     const row = makeRow("android", {
       raw: {
-        upload_refs: { [androidSlot]: [{ id: `${iosSlot}:upload:x`, fileName: "x.png", mimeType: "image/png", size: 1, storagePath: "p" }] },
+        upload_refs: { [androidSlot]: [{ id: `${iosSlot}:upload:x`, fileName: "x.png", mimeType: "image/png", size: 1, storagePath: "synthetic/path", catalog: { assetId: scenario === "same-asset" ? "shared" : "android" } }] },
         candidate_selections: { [androidSlot]: `${iosSlot}:upload:x` },
       },
     });
-    const result = classifyBundleVariants({ bundle: bundleOf(), variants: [row] });
-    expect(result.roundTrip.android?.ok).toBe(false);
-    expect(result.roundTrip.android?.identityPreserved).toBe(false);
-    expect(result.roundTrip.android?.mismatches).toContain(`remoteUploadRefs:${androidSlot}`);
+    const other = makeRow("ios", { images: { profile_image_1: [{ n: "other", catalog: { assetId: scenario === "same-asset" ? "shared" : "ios" } }] } });
+    const result = classifyBundleVariants({ bundle: bundleOf(), variants: [row, other] });
+    expect(result.roundTrip.android).toEqual({ platform: "android", ok: true, mismatches: [], identityPreserved: true });
   });
 });
 
