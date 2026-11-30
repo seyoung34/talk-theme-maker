@@ -2,7 +2,7 @@ import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { liftDraftFromPlatform, mergePlatformRoleDrafts, type MergeConflict, type RoleDraft, type UnmappedEntry } from "@/lib/theme/role/projection";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { EngineBubbleMaterials, EngineImageSlot, EngineResultAsset, EngineResultManifest, EngineResultPlan, EngineResultSlot } from "@/lib/theme/engineResult/manifest";
-import { importEnginePlatform, pickTemplateName, type EngineImportReport, type EnginePlatformImport } from "@/lib/theme/engineResult/toUserTemplate";
+import { importEnginePlatform, pickTemplateName, type EngineImportReport, type EnginePlatformImport } from "@/lib/theme/engineResult/importPlatform";
 
 /**
  * 엔진 결과 매니페스트 → role 정본(`RoleDraft`) 하나(role 모델 단계 2a). 순수 함수, 호출하는 곳은 아직 없다.
