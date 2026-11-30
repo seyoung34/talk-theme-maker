@@ -37,5 +37,7 @@ describe("system role drafts", () => {
     }
     expect(await computeVariantSig({ ...row, colors: { a: 1, b: { x: 2, y: 3 } } })).toBe(await computeVariantSig({ ...row, colors: { b: { y: 3, x: 2 }, a: 1 } }));
     expect(buildSystemRoleDraft({ id: row.bundle_id }, [row]).draft.ids.android).toBeDefined();
+    expect(() => buildSystemRoleDraft({ id: "other" }, [row])).toThrow();
+    expect(() => buildSystemRoleDraft({ id: row.bundle_id }, [])).toThrow();
   });
 });

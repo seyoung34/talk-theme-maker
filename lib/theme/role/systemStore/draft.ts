@@ -2,6 +2,9 @@ import { classifyBundleVariants, type SystemBundleRow, type SystemVariantRow } f
 
 /** Build a detached, JSON-safe representation; diagnostics stay outside storage. */
 export function buildSystemRoleDraft(bundle: SystemBundleRow, variants: readonly SystemVariantRow[]) {
+  if (!variants.length || variants.some((row) => row.bundle_id !== bundle.id)) {
+    throw new Error("System role draft requires variants from the given bundle");
+  }
   const result = classifyBundleVariants({ bundle, variants });
   if (result.issues.length || Object.values(result.roundTrip).some((check) => !check.ok)) {
     throw new Error("System role draft cannot be built from invalid variants");
