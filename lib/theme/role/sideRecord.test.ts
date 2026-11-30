@@ -23,7 +23,7 @@ import {
   writeRoleDraftSideRecord,
   type RoleDraftSideRecord,
 } from "@/lib/theme/role/sideRecord";
-import { deleteUserTemplate, getUserTemplate, saveUserTemplate, type UserTemplateRecord } from "@/lib/theme/userTemplates";
+import { deleteUserTemplate, getUserTemplate, saveUserTemplate } from "@/lib/theme/userTemplates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 const flag = "NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED";
