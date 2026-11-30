@@ -7,11 +7,13 @@ import type { ThemePlatform } from "@/lib/theme/types";
  */
 export function PreviewPhoneFrame({ platform, children }: { platform: ThemePlatform; children: ReactNode }) {
   return (
-    <div
-      data-preview-frame={platform}
-      className="relative aspect-[1080/2340] w-[min(calc(46.154cqh-11px),100%)] max-h-full max-w-full rounded-[42px] border-2 border-[#818a95] bg-[linear-gradient(145deg,#d7dbe0_0%,#737c87_10%,#20252b_21%,#353c45_78%,#b5bbc2_100%)] p-[6px] shadow-[0_8px_12px_#17233424,0_2px_4px_#10182030,inset_0_1px_1px_#ffffffa6,inset_0_0_0_2px_#090b0d]"
-    >
-      <div className="h-full w-full overflow-hidden rounded-[33px] border border-[#080a0c] bg-[#f4f5f7] [&>*]:h-full [&>*]:w-full">
+    <div data-preview-frame={platform} className="relative aspect-[1080/2340] w-[min(calc(46.154cqh-11px),100%)] max-h-full max-w-full">
+      {/* 테두리·베젤·그림자뿐인 순수 장식이라 보조기술에서 숨긴다. 안쪽 미리보기(아래 형제)는 숨기지 않는다. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-[42px] border-2 border-[#818a95] bg-[linear-gradient(145deg,#d7dbe0_0%,#737c87_10%,#20252b_21%,#353c45_78%,#b5bbc2_100%)] shadow-[0_8px_12px_#17233424,0_2px_4px_#10182030,inset_0_1px_1px_#ffffffa6,inset_0_0_0_2px_#090b0d]"
+      />
+      <div className="absolute inset-[8px] overflow-hidden rounded-[33px] border border-[#080a0c] bg-[#f4f5f7] [&>*]:h-full [&>*]:w-full">
         {children}
       </div>
     </div>

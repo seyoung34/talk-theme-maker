@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { PlatformSwitchBlock } from "@/lib/theme/role/editorState";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -19,7 +20,8 @@ export function PlatformToggle({ platform, blockReason = null, size = "default",
 }) {
   const disabled = blockReason !== null;
   const hint = blockReason ? platformToggleHints[blockReason] : undefined;
-  const hintId = "platform-toggle-hint";
+  // 데스크톱 헤더와 모바일 액션바처럼 한 화면에 토글이 둘 렌더될 수 있어 인스턴스별로 유일한 id를 쓴다.
+  const hintId = useId();
   return (
     <div className="inline-flex min-w-0 items-center gap-2" data-platform-toggle="">
       <div
