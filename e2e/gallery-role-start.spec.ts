@@ -46,6 +46,7 @@ for (const admin of [false, true]) {
       const expected = flagsOn && admin && roleRecord ? "ios" : "android";
       await expect.poll(() => page.evaluate(() => window.__editorDebug?.getPlatform())).toBe(expected);
       if (flagsOn && admin && roleRecord && process.env.S4_SCREENSHOT_DIR) {
+        await expect(page.getByText("S4 test 템플릿을 불러왔습니다.")).toBeHidden();
         await page.screenshot({ path: `${process.env.S4_SCREENSHOT_DIR}/editor-mobile.png` });
         await page.setViewportSize({ width: 1280, height: 720 });
         await page.screenshot({ path: `${process.env.S4_SCREENSHOT_DIR}/editor-desktop.png` });
