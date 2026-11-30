@@ -24,3 +24,9 @@ Database migration area for auth profiles, billing credits, export jobs, admin a
 - RLS: query PostgREST directly with the anon key rather than checking through the UI. A screen that
   hides a row proves nothing about whether the database returns it to someone asking by id.
 - Migration plus TypeScript repository/API changes: `npx tsc --noEmit`.
+
+## System template role draft
+
+The nullable bundle role columns hold the derived base + platform overrides and app-computed variant signatures. Write the canonical draft after variants; an old app can overwrite variants, so a signature mismatch makes the draft stale and requires fallback. Markers, insets, stretch and unmapped slot values are excluded. The bundle trigger preserves gallery `updated_at` only for actual role-only changes; ordinary saves still bump it. The service-role column update grant is temporary and must be revoked after backfill.
+
+Before application, validate locally with `npx supabase db reset`, the SQL test and direct PostgREST RLS queries; production `db push` requires separate owner approval.
