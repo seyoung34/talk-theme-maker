@@ -94,7 +94,7 @@ export async function readAutosaveDraft(mode: EditorMode): Promise<WithSideRoleD
     return null;
   }
   if (!needsSideRoleDraft(record)) return record;
-  const sideRoleDraft = await readRoleDraftSideRecord({ kind: "autosave", ownerId: record.id, binding: sideBinding.createdAt(record.createdAt) });
+  const sideRoleDraft = await readRoleDraftSideRecord({ kind: "autosave", ownerId: record.id, binding: autosaveSideBinding(record) });
   return sideRoleDraft ? { ...record, sideRoleDraft } : record;
 }
 
@@ -154,7 +154,7 @@ export async function writeAutosaveDraft(
 
     if (outcome === "stale") return { status: "stale" };
     // 본 레코드를 쓴 **뒤에** 따로 쓰고 실패해도 삼킨다. 본 레코드의 결과·예외 모양은 보조 쪽 오류에 영향받지 않는다.
-    await writeRoleDraftSideRecord({ kind: "autosave", ownerId: record.id, binding: sideBinding.createdAt(written.createdAt), roleDraft: written.roleDraft });
+    await writeRoleDraftSideRecord({ kind: "autosave", ownerId: record.id, binding: autosaveSideBinding(written), roleDraft: written.roleDraft });
     return { status: "saved", record: written };
   } catch (error) {
     if (isQuotaExceeded(error)) throw new AutosaveQuotaExceededError();
@@ -190,6 +190,15 @@ export function describeAutosaveDraft(record: EditorAutosaveDraft) {
   ]);
 
   return { uploadCount, colorCount, bubbleEditCount: bubbleEditSlotIds.size };
+}
+
+/**
+ * 보조 레코드 결속 값: `createdAt` + 작업 식별 값(아래 `isSameWork`가 가르는 값과 같다). 구버전은 이 값을 자기 작업 것으로 다시 쓰므로
+ * 구버전이 다른 작업으로 교체하면 불일치가 되어 옛 숨겨진 값이 붙지 않는다.
+ */
+function autosaveSideBinding(record: Pick<EditorAutosaveDraft, "createdAt" | "source">) {
+  const { source } = record;
+  return sideBinding.createdAt(record.createdAt, [source.templateId, source.activeUserTemplate?.id, source.activeSystemTemplate?.id, source.systemTemplateBundleId]);
 }
 
 /** 같은 작업(같은 템플릿·같은 내 템플릿·같은 시스템 템플릿)을 이어 쓰는가. */

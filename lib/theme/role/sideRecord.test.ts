@@ -55,6 +55,9 @@ async function databaseShape() {
 const getSide = (kind: "autosave" | "recovery" | "user-template", ownerId: string) =>
   withThemeDatabaseStore<RoleDraftSideRecord | undefined>(themeDatabaseStores.editorAutosaveDrafts, "readonly", (store) => store.get(sideRecordId(kind, ownerId)));
 
+/** 자동 저장 보조 레코드의 결속 값: `createdAt` + 작업 식별 값(templateId, 내 템플릿 id, 시스템 템플릿 id, bundle id). */
+const autosaveBinding = (createdAt: number, parts: readonly (string | undefined)[] = ["basic", undefined, undefined, undefined]) => sideBinding.createdAt(createdAt, parts);
+
 const isSideKey = (key: unknown) => typeof key === "string" && key.startsWith("role-draft-side:");
 
 /** 파일 없는 순수 데이터 업로드(fake-indexeddb는 File을 보존하지 않는다). */
@@ -183,7 +186,7 @@ describe("쓰기: 자동 저장·복구 초안·내 템플릿", () => {
     const written = await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), null);
     if (written.status !== "saved") throw new Error();
     const side = await getSide("autosave", "editor-autosave:user");
-    expect(side?.binding).toBe(sideBinding.createdAt(written.record.createdAt));
+    expect(side?.binding).toBe(autosaveBinding(written.record.createdAt));
     expect(side?.roleDraft.colors[iosOnly]).toBe("#FF0A0B0C");
     expect(side?.roleDraft.colors[androidOnly]).toBe("#FF334455");
     expect(side?.roleDraft.colors.main_title_color).toBeUndefined();
@@ -209,6 +212,28 @@ describe("쓰기: 자동 저장·복구 초안·내 템플릿", () => {
     expect(side?.binding).toBe(sideBinding.createdAt(saved.createdAt));
     expect(side?.roleDraft.colors[iosOnly]).toBe("#FF0A0B0C");
     await deleteUserTemplate(saved.id);
+  });
+
+  it("플래그가 꺼져 있으면 보조 키에 대한 접근은 삭제(고아 정리)뿐이고 만들기·읽기는 없다", async () => {
+    await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), null); // 플래그 켬일 때 만든 보조 레코드
+    setFlag(false);
+    const putSpy = vi.spyOn(IDBObjectStore.prototype, "put");
+    const getSpy = vi.spyOn(IDBObjectStore.prototype, "get");
+    const deleteSpy = vi.spyOn(IDBObjectStore.prototype, "delete");
+    const saved = await saveUserTemplate(templateInput("android", fullRoleDraft()));
+    await getUserTemplate(saved.id);
+    await readAutosaveDraft("user");
+    await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), (await readAutosaveDraft("user"))!.updatedAt);
+    await deleteUserTemplate(saved.id);
+    await clearAutosaveDraft("user");
+    const puts = putSpy.mock.calls.map(([record]) => (record as { id?: string }).id).filter(isSideKey);
+    const gets = getSpy.mock.calls.map(([key]) => key).filter(isSideKey);
+    const deletes = deleteSpy.mock.calls.map(([key]) => key).filter(isSideKey);
+    vi.restoreAllMocks();
+    expect(puts).toEqual([]);
+    expect(gets).toEqual([]);
+    expect(deletes.length).toBeGreaterThan(0); // 삭제 경로만 보조 키를 연다
+    expect(await getSide("autosave", "editor-autosave:user")).toBeUndefined();
   });
 
   it("플래그가 꺼져 있으면 보조 레코드를 만들지 않는다(본 레코드는 지금과 같다, 보조 키 접근 자체가 없다)", async () => {
@@ -323,6 +348,25 @@ describe("읽기: 구버전이 본 레코드를 덮어쓴 경우", () => {
     if (resolved.ok) expect(resolved.roleDraft?.colors[iosOnly]).toBeUndefined();
   });
 
+  it("구버전이 같은 createdAt인 채로 다른 작업(템플릿·내 템플릿·시스템 템플릿)으로 교체해 쓰면 옛 숨겨진 값은 붙지 않는다", async () => {
+    await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), null);
+    const replaceWork = async (source: Record<string, unknown>) => {
+      const main = await withThemeDatabaseStore<EditorAutosaveDraft>(themeDatabaseStores.editorAutosaveDrafts, "readonly", (store) => store.get("editor-autosave:user"));
+      const rewritten: Record<string, unknown> = { ...main, source: { ...main.source, ...source } };
+      delete rewritten.schema;
+      delete rewritten.roleDraft;
+      delete rewritten.mirrorSig;
+      await withThemeDatabaseStore(themeDatabaseStores.editorAutosaveDrafts, "readwrite", (store) => store.put(rewritten));
+      return readAutosaveDraft("user");
+    };
+    expect((await replaceWork({ templateId: "dark" }))?.sideRoleDraft).toBeUndefined();
+    expect((await replaceWork({ templateId: "basic", activeUserTemplate: { id: "user-template:other", name: "x" } }))?.sideRoleDraft).toBeUndefined();
+    expect((await replaceWork({ activeUserTemplate: undefined, activeSystemTemplate: { id: "system-template:s1", name: "s", visibility: "public" } }))?.sideRoleDraft).toBeUndefined();
+    expect((await replaceWork({ activeSystemTemplate: undefined, systemTemplateBundleId: "bundle-1" }))?.sideRoleDraft).toBeUndefined();
+    // 같은 작업이면 붙는다(위 변경을 되돌린다).
+    expect((await replaceWork({ templateId: "basic", activeUserTemplate: undefined, activeSystemTemplate: undefined, systemTemplateBundleId: undefined }))?.sideRoleDraft).toBeDefined();
+  });
+
   it("본 레코드에 쓸 수 있는 roleDraft가 있으면 그것이 이기고 보조 레코드는 열지도 않는다", async () => {
     await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), null);
     const record = await readAutosaveDraft("user");
@@ -433,6 +477,7 @@ describe("읽기: 복구 초안·내 템플릿", () => {
 
     await withThemeDatabaseStore(themeDatabaseStores.userTemplates, "readwrite", (store) => store.put({ ...stripped, createdAt: saved.createdAt + 99 }));
     expect((await getUserTemplate(saved.id))?.sideRoleDraft).toBeUndefined();
+
     await deleteUserTemplate(saved.id);
   });
 
@@ -527,10 +572,11 @@ describe("부분 쓰기·오류: 본 레코드 동작은 보조 쪽 오류에 �
     });
   }
 
-  it("본 레코드는 성공하고 보조 쓰기가 용량 초과로 실패하면 던지지 않고 이전 보조 레코드를 지운다", async () => {
+  it("본 레코드는 성공하고 보조 쓰기가 용량 초과로 실패하면 던지지 않고 마지막으로 성공한 보조 레코드를 그대로 둔다", async () => {
     const first = await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), null);
     if (first.status !== "saved") throw new Error();
-    expect(await getSide("autosave", "editor-autosave:user")).toBeDefined();
+    const backup = await getSide("autosave", "editor-autosave:user");
+    expect(backup).toBeDefined();
     vi.spyOn(console, "warn").mockImplementation(() => {});
     failSideWrites(new DOMException("quota", "QuotaExceededError"));
 
@@ -540,7 +586,32 @@ describe("부분 쓰기·오류: 본 레코드 동작은 보조 쪽 오류에 �
     expect(second.status).toBe("saved"); // 본 레코드의 결과는 그대로
     const main = await readAutosaveDraft("user");
     expect(main?.roleDraft?.colors[iosOnly]).toBe("#FF000001"); // 본 레코드는 새 값
-    expect(await getSide("autosave", "editor-autosave:user")).toBeUndefined(); // 옛 값이 되살아나지 않게 지웠다
+    // 마지막으로 성공한 백업은 지우지 않는다(지우면 이후 구버전 덮어쓰기에서 숨겨진 값이 통째로 사라진다).
+    expect(await getSide("autosave", "editor-autosave:user")).toEqual(backup);
+  });
+
+  it("보조 쓰기가 실패한 뒤 구버전이 덮어써도 마지막 백업의 숨겨진 값이 복원된다(옛 값이 돌아올 수 있는 한계도 고정)", async () => {
+    const first = await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), null);
+    if (first.status !== "saved") throw new Error();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    failSideWrites(new DOMException("quota", "QuotaExceededError"));
+    const changed = fullRoleDraft();
+    changed.colors[iosOnly] = "#FF000001"; // 보조에는 기록되지 않은 새 값
+    await writeAutosaveDraft(autosaveInput("android", changed), first.record.updatedAt);
+    vi.restoreAllMocks();
+
+    await oldBuildOverwriteAutosave("android", projectDraftToPlatform(changed, "android").draft);
+    const resolved = resolve(await readAutosaveDraft("user"));
+    expect(resolved).toMatchObject({ ok: true, via: "side" });
+    // 숨겨진 값이 통째로 사라지지는 않는다. 다만 실패한 저장 사이에 바뀐 값은 옛 값으로 돌아온다(AGENTS.md의 한계).
+    if (resolved.ok) expect(resolved.roleDraft?.colors[iosOnly]).toBe("#FF0A0B0C");
+  });
+
+  it("보조 레코드 삭제 자체가 필요한 경로(줄인 값이 빔)는 쓰기 실패 규칙과 달리 지운다", async () => {
+    await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), null);
+    const bare = liftDraftFromPlatform(topLevel("android"), "android").draft;
+    await writeAutosaveDraft(autosaveInput("android", bare), (await readAutosaveDraft("user"))!.updatedAt);
+    expect(await getSide("autosave", "editor-autosave:user")).toBeUndefined();
   });
 
   it("복구 초안·내 템플릿도 보조 쓰기가 실패해도 본 레코드 저장은 성공한다", async () => {
@@ -632,7 +703,7 @@ describe("DB 호환 (구버전 앱이 같은 DB를 연다)", () => {
     const next = await writeAutosaveDraft(autosaveInput("android", fullRoleDraft()), null);
     if (next.status !== "saved") throw new Error();
     const side = await getSide("autosave", "editor-autosave:user");
-    expect(side?.binding).toBe(sideBinding.createdAt(next.record.createdAt));
+    expect(side?.binding).toBe(autosaveBinding(next.record.createdAt));
     expect(side?.binding).not.toBe(orphan?.binding);
   });
 });

@@ -65,12 +65,17 @@ async function deleteSideRaw(ids: readonly string[]) {
 }
 
 /**
- * 결속 값. 구버전이 레코드를 덮어써도 **유지되는** 값만 쓴다.
- * - 자동 저장·내 템플릿: `createdAt`. 둘 다 같은 레코드를 덮어쓸 때 이전 `createdAt`을 유지하고, 지웠다 다시 만들면 새 값이 된다.
+ * 결속 값. 구버전이 레코드를 덮어써도 **유지되거나 구버전이 자기 값으로 다시 쓰는** 값만 쓴다.
+ * - 자동 저장·내 템플릿: `createdAt` + 작업 식별 값. `createdAt`은 같은 레코드를 덮어쓸 때 유지되고 지웠다 다시 만들면 새 값이 된다.
+ *   그러나 자동 저장은 같은 id의 레코드를 **다른 작업으로 교체해도** `createdAt`을 유지하므로(구버전도 같다) `createdAt`만으로는 작업 단위가 아니다.
+ *   그래서 본 레코드의 `source`(`templateId`, 내 템플릿 id, 시스템 템플릿 id, bundle id)를 함께 묶는다. 구버전은 이 값을 자기 작업의 값으로 다시 쓰므로
+ *   작업이 바뀌면 불일치가 된다. 내 템플릿은 레코드 id 자체가 작업 단위라(id는 시각 기반 `user-template:<ms>`) `createdAt`만 묶는다(`templateId`는 `normalizeThemeTemplateId`가 항상 같은 값을 돌려줘 가르는 값이 아니다).
+ *   남는 한계: 같은 `templateId`로 시작한 서로 다른 작업을 구버전이 같은 레코드에 교체해 쓰면(식별 값이 같다) 구분하지 못한다.
  * - 복구 초안: 저장할 때마다 새로 만드는 `resume.token`(레코드 하나는 한 번 쓰고 소비한다).
  */
 export const sideBinding = {
-  createdAt: (createdAt: number) => `created:${createdAt}`,
+  /** `workParts`는 작업을 가르는 값들(없으면 빈 문자열). 값에 구분자가 들어 있어도 섞이지 않게 JSON으로 묶는다. */
+  createdAt: (createdAt: number, workParts: readonly (string | null | undefined)[] = []) => `created:${createdAt}:${JSON.stringify(workParts.map((part) => part ?? ""))}`,
   resumeToken: (token: string) => `token:${token}`,
 };
 
@@ -141,7 +146,10 @@ function isEmptySideRoleDraft(draft: RoleDraft) {
 
 /**
  * 읽기 플래그. 던지지 않는다: `process`가 없는 번들(예: e2e가 앱 모듈을 직접 묶어 `page.evaluate`로 돌리는 경우)에서도 보조 쪽 확인이
- * 본 레코드 저장·읽기를 깨면 안 되므로, 확인에 실패하면 꺼진 것으로 본다.
+ * 본 레코드 저장·읽기를 깨면 안 되므로, 확인에 실패하면 꺼진 것으로 본다. 의도적으로 오류를 삼킨다: 이 함수가 하는 일은
+ * `process.env` 읽기뿐이라 실제로 잡히는 오류는 `process` 미정의 `ReferenceError`(빌드가 값을 주입하지 않은 번들)뿐이고, 그 경우 보조 쪽만 꺼진다.
+ * 쓰기·읽기만 이 확인을 거친다. **삭제는 확인하지 않는다**(`deleteRoleDraftSideRecords`): 본 레코드를 지울 때 이미 있는 보조 레코드를 함께 지우는
+ * 고아 정리라서 플래그가 꺼져 있어도 해야 한다(숨겨진 값을 남기지 않는다). 삭제는 키를 지우기만 하고 만들거나 읽지 않는다.
  */
 function isSideEnabled(options: { enabled?: boolean }) {
   try {
@@ -162,7 +170,9 @@ export type SideWriteOutcome = "written" | "removed" | "skipped" | "failed";
  * 본 레코드를 **쓴 뒤에** 부른다. 절대 던지지 않는다.
  * - 플래그가 꺼져 있으면 아무것도 하지 않는다(만들지도 열지도 않는다).
  * - 줄인 `roleDraft`가 비어 있으면 이전 보조 레코드를 **지운다**(남겨 두면 지운 값이 되살아난다).
- * - 쓰기가 실패하면(용량 초과 등) 이전 보조 레코드를 지워 보려 한다. 본 레코드는 더 새롭고 보조는 옛값이므로 그대로 두면 되살아난다.
+ * - 쓰기가 실패하면(용량 초과·일시 오류) 이전 보조 레코드를 **그대로 둔다**. 마지막으로 성공한 백업을 지우면 이후 구버전 덮어쓰기에서 숨겨진 값이 통째로 사라진다.
+ *   남는 위험(PR 본문·`AGENTS.md`에 한계로 적음): 실패한 저장 사이에 사용자가 그 플랫폼 전용 role 값을 바꾸거나 지웠다면 옛 값이 구버전 덮어쓰기 뒤에 되살아난다.
+ *   되살아나는 것은 사용자가 예전에 직접 넣은 값이고, 결속 값이 다르면(다른 작업·지웠다 다시 만든 레코드) 쓰이지 않는다.
  */
 export async function writeRoleDraftSideRecord(
   input: { kind: RoleDraftSideKind; ownerId: string; binding: string; roleDraft: RoleDraft | undefined },
@@ -189,7 +199,6 @@ export async function writeRoleDraftSideRecord(
     return "written";
   } catch (error) {
     warn("write", error);
-    await deleteSideRaw([id]).catch((deleteError) => warn("cleanup after failed write", deleteError));
     return "failed";
   }
 }
