@@ -29,6 +29,8 @@ const serverEnv: Record<string, string> = {
   // 분석 스크립트가 붙으면 외부 요청과 동의 배너 변수가 늘어난다. E2E에서는 끈다.
   NEXT_PUBLIC_GA_MEASUREMENT_ID: "",
   NEXT_PUBLIC_SITE_URL: baseURL,
+  // 플랫폼 전환 상태·로직 검증용 `window.__editorDebug`(role 모델 2b-2a). 이 e2e 빌드에만 켠다. 일반 빌드에서는 값이 없어 아무것도 노출하지 않는다.
+  NEXT_PUBLIC_E2E_EDITOR_DEBUG: "1",
 };
 
 export default defineConfig({

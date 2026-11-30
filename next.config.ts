@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Inline the e2e-only editor debug flag as a literal ("1" only for the Playwright build) so a normal
+  // build constant-folds the `window.__editorDebug` branch away instead of shipping it behind a runtime check.
+  env: {
+    NEXT_PUBLIC_E2E_EDITOR_DEBUG: process.env.NEXT_PUBLIC_E2E_EDITOR_DEBUG === "1" ? "1" : "0",
+  },
   experimental: {
     // Theme exports contain multiple image files and commonly exceed the
     // middleware's 10MB default. Keep a finite ceiling to bound per-request memory.

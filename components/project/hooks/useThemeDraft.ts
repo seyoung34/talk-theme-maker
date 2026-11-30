@@ -135,6 +135,9 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
     dispatch(action);
   }, []);
 
+  /** 렌더를 기다리지 않는 최신 초안. 플랫폼 전환처럼 방금 한 편집까지 반영해야 하는 곳에서 쓴다. */
+  const getDraft = useCallback(() => draftRef.current, []);
+
   const replaceDraft = useCallback((nextDraft: ThemeDraft) => {
     dispatchDraft({ type: "replace", draft: nextDraft });
   }, [dispatchDraft]);
@@ -237,6 +240,7 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
     clearBubbleEdits,
     draft,
     ensureSystemTemplateUploadsHydrated,
+    getDraft,
     hydratePreviewUploads,
     hydrateSystemTemplateUploads,
     removeUploadCandidate,

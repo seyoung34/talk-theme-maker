@@ -1,6 +1,7 @@
 import { normalizeLegacyThemeDraft } from "@/lib/theme/project/legacyOverrides";
 import { normalizeThemeDraft, type PersistedThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { liftDraftFromPlatform, projectDraftToPlatform, type RoleDraft } from "@/lib/theme/role/projection";
+import type { SlotUploads } from "@/lib/theme/project/state";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { UserTemplateRecord } from "@/lib/theme/userTemplates";
@@ -114,6 +115,28 @@ export function buildRoleDraftFields(
     schema: roleDraftRecordSchema,
     roleDraft: liftDraftFromPlatform(draft, platform, base).draft,
     mirrorSig: createMirrorSignature(draft),
+  };
+}
+
+/**
+ * 편집기 상태가 정본(`RoleDraft`)을 이미 들고 있을 때의 레코드 필드 (role 모델 단계 2b-2a).
+ *
+ * `buildRoleDraftFields`는 활성 플랫폼 초안만 받아 `base`(이전 레코드)에서 숨겨진 role을 이어받는다. 상태가 정본을 들면
+ * 그 정본이 곧 저장할 값이므로 이전 레코드를 볼 필요가 없다. 그래서 같은 레코드를 덮어쓰든 새 id로 저장하든 숨겨진 role이 보존되고,
+ * 초기화(정본을 새로 만든 뒤 저장)는 이전 레코드의 숨겨진 값을 되살리지 않는다.
+ *
+ * `normalizeUploads`는 호출자가 구형 최상위 `uploads`에 적용한 것과 같은 정리(만료 URL 제거 등)다. 정본의 업로드도 같은 규칙으로 저장한다.
+ * `mirrorDraft`는 같은 레코드에 쓰는 구형 최상위 필드(정리 후)다. `mirrorSig`는 그 값으로 만든다.
+ */
+export function buildRoleDraftFieldsFromState(
+  roleDraft: RoleDraft,
+  mirrorDraft: PersistedThemeDraft,
+  normalizeUploads: (uploads: SlotUploads) => SlotUploads,
+): { schema: typeof roleDraftRecordSchema; roleDraft: RoleDraft; mirrorSig: string } {
+  return {
+    schema: roleDraftRecordSchema,
+    roleDraft: { ...roleDraft, uploads: normalizeUploads(roleDraft.uploads as SlotUploads) as RoleDraft["uploads"] },
+    mirrorSig: createMirrorSignature(mirrorDraft),
   };
 }
 

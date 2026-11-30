@@ -10,7 +10,7 @@ import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowse
 import { BubbleBuilderDialog } from "@/components/editor/BubbleBuilderDialog";
 import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResumeDialog";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
-import { createEditorSignature } from "@/components/project/draftSignature";
+import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
 import { persistEditorSession } from "@/components/project/editorSession";
 import type { ActiveSystemTemplate, ActiveUserTemplate, InitialLoadState, ProjectNotice as Notice } from "@/components/project/editorTypes";
 import { ExitConfirmDialog } from "@/components/project/dialogs/ExitConfirmDialog";
@@ -45,6 +45,10 @@ import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
+import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
+import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
+import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
+import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
 import { useSingleEditorTab } from "@/components/project/hooks/useSingleEditorTab";
 import { useUnsavedChangesWarning } from "@/components/project/hooks/useUnsavedChangesWarning";
@@ -114,6 +118,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     clearBubbleEdits,
     draft,
     ensureSystemTemplateUploadsHydrated,
+    getDraft,
     hydratePreviewUploads,
     hydrateSystemTemplateUploads,
     removeUploadCandidate,
@@ -211,6 +216,58 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setNotice({ tone: "warning", message: "선택한 이미지를 준비 중입니다. 완료된 뒤 다시 시도해 주세요." });
     return true;
   }, []);
+  const skipDefaultSelectionReset = useCallback(() => {
+    skipDefaultSelectionResetRef.current = true;
+  }, []);
+
+  // 편집기 상태의 정본(RoleDraft)과 플랫폼 전환. 읽기 플래그(NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED)가 꺼져 있으면 정본은 만들지 않고 전환은 거부한다.
+  // 저장·내보내기 훅은 이 아래에 선언되어(서로 순환 의존) 진행 여부를 ref로 넘긴다.
+  const roleDraftEnabled = isRoleDraftReadEnabled();
+  const platformSwitchBusyRef = useRef(false);
+  const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
+  // 슬롯 키로 결과를 쓰는데 await가 끼는 작업(말풍선 짝 복사의 fetch, 추천 에셋 파일 변환). 끝나기 전에 플랫폼이 바뀌면 이전 플랫폼의
+  // 슬롯 키가 새 뷰에 써진다. 저장·내보내기 차단(`blockWhileMaterializationPending`)과는 따로 세어, 그쪽 동작은 바꾸지 않고 전환만 막는다.
+  const platformBoundInflightRef = useRef(0);
+  const runPlatformBound = useCallback(async <T,>(task: () => Promise<T>): Promise<T> => {
+    platformBoundInflightRef.current += 1;
+    try {
+      return await task();
+    } finally {
+      platformBoundInflightRef.current -= 1;
+    }
+  }, []);
+  const isMaterializationPending = useCallback(
+    () => pendingSlotReadCountRef.current > 0 || pendingBubbleDecorationReadsRef.current || platformBoundInflightRef.current > 0,
+    [],
+  );
+  const handlePlatformSwitchBlocked = useCallback((reason: string) => {
+    if (reason === "materialization-pending") blockWhileMaterializationPending();
+  }, [blockWhileMaterializationPending]);
+  const handlePlatformSwitched = useCallback(() => {
+    // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
+    setSelectedSlotId(undefined);
+    setLiveBubblePreview(null);
+    setPendingBubbleCopy(null);
+    setBubbleBuilderOpen(false);
+    setMobileEditSheetOpen(false);
+    setCandidateOpen(false);
+  }, []);
+  const { roleDraft, seedRoleDraft, getRoleDraft, getSwitchBlock, switchPlatform } = useRoleEditorState({
+    enabled: roleDraftEnabled,
+    platform,
+    setPlatform,
+    draft,
+    getDraft,
+    replaceDraft,
+    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate) },
+    isBusy: isPlatformSwitchBusy,
+    isMaterializationPending,
+    onSwitchBlocked: handlePlatformSwitchBlocked,
+    onPlatformSwitched: handlePlatformSwitched,
+    skipDefaultSelectionReset,
+  });
+  useEditorDebugHandle({ platform, roleDraft, getRoleDraft, getSwitchBlock, switchPlatform, setColors });
+
   const mobileEditSheetRef = useRef<HTMLDivElement | null>(null);
   const mobileEditTriggerButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobileEditCloseButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -240,7 +297,11 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   // 저장하지 않은 변경 추적. 부트스트랩이 끝난 시점을 기준선으로 잡고, 이후 내용이 달라지면
   // 이탈 경고를 켠다. 내 템플릿으로 저장하면 그 시점을 새 기준선으로 삼는다.
-  const draftSignature = useMemo(() => createEditorSignature(draft, systemTemplateMetadata), [draft, systemTemplateMetadata]);
+  // 정본이 있으면(읽기 플래그 켬) role 키로 계산해 플랫폼을 바꿔도 서명이 바뀌지 않는다. 없으면 지금과 같은 슬롯 키 서명이다.
+  const draftSignature = useMemo(
+    () => (roleDraft ? createRoleEditorSignature(roleDraft, systemTemplateMetadata) : createEditorSignature(draft, systemTemplateMetadata)),
+    [draft, roleDraft, systemTemplateMetadata],
+  );
   const draftSignatureRef = useRef(draftSignature);
   draftSignatureRef.current = draftSignature;
   const savedSignatureRef = useRef<string | null>(null);
@@ -351,10 +412,12 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     });
   }, [activeSystemTemplate, activeUserTemplate, mode, platform, systemTemplateBundleId, templateId]);
 
+  // 활성 플랫폼은 변경 감지(draftSignature)에는 넣지 않지만, 새로고침 뒤에 같은 플랫폼으로 돌아오도록 자동 저장 시점에는 반영한다.
+  const autosaveSignature = roleDraft ? `${draftSignature}|${platform}` : draftSignature;
   const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave } = useEditorAutosave({
     arm: autosaveArm,
     mode,
-    draftSignature,
+    draftSignature: autosaveSignature,
     getSnapshot: () => ({
       mode,
       source: {
@@ -371,6 +434,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       },
       editor: { activeSection, activeGroup, selectedSlotId, systemTemplateMetadata: systemTemplateMetadata ?? undefined },
       draft,
+      roleDraft,
     }),
     onSaved: handleAutosaveSaved,
   });
@@ -425,6 +489,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
           selectedSlotId,
         },
         draft: { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources },
+        roleDraft,
         exportOptions,
       });
       const returnTo = `/edit?resume=${encodeURIComponent(recovery.resume.token)}`;
@@ -437,7 +502,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       if (!continueWithoutRecovery) return;
       router.push(destination === "login" ? "/login?returnTo=%2Fedit&reason=export" : "/credits?entry=export_block&returnTo=%2Fedit");
     }
-  }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, blockWhileMaterializationPending, bubbleDecorationSources, bubbleDesigns, bubbleFlipX, bubbleGeometry, bubbleInsets, bubbleMarkers, bubbleStretch, candidateSelections, colors, mode, platform, remoteUploadRefs, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId, uploads]);
+  }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, blockWhileMaterializationPending, bubbleDecorationSources, bubbleDesigns, bubbleFlipX, bubbleGeometry, bubbleInsets, bubbleMarkers, bubbleStretch, candidateSelections, colors, mode, platform, remoteUploadRefs, roleDraft, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId, uploads]);
 
   useEffect(() => {
     if (skipDefaultSelectionResetRef.current) {
@@ -545,10 +610,6 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     isLoadingAdminAssets,
     loadMoreAdminAssets,
   } = useProjectAssetUploads({ platform, selectedSlot, setNotice });
-  const skipDefaultSelectionReset = useCallback(() => {
-    skipDefaultSelectionResetRef.current = true;
-  }, []);
-
   const { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate } = useTemplatePersistence({
     activeSystemTemplate,
     activeUserTemplate,
@@ -562,6 +623,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     candidateSelections,
     colors,
     ensureSystemTemplateUploadsHydrated,
+    getRoleDraft,
     isAdminMode,
     mode,
     onTemplateSaved: markDraftSaved,
@@ -635,6 +697,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   });
 
   const exportExitGuardActive = isExporting && !isExportQueued;
+  // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
+  // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
+  platformSwitchBusyRef.current = isSavingTemplate || isSavingSystemTemplate || isExporting || isPreparingExport || exportDialogOpen || saveDialogOpen || systemSaveDialogOpen || exitConfirmOpen || bubbleBuilderOpen;
   const hasPendingSlotReads = pendingSlotReadCount > 0;
   const hasPendingMaterialization = hasPendingSlotReads || pendingBubbleDecorationReads;
   shouldConfirmExitRef.current = hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization;
@@ -773,6 +838,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setSystemVisibility,
     setTemplateId,
     replaceDraft,
+    seedRoleDraft: roleDraftEnabled ? seedRoleDraft : undefined,
     skipDefaultSelectionReset,
   });
 
@@ -851,6 +917,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       bubbleDecorationSources: {},
     };
     replaceDraft(defaultDraft);
+    // 숨겨진 role 값까지 새로 시작한다. 자동 저장·복구 초안도 아래에서 지운다(내 템플릿은 그대로).
+    const defaultRoleDraft = roleDraftEnabled ? createRoleDraftFromView(defaultDraft, "android", "basic") : undefined;
+    seedRoleDraft(defaultRoleDraft);
     const defaultSystemMetadata = isAdminMode
       ? createDefaultSystemTemplateMetadata(getThemeTemplate("basic").name)
       : null;
@@ -868,7 +937,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       systemTemplateMetadataInitializedRef.current = false;
     }
     // 새 작업이므로 잃을 것이 없다. 상태가 반영되기를 기다리지 않고 이 초안을 바로 기준선으로 삼는다.
-    savedSignatureRef.current = createEditorSignature(defaultDraft, defaultSystemMetadata);
+    savedSignatureRef.current = defaultRoleDraft ? createRoleEditorSignature(defaultRoleDraft, defaultSystemMetadata) : createEditorSignature(defaultDraft, defaultSystemMetadata);
     setHasUnsavedChanges(false);
     resetAutosave();
     setActiveUserTemplate(null);
@@ -1138,7 +1207,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     trackAnalyticsEvent("candidate_selected", buildCandidateSelectedParams({ slotRole: slot.role, section: slot.section, assetSource }));
   };
 
-  const copyBubbleToPair = async (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => {
+  const copyBubbleToPair = (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => runPlatformBound(() => copyBubbleToPairInner(sourceSlot, targetSlot));
+  const copyBubbleToPairInner = async (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => {
     invalidatePendingSlotUpload(targetSlot.id);
     const uploadPlan = planSharedUploadCopy(sourceSlot, targetSlot, uploads, candidateSelections, slots);
     const sourceCandidate = getSelectedCandidate(sourceSlot, candidateSelections, templateId, activeTemplate);
@@ -1202,7 +1272,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     void copyBubbleToPair(sourceSlot, targetSlot);
   };
 
-  const selectAdminAsset = async (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => {
+  const selectAdminAsset = (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => runPlatformBound(() => selectAdminAssetInner(slot, asset));
+  const selectAdminAssetInner = async (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => {
     invalidatePendingSlotUpload(slot.id);
     // canary 계정 여부는 export dialog에서 인증 상태를 확인한 뒤 확정된다. 선택 시에는
     // metadata와 File을 함께 보존해 비-canary 사용자가 catalog ref를 보내지 않고 기존
