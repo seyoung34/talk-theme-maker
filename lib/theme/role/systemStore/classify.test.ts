@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { projectDraftToPlatform } from "@/lib/theme/role/projection";
 import { allCanonicalRoles, roleToSlot } from "@/lib/theme/role/registry";
 import { classifyBundleVariants, composeRoleDraft, isKindMismatchRole, type BundleClassification } from "@/lib/theme/role/systemStore/classify";
+import { projectSystemStoreDraft } from "@/lib/theme/role/systemStore/projection";
 import { bundleOf, deepFreeze, makeRow, slotIdOf, squareGeometry, type RowSpec } from "@/lib/theme/role/systemStore/testFixtures";
 import { systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -175,7 +175,7 @@ describe("classifyBundleVariants: 라운드트립", () => {
         { id: row.id, bundleId: row.bundle_id, title: "", baseTemplateId: "basic", platform, status: "draft", visibility: "private", pricingType: "free", tags: [], createdAt: 0, updatedAt: 0, overrides: { colors: row.colors as never, uploads: {}, candidateSelections: row.candidate_selections as never, bubbleEdits: row.bubble_edits as never, uploadRefs: row.upload_refs as never } },
         {},
       );
-      const projected = projectDraftToPlatform(composeRoleDraft(result.base, result.overrides[platform]), platform).draft;
+      const projected = projectSystemStoreDraft(composeRoleDraft(result.base, result.overrides[platform]), platform, result.ids[platform]!);
       expect(projected.colors).toEqual(expected.colors);
       expect(projected.candidateSelections).toEqual(expected.candidateSelections);
       expect(projected.remoteUploadRefs).toEqual(expected.remoteUploadRefs);
@@ -184,7 +184,7 @@ describe("classifyBundleVariants: 라운드트립", () => {
       expect(projected.bubbleDesigns).toEqual(expected.bubbleDesigns);
       expect(result.roundTrip[platform]).toEqual({ platform, ok: true, mismatches: [], identityPreserved: true });
     }
-    // geometry와 함께 저장된 markers/insets는 정본 role 모델이 저장하지 않으므로 원문 그대로 보관한다.
+    // geometry와 함께 저장된 markers/insets는 진단에만 남고 정본에서는 폐기한다.
     expect(result.carried.android?.derivedBubbleLegacy.bubbleMarkers[slotIdOf("bubble_me_1", "android")]).toBeDefined();
     expect(result.carried.ios?.derivedBubbleLegacy.bubbleInsets[slotIdOf("bubble_me_1", "ios")]).toBeDefined();
   });
@@ -219,19 +219,22 @@ describe("classifyBundleVariants: 라운드트립", () => {
     expect(result.roundTrip.android?.ok).toBe(true);
   });
 
-  it("다른 플랫폼 슬롯 접두를 단 업로드 id는 투영에서 바뀌므로 라운드트립이 실패로 드러난다(조용히 통과하지 않는다)", () => {
-    const iosSlot = slotIdOf("main_background", "ios");
-    const androidSlot = slotIdOf("main_background", "android");
+  it.each(["same-asset", "unknown-size", "selection"])("반대 플랫폼 접두 ID를 보존한다: %s", (scenario) => {
+    const iosSlot = slotIdOf("profile_image_1", "ios");
+    const androidSlot = slotIdOf("profile_image_1", "android");
     const row = makeRow("android", {
       raw: {
-        upload_refs: { [androidSlot]: [{ id: `${iosSlot}:upload:x`, fileName: "x.png", mimeType: "image/png", size: 1, storagePath: "p" }] },
+        upload_refs: { [androidSlot]: [{ id: `${iosSlot}:upload:x`, fileName: "x.png", mimeType: "image/png", size: 1, storagePath: "synthetic/path", catalog: { assetId: scenario === "same-asset" ? "shared" : "android" } }] },
         candidate_selections: { [androidSlot]: `${iosSlot}:upload:x` },
       },
     });
-    const result = classifyBundleVariants({ bundle: bundleOf(), variants: [row] });
-    expect(result.roundTrip.android?.ok).toBe(false);
-    expect(result.roundTrip.android?.identityPreserved).toBe(false);
-    expect(result.roundTrip.android?.mismatches).toContain(`remoteUploadRefs:${androidSlot}`);
+    const other = makeRow("ios", { images: { profile_image_1: [{ n: "other", catalog: { assetId: scenario === "same-asset" ? "shared" : "ios" } }] } });
+    const result = classifyBundleVariants({ bundle: bundleOf(), variants: [row, other] });
+    expect(result.roundTrip.android).toEqual({ platform: "android", ok: true, mismatches: [], identityPreserved: true });
+    const ids = JSON.parse(JSON.stringify(result.ids.android));
+    const view = projectSystemStoreDraft(composeRoleDraft(result.base, result.overrides.android), "android", ids);
+    expect(view.candidateSelections[androidSlot]).toBe(`${iosSlot}:upload:x`);
+    expect(view.remoteUploadRefs[androidSlot]?.[0].id).toBe(`${iosSlot}:upload:x`);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectDraftToPlatform } from "@/lib/theme/role/projection";
+import { projectSystemStoreDraft } from "@/lib/theme/role/systemStore/projection";
 import { allCanonicalRoles, isBubbleRole, roleToSlot } from "@/lib/theme/role/registry";
 import { classifyBundleVariants, composeRoleDraft } from "@/lib/theme/role/systemStore/classify";
 import { bundleOf, deepFreeze, makeRow, squareGeometry, type ImageSpec, type RowSpec } from "@/lib/theme/role/systemStore/testFixtures";
@@ -89,7 +89,7 @@ describe("classifyBundleVariants 속성 테스트(고정 시드 300건)", () => 
       for (const row of rows) {
         const platform = row.platform as ThemePlatform;
         expect(result.roundTrip[platform], `${label} ${platform}`).toEqual({ platform, ok: true, mismatches: [], identityPreserved: true });
-        const projected = projectDraftToPlatform(composeRoleDraft(result.base, result.overrides[platform]), platform).draft;
+        const projected = projectSystemStoreDraft(composeRoleDraft(result.base, result.overrides[platform]), platform, result.ids[platform]!);
         expect(identities(projected.remoteUploadRefs).sort(), `${label} ${platform}: 식별자`).toEqual(identities(row.upload_refs).sort());
         expect(projected.remoteUploadRefs, `${label} ${platform}: remoteUploadRefs`).toEqual(row.upload_refs);
       }

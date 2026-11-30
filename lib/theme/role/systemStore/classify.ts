@@ -15,6 +15,7 @@ import { judgeRemoteImagePair, mergeSystemVariantViews, remoteImageSize, systemV
 import type { RemoteSlotUploads, RemoteUploadEntry, SystemTemplateMetadataRecord, ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
 import type { BaseTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
+import { captureSystemStoreIds, projectSystemStoreDraft, type SystemStoreIds } from "@/lib/theme/role/systemStore/projection";
 
 /**
  * 서버 시스템 템플릿 감사용 분류기 (S10-0). **읽기 전용 순수 함수**다.
@@ -81,10 +82,10 @@ export type ClassifiedEntry = {
 export const entryClassSeverity: readonly EntryClass[] = ["same", "sameAsset", "platformOnly", "onlyOne", "kind-mismatch", "differs", "unresolved-size"];
 
 export type CarriedValues = {
-  /** 말풍선 geometry와 함께 저장된 markers/insets/stretch(geometry에서 파생되는 호환값). 정본 role 모델이 저장하지 않으므로 원문 그대로 따로 보관한다. */
+  /** geometry에서 파생되는 폐기 대상 호환값. */
   derivedBubbleLegacy: { bubbleMarkers: Record<string, unknown>; bubbleInsets: Record<string, unknown>; bubbleStretch: Record<string, unknown> };
-  /** 매니페스트에 없는 슬롯 ID나 role로 올릴 수 없는 값(`liftDraftFromPlatform`의 `unmapped`). 원문 그대로 보관한다. */
-  unmapped: { bucket: string; slotId: string; value: unknown }[];
+  /** 매니페스트에 없거나 role로 올릴 수 없는 폐기 대상 값. */
+  unmapped: { bucket: string; slotId: string; value: unknown; hasGeometry?: boolean }[];
 };
 
 export type RoundTripResult = {
@@ -114,6 +115,7 @@ export type BundleClassification = {
   variantIds: Partial<Record<ThemePlatform, string>>;
   base: RoleDraft;
   overrides: Record<ThemePlatform, RoleDraft>;
+  ids: Partial<Record<ThemePlatform, SystemStoreIds>>;
   carried: Partial<Record<ThemePlatform, CarriedValues>>;
   entries: ClassifiedEntry[];
   /** role(저장 키)별 가장 심각한 분류. `derived` entry는 제외한다. */
@@ -283,7 +285,8 @@ function computeCarried(view: ThemeDraft, platform: ThemePlatform, lifted: Retur
   for (const entry of lifted.unmapped) {
     const field = unmappedBucketField[entry.bucket];
     if (!field) continue;
-    carried.unmapped.push({ bucket: entry.bucket, slotId: entry.slotId, value: (view[field] as BucketMap)[entry.slotId] });
+    const bubbleLegacy = field === "bubbleMarkers" || field === "bubbleInsets" || field === "bubbleStretch";
+    carried.unmapped.push({ bucket: entry.bucket, slotId: entry.slotId, value: (view[field] as BucketMap)[entry.slotId], ...(bubbleLegacy ? { hasGeometry: Boolean(view.bubbleGeometry[entry.slotId]) } : {}) });
   }
   for (const field of ["bubbleMarkers", "bubbleInsets", "bubbleStretch"] as const) {
     for (const [slotId, value] of Object.entries(view[field] as BucketMap)) {
@@ -312,8 +315,8 @@ export function collectEntryIdentities(uploadRefs: RemoteSlotUploads): string[] 
   return out.sort();
 }
 
-function verifyRoundTrip(view: ThemeDraft, platform: ThemePlatform, carried: CarriedValues, base: RoleDraft, override: RoleDraft): RoundTripResult {
-  const projected = projectDraftToPlatform(composeRoleDraft(base, override), platform).draft;
+function verifyRoundTrip(view: ThemeDraft, platform: ThemePlatform, carried: CarriedValues, base: RoleDraft, override: RoleDraft, ids: SystemStoreIds): RoundTripResult {
+  const projected = projectSystemStoreDraft(composeRoleDraft(base, override), platform, ids);
   const carriedKeys = new Set<string>();
   for (const entry of carried.unmapped) {
     const field = unmappedBucketField[entry.bucket];
@@ -329,7 +332,8 @@ function verifyRoundTrip(view: ThemeDraft, platform: ThemePlatform, carried: Car
       if (!same(expected[slotId], actual[slotId])) mismatches.push(`${field}:${slotId}`);
     }
   }
-  const identityPreserved = JSON.stringify(collectEntryIdentities(view.remoteUploadRefs)) === JSON.stringify(collectEntryIdentities(projected.remoteUploadRefs));
+  const mappedRefs = Object.fromEntries(Object.entries(view.remoteUploadRefs).filter(([slot]) => !carriedKeys.has(`remoteUploadRefs\u0000${slot}`)));
+  const identityPreserved = JSON.stringify(collectEntryIdentities(mappedRefs)) === JSON.stringify(collectEntryIdentities(projected.remoteUploadRefs));
   return { platform, ok: mismatches.length === 0 && identityPreserved, mismatches: mismatches.sort(), identityPreserved };
 }
 
@@ -469,12 +473,14 @@ export function classifyBundleVariants(input: BundleVariantsInput): BundleClassi
 
   const carried: Partial<Record<ThemePlatform, CarriedValues>> = {};
   const roundTrip: Partial<Record<ThemePlatform, RoundTripResult>> = {};
+  const ids: Partial<Record<ThemePlatform, SystemStoreIds>> = {};
   for (const platform of platforms) {
     const view = views[platform];
     const lifted = lifts[platform];
     if (!view || !lifted) continue;
     carried[platform] = computeCarried(view.view, platform, lifted);
-    roundTrip[platform] = verifyRoundTrip(view.view, platform, carried[platform], base, overrides[platform]);
+    ids[platform] = captureSystemStoreIds(view.view, projectDraftToPlatform(composeRoleDraft(base, overrides[platform]), platform).draft);
+    roundTrip[platform] = verifyRoundTrip(view.view, platform, carried[platform], base, overrides[platform], ids[platform]);
   }
 
   const mergeSimulation: MergeSimulation[] = [];
@@ -509,6 +515,7 @@ export function classifyBundleVariants(input: BundleVariantsInput): BundleClassi
     variantIds: Object.fromEntries(present.map((platform) => [platform, views[platform]!.rowId])),
     base,
     overrides,
+    ids,
     carried,
     entries,
     roles,
