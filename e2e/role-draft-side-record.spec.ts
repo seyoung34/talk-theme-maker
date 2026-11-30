@@ -19,6 +19,28 @@ const sideKey = "role-draft-side:autosave:editor-autosave:user";
 
 type Snapshot = { platform: string; roleDraft: null | { colors: Record<string, string | undefined> } };
 const snapshot = (page: Page) => page.evaluate(() => (window as unknown as { __editorDebug: { snapshot: () => Snapshot } }).__editorDebug.snapshot());
+/**
+ * 편집기가 "준비됨"(편집 종료 버튼·파일 입력)이 된 뒤에도 복원된 정본이 채워지는 데 시간이 걸릴 수 있다(부하에서 빈 상태·부분 상태가 먼저 보인다).
+ * 색이 채워지고 400ms 동안 같은 값이 유지될 때까지 기다린 스냅샷을 쓴다. 숨겨진 값이 "없어야 한다"는 단정이 복원 전에 통과하지 않게 한다.
+ */
+async function settledSnapshot(page: Page) {
+  let previous = "";
+  let stableSince = 0;
+  let latest: Snapshot | undefined;
+  await expect.poll(async () => {
+    latest = await snapshot(page);
+    const text = JSON.stringify(latest.roleDraft?.colors ?? {});
+    const filled = Object.keys(latest.roleDraft?.colors ?? {}).length > 0;
+    if (text !== previous) {
+      previous = text;
+      stableSince = Date.now();
+      return false;
+    }
+    return filled && Date.now() - stableSince >= 400;
+  }, { timeout: 15_000, intervals: [100] }).toBe(true);
+  return latest!;
+}
+
 const switchTo = (page: Page, platform: "android" | "ios") =>
   page.evaluate((next) => (window as unknown as { __editorDebug: { switchPlatform: (p: string) => unknown } }).__editorDebug.switchPlatform(next), platform);
 const setColor = (page: Page, role: string, value: string) =>
@@ -139,7 +161,7 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     await page.goto("/edit");
     await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
-    const state = await snapshot(page);
+    const state = await settledSnapshot(page);
     expect(state.platform).toBe("ios");
     // 구버전에서 한 활성 플랫폼 편집이 이긴다.
     expect(Object.values(state.roleDraft?.colors ?? {})).toContain("#FF123456");
@@ -149,7 +171,7 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
 
     // 다시 Android로 전환해도 값이 그대로이고, 새 저장이 보조 레코드를 새 정본으로 갱신한다.
     expect(await switchTo(page, "android")).toEqual({ ok: true });
-    expect((await snapshot(page)).roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
+    expect((await settledSnapshot(page)).roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
     await page.waitForTimeout(autosaveDebounceMs + 1_000);
     await expectAutosaveSaved(page);
     const mainAfter = (await readAutosaveStore(page, "editor-autosave:user")) as Record<string, unknown>;
@@ -172,7 +194,7 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
 
     await page.reload();
     await waitForEditorReady(page);
-    const state = await snapshot(page);
+    const state = await settledSnapshot(page);
     expect(state.platform).toBe("ios");
     expect(state.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
     expect(state.roleDraft?.colors[iosOnlyRole]).toBe("#FF0A0B0C"); // iOS 값은 구버전이 다시 쓴 최상위에도 들어 있다
@@ -198,7 +220,7 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.getByRole("button", { name: "다운로드 창 닫기" }).click();
     await waitForEditorReady(page);
-    const state = await snapshot(page);
+    const state = await settledSnapshot(page);
     expect(state.platform).toBe("ios");
     expect(state.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
   });
@@ -211,7 +233,7 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     await page.goto("/edit");
     await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
-    const state = await snapshot(page);
+    const state = await settledSnapshot(page);
     expect(state.roleDraft?.colors[androidOnlyRole]).toBeUndefined();
   });
 
@@ -226,7 +248,7 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     const side = (await readAutosaveStore(page, sideKey)) as { roleDraft: { colors: Record<string, string> } } | null;
     expect(side?.roleDraft.colors[androidOnlyRole]).toBeUndefined();
     expect(side?.roleDraft.colors[iosOnlyRole]).toBeUndefined();
-    expect((await snapshot(page)).roleDraft?.colors[androidOnlyRole]).toBeUndefined();
+    expect((await settledSnapshot(page)).roleDraft?.colors[androidOnlyRole]).toBeUndefined();
   });
 });
 
