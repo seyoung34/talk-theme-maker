@@ -43,11 +43,12 @@ const readAutosaveStore = (page: Page, key: string) =>
 /**
  * 구버전 앱이 자동 저장을 다시 쓰는 동작: 같은 id로 통째로 `put`하고 `schema`/`roleDraft`/`mirrorSig`는 모른다.
  * `recreate`면 구버전이 먼저 지우고(초기화) 새로 만든 것처럼 `createdAt`을 바꾼다. 보조 레코드는 건드리지 않는다.
- * 최상위의 `main_title_color` 슬롯 값을 바꿔 "구버전에서 한 활성 플랫폼 편집"을 표현한다.
+ * 최상위(활성 플랫폼)의 모든 색 슬롯을 표식 값으로 바꿔 "구버전에서 한 활성 플랫폼 편집"을 표현한다
+ * (한 슬롯만 바꾸면 자동 팔레트 효과가 복원 직후 그 슬롯을 다시 쓰는 경우에 흔들린다).
  */
 const oldBuildOverwrite = (page: Page, options: { titleColor: string; recreate?: boolean }) =>
   page.evaluate(
-    ({ titleColor, recreate }) => new Promise<{ titleSlot: string }>((resolve, reject) => {
+    ({ titleColor, recreate }) => new Promise<{ editedSlots: number }>((resolve, reject) => {
       const open = indexedDB.open("kakaotalk-theme-maker");
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
@@ -57,15 +58,15 @@ const oldBuildOverwrite = (page: Page, options: { titleColor: string; recreate?:
         const get = store.get("editor-autosave:user");
         get.onsuccess = () => {
           const existing = get.result as Record<string, unknown> & { draft: { colors: Record<string, string> }; createdAt: number; updatedAt: number };
-          // 최상위(활성 플랫폼) 색 슬롯 하나를 바꾼다. iOS 편집기라 `main_title_color`에 해당하는 슬롯을 찾는다.
-          const slot = Object.keys(existing.draft.colors).find((key) => key.includes("title")) ?? Object.keys(existing.draft.colors)[0];
-          const rewritten: Record<string, unknown> = { ...existing, draft: { ...existing.draft, colors: { ...existing.draft.colors, [slot]: titleColor } }, updatedAt: existing.updatedAt + 1 };
+          const slots = Object.keys(existing.draft.colors);
+          const colors = Object.fromEntries(slots.map((slot) => [slot, titleColor]));
+          const rewritten: Record<string, unknown> = { ...existing, draft: { ...existing.draft, colors }, updatedAt: existing.updatedAt + 1 };
           delete rewritten.schema;
           delete rewritten.roleDraft;
           delete rewritten.mirrorSig;
           if (recreate) rewritten.createdAt = existing.createdAt + 12345;
           store.put(rewritten);
-          tx.oncomplete = () => { db.close(); resolve({ titleSlot: slot }); };
+          tx.oncomplete = () => { db.close(); resolve({ editedSlots: slots.length }); };
         };
         tx.onerror = () => reject(tx.error);
       };
@@ -109,7 +110,7 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     expect(state.platform).toBe("ios");
     // 구버전에서 한 활성 플랫폼 편집이 이긴다.
     expect(Object.values(state.roleDraft?.colors ?? {})).toContain("#FF123456");
-    expect(overwritten.titleSlot).toBeTruthy();
+    expect(overwritten.editedSlots).toBeGreaterThan(0);
     // 숨겨진 Android 전용 값이 보조 레코드에서 살아 돌아온다(iOS 값은 구버전의 최상위가 정본이라 구버전이 모르면 비어 있다).
     expect(state.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
 
