@@ -116,6 +116,61 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
     await expect(toggle(page).getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("내 템플릿 저장 후 전환")).toBeVisible();
   });
+
+  test("양쪽 variant를 합쳐 연 시스템 템플릿은 저장 없이 전환되고 새로고침 뒤에도 유지된다 (3a)", async ({ page }) => {
+    await asAdmin(page);
+    await page.goto("/edit");
+    await waitForEditorReady(page);
+    const uploaded = { name: "e2e-merged.png", rgb: [30, 90, 200] as const, size: 24 };
+    await uploadSlotImage(page, uploaded);
+    await expectAutosaveSaved(page);
+    // 자동 저장 레코드를 "시스템 템플릿의 양쪽 variant를 합쳐 열고 아직 내 템플릿으로 저장하지 않은 작업"으로 바꿔 이어하기로 연다.
+    // 합침 자체(서버 variant 두 개 읽기)는 e2e 빌드에 Supabase가 없어 Vitest(useEditorBootstrap.systemMerge)가 덮는다.
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("kakaotalk-theme-maker");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("editor-autosave-drafts", "readwrite");
+        const store = tx.objectStore("editor-autosave-drafts");
+        const get = store.get("editor-autosave:user");
+        get.onsuccess = () => {
+          const record = get.result;
+          record.source.activeSystemTemplate = {
+            id: "system-template:e2e-android", bundleId: "system-bundle:e2e", title: "e2e 시스템 템플릿", tags: [], status: "published", visibility: "public", pricingType: "free",
+            roleMerge: { variantIds: { android: "system-template:e2e-android", ios: "system-template:e2e-ios" } },
+          };
+          delete record.source.activeUserTemplate;
+          store.put(record);
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    });
+    await page.reload();
+    await page.getByRole("button", { name: "이어서 편집" }).click();
+    await waitForEditorReady(page);
+    await expect(toggle(page).getByRole("button", { name: "iOS" })).toBeEnabled();
+    await expect(page.getByText("내 템플릿 저장 후 전환")).toHaveCount(0);
+
+    await toggle(page).getByRole("button", { name: "iOS" }).click();
+    await expect(toggle(page).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
+    expect((await readRenderedUploadImage(page)).rgb).toEqual([...uploaded.rgb]);
+
+    await page.waitForTimeout(3_500);
+    await expectAutosaveSaved(page);
+    await page.reload();
+    await page.getByRole("button", { name: "이어서 편집" }).click();
+    await waitForEditorReady(page);
+    await expect(toggle(page).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle(page).getByRole("button", { name: "Android" })).toBeEnabled();
+    await toggle(page).getByRole("button", { name: "Android" }).click();
+    await expect(toggle(page).getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "true");
+    expect((await readRenderedUploadImage(page)).rgb).toEqual([...uploaded.rgb]);
+  });
 });
 
 test.describe("토글 플래그가 꺼진 빌드", () => {
