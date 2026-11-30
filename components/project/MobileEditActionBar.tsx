@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ArrowLeft, Download, Save, ShieldCheck } from "lucide-react";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
@@ -18,6 +19,7 @@ export function MobileEditActionBar({
   templateName,
   autosaveStatus,
   autosaveSavedAt,
+  platformControl,
   onBack,
   onSave,
   onExport,
@@ -30,6 +32,8 @@ export function MobileEditActionBar({
   readonly templateName?: string;
   readonly autosaveStatus: AutosaveStatus;
   readonly autosaveSavedAt: number | null;
+  /** 플랫폼 토글처럼 헤더 밴드 아래 줄에 얹는 컨트롤. 없으면 아무것도 그리지 않는다(기존 마크업 그대로). */
+  readonly platformControl?: ReactNode;
   readonly onBack: () => void;
   readonly onSave: () => void;
   readonly onExport: () => void;
@@ -85,6 +89,7 @@ export function MobileEditActionBar({
             </button>
           </div>
         </div>
+        {platformControl ? <div className="mt-1.5 flex justify-center">{platformControl}</div> : null}
       </div>
     </div>
   );
