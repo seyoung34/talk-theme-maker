@@ -111,6 +111,18 @@ export type EditorSystemTemplateMetadata = {
 
 export type EditorActiveUserTemplate = { id: string; name: string; createdAt: number };
 
+/** 시스템 템플릿의 두 플랫폼 variant를 role 하나로 합쳐 열었다는 표시와, 합친 variant의 ID(내보내기 출처 기록용). */
+export type SystemTemplateRoleMerge = { variantIds: Partial<Record<ThemePlatform, string>> };
+
+/**
+ * 시스템 템플릿 작업이 `platform`에서 가리킬 variant ID. 양쪽을 합쳐 열었으면 그 플랫폼의 variant, 아니면 연 variant 그대로다.
+ * 내보내기 출처 기록과 새로고침·이어하기 때 시스템 템플릿을 다시 찾는 데 쓴다(전환한 플랫폼과 variant 플랫폼이 어긋나지 않게).
+ */
+export function getSystemVariantIdForPlatform(activeSystemTemplate: { id: string; roleMerge?: SystemTemplateRoleMerge } | null | undefined, platform: ThemePlatform): string | undefined {
+  if (!activeSystemTemplate) return undefined;
+  return activeSystemTemplate.roleMerge?.variantIds[platform] ?? activeSystemTemplate.id;
+}
+
 export type EditorActiveSystemTemplate = {
   id: string;
   bundleId: string;
@@ -123,4 +135,9 @@ export type EditorActiveSystemTemplate = {
   priceAmount?: number;
   creditCost?: number;
   createdAt: number;
+  /**
+   * 양쪽 플랫폼 variant를 role 하나로 합쳐 열었다(role 모델 단계 3a). 있으면 시스템 템플릿 상태에서도 플랫폼 전환을 허용한다.
+   * 합치지 못했거나(반대 variant 없음·읽기 실패·읽기 플래그 꺼짐) 합치지 않았으면 없다. 자동 저장·복구 초안이 그대로 실어 나른다.
+   */
+  roleMerge?: SystemTemplateRoleMerge;
 };

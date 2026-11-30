@@ -116,6 +116,20 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     return data ? toMetadataRecord(data as unknown as VariantRow) : null;
   },
 
+  async getVariantMetadataByBundle(bundleId, platform) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("system_template_variants")
+      .select(
+        "id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs,preview_metadata,created_at,updated_at,system_template_bundles!inner(id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,created_at,updated_at)",
+      )
+      .eq("bundle_id", bundleId)
+      .eq("platform", platform)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? toMetadataRecord(data as unknown as VariantRow) : null;
+  },
+
   async get(id) {
     const supabase = createClient();
     const { data, error } = await supabase

@@ -1,3 +1,4 @@
+import type { ThemePlatform } from "@/lib/theme/types";
 import type { RemoteSlotUploads, SystemTemplateMetadataRecord, SystemTemplatePage, SystemTemplateRecord, SystemTemplateSaveInput, SystemTemplateStatus, SystemTemplateSummary, SystemTemplateVisibility, ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
 
 export type SystemTemplateDeleteResult = {
@@ -10,6 +11,11 @@ export type SystemTemplateRepository = {
   list(): Promise<SystemTemplateSummary[]>;
   listPage(options?: { cursor?: string; limit?: number; publicOnly?: boolean }): Promise<SystemTemplatePage>;
   getMetadata(id: string): Promise<SystemTemplateMetadataRecord | null>;
+  /**
+   * 같은 bundle의 한 플랫폼 variant 메타데이터. 편집기가 시스템 템플릿을 열 때 반대 플랫폼 variant를 함께 읽는 데 쓴다
+   * (role 모델 단계 3a). 읽기 전용이고 스키마(`unique(bundle_id, platform)`)를 그대로 쓴다. 없으면 `null`.
+   */
+  getVariantMetadataByBundle(bundleId: string, platform: ThemePlatform): Promise<SystemTemplateMetadataRecord | null>;
   get(id: string): Promise<SystemTemplateRecord | null>;
   hydrateUploads(uploadRefs: RemoteSlotUploads, slotIds?: string[]): Promise<ThemeEditOverrides["uploads"]>;
   // 여러 슬롯의 원격 에셋 서명 URL을 한 번에 미리 받아 둔다. 슬롯을 하나씩 넘기는 호출부가
