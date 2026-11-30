@@ -89,7 +89,7 @@ export function MobileEditActionBar({
             </button>
           </div>
         </div>
-        {platformControl ? <div className="mt-1.5 flex justify-center">{platformControl}</div> : null}
+        {platformControl ? <div className="mt-1.5 flex justify-center" inert={!visible}>{platformControl}</div> : null}
       </div>
     </div>
   );
