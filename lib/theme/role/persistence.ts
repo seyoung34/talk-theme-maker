@@ -19,7 +19,10 @@ import type { UserTemplateRecord } from "@/lib/theme/userTemplates";
  *   반대 플랫폼 전용 role 값(B)은 소실되고 활성 플랫폼 값만 최상위에서 올라온다. 반대 방향(iOS 전용 값)도 대칭이다.
  * - `mirrorSig` 불일치 경로(`merged`)가 지켜 주는 것은 레코드를 통째로 복사하면서 `roleDraft`를 남긴 쓰기뿐이다.
  * - 노출을 줄이는 장치: 읽기 플래그 기본 꺼짐(숨겨진 role이 에디터로 올라오지 않는다), 관리자 우선 공개.
- * - 완화 후보(이번에 하지 않음, 후속 검토): `roleDraft`를 구버전이 덮어쓰지 못하는 별도 IndexedDB 레코드 키에 둔다.
+ * - 완화(role 모델 S2, 읽기 플래그가 켜진 경우만): `roleDraft`를 구버전이 모르는 별도 IndexedDB object store에도 한 벌 둔다(`role/sideRecord.ts`).
+ *   구버전이 본 레코드를 덮어써 `roleDraft`가 없어지면, 읽기가 그 보조 레코드의 값을 base로 삼아 `merged`와 같은 연산을 한다
+ *   (본 레코드 최상위가 활성 플랫폼에서 이기고 숨겨진 role은 보조 레코드가 보존). 보조 레코드는 본 레코드와의 결속 값이 맞을 때만 쓴다.
+ *   그래도 남는 한계: 읽기 플래그가 꺼진 동안 저장된 레코드에는 보조 레코드가 없고, 보조 레코드를 쓰던 중 실패하면(용량 초과 등) 그 저장분은 이전과 같다.
  */
 
 /** 이 앱이 쓰고 읽을 수 있는 레코드 스키마. 더 높은 값은 읽지 않는다. */
@@ -33,6 +36,18 @@ export type RoleDraftRecordFields = {
   /** `roleDraft`를 쓸 때의 구형 최상위 필드 서명. 구버전이 최상위만 덮어썼는지 알아내는 데 쓴다. */
   mirrorSig?: string;
 };
+
+/** 읽기 함수가 레코드에 덧붙여 돌려주는 보조 레코드 값. 저장되는 필드가 아니다(쓰기 입력·`put`에 넣지 않는다). */
+export type WithSideRoleDraft<T> = T & { sideRoleDraft?: RoleDraft };
+
+/**
+ * 보조 레코드를 읽어야 하는가: 본 레코드에 쓸 수 있는 `roleDraft`가 없고(구버전이 덮어썼거나 처음부터 없다) 모르는 상위 `schema`도 아닐 때.
+ * 쓸 수 있는 `roleDraft`가 있으면 그것이 이기므로(기존 규칙) 보조 레코드는 읽지 않는다.
+ */
+export function needsSideRoleDraft(record: RoleDraftRecordFields): boolean {
+  if (typeof record.schema === "number" && record.schema > roleDraftRecordSchema) return false;
+  return !(record.schema === roleDraftRecordSchema && isRoleDraftShape(record.roleDraft));
+}
 
 /** 읽기 경로 기능 플래그. `NEXT_PUBLIC_*`는 정적 property access만 브라우저 번들에 주입된다. */
 export function isRoleDraftReadEnabled(): boolean {
@@ -150,20 +165,26 @@ export type RoleDraftSource = RoleDraftRecordFields & {
   templateId: ThemeTemplateId;
   /** 구형 최상위 필드를 하나의 슬롯 키 초안으로 본 것. */
   draft: PersistedThemeDraft;
+  /**
+   * 보조 레코드(`role/sideRecord.ts`)에서 읽은, 본 레코드와 결속이 맞는 `RoleDraft`. 본 레코드에 쓸 수 있는 `roleDraft`가 없을 때만 base로 쓴다.
+   * 저장되는 값이 아니다(읽기 함수가 레코드에 덧붙여 돌려준다).
+   */
+  sideRoleDraft?: RoleDraft;
 };
 
 /**
  * - `lifted`: `roleDraft`가 없거나 못 믿어 최상위에서 올렸다(반대 플랫폼 role은 비어 있다).
  * - `roleDraft`: `roleDraft`가 있고 서명이 최상위와 같아 그대로 썼다.
  * - `merged`: 서명이 다르다(구버전이 최상위만 덮어썼다). 최상위로 활성 플랫폼만 갱신하고 숨겨진 role은 `roleDraft` 값을 보존했다.
+ * - `side`: 본 레코드에 `roleDraft`가 없다(구버전이 통째로 덮어썼다). 최상위로 활성 플랫폼만 갱신하고 숨겨진 role은 보조 레코드 값을 보존했다.
  */
-export type RoleDraftReadVia = "lifted" | "roleDraft" | "merged";
+export type RoleDraftReadVia = "lifted" | "roleDraft" | "merged" | "side";
 
 export type RoleDraftReadResult =
   | { ok: true; via: RoleDraftReadVia; roleDraft: RoleDraft }
   | { ok: false; reason: "unsupported-schema"; schema: number };
 
-function isRoleDraftShape(value: unknown): value is RoleDraft {
+export function isRoleDraftShape(value: unknown): value is RoleDraft {
   if (!value || typeof value !== "object") return false;
   const draft = value as Partial<RoleDraft>;
   return draft.schema === roleDraftRecordSchema
@@ -185,6 +206,8 @@ export function readRoleDraftFromRecord(source: RoleDraftSource): RoleDraftReadR
     liftDraftFromPlatform(normalizeLegacyThemeDraft(source.platform, source.templateId, source.draft), source.platform, base).draft;
 
   if (schema !== roleDraftRecordSchema || !isRoleDraftShape(source.roleDraft)) {
+    // 본 레코드에 쓸 수 있는 roleDraft가 없다. 구버전이 덮어썼을 수 있으니 보조 레코드가 있으면 그 값을 숨겨진 role의 base로 쓴다.
+    if (isRoleDraftShape(source.sideRoleDraft)) return { ok: true, via: "side", roleDraft: liftFromTopLevel(source.sideRoleDraft) };
     return { ok: true, via: "lifted", roleDraft: liftFromTopLevel() };
   }
   if (source.mirrorSig === createMirrorSignature(source.draft)) {

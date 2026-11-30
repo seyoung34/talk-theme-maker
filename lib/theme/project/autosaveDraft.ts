@@ -7,7 +7,8 @@ import type {
   EditorSystemTemplateMetadata,
   ThemeDraft,
 } from "@/lib/theme/project/draft";
-import { buildRoleDraftFields, buildRoleDraftFieldsFromState, readRoleDraftFromRecord, type RoleDraftRecordFields } from "@/lib/theme/role/persistence";
+import { buildRoleDraftFields, buildRoleDraftFieldsFromState, needsSideRoleDraft, readRoleDraftFromRecord, type RoleDraftRecordFields, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
+import { deleteRoleDraftSideRecords, readRoleDraftSideRecord, sideBinding, writeRoleDraftSideRecord } from "@/lib/theme/role/sideRecord";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
@@ -77,7 +78,11 @@ export function autosaveDraftId(mode: EditorMode): EditorAutosaveDraft["id"] {
   return `editor-autosave:${mode}`;
 }
 
-export async function readAutosaveDraft(mode: EditorMode): Promise<EditorAutosaveDraft | null> {
+/**
+ * 읽기 플래그가 켜져 있고 본 레코드에 쓸 수 있는 `roleDraft`가 없으면(구버전이 덮어썼다) 결속이 맞는 보조 레코드를 `sideRoleDraft`로 덧붙여 돌려준다.
+ * 그 밖에는 본 레코드를 그대로 돌려준다(보조 레코드를 열지 않는다).
+ */
+export async function readAutosaveDraft(mode: EditorMode): Promise<WithSideRoleDraft<EditorAutosaveDraft> | null> {
   const record = await withThemeDatabaseStore<EditorAutosaveDraft | undefined>(
     themeDatabaseStores.editorAutosaveDrafts,
     "readonly",
@@ -88,7 +93,9 @@ export async function readAutosaveDraft(mode: EditorMode): Promise<EditorAutosav
     await clearAutosaveDraft(mode);
     return null;
   }
-  return record;
+  if (!needsSideRoleDraft(record)) return record;
+  const sideRoleDraft = await readRoleDraftSideRecord({ kind: "autosave", ownerId: record.id, binding: sideBinding.createdAt(record.createdAt) });
+  return sideRoleDraft ? { ...record, sideRoleDraft } : record;
 }
 
 /**
@@ -145,7 +152,10 @@ export async function writeAutosaveDraft(
       },
     );
 
-    return outcome === "stale" ? { status: "stale" } : { status: "saved", record: written };
+    if (outcome === "stale") return { status: "stale" };
+    // 본 레코드를 쓴 **뒤에** 따로 쓰고 실패해도 삼킨다. 본 레코드의 결과·예외 모양은 보조 쪽 오류에 영향받지 않는다.
+    await writeRoleDraftSideRecord({ kind: "autosave", ownerId: record.id, binding: sideBinding.createdAt(written.createdAt), roleDraft: written.roleDraft });
+    return { status: "saved", record: written };
   } catch (error) {
     if (isQuotaExceeded(error)) throw new AutosaveQuotaExceededError();
     throw error;
@@ -158,6 +168,8 @@ export async function clearAutosaveDraft(mode: EditorMode) {
     "readwrite",
     (store) => store.delete(autosaveDraftId(mode)),
   );
+  // 숨겨진 role 값까지 함께 지운다(초기화·만료·정리). 실패해도 삼킨다: 고아는 결속 값이 달라 쓰이지 않는다.
+  await deleteRoleDraftSideRecords("autosave", [autosaveDraftId(mode)]);
 }
 
 /**
