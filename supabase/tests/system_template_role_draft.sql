@@ -25,6 +25,10 @@ update public.system_template_bundles set title = 'changed' where id = '00000000
 do $$ begin
  if (select updated_at from public.system_template_bundles where id = '00000000-0000-4000-8000-000000000003') <> now() then raise exception 'ordinary update did not bump timestamp'; end if;
 end $$;
+update public.system_template_bundles set title = title where id = '00000000-0000-4000-8000-000000000002';
+do $$ begin
+ if (select updated_at from public.system_template_bundles where id = '00000000-0000-4000-8000-000000000002') <> now() then raise exception 'no-op save did not bump timestamp'; end if;
+end $$;
 set local role anon;
 do $$ begin
  if (select count(*) from public.system_template_bundles where id in ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003')) <> 1 then raise exception 'public RLS mismatch'; end if;
