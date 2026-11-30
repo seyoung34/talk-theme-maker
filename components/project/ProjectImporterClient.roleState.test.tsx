@@ -146,6 +146,7 @@ afterEach(() => {
 });
 
 describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화)", () => {
+  let resumeToken = "";
   async function renderIosStateThenStartDefault() {
     // 이전 작업이 남긴 로컬 초안: 자동 저장 레코드와 복구 초안 둘 다 숨겨진 값을 갖고 있다.
     const iosView = createInitialThemeDraft("ios", "basic");
@@ -153,11 +154,14 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     const hidden = createRoleDraftFromView(iosView, "ios", "basic");
     hidden.colors[androidOnlyRole] = "#FF334455";
     await writeAutosaveDraft({ mode: "user", source: { templateId: "basic", platform: "ios", templateName: "x" }, editor: { activeSection: "main", activeGroup: "background" }, draft: iosView, roleDraft: hidden }, null);
-    await saveRecoveryDraft({
+    const recovery = await saveRecoveryDraft({
       editor: { mode: "user", templateId: "basic", platform: "ios", activeSection: "main", activeGroup: "background" },
       draft: iosView, roleDraft: hidden, exportOptions: { exportMode: "project", name: "x" }, resume: { reason: "login_required" },
     });
+    // 지우기 전에 둘 다 실제로 있어야 "지워졌다"는 단언이 의미가 있다. 복구 초안은 토큰으로만 읽힌다.
+    resumeToken = recovery.resume.token;
     expect(await readAutosaveDraft("user")).not.toBeNull();
+    expect((await readRecoveryDraft("user", resumeToken))?.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
 
     render(<ProjectImporterClient mode="user" />);
     await loadIosStateWithHiddenAndroidValue();
@@ -197,9 +201,10 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     await renderIosStateThenStartDefault();
     await waitFor(async () => {
       expect(await readAutosaveDraft("user")).toBeNull();
-      expect(await readRecoveryDraft("user", "any")).toBeNull();
+      // 같은 토큰으로 읽어도 이제 없다(토큰이 틀려서 null인 것이 아님을 위 precondition이 보장한다).
+      expect(await readRecoveryDraft("user", resumeToken)).toBeNull();
     });
-    // 복구 초안은 토큰이 있어야 읽히므로 저장소를 직접 확인한다.
+    // 레코드 자체도 저장소에서 사라졌다.
     const { withThemeDatabaseStore, themeDatabaseStores } = await import("@/lib/theme/localDatabase");
     const recovery = await withThemeDatabaseStore(themeDatabaseStores.editorRecoveryDrafts, "readonly", (store) => store.get("editor-recovery:user"));
     expect(recovery).toBeUndefined();
