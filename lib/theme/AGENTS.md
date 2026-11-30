@@ -19,6 +19,18 @@ Core theme domain layer: slot vocabulary, templates, project state resolution, d
 
 ## Rules
 
+System bundle `role_draft` (schema 1) stores the following JSON-safe fields:
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | Format version, 1. |
+| `base` | Shared and platform-exclusive role values. |
+| `overrides` | Android and iOS differences, kept separately until an admin resolves them. |
+| `ids` | Original platform slot selection and upload IDs for lossless projection. |
+| `conflicts` | Classified differing role entries, without discarded auxiliary values. |
+
+`role_draft_sigs` contains `android` and `ios` SHA-256 hex signatures (null for an absent variant), computed by the app over canonical key-sorted JSON of `base_template_id`, `colors`, `candidate_selections`, `bubble_edits`, and `upload_refs`; volatile metadata is excluded. Discard counts are diagnostics, not stored in the draft. Backfill procedure and tooling will be added in slice B.
+
 System-store ID metadata (`role/systemStore/projection.ts`) is JSON-safe and scoped per platform:
 
 | Field | Meaning |
