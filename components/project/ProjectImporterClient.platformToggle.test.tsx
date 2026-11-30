@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
   bootstrap: undefined as undefined | Record<string, (...args: never[]) => unknown>,
   previewProps: undefined as unknown,
   viewport: "desktop" as "desktop" | "mobile",
+  exportOptions: undefined as undefined | { systemTemplateVariantId?: string | null; systemTemplateBundleId?: string | null },
 }));
 const previewProps = () => harness.previewProps as PreviewProps;
 
@@ -39,11 +40,14 @@ vi.mock("@/components/project/hooks/useProjectAutoColors", () => ({
   }),
 }));
 vi.mock("@/components/project/hooks/useProjectExport", () => ({
-  useProjectExport: () => ({
-    accountState: null, exportDialogOpen: false, exportDownloadResult: null, exportElapsedSeconds: 0, exportMode: "project", exportName: "", exportProgressStep: 0,
-    isAccountLoading: false, isCancellingExport: false, isExporting: false, isExportQueued: false, isPreparingExport: false, openExportDialog: vi.fn(),
-    resumeExportDialog: vi.fn(), exportPreparationError: null, setExportDialogOpen: vi.fn(), setExportMode: vi.fn(), setExportName: vi.fn(), submitExport: vi.fn(), cancelExport: vi.fn(),
-  }),
+  useProjectExport: (options: { systemTemplateVariantId?: string | null; systemTemplateBundleId?: string | null }) => {
+    harness.exportOptions = options;
+    return {
+      accountState: null, exportDialogOpen: false, exportDownloadResult: null, exportElapsedSeconds: 0, exportMode: "project", exportName: "", exportProgressStep: 0,
+      isAccountLoading: false, isCancellingExport: false, isExporting: false, isExportQueued: false, isPreparingExport: false, openExportDialog: vi.fn(),
+      resumeExportDialog: vi.fn(), exportPreparationError: null, setExportDialogOpen: vi.fn(), setExportMode: vi.fn(), setExportName: vi.fn(), submitExport: vi.fn(), cancelExport: vi.fn(),
+    };
+  },
 }));
 vi.mock("@/components/project/ProjectQuickEditPanel", () => ({ ProjectQuickEditPanel: () => null }));
 vi.mock("@/components/editor/BubbleBuilderDialog", () => ({ BubbleBuilderDialog: () => null }));
@@ -125,6 +129,7 @@ beforeEach(async () => {
   harness.bootstrap = undefined;
   harness.previewProps = undefined;
   harness.viewport = "desktop";
+  harness.exportOptions = undefined;
   await clearAutosaveDraft("user");
   await clearRecoveryDraft("user");
 });
@@ -219,6 +224,15 @@ describe("플랫폼 토글 동작", () => {
     expect(screen.queryByRole("status")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "iOS" }));
     expect(debug().getPlatform()).toBe("ios");
+  });
+
+  it("합쳐 연 시스템 템플릿은 전환한 플랫폼의 variant를 내보내기 출처로 보낸다(합치지 않았으면 연 variant 그대로)", async () => {
+    await renderEditor({ systemTemplate: "merged" });
+    expect(harness.exportOptions?.systemTemplateVariantId).toBe("system-template:x");
+    await userEvent.click(screen.getByRole("button", { name: "iOS" }));
+    expect(harness.exportOptions?.systemTemplateVariantId).toBe("system-template:y");
+    await userEvent.click(screen.getByRole("button", { name: "Android" }));
+    expect(harness.exportOptions?.systemTemplateVariantId).toBe("system-template:x");
   });
 
   it("내 템플릿으로 저장한 뒤에는 시스템 템플릿에서 시작했어도 전환할 수 있다", async () => {

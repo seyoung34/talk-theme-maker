@@ -113,6 +113,17 @@ describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽�
     expect(options.hydratePreviewUploads).toHaveBeenCalledTimes(2);
   });
 
+  it("활성 variant에 없고 반대 variant에만 있는 공통 role 값이 편집 뷰(활성 플랫폼 슬롯)에 채워진다", async () => {
+    // main_description_color: 양쪽에 슬롯이 있는 공통 색 role. iOS variant에만 값이 있다.
+    expect(roleToSlot("main_description_color", "android")).toBeDefined();
+    expect(roleToSlot("main_description_color", "ios")).toBeDefined();
+    getVariantMetadataByBundle.mockResolvedValue(variant("ios", "v-ios", { main_description_color: "#FF445566" }));
+    const options = createOptions();
+    await open("android", options);
+    expect(seeded(options)!.colors.main_description_color).toBe("#FF445566");
+    expect(replaced(options).colors[slotId("main_description_color", "android")]).toBe("#FF445566");
+  });
+
   it("iOS variant를 열면 iOS가 활성이라 충돌에서 iOS 값이 정본이고 Android variant를 읽는다", async () => {
     const options = createOptions();
     await open("ios", options);
