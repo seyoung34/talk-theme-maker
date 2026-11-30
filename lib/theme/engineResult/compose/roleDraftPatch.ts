@@ -17,6 +17,7 @@ export function composedBubblesToRoleDraft(draft: RoleDraft, set: GeneratedBubbl
     const spec = set.recipes[bubble.side];
     view = applyBubbleDesignToDraft(view, slot, slots, { spec, asset: bubble.asset, warnings: [] }, set.decorationSources[bubble.side], spec.updatedAt, false);
   }
+  view.bubbleDecorationSources = { ...draft.bubble.decorationSources, ...view.bubbleDecorationSources };
   for (const side of ["me", "you"] as const) Object.assign(view.bubbleDecorationSources, set.decorationSources[side]);
   return liftDraftFromPlatform(view, "ios", draft).draft;
 }
