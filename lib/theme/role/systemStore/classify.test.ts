@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { projectDraftToPlatform } from "@/lib/theme/role/projection";
 import { allCanonicalRoles, roleToSlot } from "@/lib/theme/role/registry";
 import { classifyBundleVariants, composeRoleDraft, isKindMismatchRole, type BundleClassification } from "@/lib/theme/role/systemStore/classify";
 import { projectSystemStoreDraft } from "@/lib/theme/role/systemStore/projection";
@@ -176,7 +175,7 @@ describe("classifyBundleVariants: 라운드트립", () => {
         { id: row.id, bundleId: row.bundle_id, title: "", baseTemplateId: "basic", platform, status: "draft", visibility: "private", pricingType: "free", tags: [], createdAt: 0, updatedAt: 0, overrides: { colors: row.colors as never, uploads: {}, candidateSelections: row.candidate_selections as never, bubbleEdits: row.bubble_edits as never, uploadRefs: row.upload_refs as never } },
         {},
       );
-      const projected = projectDraftToPlatform(composeRoleDraft(result.base, result.overrides[platform]), platform).draft;
+      const projected = projectSystemStoreDraft(composeRoleDraft(result.base, result.overrides[platform]), platform, result.ids[platform]!);
       expect(projected.colors).toEqual(expected.colors);
       expect(projected.candidateSelections).toEqual(expected.candidateSelections);
       expect(projected.remoteUploadRefs).toEqual(expected.remoteUploadRefs);
@@ -185,7 +184,7 @@ describe("classifyBundleVariants: 라운드트립", () => {
       expect(projected.bubbleDesigns).toEqual(expected.bubbleDesigns);
       expect(result.roundTrip[platform]).toEqual({ platform, ok: true, mismatches: [], identityPreserved: true });
     }
-    // geometry와 함께 저장된 markers/insets는 정본 role 모델이 저장하지 않으므로 원문 그대로 보관한다.
+    // geometry와 함께 저장된 markers/insets는 진단에만 남고 정본에서는 폐기한다.
     expect(result.carried.android?.derivedBubbleLegacy.bubbleMarkers[slotIdOf("bubble_me_1", "android")]).toBeDefined();
     expect(result.carried.ios?.derivedBubbleLegacy.bubbleInsets[slotIdOf("bubble_me_1", "ios")]).toBeDefined();
   });
