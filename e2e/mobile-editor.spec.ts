@@ -98,10 +98,10 @@ test.describe("모바일 편집기", () => {
       const ios = toggle.getByRole("button", { name: "iOS" });
       const android = toggle.getByRole("button", { name: "Android" });
       await expect(android).toHaveAttribute("aria-pressed", "true");
-      await expect(page.locator('[data-preview-frame="android"]').first()).toBeVisible();
+      await expect(page.locator('[data-preview-frame="android"]:visible')).toHaveCount(1);
       await ios.click();
       await expect(ios).toHaveAttribute("aria-pressed", "true");
-      await expect(page.locator('[data-preview-frame="ios"]').first()).toBeVisible();
+      await expect(page.locator('[data-preview-frame="ios"]:visible')).toHaveCount(1);
       await page.waitForTimeout(3_500);
       await expectAutosaveSaved(page);
 

@@ -18,7 +18,8 @@ const asAdmin = (page: Page) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { email: "admin@example.test", displayName: "관리자" }, isAdmin: true }) }),
   );
 const toggle = (page: Page) => page.getByRole("group", { name: "편집 플랫폼" });
-const frame = (page: Page, platform: "android" | "ios") => page.locator(`[data-preview-frame="${platform}"]`);
+// 채팅방 레이어는 항상 숨김으로 함께 렌더되므로, "보이는" 프레임만 센다.
+const frame = (page: Page, platform: "android" | "ios") => page.locator(`[data-preview-frame="${platform}"]:visible`);
 
 test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () => {
   test.skip(!flagsOn, "NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED=1, NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1 빌드에서만 실행한다.");
@@ -29,7 +30,7 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
     await waitForEditorReady(page);
     await expect(toggle(page)).toBeVisible();
     await expect(toggle(page).getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "true");
-    await expect(frame(page, "android").first()).toBeVisible();
+    await expect(frame(page, "android")).toHaveCount(1);
 
     const uploaded = { name: "e2e-toggle.png", rgb: [200, 40, 120] as const, size: 24 };
     await uploadSlotImage(page, uploaded);
@@ -38,7 +39,7 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
 
     await toggle(page).getByRole("button", { name: "iOS" }).click();
     await expect(toggle(page).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
-    await expect(frame(page, "ios").first()).toBeVisible();
+    await expect(frame(page, "ios")).toHaveCount(1);
     await expect(frame(page, "android")).toHaveCount(0);
     // 같은 role의 값은 플랫폼이 바뀌어도 그대로 그려진다(값 복제 없음).
     expect((await readRenderedUploadImage(page)).rgb).toEqual([...uploaded.rgb]);
@@ -61,13 +62,12 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
     await asAdmin(page);
     await page.goto("/edit");
     await waitForEditorReady(page);
-    // 채팅방 레이어는 항상 숨김으로 함께 렌더되므로, 보이는 프레임은 해당 화면 것 하나다.
-    for (const name of ["메인", "탭", "더보기"]) {
-      await page.getByRole("button", { name, exact: true }).first().click();
+    for (const name of ["친구·메인", "채팅·탭바", "더보기", "채팅방"]) {
+      await page.getByRole("navigation", { name: "화면 선택" }).getByRole("button", { name }).click();
       await expect(page.locator("[data-preview-frame]:visible")).toHaveCount(1);
     }
-    for (const name of ["잠금", "공통"]) {
-      await page.getByRole("button", { name, exact: true }).first().click();
+    for (const name of ["잠금화면", "공통 리소스"]) {
+      await page.getByRole("navigation", { name: "화면 선택" }).getByRole("button", { name }).click();
       await expect(page.locator("[data-preview-frame]:visible")).toHaveCount(0);
     }
   });
