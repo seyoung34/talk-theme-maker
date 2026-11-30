@@ -82,9 +82,9 @@ export type ClassifiedEntry = {
 export const entryClassSeverity: readonly EntryClass[] = ["same", "sameAsset", "platformOnly", "onlyOne", "kind-mismatch", "differs", "unresolved-size"];
 
 export type CarriedValues = {
-  /** 말풍선 geometry와 함께 저장된 markers/insets/stretch(geometry에서 파생되는 호환값). 정본 role 모델이 저장하지 않으므로 원문 그대로 따로 보관한다. */
+  /** geometry에서 파생되는 폐기 대상 호환값. */
   derivedBubbleLegacy: { bubbleMarkers: Record<string, unknown>; bubbleInsets: Record<string, unknown>; bubbleStretch: Record<string, unknown> };
-  /** 매니페스트에 없는 슬롯 ID나 role로 올릴 수 없는 값(`liftDraftFromPlatform`의 `unmapped`). 원문 그대로 보관한다. */
+  /** 매니페스트에 없거나 role로 올릴 수 없는 폐기 대상 값. */
   unmapped: { bucket: string; slotId: string; value: unknown }[];
 };
 
@@ -331,7 +331,8 @@ function verifyRoundTrip(view: ThemeDraft, platform: ThemePlatform, carried: Car
       if (!same(expected[slotId], actual[slotId])) mismatches.push(`${field}:${slotId}`);
     }
   }
-  const identityPreserved = JSON.stringify(collectEntryIdentities(view.remoteUploadRefs)) === JSON.stringify(collectEntryIdentities(projected.remoteUploadRefs));
+  const mappedRefs = Object.fromEntries(Object.entries(view.remoteUploadRefs).filter(([slot]) => !carriedKeys.has(`remoteUploadRefs\u0000${slot}`)));
+  const identityPreserved = JSON.stringify(collectEntryIdentities(mappedRefs)) === JSON.stringify(collectEntryIdentities(projected.remoteUploadRefs));
   return { platform, ok: mismatches.length === 0 && identityPreserved, mismatches: mismatches.sort(), identityPreserved };
 }
 

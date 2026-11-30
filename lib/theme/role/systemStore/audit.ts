@@ -59,7 +59,7 @@ export type AuditSummary = {
     sameAssetImages: number;
   };
   roundTrip: { checked: number; failedBundles: string[]; identityFailedBundles: string[] };
-  carried: { derivedBubbleLegacy: number; unmapped: number; variantsWithUnmapped: number };
+  carried: { derivedBubbleLegacy: number; unmapped: number; variantsWithUnmapped: number; bubbleWithoutGeometry: number };
   legacyNormalizedVariants: number;
   selectionsNormalizedVariants: number;
   mergeSimulation: {
@@ -128,7 +128,7 @@ export function auditSystemTemplates(input: AuditInput): AuditSummary {
     bucketTable: {},
     totals: { byClass: {}, bundlesWithReview: 0, differsImages: 0, largerWinsImages: 0, unresolvedSizeImages: 0, sizeUnknownImages: 0, sameAssetImages: 0 },
     roundTrip: { checked: 0, failedBundles: [], identityFailedBundles: [] },
-    carried: { derivedBubbleLegacy: 0, unmapped: 0, variantsWithUnmapped: 0 },
+    carried: { derivedBubbleLegacy: 0, unmapped: 0, variantsWithUnmapped: 0, bubbleWithoutGeometry: 0 },
     legacyNormalizedVariants: 0,
     selectionsNormalizedVariants: 0,
     mergeSimulation: { runs: 0, conflictsByReason: {}, needsResize: 0, shadowedColors: 0 },
@@ -170,10 +170,13 @@ export function auditSystemTemplates(input: AuditInput): AuditSummary {
       if (!result.ok && !summary.roundTrip.failedBundles.includes(bundle.bundleId)) summary.roundTrip.failedBundles.push(bundle.bundleId);
       if (!result.identityPreserved && !summary.roundTrip.identityFailedBundles.includes(bundle.bundleId)) summary.roundTrip.identityFailedBundles.push(bundle.bundleId);
     }
-    for (const carried of Object.values(bundle.carried)) {
+    for (const [platform, carried] of Object.entries(bundle.carried)) {
       const derived = Object.values(carried.derivedBubbleLegacy).reduce((sum, map) => sum + Object.keys(map).length, 0);
       summary.carried.derivedBubbleLegacy += derived;
       summary.carried.unmapped += carried.unmapped.length;
+      const row = (variantsByBundle.get(bundle.bundleId) ?? []).find((variant) => variant.platform === platform);
+      const edits = row?.bubble_edits as { geometry?: Record<string, unknown> } | null | undefined;
+      summary.carried.bubbleWithoutGeometry += carried.unmapped.filter((entry) => ["bubbleMarkers", "bubbleInsets", "bubbleStretch"].includes(entry.bucket) && !edits?.geometry?.[entry.slotId]).length;
       if (carried.unmapped.length) summary.carried.variantsWithUnmapped += 1;
     }
     summary.legacyNormalizedVariants += bundle.legacyNormalized.length;
@@ -300,9 +303,9 @@ export function formatAuditReport(summary: AuditSummary, meta: { source?: string
 
   lines.push("## 5. 라운드트립·ID 보존");
   lines.push("");
-  lines.push(`- 검사한 variant ${summary.roundTrip.checked}행: \`project(base + overrides[플랫폼]) ≡ variant 뷰\` 실패 bundle ${summary.roundTrip.failedBundles.length}개${summary.roundTrip.failedBundles.length ? ` (${summary.roundTrip.failedBundles.join(", ")})` : ""}`);
+  lines.push(`- 검사한 variant ${summary.roundTrip.checked}행: 시스템 정본 전용 투영 실패 bundle ${summary.roundTrip.failedBundles.length}개${summary.roundTrip.failedBundles.length ? ` (${summary.roundTrip.failedBundles.join(", ")})` : ""}`);
   lines.push(`- \`entry.id\`·\`storagePath\`·\`catalog.assetId\` 비트 보존 실패 bundle ${summary.roundTrip.identityFailedBundles.length}개${summary.roundTrip.identityFailedBundles.length ? ` (${summary.roundTrip.identityFailedBundles.join(", ")})` : ""}`);
-  lines.push(`- 정본이 저장하지 않아 원문 그대로 따로 보관해야 하는 값: geometry와 함께 저장된 markers/insets/stretch ${summary.carried.derivedBubbleLegacy}건, role로 올릴 수 없는 슬롯 값 ${summary.carried.unmapped}건(variant ${summary.carried.variantsWithUnmapped}행)`);
+  lines.push(`- 정본에서 폐기하는 값: geometry와 함께 저장된 markers/insets/stretch ${summary.carried.derivedBubbleLegacy}건, role로 올릴 수 없는 슬롯 값 ${summary.carried.unmapped}건(variant ${summary.carried.variantsWithUnmapped}행). 이 중 geometry 없는 말풍선 부가 값 ${summary.carried.bubbleWithoutGeometry}건`);
   lines.push(`- 레거시 슬롯 키 정규화가 raw 행의 색을 바꾼 variant: ${summary.legacyNormalizedVariants}행, 편집기가 시작 선택(자동 색상·기본 후보)을 채워 후보 선택이 raw와 달라진 variant: ${summary.selectionsNormalizedVariants}행`);
   lines.push("");
 

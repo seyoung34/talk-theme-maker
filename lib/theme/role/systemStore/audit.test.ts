@@ -106,4 +106,12 @@ describe("auditSystemTemplates", () => {
     expect(empty.bundleCount).toBe(0);
     expect(formatAuditReport(empty)).toContain("bundle 0개");
   });
+
+  it("등록되지 않은 슬롯의 부가 값은 geometry 유무와 함께 폐기 집계한다", () => {
+    const row = makeRow("android", { bundleId: "discard", raw: { bubble_edits: { markers: { unknown_bubble: { left: 1 } } } } });
+    const result = auditSystemTemplates({ bundles: [bundle("discard", "discard")], variants: [row] });
+    expect(result.roundTrip.failedBundles).toEqual([]);
+    expect(result.roundTrip.identityFailedBundles).toEqual([]);
+    expect(formatAuditReport(result)).toContain("정본에서 폐기하는 값");
+  });
 });
