@@ -19,6 +19,15 @@ Core theme domain layer: slot vocabulary, templates, project state resolution, d
 
 ## Rules
 
+System-store ID metadata (`role/systemStore/projection.ts`) is JSON-safe and scoped per platform:
+
+| Field | Meaning |
+| --- | --- |
+| `ids[platform].selections[slotId]` | Original selected candidate ID for a mapped slot. |
+| `ids[platform].remoteUploadRefs[slotId]` | Original ref IDs in array order; projection requires the same ref count. |
+
+Use `projectSystemStoreDraft(composeRoleDraft(base, overrides[platform]), platform, ids[platform])` to restore IDs; do not change editor projection. The audit's `carried` is diagnostic only, not canonical storage: discard unmapped values and geometry-derived legacy fields. Legacy bubble values without geometry remain in the role draft.
+
 - `ThemeResourceRole` is the stable contract across UI, preview, export, and DB metadata. Add or rename roles deliberately.
 - Template defaults are immutable; user/system edits are overrides.
 - Use `getResolvedAssetUrl`, `getResolvedColor`, `getSelectedUpload`, and related project-state helpers as the normal read path.
