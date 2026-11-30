@@ -25,8 +25,10 @@ vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { getM
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { buildRoleDraftFields } from "@/lib/theme/role/persistence";
+import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
 import { roleToSlot, rolesVisibleOn } from "@/lib/theme/role/registry";
+import { getThemeSlots } from "@/lib/theme/templates";
 
 /** 반대 플랫폼(iOS)에만 있는 role. Android가 활성이면 숨겨진다. */
 const iosOnlyColorRole = [...rolesVisibleOn("ios")].find((role) => !rolesVisibleOn("android").has(role) && roleToSlot(role, "ios")!.kind === "color")!;
@@ -79,6 +81,27 @@ describe("useEditorBootstrap: 정본(RoleDraft) 불러오기 (읽기 플래그 �
     expect(roleDraft.schema).toBe(2);
     expect(roleDraft.colors).toEqual({});
     expect(Object.keys(roleDraft.selections).length).toBeGreaterThan(0);
+  });
+
+  it("iOS로 새 프로젝트를 시작하면 seed도 iOS 기준 시작 선택으로 만들어지고 뷰는 iOS 슬롯 키다", async () => {
+    takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "ios", editMode: "user" });
+    const options = createOptions();
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
+
+    const view = replacedDraft(options);
+    const iosSlotIds = new Set(getThemeSlots("ios").map((slot) => slot.id));
+    expect(Object.keys(view.candidateSelections).length).toBeGreaterThan(0);
+    expect(Object.keys(view.candidateSelections).every((id) => iosSlotIds.has(id))).toBe(true);
+    expect(options.setPlatform).toHaveBeenCalledWith("ios");
+
+    // seed는 `replaceDraft`로 넣은 iOS 뷰에서 iOS 기준으로 만든 것과 같아야 한다. Android 기준으로 만들면 이 role들의 기본 선택이
+    // Android 값(자동 팔레트)이 된다. 편집기가 드는 정본은 활성 플랫폼 role을 뷰에서 다시 읽으므로 seed 자체를 직접 본다.
+    const expected = createRoleDraftFromView(createInitialThemeDraft("ios", "basic"), "ios", "basic");
+    const seeded = seededRoleDraft(options)!;
+    expect(expected.selections.notification_background_color).toBe("notification_background_color:base");
+    expect(seeded.selections).toEqual(expected.selections);
+    expect(seeded).toEqual(expected);
   });
 
   it("내 템플릿을 열면 레코드의 정본(숨겨진 role 포함)을 심고, 뷰에는 활성 플랫폼 슬롯만 들어간다", async () => {
