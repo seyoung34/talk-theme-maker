@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,6 +7,21 @@ import { makeRow } from "../lib/theme/role/systemStore/testFixtures";
 import { parseArgs, run } from "./backfill-system-template-role-drafts.mjs";
 
 describe("role draft backfill", () => {
+  it("sets CLI exit status for verification failures while retaining stdout", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "role-backfill-cli-"));
+    const dump = path.join(dir, "dump.json");
+    const cli = (...args) => spawnSync(process.execPath, ["--experimental-transform-types", "--no-warnings", "scripts/backfill-system-template-role-drafts.mjs", "--dump", dump, ...args], { encoding: "utf8" });
+    try {
+      writeFileSync(dump, JSON.stringify({ bundles: [], variants: [] }));
+      const success = cli("--verify");
+      expect(success.status).toBe(0);
+      expect(success.stdout).toContain("실패: 0건");
+      writeFileSync(dump, JSON.stringify({ bundles: [{ id: "b1", title: "stale" }], variants: [] }));
+      const failure = cli("--verify");
+      expect(failure.status).toBe(1);
+      expect(failure.stdout).toContain("실패: 1건");
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it("requires explicit apply safeguards", () => {
     expect(() => parseArgs(["--apply"])).toThrow();
     expect(() => parseArgs(["--apply", "--project", "sentinel"])).toThrow();
