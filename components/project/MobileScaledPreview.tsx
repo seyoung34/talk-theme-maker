@@ -36,11 +36,14 @@ export function MobileScaledPreview({
   section,
   placement = "center",
   isResizing = false,
+  framed = false,
   children,
 }: {
   section: string;
   placement?: MobileScaledPreviewPlacement;
   isResizing?: boolean;
+  /** 채팅방·메인·탭·더보기가 기기 프레임 안에 그려질 때: 프레임 비율(1080×2340)로 기준 크기를 잡는다. 잠금·공통은 그대로다. */
+  framed?: boolean;
   children: ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -52,7 +55,8 @@ export function MobileScaledPreview({
     setPrevSection(section);
     setSectionSwitching(true);
   }
-  const reference = referenceSizeBySection[section] ?? defaultReferenceSize;
+  const framedSection = framed && section !== "common" && section !== "passcode";
+  const reference = framedSection ? defaultReferenceSize : (referenceSizeBySection[section] ?? defaultReferenceSize);
   const scaledSize = useMemo(
     () => ({
       width: reference.width * scale,

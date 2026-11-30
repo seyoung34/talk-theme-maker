@@ -1,7 +1,9 @@
+import type { ReactNode } from "react";
 import { ChatroomPreview } from "@/components/preview/ChatroomPreview";
 import { CommonAssetsPreview } from "@/components/preview/CommonAssetsPreview";
 import { PasscodePreview } from "@/components/preview/PasscodePreview";
 import { ThemeScreensPreview } from "@/components/preview/ThemeScreensPreview";
+import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
 import type { BubbleEditState, SlotCandidateSelections, SlotColors } from "@/components/project/projectModel";
 import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
@@ -20,6 +22,7 @@ export function ProjectPreviewPanel({
   selectedSlotId,
   selectionPulseKey = 0,
   className,
+  deviceFrame = false,
   onSelectSlot,
 }: {
   analysis: ThemeProjectAnalysis;
@@ -34,17 +37,22 @@ export function ProjectPreviewPanel({
   selectedSlotId?: string;
   selectionPulseKey?: number;
   className?: string;
+  /** 채팅방·메인·탭·더보기 미리보기를 기기 프레임 안에 그린다(플랫폼 토글이 보이는 조건과 같을 때만). 잠금·공통 화면은 그대로다. */
+  deviceFrame?: boolean;
   onSelectSlot: (slotId: string | undefined) => void;
 }) {
   const chatroomActive = activeSection === "chatroom";
+  const framePlatform = analysis.summary.platform;
+  const frame = (content: ReactNode) => (deviceFrame ? <PreviewPhoneFrame platform={framePlatform}>{content}</PreviewPhoneFrame> : content);
+  const frameContainer = deviceFrame ? " [container-type:size]" : "";
 
   return (
     <aside className={`preview-selection-motion grid min-h-0 place-items-center  overflow-hidden  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2}>
       <div
-        className={`col-start-1 row-start-1 grid h-full min-h-0 w-full min-w-0 place-items-center ${chatroomActive ? "" : "pointer-events-none invisible"}`}
+        className={`col-start-1 row-start-1 grid h-full min-h-0 w-full min-w-0 place-items-center${frameContainer} ${chatroomActive ? "" : "pointer-events-none invisible"}`}
         aria-hidden={!chatroomActive}
       >
-        <ChatroomPreview
+        {frame(<ChatroomPreview
           analysis={analysis}
           platform={analysis.summary.platform}
           slots={slots}
@@ -55,10 +63,10 @@ export function ProjectPreviewPanel({
           templateId={templateId}
           bubbleEdits={bubbleEdits}
           onSelectSlot={onSelectSlot}
-        />
+        />)}
       </div>
       {!chatroomActive ? (
-        <div className="grid w-full min-w-0 h-full min-h-0 col-start-1 row-start-1 place-items-center">
+        <div className={`grid w-full min-w-0 h-full min-h-0 col-start-1 row-start-1 place-items-center${deviceFrame && activeSection !== "common" && activeSection !== "passcode" ? frameContainer : ""}`}>
           {activeSection === "common" ? (
             <CommonAssetsPreview
               analysis={analysis}
@@ -70,7 +78,7 @@ export function ProjectPreviewPanel({
           ) : activeSection === "passcode" ? (
             <PasscodePreview analysis={analysis} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} />
           ) : (
-            <ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} />
+            frame(<ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} />)
           )}
         </div>
       ) : null}

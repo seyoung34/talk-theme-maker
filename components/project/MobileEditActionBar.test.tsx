@@ -57,4 +57,34 @@ describe("MobileEditActionBar", () => {
       expect(screen.getByRole("button", { name, hidden: true })).toHaveAttribute("tabindex", "-1");
     }
   });
+  describe("platformControl", () => {
+    const base = {
+      isAdminMode: false,
+      isSaving: false,
+      isExporting: false,
+      isPreparingExport: false,
+      templateName: "메론소다",
+      autosaveStatus: "saved" as const,
+      autosaveSavedAt: 1,
+      onBack: vi.fn(),
+      onSave: vi.fn(),
+      onExport: vi.fn(),
+    };
+
+    it("renders nothing extra when no control is given (existing markup)", () => {
+      const { container } = render(<MobileEditActionBar visible {...base} />);
+      // 기준선 스냅샷은 2b-2b 이전 코드(207ddc9)에서 만든 것이다.
+      expect(container.innerHTML).toMatchSnapshot();
+      expect(container.querySelector("[inert]")).toBeNull();
+      expect(container.querySelectorAll("button")).toHaveLength(3);
+    });
+
+    it("shows the control under the band and takes it out of the tab order with the band", () => {
+      const control = <button type="button">토글</button>;
+      const { rerender } = render(<MobileEditActionBar visible {...base} platformControl={control} />);
+      expect(screen.getByRole("button", { name: "토글" }).closest("[inert]")).toBeNull();
+      rerender(<MobileEditActionBar visible={false} {...base} platformControl={control} />);
+      expect(screen.getByRole("button", { name: "토글", hidden: true }).closest("[inert]")).not.toBeNull();
+    });
+  });
 });

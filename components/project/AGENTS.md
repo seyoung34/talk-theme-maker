@@ -10,6 +10,7 @@ Main `/edit` editor UI. Key files: `ProjectImporterClient.tsx` orchestrates edit
 - Keep the editor dense and stable; this is a repeated-use tool.
 - Large files should get narrow patches or small extractions, not whole-file rewrites.
 
+- `PlatformToggle` and the `deviceFrame` preview are gated together by `platformToggleGate.ts` (toggle flag + read flag + admin session + not the system-template admin editor). Do not show the frame or toggle outside that gate, and keep the markup unchanged when the gate is closed (baseline snapshots under `__snapshots__/` were generated from the pre-toggle sources).
 - With `NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1` the editor also holds a canonical `RoleDraft` (`hooks/useRoleEditorState.ts`); `draft` stays the active-platform slot view. Do not add per-platform value copies — switch with `switchPlatform` (re-projection). New persisted editor state must go through the `RoleDraft`, not only the slot view, or it is dropped on a platform switch.
 
 ## Avoid

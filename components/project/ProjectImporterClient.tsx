@@ -47,6 +47,9 @@ import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePe
 import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
 import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
+import { useAdminSession } from "@/components/project/hooks/useAdminSession";
+import { PlatformToggle } from "@/components/project/PlatformToggle";
+import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
@@ -267,6 +270,10 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     skipDefaultSelectionReset,
   });
   useEditorDebugHandle({ platform, roleDraft, getRoleDraft, getSwitchBlock, switchPlatform, setColors });
+  // 플랫폼 토글·기기 프레임은 기능 플래그 + 읽기 플래그 + 관리자 세션 + 일반 사용자 편집기에서만 보인다(`platformToggleGate.ts`). 아니면 기존 화면 그대로다.
+  const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && !isAdminMode;
+  const isAdminSession = useAdminSession(platformToggleFlags);
+  const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode });
 
   const mobileEditSheetRef = useRef<HTMLDivElement | null>(null);
   const mobileEditTriggerButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1380,6 +1387,12 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setSystemSaveDialogOpen(true);
   };
 
+  // 반대 플랫폼으로 전환할 수 있는가. 저장·내보내기 중 여부(`platformSwitchBusyRef`)가 이 렌더에서 갱신된 뒤에 읽는다.
+  const platformToggleBlock = showPlatformToggle ? getSwitchBlock(platform === "android" ? "ios" : "android") : null;
+  const platformToggle = (size: "default" | "touch") => (
+    <PlatformToggle platform={platform} blockReason={platformToggleBlock} size={size} onChange={(next) => void switchPlatform(next)} />
+  );
+
   const previewProps = {
     analysis,
     activeSection,
@@ -1392,6 +1405,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     bubbleEdits: renderedPreviewBubbleEdits,
     selectedSlotId: selectedSlot?.id,
     selectionPulseKey,
+    deviceFrame: showPlatformToggle,
     onSelectSlot: selectPreviewSlot,
   };
 
@@ -1729,9 +1743,13 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
               </div>
 
               <div className="flex items-center min-w-0 col-span-2 row-start-3 gap-2 overflow-hidden justify-self-stretch md:col-span-1 md:row-auto md:gap-3 md:justify-self-center">
-                <div className="hidden shrink-0 rounded-full border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-semibold text-[#475569] md:block">
-                  {platform === "android" ? "Android" : "iOS"}
-                </div>
+                {showPlatformToggle ? (
+                  <div className="hidden min-w-0 shrink-0 md:block">{platformToggle("default")}</div>
+                ) : (
+                  <div className="hidden shrink-0 rounded-full border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-semibold text-[#475569] md:block">
+                    {platform === "android" ? "Android" : "iOS"}
+                  </div>
+                )}
                 <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-[#e5e7eb] md:w-24 md:flex-none">
                   <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${completion.total > 0 ? Math.round((completion.ready / completion.total) * 100) : 0}%` }} />
                 </div>
@@ -1789,6 +1807,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 templateName={displayTemplateName}
                 autosaveStatus={autosaveStatus}
                 autosaveSavedAt={autosaveSavedAt}
+                platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
                 onBack={requestExit}
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
                 onExport={() => requestExport()}
@@ -1800,7 +1819,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                   transition: mobileSheetLiveHeight != null ? "none" : "padding-bottom 360ms cubic-bezier(0.22,1,0.36,1)",
                 }}
               >
-                <MobileScaledPreview section={activeSection} placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
+                <MobileScaledPreview section={activeSection} framed={showPlatformToggle} placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
                   <ProjectPreviewPanel {...previewProps} className="w-full h-full" />
                 </MobileScaledPreview>
                 {mobileActionRailVisible ? (
@@ -1962,6 +1981,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 bubbleEdits={renderedPreviewBubbleEdits}
                 selectedSlotId={selectedSlot?.id}
                 selectionPulseKey={selectionPulseKey}
+                deviceFrame={showPlatformToggle}
                 className="order-2 min-h-[420px] lg:order-none lg:min-h-0"
                 onSelectSlot={selectPreviewSlot}
               />
