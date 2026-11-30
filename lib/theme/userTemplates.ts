@@ -7,7 +7,8 @@ import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDa
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
-import { buildRoleDraftFields, buildRoleDraftFieldsFromState, readRoleDraftFromRecord, userTemplateRecordToThemeDraft, type RoleDraftRecordFields } from "@/lib/theme/role/persistence";
+import { buildRoleDraftFields, buildRoleDraftFieldsFromState, needsSideRoleDraft, readRoleDraftFromRecord, userTemplateRecordToThemeDraft, type RoleDraftRecordFields, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
+import { deleteRoleDraftSideRecords, readRoleDraftSideRecord, sideBinding, writeRoleDraftSideRecord } from "@/lib/theme/role/sideRecord";
 
 const storeName = themeDatabaseStores.userTemplates;
 
@@ -82,12 +83,22 @@ export async function saveUserTemplate(record: Omit<UserTemplateRecord, "id" | "
   const withRole: UserTemplateRecord = { ...next, ...roleFields };
 
   await withThemeDatabaseStore(storeName, "readwrite", (store) => store.put(withRole));
+  // 본 레코드를 쓴 뒤에 따로 쓰고 실패해도 삼킨다(본 레코드의 성공·예외는 그대로).
+  await writeRoleDraftSideRecord({ kind: "user-template", ownerId: withRole.id, binding: sideBinding.createdAt(withRole.createdAt), roleDraft: withRole.roleDraft });
   return withRole;
 }
 
-export async function getUserTemplate(id: string) {
+/**
+ * 본 레코드에 쓸 수 있는 `roleDraft`가 없고(구버전이 덮어썼다) 읽기 플래그가 켜져 있으면 결속이 맞는 보조 레코드를 `sideRoleDraft`로 덧붙인다.
+ * 목록(`listUserTemplateRecords`)은 카드 표시용이라 보조 레코드를 읽지 않는다.
+ */
+export async function getUserTemplate(id: string): Promise<WithSideRoleDraft<UserTemplateRecord> | null> {
   const record = await withThemeDatabaseStore<UserTemplateRecord | undefined>(storeName, "readonly", (store) => store.get(id));
-  return record ? normalizeUserTemplateRecord(record) : null;
+  if (!record) return null;
+  const normalized = normalizeUserTemplateRecord(record);
+  if (!needsSideRoleDraft(normalized)) return normalized;
+  const sideRoleDraft = await readRoleDraftSideRecord({ kind: "user-template", ownerId: normalized.id, binding: sideBinding.createdAt(normalized.createdAt) });
+  return sideRoleDraft ? { ...normalized, sideRoleDraft } : normalized;
 }
 
 /**
@@ -144,6 +155,7 @@ export function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTem
 
 export async function deleteUserTemplate(id: string) {
   await withThemeDatabaseStore<undefined>(storeName, "readwrite", (store) => store.delete(id));
+  await deleteRoleDraftSideRecords("user-template", [id]);
 }
 
 function normalizeIndexedDbOnlyUploads(uploads: SlotUploads): SlotUploads {

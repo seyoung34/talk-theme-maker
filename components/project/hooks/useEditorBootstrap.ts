@@ -14,7 +14,7 @@ import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
-import { isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft } from "@/lib/theme/role/persistence";
+import { isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
 import { createRoleDraftFromView, prepareRestoredEditorState } from "@/lib/theme/role/editorState";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { mergeSystemVariantViews, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
@@ -114,8 +114,8 @@ export function useEditorBootstrap({
     // 알 수 없는 더 높은 schema로 저장된 레코드(읽기 플래그가 켜진 경우만). 읽지 않고 레코드도 건드리지 않는다.
     const unsupportedSchemaNotice = { tone: "error", message: "더 새로운 버전에서 저장된 편집 내용이라 열 수 없어요. 저장된 내용은 그대로 남아 있어요." } as const;
 
-    const applyAutosave = async (record: EditorAutosaveDraft): Promise<boolean> => {
-      const restored = resolveRecordDraft({ platform: record.source.platform, templateId: record.source.templateId, draft: record.draft, schema: record.schema, roleDraft: record.roleDraft, mirrorSig: record.mirrorSig });
+    const applyAutosave = async (record: WithSideRoleDraft<EditorAutosaveDraft>): Promise<boolean> => {
+      const restored = resolveRecordDraft({ platform: record.source.platform, templateId: record.source.templateId, draft: record.draft, schema: record.schema, roleDraft: record.roleDraft, mirrorSig: record.mirrorSig, sideRoleDraft: record.sideRoleDraft });
       if (!restored.ok) {
         // autosaveExpectedUpdatedAt을 갱신하지 않으므로 이후 자동 저장은 stale로 거절되어 이 레코드를 덮어쓰지 않는다.
         setInitialLoadState({ status: "ready" });
@@ -185,7 +185,7 @@ export function useEditorBootstrap({
           if (recovery) {
             // 복구 초안도 저장할 때 만료되는 preview URL을 떼어 낸다. 로그인·크레딧 처리를 거쳐
             // 내보내기를 재개하는 경로라 여기서 채우지 않으면 타일과 미리보기가 빈 채로 열린다.
-            const restored = resolveRecordDraft({ platform: recovery.editor.platform, templateId: recovery.editor.templateId, draft: recovery.draft, schema: recovery.schema, roleDraft: recovery.roleDraft, mirrorSig: recovery.mirrorSig });
+            const restored = resolveRecordDraft({ platform: recovery.editor.platform, templateId: recovery.editor.templateId, draft: recovery.draft, schema: recovery.schema, roleDraft: recovery.roleDraft, mirrorSig: recovery.mirrorSig, sideRoleDraft: recovery.sideRoleDraft });
             // 읽지 못하면 아래 catch의 "복원하지 못했습니다" 안내로 이어진다. 레코드는 그대로 둔다.
             if (!restored.ok) throw new Error(`unsupported recovery schema ${restored.schema}`);
             const prepared = await prepareRestoredEditorState(restored, recovery.editor.platform, recovery.editor.templateId, hydrateCatalogPreviewUrls);
@@ -404,7 +404,7 @@ export function useEditorBootstrap({
           return;
         }
 
-        const resolved = resolveRecordDraft({ platform: savedTemplate.platform, templateId: savedTemplate.templateId, draft: userTemplateRecordToThemeDraft(savedTemplate), schema: savedTemplate.schema, roleDraft: savedTemplate.roleDraft, mirrorSig: savedTemplate.mirrorSig });
+        const resolved = resolveRecordDraft({ platform: savedTemplate.platform, templateId: savedTemplate.templateId, draft: userTemplateRecordToThemeDraft(savedTemplate), schema: savedTemplate.schema, roleDraft: savedTemplate.roleDraft, mirrorSig: savedTemplate.mirrorSig, sideRoleDraft: savedTemplate.sideRoleDraft });
         if (!resolved.ok) {
           setNotice(unsupportedSchemaNotice);
           return;
