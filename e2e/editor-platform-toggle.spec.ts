@@ -69,6 +69,7 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
 
     await toggle(page).getByRole("button", { name: "iOS" }).click();
     await expect(toggle(page).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("kakaotalk-theme-maker:last-platform:v1"))).toBe("ios");
     await expect(frame(page, "ios")).toHaveCount(1);
     await expect(frame(page, "android")).toHaveCount(0);
     // 같은 role의 값은 플랫폼이 바뀌어도 그대로 그려진다(값 복제 없음).
