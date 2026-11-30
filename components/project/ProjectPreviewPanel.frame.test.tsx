@@ -64,6 +64,8 @@ describe("ProjectPreviewPanel device frame", () => {
       expect(view.container.querySelector(`[data-testid=${id}]`)).not.toBeNull();
       // 채팅방 레이어만 프레임이다.
       expect(frames(view.container)).toHaveLength(1);
+      // 크기 격리(container-type)도 숨겨진 채팅방 레이어에만 걸린다. 잠금·공통 래퍼의 레이아웃은 그대로다.
+      expect(view.container.innerHTML.split("container-type").length - 1).toBe(1);
       cleanup();
     }
   });
