@@ -8,7 +8,7 @@ import { readImageSize } from "./imageSize";
 
 /**
  * 엔진 결과 매니페스트 → 말풍선 4종 합성(합치기 3-3). **브라우저 전용**(canvas, `createImageBitmap`)이라 서버·Workers·빌더 번들에
- * 들어가면 안 된다. 호출하는 곳은 아직 없다. 합성 결과를 `UserTemplateRecord` 초안에 넣는 일은 `../draftPatch.ts`가 한다.
+ * 들어가면 안 된다. 합성 결과를 role 초안에 넣는 일은 `../roleDraftPatch.ts`가 한다.
  *
  * 흐름: 이미지 읽기(`loadFile`) → 크기·마스크 → `planEngineBubbles`(순수) → 플랫폼마다 `generateBubbleSet(autoFit)` → 검사.
  * 검사는 factory-v2 `prepareUpload.checkedBubble`이 업로드 전에 던지던 것과 같다: 영역 오류, 안전한 늘림점을 못 찾음, 장식이 캔버스를 벗어남,

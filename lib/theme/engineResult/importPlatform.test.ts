@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import { listSlotAssetPaths, parseEngineResultManifest, type EngineResultManifest } from "@/lib/theme/engineResult/manifest";
-import { defaultEngineTemplateName, engineResultToUserTemplate, pickTemplateName } from "@/lib/theme/engineResult/toUserTemplate";
+import { defaultEngineTemplateName, importEnginePlatform, pickTemplateName } from "@/lib/theme/engineResult/importPlatform";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { getInitialSlotCandidateSelections, getResolvedColor, getSelectedUpload } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
@@ -25,15 +25,24 @@ function filesOf(manifest: EngineResultManifest, platform: ThemePlatform) {
   return new Map(listSlotAssetPaths(manifest, platform).map((path) => [path, new Blob([new Uint8Array(sizes.get(path) ?? 0)])]));
 }
 
+function importPlatform(manifest: EngineResultManifest, options: { platform: ThemePlatform; files: ReadonlyMap<string, Blob>; name?: string }) {
+  const result = importEnginePlatform(manifest, options.platform, options.files);
+  if (result.issues.length) return { ok: false as const, issues: result.issues };
+  return { ok: true as const, report: result.report, bubbles: manifest.bubbles, draft: {
+    ...result, name: pickTemplateName(options.name, manifest.plan.titleKo), templateId: "basic", platform: options.platform,
+    sourceSystemTemplateBundleId: null, bubbleDesigns: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} },
+  } };
+}
+
 function importOk(manifest: EngineResultManifest, platform: ThemePlatform, name?: string) {
-  const result = engineResultToUserTemplate(manifest, { platform, files: filesOf(manifest, platform), name });
+  const result = importPlatform(manifest, { platform, files: filesOf(manifest, platform), name });
   if (!result.ok) throw new Error(result.issues.join("\n"));
   return result;
 }
 
 const template = getThemeTemplate("basic");
 
-describe("engineResultToUserTemplate", () => {
+describe("importEnginePlatform", () => {
   for (const platform of ["ios", "android"] as const) {
     describe(platform, () => {
       const manifest = load();
@@ -134,7 +143,7 @@ describe("engineResultToUserTemplate", () => {
     const [first, second] = [...files.keys()];
     files.delete(first);
     files.set(second, new Blob(["x"]));
-    const result = engineResultToUserTemplate(manifest, { platform: "ios", files });
+    const result = importPlatform(manifest, { platform: "ios", files });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.issues.join("\n")).toContain(`${first} 파일이 없습니다`);
@@ -145,7 +154,7 @@ describe("engineResultToUserTemplate", () => {
     const manifest = load();
     const frozen = JSON.stringify(manifest);
     const files = filesOf(manifest, "ios");
-    const result = engineResultToUserTemplate(manifest, { platform: "ios", files });
+    const result = importPlatform(manifest, { platform: "ios", files });
     expect(result.ok).toBe(true);
     expect(JSON.stringify(manifest)).toBe(frozen);
   });

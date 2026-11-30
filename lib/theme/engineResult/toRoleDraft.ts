@@ -2,12 +2,12 @@ import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { liftDraftFromPlatform, mergePlatformRoleDrafts, type MergeConflict, type RoleDraft, type UnmappedEntry } from "@/lib/theme/role/projection";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { EngineBubbleMaterials, EngineImageSlot, EngineResultAsset, EngineResultManifest, EngineResultPlan, EngineResultSlot } from "@/lib/theme/engineResult/manifest";
-import { importEnginePlatform, pickTemplateName, type EngineImportReport, type EnginePlatformImport } from "@/lib/theme/engineResult/toUserTemplate";
+import { importEnginePlatform, pickTemplateName, type EngineImportReport, type EnginePlatformImport } from "@/lib/theme/engineResult/importPlatform";
 
 /**
- * 엔진 결과 매니페스트 → role 정본(`RoleDraft`) 하나(role 모델 단계 2a). 순수 함수, 호출하는 곳은 아직 없다.
+ * 엔진 결과 매니페스트 → role 정본(`RoleDraft`) 하나(role 모델 단계 2a). 순수 함수; 테스트 픽스처가 편집기 진입에 사용한다.
  *
- * 매니페스트는 두 플랫폼의 슬롯을 모두 담는다. 각 플랫폼을 `importEnginePlatform`(= `engineResultToUserTemplate`이 쓰는 같은 규칙)으로 읽고,
+ * 매니페스트는 두 플랫폼의 슬롯을 모두 담는다. 각 플랫폼을 `importEnginePlatform`으로 읽고,
  * 같은 role의 이미지를 **하나로 합친 뒤**(`unifyImageRoles`) `liftDraftFromPlatform`으로 올려 `mergePlatformRoleDrafts`로 합친다.
  *
  * 같은 에셋 판정과 정본 선택(결정 D):
@@ -20,7 +20,6 @@ import { importEnginePlatform, pickTemplateName, type EngineImportReport, type E
  * - 말풍선 4종(`bubble-material`)은 여기서 만들지 않는다. 합성 결과는 `compose/roleDraftPatch.ts`가 반영한다.
  *
  * 한쪽에만 있는 role은 그대로 담는다(숨김은 삭제가 아니다). 확정 별칭 P1은 키가 합쳐진다.
- * `engineResultToUserTemplate`(단일 플랫폼)은 그대로다. 그쪽은 반대 플랫폼 파일이 없어도 동작해야 해서 이 함수 위에 다시 쌓지 않았다.
  */
 
 export type EngineRoleDraftOptions = {
@@ -33,7 +32,7 @@ export type EngineRoleDraftOptions = {
 type PixelSize = { width: number; height: number };
 
 export type EngineRoleDraftReport = {
-  /** 플랫폼별 읽기 보고(`engineResultToUserTemplate`의 `report`와 같다). */
+  /** 플랫폼별 읽기 보고. */
   byPlatform: Record<ThemePlatform, EngineImportReport>;
   /** 엔진이 만들지 못한 슬롯(두 플랫폼 합계). */
   missing: { platform: ThemePlatform; slotId: string; role: string; reason: string }[];

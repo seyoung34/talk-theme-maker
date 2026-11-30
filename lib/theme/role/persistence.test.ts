@@ -227,6 +227,13 @@ describe("resolveRecordDraft: 기능 플래그", () => {
     expect(Object.values(resolved.draft.colors)).not.toContain("#FF334455"); // 하지만 iOS 초안에는 쓸 곳이 없어 나오지 않는다
   });
 
+  it("정본과 미러 값이 다르면 활성 플랫폼 뷰는 정본을 투영한다", () => {
+    const roleDraft = { ...hidden, colors: { ...hidden.colors, main_title_color: "#FFABCDEF" } };
+    const resolved = resolveRecordDraft(withRole({ roleDraft }), { enabled: true });
+    if (!resolved.ok) throw new Error();
+    expect(resolved.draft.colors[slotId("main_title_color", "ios")]).toBe("#FFABCDEF");
+  });
+
   it("플래그가 켜져 있고 알 수 없는 schema면 오류로 돌려준다", () => {
     expect(resolveRecordDraft(withRole({ schema: 3 }), { enabled: true })).toEqual({ ok: false, reason: "unsupported-schema", schema: 3 });
   });
