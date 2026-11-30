@@ -461,7 +461,7 @@ export function useEditorBootstrap({
     setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform,
     setSelectedSlotId, setSystemCreditCost, setSystemDescription, setSystemPriceAmount, setSystemPricingType,
     setSourceSystemTemplateBundleId, setSystemStatus, setSystemTags, setSystemTemplateBundleId, setSystemTitle, setSystemVisibility, setTemplateId,
-    replaceDraft, seedRoleDraft, skipDefaultSelectionReset,
+    replaceDraft, seedRoleDraft, skipDefaultSelectionReset, systemVariantTimeoutMs,
   ]);
 }
 
