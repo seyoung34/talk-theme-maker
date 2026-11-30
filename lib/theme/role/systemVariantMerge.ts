@@ -65,7 +65,7 @@ export type SystemVariantMergeResult = {
   shadowedColors: number;
 };
 
-type ImageSize = { width: number; height: number };
+export type ImageSize = { width: number; height: number };
 type RoleMap<T> = Partial<Record<CanonicalRole, T>>;
 
 /**
@@ -77,18 +77,35 @@ function sameRemoteEntry(a: RemoteUploadEntry, b: RemoteUploadEntry) {
   return Boolean(a.storagePath) && a.storagePath === b.storagePath;
 }
 
-function sameRemoteUnit(a: RemoteUploadEntry[], b: RemoteUploadEntry[]) {
+export function sameRemoteUnit(a: RemoteUploadEntry[], b: RemoteUploadEntry[]) {
   return a.length === b.length && a.every((entry, index) => sameRemoteEntry(entry, b[index]!));
 }
 
 /** 그 role의 대표 ref(선택된 항목, 없으면 첫 항목)의 크기. `catalogMetadata`가 없으면(legacy storagePath ref) 모른다. */
-function remoteImageSize(draft: RoleDraft, role: CanonicalRole): ImageSize | undefined {
+export function remoteImageSize(draft: RoleDraft, role: CanonicalRole): ImageSize | undefined {
   const refs = draft.remoteUploadRefs[role];
   if (!refs?.length) return undefined;
   const selected = draft.selections[role];
   const entry = refs.find((candidate) => candidate.id === selected) ?? refs[0]!;
   const meta = entry.catalogMetadata;
   return meta && meta.width > 0 && meta.height > 0 ? { width: meta.width, height: meta.height } : undefined;
+}
+
+export type RemoteImagePairVerdict =
+  | { verdict: "same-asset" }
+  | { verdict: "larger-wins"; sizeA: ImageSize; sizeO: ImageSize; otherIsLarger: boolean }
+  | { verdict: "unresolved-size"; sizeKnown: boolean; sameSize: boolean };
+
+/**
+ * 같은 role에 양쪽 모두 원격 이미지가 있을 때의 판정. `mergeSystemVariantViews`와 시스템 템플릿 감사(`systemStore/classify`)가
+ * 같은 규칙을 쓰도록 한 곳에 둔다. 같은 에셋이면 하나, 둘 다 정사각이고 크기가 다르면 큰 쪽이 정본, 그 밖에는 판정 불가다.
+ */
+export function judgeRemoteImagePair(a: RemoteUploadEntry[], o: RemoteUploadEntry[], sizeA: ImageSize | undefined, sizeO: ImageSize | undefined): RemoteImagePairVerdict {
+  if (sameRemoteUnit(a, o)) return { verdict: "same-asset" };
+  if (sizeA && sizeO && sizeA.width === sizeA.height && sizeO.width === sizeO.height && sizeA.width !== sizeO.width) {
+    return { verdict: "larger-wins", sizeA, sizeO, otherIsLarger: sizeO.width > sizeA.width };
+  }
+  return { verdict: "unresolved-size", sizeKnown: Boolean(sizeA && sizeO), sameSize: Boolean(sizeA && sizeO && sizeA.width === sizeO.width && sizeA.height === sizeO.height) };
 }
 
 const hasImage = (draft: RoleDraft, role: CanonicalRole) => Boolean(draft.uploads[role]?.length || draft.remoteUploadRefs[role]?.length);
@@ -159,20 +176,20 @@ export function mergeSystemVariantViews(input: { templateId: ThemeTemplateId; ac
     const a = activeLift.remoteUploadRefs[role];
     const o = otherLift.remoteUploadRefs[role];
     if (!a?.length || !o?.length) continue; // 한쪽에만 있으면 합침 규칙(값 채우기)이 처리한다.
-    if (sameRemoteUnit(a, o)) {
+    const sizeA = remoteImageSize(activeLift, role);
+    const sizeO = remoteImageSize(otherLift, role);
+    const judged = judgeRemoteImagePair(a, o, sizeA, sizeO);
+    if (judged.verdict === "same-asset") {
       // 같은 에셋: 선택·업로드는 활성 것이 정본이다. 반대쪽 이미지 단위만 지운다.
       sameAssetRoles.add(role);
       dropImageUnit(otherLift, role);
       continue;
     }
-    const sizeA = remoteImageSize(activeLift, role);
-    const sizeO = remoteImageSize(otherLift, role);
-    if (sizeA && sizeO && sizeA.width === sizeO.width && sizeA.height === sizeO.height) sameSizeRoles.add(role);
-    const squares = sizeA && sizeO && sizeA.width === sizeA.height && sizeO.width === sizeO.height;
-    if (squares && sizeA.width !== sizeO.width) {
-      const otherIsLarger = sizeO.width > sizeA.width;
-      const canonical = otherIsLarger ? { platform: other.platform, ...sizeO } : { platform: active.platform, ...sizeA };
-      const target = otherIsLarger ? { platform: active.platform, ...sizeA } : { platform: other.platform, ...sizeO };
+    if (judged.verdict === "unresolved-size" && judged.sameSize) sameSizeRoles.add(role);
+    if (judged.verdict === "larger-wins") {
+      const { otherIsLarger } = judged;
+      const canonical = otherIsLarger ? { platform: other.platform, ...judged.sizeO } : { platform: active.platform, ...judged.sizeA };
+      const target = otherIsLarger ? { platform: active.platform, ...judged.sizeA } : { platform: other.platform, ...judged.sizeO };
       if (otherIsLarger) moveImageUnit(otherLift, activeLift, role);
       dropImageUnit(otherLift, role);
       // 크기가 다른 그림의 말풍선 값은 서로 대응하지 않는다. 활성이 더 큰 경우 반대 값은 버려지므로 사실을 남긴다.
