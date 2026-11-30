@@ -4,7 +4,7 @@ import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession, takeTemplateStartPayload } from "@/components/project/editorSession";
 import { clearAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import type { ActiveSystemTemplate, ActiveUserTemplate, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
-import { createInitialThemeDraft, normalizeThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
+import { createInitialThemeDraft, normalizeThemeDraft, getSystemVariantIdForPlatform, type SystemTemplateRoleMerge, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploads } from "@/components/project/projectModel";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
@@ -14,9 +14,11 @@ import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
-import { resolveRecordDraft, userTemplateRecordToThemeDraft } from "@/lib/theme/role/persistence";
+import { isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft } from "@/lib/theme/role/persistence";
 import { createRoleDraftFromView, prepareRestoredEditorState } from "@/lib/theme/role/editorState";
 import type { RoleDraft } from "@/lib/theme/role/projection";
+import { mergeSystemVariantViews, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
+import type { SystemTemplateMetadataRecord } from "@/lib/theme/systemTemplates/types";
 import { hydrateCatalogPreviewUrls } from "@/lib/theme/project/catalogPreviewHydration";
 import { getThemeSlots, getThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
@@ -60,7 +62,12 @@ type UseEditorBootstrapOptions = {
    */
   seedRoleDraft?: (roleDraft: RoleDraft | undefined) => void;
   skipDefaultSelectionReset: () => void;
+  /** 반대 variant 조회·수화·합침을 기다릴 최대 시간(ms). 넘기면 이 variant만 연다. 테스트가 줄여 쓴다. */
+  systemVariantTimeoutMs?: number;
 };
+
+/** 시스템 템플릿의 반대 플랫폼 variant를 읽어 합치는 데 기다리는 기본 시간. 넘기면 합치지 않고 이 variant만 연다. */
+export const defaultSystemVariantTimeoutMs = 8000;
 
 export function useEditorBootstrap({
   enabled = true,
@@ -93,6 +100,7 @@ export function useEditorBootstrap({
   replaceDraft,
   seedRoleDraft,
   skipDefaultSelectionReset,
+  systemVariantTimeoutMs = defaultSystemVariantTimeoutMs,
 }: UseEditorBootstrapOptions) {
   useEffect(() => {
     if (!enabled) return;
@@ -159,7 +167,7 @@ export function useEditorBootstrap({
         templateId: record.source.templateId,
         platform: record.source.platform,
         userTemplateId: record.source.activeUserTemplate?.id,
-        systemTemplateId: record.source.activeSystemTemplate?.id,
+        systemTemplateId: getSystemVariantIdForPlatform(record.source.activeSystemTemplate, record.source.platform),
         systemTemplateBundleId: record.source.systemTemplateBundleId ?? record.source.activeSystemTemplate?.bundleId,
         editMode: mode,
       });
@@ -307,24 +315,25 @@ export function useEditorBootstrap({
             setInitialLoadState(createInitialLoadProgress("미리보기 에셋을 준비하는 중입니다.", 1 + completed, Math.max(3, total + 2), `${completed}/${total}개 에셋 완료`));
           });
           if (!active) return;
+          const variantDraft = systemVariantToThemeDraft(savedTemplate, previewUploads);
+          // 읽기 플래그(`seedRoleDraft` 있음)와 시스템 템플릿 전환 플래그가 모두 켜져 있으면 같은 bundle의 반대 플랫폼 variant를 함께 읽어
+          // role 하나로 합친다(role 모델 3a). 둘 중 하나라도 꺼져 있으면 반대 variant를 조회·수화·합침하지 않는다(이전과 같다).
+          // 반대 variant가 없거나 읽기·합치기가 실패하거나 시간이 넘으면 null이다.
+          const merged = seedRoleDraft && isSystemTemplateSwitchEnabled() && payload.platform === savedTemplate.platform
+            ? await mergeCounterpartSystemVariant({ saved: savedTemplate, activeView: variantDraft, hydratePreviewUploads, timeoutMs: systemVariantTimeoutMs })
+            : null;
+          if (!active) return;
           setInitialLoadState(createInitialLoadProgress("편집 화면을 구성하는 중입니다.", progressTotal - 1, progressTotal));
-          const variantDraft: ThemeDraft = {
-            uploads: previewUploads,
-            remoteUploadRefs: savedTemplate.overrides.uploadRefs,
-            colors: normalizedOverrides.colors,
-            candidateSelections: normalizedOverrides.candidateSelections,
-            bubbleGeometry: savedTemplate.overrides.bubbleEdits.geometry ?? {},
-            bubbleMarkers: savedTemplate.overrides.bubbleEdits.markers,
-            bubbleInsets: savedTemplate.overrides.bubbleEdits.insets,
-            bubbleStretch: savedTemplate.overrides.bubbleEdits.stretch,
-            bubbleFlipX: savedTemplate.overrides.bubbleEdits.flipX ?? {},
-            bubbleDesigns: savedTemplate.overrides.bubbleEdits.designs ?? {},
-            bubbleDecorationSources: {},
-          };
-          replaceDraft(variantDraft);
-          // 시스템 템플릿은 variant 하나(플랫폼 하나)다. 그 variant만 올리고 반대 플랫폼 role은 비워 둔다(합치지 않는다).
-          seedRoleDraft?.(createRoleDraftFromView(variantDraft, payload.platform, savedTemplate.baseTemplateId));
-          setActiveSystemTemplate({ id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt });
+          if (merged) {
+            // 뷰는 합친 정본의 활성 플랫폼 투영이다(반대 variant가 채운 공통 role 값 포함). 전환은 저장 없이 이 정본을 다시 투영한다.
+            replaceDraft(merged.view);
+            seedRoleDraft?.(merged.roleDraft);
+          } else {
+            replaceDraft(variantDraft);
+            // 합치지 못했다: 이 variant만 올리고 반대 플랫폼 role은 비워 둔다. 전환은 "내 템플릿 저장 후"만 된다.
+            seedRoleDraft?.(createRoleDraftFromView(variantDraft, payload.platform, savedTemplate.baseTemplateId));
+          }
+          setActiveSystemTemplate({ ...(merged ? { roleMerge: merged.roleMerge } : {}), id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt });
           setNotice({ tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
           setInitialLoadState({ status: "ready" });
         } catch (error) {
@@ -452,8 +461,68 @@ export function useEditorBootstrap({
     setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform,
     setSelectedSlotId, setSystemCreditCost, setSystemDescription, setSystemPriceAmount, setSystemPricingType,
     setSourceSystemTemplateBundleId, setSystemStatus, setSystemTags, setSystemTemplateBundleId, setSystemTitle, setSystemVisibility, setTemplateId,
-    replaceDraft, seedRoleDraft, skipDefaultSelectionReset,
+    replaceDraft, seedRoleDraft, skipDefaultSelectionReset, systemVariantTimeoutMs,
   ]);
+}
+
+/**
+ * 시스템 템플릿을 열 때 같은 bundle의 반대 플랫폼 variant를 읽어 활성 variant와 role 하나로 합친다(role 모델 3a).
+ * 서버 조회는 `getVariantMetadataByBundle` 한 번(읽기 전용)이고, 반대 variant의 핵심 미리보기 에셋도 같은 방식으로 받아 둔다.
+ *
+ * 합치지 못하면 `null`이다: 반대 variant 없음, 기반 템플릿이 다름, 조회·수화·합침 실패. 어느 경우도 편집기를 막지 않고
+ * 호출하는 쪽이 이 variant만 연다(전환은 기존대로 "내 템플릿 저장 후").
+ */
+async function mergeCounterpartSystemVariant({
+  saved,
+  activeView,
+  hydratePreviewUploads,
+  timeoutMs,
+}: {
+  saved: SystemTemplateMetadataRecord;
+  activeView: ThemeDraft;
+  hydratePreviewUploads: UseEditorBootstrapOptions["hydratePreviewUploads"];
+  timeoutMs: number;
+}): Promise<{ roleDraft: RoleDraft; view: ThemeDraft; roleMerge: SystemTemplateRoleMerge } | null> {
+  const bundleId = saved.bundleId;
+  if (!bundleId) return null;
+  const otherPlatform: ThemePlatform = saved.platform === "android" ? "ios" : "android";
+  const load = async () => {
+    const other = await systemTemplateRepository.getVariantMetadataByBundle(bundleId, otherPlatform);
+    if (!other || other.platform !== otherPlatform || other.baseTemplateId !== saved.baseTemplateId) return null;
+    const unhydrated = systemVariantToThemeDraft(other, {});
+    const slotIds = getInitialPreviewSlotIds(other.platform, other.overrides.uploadRefs, unhydrated.candidateSelections);
+    const uploads = await hydratePreviewUploads(other.overrides.uploadRefs, slotIds, () => {});
+    const merged = mergeSystemVariantViews({
+      templateId: saved.baseTemplateId,
+      active: { platform: saved.platform, view: activeView },
+      other: { platform: other.platform, view: { ...unhydrated, uploads } },
+    });
+    return {
+      roleDraft: merged.roleDraft,
+      view: merged.view,
+      roleMerge: {
+        variantIds: { [saved.platform]: saved.id, [other.platform]: other.id },
+        conflicts: merged.conflicts,
+        needsResize: merged.needsResize,
+      },
+    };
+  };
+  // 조회·수화가 끝나지 않아도 편집기가 영영 열리지 않으면 안 된다. 시간이 넘으면 이 variant만 연다(늦게 끝난 결과는 버린다).
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`Counterpart system template variant was not ready within ${timeoutMs}ms; opening a single variant.`);
+      resolve(null);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([load(), timeout]);
+  } catch (error) {
+    console.error(error);
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function isPageReload() {

@@ -31,7 +31,7 @@ import type { ThemePlatform } from "@/lib/theme/types";
 
 export type PlatformSwitchResult = { ok: true } | { ok: false; reason: PlatformSwitchBlock };
 
-export type RoleEditorSwitchGuard = Pick<PlatformSwitchContext, "ready" | "activeSystemTemplate" | "activeUserTemplate">;
+export type RoleEditorSwitchGuard = Pick<PlatformSwitchContext, "ready" | "activeSystemTemplate" | "activeUserTemplate" | "roleMerged">;
 
 type UseRoleEditorStateOptions = {
   enabled: boolean;
@@ -97,7 +97,7 @@ export function useRoleEditorState({
     [enabled, getDraft, platform],
   );
 
-  const { ready, activeSystemTemplate, activeUserTemplate } = guard;
+  const { ready, activeSystemTemplate, activeUserTemplate, roleMerged } = guard;
   const getSwitchBlock = useCallback(
     (next: ThemePlatform): PlatformSwitchBlock | null =>
       getPlatformSwitchBlock({
@@ -107,10 +107,11 @@ export function useRoleEditorState({
         ready,
         activeSystemTemplate,
         activeUserTemplate,
+        roleMerged,
         busy: isBusy?.() ?? false,
         materializationPending: isMaterializationPending?.() ?? false,
       }),
-    [activeSystemTemplate, activeUserTemplate, enabled, isBusy, isMaterializationPending, platform, ready],
+    [activeSystemTemplate, activeUserTemplate, enabled, isBusy, isMaterializationPending, platform, ready, roleMerged],
   );
 
   const switchPlatform = useCallback(

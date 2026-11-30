@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
   bootstrap: undefined as undefined | Record<string, (...args: never[]) => unknown>,
   previewProps: undefined as unknown,
   viewport: "desktop" as "desktop" | "mobile",
+  exportOptions: undefined as undefined | { systemTemplateVariantId?: string | null; systemTemplateBundleId?: string | null },
 }));
 const previewProps = () => harness.previewProps as PreviewProps;
 
@@ -39,11 +40,14 @@ vi.mock("@/components/project/hooks/useProjectAutoColors", () => ({
   }),
 }));
 vi.mock("@/components/project/hooks/useProjectExport", () => ({
-  useProjectExport: () => ({
-    accountState: null, exportDialogOpen: false, exportDownloadResult: null, exportElapsedSeconds: 0, exportMode: "project", exportName: "", exportProgressStep: 0,
-    isAccountLoading: false, isCancellingExport: false, isExporting: false, isExportQueued: false, isPreparingExport: false, openExportDialog: vi.fn(),
-    resumeExportDialog: vi.fn(), exportPreparationError: null, setExportDialogOpen: vi.fn(), setExportMode: vi.fn(), setExportName: vi.fn(), submitExport: vi.fn(), cancelExport: vi.fn(),
-  }),
+  useProjectExport: (options: { systemTemplateVariantId?: string | null; systemTemplateBundleId?: string | null }) => {
+    harness.exportOptions = options;
+    return {
+      accountState: null, exportDialogOpen: false, exportDownloadResult: null, exportElapsedSeconds: 0, exportMode: "project", exportName: "", exportProgressStep: 0,
+      isAccountLoading: false, isCancellingExport: false, isExporting: false, isExportQueued: false, isPreparingExport: false, openExportDialog: vi.fn(),
+      resumeExportDialog: vi.fn(), exportPreparationError: null, setExportDialogOpen: vi.fn(), setExportMode: vi.fn(), setExportName: vi.fn(), submitExport: vi.fn(), cancelExport: vi.fn(),
+    };
+  },
 }));
 vi.mock("@/components/project/ProjectQuickEditPanel", () => ({ ProjectQuickEditPanel: () => null }));
 vi.mock("@/components/editor/BubbleBuilderDialog", () => ({ BubbleBuilderDialog: () => null }));
@@ -94,9 +98,11 @@ async function renderEditor({
   mode = "user",
   platform = "android",
   systemTemplate = false,
-}: { env?: Env; isAdmin?: boolean; mode?: "user" | "admin"; platform?: ThemePlatform; systemTemplate?: boolean } = {}) {
+  switchFlag = "1",
+}: { env?: Env; isAdmin?: boolean; mode?: "user" | "admin"; platform?: ThemePlatform; systemTemplate?: boolean | "merged"; switchFlag?: string } = {}) {
   vi.stubEnv("NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED", env.toggle);
   vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", env.read);
+  vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", switchFlag);
   stubSession(isAdmin);
   render(<ProjectImporterClient mode={mode} />);
   const view = createInitialThemeDraft(platform, "basic");
@@ -106,7 +112,9 @@ async function renderEditor({
     harness.bootstrap!.replaceDraft(view as never);
     harness.bootstrap!.seedRoleDraft?.(createRoleDraftFromView(view, platform, "basic") as never);
     if (systemTemplate) {
-      harness.bootstrap!.setActiveSystemTemplate({ id: "system-template:x", title: "x", tags: [], status: "published", visibility: "public", pricingType: "free" } as never);
+      // "merged": 양쪽 variant를 합쳐 연 경우(3a). 합침 표시가 있어야 저장 없이 전환할 수 있다.
+      const roleMerge = systemTemplate === "merged" ? { roleMerge: { variantIds: { android: "system-template:x", ios: "system-template:y" } } } : {};
+      harness.bootstrap!.setActiveSystemTemplate({ id: "system-template:x", title: "x", tags: [], status: "published", visibility: "public", pricingType: "free", ...roleMerge } as never);
     }
     harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
     harness.bootstrap!.onAutosaveArmed(null as never);
@@ -123,6 +131,7 @@ beforeEach(async () => {
   harness.bootstrap = undefined;
   harness.previewProps = undefined;
   harness.viewport = "desktop";
+  harness.exportOptions = undefined;
   await clearAutosaveDraft("user");
   await clearRecoveryDraft("user");
 });
@@ -209,6 +218,32 @@ describe("플랫폼 토글 동작", () => {
     expect(screen.getByRole("status").textContent).toBe("내 템플릿 저장 후 전환");
     await userEvent.click(ios);
     expect(debug().getPlatform()).toBe("android");
+  });
+
+  it("양쪽 variant를 합쳐 연 시스템 템플릿은 저장 없이 전환할 수 있고 안내 문구도 없다", async () => {
+    await renderEditor({ systemTemplate: "merged" });
+    expect((screen.getByRole("button", { name: "iOS" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole("status")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "iOS" }));
+    expect(debug().getPlatform()).toBe("ios");
+  });
+
+  it("합침 표시가 있어도 시스템 템플릿 전환 플래그가 꺼져 있으면 전환을 거부하고 기존 안내를 보인다", async () => {
+    await renderEditor({ systemTemplate: "merged", switchFlag: "0" });
+    const ios = screen.getByRole("button", { name: "iOS" }) as HTMLButtonElement;
+    expect(ios.disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe("내 템플릿 저장 후 전환");
+    await userEvent.click(ios);
+    expect(debug().getPlatform()).toBe("android");
+  });
+
+  it("합쳐 연 시스템 템플릿은 전환한 플랫폼의 variant를 내보내기 출처로 보낸다(합치지 않았으면 연 variant 그대로)", async () => {
+    await renderEditor({ systemTemplate: "merged" });
+    expect(harness.exportOptions?.systemTemplateVariantId).toBe("system-template:x");
+    await userEvent.click(screen.getByRole("button", { name: "iOS" }));
+    expect(harness.exportOptions?.systemTemplateVariantId).toBe("system-template:y");
+    await userEvent.click(screen.getByRole("button", { name: "Android" }));
+    expect(harness.exportOptions?.systemTemplateVariantId).toBe("system-template:x");
   });
 
   it("내 템플릿으로 저장한 뒤에는 시스템 템플릿에서 시작했어도 전환할 수 있다", async () => {

@@ -1,3 +1,4 @@
+import type { SystemTemplateRoleMerge } from "@/lib/theme/project/draft";
 import type { SystemTemplatePricingType, SystemTemplateStatus, SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 
 export type ProjectNotice = {
@@ -39,6 +40,11 @@ export type ActiveSystemTemplate = {
   priceAmount?: number;
   creditCost?: number;
   createdAt: number;
+  /**
+   * 양쪽 플랫폼 variant를 role 하나로 합쳐 열었다(role 모델 단계 3a). 있으면 시스템 템플릿 상태에서도 플랫폼 전환을 허용한다.
+   * 합치지 못했거나(반대 variant 없음·읽기 실패·읽기 플래그 꺼짐) 합치지 않았으면 없다. 자동 저장·복구 초안이 그대로 실어 나른다.
+   */
+  roleMerge?: SystemTemplateRoleMerge;
 };
 
 export type InitialLoadState = {
