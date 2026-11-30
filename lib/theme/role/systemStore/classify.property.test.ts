@@ -63,12 +63,17 @@ function identities(value: unknown, out: string[] = []): string[] {
   return out;
 }
 
+const seed = 20261201;
+const iterations = 300;
+
 describe("classifyBundleVariants 속성 테스트(고정 시드 300건)", () => {
   it("라운드트립과 식별자 비트 보존이 항상 성립하고 base·overrides가 겹치지 않는다", () => {
-    const random = mulberry32(20261201);
+    const random = mulberry32(seed);
     let withBoth = 0;
     let withSameAsset = 0;
-    for (let iteration = 0; iteration < 300; iteration += 1) {
+    for (let iteration = 0; iteration < iterations; iteration += 1) {
+      // 실패하면 어느 케이스인지 알 수 있게 시드·번호를 메시지에 남긴다(같은 시드면 같은 케이스가 같은 번호로 다시 나온다).
+      const label = `seed ${seed} case ${iteration}`;
       const pairing = random();
       const rows = platforms
         .filter((platform) => pairing < 0.8 || platform === (pairing < 0.9 ? "android" : "ios"))
@@ -76,26 +81,27 @@ describe("classifyBundleVariants 속성 테스트(고정 시드 300건)", () => 
       deepFreeze(rows);
       const before = JSON.stringify(rows);
       const result = classifyBundleVariants({ bundle: bundleOf(`b-${iteration}`), variants: rows });
-      expect(JSON.stringify(rows)).toBe(before);
-      expect(JSON.stringify(classifyBundleVariants({ bundle: bundleOf(`b-${iteration}`), variants: rows }).entries)).toBe(JSON.stringify(result.entries));
+      expect(JSON.stringify(rows), `${label}: 입력이 바뀜`).toBe(before);
+      expect(JSON.stringify(classifyBundleVariants({ bundle: bundleOf(`b-${iteration}`), variants: rows }).entries), `${label}: 같은 입력에 다른 결과`).toBe(JSON.stringify(result.entries));
       if (rows.length === 2) withBoth += 1;
       if (result.entries.some((entry) => entry.class === "sameAsset")) withSameAsset += 1;
 
       for (const row of rows) {
         const platform = row.platform as ThemePlatform;
-        expect(result.roundTrip[platform], `iteration ${iteration} ${platform}`).toEqual({ platform, ok: true, mismatches: [], identityPreserved: true });
+        expect(result.roundTrip[platform], `${label} ${platform}`).toEqual({ platform, ok: true, mismatches: [], identityPreserved: true });
         const projected = projectDraftToPlatform(composeRoleDraft(result.base, result.overrides[platform]), platform).draft;
-        expect(identities(projected.remoteUploadRefs).sort()).toEqual(identities(row.upload_refs).sort());
-        expect(projected.remoteUploadRefs).toEqual(row.upload_refs);
+        expect(identities(projected.remoteUploadRefs).sort(), `${label} ${platform}: 식별자`).toEqual(identities(row.upload_refs).sort());
+        expect(projected.remoteUploadRefs, `${label} ${platform}: remoteUploadRefs`).toEqual(row.upload_refs);
       }
       // 한 값은 base 아니면 한 플랫폼 overrides(또는 양쪽 overrides)에만 있다. base와 overrides가 같은 키를 갖지 않는다.
       for (const platform of platforms) {
-        expect(Object.keys(result.base.remoteUploadRefs).filter((role) => role in result.overrides[platform].remoteUploadRefs)).toEqual([]);
-        expect(Object.keys(result.base.colors).filter((role) => role in result.overrides[platform].colors)).toEqual([]);
+        expect(Object.keys(result.base.remoteUploadRefs).filter((role) => role in result.overrides[platform].remoteUploadRefs), `${label} ${platform}: base/overrides 이미지 겹침`).toEqual([]);
+        expect(Object.keys(result.base.colors).filter((role) => role in result.overrides[platform].colors), `${label} ${platform}: base/overrides 색 겹침`).toEqual([]);
       }
     }
     // 생성기가 두 플랫폼 쌍과 같은 에셋 쌍을 실제로 만들었는지(빈 통과 방지).
     expect(withBoth).toBeGreaterThan(150);
     expect(withSameAsset).toBeGreaterThan(10);
-  });
+    // 이 테스트는 CPU를 많이 쓴다: 혼자 돌면 약 1.5초, 전체 스위트가 병렬로 돌면 5~6초까지 늘어 기본 5초 제한에 걸린 적이 있다(단언 실패가 아니라 시간 초과였다).
+  }, 120_000);
 });
