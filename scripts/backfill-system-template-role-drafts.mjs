@@ -34,7 +34,7 @@ export async function run(options, { env = process.env, fetchImpl = globalThis.f
   if (options.apply || options.restore) {
     let hostname;
     try { hostname = new URL(base).hostname; } catch { throw new Error("접속 설정이 올바르지 않습니다."); }
-    if (hostname !== `${options.project}.supabase.co`) throw new Error("프로젝트가 일치하지 않습니다.");
+    if (options.project === "local" ? !["127.0.0.1", "localhost"].includes(hostname) : hostname !== `${options.project}.supabase.co`) throw new Error("프로젝트가 일치하지 않습니다.");
   }
   const headers = { apikey: key, authorization: `Bearer ${key}` };
   const request = async (path, init) => {

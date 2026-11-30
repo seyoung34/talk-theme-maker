@@ -11,6 +11,17 @@ describe("role draft backfill", () => {
     expect(() => parseArgs(["--apply", "--project", "sentinel"])).toThrow();
     expect(() => parseArgs(["--apply", "--backup", "file"])).toThrow();
   });
+  it("limits local project confirmation to loopback and preserves remote ref checks", async () => {
+    const fetchImpl = async () => ({ ok: true, json: async () => [] });
+    const check = (url, project) => run({ restore: "missing-backup.json", project }, { env: { NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_SECRET_KEY: "test" }, fetchImpl });
+    for (const url of ["http://127.0.0.1:54321", "http://localhost:54321"]) {
+      await expect(check(url, "local")).rejects.toThrow(/ENOENT/);
+      await expect(check(url, "other")).rejects.toThrow("프로젝트가 일치하지 않습니다.");
+    }
+    await expect(check("https://example.supabase.co", "local")).rejects.toThrow("프로젝트가 일치하지 않습니다.");
+    await expect(check("https://example.supabase.co", "example")).rejects.toThrow(/ENOENT/);
+    await expect(check("https://example.supabase.co", "other")).rejects.toThrow("프로젝트가 일치하지 않습니다.");
+  });
   it("backs up before writing, skips fresh rows and restores only five columns", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "role-backfill-"));
     const backup = path.join(dir, "backup.json");
