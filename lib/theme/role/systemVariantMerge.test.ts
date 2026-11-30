@@ -70,7 +70,10 @@ describe("mergeSystemVariantViews: 양쪽 variant를 role 하나로", () => {
     });
     expect(merged.roleDraft.uploads.chat_background).toEqual([upload("a")]);
     expect(merged.roleDraft.bubble.geometry.bubble_me_1).toEqual(geometry);
-    expect(merged.conflicts).toEqual(expect.arrayContaining([{ bucket: "uploads", role: "chat_background" }, { bucket: "geometry", role: "bubble_me_1" }]));
+    expect(merged.conflicts).toEqual(expect.arrayContaining([
+      { bucket: "uploads", role: "chat_background", otherPlatform: "ios", reason: "differs" },
+      { bucket: "geometry", role: "bubble_me_1", otherPlatform: "ios", reason: "differs" },
+    ]));
   });
 
   it("활성 variant에 없는 반대 variant의 업로드·말풍선은 정본에 들어가 뷰에 투영된다", () => {

@@ -52,7 +52,7 @@ import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
-import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
+import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
 import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
 import { useSingleEditorTab } from "@/components/project/hooks/useSingleEditorTab";
 import { useUnsavedChangesWarning } from "@/components/project/hooks/useUnsavedChangesWarning";
@@ -263,7 +263,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     draft,
     getDraft,
     replaceDraft,
-    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate), roleMerged: Boolean(activeSystemTemplate?.roleMerge) },
+    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate), roleMerged: isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge) },
     isBusy: isPlatformSwitchBusy,
     isMaterializationPending,
     onSwitchBlocked: handlePlatformSwitchBlocked,

@@ -14,7 +14,7 @@ import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
-import { resolveRecordDraft, userTemplateRecordToThemeDraft } from "@/lib/theme/role/persistence";
+import { isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft } from "@/lib/theme/role/persistence";
 import { createRoleDraftFromView, prepareRestoredEditorState } from "@/lib/theme/role/editorState";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { mergeSystemVariantViews, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
@@ -62,7 +62,12 @@ type UseEditorBootstrapOptions = {
    */
   seedRoleDraft?: (roleDraft: RoleDraft | undefined) => void;
   skipDefaultSelectionReset: () => void;
+  /** 반대 variant 조회·수화·합침을 기다릴 최대 시간(ms). 넘기면 이 variant만 연다. 테스트가 줄여 쓴다. */
+  systemVariantTimeoutMs?: number;
 };
+
+/** 시스템 템플릿의 반대 플랫폼 variant를 읽어 합치는 데 기다리는 기본 시간. 넘기면 합치지 않고 이 variant만 연다. */
+export const defaultSystemVariantTimeoutMs = 8000;
 
 export function useEditorBootstrap({
   enabled = true,
@@ -95,6 +100,7 @@ export function useEditorBootstrap({
   replaceDraft,
   seedRoleDraft,
   skipDefaultSelectionReset,
+  systemVariantTimeoutMs = defaultSystemVariantTimeoutMs,
 }: UseEditorBootstrapOptions) {
   useEffect(() => {
     if (!enabled) return;
@@ -310,10 +316,11 @@ export function useEditorBootstrap({
           });
           if (!active) return;
           const variantDraft = systemVariantToThemeDraft(savedTemplate, previewUploads);
-          // 읽기 플래그가 켜져 있으면(`seedRoleDraft` 있음) 같은 bundle의 반대 플랫폼 variant를 함께 읽어 role 하나로 합친다(role 모델 3a).
-          // 플래그가 꺼져 있으면 반대 variant를 조회하지도 않는다(이전과 같다). 반대 variant가 없거나 읽기·합치기가 실패하면 null이다.
-          const merged = seedRoleDraft && payload.platform === savedTemplate.platform
-            ? await mergeCounterpartSystemVariant({ saved: savedTemplate, activeView: variantDraft, hydratePreviewUploads })
+          // 읽기 플래그(`seedRoleDraft` 있음)와 시스템 템플릿 전환 플래그가 모두 켜져 있으면 같은 bundle의 반대 플랫폼 variant를 함께 읽어
+          // role 하나로 합친다(role 모델 3a). 둘 중 하나라도 꺼져 있으면 반대 variant를 조회·수화·합침하지 않는다(이전과 같다).
+          // 반대 variant가 없거나 읽기·합치기가 실패하거나 시간이 넘으면 null이다.
+          const merged = seedRoleDraft && isSystemTemplateSwitchEnabled() && payload.platform === savedTemplate.platform
+            ? await mergeCounterpartSystemVariant({ saved: savedTemplate, activeView: variantDraft, hydratePreviewUploads, timeoutMs: systemVariantTimeoutMs })
             : null;
           if (!active) return;
           setInitialLoadState(createInitialLoadProgress("편집 화면을 구성하는 중입니다.", progressTotal - 1, progressTotal));
@@ -469,15 +476,17 @@ async function mergeCounterpartSystemVariant({
   saved,
   activeView,
   hydratePreviewUploads,
+  timeoutMs,
 }: {
   saved: SystemTemplateMetadataRecord;
   activeView: ThemeDraft;
   hydratePreviewUploads: UseEditorBootstrapOptions["hydratePreviewUploads"];
+  timeoutMs: number;
 }): Promise<{ roleDraft: RoleDraft; view: ThemeDraft; roleMerge: SystemTemplateRoleMerge } | null> {
   const bundleId = saved.bundleId;
   if (!bundleId) return null;
   const otherPlatform: ThemePlatform = saved.platform === "android" ? "ios" : "android";
-  try {
+  const load = async () => {
     const other = await systemTemplateRepository.getVariantMetadataByBundle(bundleId, otherPlatform);
     if (!other || other.platform !== otherPlatform || other.baseTemplateId !== saved.baseTemplateId) return null;
     const unhydrated = systemVariantToThemeDraft(other, {});
@@ -488,10 +497,31 @@ async function mergeCounterpartSystemVariant({
       active: { platform: saved.platform, view: activeView },
       other: { platform: other.platform, view: { ...unhydrated, uploads } },
     });
-    return { roleDraft: merged.roleDraft, view: merged.view, roleMerge: { variantIds: { [saved.platform]: saved.id, [other.platform]: other.id } } };
+    return {
+      roleDraft: merged.roleDraft,
+      view: merged.view,
+      roleMerge: {
+        variantIds: { [saved.platform]: saved.id, [other.platform]: other.id },
+        conflicts: merged.conflicts,
+        needsResize: merged.needsResize,
+      },
+    };
+  };
+  // 조회·수화가 끝나지 않아도 편집기가 영영 열리지 않으면 안 된다. 시간이 넘으면 이 variant만 연다(늦게 끝난 결과는 버린다).
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`Counterpart system template variant was not ready within ${timeoutMs}ms; opening a single variant.`);
+      resolve(null);
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([load(), timeout]);
   } catch (error) {
     console.error(error);
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

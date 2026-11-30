@@ -98,9 +98,11 @@ async function renderEditor({
   mode = "user",
   platform = "android",
   systemTemplate = false,
-}: { env?: Env; isAdmin?: boolean; mode?: "user" | "admin"; platform?: ThemePlatform; systemTemplate?: boolean | "merged" } = {}) {
+  switchFlag = "1",
+}: { env?: Env; isAdmin?: boolean; mode?: "user" | "admin"; platform?: ThemePlatform; systemTemplate?: boolean | "merged"; switchFlag?: string } = {}) {
   vi.stubEnv("NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED", env.toggle);
   vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", env.read);
+  vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", switchFlag);
   stubSession(isAdmin);
   render(<ProjectImporterClient mode={mode} />);
   const view = createInitialThemeDraft(platform, "basic");
@@ -224,6 +226,15 @@ describe("플랫폼 토글 동작", () => {
     expect(screen.queryByRole("status")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "iOS" }));
     expect(debug().getPlatform()).toBe("ios");
+  });
+
+  it("합침 표시가 있어도 시스템 템플릿 전환 플래그가 꺼져 있으면 전환을 거부하고 기존 안내를 보인다", async () => {
+    await renderEditor({ systemTemplate: "merged", switchFlag: "0" });
+    const ios = screen.getByRole("button", { name: "iOS" }) as HTMLButtonElement;
+    expect(ios.disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe("내 템플릿 저장 후 전환");
+    await userEvent.click(ios);
+    expect(debug().getPlatform()).toBe("android");
   });
 
   it("합쳐 연 시스템 템플릿은 전환한 플랫폼의 variant를 내보내기 출처로 보낸다(합치지 않았으면 연 variant 그대로)", async () => {

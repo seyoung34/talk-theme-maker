@@ -86,6 +86,7 @@ async function open(platform: ThemePlatform, options: Options) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", "1");
   takeTemplateStartPayload.mockReset();
   readAutosaveDraft.mockReset().mockResolvedValue(null);
   getMetadata.mockReset().mockImplementation(async (id: string) => (id === "v-android" ? androidVariant() : id === "v-ios" ? iosVariant() : null));
@@ -109,7 +110,7 @@ describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽�
     expect(view.colors[slotId("main_header_color", "android")]).toBe("#FF111111");
     expect(Object.values(view.colors)).not.toContain("#FF222222");
     // 전환 허용 표시와, 합친 variant ID(플랫폼별).
-    expect(activeSystemTemplate(options)?.roleMerge).toEqual({ variantIds: { android: "v-android", ios: "v-ios" } });
+    expect(activeSystemTemplate(options)?.roleMerge).toEqual({ variantIds: { android: "v-android", ios: "v-ios" }, conflicts: [], needsResize: [] });
     expect(options.hydratePreviewUploads).toHaveBeenCalledTimes(2);
   });
 
