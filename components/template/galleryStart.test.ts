@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectStartVariant } from "./galleryStart";
+import { rememberSystemStartPlatform, selectStartVariant } from "./galleryStart";
 import { readLastPlatform, saveLastPlatform } from "@/components/project/lastPlatform";
 
 describe("system template start variant", () => {
@@ -9,6 +9,15 @@ describe("system template start variant", () => {
     expect(selectStartVariant(variants, "android", variants.android, true)).toBe(variants.android);
     expect(selectStartVariant(variants, "ios", variants.android, false)).toBeUndefined();
     expect(selectStartVariant(variants, "ios", variants.android, true)).toBe(variants.android);
+    expect(readLastPlatform()).toBe("ios");
+    localStorage.clear();
+  });
+
+  it("remembers a matching variant start but preserves the preference for a fallback", () => {
+    saveLastPlatform("android");
+    rememberSystemStartPlatform("ios", "ios");
+    expect(readLastPlatform()).toBe("ios");
+    rememberSystemStartPlatform("ios", "android");
     expect(readLastPlatform()).toBe("ios");
     localStorage.clear();
   });

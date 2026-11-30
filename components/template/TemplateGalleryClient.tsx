@@ -28,7 +28,7 @@ import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
-import { selectStartVariant } from "@/components/template/galleryStart";
+import { rememberSystemStartPlatform, selectStartVariant } from "@/components/template/galleryStart";
 
 type GalleryTemplateItem =
   | {
@@ -74,6 +74,7 @@ type TemplatePreviewModel = {
 type PendingTemplateStart = {
   payload: ThemeStartPayload;
   analytics: { templateKey: string; templateSource: "base" | "system" | "user"; platform: ThemePlatform };
+  preferredSystemPlatform?: ThemePlatform;
 };
 
 export default function TemplateGalleryClient() {
@@ -119,7 +120,7 @@ export default function TemplateGalleryClient() {
     onStart: (platform: ThemePlatform) => {
       if (item.kind === "system") {
         const variant = selectStartVariant(item.variants, platform, item.previewTemplate, roleStart);
-        if (variant) startSystemTemplateWithPlatform(variant, variant.platform);
+        if (variant) startSystemTemplateWithPlatform(variant, variant.platform, roleStart ? platform : undefined);
       } else {
         start(item.baseTemplate, platform);
       }
@@ -375,6 +376,7 @@ export default function TemplateGalleryClient() {
       platform: analytics.platform,
     });
     localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}) }));
+    if (startRequest.preferredSystemPlatform) rememberSystemStartPlatform(startRequest.preferredSystemPlatform, payload.platform);
     router.push("/edit");
   };
 
@@ -428,10 +430,11 @@ export default function TemplateGalleryClient() {
     setUserTemplatePreviewUrls({});
   };
 
-  const startSystemTemplateWithPlatform = (template: SystemTemplateSummary, platform: ThemePlatform) => {
+  const startSystemTemplateWithPlatform = (template: SystemTemplateSummary, platform: ThemePlatform, preferredSystemPlatform?: ThemePlatform) => {
     requestTemplateStart({
       payload: { templateId: template.baseTemplateId, platform, systemTemplateId: template.id, systemTemplateBundleId: template.bundleId ?? template.id, editMode: "user" },
       analytics: { templateKey: `system:${template.bundleId ?? template.id}`, templateSource: "system", platform },
+      ...(preferredSystemPlatform ? { preferredSystemPlatform } : {}),
     });
   };
 
