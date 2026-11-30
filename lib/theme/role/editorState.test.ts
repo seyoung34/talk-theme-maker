@@ -200,6 +200,17 @@ describe("getPlatformSwitchBlock", () => {
     expect(getPlatformSwitchBlock({ ...ok, activeSystemTemplate: true })).toBe("system-template");
     expect(getPlatformSwitchBlock({ ...ok, activeSystemTemplate: true, activeUserTemplate: true })).toBeNull();
   });
+  it("시스템 템플릿의 양쪽 variant를 합쳐 열었으면(roleMerged) 저장 없이 전환을 허용한다", () => {
+    expect(getPlatformSwitchBlock({ ...ok, activeSystemTemplate: true, roleMerged: true })).toBeNull();
+    expect(getPlatformSwitchBlock({ ...ok, activeSystemTemplate: true, roleMerged: false })).toBe("system-template");
+  });
+  it("합쳐 열었어도 플래그 꺼짐·준비 전·저장/내보내기 중·재료화 대기는 그대로 막는다", () => {
+    const merged = { ...ok, activeSystemTemplate: true, roleMerged: true };
+    expect(getPlatformSwitchBlock({ ...merged, enabled: false })).toBe("disabled");
+    expect(getPlatformSwitchBlock({ ...merged, ready: false })).toBe("not-ready");
+    expect(getPlatformSwitchBlock({ ...merged, busy: true })).toBe("busy");
+    expect(getPlatformSwitchBlock({ ...merged, materializationPending: true })).toBe("materialization-pending");
+  });
 });
 
 describe("prepareRestoredEditorState", () => {

@@ -152,6 +152,15 @@ describe("useRoleEditorState", () => {
     expect(view.result.current.role.getSwitchBlock("ios")).toBe("system-template");
   });
 
+  it("양쪽 variant를 합쳐 연 시스템 템플릿은 저장 없이 전환하고, 합치지 않았으면 여전히 거부한다", () => {
+    const merged = setupEditor({ guard: { activeSystemTemplate: true, roleMerged: true } });
+    act(() => { merged.view.result.current.role.switchPlatform("ios"); });
+    expect(merged.view.result.current.platform).toBe("ios");
+    const notMerged = setupEditor({ guard: { activeSystemTemplate: true, roleMerged: false } });
+    act(() => { notMerged.view.result.current.role.switchPlatform("ios"); });
+    expect(notMerged.view.result.current.platform).toBe("android");
+  });
+
   it("내 템플릿으로 저장된 시스템 템플릿 작업은 전환할 수 있다", () => {
     const { view } = setupEditor({ guard: { activeSystemTemplate: true, activeUserTemplate: true } });
     act(() => { view.result.current.role.switchPlatform("ios"); });

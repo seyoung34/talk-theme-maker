@@ -42,6 +42,7 @@ import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAss
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { buildCandidateSelectedParams } from "@/lib/analytics/assetKey";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
@@ -262,7 +263,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     draft,
     getDraft,
     replaceDraft,
-    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate) },
+    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate), roleMerged: Boolean(activeSystemTemplate?.roleMerge) },
     isBusy: isPlatformSwitchBusy,
     isMaterializationPending,
     onSwitchBlocked: handlePlatformSwitchBlocked,
@@ -413,7 +414,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       templateId,
       platform,
       userTemplateId: activeUserTemplate?.id,
-      systemTemplateId: activeSystemTemplate?.id,
+      systemTemplateId: getSystemVariantIdForPlatform(activeSystemTemplate, platform),
       systemTemplateBundleId: systemTemplateBundleId ?? activeSystemTemplate?.bundleId,
       editMode: mode,
     });
@@ -679,7 +680,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     cancelExport,
   } = useProjectExport({
     systemTemplateBundleId: activeSystemTemplate && !activeUserTemplate ? (systemTemplateBundleId ?? activeSystemTemplate.bundleId) : null,
-    systemTemplateVariantId: activeUserTemplate ? null : activeSystemTemplate?.id,
+    // 합쳐 연 시스템 템플릿은 활성 플랫폼의 variant를 출처로 기록한다(분석용). 합치지 않았으면 연 variant 그대로다.
+    systemTemplateVariantId: activeUserTemplate ? null : getSystemVariantIdForPlatform(activeSystemTemplate, platform),
     // 내 템플릿 작업만 파생 출처를 보낸다. 직접 사용 경로와 한 export에 함께 실리지 않는다.
     sourceSystemTemplateBundleId: activeUserTemplate ? sourceSystemTemplateBundleId : null,
     activeTemplate,
