@@ -13,32 +13,38 @@ for (const platform of ["ios", "android"] as const) test(`${platform} 엔진 합
     stdin: {
       contents: `
         import { parseEngineResultManifest } from "./lib/theme/engineResult/manifest";
-        import { engineResultToUserTemplate } from "./lib/theme/engineResult/toUserTemplate";
-        import { applyComposedBubbles } from "./lib/theme/engineResult/compose/applyComposedBubbles";
+        import { engineResultToRoleDraft } from "./lib/theme/engineResult/toRoleDraft";
+        import { projectDraftToPlatform } from "./lib/theme/role/projection";
+        import { applyComposedBubblesToRoleDraft } from "./lib/theme/engineResult/compose/applyComposedRoleBubbles";
         import { saveUserTemplate, getUserTemplate } from "./lib/theme/userTemplates";
         window.runEngineStorageTest = async (raw, encoded, platform) => {
           const parsed = parseEngineResultManifest(raw);
           if (!parsed.ok) throw new Error(parsed.issues.join('; '));
           const manifest = parsed.manifest;
           const files = new Map(manifest.assets.map(a => [a.path, new Blob([new Uint8Array(a.bytes)], {type:a.mediaType})]));
-          const imported = engineResultToUserTemplate(manifest, {platform, files});
+          const imported = engineResultToRoleDraft(manifest, files, {activePlatform: platform});
           if (!imported.ok) throw new Error(imported.issues.join('; '));
           const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
           const artwork = new Blob([bytes], {type:'image/png'});
           files.set(manifest.bubbles.characterPath, artwork);
           if (manifest.bubbles.partnerPath) files.set(manifest.bubbles.partnerPath, artwork);
-          const composed = await applyComposedBubbles(imported.draft, manifest, files);
+          const composed = await applyComposedBubblesToRoleDraft(imported.draft, manifest, files);
           if (!composed.ok) throw new Error(composed.issues.join('; '));
-          const saved = await saveUserTemplate(composed.draft);
+          const projected = projectDraftToPlatform(composed.draft, platform).draft;
+          const saved = await saveUserTemplate({ name: imported.name, templateId: "basic", platform,
+            colors: projected.colors, uploads: projected.uploads, candidateSelections: projected.candidateSelections,
+            bubbleEdits: { geometry: projected.bubbleGeometry, markers: projected.bubbleMarkers, insets: projected.bubbleInsets, stretch: projected.bubbleStretch, flipX: projected.bubbleFlipX },
+            bubbleDesigns: projected.bubbleDesigns, bubbleDecorationSources: projected.bubbleDecorationSources,
+            sourceSystemTemplateBundleId: null, roleDraft: composed.draft });
           const restored = await getUserTemplate(saved.id);
           if (!restored) throw new Error('missing restored template');
-          const bubbleIds = Object.keys(composed.draft.uploads).filter(id => id.includes('bubble'));
+          const bubbleIds = Object.keys(projected.uploads).filter(id => id.includes('bubble'));
           const equal = async (a,b) => a && b && Array.from(new Uint8Array(await a.arrayBuffer())).join(',') === Array.from(new Uint8Array(await b.arrayBuffer())).join(',');
-          const images = await Promise.all(bubbleIds.map(async id => equal(composed.draft.uploads[id][0].file, restored.uploads[id]?.[0]?.file)));
-          const sources = Object.keys(composed.draft.bubbleDecorationSources || {});
-          const sourceBytes = await Promise.all(sources.map(async id => equal(composed.draft.bubbleDecorationSources[id], restored.bubbleDecorationSources?.[id])));
-          const designsEqual = JSON.stringify(composed.draft.bubbleDesigns) === JSON.stringify(restored.bubbleDesigns);
-          const geometryEqual = JSON.stringify(composed.draft.bubbleEdits.geometry) === JSON.stringify(restored.bubbleEdits.geometry);
+          const images = await Promise.all(bubbleIds.map(async id => equal(projected.uploads[id][0].file, restored.uploads[id]?.[0]?.file)));
+          const sources = Object.keys(projected.bubbleDecorationSources || {});
+          const sourceBytes = await Promise.all(sources.map(async id => equal(projected.bubbleDecorationSources[id], restored.bubbleDecorationSources?.[id])));
+          const designsEqual = JSON.stringify(projected.bubbleDesigns) === JSON.stringify(restored.bubbleDesigns);
+          const geometryEqual = JSON.stringify(projected.bubbleGeometry) === JSON.stringify(restored.bubbleEdits.geometry);
           localStorage.setItem('kakaotalk-theme-maker:editor-session:user:v1', JSON.stringify({ templateId: saved.templateId, platform: saved.platform, userTemplateId: saved.id, editMode: 'user' }));
           return {platform:restored.platform, name: saved.name, bubbleCount:bubbleIds.length, images, sources:sources.length, sourceBytes, designs:Object.keys(restored.bubbleDesigns || {}).length, geometry:Object.keys(restored.bubbleEdits.geometry).length, designsEqual, geometryEqual};
         };
