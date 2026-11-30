@@ -54,6 +54,14 @@ export function isRoleDraftReadEnabled(): boolean {
   return process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED?.trim() === "1";
 }
 
+/**
+ * 시스템 템플릿을 양쪽 variant 합쳐 열고 저장 없이 전환하는 기능 플래그(role 모델 3a). 읽기 플래그와 별개다.
+ * 꺼짐(기본)이면 시스템 템플릿 열기는 지금과 완전히 같다: 반대 variant를 조회·수화하지 않고, 합치지 않고, 전환은 "내 템플릿 저장 후"만 된다.
+ */
+export function isSystemTemplateSwitchEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED?.trim() === "1";
+}
+
 // ---------------------------------------------------------------------------
 // 서명
 // ---------------------------------------------------------------------------

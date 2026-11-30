@@ -70,7 +70,10 @@ export type PlatformSwitchBlock =
   | "same-platform"
   /** 불러오는 중이거나 시작 상태가 확정되지 않았다. */
   | "not-ready"
-  /** 시스템 템플릿을 열었고 내 템플릿으로 저장하지 않았다. "내 템플릿 저장 후 전환"을 유지한다. */
+  /**
+   * 시스템 템플릿을 열었고 내 템플릿으로 저장하지 않았으며, 양쪽 variant를 합쳐 열지도 못했다(`roleMerged` 아님).
+   * "내 템플릿 저장 후 전환"을 유지한다. 합쳐 연 경우(role 모델 3a)에는 이 이유로 막지 않는다.
+   */
   | "system-template"
   /** 저장·내보내기·저장 대화상자가 진행 중이다. */
   | "busy"
@@ -84,6 +87,8 @@ export type PlatformSwitchContext = {
   ready: boolean;
   activeSystemTemplate: boolean;
   activeUserTemplate: boolean;
+  /** 시스템 템플릿의 양쪽 variant를 role 하나로 합쳐 열었다. 없으면 합치지 않은 것이다. */
+  roleMerged?: boolean;
   busy: boolean;
   materializationPending: boolean;
 };
@@ -93,7 +98,7 @@ export function getPlatformSwitchBlock(context: PlatformSwitchContext): Platform
   if (!context.enabled) return "disabled";
   if (context.current === context.next) return "same-platform";
   if (!context.ready) return "not-ready";
-  if (context.activeSystemTemplate && !context.activeUserTemplate) return "system-template";
+  if (context.activeSystemTemplate && !context.activeUserTemplate && !context.roleMerged) return "system-template";
   if (context.busy) return "busy";
   if (context.materializationPending) return "materialization-pending";
   return null;

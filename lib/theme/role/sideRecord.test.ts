@@ -438,6 +438,70 @@ describe("읽기: 구버전이 본 레코드를 덮어쓴 경우", () => {
   });
 });
 
+describe.each([["꺼짐(기본)", false], ["켜짐", true]])("시스템 템플릿 양쪽 variant 합침(roleMerge, 3a) 자동 저장과의 공존: SYSTEM_TEMPLATE_SWITCH %s", (_label, switchOn) => {
+  const roleMerge = { variantIds: { android: "system-template:a", ios: "system-template:i" }, conflicts: [] };
+  const activeSystemTemplate = (extra: Record<string, unknown> = {}) => ({
+    id: "system-template:a", bundleId: "bundle-1", title: "시스템", tags: [], status: "published", visibility: "public", pricingType: "free", createdAt: 1, ...extra,
+  });
+  const mergedInput = (): EditorAutosaveInput => ({
+    ...autosaveInput("android", fullRoleDraft()),
+    source: { templateId: "basic", platform: "android", templateName: "시스템", activeSystemTemplate: activeSystemTemplate({ roleMerge }) as never, systemTemplateBundleId: "bundle-1" },
+  });
+
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", switchOn ? "1" : "");
+  });
+
+  it("roleMerge가 있는 자동 저장도 보조 레코드를 쓰고 본 레코드의 roleMerge는 그대로 둔다", async () => {
+    const written = await writeAutosaveDraft(mergedInput(), null);
+    if (written.status !== "saved") throw new Error();
+    const main = await withThemeDatabaseStore<EditorAutosaveDraft>(themeDatabaseStores.editorAutosaveDrafts, "readonly", (store) => store.get("editor-autosave:user"));
+    expect(main.source.activeSystemTemplate?.roleMerge).toEqual(roleMerge);
+    const side = await getSide("autosave", "editor-autosave:user");
+    expect(side?.binding).toBe(autosaveBinding(written.record.createdAt, ["basic", undefined, "system-template:a", "bundle-1"]));
+    expect(side?.roleDraft.colors[iosOnly]).toBe("#FF0A0B0C");
+  });
+
+  it("구버전이 roleMerge를 모르고 같은 시스템 템플릿으로 덮어써도(roleMerge 유실) 숨겨진 role이 보존된다", async () => {
+    await writeAutosaveDraft(mergedInput(), null);
+    const main = await withThemeDatabaseStore<EditorAutosaveDraft>(themeDatabaseStores.editorAutosaveDrafts, "readonly", (store) => store.get("editor-autosave:user"));
+    const withoutMerge = { ...(main.source.activeSystemTemplate as Record<string, unknown>) };
+    delete withoutMerge.roleMerge;
+    const rewritten: Record<string, unknown> = { ...main, source: { ...main.source, activeSystemTemplate: withoutMerge } };
+    delete rewritten.schema;
+    delete rewritten.roleDraft;
+    delete rewritten.mirrorSig;
+    await withThemeDatabaseStore(themeDatabaseStores.editorAutosaveDrafts, "readwrite", (store) => store.put(rewritten));
+    const record = await readAutosaveDraft("user");
+    expect(record?.sideRoleDraft?.colors[iosOnly]).toBe("#FF0A0B0C");
+    const resolved = resolve(record);
+    expect(resolved).toMatchObject({ ok: true, via: "side" });
+  });
+
+  it("구버전이 같은 묶음의 다른 variant(다른 시스템 템플릿 id)로 교체해 쓰면 옛 숨겨진 값은 붙지 않는다", async () => {
+    await writeAutosaveDraft(mergedInput(), null);
+    const main = await withThemeDatabaseStore<EditorAutosaveDraft>(themeDatabaseStores.editorAutosaveDrafts, "readonly", (store) => store.get("editor-autosave:user"));
+    const rewritten: Record<string, unknown> = { ...main, source: { ...main.source, activeSystemTemplate: activeSystemTemplate({ id: "system-template:i" }) } };
+    delete rewritten.schema;
+    delete rewritten.roleDraft;
+    delete rewritten.mirrorSig;
+    await withThemeDatabaseStore(themeDatabaseStores.editorAutosaveDrafts, "readwrite", (store) => store.put(rewritten));
+    expect((await readAutosaveDraft("user"))?.sideRoleDraft).toBeUndefined();
+  });
+
+  it("롤백 없이 새 버전이 이어 쓰면 본 레코드의 roleDraft가 이기고 roleMerge·보조 레코드가 함께 유지된다", async () => {
+    const first = await writeAutosaveDraft(mergedInput(), null);
+    if (first.status !== "saved") throw new Error();
+    const next = await writeAutosaveDraft(mergedInput(), first.record.updatedAt);
+    expect(next.status).toBe("saved");
+    const record = await readAutosaveDraft("user");
+    expect(record?.sideRoleDraft).toBeUndefined();
+    expect(record?.source.activeSystemTemplate?.roleMerge).toEqual(roleMerge);
+    expect(resolve(record)).toMatchObject({ ok: true, via: "roleDraft" });
+    expect(await getSide("autosave", "editor-autosave:user")).toBeDefined();
+  });
+});
+
 describe("읽기: 복구 초안·내 템플릿", () => {
   it("복구 초안: 구버전이 덮어쓰면(토큰 유지) 보조 레코드의 숨겨진 role이 보존되고, 토큰이 다르면 쓰지 않는다", async () => {
     const recovery = await saveRecoveryDraft({

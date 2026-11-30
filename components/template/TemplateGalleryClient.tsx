@@ -21,6 +21,7 @@ import { getThemeSlots, templateStartStorageKey, themeTemplates, type ThemeAsset
 import { describeAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { deleteUserTemplate, getUserTemplate, listUserTemplateRecords, toUserTemplateSummary, type UserTemplateRecord, type UserTemplateSummary } from "@/lib/theme/userTemplates";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 import type { ThemeStartPayload } from "@/lib/theme/templates";
 
@@ -430,7 +431,7 @@ export default function TemplateGalleryClient() {
         templateId: recentWork.source.templateId,
         platform: recentWork.source.platform,
         userTemplateId: recentWork.source.activeUserTemplate?.id,
-        systemTemplateId: recentWork.source.activeSystemTemplate?.id,
+        systemTemplateId: getSystemVariantIdForPlatform(recentWork.source.activeSystemTemplate, recentWork.source.platform),
         systemTemplateBundleId: recentWork.source.systemTemplateBundleId ?? recentWork.source.activeSystemTemplate?.bundleId,
         editMode: "user",
       },

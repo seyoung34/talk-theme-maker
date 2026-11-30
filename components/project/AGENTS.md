@@ -14,6 +14,7 @@ Main `/edit` editor UI. Key files: `ProjectImporterClient.tsx` orchestrates edit
 - With `NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1` the editor also holds a canonical `RoleDraft` (`hooks/useRoleEditorState.ts`); `draft` stays the active-platform slot view. Do not add per-platform value copies — switch with `switchPlatform` (re-projection). New persisted editor state must go through the `RoleDraft`, not only the slot view, or it is dropped on a platform switch.
 
 - `readAutosaveDraft`/`readRecoveryDraft`/`getUserTemplate` may return a `sideRoleDraft` (role-model S2 side record, read flag on, only when the main record lacks a usable `roleDraft`). Pass it to `resolveRecordDraft` as `sideRoleDraft`; never persist it back.
+- A system template opened with both variants merged (`activeSystemTemplate.roleMerge`, role-model 3a) may switch platform without saving only when `NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED=1` too; do not infer this from `activeSystemTemplate` alone, and never write the server variants from the editor state.
 
 ## Avoid
 
