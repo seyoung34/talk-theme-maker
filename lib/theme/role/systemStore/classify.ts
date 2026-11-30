@@ -1,7 +1,9 @@
 import { parseBubbleGeometryMap } from "@/lib/theme/bubbleGeometry";
 import { normalizeThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotCandidateSelections, SlotColors } from "@/lib/theme/project/state";
+import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { aliasKeyToPlatformRole } from "@/lib/theme/role/aliases";
+import { baseCandidateId } from "@/lib/theme/role/ownedId";
 import {
   createEmptyRoleDraft,
   liftDraftFromPlatform,
@@ -71,7 +73,7 @@ export type ClassifiedEntry = {
   /** 이 값을 가진 variant의 플랫폼. */
   platforms: ThemePlatform[];
   detail?: EntryDetail;
-  /** 같은 role의 이미지가 달라서 후보 선택 id가 따라 달라진 것. role 집계에서 제외한다. */
+  /** role 집계에서 제외하는 후보 선택: 편집기가 열 때 채우는 시작 선택(`<role>:base`·자동 색상)이거나, 같은 role의 이미지가 달라서 선택 id가 따라 달라진 것. */
   derived?: boolean;
 };
 
@@ -118,8 +120,10 @@ export type BundleClassification = {
   roles: Partial<Record<string, EntryClass>>;
   roundTrip: Partial<Record<ThemePlatform, RoundTripResult>>;
   mergeSimulation: MergeSimulation[];
-  /** 레거시 슬롯 키/자동 선택 정규화가 raw 행의 색·선택을 바꾼 variant. */
+  /** 레거시 슬롯 키 정규화가 raw 행의 색을 바꾼 variant. */
   legacyNormalized: ThemePlatform[];
+  /** 편집기가 열 때 시작 선택(자동 색상·기본 후보)을 채우거나 고쳐 raw 행의 후보 선택이 달라진 variant. */
+  selectionsNormalized: ThemePlatform[];
   /** 같은 role의 양쪽 이미지에서, role 키로 올린 뒤 같은 업로드 id인데 내용이 다른 role 수(정본으로 합치면 한 항목으로 합류할 후보). */
   idCollisionRoles: string[];
   /** 같은 role 양쪽에 서로 다른 이미지가 있고 한쪽이라도 `catalogMetadata` 크기를 모르는 role 수. */
@@ -189,7 +193,7 @@ function toMetadataRecord(row: SystemVariantRow, platform: ThemePlatform, issues
   };
 }
 
-type VariantView = { platform: ThemePlatform; rowId: string; view: ThemeDraft; legacyNormalized: boolean };
+type VariantView = { platform: ThemePlatform; rowId: string; view: ThemeDraft; colorsNormalized: boolean; selectionsNormalized: boolean };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // role 키 공간의 버킷 접근
@@ -337,9 +341,13 @@ function toView(row: SystemVariantRow, platform: ThemePlatform, issues: string[]
   try {
     const record = toMetadataRecord(row, platform, issues);
     const view = systemVariantToThemeDraft(record, {});
-    const legacyNormalized =
-      !same(record.overrides.colors, view.colors) || !same(record.overrides.candidateSelections, view.candidateSelections);
-    return { platform, rowId: row.id, view: normalizeThemeDraft(view), legacyNormalized };
+    return {
+      platform,
+      rowId: row.id,
+      view: normalizeThemeDraft(view),
+      colorsNormalized: !same(record.overrides.colors, view.colors),
+      selectionsNormalized: !same(record.overrides.candidateSelections, view.candidateSelections),
+    };
   } catch {
     issues.push(`view-failed:${row.id}`);
     return undefined;
@@ -438,10 +446,14 @@ export function classifyBundleVariants(input: BundleVariantsInput): BundleClassi
     }
   }
 
-  // 후보 선택 id는 같은 role의 이미지가 달라지면 따라 달라진다. 이미지 분류가 정본이므로 role 집계에서 뺀다.
+  // 시작 선택(`<role>:base`·자동 색상)은 관리자가 고른 값이 아니라 편집기가 채운 기본값이라 role 집계에서 뺀다.
+  // 후보 선택 id는 같은 role의 이미지가 달라지면 따라 달라진다. 이미지 분류가 정본이므로 이것도 뺀다.
+  const isStartSelection = (key: string, value: unknown) => value === baseCandidateId(key) || value === autoMainPaletteCandidateId;
   const imageBothRoles = new Set(entries.filter((entry) => entry.bucket === "remoteUploadRefs" && entry.platforms.length === 2).map((entry) => entry.role));
   for (const entry of entries) {
-    if (entry.bucket === "selections" && entry.class !== "same" && imageBothRoles.has(entry.role)) entry.derived = true;
+    if (entry.bucket !== "selections") continue;
+    const values = [lifts.android?.draft.selections[entry.role as CanonicalRole], lifts.ios?.draft.selections[entry.role as CanonicalRole]].filter((value) => value !== undefined);
+    if (values.every((value) => isStartSelection(entry.role, value)) || (entry.class !== "same" && imageBothRoles.has(entry.role))) entry.derived = true;
   }
 
   const roles: Partial<Record<string, EntryClass>> = {};
@@ -502,7 +514,8 @@ export function classifyBundleVariants(input: BundleVariantsInput): BundleClassi
     roles,
     roundTrip,
     mergeSimulation,
-    legacyNormalized: present.filter((platform) => views[platform]!.legacyNormalized),
+    legacyNormalized: present.filter((platform) => views[platform]!.colorsNormalized),
+    selectionsNormalized: present.filter((platform) => views[platform]!.selectionsNormalized),
     idCollisionRoles: [...idCollisionRoles].sort(),
     sizeUnknownRoles: [...sizeUnknownRoles].sort(),
     issues,
