@@ -140,7 +140,7 @@ const otherPlatformOf = (platform: ThemePlatform): ThemePlatform => (platform ==
 const isPlainObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** 키 순서와 `undefined`를 무시하는 비교용 정규형. */
-function canon(value: unknown): unknown {
+export function canon(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canon);
   if (isPlainObject(value)) {
     const out: Record<string, unknown> = {};
