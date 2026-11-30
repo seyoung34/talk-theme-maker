@@ -170,13 +170,11 @@ export function auditSystemTemplates(input: AuditInput): AuditSummary {
       if (!result.ok && !summary.roundTrip.failedBundles.includes(bundle.bundleId)) summary.roundTrip.failedBundles.push(bundle.bundleId);
       if (!result.identityPreserved && !summary.roundTrip.identityFailedBundles.includes(bundle.bundleId)) summary.roundTrip.identityFailedBundles.push(bundle.bundleId);
     }
-    for (const [platform, carried] of Object.entries(bundle.carried)) {
+    for (const carried of Object.values(bundle.carried)) {
       const derived = Object.values(carried.derivedBubbleLegacy).reduce((sum, map) => sum + Object.keys(map).length, 0);
       summary.carried.derivedBubbleLegacy += derived;
       summary.carried.unmapped += carried.unmapped.length;
-      const row = (variantsByBundle.get(bundle.bundleId) ?? []).find((variant) => variant.platform === platform);
-      const edits = row?.bubble_edits as { geometry?: Record<string, unknown> } | null | undefined;
-      summary.carried.bubbleWithoutGeometry += carried.unmapped.filter((entry) => ["bubbleMarkers", "bubbleInsets", "bubbleStretch"].includes(entry.bucket) && !edits?.geometry?.[entry.slotId]).length;
+      summary.carried.bubbleWithoutGeometry += carried.unmapped.filter((entry) => entry.hasGeometry === false).length;
       if (carried.unmapped.length) summary.carried.variantsWithUnmapped += 1;
     }
     summary.legacyNormalizedVariants += bundle.legacyNormalized.length;

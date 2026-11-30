@@ -85,7 +85,7 @@ export type CarriedValues = {
   /** geometry에서 파생되는 폐기 대상 호환값. */
   derivedBubbleLegacy: { bubbleMarkers: Record<string, unknown>; bubbleInsets: Record<string, unknown>; bubbleStretch: Record<string, unknown> };
   /** 매니페스트에 없거나 role로 올릴 수 없는 폐기 대상 값. */
-  unmapped: { bucket: string; slotId: string; value: unknown }[];
+  unmapped: { bucket: string; slotId: string; value: unknown; hasGeometry?: boolean }[];
 };
 
 export type RoundTripResult = {
@@ -285,7 +285,8 @@ function computeCarried(view: ThemeDraft, platform: ThemePlatform, lifted: Retur
   for (const entry of lifted.unmapped) {
     const field = unmappedBucketField[entry.bucket];
     if (!field) continue;
-    carried.unmapped.push({ bucket: entry.bucket, slotId: entry.slotId, value: (view[field] as BucketMap)[entry.slotId] });
+    const bubbleLegacy = field === "bubbleMarkers" || field === "bubbleInsets" || field === "bubbleStretch";
+    carried.unmapped.push({ bucket: entry.bucket, slotId: entry.slotId, value: (view[field] as BucketMap)[entry.slotId], ...(bubbleLegacy ? { hasGeometry: Boolean(view.bubbleGeometry[entry.slotId]) } : {}) });
   }
   for (const field of ["bubbleMarkers", "bubbleInsets", "bubbleStretch"] as const) {
     for (const [slotId, value] of Object.entries(view[field] as BucketMap)) {
