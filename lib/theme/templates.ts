@@ -67,6 +67,7 @@ export type ThemeStartPayload = {
   templateId: ThemeTemplateId;
   platform: ThemePlatform;
   userTemplateId?: string;
+  useRoleStartPlatform?: boolean;
   systemTemplateId?: string;
   systemTemplateBundleId?: string;
   sourceSystemTemplateId?: string;

@@ -24,6 +24,11 @@ import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 import type { ThemeStartPayload } from "@/lib/theme/templates";
+import { useAdminSession } from "@/components/project/hooks/useAdminSession";
+import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
+import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
+import { readLastPlatform } from "@/components/project/lastPlatform";
+import { rememberSystemStartPlatform, selectStartVariant } from "@/components/template/galleryStart";
 
 type GalleryTemplateItem =
   | {
@@ -69,10 +74,15 @@ type TemplatePreviewModel = {
 type PendingTemplateStart = {
   payload: ThemeStartPayload;
   analytics: { templateKey: string; templateSource: "base" | "system" | "user"; platform: ThemePlatform };
+  preferredSystemPlatform?: ThemePlatform;
 };
 
 export default function TemplateGalleryClient() {
   const router = useRouter();
+  const toggleFlag = isPlatformToggleFlagEnabled();
+  const roleDraftRead = isRoleDraftReadEnabled();
+  const isAdminSession = useAdminSession(toggleFlag && roleDraftRead);
+  const roleStart = shouldShowPlatformToggle({ toggleFlag, roleDraftRead, isAdminSession, isAdminMode: false });
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
@@ -109,8 +119,8 @@ export default function TemplateGalleryClient() {
     ...item,
     onStart: (platform: ThemePlatform) => {
       if (item.kind === "system") {
-        const variant = item.variants[platform];
-        if (variant) startSystemTemplateWithPlatform(variant, platform);
+        const variant = selectStartVariant(item.variants, platform, item.previewTemplate, roleStart);
+        if (variant) startSystemTemplateWithPlatform(variant, variant.platform, roleStart ? platform : undefined);
       } else {
         start(item.baseTemplate, platform);
       }
@@ -366,6 +376,7 @@ export default function TemplateGalleryClient() {
       platform: analytics.platform,
     });
     localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}) }));
+    if (startRequest.preferredSystemPlatform) rememberSystemStartPlatform(startRequest.preferredSystemPlatform, payload.platform);
     router.push("/edit");
   };
 
@@ -384,10 +395,12 @@ export default function TemplateGalleryClient() {
     });
   };
 
-  function startUserTemplate(template: UserTemplateSummary) {
+  function startUserTemplate(template: UserTemplateSummary, platform?: ThemePlatform) {
+    const useRoleStartPlatform = roleStart && Boolean(selectedUserTemplateRecord?.roleDraft);
+    const startPlatform = useRoleStartPlatform && platform ? platform : template.platform;
     requestTemplateStart({
-      payload: { templateId: template.templateId, platform: template.platform, userTemplateId: template.id },
-      analytics: { templateKey: "user_template", templateSource: "user", platform: template.platform },
+      payload: { templateId: template.templateId, platform: startPlatform, userTemplateId: template.id, ...(useRoleStartPlatform ? { useRoleStartPlatform: true } : {}) },
+      analytics: { templateKey: "user_template", templateSource: "user", platform: startPlatform },
     });
   }
 
@@ -417,10 +430,11 @@ export default function TemplateGalleryClient() {
     setUserTemplatePreviewUrls({});
   };
 
-  const startSystemTemplateWithPlatform = (template: SystemTemplateSummary, platform: ThemePlatform) => {
+  const startSystemTemplateWithPlatform = (template: SystemTemplateSummary, platform: ThemePlatform, preferredSystemPlatform?: ThemePlatform) => {
     requestTemplateStart({
       payload: { templateId: template.baseTemplateId, platform, systemTemplateId: template.id, systemTemplateBundleId: template.bundleId ?? template.id, editMode: "user" },
       analytics: { templateKey: `system:${template.bundleId ?? template.id}`, templateSource: "system", platform },
+      ...(preferredSystemPlatform ? { preferredSystemPlatform } : {}),
     });
   };
 
@@ -664,6 +678,7 @@ export default function TemplateGalleryClient() {
       {previewModel ? (
         <TemplatePreviewModal
           preview={previewModel}
+          roleStart={roleStart}
           // 내 템플릿은 파일이 이미 손에 있어 기다릴 게 없다. 시스템 템플릿만 상세 에셋을 기다린다.
           isPreviewLoading={selectedGalleryTemplate?.kind === "system" && detailPreviewReadyId !== selectedGalleryTemplate.id}
           onClose={closePreview}
@@ -790,7 +805,7 @@ function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserTemplate
   };
 }
 
-function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPreviewUrls: Record<string, string>, onStart: (template: UserTemplateSummary) => void, onDelete: (template: UserTemplateSummary) => void): TemplatePreviewModel {
+function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPreviewUrls: Record<string, string>, onStart: (template: UserTemplateSummary, platform: ThemePlatform) => void, onDelete: (template: UserTemplateSummary) => void): TemplatePreviewModel {
   const baseTemplate = themeTemplates.find((template) => template.id === record.templateId) ?? themeTemplates[0];
   const visual = createUserTemplatePreviewVisual(record, baseTemplate, uploadPreviewUrls);
   const summary: UserTemplateSummary = {
@@ -814,7 +829,7 @@ function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPrevie
     visual,
     availablePlatforms: [record.platform],
     note: "내보내기를 시작하면 파일 생성에 필요한 이미지와 설정이 서버로 일시 전송됩니다.",
-    onStart: () => onStart(summary),
+    onStart: (platform) => onStart(summary, platform),
     onDelete: () => onDelete(summary),
     deleteLabel: "삭제",
   };
@@ -1079,7 +1094,7 @@ const screenStepButtonClassName =
 // 움직임을 싫어하는 사용자에게는 색 변화만 남긴다.
 const screenStepIconClassName = "size-5 transition-transform duration-150 ease-out motion-safe:group-active:scale-90";
 
-function TemplatePreviewModal({ preview, isPreviewLoading = false, onClose }: { preview: TemplatePreviewModel; isPreviewLoading?: boolean; onClose: () => void }) {
+export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = false, onClose }: { preview: TemplatePreviewModel; roleStart: boolean; isPreviewLoading?: boolean; onClose: () => void }) {
   const [activeScreenIndex, setActiveScreenIndex] = useState(0);
   // 바깥을 눌러서 시작한 클릭만 닫는다. 모달 안에서 드래그하다 바깥에서 손을 떼면 click은 공통 조상인
   // 배경에서 발생하므로, 눌린 곳을 따로 기억하지 않으면 글자를 긁다가 창이 닫힌다.
@@ -1206,7 +1221,7 @@ function TemplatePreviewModal({ preview, isPreviewLoading = false, onClose }: { 
           </div>
 
           <div className="grid content-start min-h-0 grid-cols-2 gap-2 sm:grid-cols-1">
-            {actions.map((action) => (
+            {roleStart ? <button className="col-span-2 whitespace-nowrap rounded-full bg-[var(--color-primary-container)] px-2.5 py-3 text-[12px] font-black text-[var(--color-on-primary-container)] transition hover:scale-[0.98] sm:col-span-1 sm:px-4 sm:text-sm" type="button" onClick={() => preview.onStart(readLastPlatform())}>선택한 템플릿으로 시작</button> : actions.map((action) => (
               <button key={action.platform} className={`whitespace-nowrap rounded-full px-2.5 py-3 text-[12px] font-black transition hover:scale-[0.98] sm:px-4 sm:text-sm ${action.className}`} type="button" onClick={() => preview.onStart(action.platform)}>
                 {action.label}
               </button>

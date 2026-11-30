@@ -1,5 +1,7 @@
 "use client";
 
+import { saveLastPlatform } from "@/components/project/lastPlatform";
+
 import { isOwnCandidate, ownedId } from "@/lib/theme/role/ownedId";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -247,7 +249,11 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const handlePlatformSwitchBlocked = useCallback((reason: string) => {
     if (reason === "materialization-pending") blockWhileMaterializationPending();
   }, [blockWhileMaterializationPending]);
-  const handlePlatformSwitched = useCallback(() => {
+  const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && !isAdminMode;
+  const isAdminSession = useAdminSession(platformToggleFlags);
+  const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode });
+  const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
+    if (showPlatformToggle) saveLastPlatform(next);
     // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
     setSelectedSlotId(undefined);
     setLiveBubblePreview(null);
@@ -255,7 +261,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setBubbleBuilderOpen(false);
     setMobileEditSheetOpen(false);
     setCandidateOpen(false);
-  }, []);
+  }, [showPlatformToggle]);
   const { roleDraft, seedRoleDraft, getRoleDraft, getSwitchBlock, switchPlatform } = useRoleEditorState({
     enabled: roleDraftEnabled,
     platform,
@@ -272,9 +278,6 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   });
   useEditorDebugHandle({ platform, roleDraft, getRoleDraft, getSwitchBlock, switchPlatform, setColors });
   // 플랫폼 토글·기기 프레임은 기능 플래그 + 읽기 플래그 + 관리자 세션 + 일반 사용자 편집기에서만 보인다(`platformToggleGate.ts`). 아니면 기존 화면 그대로다.
-  const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && !isAdminMode;
-  const isAdminSession = useAdminSession(platformToggleFlags);
-  const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode });
 
   const mobileEditSheetRef = useRef<HTMLDivElement | null>(null);
   const mobileEditTriggerButtonRef = useRef<HTMLButtonElement | null>(null);

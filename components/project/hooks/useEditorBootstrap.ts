@@ -411,17 +411,18 @@ export function useEditorBootstrap({
         }
         // catalog 참조만 있는 항목은 저장 시 만료되는 preview URL을 떼어 낸다. 사용자 템플릿에는 시스템 템플릿 같은
         // 재수화 경로가 없으므로(`remoteUploadRefs`가 비어 있다) 여기서 `legacyStoragePath`를 다시 서명해 채운다. 없으면 타일과 미리보기가 빈 채로 열린다.
-        const prepared = await prepareRestoredEditorState(resolved, savedTemplate.platform, savedTemplate.templateId, hydrateCatalogPreviewUrls);
+        const startPlatform = payload.useRoleStartPlatform && savedTemplate.roleDraft && resolved.roleDraft ? payload.platform : savedTemplate.platform;
+        const prepared = await prepareRestoredEditorState(resolved, startPlatform, savedTemplate.templateId, hydrateCatalogPreviewUrls);
         if (!active) return;
         const restoredDraft = normalizeThemeDraft(prepared.draft);
         skipDefaultSelectionReset();
-        const normalizedOverrides = normalizeLegacyColorOverrides(savedTemplate.platform, restoredDraft.colors, restoredDraft.candidateSelections, {
+        const normalizedOverrides = normalizeLegacyColorOverrides(startPlatform, restoredDraft.colors, restoredDraft.candidateSelections, {
           templateId: savedTemplate.templateId,
           template: getThemeTemplate(savedTemplate.templateId),
-          slots: getThemeSlots(savedTemplate.platform),
+          slots: getThemeSlots(startPlatform),
         });
         setTemplateId(savedTemplate.templateId);
-        setPlatform(savedTemplate.platform);
+        setPlatform(startPlatform);
         replaceDraft({
           uploads: restoredDraft.uploads,
           remoteUploadRefs: {},
