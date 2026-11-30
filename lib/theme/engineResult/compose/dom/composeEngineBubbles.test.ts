@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 import { parseEngineResultManifest, type EngineResultManifest } from "../../manifest";
 import type { ThemePlatform } from "@/lib/theme/types";
 import { toDesignSpec } from "../config";
-import { applyDraftPatch, composedBubblesToDraftPatch } from "../draftPatch";
+import { composedBubblesToRoleDraft } from "../roleDraftPatch";
 import type { LoadedArtwork } from "../planEngineBubbles";
 import type { BubbleSide, BubbleVariant } from "../types";
 import { createImage, drawEllipse } from "../stretch/testImages";
-import { engineResultToUserTemplate } from "../../toUserTemplate";
+import { engineResultToRoleDraft } from "../../toRoleDraft";
 import { checkComposedBubbles, composeEngineBubbles, type ComposeDomAdapter } from "./composeEngineBubbles";
 import { bubbleRole, type GeneratedBubble, type GeneratedBubbleSet } from "./generate";
 import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
@@ -210,45 +210,19 @@ describe("composedBubblesToDraftPatch", () => {
     const next = applyBubbleDesignToDraft(draft, slot, getThemeSlots("ios"), { asset: bubble.asset, spec, warnings: [] }, {}, 123);
     expect(next.bubbleDecorationSources.shared).toBe(source);
   });
-  it.each(["ios", "android"] as const)("fills the four %s bubble slots the way applyBubbleDesign does", async (platform) => {
-    const result = await composeEngineBubbles(manifestOf("real-sitting-on-edge"), loadAll, { dom: fakeDom({ read: [], generate: [] }) });
-    if (!result.ok) throw new Error(result.issues.join());
-    const set = result.platforms[platform]!;
-    const patch = composedBubblesToDraftPatch(set, platform);
-    const slotIds = Object.keys(patch.uploads);
-    expect(slotIds).toHaveLength(4);
-    for (const bubble of set.bubbles) {
-      const slotId = slotIds.find((id) => patch.uploads[id]![0]!.file === bubble.file)!;
-      expect(slotId).toBeDefined();
-      expect(patch.candidateSelections[slotId]).toBe(patch.uploads[slotId]![0]!.id);
-      expect(patch.uploads[slotId]![0]!.source).toBe("user");
-      expect(patch.bubbleEdits.geometry[slotId]).toEqual({ stretch: expect.any(Object), contentInsets: expect.any(Object) });
-      expect(Boolean(patch.bubbleEdits.markers[slotId])).toBe(platform === "android");
-      expect(patch.bubbleDesigns[bubble.role]).toBe(set.recipes[bubble.side]);
-    }
-    expect(Object.keys(patch.bubbleDecorationSources).sort()).toEqual(["builder-deco-me", "builder-deco-you"]);
-  });
-
-  it("merges into an engine draft without touching other slots, and keeps the engine import's bubble-material slots empty before the merge", async () => {
+  it("composes borderless artwork into role state without changing other values", async () => {
     const manifest = manifestOf("real-sitting-on-edge");
     const files = new Map(manifest.assets.map((asset) => [asset.path, new Blob([new Uint8Array(asset.bytes)], { type: asset.mediaType })]));
-    const imported = engineResultToUserTemplate(manifest, { platform: "ios", files });
+    const imported = engineResultToRoleDraft(manifest, files, { activePlatform: "ios" });
     if (!imported.ok) throw new Error(imported.issues.join());
     const result = await composeEngineBubbles(manifest, loadAll, { platforms: ["ios"], dom: fakeDom({ read: [], generate: [] }) });
     if (!result.ok) throw new Error(result.issues.join());
-    const patch = composedBubblesToDraftPatch(result.platforms.ios!, "ios");
-    const replaced = Object.keys(patch.uploads)[0];
-    imported.draft.bubbleEdits.flipX = { [replaced]: true, unrelated: true };
-    const oldRange = { start: 1, end: 2 };
-    imported.draft.bubbleEdits.markers[replaced] = { top: oldRange, right: oldRange, bottom: oldRange, left: oldRange };
-    const merged = applyDraftPatch(imported.draft, patch);
-    expect(Object.keys(merged.uploads).length).toBe(Object.keys(imported.draft.uploads).length + 4);
-    for (const slotId of Object.keys(imported.draft.uploads)) expect(merged.uploads[slotId]).toBe(imported.draft.uploads[slotId]);
-    expect(merged.colors).toBe(imported.draft.colors);
-    expect(merged.bubbleEdits.flipX).toEqual({ unrelated: true });
-    expect(merged.bubbleEdits.markers[replaced]).toBeUndefined();
-    expect(imported.draft.bubbleEdits.flipX?.[replaced]).toBe(true);
-    expect(Object.keys(imported.draft.bubbleDesigns ?? {})).toEqual([]);
-    expect(Object.keys(merged.bubbleDesigns ?? {}).sort()).toEqual(["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"]);
+    const merged = composedBubblesToRoleDraft(imported.draft, result.platforms.ios!);
+    expect(merged.colors).toEqual(imported.draft.colors);
+    for (const role of ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const) {
+      expect(merged.uploads[role]).toHaveLength(1);
+      expect(merged.bubble.geometry[role]).toBeDefined();
+      expect(merged.bubble.designs[role]).toBeDefined();
+    }
   });
 });

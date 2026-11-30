@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import { listSlotAssetPaths, parseEngineResultManifest, type EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { engineResultToRoleDraft } from "@/lib/theme/engineResult/toRoleDraft";
-import { engineResultToUserTemplate } from "@/lib/theme/engineResult/toUserTemplate";
+import { importEnginePlatform } from "@/lib/theme/engineResult/importPlatform";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import { liftDraftFromPlatform, projectDraftToPlatform } from "@/lib/theme/role/projection";
 import { rolesVisibleOn } from "@/lib/theme/role/registry";
@@ -36,10 +36,10 @@ function roleDraftOk(manifest: EngineResultManifest, activePlatform: ThemePlatfo
   return result;
 }
 
-function legacyOk(manifest: EngineResultManifest, platform: ThemePlatform) {
-  const result = engineResultToUserTemplate(manifest, { platform, files: filesOf(manifest, [platform]) });
-  if (!result.ok) throw new Error(result.issues.join("\n"));
-  return result;
+function platformImport(manifest: EngineResultManifest, platform: ThemePlatform) {
+  const result = importEnginePlatform(manifest, platform, filesOf(manifest, [platform]));
+  if (result.issues.length) throw new Error(result.issues.join("\n"));
+  return { report: result.report, draft: { ...result, bubbleDesigns: {} } };
 }
 
 /** File은 구조 비교가 안 되므로 id·이름·크기·종류·출처로 요약한다. */
@@ -97,8 +97,8 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
       });
 
       for (const platform of platforms) {
-        describe(`${platform} 투영 vs engineResultToUserTemplate(${platform})`, () => {
-          const legacy = legacyOk(manifest, platform).draft;
+        describe(`${platform} 투영 vs platform import(${platform})`, () => {
+          const legacy = platformImport(manifest, platform).draft;
           const { draft: projected, omitted } = projectDraftToPlatform(result.draft, platform);
           const roles = roleOf(manifest, platform);
           const uploadSlotIds = Object.keys(legacy.uploads);
@@ -150,7 +150,7 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
 
   it("플랫폼별 보고가 단일 플랫폼 어댑터의 report와 같다", () => {
     const result = roleDraftOk(manifest, "ios");
-    for (const platform of platforms) expect(result.report.byPlatform[platform]).toEqual(legacyOk(manifest, platform).report);
+    for (const platform of platforms) expect(result.report.byPlatform[platform]).toEqual(platformImport(manifest, platform).report);
   });
 
   it("활성 플랫폼이 바뀌어도 정본 값이 같다(같은 에셋은 활성 항목, 큰 정사각은 항상 iOS)", () => {
@@ -280,7 +280,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     const { draft } = roleDraftOk(same, "android");
     expect(draft.colors.chat_menu_icon_color).toBe("#80112233");
     expect(draft.shadow).toBeUndefined();
-    for (const platform of platforms) expect(projectDraftToPlatform(draft, platform).draft.colors).toEqual(legacyOk(same, platform).draft.colors);
+    for (const platform of platforms) expect(projectDraftToPlatform(draft, platform).draft.colors).toEqual(platformImport(same, platform).draft.colors);
   });
 
   it("제안(proposed) 별칭 P2는 합치지 않는다(항등)", () => {
@@ -330,6 +330,6 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     expect(draft.colors.chat_menu_icon_color).toBeUndefined();
     expect(draft.selections.chat_menu_icon_color).toBe("chat_menu_icon_color:base");
     // 새 프로젝트의 시작 선택 그대로(이 슬롯의 시작 선택은 "없음").
-    expect(draft.selections.tab_background_image).toBe(legacyOk(load(), "android").draft.candidateSelections["android-tab-background-image"]);
+    expect(draft.selections.tab_background_image).toBe(platformImport(load(), "android").draft.candidateSelections["android-tab-background-image"]);
   });
 });
