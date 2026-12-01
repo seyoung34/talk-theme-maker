@@ -183,15 +183,15 @@ export default function LandingClient() {
 
   // 한국어를 어절 단위로 끊어 좁은 화면에서도 낱글자 단위로 잘리지 않게 한다.
   return (
-    <main className="relative min-h-screen overflow-x-hidden break-keep bg-[linear-gradient(180deg,#e8f1ff_0%,#f4f9ff_16%,#ffffff_40%,#f7fbff_66%,#e9f2ff_100%)] text-[var(--color-on-background)]">
+    <main className="relative min-h-screen overflow-x-hidden break-keep bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       {/* 페이지 전체를 덮는 단일 배경 레이어 — 섹션 경계에 걸리지 않아 구분선이 생기지 않는다 */}
       {/* <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute left-[-8rem] top-[2%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(147,197,253,0.42),transparent_68%)] blur-3xl outline outline-red-500" />
-        <div className="absolute right-[-9rem] top-[7%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,rgba(191,219,254,0.5),transparent_68%)] blur-3xl" />
-        <div className="absolute left-[-9rem] top-[46%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(147,197,253,0.30),transparent_70%)] blur-3xl" />
-        <div className="absolute right-[-9rem] top-[52%] h-[28rem] w-[28rem] rounded-full bg-[radial-gradient(circle,rgba(254,229,0,0.16),transparent_70%)] blur-3xl" />
-        <div className="absolute left-[-7rem] bottom-[4%] h-[22rem] w-[22rem] rounded-full bg-[radial-gradient(circle,rgba(254,229,0,0.20),transparent_70%)] blur-3xl" />
-        <div className="absolute right-[-7rem] bottom-[1%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(147,197,253,0.34),transparent_70%)] blur-3xl" />
+        <div className="absolute left-[-8rem] top-[2%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.42),transparent_68%)] blur-3xl " />
+        <div className="absolute right-[-9rem] top-[7%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,rgba(200,200,200,0.5),transparent_68%)] blur-3xl" />
+        <div className="absolute left-[-9rem] top-[46%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.30),transparent_70%)] blur-3xl" />
+        <div className="absolute right-[-9rem] top-[52%] h-[28rem] w-[28rem] rounded-full bg-[radial-gradient(circle,rgba(180,180,180,0.16),transparent_70%)] blur-3xl" />
+        <div className="absolute left-[-7rem] bottom-[4%] h-[22rem] w-[22rem] rounded-full bg-[radial-gradient(circle,rgba(180,180,180,0.20),transparent_70%)] blur-3xl" />
+        <div className="absolute right-[-7rem] bottom-[1%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.34),transparent_70%)] blur-3xl" />
       </div> */}
       <SiteHeader />
 
@@ -199,10 +199,10 @@ export default function LandingClient() {
       <section className="relative">
         {/* 손그림 두들 */}
         {/* 히어로가 짧아지면서 배지와 겹치던 위치를 제목 왼쪽으로 내렸다. 좁은 화면은 여백이 없어 두들을 숨긴다. */}
-        <Star className="pointer-events-none absolute left-[5%] top-[30%] z-0 hidden h-6 w-6 rotate-12 text-[#fee500] drop-shadow-sm md:block md:h-8 md:w-8" />
-        <MessageCircle className="pointer-events-none absolute left-[2%] top-[52%] -z-0 hidden h-9 w-9 -rotate-6 text-[#8fc0ff] md:block" />
-        <Heart className="pointer-events-none absolute bottom-[16%] left-[44%] -z-0 hidden h-7 w-7 rotate-6 fill-[#ffd6df] text-[#ffb3c2] lg:block" />
-        <Star className="pointer-events-none absolute right-[46%] top-[10%] -z-0 hidden h-6 w-6 fill-[#fee500] text-[#fee500] lg:block" />
+        <Star className="pointer-events-none absolute left-[5%] top-[30%] z-0 hidden h-6 w-6 rotate-12 text-[var(--tt-ink)] drop-shadow-sm md:block md:h-8 md:w-8" />
+        <MessageCircle className="pointer-events-none absolute left-[2%] top-[52%] -z-0 hidden h-9 w-9 -rotate-6 text-[var(--tt-ink-muted)] md:block" />
+        <Heart className="pointer-events-none absolute bottom-[16%] left-[44%] -z-0 hidden h-7 w-7 rotate-6 fill-[var(--tt-line)] text-[var(--tt-ink-muted)] lg:block" />
+        <Star className="pointer-events-none absolute right-[46%] top-[10%] -z-0 hidden h-6 w-6 fill-[var(--tt-ink)] text-[var(--tt-ink)] lg:block" />
 
         <div className="mx-auto grid w-full max-w-7xl items-center gap-6 px-5 py-8 md:gap-8 md:px-8 md:py-12 lg:min-h-[calc(100svh-73px)] lg:grid-cols-[minmax(0,0.94fr)_minmax(420px,1.06fr)] lg:py-14">
           <div className="hero-anim hero-anim-title relative z-10 max-w-3xl text-center lg:text-left">
@@ -212,12 +212,12 @@ export default function LandingClient() {
                 <span className="relative inline-block align-baseline">
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-[-0.14em] bottom-[0.08em] z-0 h-[0.42em] -rotate-2 rounded-[0.32em] bg-[rgba(254,229,0,0.62)]"
+                    className="absolute inset-x-[-0.14em] bottom-[0.08em] z-0 h-[0.42em] -rotate-2 rounded-[0.32em] bg-[rgba(208,208,208,0.62)]"
                     style={{ transformOrigin: "left center" }}
                   />
                   <span
                     key={active.keyword}
-                    className="relative text-[#2f6bbf] motion-safe:animate-[word-pop_520ms_cubic-bezier(0.34,1.56,0.64,1)]"
+                    className="relative text-[var(--tt-link)] motion-safe:animate-[word-pop_520ms_cubic-bezier(0.34,1.56,0.64,1)]"
                   >
                     {active.keyword}
                   </span>
@@ -261,9 +261,9 @@ export default function LandingClient() {
         <div
           data-testid="hero-opening"
           aria-hidden="true"
-          className="hero-opening pointer-events-none absolute inset-x-0 top-0 z-20 hidden h-[calc(100svh-73px)] items-center justify-center bg-[linear-gradient(180deg,#e8f1ff_0%,#f2f8ff_60%,#ffffff_100%)] px-5 text-center motion-reduce:hidden lg:flex"
+          className="hero-opening pointer-events-none absolute inset-x-0 top-0 z-20 hidden h-[calc(100svh-73px)] items-center justify-center bg-[var(--tt-canvas)] px-5 text-center motion-reduce:hidden lg:flex"
         >
-          <p className="hero-opening-copy text-[30px] font-black leading-[1.25] tracking-[-0.045em] text-[#2f6bbf] sm:text-[52px] lg:text-[68px]">
+          <p className="hero-opening-copy text-[30px] font-black leading-[1.25] tracking-[-0.045em] text-[var(--tt-link)] sm:text-[52px] lg:text-[68px]">
             <span className="block">세상에 하나뿐인</span>
             <span className="mt-1 block">나만의 카톡 테마</span>
           </p>
@@ -284,14 +284,14 @@ export default function LandingClient() {
 
       {/* ===================== FINAL CTA ===================== */}
       <section className="relative">
-        <Sparkles className="pointer-events-none absolute left-[12%] top-[24%] z-0 hidden h-7 w-7 rotate-12 text-[#fee500] lg:block" />
-        <Heart className="pointer-events-none absolute right-[14%] bottom-[24%] -z-0 hidden h-6 w-6 rotate-6 fill-[#ffd6df] text-[#ffb3c2] lg:block" />
+        <Sparkles className="pointer-events-none absolute left-[12%] top-[24%] z-0 hidden h-7 w-7 rotate-12 text-[var(--tt-ink)] lg:block" />
+        <Heart className="pointer-events-none absolute right-[14%] bottom-[24%] -z-0 hidden h-6 w-6 rotate-6 fill-[var(--tt-line)] text-[var(--tt-ink-muted)] lg:block" />
         <div className="max-w-4xl px-5 pt-6 pb-12 mx-auto text-center md:px-8 md:pt-12 md:pb-24">
           <Reveal>
             <h2 className="text-[28px] font-black leading-tight sm:text-[52px]">
               <span className="block">세상에 하나뿐인</span>
               {/* "나만의 테마"만 글자별로 순차 bounce. 원문은 aria-label로 읽히고 각 글자는 aria-hidden */}
-              <span className="mt-1 block text-[#2f6bbf]" aria-label="나만의 테마">
+              <span className="mt-1 block text-[var(--tt-link)]" aria-label="나만의 테마">
                 {Array.from("나만의 테마").map((char, index) =>
                   char === " " ? (
                     <span key={index} aria-hidden="true" className="inline-block w-[0.28em]" />
@@ -316,7 +316,7 @@ export default function LandingClient() {
               <Link
                 href="/template"
                 onClick={preserveUtmNavigation}
-                className="group inline-flex items-center justify-center gap-2 rounded-full bg-[#fee500] px-8 py-4 text-base font-black text-[#191600] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] hover:shadow-[0_10px_24px_rgba(47,107,191,0.14)] focus:outline-none focus:ring-4 focus:ring-[#fff2a8]"
+                className="tt-press group inline-flex items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-8 py-4 text-base font-black text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] hover:shadow-[0_10px_24px_rgba(0,0,0,0.14)] focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)]"
               >
                 내 테마 만들기
                 <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
@@ -513,8 +513,8 @@ function Reveal({
 function UseCaseSection() {
   return (
     <section className="relative overflow-hidden isolate">
-      <Sparkles className="pointer-events-none absolute right-[8%] top-[12%] -z-0 hidden h-7 w-7 rotate-12 text-[#fee500] lg:block" />
-      <MessageCircle className="pointer-events-none absolute left-[6%] bottom-[14%] -z-0 hidden h-8 w-8 -rotate-6 text-[#8fc0ff] lg:block" />
+      <Sparkles className="pointer-events-none absolute right-[8%] top-[12%] -z-0 hidden h-7 w-7 rotate-12 text-[var(--tt-ink)] lg:block" />
+      <MessageCircle className="pointer-events-none absolute left-[6%] bottom-[14%] -z-0 hidden h-8 w-8 -rotate-6 text-[var(--tt-ink-muted)] lg:block" />
 
       <div className="px-5 py-10 mx-auto max-w-7xl md:px-8 md:py-20">
         <Reveal className="max-w-2xl mx-auto text-center">
@@ -535,12 +535,12 @@ function UseCaseSection() {
               <Reveal key={item.title} delay={(index % 4) * 90}>
                 {/* 파스텔 틴트 채움이 카드의 구분 수단이다. 테두리는 두지 않고 부드러운 그림자만 둔다 */}
                 <article
-                  className="group relative h-full overflow-hidden rounded-[20px] p-4 shadow-[0_18px_42px_rgba(47,107,191,0.06)] transition hover:-translate-y-1.5 hover:shadow-[0_28px_60px_rgba(47,107,191,0.14)] sm:rounded-[28px] sm:p-6"
-                  style={{ background: item.tint }}
+                  className="group relative h-full overflow-hidden rounded-[18px] border border-[var(--tt-line)] p-4 shadow-[0_18px_42px_rgba(0,0,0,0.06)] transition hover:-translate-y-1.5 hover:shadow-[0_28px_60px_rgba(0,0,0,0.14)] sm:rounded-[18px] sm:p-6"
+                  style={{ background: item.tint, filter: "grayscale(1)" }}
                 >
                   <span
                     className="grid h-10 w-10 place-items-center rounded-xl bg-white/85 sm:h-12 sm:w-12 sm:rounded-2xl"
-                    style={{ color: item.accent }}
+                    style={{ color: item.accent, filter: "grayscale(1)" }}
                   >
                     <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
                   </span>
@@ -600,7 +600,7 @@ function ShowcaseSection() {
               >
                 <div
                   className="pointer-events-none absolute inset-x-2 top-6 -z-10 h-[78%] rounded-[48px] blur-3xl transition-opacity duration-500 group-hover:opacity-90"
-                  style={{ background: theme.glow, opacity: 0.7 }}
+                  style={{ background: theme.glow, opacity: 0.7, filter: "grayscale(1)" }}
                 />
                 <div
                   className="w-full motion-safe:animate-[float-soft_8s_ease-in-out_infinite] transition-transform duration-500 group-hover:-translate-y-1.5"
@@ -640,7 +640,7 @@ function ShowcaseSection() {
               type="button"
               aria-label="이전 테마 보기"
               onClick={() => setSlide((current) => (current === 0 ? lastSlide : current - 1))}
-              className="grid size-10 place-items-center rounded-full border border-[#cfe0ff] bg-white/90 text-[#2f6bbf] shadow-sm transition hover:bg-white"
+              className="grid size-10 place-items-center rounded-full border border-[var(--tt-line)] bg-white/90 text-[var(--tt-link)] shadow-sm transition hover:bg-white"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -653,7 +653,7 @@ function ShowcaseSection() {
                   aria-label={`${theme.label} 보기`}
                   aria-current={slide === index ? "true" : undefined}
                   onClick={() => setSlide(index)}
-                  className={`h-2 rounded-full transition-all ${slide === index ? "w-5 bg-[#2f6bbf]" : "w-2 bg-[#cfe0ff]"}`}
+                  className={`h-2 rounded-full transition-all ${slide === index ? "w-5 bg-[var(--tt-link)]" : "w-2 bg-[var(--tt-line)]"}`}
                 />
               ))}
             </div>
@@ -662,7 +662,7 @@ function ShowcaseSection() {
               type="button"
               aria-label="다음 테마 보기"
               onClick={() => setSlide((current) => (current === lastSlide ? 0 : current + 1))}
-              className="grid size-10 place-items-center rounded-full border border-[#cfe0ff] bg-white/90 text-[#2f6bbf] shadow-sm transition hover:bg-white"
+              className="grid size-10 place-items-center rounded-full border border-[var(--tt-line)] bg-white/90 text-[var(--tt-link)] shadow-sm transition hover:bg-white"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -673,7 +673,7 @@ function ShowcaseSection() {
           <Link
             href="/template"
             onClick={preserveUtmNavigation}
-            className="group inline-flex items-center justify-center gap-2 rounded-full bg-[#fee500] px-7 py-4 text-base font-black text-[#191600] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] hover:shadow-[0_10px_24px_rgba(47,107,191,0.14)] focus:outline-none focus:ring-4 focus:ring-[#fff2a8]"
+            className="tt-press group inline-flex items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-7 py-4 text-base font-black text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] hover:shadow-[0_10px_24px_rgba(0,0,0,0.14)] focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)]"
           >
             나도 이렇게 만들기
             <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
@@ -708,7 +708,7 @@ function FlowSection() {
         <div className="relative">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-8 left-[19px] top-8 w-px bg-[linear-gradient(180deg,rgba(207,224,255,0),#cfe0ff_14%,#cfe0ff_80%,rgba(207,224,255,0))] sm:left-[23px]"
+            className="pointer-events-none absolute bottom-8 left-[19px] top-8 w-px bg-[linear-gradient(180deg,rgba(229,229,229,0),var(--tt-line)_14%,var(--tt-line)_80%,rgba(229,229,229,0))] sm:left-[23px]"
           />
           <ol className="relative space-y-5 sm:space-y-7">
             {steps.map((step, index) => {
@@ -717,12 +717,12 @@ function FlowSection() {
                 <li key={step.title}>
                   <Reveal delay={index * 80}>
                     <div className="flex items-start gap-4 sm:gap-5">
-                      <span className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full border border-[#dbe8fb] bg-white text-[#2f6bbf] shadow-[0_8px_18px_rgba(47,107,191,0.12)] sm:size-12">
+                      <span className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full border border-[var(--tt-line)] bg-white text-[var(--tt-link)] shadow-[0_8px_18px_rgba(0,0,0,0.12)] sm:size-12">
                         <Icon className="size-4 sm:size-5" />
                       </span>
                       <div className="min-w-0 pt-1 sm:pt-1.5">
                         <div className="flex items-baseline gap-2">
-                          <span className="text-[13px] font-bold tracking-[0.08em] text-[#5b7396]">
+                          <span className="text-[13px] font-bold tracking-[0.08em] text-[var(--tt-ink-muted)]">
                             0{index + 1}
                           </span>
                           <h3 className="text-[15px] font-bold sm:text-xl">{step.title}</h3>
@@ -749,7 +749,7 @@ function HeroActions({ viewportGroup }: { viewportGroup: "mobile" | "desktop" })
     <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:flex lg:justify-start">
       <Link
         href="/guide"
-        className="inline-flex min-w-0 items-center justify-center whitespace-nowrap rounded-full border border-[#cfe0ff] bg-white/85 px-2 py-3.5 text-[14px] font-black text-[#2f6bbf] backdrop-blur transition hover:-translate-y-0.5 hover:bg-white focus:outline-none focus:ring-4 focus:ring-[#dcebff] sm:px-4 sm:text-[15px] lg:flex-none lg:px-6 lg:py-4 lg:text-base"
+        className="inline-flex min-w-0 items-center justify-center whitespace-nowrap rounded-full border border-[var(--tt-line)] bg-white/85 px-2 py-3.5 text-[14px] font-black text-[var(--tt-link)] backdrop-blur transition hover:-translate-y-0.5 hover:bg-white focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)] sm:px-4 sm:text-[15px] lg:flex-none lg:px-6 lg:py-4 lg:text-base"
       >
         만드는 법 보기
       </Link>
@@ -759,7 +759,7 @@ function HeroActions({ viewportGroup }: { viewportGroup: "mobile" | "desktop" })
           preserveUtmNavigation(event);
           trackAnalyticsEvent("landing_primary_cta_clicked", { viewport_group: viewportGroup, destination: "template" });
         }}
-        className="group inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#fee500] px-2 py-3.5 text-[14px] font-black text-[#191600] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] hover:shadow-[0_10px_24px_rgba(47,107,191,0.14)] focus:outline-none focus:ring-4 focus:ring-[#fff2a8] sm:gap-2 sm:px-4 sm:text-[15px] lg:flex-none lg:px-6 lg:py-4 lg:text-base"
+        className="tt-press group inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-2 py-3.5 text-[14px] font-black text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] hover:shadow-[0_10px_24px_rgba(0,0,0,0.14)] focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)] sm:gap-2 sm:px-4 sm:text-[15px] lg:flex-none lg:px-6 lg:py-4 lg:text-base"
       >
         무료로 시작하기
         <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
@@ -800,9 +800,9 @@ function SignupOfferSection() {
             카드는 페이지 공통인 흰/하늘 베이스를 쓰고, 옐로우는 배지·제목 하이라이트·주 버튼에만 남긴다.
             패널 전체를 노랗게 칠하면 바로 위 파스텔 카드 섹션과 색이 부딪힌다.
           */}
-          <div className="overflow-hidden rounded-[28px] bg-white p-6 shadow-[0_24px_60px_rgba(47,107,191,0.08)] sm:rounded-[36px] sm:p-10">
+          <div className="overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-white p-6 shadow-[0_24px_60px_rgba(0,0,0,0.08)] sm:rounded-[18px] sm:p-10">
             <div className="text-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fee500] px-3 py-1.5 text-[13px] font-black text-[#191600]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tt-ink)] px-3 py-1.5 text-[13px] font-black text-[#ffffff]">
                 <Gift className="h-3.5 w-3.5" aria-hidden="true" />
                 가입 혜택
               </span>
@@ -812,10 +812,10 @@ function SignupOfferSection() {
                 <span className="relative inline-block align-baseline">
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-[-0.14em] bottom-[0.06em] z-0 h-[0.4em] -rotate-2 rounded-[0.32em] bg-[rgba(254,229,0,0.62)]"
+                    className="absolute inset-x-[-0.14em] bottom-[0.06em] z-0 h-[0.4em] -rotate-2 rounded-[0.32em] bg-[rgba(208,208,208,0.62)]"
                     style={{ transformOrigin: "left center" }}
                   />
-                  <span className="relative text-[#2f6bbf]">크레딧 1개</span>
+                  <span className="relative text-[var(--tt-link)]">크레딧 1개</span>
                 </span>
                 ,
                 <br />첫 테마 파일은 무료예요
@@ -833,7 +833,7 @@ function SignupOfferSection() {
                   preserveUtmNavigation(event, "/login");
                   trackAnalyticsEvent("landing_signup_cta_clicked", { destination: "login" });
                 }}
-                className="group inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#fee500] px-4 py-4 text-[15px] font-black sm:gap-2 sm:px-7 sm:text-base text-[#191600] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] hover:shadow-[0_10px_24px_rgba(47,107,191,0.14)] focus:outline-none focus:ring-4 focus:ring-[#fff2a8] sm:w-auto"
+                className="tt-press group inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 py-4 text-[15px] font-black sm:gap-2 sm:px-7 sm:text-base text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] hover:shadow-[0_10px_24px_rgba(0,0,0,0.14)] focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)] sm:w-auto"
               >
                 무료로 가입하고 크레딧 1개 받기
                 <ArrowRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5 max-[340px]:hidden" />
@@ -841,7 +841,7 @@ function SignupOfferSection() {
               {/* 보조 동선이므로 주 버튼보다 한 단계 낮은 무게로 둔다 */}
               <Link
                 href="/credits"
-                className="inline-flex w-full items-center justify-center rounded-full border border-[#cfe0ff] bg-white/85 px-6 py-3 text-[15px] font-black text-[#2f6bbf] transition hover:-translate-y-0.5 hover:bg-white focus:outline-none focus:ring-4 focus:ring-[#dcebff] sm:w-auto"
+                className="inline-flex w-full items-center justify-center rounded-full border border-[var(--tt-line)] bg-white/85 px-6 py-3 text-[15px] font-black text-[var(--tt-link)] transition hover:-translate-y-0.5 hover:bg-white focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)] sm:w-auto"
               >
                 가격 보기
               </Link>
@@ -861,6 +861,7 @@ function HeroMockup({ active }: { active: Subject }) {
         className="pointer-events-none absolute left-1/2 top-1/2 h-[86%] w-[88%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-[background] duration-700 ease-out"
         style={{
           background: `radial-gradient(circle, ${active.glow}, transparent 64%)`,
+          filter: "grayscale(1)",
         }}
       />
 

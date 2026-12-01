@@ -16,28 +16,28 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
 
   return (
     <html lang="ko">
-      <body style={{ margin: 0, background: "#f4f9ff", color: "#1b1c19", fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif" }}>
+      <body style={{ margin: 0, background: "#f7f7f7", color: "#1a1a1a", fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif" }}>
         <main style={{ display: "grid", minHeight: "100vh", placeItems: "center", padding: "24px" }}>
           <section
             style={{
               width: "100%",
               maxWidth: "480px",
               background: "#ffffff",
-              border: "1px solid #dbe8fb",
-              borderRadius: "24px",
+              border: "1px solid #e5e5e5",
+              borderRadius: "18px",
               padding: "28px",
-              boxShadow: "0 18px 48px rgba(47,107,191,0.1)",
+              boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
             }}
           >
-            <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: "#3d7bd6" }}>
+            <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: "#444444" }}>
               Something went wrong
             </p>
             <h1 style={{ margin: "8px 0 0", fontSize: "26px", lineHeight: 1.25, fontWeight: 800 }}>페이지를 불러오지 못했어요</h1>
-            <p style={{ margin: "12px 0 0", fontSize: "14px", lineHeight: 1.7, fontWeight: 600, color: "#5b6b82" }}>
+            <p style={{ margin: "12px 0 0", fontSize: "14px", lineHeight: 1.7, fontWeight: 600, color: "#666666" }}>
               잠시 후 다시 시도해 주세요. 계속 같은 화면이 나오면 아래 코드와 함께 문의해 주세요.
             </p>
             {error.digest ? (
-              <p style={{ margin: "16px 0 0", padding: "8px 12px", background: "#f4f9ff", borderRadius: "12px", fontFamily: "ui-monospace, monospace", fontSize: "12px", fontWeight: 700, color: "#5b6b82" }}>
+              <p style={{ margin: "16px 0 0", padding: "8px 12px", background: "#f8f8f8", borderRadius: "12px", fontFamily: "ui-monospace, monospace", fontSize: "12px", fontWeight: 700, color: "#666666" }}>
                 오류 코드 {error.digest}
               </p>
             ) : null}
@@ -50,8 +50,8 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
                   padding: "0 20px",
                   border: "none",
                   borderRadius: "9999px",
-                  background: "#fee500",
-                  color: "#191600",
+                  background: "#1a1a1a",
+                  color: "#ffffff",
                   fontSize: "14px",
                   fontWeight: 800,
                   cursor: "pointer",
@@ -71,10 +71,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
                   alignItems: "center",
                   minHeight: "44px",
                   padding: "0 20px",
-                  border: "1px solid #cfe0ff",
+                  border: "1px solid #e5e5e5",
                   borderRadius: "9999px",
                   background: "#ffffff",
-                  color: "#2f6bbf",
+                  color: "#222222",
                   fontSize: "14px",
                   fontWeight: 800,
                   textDecoration: "none",

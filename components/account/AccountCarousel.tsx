@@ -96,7 +96,7 @@ function CarouselStepButton({
   return (
     <button
       type="button"
-      className="grid size-9 place-items-center rounded-full border border-[#dbe8fb] bg-white text-[var(--color-on-surface-variant)] transition hover:bg-[#f2f7fd] disabled:opacity-40 disabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]"
+      className="grid size-9 place-items-center rounded-full border border-[var(--tt-line)] bg-white text-[var(--color-on-surface-variant)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-40 disabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
       onClick={onClick}
       disabled={disabled}
       aria-label={direction === "previous" ? "이전" : "다음"}

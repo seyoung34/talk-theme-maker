@@ -15,12 +15,12 @@ export function NoticeShell({ title, description, backHref, backLabel, children 
   children: ReactNode;
 }) {
   return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#e8f1ff_0%,#f7fbff_24%,#ffffff_58%,#edf5ff_100%)] text-[var(--color-on-background)]">
+    <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       <SiteHeader currentPath="/notice" />
       <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-8 md:py-12">
         <Link
           href={backHref}
-          className="inline-flex items-center gap-2 rounded-full border border-[#cfe0ff] bg-white px-3.5 py-2 text-xs font-black text-[#2f6bbf] transition hover:bg-[#f4f9ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6bbf]"
+          className="inline-flex items-center gap-2 rounded-full border border-[var(--tt-line)] bg-white px-3.5 py-2 text-xs font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {backLabel}
@@ -48,8 +48,8 @@ export function NoticeMeta({ notice }: { notice: Notice }) {
           고정
         </span>
       ) : null}
-      <span className="rounded-full border border-[#dbe8fb] bg-[#f7fbff] px-2.5 py-1 text-[#3d7bd6]">{noticeCategoryLabels[notice.category]}</span>
-      <span className="text-[#5b6b82]">{formatKoreanDate(notice.publishedAt ?? notice.createdAt)}</span>
+      <span className="rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-2.5 py-1 text-[var(--tt-ink-soft)]">{noticeCategoryLabels[notice.category]}</span>
+      <span className="text-[var(--tt-ink-muted)]">{formatKoreanDate(notice.publishedAt ?? notice.createdAt)}</span>
     </div>
   );
 }
