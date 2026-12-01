@@ -4,6 +4,13 @@
  */
 export const roleAuthorityUnavailableCode = "role-authority-baseline-unavailable";
 export const roleAuthorityConflictCode = "role-authority-conflict";
+export class RoleAuthorityUnsupportedEditError extends Error {
+  readonly code = "role-authority-unsupported-edit";
+  constructor(readonly skipped: { platform: string; key: string; reason: string }[]) {
+    super(`저장할 수 없는 변경: ${skipped.map(item => `${item.platform}:${item.key}`).join(", ")}`);
+    this.name = "RoleAuthorityUnsupportedEditError";
+  }
+}
 
 /** 새 경로를 쓸 수 없다(새 bundle·새 variant, 정본 재분류 실패). 쓰기 전이라 부작용이 없고 기존 저장으로 폴백한다. */
 export class RoleAuthorityUnavailableError extends Error {
