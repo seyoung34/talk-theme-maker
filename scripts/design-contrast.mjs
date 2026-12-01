@@ -7,6 +7,25 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 const css = fs.readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
 const token = (name) => { const match = css.match(new RegExp(`--tt-${name}:\\s*(#[0-9a-fA-F]{6})`)); if (!match) throw new Error(`Missing token ${name}`); return match[1]; };
 const pairs = [["ink white", "#1a1a1a", "#ffffff"], ["ink canvas", "#1a1a1a", "#f7f7f8"], ["ink-soft white", "#444444", "#ffffff"], ["muted white", "#666666", "#ffffff"], ["muted canvas", "#666666", "#f7f7f8"], ["muted field", "#666666", "#f4f5f6"], ["muted quiet", "#666666", "#f2f2f2"], ["muted faint", "#666666", "#f8f8f8"], ["muted stage", "#666666", "#efeff1"], ["muted card", "#666666", "#eceeef"], ["plan notice", "#505c65", "#eef0f1"], ["link white", "#222222", "#ffffff"], ["note", "#333333", "#eeeeee"], ["focus white", "#5e5e5e", "#ffffff"], ["focus canvas", "#5e5e5e", "#f7f7f8"]];
+// Resolve actual site aliases so palette changes cannot silently invalidate these pairs.
+const siteCss = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const site = (name) => {
+  const match = siteCss.match(new RegExp(`--color-${name}:\\s*(?:var\\(--tt-([a-z-]+)\\)|(#[0-9a-fA-F]{6}))`));
+  if (!match) throw new Error(`Missing site token ${name}`);
+  return match[1] ? token(match[1]) : match[2];
+};
+const sitePairs = [
+  ["site body", "on-background", "background"], ["site surface", "on-surface", "surface"],
+  ["site description", "on-surface-variant", "surface-container"],
+  ["site payment notice", "outline", "background"], ["site payment notice surface", "outline", "surface"],
+  ["site primary", "on-primary", "primary"], ["site primary button", "on-primary-container", "primary-container"],
+  ["site secondary", "on-secondary", "secondary"], ["site secondary container", "on-secondary-container", "secondary-container"],
+  ["site tertiary", "on-tertiary", "tertiary"], ["site tertiary container", "on-tertiary-container", "tertiary-container"],
+  ["site info", "info", "surface"], ["site info strong", "info-strong", "info-container-high"],
+  ["site info text", "on-info-container", "info-container"], ["site info variant", "on-info-container-variant", "info-container-high"],
+].map(([label, fg, bg]) => [label, site(fg), site(bg)]);
+if (sitePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Site text contrast below 4.5:1");
+pairs.push(...sitePairs);
 const headerPairs = [
   ["header title", token("ink"), token("surface")],
   ["header muted", token("ink-muted"), token("surface")],
