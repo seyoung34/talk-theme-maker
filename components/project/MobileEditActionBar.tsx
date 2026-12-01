@@ -46,11 +46,11 @@ export function MobileEditActionBar({
       aria-hidden={!visible}
     >
       <div className="min-h-0 overflow-hidden px-1 pb-2 pt-[max(0.25rem,env(safe-area-inset-top))]">
-        <div className="flex min-h-12 items-center justify-between gap-2 rounded-2xl border border-[#e5e7eb] bg-white/92 px-2 py-1.5 backdrop-blur-md">
+        <div className="flex min-h-12 items-center justify-between gap-2 rounded-2xl border border-tt-line bg-tt-surface/95 px-2 py-1.5 backdrop-blur-md">
           <button
             type="button"
             onClick={onBack}
-            className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#e5e7eb] bg-[#f8fafc] text-[#111827] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+            className="grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface-faint text-tt-ink transition hover:bg-tt-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
             aria-label="편집 종료"
             tabIndex={hiddenTabIndex}
           >
@@ -59,7 +59,7 @@ export function MobileEditActionBar({
 
           <div className="min-w-0 flex-1 px-1">
             {templateName ? (
-              <p className="truncate text-sm font-semibold leading-5 text-[#0f172a]">{templateName}</p>
+              <p className="truncate text-sm font-semibold leading-5 text-tt-ink">{templateName}</p>
             ) : null}
             <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="flex text-[11px] leading-4" />
           </div>
@@ -67,7 +67,7 @@ export function MobileEditActionBar({
           <div className="flex min-w-0 shrink-0 justify-end gap-1.5">
             <button
               type="button"
-              className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#d1d5db] bg-white px-3 text-xs font-bold text-[#334155] transition hover:bg-[#f8fafc] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+              className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-tt-surface px-3 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-faint disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
               onClick={onSave}
               disabled={isSaving}
               tabIndex={hiddenTabIndex}
@@ -78,7 +78,7 @@ export function MobileEditActionBar({
             </button>
             <button
               type="button"
-              className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0f172a] px-3 text-xs font-bold text-white transition hover:bg-[#1e293b] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+              className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-tt-ink px-3 text-xs font-bold text-tt-surface transition hover:bg-tt-ink-soft disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
               onClick={onExport}
               disabled={isPreparingExport || isExporting}
               tabIndex={hiddenTabIndex}

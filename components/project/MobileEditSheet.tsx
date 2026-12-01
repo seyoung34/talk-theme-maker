@@ -130,12 +130,12 @@ export function MobileEditSheet({
       ref={sheetRef}
       role="region"
       aria-label={ariaLabel ?? "편집 패널"}
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-t-[24px] border-t border-[#dbe3ed] bg-white shadow-[0_-16px_48px_rgba(15,23,42,0.18)]"
+      className="[transition-duration:440ms!important] [transition-timing-function:var(--tt-ease-settle)!important] motion-reduce:[transition-duration:0.01ms!important] fixed inset-x-0 bottom-0 z-40 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-t-tt-panel border-t border-tt-line bg-tt-surface shadow-[0_-16px_48px_rgb(0_0_0_/_0.18)]"
       style={{ height: heightStyle, transition: liveHeight != null ? "none" : "height 200ms cubic-bezier(0.22,1,0.36,1)" }}
     >
       <button
         type="button"
-        className={`grid min-h-8 touch-none place-items-center gap-1 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${isInteracting ? "bg-[#eff6ff]" : "bg-transparent"}`}
+        className={`grid min-h-10 touch-none place-items-center gap-1 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${isInteracting ? "bg-tt-surface-quiet" : "bg-transparent"}`}
         aria-label={getHandleLabel(snap)}
         aria-controls={contentId}
         aria-expanded={snap !== "collapsed"}
@@ -145,7 +145,7 @@ export function MobileEditSheet({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
       >
-        <span className={`h-1.5 rounded-full transition-all ${isInteracting ? "w-14 bg-[#2563eb] shadow-[0_0_0_4px_rgba(37,99,235,0.14)]" : "w-11 bg-[#cbd5e1]"}`} aria-hidden="true" />
+        <span className={`h-1.5 rounded-full transition-all ${isInteracting ? "w-14 bg-tt-ink shadow-[0_0_0_4px_var(--tt-line)]" : "w-11 bg-tt-line-strong"}`} aria-hidden="true" />
       </button>
 
       <div id={contentId} className="flex min-h-0 w-full min-w-0 flex-col gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
