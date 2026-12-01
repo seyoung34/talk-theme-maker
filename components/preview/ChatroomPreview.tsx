@@ -298,7 +298,7 @@ export function ChatroomPreview({
       {backgroundSlot ? (
         <button
           type="button"
-          className={`absolute inset-0 z-0 ${selectedSlotId === backgroundSlot.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
+          className={`absolute inset-0 z-[2] ${selectedSlotId === backgroundSlot.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
           aria-label="채팅방 배경 선택"
           onClick={() => onSelectSlot?.(backgroundSlot.id)}
         />
@@ -343,15 +343,16 @@ export function ChatroomPreview({
       </div>
 
       {/* 헤더 */}
-      <div className="absolute inset-x-[4%] top-[3.6%] z-30 flex h-[5.3%] items-center justify-between" style={{ color: headerForeground }}>
-        <div className="flex items-center gap-4">
-          <ArrowLeft className="h-7 w-7" strokeWidth={2.2} />
-          <strong className="text-[18px] font-semibold tracking-[-0.02em]">채팅방</strong>
+      <div className={`absolute inset-x-[4%] top-[3.6%] z-30 h-[5.3%] items-center ${isIos ? "grid grid-cols-[1fr_auto_1fr] gap-1" : "flex justify-between"}`} style={{ color: headerForeground }}>
+        <div className={`flex min-w-0 items-center ${isIos ? "w-fit gap-1 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-2"}`}>
+          <ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={2.2} />
+          {isIos ? <span className="text-xs font-semibold">762</span> : <strong className="truncate text-[18px] font-semibold tracking-[-0.02em]">채팅방</strong>}
         </div>
-        <div className="flex items-center gap-5">
-          <Search className="w-6 h-6" strokeWidth={2.1} />
-          <Phone className="w-6 h-6" strokeWidth={2.1} />
-          <Menu className="w-6 h-6" strokeWidth={2.1} />
+        {isIos ? <strong className="text-center text-[16px] font-semibold">채팅방</strong> : null}
+        <div className={`flex items-center ${isIos ? "justify-self-end gap-2 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-3"}`}>
+          <Search className="h-5 w-5" strokeWidth={2.1} />
+          <Phone className="h-5 w-5" strokeWidth={2.1} />
+          <Menu className="h-5 w-5" strokeWidth={2.1} />
         </div>
       </div>
 
