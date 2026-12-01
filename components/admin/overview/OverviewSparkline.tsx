@@ -11,8 +11,8 @@ import type { TrendPoint } from "@/lib/admin/overview";
  * 않는다 — 0으로 잇으면 "없었음"과 "모름"이 섞인다. 곡선 보간은 0 아래로 출렁여 없던 값을 그리므로
  * 직선으로 잇는다. 같은 값은 개요의 표 보기에도 있다.
  */
-const trendColor = "#76808d";
-const todayColor = "#2563eb";
+const trendColor = "var(--tt-ink-muted)";
+const todayColor = "var(--tt-ink)";
 
 export default function OverviewSparkline({ label, points }: { label: string; points: TrendPoint[] }) {
   const lastIndex = points.length - 1;
