@@ -249,9 +249,10 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const handlePlatformSwitchBlocked = useCallback((reason: string) => {
     if (reason === "materialization-pending") blockWhileMaterializationPending();
   }, [blockWhileMaterializationPending]);
-  const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && !isAdminMode;
+  const systemAuthorityReady = process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge?.editorBaseline && activeSystemTemplate.bundleId && activeSystemTemplate.roleMerge.variantIds.android && activeSystemTemplate.roleMerge.variantIds.ios);
+  const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && (!isAdminMode || systemAuthorityReady);
   const isAdminSession = useAdminSession(platformToggleFlags);
-  const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode });
+  const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
     if (showPlatformToggle) saveLastPlatform(next);
     // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
@@ -621,7 +622,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     isLoadingAdminAssets,
     loadMoreAdminAssets,
   } = useProjectAssetUploads({ platform, selectedSlot, setNotice });
-  const { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate } = useTemplatePersistence({
+  const { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate, roleChanges, resolveRoleChanges } = useTemplatePersistence({
     activeSystemTemplate,
     activeUserTemplate,
     bubbleGeometry,
@@ -1685,6 +1686,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
           pricingType={systemPricingType}
           priceAmount={systemPriceAmount}
           creditCost={systemCreditCost}
+          roleChanges={roleChanges}
+          onConfirmRoleChanges={resolveRoleChanges}
           onClose={() => {
             if (!isSavingSystemTemplate) setSystemSaveDialogOpen(false);
           }}

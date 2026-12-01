@@ -6,7 +6,7 @@ import { bundleOf, makeRow, squareGeometry } from "@/lib/theme/role/systemStore/
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import type { ThemePlatform } from "@/lib/theme/types";
 import { getRoleSaveBaseline, runRoleAuthoritySave, type RoleAuthoritySaveDeps, type RoleAuthoritySaveInput } from "@/lib/theme/systemTemplates/saveRoleAuthority";
-import { RoleAuthorityConflictError, RoleAuthorityUnavailableError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
+import { RoleAuthorityCancelledError, RoleAuthorityConflictError, RoleAuthorityUnavailableError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 
 type Row = ReturnType<typeof makeRow> & { preview_metadata: unknown; updated_at: string };
 type Inject = { variantUpdate: Partial<Record<ThemePlatform, "error" | "conflict">>; roleUpdateError: boolean; hooks: Record<string, () => void> };
@@ -123,6 +123,15 @@ function trackSessions(fake: ReturnType<typeof createFake>, deps: RoleAuthorityS
 }
 
 describe("runRoleAuthoritySave", () => {
+  it("asks about the actual changed roles before any write and stops on cancellation", async () => {
+    const { fake, run, recolor } = setup();
+    fake.bundle.status = "published";
+    fake.bundle.visibility = "public";
+    const confirmRoleChanges = vi.fn(async () => false);
+    await expect(run(recolor("#FF123456"), "android", { confirmRoleChanges })).rejects.toBeInstanceOf(RoleAuthorityCancelledError);
+    expect(confirmRoleChanges).toHaveBeenCalledWith(expect.arrayContaining([{ platform: "android", role: "main_title_color" }, { platform: "ios", role: "main_title_color" }]));
+    expect(writeEvents(fake.events)).toEqual([]);
+  });
   it("reports roles applied to all changed variants", async () => {
     const { run, recolor } = setup();
     const { result } = await run(recolor("#FF123456"));

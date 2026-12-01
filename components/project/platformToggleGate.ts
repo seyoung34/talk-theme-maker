@@ -17,8 +17,9 @@ export type PlatformToggleGate = {
   roleDraftRead: boolean;
   isAdminSession: boolean;
   isAdminMode: boolean;
+  systemAuthorityReady?: boolean;
 };
 
-export function shouldShowPlatformToggle({ toggleFlag, roleDraftRead, isAdminSession, isAdminMode }: PlatformToggleGate): boolean {
-  return toggleFlag && roleDraftRead && isAdminSession && !isAdminMode;
+export function shouldShowPlatformToggle({ toggleFlag, roleDraftRead, isAdminSession, isAdminMode, systemAuthorityReady }: PlatformToggleGate): boolean {
+  return toggleFlag && roleDraftRead && isAdminSession && (!isAdminMode || Boolean(systemAuthorityReady));
 }

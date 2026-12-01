@@ -4,6 +4,7 @@
  */
 export const roleAuthorityUnavailableCode = "role-authority-baseline-unavailable";
 export const roleAuthorityConflictCode = "role-authority-conflict";
+export class RoleAuthorityCancelledError extends Error {}
 export class RoleAuthorityUnsupportedEditError extends Error {
   readonly code = "role-authority-unsupported-edit";
   constructor(readonly skipped: { platform: string; key: string; reason: string }[]) {

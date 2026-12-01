@@ -10,6 +10,7 @@ vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { save
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
+import { RoleAuthorityConflictError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 
 const bundleA = "abcdef01-2345-6789-abcd-ef0123456789";
 const bundleB = "abcdef02-2345-6789-abcd-ef0123456789";
@@ -64,6 +65,18 @@ beforeEach(() => {
 });
 
 describe("시스템 role 저장 연결", () => {
+  it.each([
+    [new RoleAuthorityConflictError(), "다른 곳에서 바뀌었습니다"],
+    [new RoleAuthorityUnsupportedEditError([{ platform: "ios", key: "bubble.decorationSources", reason: "unsupported-decoration-sources" }]), "말풍선 장식은 저장할 수 없습니다"],
+  ])("저장 오류를 관리자에게 알린다", async (error, message) => {
+    vi.mocked(systemTemplateRepository.save).mockRejectedValueOnce(error);
+    const options = createOptions({ isAdminMode: true, systemTitle: "원본", activeSystemTemplate: systemTemplate(bundleA) });
+    const hook = renderHook(() => useTemplatePersistence(options as never));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await act(async () => { await hook.result.current.saveSystemTemplate(); });
+    expect(options.setNotice).toHaveBeenLastCalledWith(expect.objectContaining({ tone: "error", message: expect.stringContaining(message) }));
+    log.mockRestore();
+  });
   it.each([["0", "1"], ["1", "0"]])("읽기=%s 전환=%s이면 쓰기 플래그와 기준선이 있어도 새 필드를 넘기지 않는다", async (read, toggle) => {
     vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
     vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", read);
