@@ -1764,8 +1764,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 <span className="shrink-0 text-xs font-semibold text-tt-ink-muted">
                   {completion.ready}/{completion.total} 준비
                 </span>
-                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 md:inline-flex" />
-                <span className={`hidden shrink-0 text-xs font-semibold lg:inline ${analysis.diagnostics.length > 0 ? "text-amber-700" : "text-emerald-700"}`}>
+                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" />
+                <span className="hidden shrink-0 text-xs font-semibold text-tt-ink-soft lg:inline">
                   {analysis.diagnostics.length > 0 ? `${analysis.diagnostics.length}개 확인 필요` : "문제 없음"}
                 </span>
                 <span className="hidden min-w-0 truncate text-xs font-medium text-tt-ink-muted xl:block">
