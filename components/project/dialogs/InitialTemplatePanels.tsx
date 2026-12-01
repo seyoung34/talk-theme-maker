@@ -58,7 +58,7 @@ export function InitialTemplateErrorPanel({ message, onStartDefault }: { message
     <div className="grid h-[calc(100dvh-1.5rem)] place-items-center px-5 md:h-[calc(100dvh-2rem)] lg:h-full">
       <section className="grid w-full max-w-xl gap-4 rounded-[18px] border border-rose-100 bg-white p-6 shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
         <div>
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-rose-700">Template load failed</p>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--tt-ink)]">Template load failed</p>
           <h1 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-[var(--tt-ink)]">{message}</h1>
           <p className="mt-2 text-sm font-semibold leading-6 text-[var(--tt-ink-muted)]">네트워크 또는 Storage 권한을 확인한 뒤 다시 시도하거나 기본 템플릿으로 시작할 수 있습니다.</p>
         </div>

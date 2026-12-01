@@ -86,7 +86,7 @@ export function AutosaveResumeDialog({
           <div className="mt-5 grid gap-2 sm:grid-cols-2">
             <button
               type="button"
-              className="tt-press min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 text-sm font-black text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+              className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 text-sm font-black text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
               onClick={onDiscard}
             >
               새로 시작
