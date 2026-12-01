@@ -199,7 +199,7 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
 test.describe("토글 플래그가 꺼진 빌드", () => {
   test.skip(toggleFlagOn, "NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED가 꺼진 빌드에서만 실행한다.");
 
-  test("관리자 세션이어도 토글과 프레임이 없고 세션 요청도 늘지 않는다", async ({ page }) => {
+  test("관리자 세션이어도 토글은 없고 데스크톱 프레임은 보이며 세션 요청도 늘지 않는다", async ({ page }) => {
     const sessionRequests: string[] = [];
     page.on("request", (request) => { if (request.url().includes("/api/session")) sessionRequests.push(request.url()); });
     await asAdmin(page);
@@ -207,7 +207,7 @@ test.describe("토글 플래그가 꺼진 빌드", () => {
     await waitForEditorReady(page);
     await expect(toggle(page)).toHaveCount(0);
     await expect(page.locator("[data-platform-toggle]")).toHaveCount(0);
-    await expect(page.locator("[data-preview-frame]")).toHaveCount(0);
+    await expect(page.locator("[data-preview-frame]:visible")).toHaveCount(1);
     await expect(page.getByText("Android", { exact: true }).first()).toBeVisible();
     expect(sessionRequests).toHaveLength(0);
   });
