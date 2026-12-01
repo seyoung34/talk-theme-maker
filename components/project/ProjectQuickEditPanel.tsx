@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type DragEvent, type MutableRefObject } from "react";
-import { Edit3, ImageOff, Info, Link2, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, RefreshCw, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { ImageEditDialog } from "@/components/image-editor/ImageEditDialog";
@@ -213,7 +213,7 @@ export function ProjectQuickEditPanel({
   };
 
   return (
-    <div className="grid min-h-0 content-start gap-3">
+    <div key={slot.id} className="tt-slot-enter grid min-h-0 content-start gap-3">
       <CandidatePicker
         slot={slot}
         candidates={candidates}
@@ -580,7 +580,7 @@ function CandidateCard({
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
-        className={`grid w-full gap-2 rounded-2xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
+        className={`tt-candidate grid w-full gap-2 rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
           ? "border-transparent bg-[var(--tt-surface-quiet)] font-bold"
           : candidate.active
             ? "border-[var(--tt-line-strong)] bg-white"
@@ -592,6 +592,7 @@ function CandidateCard({
         }}
       >
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
+        {candidate.selected ? <span className="tt-candidate-check absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-tt-ink text-white" aria-hidden="true"><Check size={14} /></span> : null}
         <span
           className={`truncate text-center font-semibold text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
           title={getCandidateAccessibleName(candidate)}
@@ -822,7 +823,7 @@ function ColorEditor({
         </div>
         {!normalizedDraftRgb ? <p id={`${colorId}-error`} className="text-[11px] font-semibold text-[#b91c1c]" role="alert">#RRGGBB 형식으로 입력해 주세요.</p> : null}
         {alphaSupported ? <div className="grid gap-2 rounded-xl border border-[var(--tt-line)] bg-white px-3 py-3 sm:grid-cols-[minmax(0,1fr)_96px] sm:items-end">
-          <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[var(--tt-ink-soft)]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="w-full accent-[var(--tt-link)]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
+          <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[var(--tt-ink-soft)]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="tt-editor-range w-full accent-[var(--tt-link)]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
           <div className="relative"><input aria-label={`${slot.label} 투명도 퍼센트`} type="number" min="0" max="100" value={themeColorAlphaPercent(value)} className="h-10 w-full rounded-lg border border-[var(--tt-line-strong)] bg-white pl-3 pr-8 text-right text-sm font-bold" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /><span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span></div>
         </div> : null}
         <ColorContextPreview slot={slot} value={effectiveColor} />
