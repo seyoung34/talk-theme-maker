@@ -378,31 +378,31 @@ export default function LoginClient() {
   };
 
   return (
-    <main className="min-h-screen overflow-x-clip bg-[linear-gradient(180deg,#e8f1ff_0%,#f4f9ff_18%,#ffffff_42%,#f7fbff_70%,#e9f2ff_100%)] text-[var(--color-on-background)]">
+    <main className="min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       <div>
         <SiteHeader currentPath="/login" />
       </div>
       <div className="relative mx-auto grid min-h-dvh w-full max-w-7xl items-center gap-10 px-0 py-0 sm:px-6 sm:py-8 lg:min-h-[calc(100dvh-73px)] lg:grid-cols-[minmax(0,0.98fr)_minmax(390px,0.72fr)] lg:px-8 lg:py-14">
-        <Star className="pointer-events-none absolute left-[4%] top-[10%] hidden h-7 w-7 rotate-12 text-[#fee500] lg:block" />
-        <MessageCircle className="pointer-events-none absolute left-[1%] top-[44%] hidden h-10 w-10 -rotate-6 text-[#9bc0f5] lg:block" />
+        <Star className="pointer-events-none absolute left-[4%] top-[10%] hidden h-7 w-7 rotate-12 text-[var(--tt-ink)] lg:block" />
+        <MessageCircle className="pointer-events-none absolute left-[1%] top-[44%] hidden h-10 w-10 -rotate-6 text-[var(--tt-line-strong)] lg:block" />
         <Sparkles className="pointer-events-none absolute right-[38%] top-[14%] hidden h-7 w-7 text-[#fbbf24] lg:block" />
 
         <section className="relative hidden max-w-2xl lg:block" aria-label="서비스 안내">
           <div className="pointer-events-none absolute -left-10 top-8 hidden h-40 w-40 rounded-full bg-[radial-gradient(circle,rgba(91,155,255,0.22),transparent_72%)] blur-3xl md:block" />
-          <div className="pointer-events-none absolute left-28 top-28 hidden h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(254,229,0,0.2),transparent_72%)] blur-3xl md:block" />
+          <div className="pointer-events-none absolute left-28 top-28 hidden h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(0,0,0,0.2),transparent_72%)] blur-3xl md:block" />
 
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#cfe0ff] bg-white/85 px-3.5 py-1.5 text-[12px] font-black text-[#3d7bd6] shadow-sm backdrop-blur">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--tt-line)] bg-white/85 px-3.5 py-1.5 text-[12px] font-black text-[var(--tt-ink-soft)] shadow-sm backdrop-blur">
             <Sparkles className="h-3.5 w-3.5 text-[#fbbf24]" />
             계정으로 테마와 크레딧을 이어서 관리
           </span>
 
-          <div className="mt-6 inline-flex size-14 items-center justify-center rounded-[22px] bg-[#fff2a8] text-[#665300] shadow-[0_18px_40px_rgba(254,229,0,0.28)]">
+          <div className="mt-6 inline-flex size-14 items-center justify-center rounded-[18px] bg-[var(--tt-focus-ring)] text-[#665300] shadow-[0_18px_40px_rgba(0,0,0,0.28)]">
             <LockKeyhole aria-hidden="true" size={24} strokeWidth={2.2} />
           </div>
 
           <h2 className="mt-6 text-balance font-[var(--font-display)] text-[40px] font-semibold leading-[1.12] tracking-[-0.05em] text-[var(--color-on-surface)] sm:text-[52px] lg:text-[64px]">
             만든 테마와 크레딧을
-            <span className="mt-1 block text-[#2f6bbf]">한 계정에서 가볍게</span>
+            <span className="mt-1 block text-[var(--tt-link)]">한 계정에서 가볍게</span>
             이어가세요.
           </h2>
           <p className="mt-5 max-w-xl text-[16px] font-semibold leading-8 text-[var(--color-on-surface-variant)] sm:text-[18px]">
@@ -418,35 +418,35 @@ export default function LoginClient() {
             ].map((item, index) => (
               <li
                 key={item}
-                className={`rounded-[26px] border border-[#dbe8fb] bg-white/82 p-4 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)] shadow-[0_18px_42px_rgba(47,107,191,0.08)] backdrop-blur ${index === 1 ? "sm:-translate-y-2" : ""}`}
+                className={`rounded-[18px] border border-[var(--tt-line)] bg-white/82 p-4 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)] shadow-[0_18px_42px_rgba(0,0,0,0.08)] backdrop-blur ${index === 1 ? "sm:-translate-y-2" : ""}`}
               >
-                <CheckCircle2 className="mb-3 text-[#2f6bbf]" size={20} aria-hidden="true" />
+                <CheckCircle2 className="mb-3 text-[var(--tt-link)]" size={20} aria-hidden="true" />
                 {item}
               </li>
             ))}
           </ul>
 
-          <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#cfe0ff] bg-white/80 px-3.5 py-2 text-xs font-bold text-[var(--color-on-surface-variant)] shadow-sm">
-            <Star className="h-3.5 w-3.5 fill-[#fee500] text-[#fee500]" />
+          <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-[var(--tt-line)] bg-white/80 px-3.5 py-2 text-xs font-bold text-[var(--color-on-surface-variant)] shadow-sm">
+            <Star className="h-3.5 w-3.5 fill-[var(--tt-ink)] text-[var(--tt-ink)]" />
             {context.destination}
           </p>
         </section>
 
-        <section className="relative grid min-h-dvh w-full content-center overflow-hidden bg-white px-5 py-8 sm:min-h-0 sm:max-w-lg sm:justify-self-center sm:rounded-[30px] sm:border sm:border-[#dbe8fb] sm:bg-[linear-gradient(180deg,rgba(232,241,255,0.72)_0%,rgba(255,255,255,0.96)_24%,rgba(255,255,255,0.96)_100%)] sm:p-7 sm:shadow-[0_28px_80px_rgba(47,107,191,0.14)] lg:max-w-none" aria-labelledby="auth-title">
+        <section className="relative grid min-h-dvh w-full content-center overflow-hidden bg-white px-5 py-8 sm:min-h-0 sm:max-w-lg sm:justify-self-center sm:rounded-[18px] sm:border sm:border-[var(--tt-line)] sm:bg-[linear-gradient(180deg,rgba(242,242,242,0.72)_0%,rgba(255,255,255,0.96)_24%,rgba(255,255,255,0.96)_100%)] sm:p-7 sm:shadow-[0_28px_80px_rgba(0,0,0,0.14)] lg:max-w-none" aria-labelledby="auth-title">
           <div className="mb-6">
-            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#3d7bd6]">Account</p>
+            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[var(--tt-ink-soft)]">Account</p>
             <h1 id="auth-title" className="mt-2 font-[var(--font-display)] text-[30px] font-semibold tracking-[-0.04em] text-[var(--color-on-surface)]">{context.title}</h1>
             <p className="mt-2 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">{context.description}</p>
           </div>
 
           {stage === "consent-retry" ? (
-            <div className="grid gap-5 rounded-[24px] border border-[#cfe0ff] bg-white/80 p-5 text-center">
+            <div className="grid gap-5 rounded-[18px] border border-[var(--tt-line)] bg-white/80 p-5 text-center">
               <AlertCircle className="mx-auto text-[#b3261e]" size={36} aria-hidden="true" />
               <div>
                 <h2 className="text-xl font-black text-[var(--color-on-surface)]">정책 동의 기록이 필요합니다</h2>
                 <p className="mt-2 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">계정은 만들어졌지만 필수 정책 동의가 아직 저장되지 않았습니다. 아래 현재 버전에 동의해야 다음 단계로 이동합니다.</p>
               </div>
-              <fieldset className="grid gap-2.5 rounded-[18px] border border-[#dbe8fb] bg-[#f7fbff] p-3.5 text-left">
+              <fieldset className="grid gap-2.5 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5 text-left">
                 <legend className="px-1 text-xs font-extrabold text-[var(--color-on-surface)]">필수 정책 동의</legend>
                 <MinimumAgeConfirmationCheck checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms} label={`이용약관(${currentPolicyVersions.terms} 버전)에 동의합니다.`} href="/terms" linkLabel="약관 보기" disabled={isSubmitting} />
@@ -454,26 +454,26 @@ export default function LoginClient() {
                 <p className="pl-7 text-[11px] font-semibold leading-4 text-[var(--color-on-surface-variant)]">동의한 정책 버전(만 14세 확인 {minimumAgeConfirmationVersion})과 시각은 계정에 기록됩니다.</p>
               </fieldset>
               {message ? <AuthMessage message={message} /> : null}
-              <button type="button" className="min-h-11 rounded-full bg-[var(--color-secondary)] px-4 text-sm font-extrabold text-white disabled:opacity-50" onClick={() => void retrySignupConsent()} disabled={isSubmitting || !hasAcceptedSignupRequirements}>
+              <button type="button" className="min-h-11 rounded-full bg-[var(--tt-focus-ring)] px-4 text-sm font-extrabold text-white disabled:opacity-50" onClick={() => void retrySignupConsent()} disabled={isSubmitting || !hasAcceptedSignupRequirements}>
                 {isSubmitting ? "저장 중" : "동의하고 기록 저장"}
               </button>
             </div>
           ) : stage === "check-email" ? (
-            <div className="grid gap-5 rounded-[24px] border border-[#cfe0ff] bg-white/80 p-5 text-center">
-              <CheckCircle2 className="mx-auto text-[#2f6bbf]" size={36} aria-hidden="true" />
+            <div className="grid gap-5 rounded-[18px] border border-[var(--tt-line)] bg-white/80 p-5 text-center">
+              <CheckCircle2 className="mx-auto text-[var(--tt-link)]" size={36} aria-hidden="true" />
               <div>
                 <h2 className="text-xl font-black text-[var(--color-on-surface)]">인증 메일을 확인해 주세요</h2>
                 <p className="mt-2 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">
                   <strong className="text-[var(--color-on-surface)]">{email.trim().toLowerCase()}</strong>로 8자리 인증번호를 보냈습니다. 아래에 입력하면 회원가입이 완료됩니다.
                 </p>
-                <p className="mt-2 text-xs font-semibold leading-5 text-[var(--color-on-surface-variant)]">이미 가입한 이메일이라면 <button type="button" className="font-extrabold text-[#2f6bbf] underline underline-offset-2" onClick={() => changeMode("signin")} disabled={isSubmitting}>로그인</button>하거나 비밀번호를 재설정해 주세요.</p>
+                <p className="mt-2 text-xs font-semibold leading-5 text-[var(--color-on-surface-variant)]">이미 가입한 이메일이라면 <button type="button" className="font-extrabold text-[var(--tt-link)] underline underline-offset-2" onClick={() => changeMode("signin")} disabled={isSubmitting}>로그인</button>하거나 비밀번호를 재설정해 주세요.</p>
               </div>
               <form className="grid gap-3" onSubmit={verifySignupEmail} noValidate>
                 <label className="grid gap-2 text-left text-sm font-extrabold text-[var(--color-on-surface)]">
                   인증번호
-                  <input className="h-12 rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 text-center text-lg font-black tracking-[0.25em] outline-none transition placeholder:tracking-normal placeholder:text-[var(--color-outline)] focus:border-[var(--color-secondary)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={verificationCode} onChange={(event) => setVerificationCode(event.currentTarget.value.replace(/\D/g, ""))} placeholder="12345678" disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
+                  <input className="h-12 rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 text-center text-lg font-black tracking-[0.25em] outline-none transition placeholder:tracking-normal placeholder:text-[var(--color-outline)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={verificationCode} onChange={(event) => setVerificationCode(event.currentTarget.value.replace(/\D/g, ""))} placeholder="12345678" disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
                 </label>
-                <button type="submit" className="min-h-11 rounded-full bg-[var(--color-secondary)] px-4 text-sm font-extrabold text-white disabled:opacity-50" disabled={isSubmitting}>
+                <button type="submit" className="min-h-11 rounded-full bg-[var(--tt-focus-ring)] px-4 text-sm font-extrabold text-white disabled:opacity-50" disabled={isSubmitting}>
                   {isSubmitting ? "확인 중" : "인증번호 확인"}
                 </button>
               </form>
@@ -482,7 +482,7 @@ export default function LoginClient() {
                   {message.text}
                 </div>
               ) : null}
-              <button type="button" className="min-h-11 rounded-full border border-[#cfe0ff] bg-white px-4 text-sm font-extrabold text-[#2f6bbf] disabled:opacity-50" onClick={() => void resendSignupEmail()} disabled={isSubmitting || resendCooldown > 0}>
+              <button type="button" className="min-h-11 rounded-full border border-[var(--tt-line)] bg-white px-4 text-sm font-extrabold text-[var(--tt-link)] disabled:opacity-50" onClick={() => void resendSignupEmail()} disabled={isSubmitting || resendCooldown > 0}>
                 {isSubmitting ? "전송 중" : resendCooldown > 0 ? `${resendCooldown}초 후 다시 보내기` : "인증번호 다시 보내기"}
               </button>
               <button type="button" className="text-sm font-bold text-[var(--color-on-surface-variant)] underline underline-offset-4" onClick={() => { setStage("form"); setVerificationCode(""); setMessage(null); }} disabled={isSubmitting}>
@@ -491,9 +491,9 @@ export default function LoginClient() {
             </div>
           ) : (
             <>
-          <div className="mb-5 grid grid-cols-2 rounded-full border border-[#dbe8fb] bg-[#f4f9ff] p-1.5" role="tablist" aria-label="인증 방식">
+          <div className="mb-5 grid grid-cols-2 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-1.5" role="tablist" aria-label="인증 방식">
             {(["signin", "signup"] as const).map((item) => (
-              <button key={item} type="button" role="tab" aria-selected={mode === item} className={`rounded-full px-3 py-2.5 text-sm font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)] ${mode === item ? "bg-white text-[var(--color-on-surface)] shadow-[0_8px_18px_rgba(47,107,191,0.12)]" : "text-[var(--color-on-surface-variant)] hover:text-[var(--color-on-surface)]"}`} onClick={() => changeMode(item)} disabled={isSubmitting}>
+              <button key={item} type="button" role="tab" aria-selected={mode === item} className={`rounded-full px-3 py-2.5 text-sm font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${mode === item ? "bg-white text-[var(--color-on-surface)] shadow-[0_8px_18px_rgba(0,0,0,0.12)]" : "text-[var(--color-on-surface-variant)] hover:text-[var(--color-on-surface)]"}`} onClick={() => changeMode(item)} disabled={isSubmitting}>
                 {item === "signin" ? "로그인" : "회원가입"}
               </button>
             ))}
@@ -501,7 +501,7 @@ export default function LoginClient() {
 
           {mode === "signup" ? (
             <div className="grid gap-4">
-              <fieldset className="grid gap-2.5 rounded-[18px] border border-[#dbe8fb] bg-[#f7fbff] p-3.5">
+              <fieldset className="grid gap-2.5 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5">
                 <legend className="px-1 text-xs font-extrabold text-[var(--color-on-surface)]">필수 정책 동의</legend>
                 <MinimumAgeConfirmationCheck checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms} label="이용약관에 동의합니다." href="/terms" linkLabel="약관 보기" disabled={isSubmitting} />
@@ -509,11 +509,11 @@ export default function LoginClient() {
                 <p className="pl-7 text-[11px] font-semibold leading-4 text-[var(--color-on-surface-variant)]">동의한 정책 버전과 시각은 계정에 기록됩니다.</p>
               </fieldset>
 
-              <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEE500] px-4 py-3 text-sm font-extrabold text-[#191919] shadow-[0_16px_32px_rgba(254,229,0,0.34)] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#191919] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => void signInWithKakao()} disabled={isSubmitting || !hasAcceptedSignupRequirements}>
+              <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-3 text-sm font-extrabold text-white shadow-[0_16px_32px_rgba(0,0,0,0.34)] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => void signInWithKakao()} disabled={isSubmitting || !hasAcceptedSignupRequirements}>
                 {isSubmitting ? <LoaderCircle className="animate-spin" size={18} aria-hidden="true" /> : <span className="text-base" aria-hidden="true">●</span>}
                 카카오로 시작하기
               </button>
-              <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#cfe0ff] bg-white px-4 py-3 text-sm font-extrabold text-[#2f6bbf] transition hover:bg-[#f4f9ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f6bbf] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => { setEmailSignupOpen(true); setMessage(null); }} disabled={isSubmitting || !hasAcceptedSignupRequirements} aria-expanded={emailSignupOpen}>
+              <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[var(--tt-line)] bg-white px-4 py-3 text-sm font-extrabold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => { setEmailSignupOpen(true); setMessage(null); }} disabled={isSubmitting || !hasAcceptedSignupRequirements} aria-expanded={emailSignupOpen}>
                 이메일로 가입
                 <ArrowRight size={17} aria-hidden="true" />
               </button>
@@ -523,7 +523,7 @@ export default function LoginClient() {
             </div>
           ) : (
             <>
-              <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEE500] px-4 py-3 text-sm font-extrabold text-[#191919] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#191919] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => void signInWithKakao()} disabled={isSubmitting}>
+              <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-3 text-sm font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => void signInWithKakao()} disabled={isSubmitting}>
                 {isSubmitting ? <LoaderCircle className="animate-spin" size={18} aria-hidden="true" /> : <span className="text-base" aria-hidden="true">●</span>}
                 카카오로 로그인
               </button>
@@ -533,19 +533,19 @@ export default function LoginClient() {
               <form className="grid gap-4" onSubmit={submit} noValidate>
             <label className="grid gap-2 text-sm font-extrabold text-[var(--color-on-surface)]">
               이메일
-              <input className="h-12 rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--color-secondary)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type="email" value={email} onChange={(event) => setEmail(event.currentTarget.value)} placeholder="name@example.com" required autoComplete="email" disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
+              <input className="h-12 rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type="email" value={email} onChange={(event) => setEmail(event.currentTarget.value)} placeholder="name@example.com" required autoComplete="email" disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
             </label>
             <label className="grid gap-2 text-sm font-extrabold text-[var(--color-on-surface)]">
               비밀번호
               <span className="relative">
-                <input className="h-12 w-full rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 pr-12 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--color-secondary)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.currentTarget.value)} placeholder="8자 이상" required minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
-                <button type="button" className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--color-secondary)]" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 표시"} disabled={isSubmitting}>
+                <input className="h-12 w-full rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 pr-12 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.currentTarget.value)} placeholder="8자 이상" required minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
+                <button type="button" className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 표시"} disabled={isSubmitting}>
                   {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
                 </button>
               </span>
             </label>
 
-                <Link href={`/forgot-password?returnTo=${encodeURIComponent(returnTo)}`} className="justify-self-end text-xs font-bold text-[#2f6bbf] underline-offset-4 hover:underline">
+                <Link href={`/forgot-password?returnTo=${encodeURIComponent(returnTo)}`} className="justify-self-end text-xs font-bold text-[var(--tt-link)] underline-offset-4 hover:underline">
                   비밀번호를 잊으셨나요?
                 </Link>
 
@@ -555,7 +555,7 @@ export default function LoginClient() {
               </div>
             ) : null}
 
-                <button className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--color-secondary)] px-5 py-3 text-sm font-extrabold text-white shadow-[0_18px_34px_rgba(47,107,191,0.22)] transition hover:-translate-y-0.5 hover:bg-[#3d7bd6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)] disabled:cursor-not-allowed disabled:opacity-55" type="submit" disabled={isSubmitting}>
+                <button className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--tt-focus-ring)] px-5 py-3 text-sm font-extrabold text-white shadow-[0_18px_34px_rgba(0,0,0,0.22)] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" type="submit" disabled={isSubmitting}>
                   {isSubmitting ? <><LoaderCircle className="animate-spin" size={18} aria-hidden="true" />처리 중</> : <>이메일로 로그인<ArrowRight size={17} aria-hidden="true" /></>}
                 </button>
               </form>
@@ -588,26 +588,26 @@ function SignupEmailForm({
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form className="grid gap-4 rounded-[18px] border border-[#dbe8fb] bg-white p-4" onSubmit={onSubmit} noValidate>
+    <form className="grid gap-4 rounded-[18px] border border-[var(--tt-line)] bg-white p-4" onSubmit={onSubmit} noValidate>
       <label className="grid gap-2 text-sm font-extrabold text-[var(--color-on-surface)]">
         이메일
-        <input className="h-12 rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--color-secondary)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type="email" value={email} onChange={(event) => onEmailChange(event.currentTarget.value)} placeholder="name@example.com" required autoComplete="email" disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
+        <input className="h-12 rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type="email" value={email} onChange={(event) => onEmailChange(event.currentTarget.value)} placeholder="name@example.com" required autoComplete="email" disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
       </label>
       <label className="grid gap-2 text-sm font-extrabold text-[var(--color-on-surface)]">
         비밀번호
         <span className="relative">
-          <input className="h-12 w-full rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 pr-12 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--color-secondary)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type={showPassword ? "text" : "password"} value={password} onChange={(event) => onPasswordChange(event.currentTarget.value)} placeholder="8자 이상" required minLength={8} autoComplete="new-password" disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
-          <button type="button" className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--color-secondary)]" onClick={onTogglePassword} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 표시"} disabled={isSubmitting}>
+          <input className="h-12 w-full rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 pr-12 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type={showPassword ? "text" : "password"} value={password} onChange={(event) => onPasswordChange(event.currentTarget.value)} placeholder="8자 이상" required minLength={8} autoComplete="new-password" disabled={isSubmitting} aria-invalid={message?.tone === "error"} />
+          <button type="button" className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onTogglePassword} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 표시"} disabled={isSubmitting}>
             {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
           </button>
         </span>
       </label>
       <label className="grid gap-2 text-sm font-extrabold text-[var(--color-on-surface)]">
         비밀번호 확인
-        <input className="h-12 w-full rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--color-secondary)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => onConfirmPasswordChange(event.currentTarget.value)} placeholder="비밀번호 다시 입력" required minLength={8} autoComplete="new-password" disabled={isSubmitting} aria-invalid={message?.tone === "error" && password !== confirmPassword} />
+        <input className="h-12 w-full rounded-xl border border-[var(--color-outline-variant)] bg-white px-3.5 text-sm font-semibold outline-none transition placeholder:text-[var(--color-outline)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--color-secondary-container)] disabled:bg-[var(--color-surface-low)]" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => onConfirmPasswordChange(event.currentTarget.value)} placeholder="비밀번호 다시 입력" required minLength={8} autoComplete="new-password" disabled={isSubmitting} aria-invalid={message?.tone === "error" && password !== confirmPassword} />
       </label>
       {message ? <AuthMessage message={message} /> : null}
-      <button className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--color-secondary)] px-5 py-3 text-sm font-extrabold text-white shadow-[0_18px_34px_rgba(47,107,191,0.22)] transition hover:-translate-y-0.5 hover:bg-[#3d7bd6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)] disabled:cursor-not-allowed disabled:opacity-55" type="submit" disabled={isSubmitting}>
+      <button className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--tt-focus-ring)] px-5 py-3 text-sm font-extrabold text-white shadow-[0_18px_34px_rgba(0,0,0,0.22)] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" type="submit" disabled={isSubmitting}>
         {isSubmitting ? <><LoaderCircle className="animate-spin" size={18} aria-hidden="true" />처리 중</> : <>인증번호 보내기<ArrowRight size={17} aria-hidden="true" /></>}
       </button>
     </form>
@@ -623,7 +623,7 @@ function AuthMessage({ message }: { message: Exclude<Message, null> }) {
 function MinimumAgeConfirmationCheck({ checked, onChange, disabled }: { checked: boolean; onChange: (checked: boolean) => void; disabled: boolean }) {
   return (
     <div className="flex items-start gap-2.5 text-xs font-semibold leading-5 text-[var(--color-on-surface-variant)]">
-      <input id="confirm-minimum-age" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#2f6bbf]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} disabled={disabled} />
+      <input id="confirm-minimum-age" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--tt-link)]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} disabled={disabled} />
       <label htmlFor="confirm-minimum-age" className="cursor-pointer text-[var(--color-on-surface)]">[필수] 만 14세 이상입니다.</label>
     </div>
   );
@@ -632,10 +632,10 @@ function MinimumAgeConfirmationCheck({ checked, onChange, disabled }: { checked:
 function PolicyConsentCheck({ id, checked, onChange, label, href, linkLabel, disabled }: { id: string; checked: boolean; onChange: (checked: boolean) => void; label: string; href: string; linkLabel: string; disabled: boolean }) {
   return (
     <div className="flex items-start gap-2.5 text-xs font-semibold leading-5 text-[var(--color-on-surface-variant)]">
-      <input id={id} type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#2f6bbf]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} disabled={disabled} />
+      <input id={id} type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--tt-link)]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} disabled={disabled} />
       <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-3">
         <label htmlFor={id} className="cursor-pointer text-[var(--color-on-surface)]">[필수] {label}</label>
-        <Link href={href} target="_blank" rel="noopener noreferrer" className="ml-1 whitespace-nowrap font-extrabold text-[#2f6bbf] underline underline-offset-2 sm:ml-0">{linkLabel}</Link>
+        <Link href={href} target="_blank" rel="noopener noreferrer" className="ml-1 whitespace-nowrap font-extrabold text-[var(--tt-link)] underline underline-offset-2 sm:ml-0">{linkLabel}</Link>
       </div>
     </div>
   );
