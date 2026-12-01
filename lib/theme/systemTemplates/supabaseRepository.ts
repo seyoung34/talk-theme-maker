@@ -7,13 +7,14 @@ import { getResolvedColor, requireUploadFile } from "@/lib/theme/project/state";
 import type { SlotCandidateSelections, SlotUploadEntry, SlotUploads } from "@/lib/theme/project/state";
 import { getPreviewColorRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import type { SystemTemplateDeleteResult, SystemTemplateRepository } from "@/lib/theme/systemTemplates/repository";
+import { RoleAuthorityUnavailableError, isRoleAuthorityUnavailableError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 import { generateSystemTemplateThumbnail, thumbnailTabIconRoles } from "@/lib/theme/systemTemplates/thumbnail";
 import { shadowPublishThemeAsset } from "@/lib/theme/assetCatalog/shadowPublishClient";
 import { templateLogicalAssetId } from "@/lib/theme/assetCatalog/logicalAssetId";
 import { createSystemTemplatePreviewVisual, previewRoles, resolvePreviewUploadPath, tabIconPreviewRoles } from "@/lib/theme/systemTemplates/preview";
 import { findUnsignedPreviewAssets, generatePreviewScreens } from "@/lib/theme/systemTemplates/screenPreview";
 import { previewScreenIds, type PreviewScreenId } from "@/lib/theme/systemTemplates/previewScreenData";
-import { normalizeSystemTemplateVisibility, type BubblePreviewShape, type RemoteSlotUploads, type RemoteUploadEntry, type SystemTemplateMetadataRecord, type SystemTemplatePage, type SystemTemplatePreviewMetadata, type SystemTemplateRecord, type SystemTemplateSaveInput, type SystemTemplateSummary, type ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
+import { normalizeSystemTemplateVisibility, type SystemRoleSaveOutput, type BubblePreviewShape, type RemoteSlotUploads, type RemoteUploadEntry, type SystemTemplateMetadataRecord, type SystemTemplatePage, type SystemTemplatePreviewMetadata, type SystemTemplateRecord, type SystemTemplateSaveInput, type SystemTemplateSummary, type ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
 import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { parseBubbleGeometryMap } from "@/lib/theme/bubbleGeometry";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplateId } from "@/lib/theme/templates";
@@ -179,6 +180,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
   },
 
   async save(input) {
+    if (process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && input.editorRoleDraft && input.editorBaseline) { const record = await saveViaRoleAuthority(input); if (record) return record; }
     const supabase = createClient();
     const now = Date.now();
     const title = assertValidTemplateName(input.title, input.legacyTitle);
@@ -351,6 +353,67 @@ export const systemTemplateRepository: SystemTemplateRepository = {
       }
       throw error;
     }
+  },
+
+  async saveWithRoleAuthority(input): Promise<SystemRoleSaveOutput> {
+    const { editorRoleDraft, editorBaseline } = input;
+    const bundleId = input.bundleId && isUuid(input.bundleId) ? input.bundleId : undefined;
+    const variantId = input.id && isUuid(input.id) ? input.id : undefined;
+    // 새 bundle·새 variant는 이번 범위가 아니다(반대 variant 생성은 별도 승인). 쓰기 전이라 호출부가 기존 저장으로 폴백한다.
+    if (!editorRoleDraft || !editorBaseline || !bundleId || !variantId) throw new RoleAuthorityUnavailableError("기존 bundle의 variant 저장만 지원합니다.");
+    const supabase = createClient();
+    const title = assertValidTemplateName(input.title, input.legacyTitle);
+    const { data: userData } = await supabase.auth.getUser();
+    const bundlePayload = {
+      title,
+      description: input.description ?? null,
+      status: input.status,
+      visibility: input.visibility,
+      pricing_type: input.pricingType,
+      price_amount: input.priceAmount ?? null,
+      credit_cost: input.creditCost ?? null,
+      tags: input.tags,
+      created_by: userData.user?.id ?? null,
+    };
+    const { runRoleAuthoritySave } = await import("@/lib/theme/systemTemplates/saveRoleAuthority");
+    const { result, bundle, activeRow } = await runRoleAuthoritySave(
+      { supabase, bundleId, variantId, platform: input.platform, bundlePayload, editorRoleDraft, editorBaseline },
+      {
+        cleanupVariantStorage: (id, previous, next) => removeObsoleteSystemTemplateStorage(
+          supabase,
+          id,
+          { uploadRefs: (previous.uploadRefs ?? {}) as RemoteSlotUploads, previewMetadata: normalizePreviewMetadata(previous.previewMetadata as SystemTemplatePreviewMetadata | null | undefined) },
+          (next.uploadRefs ?? {}) as RemoteSlotUploads,
+          normalizePreviewMetadata(next.previewMetadata as SystemTemplatePreviewMetadata | null | undefined),
+        ),
+      },
+    );
+    const row = activeRow as unknown as VariantRow;
+    return {
+      ...result,
+      record: {
+        id: row.id,
+        bundleId: bundle.id,
+        title: bundle.title,
+        description: bundle.description ?? undefined,
+        baseTemplateId: row.base_template_id,
+        platform: row.platform,
+        status: bundle.status as SystemTemplateRecord["status"],
+        visibility: normalizeSystemTemplateVisibility(bundle.visibility),
+        pricingType: bundle.pricing_type as SystemTemplateRecord["pricingType"],
+        priceAmount: bundle.price_amount ?? undefined,
+        creditCost: bundle.credit_cost ?? undefined,
+        overrides: {
+          colors: row.colors ?? {},
+          uploads: input.overrides.uploads,
+          candidateSelections: row.candidate_selections ?? {},
+          bubbleEdits: normalizeBubbleEdits(row.bubble_edits),
+        },
+        tags: bundle.tags ?? [],
+        createdAt: input.createdAt ?? dateToMs(bundle.created_at) ?? Date.now(),
+        updatedAt: dateToMs(row.updated_at) ?? Date.now(),
+      },
+    };
   },
 
   async updatePublication(bundleId, input) {
@@ -540,6 +603,19 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     return { deleted: true, storageCleanupFailed: listingFailed || !cleanupResult, bundleCleanupFailed: false };
   },
 };
+
+/** `save()` 플래그 분기용. 새 경로를 쓸 수 없으면(새 bundle, 정본 재분류 실패) undefined를 돌려 기존 저장으로 폴백한다. */
+async function saveViaRoleAuthority(input: SystemTemplateSaveInput): Promise<SystemTemplateRecord | undefined> {
+  try {
+    const { record, ...result } = await systemTemplateRepository.saveWithRoleAuthority!(input);
+    input.onSaveResult?.({ ...result });
+    return record;
+  } catch (error) {
+    if (!isRoleAuthorityUnavailableError(error)) throw error;
+    console.warn("Role authority save is unavailable for this template; falling back to the variant save.", error);
+    return undefined;
+  }
+}
 
 function createStorageUploadTracker(): StorageUploadTracker {
   return { privatePaths: new Set(), publicPaths: new Set() };

@@ -1,6 +1,6 @@
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
-import type { RemoteSlotUploads, SystemTemplateMetadataRecord, SystemTemplatePage, SystemTemplateRecord, SystemTemplateSaveInput, SystemTemplateStatus, SystemTemplateSummary, SystemTemplateVisibility, ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
+import type { RemoteSlotUploads, SystemTemplateMetadataRecord, SystemTemplatePage, SystemRoleSaveOutput, SystemTemplateRecord, SystemTemplateSaveInput, SystemTemplateStatus, SystemTemplateSummary, SystemTemplateVisibility, ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
 
 export type SystemTemplateDeleteResult = {
   deleted: boolean;
@@ -25,6 +25,11 @@ export type SystemTemplateRepository = {
   // 최적화이므로 실패해도 던지지 않는다. hydrateUploads가 그대로 동작해야 한다.
   prewarmUploads(uploadRefs: RemoteSlotUploads, slotIds?: string[]): Promise<void>;
   save(input: SystemTemplateSaveInput): Promise<SystemTemplateRecord>;
+  /**
+   * 관리자 양쪽 저장(E2 PR-3a). `NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED=1`일 때 `save()`가 부르며, 편집기 연결은 PR-4.
+   * 선택 메서드: 로컬 저장소는 구현하지 않는다.
+   */
+  saveWithRoleAuthority?(input: SystemTemplateSaveInput): Promise<SystemRoleSaveOutput>;
   updatePublication(bundleId: string, input: { status: SystemTemplateStatus; visibility: SystemTemplateVisibility }): Promise<void>;
   updateTags(bundleId: string, tags: string[]): Promise<void>;
   // 저장된 row 데이터로 previewMetadata(색상/refs/말풍선 stretch·insets)를 다시 계산해 갱신한다.
