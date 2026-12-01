@@ -239,7 +239,7 @@ export function ProjectQuickEditPanel({
         onRemoveUpload={(uploadId) => onRemoveUpload(slot, uploadId)}
       />
 
-      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-5 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:shadow-none">
+      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
         {slot.kind === "color" ? (
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} imageColorPalette={imageColorPalette} imageColorPaletteError={imageColorPaletteError} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} />
         ) : (
@@ -294,7 +294,7 @@ export function ProjectQuickEditPanel({
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--tt-line-strong)] bg-white px-4 py-3 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
                   disabled={!slot.editableInBubbleEditor && (!canOpenImageEditor || isPreparingEditSource)}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -309,7 +309,7 @@ export function ProjectQuickEditPanel({
                 {slot.editableInBubbleEditor && pairedBubbleSlot ? (
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-4 py-3 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-3 py-2 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
                     onClick={(event) => {
                       event.stopPropagation();
                       onCopyBubbleToPair(slot);
@@ -480,10 +480,10 @@ function CandidatePicker({
   const canToggle = isOpen || activeGroup.items.length > compactCapacity || (activeGroup.key === "admin" && hasMoreAdminAssets);
   const collectionClassName = isOpen
     ? "flex flex-wrap gap-3"
-    : "flex gap-3 overflow-x-auto pb-2 [scrollbar-color:var(--tt-line-strong)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--tt-line-strong)]";
+    : "flex flex-wrap gap-2";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:shadow-none">
+    <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
@@ -802,7 +802,7 @@ function ColorEditor({
                 id={colorId}
                 type="button"
                 aria-label={`${slot.label} 색상 선택 열기`}
-                className="group relative block size-12 overflow-hidden rounded-xl outline-none ring-offset-2 transition hover:ring-2 hover:ring-[var(--tt-line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--tt-link)] active:scale-95"
+                className="group relative block size-10 overflow-hidden rounded-xl outline-none ring-offset-2 transition hover:ring-2 hover:ring-[var(--tt-line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--tt-link)] active:scale-95"
               >
                 <ColorSwatch value={effectiveColor} className="size-full rounded-xl" />
                 <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[9px] font-black tracking-wide text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">선택</span>
@@ -815,7 +815,7 @@ function ColorEditor({
             value={draft}
             aria-invalid={!normalizedDraftRgb}
             aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
-            className={`h-12 min-w-0 rounded-xl border bg-white px-4 font-mono text-sm font-semibold text-[var(--tt-ink)] outline-none focus:ring-2 ${normalizedDraftRgb ? "border-[var(--tt-line-strong)] focus:border-[var(--tt-focus-ring)] focus:ring-[var(--tt-line-strong)]" : "border-[#ef4444] focus:ring-[#fecaca]"}`}
+            className={`h-10 w-full max-w-56 min-w-0 rounded-xl border bg-white px-3 font-mono text-sm font-semibold text-[var(--tt-ink)] outline-none focus:ring-2 ${normalizedDraftRgb ? "border-[var(--tt-line-strong)] focus:border-[var(--tt-focus-ring)] focus:ring-[var(--tt-line-strong)]" : "border-[#ef4444] focus:ring-[#fecaca]"}`}
             onChange={(event) => commitRgb(event.currentTarget.value)}
             onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
           />
