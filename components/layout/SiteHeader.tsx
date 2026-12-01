@@ -23,9 +23,9 @@ type SiteHeaderProps = { currentPath?: string };
 function navLinkClassName(active: boolean) {
   return [
     "relative inline-flex min-h-10 items-center rounded px-1.5 py-2 text-[10.5px] font-black transition",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)] sm:px-4 sm:text-sm",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:px-4 sm:text-sm",
     "after:absolute after:inset-x-1.5 after:bottom-1 after:h-[2.5px] after:rounded-full after:transition sm:after:inset-x-4",
-    active ? "text-[#2f6bbf] after:bg-[#2f6bbf]" : "text-[#3d7bd6] after:bg-transparent hover:text-[#2f6bbf] hover:after:bg-[#cfe0ff]",
+    active ? "text-[var(--tt-ink)] after:bg-[var(--tt-ink)]" : "text-[var(--tt-link)] after:bg-transparent hover:text-[var(--tt-ink)] hover:after:bg-[var(--tt-line)]",
   ].join(" ");
 }
 
@@ -93,11 +93,11 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[#dbe8fb]/80 bg-[color:rgba(244,249,255,0.82)] backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-[var(--tt-line)]/80 bg-[color:rgba(248,248,248,0.92)] backdrop-blur">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-1 px-3 py-2 sm:gap-3 sm:px-5 sm:py-3.5 md:px-8">
           {/* 좁은 화면에서도 상호명은 줄이지 않는다. 대신 자간을 좁혀 폭을 확보한다 */}
-          <Link href="/" className="min-w-0 shrink rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]">
-            <p className="truncate text-[12px] font-extrabold uppercase tracking-[0.04em] text-[#3d7bd6] sm:tracking-[0.18em]">Talk Theme</p>
+          <Link href="/" className="min-w-0 shrink rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
+            <p className="truncate text-[12px] font-extrabold uppercase tracking-[0.04em] text-[var(--tt-link)] sm:tracking-[0.18em]">Talk Theme</p>
           </Link>
 
           <nav className="flex shrink-0 items-center gap-0.5 sm:gap-2" aria-label="주요 메뉴">
@@ -120,29 +120,29 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 
             <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
               <Popover.Trigger asChild>
-                <button type="button" className={`flex size-10 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)] sm:size-11 ${isOpen || isAccountArea ? "border-[#2f6bbf] bg-[#2f6bbf] text-white" : "border-[#cfe0ff] bg-white text-[#3d7bd6] hover:border-[#9bc0f5]"}`} aria-label={session?.user ? "계정 메뉴 열기" : "로그인 메뉴 열기"} aria-expanded={isOpen}>
+                <button type="button" className={`flex size-10 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:size-11 ${isOpen || isAccountArea ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-white" : "border-[var(--tt-line)] bg-white text-[var(--tt-link)] hover:border-[var(--tt-line-strong)]"}`} aria-label={session?.user ? "계정 메뉴 열기" : "로그인 메뉴 열기"} aria-expanded={isOpen}>
                   <CircleUserRound className="size-5 sm:size-[22px]" strokeWidth={2} aria-hidden="true" />
                 </button>
               </Popover.Trigger>
               <Popover.Portal>
-                <Popover.Content align="end" sideOffset={10} collisionPadding={16} className="radix-popover-content z-50 w-[min(260px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-[#cfe0ff] bg-white shadow-[0_20px_50px_rgba(47,107,191,0.22)] outline-none sm:w-[min(300px,calc(100vw-40px))]" aria-label="계정 메뉴">
+                <Popover.Content align="end" sideOffset={10} collisionPadding={16} className="radix-popover-content z-50 w-[min(260px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-[var(--tt-line)] bg-white shadow-[0_20px_50px_rgba(0,0,0,0.12)] outline-none sm:w-[min(300px,calc(100vw-40px))]" aria-label="계정 메뉴">
                   {session === null ? (
-                    <div className="flex items-center gap-2 px-4 py-5 text-sm font-semibold text-[#5b6b82]" role="status"><LoaderCircle className="animate-spin text-[#3d7bd6]" size={17} aria-hidden="true" />계정 확인 중</div>
+                    <div className="flex items-center gap-2 px-4 py-5 text-sm font-semibold text-[var(--tt-ink-muted)]" role="status"><LoaderCircle className="animate-spin text-[var(--tt-link)]" size={17} aria-hidden="true" />계정 확인 중</div>
                   ) : session.user ? (
                     <>
-                      <div className="flex items-center gap-3 border-b border-[#e4eefc] bg-[#f4f9ff] px-4 py-3.5">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2f6bbf] text-white shadow-[0_6px_14px_rgba(47,107,191,0.28)]">
+                      <div className="flex items-center gap-3 border-b border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-3.5">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--tt-ink)] text-white shadow-[0_6px_14px_rgba(0,0,0,0.12)]">
                           <UserRound size={18} aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-extrabold text-[#1f2a44]">{session.user.displayName || session.user.email || "사용자"}</p>
-                          <p className="truncate text-xs font-semibold text-[#5b6b82]">{session.user.displayName && session.user.email ? session.user.email : "로그인한 계정"}</p>
+                          <p className="truncate text-sm font-extrabold text-[var(--tt-ink)]">{session.user.displayName || session.user.email || "사용자"}</p>
+                          <p className="truncate text-xs font-semibold text-[var(--tt-ink-muted)]">{session.user.displayName && session.user.email ? session.user.email : "로그인한 계정"}</p>
                         </div>
                       </div>
                       <div className="p-2">
                         <PopoverLink href="/account" label="마이페이지" icon={<UserRound size={18} aria-hidden="true" />} active={currentPath === "/account"} onClick={() => setIsOpen(false)} />
                         {session.isAdmin ? <PopoverLink href="/admin" label="관리자 페이지" icon={<LayoutDashboard size={18} aria-hidden="true" />} active={Boolean(currentPath?.startsWith("/admin"))} onClick={() => setIsOpen(false)} /> : null}
-                        <div className="my-1 border-t border-[#eef4fc]" />
+                        <div className="my-1 border-t border-[var(--tt-line)]" />
                         <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-extrabold text-[var(--color-error)] transition hover:bg-[var(--color-error-container)] focus-visible:outline-2 focus-visible:outline-[var(--color-error)]" onClick={openSignOutConfirm}>
                           <LogOut size={18} aria-hidden="true" />로그아웃
                         </button>
@@ -150,8 +150,8 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
                     </>
                   ) : (
                     <div className="p-3">
-                      <div className="px-1 pb-3 pt-1"><p className="text-sm font-extrabold text-[#1f2a44]">로그인이 필요해요</p><p className="mt-1 text-xs font-semibold leading-5 text-[#5b6b82]">크레딧과 Export 이력을 계정에서 관리하세요.</p></div>
-                      <Link href="/login" aria-current={currentPath === "/login" ? "page" : undefined} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#2f6bbf] px-3 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(47,107,191,0.24)] transition hover:bg-[#2a60ac] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]" onClick={() => setIsOpen(false)}>
+                      <div className="px-1 pb-3 pt-1"><p className="text-sm font-extrabold text-[var(--tt-ink)]">로그인이 필요해요</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--tt-ink-muted)]">크레딧과 Export 이력을 계정에서 관리하세요.</p></div>
+                      <Link href="/login" aria-current={currentPath === "/login" ? "page" : undefined} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tt-ink)] px-3 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(0,0,0,0.12)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => setIsOpen(false)}>
                         <LogIn size={18} aria-hidden="true" />로그인 / 회원가입
                       </Link>
                     </div>
@@ -173,10 +173,10 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
             <Dialog.Description className="mt-2 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">이 기기에서 로그아웃합니다. 크레딧과 Export 이력은 계정에 보관됩니다.</Dialog.Description>
             {signOutError ? <p className="mt-3 rounded-xl bg-[var(--color-error-container)] px-3 py-2 text-xs font-bold text-[var(--color-on-error-container)]" role="alert">{signOutError}</p> : null}
             <div className="mt-5 grid grid-cols-2 gap-2">
-              <Dialog.Close asChild><button type="button" className="min-h-11 rounded-xl border border-[var(--color-outline-variant)] px-4 py-2.5 text-sm font-extrabold focus-visible:outline-2 focus-visible:outline-[var(--color-secondary)] disabled:opacity-55" disabled={isSigningOut}>취소</button></Dialog.Close>
-              <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-inverse-surface)] px-4 py-2.5 text-sm font-extrabold text-[var(--color-inverse-on-surface)] focus-visible:outline-2 focus-visible:outline-[var(--color-secondary)] disabled:opacity-55" onClick={() => void signOut()} disabled={isSigningOut}>{isSigningOut ? <><LoaderCircle className="animate-spin" size={17} aria-hidden="true" />처리 중</> : "로그아웃"}</button>
+              <Dialog.Close asChild><button type="button" className="min-h-11 rounded-xl border border-[var(--color-outline-variant)] px-4 py-2.5 text-sm font-extrabold focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-55" disabled={isSigningOut}>취소</button></Dialog.Close>
+              <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-inverse-surface)] px-4 py-2.5 text-sm font-extrabold text-[var(--color-inverse-on-surface)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-55" onClick={() => void signOut()} disabled={isSigningOut}>{isSigningOut ? <><LoaderCircle className="animate-spin" size={17} aria-hidden="true" />처리 중</> : "로그아웃"}</button>
             </div>
-            <Dialog.Close asChild><button type="button" className="absolute right-3 top-3 grid size-9 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--color-secondary)] disabled:hidden" aria-label="닫기" disabled={isSigningOut}><X size={18} aria-hidden="true" /></button></Dialog.Close>
+            <Dialog.Close asChild><button type="button" className="absolute right-3 top-3 grid size-9 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:hidden" aria-label="닫기" disabled={isSigningOut}><X size={18} aria-hidden="true" /></button></Dialog.Close>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -185,5 +185,5 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 }
 
 function PopoverLink({ href, label, icon, active, onClick }: { href: string; label: string; icon: React.ReactNode; active: boolean; onClick: () => void }) {
-  return <Link href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-extrabold transition focus-visible:outline-2 focus-visible:outline-[var(--color-secondary)] ${active ? "bg-[#eaf2fe] text-[#2f6bbf]" : "text-[#3f4a5c] hover:bg-[#f4f9ff] hover:text-[#2f6bbf]"}`} onClick={onClick}>{icon}{label}</Link>;
+  return <Link href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-extrabold transition focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] ${active ? "bg-[var(--tt-surface-quiet)] text-[var(--tt-ink)]" : "text-[var(--tt-ink-soft)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-ink)]"}`} onClick={onClick}>{icon}{label}</Link>;
 }
