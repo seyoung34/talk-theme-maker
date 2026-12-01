@@ -227,11 +227,11 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
                 <li key={notice.id} className="flex flex-wrap items-center gap-3 border-b border-tt-line px-5 py-4 last:border-b-0 sm:px-7">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                      <span className={`rounded-full px-2 py-0.5 ${isLive(notice) ? "bg-[#e6f7ec] text-[#1f7a43]" : notice.publishedAt ? "bg-[#fff2bd] text-tt-ink-soft" : "bg-tt-surface-quiet text-tt-ink-soft"}`}>
+                      <span className={`rounded-full px-2 py-0.5 ${isLive(notice) ? "bg-[#e6f7ec] text-[#1f7a43]" : notice.publishedAt ? "bg-[#fff2bd] text-[#665300]" : "bg-tt-surface-quiet text-tt-ink-soft"}`}>
                         {isLive(notice) ? "노출 중" : notice.publishedAt ? "예약" : "초안"}
                       </span>
                       <span className="rounded-full border border-tt-line bg-tt-surface-faint px-2 py-0.5 text-tt-ink-soft">{noticeCategoryLabels[notice.category]}</span>
-                      {notice.pinned ? <Pin size={12} aria-hidden="true" className="text-tt-ink-soft" /> : null}
+                      {notice.pinned ? <Pin size={12} aria-hidden="true" className="text-[#665300]" /> : null}
                     </span>
                     <strong className="mt-1.5 block truncate text-sm font-extrabold text-[var(--color-on-surface)]">{notice.title}</strong>
                   </span>
