@@ -81,7 +81,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
       const variants = variantsResult.data as unknown as SystemVariantRow[];
       if (!await isRoleDraftFresh(bundle, variants)) return null;
       const stored = bundle.role_draft as { schema: number; base: RoleDraft; overrides: Record<ThemePlatform, RoleDraft>; ids: Record<ThemePlatform, SystemStoreIds> };
-      if (stored.schema !== 1 || !isRoleDraftShape(stored.base) || !stored.overrides || !isRoleDraftShape(stored.overrides.android) || !isRoleDraftShape(stored.overrides.ios) || !stored.ids) return null;
+      if (!stored || stored.schema !== 1 || !isRoleDraftShape(stored.base) || !stored.overrides || !stored.ids || variants.some((row) => !isRoleDraftShape(stored.overrides[row.platform as ThemePlatform]) || !stored.ids[row.platform as ThemePlatform])) return null;
       const views: Partial<Record<ThemePlatform, ThemeDraft>> = {};
       for (const row of variants) {
         const platform = row.platform as ThemePlatform;

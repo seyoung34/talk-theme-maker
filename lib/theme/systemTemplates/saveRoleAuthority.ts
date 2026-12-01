@@ -1,6 +1,6 @@
 import type { createClient } from "@/lib/supabase/client";
 import { isRoleDraftShape } from "@/lib/theme/role/persistence";
-import type { RoleDraft } from "@/lib/theme/role/projection";
+import { createEmptyRoleDraft, type RoleDraft } from "@/lib/theme/role/projection";
 import { applyEditToStored } from "@/lib/theme/role/systemStore/applyEdit";
 import type { SystemVariantRow } from "@/lib/theme/role/systemStore/classify";
 import { buildSystemRoleDraft } from "@/lib/theme/role/systemStore/draft";
@@ -46,11 +46,11 @@ export type RoleSaveBaseline = {
   publishedPublic: boolean;
 };
 
-type StoredRoleDraft = { schema: number; base: RoleDraft; overrides: Record<ThemePlatform, RoleDraft>; ids: Record<ThemePlatform, SystemStoreIds> };
+type StoredRoleDraft = { schema: number; base: RoleDraft; overrides: Partial<Record<ThemePlatform, RoleDraft>>; ids: Partial<Record<ThemePlatform, SystemStoreIds>> };
 
-function isStoredRoleDraft(value: unknown): value is StoredRoleDraft {
+function isStoredRoleDraft(value: unknown, rows: BaselineVariantRow[]): value is StoredRoleDraft {
   const stored = value as StoredRoleDraft | null;
-  return Boolean(stored && stored.schema === 1 && isRoleDraftShape(stored.base) && stored.overrides && isRoleDraftShape(stored.overrides.android) && isRoleDraftShape(stored.overrides.ios) && stored.ids?.android && stored.ids.ios);
+  return Boolean(stored && stored.schema === 1 && isRoleDraftShape(stored.base) && stored.overrides && stored.ids && rows.every((row) => isRoleDraftShape(stored.overrides[row.platform]) && stored.ids[row.platform]));
 }
 
 /** bundle `role_draft*`와 variant 행(`updated_at` 포함)을 한 번에 읽어 저장 기준선을 만든다. 쓰기는 하지 않는다. */
@@ -65,9 +65,9 @@ export async function getRoleSaveBaseline(supabase: Client, bundleId: string): P
   const rows = (variantsResult.data ?? []) as unknown as BaselineVariantRow[];
   if (!bundle || !rows.length) throw new RoleAuthorityUnavailableError("저장된 bundle 또는 variant가 없습니다.");
 
-  if (await isRoleDraftFresh(bundle, rows) && isStoredRoleDraft(bundle.role_draft)) {
+  if (await isRoleDraftFresh(bundle, rows) && isStoredRoleDraft(bundle.role_draft, rows)) {
     const { base, overrides, ids } = bundle.role_draft;
-    return { bundleId, rows, before: { base, overrides }, ids, fresh: true, publishedPublic: bundle.status === "published" && bundle.visibility === "public" };
+    return { bundleId, rows, before: { base, overrides: { android: overrides.android ?? createEmptyRoleDraft(), ios: overrides.ios ?? createEmptyRoleDraft() } }, ids, fresh: true, publishedPublic: bundle.status === "published" && bundle.visibility === "public" };
   }
   try {
     const { draft } = buildSystemRoleDraft({ id: bundleId }, rows);
