@@ -351,18 +351,18 @@ export function MobileBubbleEditor({
   const displayGeometry = flipX && artwork ? flipBubbleGeometryHorizontally(draft.geometry, artwork.width) : draft.geometry;
   const isDirty = isMobileBubbleEditDirty(draft, originalDraftRef.current ?? initialDraft) || flipX !== originalFlipXRef.current;
   return (
-    <section className="grid gap-3 rounded-[24px] border border-[#d8e2ef] bg-[linear-gradient(160deg,#f8fbff_0%,#edf5ff_100%)] p-3 shadow-[0_12px_28px_rgba(37,99,235,0.08)]">
+    <section className="grid gap-3 rounded-[24px] border border-tt-line bg-tt-surface-faint p-3 shadow-tt-panel">
       <header className="flex min-h-11 items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 items-center gap-1.5">
           <h3 className="truncate text-[15px] font-black tracking-[-0.02em] text-[#0f172a]">말풍선 편집</h3>
           {/* 교차점·테두리의 의미를 모르고 지나치기 쉬워 이 브라우저에서 처음 한 번만 펼쳐 둔다. */}
           <Popover.Root open={helpOpen} onOpenChange={setHelpOpen}>
             <Popover.Trigger asChild>
-              <button type="button" title="편집 도움말" className="grid size-8 shrink-0 place-items-center rounded-lg text-[#64748b] transition hover:text-[#2563eb] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563eb] data-[state=open]:text-[#2563eb]" aria-label="편집 도움말"><Info size={17} aria-hidden="true" /></button>
+              <button type="button" title="편집 도움말" className="grid size-8 shrink-0 place-items-center rounded-lg text-[#64748b] transition hover:text-tt-link focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tt-focus-ring data-[state=open]:text-tt-link" aria-label="편집 도움말"><Info size={17} aria-hidden="true" /></button>
             </Popover.Trigger>
             <Popover.Portal>
               {/* 자동으로 열리는 만큼 포커스는 옮기지 않는다. 슬롯을 고른 직후 포커스가 도움말로 튀면 안 된다. */}
-              <Popover.Content onOpenAutoFocus={(event) => event.preventDefault()} side="bottom" align="start" sideOffset={8} collisionPadding={16} className="radix-popover-content z-[120] w-[min(256px,calc(100vw-32px))] rounded-2xl border border-[#dbeafe] bg-white p-3.5 text-[12px] font-medium leading-[1.55] text-[#475569] shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none">
+              <Popover.Content onOpenAutoFocus={(event) => event.preventDefault()} side="bottom" align="start" sideOffset={8} collisionPadding={16} className="radix-popover-content z-[120] w-[min(256px,calc(100vw-32px))] rounded-2xl border border-tt-line bg-white p-3.5 text-[12px] font-medium leading-[1.55] text-[#475569] shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none">
                 <p className="font-black text-[#0f172a]">편집 안내</p>
                 <p className="mt-1.5"><span className="font-bold text-[#0284c7]">파란 교차점</span>은 말풍선이 늘어나는 위치입니다.</p>
                 <p className="mt-1"><span className="font-bold text-[#059669]">초록 테두리</span>는 글자가 들어갈 여백입니다.</p>
@@ -378,9 +378,9 @@ export function MobileBubbleEditor({
           <span className="text-[11px] font-black tabular-nums text-[#475569]">{artwork.width} × {artwork.height}px</span>
         </div>
         <div className="inline-flex h-9 shrink-0 overflow-hidden rounded-xl border border-[#d7e0ec] bg-white shadow-[0_2px_7px_rgba(15,23,42,0.04)]" aria-label="편집 화면 크기 조절">
-          <button type="button" className="px-2.5 text-[12px] font-black text-[#334155] transition hover:bg-[#eff6ff] hover:text-[#1d4ed8] focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-[#2563eb] disabled:cursor-default disabled:bg-[#f8fafc] disabled:text-[#94a3b8]" onClick={fitViewer} disabled={viewerZoom === 1}>맞춤</button>
-          <button type="button" title="확대" aria-label="확대" className="grid w-9 place-items-center border-l border-[#e2e8f0] text-[#475569] transition hover:bg-[#eff6ff] hover:text-[#1d4ed8] focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-[#2563eb] disabled:cursor-not-allowed disabled:text-[#cbd5e1]" onClick={zoomIn} disabled={viewerZoom >= 2.5}><Plus size={16} aria-hidden="true" /></button>
-          <button type="button" title="축소" aria-label="축소" className="grid w-9 place-items-center border-l border-[#e2e8f0] text-[#475569] transition hover:bg-[#eff6ff] hover:text-[#1d4ed8] focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-[#2563eb] disabled:cursor-not-allowed disabled:text-[#cbd5e1]" onClick={zoomOut} disabled={viewerZoom <= 0.5}><Minus size={16} aria-hidden="true" /></button>
+          <button type="button" className="px-2.5 text-[12px] font-black text-[#334155] transition hover:bg-tt-surface-quiet hover:text-tt-link focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-tt-focus-ring disabled:cursor-default disabled:bg-[#f8fafc] disabled:text-[#94a3b8]" onClick={fitViewer} disabled={viewerZoom === 1}>맞춤</button>
+          <button type="button" title="확대" aria-label="확대" className="grid w-9 place-items-center border-l border-[#e2e8f0] text-[#475569] transition hover:bg-tt-surface-quiet hover:text-tt-link focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:text-[#cbd5e1]" onClick={zoomIn} disabled={viewerZoom >= 2.5}><Plus size={16} aria-hidden="true" /></button>
+          <button type="button" title="축소" aria-label="축소" className="grid w-9 place-items-center border-l border-[#e2e8f0] text-[#475569] transition hover:bg-tt-surface-quiet hover:text-tt-link focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:text-[#cbd5e1]" onClick={zoomOut} disabled={viewerZoom <= 0.5}><Minus size={16} aria-hidden="true" /></button>
         </div>
       </header>
       <div
@@ -397,8 +397,8 @@ export function MobileBubbleEditor({
           {artwork ? <BubbleGeometryOverlay geometry={displayGeometry} artwork={artwork} scale={stageScale} activeKind={activeDragKind} onDrag={beginDrag} /> : null}
         </div>
         <div className="absolute left-2 top-2 z-30 flex items-center gap-1.5">
-          {showFlip ? <button type="button" title="좌우 반전" aria-label="좌우 반전" className={`grid size-10 place-items-center rounded-full border border-white/85 bg-white/85 text-[#475569] backdrop-blur-sm transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563eb] ${flipX ? "bg-[#eff6ff] text-[#1d4ed8]" : "hover:bg-[#f1f5f9] hover:text-[#1d4ed8]"}`} aria-pressed={flipX} onClick={flip}><FlipHorizontal2 size={16} aria-hidden="true" /></button> : null}
-          <button type="button" title="처음 상태로 되돌리기" aria-label="처음 상태로 되돌리기" className="grid size-10 place-items-center rounded-full border border-white/85 bg-white/85 text-[#64748b] backdrop-blur-sm transition hover:bg-[#f1f5f9] hover:text-[#334155] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563eb] disabled:cursor-not-allowed disabled:opacity-35" disabled={!isDirty || loading} onClick={reset}><RotateCcw size={16} aria-hidden="true" /></button>
+          {showFlip ? <button type="button" title="좌우 반전" aria-label="좌우 반전" className={`grid size-10 place-items-center rounded-full border border-white/85 bg-white/85 text-[#475569] backdrop-blur-sm transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tt-focus-ring ${flipX ? "bg-tt-surface-quiet text-tt-link" : "hover:bg-[#f1f5f9] hover:text-tt-link"}`} aria-pressed={flipX} onClick={flip}><FlipHorizontal2 size={16} aria-hidden="true" /></button> : null}
+          <button type="button" title="처음 상태로 되돌리기" aria-label="처음 상태로 되돌리기" className="grid size-10 place-items-center rounded-full border border-white/85 bg-white/85 text-[#64748b] backdrop-blur-sm transition hover:bg-[#f1f5f9] hover:text-[#334155] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-35" disabled={!isDirty || loading} onClick={reset}><RotateCcw size={16} aria-hidden="true" /></button>
         </div>
         <BubbleValueFeedback geometry={displayGeometry} activeKind={activeDragKind} />
       </div>

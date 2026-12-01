@@ -1925,7 +1925,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 <button
                   ref={mobileEditTriggerButtonRef}
                   type="button"
-                  className="inline-flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[#bfdbfe] bg-[#eff6ff] px-4 text-left text-sm font-bold text-[#1d4ed8] shadow-sm lg:hidden"
+                  className="inline-flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-tt-line-strong bg-tt-surface-quiet px-4 text-left text-sm font-bold text-tt-link shadow-sm lg:hidden"
                   onClick={() => setMobileEditSheetOpen(true)}
                 >
                   <span className="min-w-0 truncate">{selectedSlot ? `${selectedSlot.label} 편집` : "선택한 요소 편집"}</span>
@@ -1952,7 +1952,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                     <span className="mx-auto h-1 w-10 rounded-full bg-[#cbd5e1]" aria-hidden="true" />
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-black uppercase tracking-[0.12em] text-[#2563eb]">Quick edit</p>
+                        <p className="text-[11px] font-black uppercase tracking-[0.12em] text-tt-link">Quick edit</p>
                         <strong className="block truncate text-sm font-black text-[#0f172a]">{selectedSlot?.label ?? "선택한 요소"}</strong>
                         <span className="mt-0.5 block truncate text-[11px] font-bold text-[#64748b]">
                           {sectionLabels[activeSection]} · {groupLabels[activeGroup] ?? activeGroup}
@@ -1962,7 +1962,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                       <button
                         ref={mobileEditCloseButtonRef}
                         type="button"
-                        className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e5e7eb] bg-white text-[#475569] transition hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+                        className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e5e7eb] bg-white text-[#475569] transition hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
                         aria-label="편집 패널 닫기"
                         onClick={() => setMobileEditSheetOpen(false)}
                       >
