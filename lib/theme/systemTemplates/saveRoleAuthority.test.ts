@@ -392,6 +392,19 @@ describe("runRoleAuthoritySave", () => {
     expect(fake.events.filter((event) => event.startsWith("variant-update"))).toEqual(["variant-update:android", "variant-update:ios"]);
   });
 
+  it.each([[androidRow()], [iosRow()], [androidRow(), iosRow()]])("recognizes fresh drafts for existing variants", async (...rows) => {
+    const { fake } = setup(rows);
+    await fake.seedFresh();
+    expect((await getRoleSaveBaseline(fake.client, "bundle-1")).fresh).toBe(true);
+    const draft = fake.bundle.role_draft as { ids: Record<string, unknown>; overrides: Record<string, unknown> };
+    if (rows.length === 1) {
+      delete draft.overrides[rows[0].platform === "android" ? "ios" : "android"];
+      expect((await getRoleSaveBaseline(fake.client, "bundle-1")).fresh).toBe(true);
+    }
+    delete draft.ids[rows[0].platform];
+    expect((await getRoleSaveBaseline(fake.client, "bundle-1")).fresh).toBe(false);
+  });
+
   it("does not create the opposite variant for a one-platform bundle and stores a null signature", async () => {
     const { fake, run, recolor } = setup([androidRow()]);
     const { result } = await run(recolor("#FFABCDEF"));

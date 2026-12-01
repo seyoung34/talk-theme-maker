@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSystemRoleDraft } from "@/lib/theme/role/systemStore/draft";
+import * as projection from "@/lib/theme/role/systemStore/projection";
 import { computeVariantSig } from "@/lib/theme/role/systemStore/signature";
 import { makeRow, slotIdOf } from "@/lib/theme/role/systemStore/testFixtures";
 import { mergeSystemVariantViews, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
@@ -24,6 +25,26 @@ beforeEach(async () => {
 });
 
 describe("system role read", () => {
+  it.each([0, 1])("reads a fresh single-platform draft and rejects missing platform fields (%i)", async (index) => {
+    const row = rows[index];
+    const platform = row.platform as "android" | "ios";
+    const opposite = platform === "android" ? "ios" : "android";
+    const draft = buildSystemRoleDraft({ id: "bundle-1" }, [row]).draft;
+    state.rows = [row];
+    state.bundle = { id: "bundle-1", role_draft: draft, role_draft_schema: 1, role_draft_sigs: { [platform]: await computeVariantSig(row), [opposite]: null } };
+    const views = await systemTemplateRepository.getFreshRoleViews("bundle-1");
+    expect(views?.[platform]).toEqual(systemVariantToThemeDraft(record(row), {}));
+    expect(views?.[opposite]).toBeUndefined();
+    const project = vi.spyOn(projection, "projectSystemStoreDraft").mockReturnValue(views![platform]!);
+    try {
+      for (const field of ["ids", "overrides"] as const) {
+        const broken = structuredClone(draft);
+        delete broken[field][platform];
+        state.bundle.role_draft = broken;
+        expect(await systemTemplateRepository.getFreshRoleViews("bundle-1")).toBeNull();
+      }
+    } finally { project.mockRestore(); }
+  });
   it("keeps the legacy metadata select free of role columns", async () => {
     await systemTemplateRepository.getMetadata("v");
     expect(state.selects).toHaveLength(1);
