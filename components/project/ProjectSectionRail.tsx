@@ -1,4 +1,7 @@
-import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis } from "lucide-react";
+"use client";
+
+import { useEffect, useState } from "react";
+import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { isSlotVisibleInSection, sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
@@ -15,6 +18,21 @@ export function ProjectSectionRail({
   onSelectSection: (section: ThemeSection) => void;
   variant?: "full" | "chips";
 }) {
+  const [width, setWidth] = useState(170);
+  const [collapsed, setCollapsed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("tt-section-rail") ?? "null");
+      if (Number.isFinite(saved?.width)) setWidth(Math.max(120, Math.min(240, saved.width)));
+      if (typeof saved?.collapsed === "boolean") setCollapsed(saved.collapsed);
+    } catch { /* Storage can be unavailable. */ }
+  }, []);
+  const save = (nextWidth: number, nextCollapsed: boolean) => {
+    setWidth(nextWidth);
+    setCollapsed(nextCollapsed);
+    try { localStorage.setItem("tt-section-rail", JSON.stringify({ width: nextWidth, collapsed: nextCollapsed })); } catch { /* Keep the controls usable. */ }
+  };
   const visibleSections = sectionOrder.filter((section) => slots.some((slot) => isSlotVisibleInSection(slot, section)));
 
   const sizingClass = variant === "chips" ? "min-h-10 shrink-0 gap-2 px-3 py-2 whitespace-nowrap" : "min-h-12 min-w-[116px] gap-2.5 px-3 py-2.5 lg:min-w-0";
@@ -22,8 +40,7 @@ export function ProjectSectionRail({
     <button
       key={section}
       type="button"
-      data-indicator-active={variant === "full" && activeSection === section ? "" : undefined}
-      className={`flex items-center rounded-xl border text-left ${sizingClass} ${variant === "chips" ? `transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink shadow-none" : "border-tt-line bg-tt-surface-faint text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface hover:text-tt-ink"}` : `relative z-10 tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-transparent text-tt-ink" : "border-tt-line bg-transparent text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface-faint hover:text-tt-ink"}`}`}
+      className={`flex items-center rounded-xl border text-left ${sizingClass} ${variant === "chips" ? `transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink shadow-none" : "border-tt-line bg-tt-surface-faint text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface hover:text-tt-ink"}` : `tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink" : "border-tt-line bg-tt-surface text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface-faint hover:text-tt-ink"}`}`}
       onClick={() => onSelectSection(section)}
       aria-current={activeSection === section ? "page" : undefined}
     >
@@ -41,17 +58,17 @@ export function ProjectSectionRail({
   }
 
   return (
-    <aside className="grid h-full min-h-0 w-full shrink-0 content-start gap-3 rounded-tt-panel border border-tt-line bg-tt-surface p-3 shadow-tt-panel  lg:w-[170px]">
-      <div className="rounded-xl border border-tt-line bg-tt-surface-faint px-3 py-3">
-        <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-tt-ink-soft">화면 탐색</span>
-        <strong className="mt-1 block text-[13px] font-bold leading-snug text-tt-ink">편집할 화면을 선택하세요</strong>
-        <span className="mt-1 block text-[11px] font-medium leading-relaxed text-tt-ink-muted">미리보기와 설정이 열립니다.</span>
-      </div>
-
-      <nav className="tt-selection-group relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] lg:grid lg:overflow-visible lg:pb-0" aria-label="화면 선택">
+    <aside className="relative h-full shrink-0" style={{ width: collapsed ? 56 : width, transition: dragging ? "none" : undefined }}>
+      <button type="button" className="tt-press m-2 grid size-9 place-items-center rounded-xl text-tt-ink-soft hover:bg-tt-surface-quiet" aria-label={collapsed ? "섹션 레일 펼치기" : "섹션 레일 접기"} aria-expanded={!collapsed} onClick={() => save(width, !collapsed)}>
+        {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+      </button>
+      <nav className="relative grid gap-1" aria-label="화면 선택">
         <SelectionIndicator activeKey={activeSection} className="rounded-xl bg-tt-surface-quiet" />
-        {sectionButtons}
+        {visibleSections.map((section) => <button key={section} type="button" data-indicator-active={activeSection === section ? "" : undefined} aria-current={activeSection === section ? "page" : undefined} aria-label={collapsed ? sectionLabels[section] : undefined} title={collapsed ? sectionLabels[section] : undefined} onClick={() => onSelectSection(section)} className="relative flex min-h-12 min-w-0 items-center gap-2.5 overflow-hidden rounded-xl px-3 text-left text-[13px] font-bold text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring">
+          <span className="grid size-7 shrink-0 place-items-center" aria-hidden="true">{getSectionIcon(section)}</span><span aria-hidden={collapsed} className={`whitespace-nowrap transition-opacity duration-100 ${collapsed ? "opacity-0" : "opacity-100"}`}>{sectionLabels[section]}</span>
+        </button>)}
       </nav>
+      {!collapsed && <div role="separator" aria-label="섹션 레일 너비" aria-orientation="vertical" aria-valuemin={120} aria-valuemax={240} aria-valuenow={width} tabIndex={0} className="absolute inset-y-0 right-0 w-2 cursor-col-resize rounded hover:bg-tt-line focus-visible:outline-2 focus-visible:outline-tt-focus-ring" onDoubleClick={() => save(170, false)} onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); save(Math.max(120, Math.min(240, width + (event.key === "ArrowRight" ? 10 : -10))), false); } if (event.key === "Home") { event.preventDefault(); save(170, false); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; save(Math.max(120, Math.min(240, Math.round(event.clientX - left))), false); } }} onPointerUp={() => setDragging(false)} onPointerCancel={() => setDragging(false)} />}
     </aside>
   );
 }
