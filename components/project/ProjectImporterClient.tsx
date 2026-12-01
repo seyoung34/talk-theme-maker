@@ -3,7 +3,7 @@
 import { saveLastPlatform } from "@/components/project/lastPlatform";
 
 import { isOwnCandidate, ownedId } from "@/lib/theme/role/ownedId";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Download, LoaderCircle, Save, X } from "lucide-react";
@@ -100,6 +100,7 @@ import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, Them
 
 type ProjectImporterClientProps = {
   mode?: "user" | "admin";
+  drawerContent?: ReactNode;
 };
 
 type PendingBubbleCopy = {
@@ -107,7 +108,7 @@ type PendingBubbleCopy = {
   targetSlot: ThemeAssetSlot;
 };
 
-export default function ProjectImporterClient({ mode = "user" }: ProjectImporterClientProps) {
+export default function ProjectImporterClient({ mode = "user", drawerContent }: ProjectImporterClientProps) {
   const isAdminMode = mode === "admin";
   const exitDestination = isAdminMode ? "/admin/templates" : "/template";
   const router = useRouter();
@@ -1880,6 +1881,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                   activeSection={activeSection}
                   slots={authoringSlots}
                   onSelectSection={selectSection}
+                  drawerContent={drawerContent}
                 />
               </div>
 
