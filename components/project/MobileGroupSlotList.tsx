@@ -67,7 +67,7 @@ export function MobileGroupSlotList({
           <button
             key={group}
             type="button"
-            className={`min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${group === activeGroup ? "border-[#2563eb] bg-[#2563eb] text-white" : "border-[#e5e7eb] bg-white text-[#64748b]"}`}
+            className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${group === activeGroup ? "border-tt-ink bg-tt-ink text-white" : "border-[#e5e7eb] bg-white text-[#64748b]"}`}
             onClick={() => {
               onSelectGroup(group);
               setPickerOpen(false);
@@ -84,7 +84,7 @@ export function MobileGroupSlotList({
         <div className="grid gap-1.5">
           <button
             type="button"
-            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[#e5e7eb] bg-white px-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[#e5e7eb] bg-white px-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
             aria-expanded={pickerOpen}
             onClick={() => setPickerOpen((current) => !current)}
           >
@@ -123,7 +123,7 @@ export function MobileGroupSlotList({
                 <div className="grid gap-1 mt-1">
                   <button
                     type="button"
-                    className="flex min-h-9 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-[#64748b] transition hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+                    className="flex min-h-10 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-[#64748b] transition hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
                     aria-expanded={advancedOpen}
                     onClick={() => setAdvancedOpen((current) => !current)}
                   >
@@ -151,7 +151,7 @@ export function MobileGroupSlotList({
                 <div className="grid gap-1 mt-1 border-t border-[#dbe3ed] pt-1">
                   <button
                     type="button"
-                    className="flex min-h-9 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-[#64748b] transition hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+                    className="flex min-h-10 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-[#64748b] transition hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
                     aria-expanded={compatibilityOpen}
                     onClick={() => setCompatibilityOpen((current) => !current)}
                   >
@@ -225,11 +225,11 @@ function MobileSlotOption({ slot, selected, status, appliedTitle, warning, linke
     <div ref={containerRef} className="relative flex items-center">
       <button
         type="button"
-        className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${selected ? "bg-white text-[#1d4ed8] shadow-sm" : "text-[#334155] hover:bg-white/70"}`}
+        className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "bg-white text-tt-link shadow-sm" : "text-[#334155] hover:bg-white/70"}`}
         onClick={onSelect}
       >
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{slot.label}</span>
-        {linked ? <Link2 size={12} className="shrink-0 text-[#2563eb]" aria-hidden="true" /> : null}
+        {linked ? <Link2 size={12} className="shrink-0 text-tt-link" aria-hidden="true" /> : null}
         {warning ? <AlertTriangle size={12} className="shrink-0 text-amber-600" aria-hidden="true" /> : null}
         {isColor ? (
           <span
@@ -246,7 +246,7 @@ function MobileSlotOption({ slot, selected, status, appliedTitle, warning, linke
         <>
           <button
             type="button"
-            className={`absolute right-2 top-1/2 -translate-y-1/2 grid size-6 shrink-0 place-items-center rounded-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${tooltipOpen ? "text-[#2563eb]" : "text-[#cbd5e1] hover:text-[#64748b]"}`}
+            className={`absolute right-2 top-1/2 -translate-y-1/2 grid size-10 shrink-0 place-items-center rounded-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${tooltipOpen ? "text-tt-link" : "text-[#cbd5e1] hover:text-[#64748b]"}`}
             aria-label={`${slot.label} 설명`}
             aria-expanded={tooltipOpen}
             onClick={(event) => {
@@ -259,9 +259,9 @@ function MobileSlotOption({ slot, selected, status, appliedTitle, warning, linke
           {tooltipOpen ? (
             <div
               role="tooltip"
-              className="absolute right-1 top-[calc(100%-1px)] z-10 max-w-[220px] rounded-xl border border-[#dbeafe] bg-white px-2.5 py-1.5 text-[11px] font-medium leading-snug text-[#475569] shadow-lg ring-1 ring-black/5"
+              className="absolute right-1 top-[calc(100%-1px)] z-10 max-w-[220px] rounded-xl border border-tt-line-strong bg-white px-2.5 py-1.5 text-[11px] font-medium leading-snug text-[#475569] shadow-lg ring-1 ring-black/5"
             >
-              <span className="absolute -top-1 right-3 size-2 rotate-45 border-l border-t border-[#dbeafe] bg-white" aria-hidden="true" />
+              <span className="absolute -top-1 right-3 size-2 rotate-45 border-l border-t border-tt-line-strong bg-white" aria-hidden="true" />
               {slot.note}
             </div>
           ) : null}

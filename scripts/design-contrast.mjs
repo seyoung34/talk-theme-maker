@@ -19,6 +19,9 @@ const togglePairs = [["toggle active", token("surface"), token("ink")], ["toggle
 const quickEditPairs = [["edit selected", token("link"), token("surface-quiet")], ["edit description", token("ink-soft"), token("surface-faint")], ["edit muted", token("ink-muted"), token("surface-faint")], ["edit primary", token("surface"), token("link")]];
 const dialogPairs = [["dialog text", token("ink"), token("surface")], ["dialog muted", token("ink-muted"), token("surface-faint")], ["dialog selected", token("link"), token("surface-quiet")], ["dialog primary", token("surface"), token("ink")]];
 const mobilePairs = [["mobile selected", token("ink"), token("surface-quiet")], ["mobile muted", token("ink-muted"), token("surface")], ["mobile primary", token("surface"), token("ink")], ["mobile primary hover", token("surface"), token("ink-soft")]];
+const mobilePanelPairs = [["mobile group active", token("surface"), token("ink")], ["mobile slot selected", token("link"), token("surface")], ["mobile segment selected", token("link"), token("surface")], ["mobile candidate selected", token("link"), token("surface-quiet")], ["mobile action hover", token("link"), token("stage")]];
+if (mobilePanelPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Mobile panel text contrast is below 4.5:1");
+pairs.push(...mobilePanelPairs);
 if (mobilePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Mobile shell text contrast is below 4.5:1");
 pairs.push(...mobilePairs);
 if (dialogPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Dialog text contrast is below 4.5:1");
