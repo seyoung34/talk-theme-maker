@@ -67,7 +67,7 @@ export function MobileEditActionBar({
           <div className="flex min-w-0 shrink-0 justify-end gap-1.5">
             <button
               type="button"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#d1d5db] bg-white px-3 text-xs font-bold text-[#334155] transition hover:bg-[#f8fafc] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+              className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#d1d5db] bg-white px-3 text-xs font-bold text-[#334155] transition hover:bg-[#f8fafc] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
               onClick={onSave}
               disabled={isSaving}
               tabIndex={hiddenTabIndex}
@@ -78,7 +78,7 @@ export function MobileEditActionBar({
             </button>
             <button
               type="button"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0f172a] px-3 text-xs font-bold text-white transition hover:bg-[#1e293b] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+              className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0f172a] px-3 text-xs font-bold text-white transition hover:bg-[#1e293b] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
               onClick={onExport}
               disabled={isPreparingExport || isExporting}
               tabIndex={hiddenTabIndex}

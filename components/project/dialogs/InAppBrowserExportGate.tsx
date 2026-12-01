@@ -64,7 +64,7 @@ export function InAppBrowserExportGate({
             <ExternalLink size={15} aria-hidden="true" />
             외부 브라우저에서 열기
           </a>
-          <button type="button" className="min-h-11 rounded-xl border border-[#d1d5db] bg-white px-4 text-sm font-semibold text-[#334155] transition hover:bg-[#f8fafc]" onClick={onContinue}>
+          <button type="button" className="tt-press min-h-11 rounded-xl border border-[#d1d5db] bg-white px-4 text-sm font-semibold text-[#334155] transition hover:bg-[#f8fafc]" onClick={onContinue}>
             그래도 여기서 계속
           </button>
           {!isAndroid ? <p className="text-center text-[11px] font-semibold leading-5 text-[#7890ad]">iPhone은 오른쪽 아래 … 메뉴에서 “브라우저에서 열기”를 선택해 주세요.</p> : null}

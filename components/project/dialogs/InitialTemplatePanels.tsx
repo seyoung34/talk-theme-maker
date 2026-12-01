@@ -64,7 +64,7 @@ export function InitialTemplateErrorPanel({ message, onStartDefault }: { message
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/template" className="rounded-xl border border-[#d1d5db] bg-white px-4 py-2 text-sm font-semibold text-[#334155] transition hover:bg-[#f8fafc]">템플릿으로 돌아가기</Link>
-          <button type="button" className="rounded-xl bg-[#0f172a] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1e293b]" onClick={onStartDefault}>기본 템플릿으로 시작</button>
+          <button type="button" className="tt-press rounded-xl bg-[#0f172a] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1e293b]" onClick={onStartDefault}>기본 템플릿으로 시작</button>
         </div>
       </section>
     </div>

@@ -146,8 +146,8 @@ export function ImageEditDialog({
   return (
     <Dialog.Root open={open} onOpenChange={(nextOpen) => !isApplying && onOpenChange(nextOpen)}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[90] bg-slate-950/45 backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed inset-0 z-[91] grid h-[100dvh] w-screen grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-white outline-none sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[calc(100dvh-24px)] sm:w-[min(920px,calc(100vw-24px))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:border sm:border-[#dbe3ed] sm:shadow-[0_28px_80px_rgba(15,23,42,0.24)]">
+        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[90] bg-slate-950/45 backdrop-blur-[2px]" />
+        <Dialog.Content className="radix-dialog-content fixed inset-0 z-[91] grid h-[100dvh] w-screen grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-white outline-none sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[calc(100dvh-24px)] sm:w-[min(920px,calc(100vw-24px))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] sm:border sm:border-[#dbe3ed] sm:shadow-[0_28px_80px_rgba(15,23,42,0.24)]">
           <header className="border-b border-[#e5e7eb] px-4 py-3 sm:px-5 sm:py-4">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0"><Dialog.Title className="text-base font-black text-[#0f172a] sm:text-lg">이미지 편집</Dialog.Title><Dialog.Description className="sr-only">{slotLabel} 이미지를 직접 조정합니다.</Dialog.Description></div>

@@ -20,3 +20,18 @@ export const spring = {
   /** Reduced-motion where the old code already used an effectively instant change. */
   instant: { duration: 0.01 },
 } as const;
+
+/**
+ * Reduced-motion preference for JS-driven motion. The global CSS rule in app/tool-ui.css only
+ * covers CSS animations and transitions, so anything that animates from script (smooth scrolling,
+ * and later the `motion` library via `reducedMotion="user"`) asks here. Safe to call during SSR.
+ */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** `behavior` for scrollTo / scrollIntoView: instant when the user asked for reduced motion. */
+export function scrollBehavior(): ScrollBehavior {
+  return prefersReducedMotion() ? "auto" : "smooth";
+}

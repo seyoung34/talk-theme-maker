@@ -1587,7 +1587,7 @@ export default function AdminAssetsClient({ initialData }: {
       />
       <AdminAssetEditDialog asset={null} slots={slots} onClose={() => undefined} onSaved={() => undefined} />
       <Dialog.Root open={unsavedDialogOpen} onOpenChange={(open) => { if (!isSavingAsset) { setUnsavedDialogOpen(open); if (!open) pendingTransitionRef.current = null; } }}>
-        <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-[70] bg-black/45" /><Dialog.Content className="fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-5">
+        <Dialog.Portal><Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[70] bg-black/45" /><Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[70] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-5">
           <Dialog.Title className="text-lg font-bold">저장하지 않은 변경이 있습니다</Dialog.Title>
           <Dialog.Description className="mt-2 text-sm">변경을 저장하거나 폐기한 뒤 이동할 수 있습니다. 저장에 실패하면 현재 작업을 유지합니다.</Dialog.Description>
           {notice ? <p role="status" className="mt-2 text-xs">{notice}</p> : null}
@@ -1612,8 +1612,8 @@ export default function AdminAssetsClient({ initialData }: {
 
       <Dialog.Root open={isSaveConfirmOpen} onOpenChange={(open) => { if (!isSavingAsset) setIsSaveConfirmOpen(open); }}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-slate-950/35 backdrop-blur-[2px]" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-blue-100 bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.22)] outline-none">
+          <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[60] bg-slate-950/35 backdrop-blur-[2px]" />
+          <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-blue-100 bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.22)] outline-none">
             <span className="mb-4 grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><Save size={20} aria-hidden="true" /></span>
             <Dialog.Title className="text-xl font-extrabold text-slate-950">{editingAsset ? "에셋 변경을 저장할까요?" : "관리 후보를 저장할까요?"}</Dialog.Title>
             <Dialog.Description className="mt-2 text-sm font-semibold leading-6 text-slate-600">{editingAsset ? "이름과 조정값을 저장합니다. 연결된 시스템 템플릿은 자동으로 재발행되지 않습니다." : "아래 정보를 확인한 뒤 저장하세요. 여러 파일을 선택하면 파일마다 하나의 관리 후보로 등록됩니다."}</Dialog.Description>
@@ -1639,9 +1639,9 @@ export default function AdminAssetsClient({ initialData }: {
 
       <Dialog.Root open={Boolean(assetPendingDelete)} onOpenChange={(open) => { if (!open && !deletingAssetId) setAssetPendingDelete(null); }}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/45 backdrop-blur-[2px]" />
+          <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[60] bg-black/45 backdrop-blur-[2px]" />
           <Dialog.Content
-            className="fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-[var(--color-outline-variant)] bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.24)] outline-none"
+            className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-[var(--color-outline-variant)] bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.24)] outline-none"
             onEscapeKeyDown={(event) => { if (deletingAssetId) event.preventDefault(); }}
             onPointerDownOutside={(event) => { if (deletingAssetId) event.preventDefault(); }}
           >
@@ -1851,9 +1851,9 @@ function AdminAssetEditDialog({
   return (
     <Dialog.Root open={Boolean(asset)} onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out" />
+        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px]" />
         <Dialog.Content
-          className="fixed inset-x-3 bottom-3 top-3 z-50 mx-auto grid max-w-3xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[24px] border border-[var(--color-outline-variant)] bg-white shadow-2xl outline-none sm:inset-x-6 sm:bottom-auto sm:top-1/2 sm:max-h-[calc(100dvh-48px)] sm:-translate-y-1/2"
+          className="radix-dialog-content fixed inset-x-3 bottom-3 top-3 z-50 mx-auto grid max-w-3xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[24px] border border-[var(--color-outline-variant)] bg-white shadow-2xl outline-none sm:inset-x-6 sm:bottom-auto sm:top-1/2 sm:max-h-[calc(100dvh-48px)] sm:-translate-y-1/2"
           aria-describedby="admin-asset-edit-description"
           onEscapeKeyDown={(event) => { if (saving) event.preventDefault(); }}
           onPointerDownOutside={(event) => { if (saving) event.preventDefault(); }}

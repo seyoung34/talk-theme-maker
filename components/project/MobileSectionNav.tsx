@@ -41,7 +41,7 @@ export function MobileSectionNav({
           <button
             key={section}
             type="button"
-            className={`grid min-h-[52px] min-w-[47px] flex-1 shrink-0 snap-start place-items-center gap-0.5 rounded-xl px-0.5 py-1.5 transition focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${active ? "bg-[#eff6ff] text-[#1d4ed8]" : "text-[#64748b] hover:bg-[#f8fafc] hover:text-[#111827]"}`}
+            className={`tt-press grid min-h-[52px] min-w-[47px] flex-1 shrink-0 snap-start place-items-center gap-0.5 rounded-xl px-0.5 py-1.5 transition focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${active ? "bg-[#eff6ff] text-[#1d4ed8]" : "text-[#64748b] hover:bg-[#f8fafc] hover:text-[#111827]"}`}
             onClick={() => onSelectSection(section)}
             aria-label={sectionLabels[section]}
             aria-current={active ? "page" : undefined}

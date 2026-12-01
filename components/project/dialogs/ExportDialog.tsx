@@ -53,8 +53,8 @@ export function ExportDialog({
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open && canCloseWhileExporting) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[100] bg-[rgba(15,23,42,0.48)] backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[620px] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[22px] border border-[#e2e8f0] bg-white shadow-[0_24px_72px_rgba(15,23,42,0.24)] focus:outline-none" onEscapeKeyDown={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }}>
+        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[100] bg-[rgba(15,23,42,0.48)] backdrop-blur-[2px]" />
+        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[620px] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[22px] border border-[#e2e8f0] bg-white shadow-[0_24px_72px_rgba(15,23,42,0.24)] focus:outline-none" onEscapeKeyDown={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }}>
           <div className="flex items-start justify-between gap-4 border-b border-[#e2e8f0] px-5 py-4">
             <div className="grid gap-1"><Dialog.Title className="text-lg font-bold text-[#0f172a]">{dialogTitle}</Dialog.Title><Dialog.Description className="text-xs font-medium text-[#64748b]">{dialogDescription}</Dialog.Description></div>
             <Dialog.Close asChild><button type="button" className="grid size-9 shrink-0 place-items-center rounded-full text-[#64748b] transition hover:bg-[#f1f5f9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] disabled:cursor-not-allowed disabled:opacity-40" disabled={!canCloseWhileExporting} aria-label="다운로드 창 닫기"><X size={18} /></button></Dialog.Close>
@@ -87,12 +87,12 @@ export function ExportDialog({
             </>}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#e2e8f0] bg-white px-5 py-4">
-            <button type="button" className="rounded-xl border border-[#d1d5db] bg-white px-4 py-2 text-sm font-semibold text-[#334155]" onClick={onClose} disabled={!canCloseWhileExporting}>{downloadResult || isExportQueued ? "닫기" : "취소"}</button>
+            <button type="button" className="tt-press rounded-xl border border-[#d1d5db] bg-white px-4 py-2 text-sm font-semibold text-[#334155]" onClick={onClose} disabled={!canCloseWhileExporting}>{downloadResult || isExportQueued ? "닫기" : "취소"}</button>
             {isExportQueued && isExporting ? cancelConfirmOpen ? <>
               <span className="mr-auto text-xs font-semibold text-[#64748b]">작업을 취소하고 크레딧을 환불할까요?</span>
-              <button type="button" className="rounded-xl border border-[#d1d5db] bg-white px-4 py-2 text-sm font-semibold text-[#334155]" onClick={() => setCancelConfirmOpen(false)} disabled={isCancellingExport}>계속 만들기</button>
-              <button type="button" className="rounded-xl bg-[#dc2626] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={onCancelExport} disabled={isCancellingExport}>{isCancellingExport ? "취소 처리 중" : "취소하고 환불"}</button>
-            </> : <button type="button" className="rounded-xl border border-[#fecaca] bg-[#fff7f7] px-4 py-2 text-sm font-semibold text-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => setCancelConfirmOpen(true)} disabled={isCancellingExport}>내보내기 취소</button> : preparationError ? <button type="button" className="rounded-xl bg-[#0f172a] px-4 py-2 text-sm font-semibold text-white" onClick={onRetryPreparation}>다시 시도</button> : !isPreparingExport && !downloadResult && !isExporting ? <button type="button" className="rounded-xl bg-[#0f172a] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={!isLoggedIn ? onLogin : !hasCredits ? onBuyCredits : onSubmit} disabled={isAccountLoading || (isLoggedIn && hasCredits && !canSubmit)}>{ctaLabel}</button> : null}
+              <button type="button" className="tt-press rounded-xl border border-[#d1d5db] bg-white px-4 py-2 text-sm font-semibold text-[#334155]" onClick={() => setCancelConfirmOpen(false)} disabled={isCancellingExport}>계속 만들기</button>
+              <button type="button" className="tt-press rounded-xl bg-[#dc2626] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={onCancelExport} disabled={isCancellingExport}>{isCancellingExport ? "취소 처리 중" : "취소하고 환불"}</button>
+            </> : <button type="button" className="tt-press rounded-xl border border-[#fecaca] bg-[#fff7f7] px-4 py-2 text-sm font-semibold text-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => setCancelConfirmOpen(true)} disabled={isCancellingExport}>내보내기 취소</button> : preparationError ? <button type="button" className="tt-press rounded-xl bg-[#0f172a] px-4 py-2 text-sm font-semibold text-white" onClick={onRetryPreparation}>다시 시도</button> : !isPreparingExport && !downloadResult && !isExporting ? <button type="button" className="tt-press rounded-xl bg-[#0f172a] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={!isLoggedIn ? onLogin : !hasCredits ? onBuyCredits : onSubmit} disabled={isAccountLoading || (isLoggedIn && hasCredits && !canSubmit)}>{ctaLabel}</button> : null}
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -120,7 +120,7 @@ function DownloadComplete({ result }: { result: ExportDownloadResult }) {
     <div><p className="text-base font-bold text-[#0f172a]">파일 다운로드를 시작했습니다</p><p className="mt-2 max-w-md break-all text-sm font-medium text-[#64748b]">{result.fileName}</p></div>
     <ol className="grid gap-2 rounded-xl border border-[#dbeafe] bg-[#f8fbff] p-4 text-left text-sm font-medium leading-6 text-[#334155]">{steps.map((step, index) => <li key={step} className="flex gap-2"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#2563eb] text-[11px] font-bold text-white">{index + 1}</span><span>{step}</span></li>)}</ol>
     <div className="grid gap-2 sm:grid-cols-2">
-      <button type="button" className="min-h-11 rounded-xl bg-[#ecfdf5] px-3 text-sm font-bold text-[#047857]" onClick={() => trackAnalyticsEvent("install_confirmed", { platform: result.platform })}>설치·적용 완료</button>
+      <button type="button" className="tt-press min-h-11 rounded-xl bg-[#ecfdf5] px-3 text-sm font-bold text-[#047857]" onClick={() => trackAnalyticsEvent("install_confirmed", { platform: result.platform })}>설치·적용 완료</button>
       <Link href={`/guide?platform=${result.platform}`} onClick={() => trackAnalyticsEvent("install_help_requested", { platform: result.platform })} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#bfdbfe] px-3 text-sm font-semibold text-[#2563eb]">적용 방법 자세히 보기</Link>
     </div>
   </div>;

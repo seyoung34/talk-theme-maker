@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { scrollBehavior } from "@/lib/motion";
 
 /**
  * 계정 화면의 목록 캐러셀.
@@ -42,7 +43,7 @@ export default function AccountCarousel({
   const goToPage = useCallback((index: number) => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    scroller.scrollTo({ left: index * scroller.clientWidth, behavior: "smooth" });
+    scroller.scrollTo({ left: index * scroller.clientWidth, behavior: scrollBehavior() });
   }, []);
 
   return (

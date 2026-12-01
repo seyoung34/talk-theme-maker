@@ -6,7 +6,7 @@ import { getAutosaveStatusLabel, type AutosaveStatus } from "@/components/projec
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 
 const toneClassName: Record<Exclude<AutosaveStatus, "idle">, string> = {
-  saving: "text-[#64748b]",
+  saving: "text-tt-ink-muted",
   saved: "text-[#047857]",
   error: "text-[#be123c]",
   conflict: "text-[#c2410c]",
@@ -43,7 +43,7 @@ export function AutosaveStatusBadge({
 
   return (
     <span
-      className={`items-center gap-1 text-xs font-semibold ${toneClassName[status]} ${className}`}
+      className={`tt-save-badge items-center gap-1 text-xs font-semibold ${toneClassName[status]} ${className}`}
       role="status"
       aria-live="polite"
       title={status === "saved" ? persistenceNotice.browserDetailed : undefined}
