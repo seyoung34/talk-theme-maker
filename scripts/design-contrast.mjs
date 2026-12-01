@@ -16,6 +16,9 @@ const headerPairs = [
 ];
 const railPairs = [["rail selected", token("ink"), token("surface-quiet")], ["rail muted", token("ink-muted"), token("surface-faint")], ["rail label", token("ink-soft"), token("surface")]];
 const togglePairs = [["toggle active", token("surface"), token("ink")], ["toggle inactive", token("ink-soft"), token("surface-quiet")], ["toggle hover", token("ink-soft"), token("line")], ["toggle hint", token("ink-muted"), token("surface")]];
+const quickEditPairs = [["edit selected", token("link"), token("surface-quiet")], ["edit description", token("ink-soft"), token("surface-faint")], ["edit muted", token("ink-muted"), token("surface-faint")], ["edit primary", token("surface"), token("link")]];
+if (quickEditPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Quick edit text contrast is below 4.5:1");
+pairs.push(...quickEditPairs);
 if (togglePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Toggle text contrast is below 4.5:1");
 pairs.push(...togglePairs);
 if (railPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Rail text contrast is below 4.5:1");
