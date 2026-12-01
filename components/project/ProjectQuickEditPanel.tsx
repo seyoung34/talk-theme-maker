@@ -239,7 +239,7 @@ export function ProjectQuickEditPanel({
         onRemoveUpload={(uploadId) => onRemoveUpload(slot, uploadId)}
       />
 
-      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[#e5e7eb] bg-white p-5 shadow-[0_12px_28px_rgba(15,23,42,0.04)]">
+      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-5 shadow-[0_12px_28px_rgba(15,23,42,0.04)]">
         {slot.kind === "color" ? (
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} imageColorPalette={imageColorPalette} imageColorPaletteError={imageColorPaletteError} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} />
         ) : (
@@ -258,7 +258,7 @@ export function ProjectQuickEditPanel({
               role="button"
               tabIndex={0}
               aria-label="이미지 추가"
-              className={`grid cursor-pointer gap-4 rounded-xl border-2 border-dashed p-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa] ${dragActive || pasteFeedback ? "border-[#60a5fa] bg-[#eff6ff]" : "border-[#d7dee8] bg-[#f8fafc] hover:border-[#93c5fd] hover:bg-[#f5f9ff]"}`}
+              className={`grid cursor-pointer gap-4 rounded-xl border-2 border-dashed p-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${dragActive || pasteFeedback ? "border-[var(--tt-focus-ring)] bg-[var(--tt-surface-quiet)]" : "border-[var(--tt-line-dashed)] bg-[var(--tt-surface-faint)] hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)]"}`}
               onClick={() => fileInputRefs.current[slot.id]?.click()}
               onKeyDown={(event) => {
                 if (event.target !== event.currentTarget) return;
@@ -282,9 +282,9 @@ export function ProjectQuickEditPanel({
               onDrop={handleDrop}
             >
               <div>
-                <p className="text-sm font-semibold text-[#0f172a]">내 이미지로 바꾸기</p>
-                <p className="mt-1 text-[12px] font-medium text-[#6b7280]">이미지를 끌어다 놓거나 이 영역을 클릭해 선택하세요. 붙여넣기도 할 수 있어요.</p>
-                <p className="mt-2 rounded-xl border border-[#dbeafe] bg-white/80 px-3 py-2 text-[11px] font-bold leading-5 text-[#475569]">
+                <p className="text-sm font-semibold text-[var(--tt-ink)]">내 이미지로 바꾸기</p>
+                <p className="mt-1 text-[12px] font-medium text-[var(--tt-ink-muted)]">이미지를 끌어다 놓거나 이 영역을 클릭해 선택하세요. 붙여넣기도 할 수 있어요.</p>
+                <p className="mt-2 rounded-xl border border-[var(--tt-line)] bg-white/80 px-3 py-2 text-[11px] font-bold leading-5 text-[var(--tt-ink-soft)]">
                   올린 이미지는 이 브라우저의 내 템플릿에 저장돼요.
                 </p>
                 <p className="sr-only" role="status" aria-live="polite">{pasteFeedback ? "클립보드 이미지를 추가했습니다." : ""}</p>
@@ -294,7 +294,7 @@ export function ProjectQuickEditPanel({
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#d1d5db] bg-white px-4 py-3 text-sm font-semibold text-[#374151] transition enabled:hover:border-[#bfdbfe] enabled:hover:bg-[#eff6ff] enabled:hover:text-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--tt-line-strong)] bg-white px-4 py-3 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
                   disabled={!slot.editableInBubbleEditor && (!canOpenImageEditor || isPreparingEditSource)}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -309,7 +309,7 @@ export function ProjectQuickEditPanel({
                 {slot.editableInBubbleEditor && pairedBubbleSlot ? (
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3 text-sm font-semibold text-[#1d4ed8] transition hover:bg-[#dbeafe]"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-4 py-3 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
                     onClick={(event) => {
                       event.stopPropagation();
                       onCopyBubbleToPair(slot);
