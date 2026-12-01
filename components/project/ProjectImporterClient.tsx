@@ -1860,7 +1860,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
             <div className="min-h-0" />
           ) : (
             // 섹션레일,편집창,프리뷰
-            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_280px] lg:grid-rows-1 xl:grid-cols-[auto_minmax(0,1fr)_300px] 2xl:grid-cols-[auto_minmax(0,1fr)_320px]">
+            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_clamp(220px,calc(46.154dvh-92.308px),320px)] lg:grid-rows-1">
               <div className="order-1 h-full min-w-0 lg:order-none">
                 <ProjectSectionRail
                   activeSection={activeSection}
@@ -1871,7 +1871,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 />
               </div>
 
-              <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-3 overflow-hidden p-3 md:grid-cols-[224px_minmax(0,1fr)] md:gap-0 lg:order-none xl:grid-cols-[248px_minmax(0,1fr)]">
+              <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-3 overflow-hidden p-2 md:grid-cols-[minmax(150px,224px)_minmax(0,1fr)] md:gap-0 lg:order-none xl:grid-cols-[minmax(150px,248px)_minmax(0,1fr)]">
                 <ProjectGroupRail
                   groups={groups}
                   activeGroup={activeGroup}
