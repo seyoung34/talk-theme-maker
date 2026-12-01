@@ -32,12 +32,43 @@ describe("planOppositeWrite", () => {
     expect(result.updates).toEqual({});
     expect(result.skipped).toContainEqual({ role, reason: "conflict" });
   });
+  it.each(["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2", "tab_background_image"] as const)(
+    "skips the kind-mismatched role %s even when it has an image to write",
+    (imageRole) => {
+      const input = fixture();
+      input.edited = [{ role: imageRole, bucket: "image" }];
+      input.current.remoteUploadRefs[imageRole] = [{ id: `${imageRole}:upload:1`, fileName: "image.png", mimeType: "image/png", size: 1, storagePath: "system-templates/a/image.png" }];
+      const result = planOppositeWrite(input);
+      expect(result.skipped).toContainEqual({ role: imageRole, reason: "skip-kind" });
+      expect(result.updates).toEqual({});
+      expect(result.uploads).toEqual([]);
+    },
+  );
+  it.each(["designs", "geometry"] as const)("reports the excluded %s bucket", (bucket) => {
+    const input = fixture();
+    input.edited = [{ role: "main_background", bucket }];
+    const result = planOppositeWrite(input);
+    expect(result.skipped).toContainEqual({ role: "main_background", reason: "skip-kind" });
+    expect(result.updates).toEqual({});
+  });
   it("refuses to write when opposite refs point into active storage", () => {
     const input = fixture();
     input.opposite!.upload_refs = { unknown: [{ id: "x", imageEdit: { originalStoragePath: "system-templates/a/revisions/x" } }] };
     const result = planOppositeWrite(input);
     expect(result.updates).toEqual({});
     expect(result.skipped).toContainEqual({ role: "*", reason: "active-prefix-reference" });
+  });
+  it.each([
+    { storagePath: "system-templates/third/revisions/x" },
+    { catalogMetadata: { legacyStoragePath: "system-templates/third/revisions/x" } },
+    { imageEdit: { originalStoragePath: "system-templates/third/revisions/x" } },
+  ])("refuses writes for a foreign path in an opposite ref: %j", (ref) => {
+    const input = fixture();
+    input.opposite!.upload_refs = { unknown: [{ id: "x", ...ref }] };
+    const result = planOppositeWrite(input);
+    expect(result.updates).toEqual({});
+    expect(result.uploads).toEqual([]);
+    expect(result.skipped).toContainEqual({ role: "*", reason: "foreign-prefix-reference" });
   });
   it("requires explicit confirmation before creating a published variant", () => {
     const input = fixture(); input.opposite = null; input.published = true;
