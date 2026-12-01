@@ -28,7 +28,7 @@ export function PlatformToggle({ platform, blockReason = null, size = "default",
         role="group"
         aria-label="편집 플랫폼"
         aria-describedby={hint ? hintId : undefined}
-        className="inline-flex shrink-0 rounded-full border border-slate-200 bg-white p-0.5 shadow-sm"
+        className="inline-flex shrink-0 rounded-full border border-tt-line bg-tt-surface-quiet p-0.5"
       >
         {(["ios", "android"] as const).map((item) => (
           <button
@@ -38,13 +38,13 @@ export function PlatformToggle({ platform, blockReason = null, size = "default",
             disabled={disabled && platform !== item}
             aria-disabled={disabled && platform !== item ? true : undefined}
             onClick={() => { if (platform !== item && !disabled) onChange(item); }}
-            className={`${size === "touch" ? "min-h-10 px-4 text-sm" : "min-h-8 px-3 text-xs"} rounded-full font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 disabled:cursor-not-allowed disabled:opacity-50 ${platform === item ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            className={`${size === "touch" ? "min-h-10 px-4 text-sm" : "min-h-8 px-3 text-xs"} rounded-full font-semibold transition-[background-color,color,transform] duration-[390ms] [transition-timing-function:var(--tt-ease-snappy)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${platform === item ? "bg-tt-ink text-tt-surface" : "text-tt-ink-soft hover:bg-tt-line"}`}
           >
             {item === "ios" ? "iOS" : "Android"}
           </button>
         ))}
       </div>
-      {hint ? <span id={hintId} role="status" className="min-w-0 truncate text-[11px] font-medium text-slate-600">{hint}</span> : null}
+      {hint ? <span id={hintId} role="status" className="min-w-0 truncate text-[11px] font-medium text-tt-ink-muted">{hint}</span> : null}
     </div>
   );
 }
