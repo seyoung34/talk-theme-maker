@@ -25,14 +25,14 @@ type Hotspot = {
 const previewCanvasWidth = 1080;
 const previewCanvasHeight = 2123;
 const minScrollCanvasHeight = 3180;
-const inputBarHeightRatio = 86 / 1600;
+const inputBarHeightRatio = 104 / 1600;
 const inputBarHeight = Math.round(previewCanvasHeight * inputBarHeightRatio);
 
-const canvasTopInset = 132;
-const canvasBottomInset = inputBarHeight + 44;
+const canvasTopInset = 212;
+const canvasBottomInset = inputBarHeight + 58;
 
 const bubbleLeftInset = 44;
-const bubbleRightInset = 44;
+const bubbleRightInset = 24;
 
 /**
  * 프리뷰 대화 샘플.
@@ -343,7 +343,7 @@ export function ChatroomPreview({
       </div>
 
       {/* 헤더 */}
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-5 pt-4 pb-4" style={{ color: headerForeground }}>
+      <div className="absolute inset-x-[4%] top-[3.6%] z-30 flex h-[5.3%] items-center justify-between" style={{ color: headerForeground }}>
         <div className="flex items-center gap-4">
           <ArrowLeft className="h-7 w-7" strokeWidth={2.2} />
           <strong className="text-[18px] font-semibold tracking-[-0.02em]">채팅방</strong>
@@ -428,7 +428,7 @@ function ChatroomInputBarV2({
 }) {
   return (
     <div
-      className={`absolute inset-x-0 bottom-0 z-30 border-t border-white/25 ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
+      className={`absolute inset-x-[3%] bottom-[1%] z-30 overflow-hidden rounded-full ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
       style={{
         height: `${inputBarHeightRatio * 100}%`,
         backgroundColor: hexToRgba(inputBackground, 0.96),
