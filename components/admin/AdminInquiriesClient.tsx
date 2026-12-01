@@ -121,12 +121,12 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
                 key={value}
                 type="button"
                 onClick={() => { setFilter(value); setSelected(null); }}
-                className={`rounded-full px-3 py-2 text-xs font-bold transition ${filter === value ? "bg-[#2f6bbf] text-white" : "border border-[#dbe8fb] bg-[#f7fbff] text-[#3d7bd6] hover:bg-[#eef5ff]"}`}
+                className={`rounded-full px-3 py-2 text-xs font-bold transition ${filter === value ? "bg-tt-ink text-white" : "border border-tt-line bg-tt-surface-faint text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
               >
                 {value === "all" ? "전체" : inquiryStatusLabels[value]}
               </button>
             ))}
-            <button type="button" onClick={() => { void load(); refreshShellBadges(); }} className="inline-flex items-center gap-1.5 rounded-full border border-[#dbe8fb] px-3 py-2 text-xs font-bold text-[#5b6b82] transition hover:bg-[#f4f9ff]">
+            <button type="button" onClick={() => { void load(); refreshShellBadges(); }} className="inline-flex items-center gap-1.5 rounded-full border border-tt-line px-3 py-2 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
               <RefreshCw size={13} aria-hidden="true" />
               새로고침
             </button>
@@ -141,8 +141,8 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
         ) : null}
 
         {selected ? (
-          <section className="mt-6 rounded-[28px] border border-[#dbe8fb] bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
-            <button type="button" onClick={() => setSelected(null)} className="inline-flex items-center gap-1 rounded-full border border-[#dbe8fb] px-3 py-1.5 text-xs font-bold text-[#5b6b82] transition hover:bg-[#f4f9ff]">
+          <section className="mt-6 rounded-[28px] border border-tt-line bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
+            <button type="button" onClick={() => setSelected(null)} className="inline-flex items-center gap-1 rounded-full border border-tt-line px-3 py-1.5 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
               <ArrowLeft size={13} aria-hidden="true" />
               목록으로
             </button>
@@ -150,21 +150,21 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
               <InquiryHeader inquiry={selected} />
               <h2 className="mt-2 text-xl font-extrabold text-[var(--color-on-surface)]">{selected.title}</h2>
               {selected.exportJobId ? (
-                <p className="mt-1.5 text-xs font-bold text-[#5b6b82]">내보내기 작업 {selected.exportJobId}</p>
+                <p className="mt-1.5 text-xs font-bold text-tt-ink-soft">내보내기 작업 {selected.exportJobId}</p>
               ) : null}
             </div>
             <div className="mt-5">
               <InquiryMessageList messages={selected.messages ?? []} />
             </div>
             <div className="mt-5 grid gap-2">
-              <textarea value={answer} onChange={(event) => setAnswer(event.target.value)} maxLength={inquiryLimits.bodyMax} rows={5} className="rounded-xl border border-[#dbe8fb] bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-[#2f6bbf]" placeholder="답변 내용" />
+              <textarea value={answer} onChange={(event) => setAnswer(event.target.value)} maxLength={inquiryLimits.bodyMax} rows={5} className="rounded-xl border border-tt-line bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-tt-focus-ring" placeholder="답변 내용" />
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void reply()} disabled={isSending} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#2f6bbf] px-4 text-sm font-extrabold text-white transition hover:bg-[#2a60ac] disabled:opacity-60">
+                <button type="button" onClick={() => void reply()} disabled={isSending} className="inline-flex h-11 items-center gap-2 rounded-xl bg-tt-ink px-4 text-sm font-extrabold text-white transition hover:bg-tt-ink-soft disabled:opacity-60">
                   {isSending ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}
                   답변 등록
                 </button>
                 {inquiryStatuses.filter((status) => status !== selected.status).map((status) => (
-                  <button key={status} type="button" onClick={() => void changeStatus(status)} className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#dbe8fb] px-4 text-sm font-bold text-[#5b6b82] transition hover:bg-[#f4f9ff]">
+                  <button key={status} type="button" onClick={() => void changeStatus(status)} className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-tt-line px-4 text-sm font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
                     <CheckCircle2 size={14} aria-hidden="true" />
                     {inquiryStatusLabels[status]}으로
                   </button>
@@ -173,21 +173,21 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
             </div>
           </section>
         ) : (
-          <section className="mt-6 overflow-hidden rounded-[28px] border border-[#dbe8fb] bg-white/92 shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
+          <section className="mt-6 overflow-hidden rounded-[28px] border border-tt-line bg-white/92 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
             {isLoading ? (
-              <p className="px-5 py-12 text-center text-sm font-bold text-[#5b6b82]">불러오는 중입니다.</p>
+              <p className="px-5 py-12 text-center text-sm font-bold text-tt-ink-soft">불러오는 중입니다.</p>
             ) : inquiries.length < 1 ? (
-              <p className="px-5 py-12 text-center text-sm font-bold text-[#5b6b82]">해당하는 문의가 없습니다. (전체 {summary.total}건)</p>
+              <p className="px-5 py-12 text-center text-sm font-bold text-tt-ink-soft">해당하는 문의가 없습니다. (전체 {summary.total}건)</p>
             ) : (
               <ul>
                 {inquiries.map((inquiry) => (
-                  <li key={inquiry.id} className="border-b border-[#e8eff8] last:border-b-0">
-                    <button type="button" onClick={() => void open(inquiry.id)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-[#f7fbff] sm:px-7">
+                  <li key={inquiry.id} className="border-b border-tt-line last:border-b-0">
+                    <button type="button" onClick={() => void open(inquiry.id)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-tt-surface-faint sm:px-7">
                       <span className="min-w-0 flex-1">
                         <InquiryHeader inquiry={inquiry} />
                         <strong className="mt-1.5 block truncate text-sm font-extrabold text-[var(--color-on-surface)]">{inquiry.title}</strong>
                       </span>
-                      <span className="shrink-0 text-[11px] font-bold text-[#8a99ad]">{formatInquiryDate(inquiry.updatedAt)}</span>
+                      <span className="shrink-0 text-[11px] font-bold text-tt-ink-muted">{formatInquiryDate(inquiry.updatedAt)}</span>
                     </button>
                   </li>
                 ))}
