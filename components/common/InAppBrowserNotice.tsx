@@ -77,13 +77,13 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
       // 쿠키 동의 배너와 같은 하단 고정 슬롯 언어를 쓴다. 동의가 아직 미결정이면
       // hasResolvedAnalyticsConsent가 이 컴포넌트를 먼저 숨기므로 동의 배너와는 겹치지 않고,
       // 동의 후 남는 작은 쿠키 설정 버튼(bottom-3 left-3)과는 z-index를 낮춰 겹쳐도 그 버튼이 위에 오게 한다.
-      className="fixed inset-x-4 bottom-4 z-[150] mx-auto max-w-xl rounded-[20px] border border-[#cfe0ff] bg-[#f7fbff] px-4 py-4 shadow-[0_12px_28px_rgba(47,107,191,0.16)] sm:px-5"
+      className="fixed inset-x-4 bottom-4 z-[150] mx-auto max-w-xl rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-4 shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:px-5"
     >
-      <button type="button" onClick={dismiss} className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full text-[#7890ad] transition hover:bg-white hover:text-[#2f6bbf]" aria-label="외부 브라우저 안내 닫기">
+      <button type="button" onClick={dismiss} className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full text-[var(--tt-ink-muted)] transition hover:bg-white hover:text-[var(--tt-link)]" aria-label="외부 브라우저 안내 닫기">
         <X size={16} aria-hidden="true" />
       </button>
       <div className="flex gap-3 pr-8">
-        <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-[#3d7bd6] ring-1 ring-[#dbe8fb]">
+        <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-[var(--tt-ink-soft)] ring-1 ring-[var(--tt-line)]">
           <Info size={16} aria-hidden="true" />
         </span>
         <div className="min-w-0">
@@ -93,7 +93,7 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
             옮기면 작업이 따라가지 않기 때문이다 — 저장소가 브라우저마다 별개라 옮기는 순간 빈 편집기를
             만난다. 다운로드 시점 안내만으로는 이 손해를 막을 수 없어 여기서 미리 알린다.
           */}
-          <p className="mt-1 text-xs font-semibold leading-5 text-[#5b6b82]">
+          <p className="mt-1 text-xs font-semibold leading-5 text-[var(--tt-ink-muted)]">
             {isInstagram ? "이 브라우저에서는 테마 파일을 내려받을 수 없습니다." : "이 브라우저에서는 테마 파일 다운로드가 불안정합니다."} 로그인도 외부 브라우저가 안정적입니다.
           </p>
           <p className="mt-1 text-xs font-bold leading-5 text-[#b06b00]">
@@ -108,8 +108,8 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
           <ExternalLink size={14} aria-hidden="true" />
           외부 브라우저에서 열기
         </a>
-        <button type="button" onClick={dismiss} className="inline-flex min-h-10 items-center rounded-full px-3 py-2 text-xs font-bold text-[#5b6b82] transition hover:bg-white hover:text-[#2f6bbf]">이 브라우저에서 계속</button>
-        {!isAndroid ? <p className="basis-full text-[11px] font-semibold leading-5 text-[#7890ad]">iPhone은 오른쪽 아래 … 메뉴에서 “브라우저에서 열기”를 선택해 주세요.</p> : null}
+        <button type="button" onClick={dismiss} className="inline-flex min-h-10 items-center rounded-full px-3 py-2 text-xs font-bold text-[var(--tt-ink-muted)] transition hover:bg-white hover:text-[var(--tt-link)]">이 브라우저에서 계속</button>
+        {!isAndroid ? <p className="basis-full text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">iPhone은 오른쪽 아래 … 메뉴에서 “브라우저에서 열기”를 선택해 주세요.</p> : null}
       </div>
     </aside>
   );

@@ -68,9 +68,9 @@ export function EasyStepMediaFrame({ step, label }: { step: EasyStep; label: str
               height: `${(annotation.h ?? 0.06) * 100}%`,
             }}
           >
-            <span className="absolute inset-0 rounded-[10px] border-[2.5px] border-[#fbbf24] bg-[#fee500]/10" />
+            <span className="absolute inset-0 rounded-[10px] border-[2.5px] border-[var(--tt-line-strong)] bg-[var(--tt-ink)]/10" />
             {annotation.label ? (
-              <span className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-full bg-[#191600] px-2.5 py-1 text-[11px] font-black text-[#fee500] shadow-sm">
+              <span className="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-full bg-[#ffffff] px-2.5 py-1 text-[11px] font-black text-[var(--tt-ink)] shadow-sm">
                 {annotation.label}
               </span>
             ) : null}
@@ -81,7 +81,7 @@ export function EasyStepMediaFrame({ step, label }: { step: EasyStep; label: str
             className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
             style={{ left: `${annotation.x * 100}%`, top: `${annotation.y * 100}%` }}
           >
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#2f6bbf] px-2.5 py-1 text-[11px] font-black text-white shadow-[0_6px_16px_rgba(47,107,191,0.3)]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tt-link)] px-2.5 py-1 text-[11px] font-black text-white shadow-[0_6px_16px_rgba(0,0,0,0.3)]">
               <MapPin size={12} aria-hidden="true" />
               {annotation.label}
             </span>
@@ -183,7 +183,7 @@ function EasyStepVideo({ media, label, onFail }: { media: Extract<EasyStepMedia,
         type="button"
         onClick={togglePlayback}
         aria-label={`${label} ${playing ? "일시정지" : "재생"}`}
-        className="absolute bottom-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-[#191600]/70 text-white backdrop-blur transition hover:bg-[#191600]/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        className="absolute bottom-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-[#ffffff]/70 text-white backdrop-blur transition hover:bg-[#ffffff]/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
       </button>

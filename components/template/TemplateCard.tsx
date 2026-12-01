@@ -25,7 +25,7 @@ export default function TemplateCard({
 }) {
   return (
     <article
-      className={`group relative grid min-h-0 w-full content-between gap-2 overflow-hidden rounded-[16px] bg-white p-2 text-left shadow-[0_8px_28px_rgba(47,107,191,0.10)] transition hover:-translate-y-1 hover:shadow-[0_22px_46px_rgba(47,107,191,0.12)] focus-within:ring-2 focus-within:ring-[var(--color-primary)] focus-within:ring-offset-2 sm:gap-3 sm:rounded-[28px] sm:p-4 ${className}`}
+      className={`group relative grid min-h-0 w-full content-between gap-2 overflow-hidden rounded-[16px] bg-white p-2 text-left shadow-[0_8px_28px_rgba(0,0,0,0.10)] transition hover:-translate-y-1 hover:shadow-[0_22px_46px_rgba(0,0,0,0.12)] focus-within:ring-2 focus-within:ring-[var(--color-primary)] focus-within:ring-offset-2 sm:gap-3 sm:rounded-[18px] sm:p-4 ${className}`}
     >
       <button
         type="button"
@@ -44,7 +44,7 @@ export default function TemplateCard({
         <div className="-mx-2 -mt-2 overflow-hidden [&_img]:!rounded-none [&>*]:!rounded-none">{mobileVisual}</div>
         <div className="flex min-w-0 items-center justify-between gap-2">
           <span className="min-w-0 truncate text-[13px] font-bold text-[var(--color-on-surface)]">{title}</span>
-          <ArrowRight className="size-4 shrink-0 text-[var(--color-on-surface-variant)] transition group-hover:text-[#2f6bbf]" aria-hidden="true" />
+          <ArrowRight className="size-4 shrink-0 text-[var(--color-on-surface-variant)] transition group-hover:text-[var(--tt-link)]" aria-hidden="true" />
         </div>
       </div>
 

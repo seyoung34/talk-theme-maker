@@ -29,7 +29,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
               boxShadow: "0 18px 48px rgba(47,107,191,0.1)",
             }}
           >
-            <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: "#3d7bd6" }}>
+            <p style={{ margin: 0, fontSize: "12px", fontWeight: 800, letterSpacing: "0.16em", textTransform: "uppercase", color: "#444444" }}>
               Something went wrong
             </p>
             <h1 style={{ margin: "8px 0 0", fontSize: "26px", lineHeight: 1.25, fontWeight: 800 }}>페이지를 불러오지 못했어요</h1>
@@ -50,8 +50,8 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
                   padding: "0 20px",
                   border: "none",
                   borderRadius: "9999px",
-                  background: "#fee500",
-                  color: "#191600",
+                  background: "#1a1a1a",
+                  color: "#ffffff",
                   fontSize: "14px",
                   fontWeight: 800,
                   cursor: "pointer",
@@ -71,10 +71,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
                   alignItems: "center",
                   minHeight: "44px",
                   padding: "0 20px",
-                  border: "1px solid #cfe0ff",
+                  border: "1px solid #e5e5e5",
                   borderRadius: "9999px",
                   background: "#ffffff",
-                  color: "#2f6bbf",
+                  color: "#222222",
                   fontSize: "14px",
                   fontWeight: 800,
                   textDecoration: "none",

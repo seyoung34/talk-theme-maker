@@ -25,16 +25,16 @@ export default async function NoticePage() {
       backLabel="서비스로 돌아가기"
     >
       {notices.length < 1 ? (
-        <p className="mt-7 rounded-[28px] border border-[#dbe8fb] bg-white/92 px-6 py-12 text-center text-sm font-bold text-[#5b6b82] shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
+        <p className="mt-7 rounded-[18px] border border-[var(--tt-line)] bg-white/92 px-6 py-12 text-center text-sm font-bold text-[var(--tt-ink-muted)] shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
           등록된 공지가 아직 없습니다.
         </p>
       ) : (
-        <ul className="mt-7 overflow-hidden rounded-[28px] border border-[#dbe8fb] bg-white/92 shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
+        <ul className="mt-7 overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-white/92 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
           {notices.map((notice) => (
             <li key={notice.id} className="border-b border-[#e8eff8] last:border-b-0">
               <Link
                 href={`/notice/${notice.id}`}
-                className="flex items-center gap-4 px-5 py-5 transition hover:bg-[#f7fbff] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#2f6bbf] sm:px-8"
+                className="flex items-center gap-4 px-5 py-5 transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:px-8"
               >
                 <span className="min-w-0 flex-1">
                   <NoticeMeta notice={notice} />

@@ -17,10 +17,10 @@ export default function GlobalRouteError({ error, reset }: { error: Error & { di
   }, [error]);
 
   return (
-    <main className="grid min-h-[70vh] place-items-center bg-[linear-gradient(180deg,#e8f1ff_0%,#f4f9ff_28%,#ffffff_100%)] px-5 py-16">
-      <section className="grid w-full max-w-xl gap-5 rounded-[28px] border border-[#dbe8fb] bg-white/92 p-6 shadow-[0_18px_48px_rgba(47,107,191,0.1)] backdrop-blur sm:p-8">
+    <main className="grid min-h-[70vh] place-items-center bg-[var(--tt-canvas)] px-5 py-16">
+      <section className="grid w-full max-w-xl gap-5 rounded-[18px] border border-[var(--tt-line)] bg-white/92 p-6 shadow-[0_18px_48px_rgba(0,0,0,0.1)] backdrop-blur sm:p-8">
         <div>
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-[#3d7bd6]">Something went wrong</p>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--tt-ink-soft)]">Something went wrong</p>
           <h1 className="mt-2 text-[26px] font-black leading-tight tracking-[-0.02em] text-[var(--color-on-surface)] sm:text-[32px]">
             화면을 여는 중 문제가 생겼어요
           </h1>
@@ -28,7 +28,7 @@ export default function GlobalRouteError({ error, reset }: { error: Error & { di
             잠시 후 다시 시도해 주세요. 계속 같은 화면이 나오면 아래 코드와 함께 문의해 주시면 원인을 찾는 데 도움이 됩니다.
           </p>
           {error.digest ? (
-            <p className="mt-4 rounded-xl bg-[#f4f9ff] px-3 py-2 font-mono text-[12px] font-bold text-[#5b6b82]">
+            <p className="mt-4 rounded-xl bg-[var(--tt-surface-faint)] px-3 py-2 font-mono text-[12px] font-bold text-[var(--tt-ink-muted)]">
               오류 코드 {error.digest}
             </p>
           ) : null}
@@ -38,21 +38,21 @@ export default function GlobalRouteError({ error, reset }: { error: Error & { di
           <button
             type="button"
             onClick={reset}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#fee500] px-5 text-sm font-black text-[#191600] shadow-[0_12px_26px_rgba(254,229,0,0.38)] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--tt-ink)] px-5 text-sm font-black text-[#ffffff] shadow-[0_12px_26px_rgba(0,0,0,0.38)] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
           >
             <RotateCcw className="size-4" aria-hidden="true" />
             다시 시도
           </button>
           <Link
             href="/template"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#cfe0ff] bg-white px-5 text-sm font-black text-[#2f6bbf] transition hover:-translate-y-0.5 hover:bg-[#f4f9ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tt-line)] bg-white px-5 text-sm font-black text-[var(--tt-link)] transition hover:-translate-y-0.5 hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
           >
             템플릿 둘러보기
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-black text-[#5b6b82] underline-offset-4 transition hover:text-[#2f6bbf] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]"
+            className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-black text-[var(--tt-ink-muted)] underline-offset-4 transition hover:text-[var(--tt-link)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
           >
             홈으로
           </Link>
@@ -60,7 +60,7 @@ export default function GlobalRouteError({ error, reset }: { error: Error & { di
 
         <p className="text-xs font-semibold leading-6 text-[var(--color-outline)]">
           편집 중이던 내용이 있었다면 편집 화면으로 돌아가 확인해 주세요. 문제가 계속되면{" "}
-          <Link href="/support" className="font-black text-[#2f6bbf] underline underline-offset-2">
+          <Link href="/support" className="font-black text-[var(--tt-link)] underline underline-offset-2">
             고객지원
           </Link>
           으로 알려주세요.
