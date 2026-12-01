@@ -18,7 +18,8 @@ import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { parseBubbleGeometryMap } from "@/lib/theme/bubbleGeometry";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
-import { isRoleDraftFresh } from "@/lib/theme/role/systemStore/signature";
+import { computeVariantSig, isRoleDraftFresh } from "@/lib/theme/role/systemStore/signature";
+import { buildSystemRoleDraft } from "@/lib/theme/role/systemStore/draft";
 import { composeRoleDraft, type SystemVariantRow } from "@/lib/theme/role/systemStore/classify";
 import { isRoleDraftShape } from "@/lib/theme/role/persistence";
 import { projectSystemStoreDraft, type SystemStoreIds } from "@/lib/theme/role/systemStore/projection";
@@ -292,6 +293,29 @@ export const systemTemplateRepository: SystemTemplateRepository = {
       if (variantError) throw variantError;
       if (!variant) throw new Error("System template variant was not saved.");
       persisted = true;
+
+      if (process.env.NEXT_PUBLIC_SYSTEM_ROLE_WRITE_ENABLED?.trim() === "1") {
+        try {
+          const result = await supabase.from("system_template_variants")
+            .select("id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs")
+            .eq("bundle_id", bundle.id);
+          if (result.error) throw result.error;
+          const rows = (result.data ?? []) as unknown as SystemVariantRow[];
+          const android = rows.find((row) => row.platform === "android");
+          const ios = rows.find((row) => row.platform === "ios");
+          if (rows.length === 2 && android && ios) {
+            const { draft } = buildSystemRoleDraft({ id: bundle.id }, rows);
+            const sigs = { android: await computeVariantSig(android), ios: await computeVariantSig(ios) };
+            const update = await supabase.from("system_template_bundles").update({
+              role_draft: draft, role_draft_schema: 1, role_draft_sigs: sigs,
+              role_draft_built_by: "admin-save@1", role_draft_updated_at: new Date().toISOString(),
+            }).eq("id", bundle.id);
+            if (update.error) throw update.error;
+          }
+        } catch (error) {
+          console.warn("System role draft refresh failed; saved variant remains authoritative.", error);
+        }
+      }
 
       await removeObsoleteSystemTemplateStorage(supabase, resolvedVariantId, previousStorage, uploadRefs, previewMetadata);
 

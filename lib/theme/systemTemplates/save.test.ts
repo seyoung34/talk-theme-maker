@@ -21,6 +21,10 @@ describe("systemTemplateRepository.save storage transaction", () => {
   let publishCalls: { kind: string; sourceId: string }[];
   let publishOutcome: unknown;
   let generateThumbnail: ReturnType<typeof vi.fn>;
+  let otherVariant: Record<string, unknown> | null;
+  let roleError: { message: string } | null;
+  let rolePayload: Record<string, unknown> | null;
+  let events: string[];
 
   function createClientStub() {
     return {
@@ -65,6 +69,11 @@ describe("systemTemplateRepository.save storage transaction", () => {
             }),
             update: vi.fn((payload: Record<string, unknown>) => {
               bundleUpdateCalls.push(payload);
+              if ("role_draft" in payload) {
+                events.push("role-update");
+                rolePayload = payload;
+                return { eq: vi.fn(async () => ({ error: roleError })) };
+              }
               return {
                 eq: vi.fn(() => ({
                   select: vi.fn(() => ({
@@ -88,6 +97,7 @@ describe("systemTemplateRepository.save storage transaction", () => {
                 })),
               };
             }),
+            select: vi.fn(() => ({ eq: vi.fn(() => ({ maybeSingle: vi.fn(async () => ({ data: rolePayload && { id: bundleId, ...rolePayload }, error: null })) })) })),
             delete: vi.fn(() => ({
               eq: vi.fn(async (_column: string, id: string) => {
                 bundleDeleteCalls.push(id);
@@ -99,11 +109,12 @@ describe("systemTemplateRepository.save storage transaction", () => {
         if (table === "system_template_variants") {
           return {
             select: vi.fn((columns: string) => ({
-              eq: vi.fn(() => ({
-                maybeSingle: vi.fn(async () => ({ data: columns === "upload_refs,preview_metadata" ? existingVariantStorage : null, error: null })),
-              })),
+              eq: vi.fn(() => columns === "upload_refs,preview_metadata" ? {
+                maybeSingle: vi.fn(async () => ({ data: existingVariantStorage, error: null })),
+              } : Promise.resolve({ data: [...variantUpsertCalls, ...(otherVariant ? [otherVariant] : [])], error: null })),
             })),
             upsert: vi.fn((payload: Record<string, unknown>) => {
+              events.push("variant-upsert");
               variantUpsertCalls.push(payload);
               return {
                 select: vi.fn(() => ({
@@ -197,11 +208,16 @@ describe("systemTemplateRepository.save storage transaction", () => {
     publishCalls = [];
     publishOutcome = { status: "skipped", reason: "not-png" };
     generateThumbnail = vi.fn(async () => null);
+    otherVariant = { id: "ios-id", bundle_id: bundleId, platform: "ios", base_template_id: "basic", colors: {}, candidate_selections: {}, bubble_edits: {}, upload_refs: {} };
+    roleError = null;
+    rolePayload = null;
+    events = [];
     const client = createClientStub();
     createClient = vi.fn(() => client);
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     for (const moduleName of [
       "@/lib/supabase/client",
       "@/lib/theme/remoteAssets",
@@ -211,6 +227,45 @@ describe("systemTemplateRepository.save storage transaction", () => {
       "@/lib/theme/systemTemplates/screenPreview",
       "@/lib/theme/assetCatalog/shadowPublishClient",
     ]) vi.doUnmock(moduleName);
+  });
+
+  it("플래그가 꺼지면 정본에 접근하지 않는다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_WRITE_ENABLED", "0");
+    const repository = await load();
+    await repository.save(input());
+    expect(events).toEqual(["variant-upsert"]);
+    expect(bundleUpdateCalls).toHaveLength(0);
+  });
+
+  it("활성 variant 저장 뒤 DB 행으로 정본을 만들고 읽기에서 fresh로 확인한다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_WRITE_ENABLED", "1");
+    const repository = await load();
+    const value = input();
+    value.overrides.uploads = {};
+    await repository.save(value);
+    expect(events).toEqual(["variant-upsert", "role-update"]);
+    expect(variantUpsertCalls).toHaveLength(1);
+    expect(rolePayload).toMatchObject({ role_draft_schema: 1, role_draft_built_by: "admin-save@1" });
+    expect(await repository.getFreshRoleViews(bundleId)).toBeTruthy();
+  });
+
+  it("정본 갱신 오류는 저장을 막지 않는다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_WRITE_ENABLED", "1");
+    roleError = { message: "failed" };
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const repository = await load();
+    const value = input(); value.overrides.uploads = {};
+    await expect(repository.save(value)).resolves.toBeDefined();
+    expect(warning).toHaveBeenCalled();
+    warning.mockRestore();
+  });
+
+  it("반대 variant가 없으면 정본을 쓰지 않는다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_WRITE_ENABLED", "1");
+    otherVariant = null;
+    const repository = await load();
+    await repository.save(input());
+    expect(events).toEqual(["variant-upsert"]);
   });
 
   /**
