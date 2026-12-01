@@ -42,7 +42,6 @@ export function PlatformToggle({ platform, blockReason = null, size = "default",
           <button
             type="button"
             aria-label={item === "ios" ? "iOS" : "Android"}
-            title={item === "ios" ? "iOS" : "Android"}
             aria-pressed={platform === item}
             data-indicator-active={platform === item ? "" : undefined}
             disabled={disabled && platform !== item}
