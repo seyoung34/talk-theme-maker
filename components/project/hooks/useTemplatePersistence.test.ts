@@ -10,7 +10,7 @@ vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { save
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
-import { RoleAuthorityConflictError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
+import { RoleAuthorityCancelledError, RoleAuthorityConflictError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 
 const bundleA = "abcdef01-2345-6789-abcd-ef0123456789";
 const bundleB = "abcdef02-2345-6789-abcd-ef0123456789";
@@ -65,6 +65,31 @@ beforeEach(() => {
 });
 
 describe("시스템 role 저장 연결", () => {
+  it("확인 취소 시 오류 알림 없이 저장 대화상자를 유지한다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", "1");
+    const write = vi.fn();
+    const upload = vi.fn();
+    vi.mocked(systemTemplateRepository.save).mockImplementationOnce(async input => {
+      const confirmed = await input.confirmRoleChanges!([{ platform: "ios", role: "main_title_color" }]);
+      if (!confirmed) throw new RoleAuthorityCancelledError();
+      upload(); write();
+      throw new Error("unexpected write");
+    });
+    const options = createOptions({ isAdminMode: true, systemTitle: "원본", activeSystemTemplate: { ...systemTemplate(bundleA), roleMerge: { variantIds: {}, editorBaseline: createEmptyRoleDraft() } }, getRoleDraft: createEmptyRoleDraft });
+    const hook = renderHook(() => useTemplatePersistence(options as never));
+    let saving!: Promise<void>;
+    await act(async () => { saving = hook.result.current.saveSystemTemplate(); });
+    expect(hook.result.current.roleChanges).toEqual([{ platform: "ios", role: "main_title_color" }]);
+    await act(async () => { hook.result.current.resolveRoleChanges(false); await saving; });
+    expect(options.setNotice).toHaveBeenLastCalledWith(null);
+    expect(options.setNotice.mock.calls.some(([notice]) => notice?.tone === "error")).toBe(false);
+    expect(options.setSystemSaveDialogOpen).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
   it.each([
     [new RoleAuthorityConflictError(), "다른 곳에서 바뀌었습니다"],
     [new RoleAuthorityUnsupportedEditError([{ platform: "ios", key: "bubble.decorationSources", reason: "unsupported-decoration-sources" }]), "말풍선 장식은 저장할 수 없습니다"],

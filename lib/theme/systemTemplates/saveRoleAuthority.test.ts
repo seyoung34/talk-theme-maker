@@ -124,13 +124,24 @@ function trackSessions(fake: ReturnType<typeof createFake>, deps: RoleAuthorityS
 
 describe("runRoleAuthoritySave", () => {
   it("asks about the actual changed roles before any write and stops on cancellation", async () => {
-    const { fake, run, recolor } = setup();
+    const { fake, deps, run, recolor } = setup();
+    const openStorage = vi.spyOn(deps, "openStorageSession");
     fake.bundle.status = "published";
     fake.bundle.visibility = "public";
     const confirmRoleChanges = vi.fn(async () => false);
     await expect(run(recolor("#FF123456"), "android", { confirmRoleChanges })).rejects.toBeInstanceOf(RoleAuthorityCancelledError);
     expect(confirmRoleChanges).toHaveBeenCalledWith(expect.arrayContaining([{ platform: "android", role: "main_title_color" }, { platform: "ios", role: "main_title_color" }]));
     expect(writeEvents(fake.events)).toEqual([]);
+    expect(fake.writes).toEqual([]);
+    expect(openStorage).not.toHaveBeenCalled();
+  });
+  it.each([["draft", "public"], ["published", "private"]])("%s / %s 저장은 확인 없이 진행한다", async (status, visibility) => {
+    const { fake, run, recolor } = setup();
+    Object.assign(fake.bundle, { status, visibility });
+    const confirmRoleChanges = vi.fn(async () => true);
+    await run(recolor("#FF123456"), "android", { confirmRoleChanges, bundlePayload: { title: "합성", status, visibility } });
+    expect(confirmRoleChanges).not.toHaveBeenCalled();
+    expect(fake.writes.some(write => write.table === "system_template_variants")).toBe(true);
   });
   it("reports roles applied to all changed variants", async () => {
     const { run, recolor } = setup();

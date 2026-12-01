@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { SystemTemplatePricingType, SystemTemplateStatus, SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 
@@ -26,11 +26,27 @@ export function SystemTemplateSaveDialog({
   const isUnchangedLegacyTitle = title === initialTitle;
   const canSubmit = !titleValidation.error || isUnchangedLegacyTitle;
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const saveDialogRef = useRef<HTMLElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  useLayoutEffect(() => {
+    if (roleChanges) {
+      confirmRef.current?.focus();
+      wasConfirming.current = true;
+    } else if (wasConfirming.current) {
+      if (saveDialogRef.current) {
+        saveDialogRef.current.tabIndex = -1;
+        saveDialogRef.current.focus();
+      }
+      wasConfirming.current = false;
+    }
+  }, [roleChanges]);
 
   return (
     <div className="fixed inset-0 z-[100] grid place-items-center bg-[rgba(15,23,42,0.42)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="시스템 템플릿 저장">
-      <section className="grid w-full max-w-[560px] gap-5 rounded-[28px] border border-[#e5e7eb] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
-        {roleChanges ? <div role="alertdialog" aria-modal="true" aria-label="변경 확인" className="tt-dialog-overlay fixed inset-0 z-[110] grid place-items-center bg-black/40 p-4"><div className="tt-dialog-card grid max-h-[80vh] w-full max-w-md gap-4 overflow-auto rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 text-[var(--tt-ink)]"><h2 className="text-lg font-semibold">이번 저장으로 바뀌는 플랫폼·role</h2><ul className="list-inside list-disc">{roleChanges.map(change => <li key={`${change.platform}:${change.role}`}>{change.platform} · {change.role}</li>)}</ul><div className="flex justify-end gap-2"><button type="button" className="tt-press rounded-xl border border-[var(--tt-line)] px-4 py-2" onClick={() => onConfirmRoleChanges?.(false)}>취소</button><button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-[var(--tt-surface)]" onClick={() => onConfirmRoleChanges?.(true)}>확인하고 저장</button></div></div></div> : null}
+      <section ref={saveDialogRef} className="grid w-full max-w-[560px] gap-5 rounded-[28px] border border-[#e5e7eb] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
+        {roleChanges ? <div role="alertdialog" aria-modal="true" aria-label="변경 확인" onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onConfirmRoleChanges?.(false); } }} className="tt-dialog-overlay fixed inset-0 z-[110] grid place-items-center bg-black/40 p-4"><div className="tt-dialog-card grid max-h-[80vh] w-full max-w-md gap-4 overflow-auto rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 text-[var(--tt-ink)]"><h2 className="text-lg font-semibold">이번 저장으로 바뀌는 플랫폼·role</h2><ul className="list-inside list-disc">{roleChanges.map(change => <li key={`${change.platform}:${change.role}`}>{change.platform} · {change.role}</li>)}</ul><div className="flex justify-end gap-2"><button type="button" className="tt-press rounded-xl border border-[var(--tt-line)] px-4 py-2" onClick={() => onConfirmRoleChanges?.(false)}>취소</button><button ref={confirmRef} type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-[var(--tt-surface)]" onClick={() => onConfirmRoleChanges?.(true)}>확인하고 저장</button></div></div></div> : null}
         <div className="flex items-start justify-between gap-4"><div className="grid gap-1"><h2 className="text-lg font-semibold text-[#0f172a]">시스템 템플릿으로 저장</h2><p className="text-sm text-[#64748b]">현재 편집 상태를 basic 기반 overrides로 저장합니다.</p></div><button type="button" className="rounded-full border border-[#e5e7eb] px-3 py-1 text-sm font-semibold text-[#475569]" onClick={onClose} disabled={isSaving}>닫기</button></div>
         <div className="grid gap-3 md:grid-cols-2">
           <label className="grid gap-2 md:col-span-2"><span className="text-sm font-semibold text-[#0f172a]">Title</span><input type="text" value={title} onChange={(event) => onTitleChange(event.currentTarget.value)} disabled={isSaving} maxLength={templateNameMaxLength * 2} aria-invalid={Boolean(titleValidation.error) && !isUnchangedLegacyTitle} className="h-11 rounded-xl border border-[#d1d5db] bg-white px-3 text-sm font-medium text-[#111827] outline-none transition focus:border-[#2563eb]" /><span className={`flex justify-between text-xs ${titleValidation.error && !isUnchangedLegacyTitle ? "font-semibold text-[#dc2626]" : "text-[#64748b]"}`}><span>{titleValidation.error && !isUnchangedLegacyTitle ? titleValidation.error : ""}</span><span>{Array.from(title.trim()).length}/{templateNameMaxLength}</span></span></label>
