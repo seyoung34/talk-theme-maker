@@ -181,7 +181,7 @@ function FriendsScreen({
     <MainScreenFrame>
       <button
         type="button"
-        className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 px-6 pb-4 pt-4 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
+        className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-t-[31px] px-6 pb-4 pt-4 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
         style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }}
         onClick={(event) => {
           event.stopPropagation();
@@ -335,7 +335,7 @@ function ChatsScreen({
     <MainScreenFrame>
       <button
         type="button"
-        className={`flex items-end justify-between px-5 pb-2 pt-3 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
+        className={`flex items-end justify-between rounded-t-[31px] px-5 pb-2 pt-3 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
         style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }}
         onClick={(event) => {
           event.stopPropagation();
@@ -659,7 +659,7 @@ function BottomTabBar({
 }) {
   return (
     <div
-      className={`grid grid-cols-5 items-center px-3 ${selectedSlotId === slotByRole.tab_background?.id || selectedSlotId === slotByRole.tab_background_image?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
+      className={`grid grid-cols-5 items-center rounded-b-[31px] px-3 ${selectedSlotId === slotByRole.tab_background?.id || selectedSlotId === slotByRole.tab_background_image?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
       style={{
         // 두 플랫폼 모두 슬롯 색을 그대로 그린다. Android만 96%로 낮추면 뒤 배경이 4% 비쳐
         // 결과물에 없는 색이 나온다.
