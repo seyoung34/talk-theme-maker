@@ -585,15 +585,19 @@ function drawChatPreview(
 
   drawTimelineStamp(ctx, y - 24, "19:47");
 
-  for (const message of sampleMessages) {
+  for (const [index, message] of sampleMessages.entries()) {
+    const previous = sampleMessages[index - 1];
+    const next = sampleMessages[index + 1];
+    const groupedIncoming = !message.mine && previous && !previous.mine && previous.author === message.author;
+    const continued = next && next.mine === message.mine && next.author === message.author;
     const slot = slots[message.role];
     const edit = bubbleEdits[message.role];
     const asset = slot ? bubbleAssets[slot.id] ?? null : null;
     const size = getAutoBubbleSize(ctx, asset, platform, edit, message.text);
-    const x = message.mine ? previewCanvasWidth - bubbleRightInset - size.width : bubbleLeftInset + 94;
+    const x = message.mine ? previewCanvasWidth - bubbleRightInset - size.width : bubbleLeftInset + 106;
     const avatarX = bubbleLeftInset;
 
-    if (!message.mine) {
+    if (!message.mine && !groupedIncoming) {
       drawAvatar(ctx, avatarX, y + 12, 74);
       ctx.fillStyle = authorColor;
       ctx.font = "32px Segoe UI, Noto Sans KR, sans-serif";
@@ -622,13 +626,15 @@ function drawChatPreview(
       drawUnreadBadge(ctx, x + size.width + 14, y + size.height - 38, unreadCountColor, unreadCount);
     }
 
-    ctx.fillStyle = "rgba(255,255,255,0.78)";
-    ctx.font = "26px Segoe UI, sans-serif";
-    ctx.textAlign = message.mine ? "right" : "left";
-    ctx.fillText(message.mine ? "23:55" : "19:47", message.mine ? x - 20 : x + size.width + 72, y + size.height - 8);
-    ctx.textAlign = "left";
+    if (!continued) {
+      ctx.fillStyle = "rgba(255,255,255,0.78)";
+      ctx.font = "26px Segoe UI, sans-serif";
+      ctx.textAlign = message.mine ? "right" : "left";
+      ctx.fillText(message.mine ? "23:55" : "19:47", message.mine ? x - 20 : x + size.width + 72, y + size.height - 8);
+      ctx.textAlign = "left";
+    }
 
-    y += size.height + (message.mine ? 56 : 72);
+    y += size.height + (message.mine ? 56 : continued ? 24 : 72);
   }
 
   const requiredCanvasHeight = Math.max(minScrollCanvasHeight, y + 140);
