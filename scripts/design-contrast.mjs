@@ -15,6 +15,9 @@ const headerPairs = [
   ["header primary hover", token("surface"), token("ink-soft")],
 ];
 const railPairs = [["rail selected", token("ink"), token("surface-quiet")], ["rail muted", token("ink-muted"), token("surface-faint")], ["rail label", token("ink-soft"), token("surface")]];
+const togglePairs = [["toggle active", token("surface"), token("ink")], ["toggle inactive", token("ink-soft"), token("surface-quiet")], ["toggle hover", token("ink-soft"), token("line")], ["toggle hint", token("ink-muted"), token("surface")]];
+if (togglePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Toggle text contrast is below 4.5:1");
+pairs.push(...togglePairs);
 if (railPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Rail text contrast is below 4.5:1");
 pairs.push(...headerPairs, ...railPairs);
 if (headerPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Header text contrast is below 4.5:1");
