@@ -156,13 +156,13 @@ describe("플랫폼 토글 노출 조건", () => {
     ["읽기 플래그 꺼짐", { env: { toggle: "1", read: "0" }, isAdmin: true }],
     ["관리자 세션 아님", { env: flagsOn, isAdmin: false }],
     ["시스템 템플릿 관리자 편집기", { env: flagsOn, isAdmin: true, mode: "admin" as const }],
-  ])("%s: DOM에 토글이 없고 기존 플랫폼 표시와 프레임 없는 미리보기가 그대로다", async (_name, options) => {
+  ])("%s: 토글 없이 플랫폼 표시와 데스크톱 프레임을 보여준다", async (_name, options) => {
     await renderEditor(options);
     expect(toggleGroup()).toBeNull();
     expect(document.querySelector("[data-platform-toggle]")).toBeNull();
     expect(screen.queryByRole("button", { name: "iOS" })).toBeNull();
     expect(platformPill("Android")).not.toBeNull();
-    expect(previewProps().deviceFrame).toBe(false);
+    expect(previewProps().deviceFrame).toBe(true);
   });
 
   // 기준선 스냅샷은 2b-2b 이전 코드(`integration/factory-engine` 207ddc9)에서 만든 것이다. 토글이 없는 모든 경우의 헤더 마크업이 그때와 같아야 한다.

@@ -1748,13 +1748,11 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                   &larr;
                 </button>
                 <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-tt-ink md:text-[22px]">{displayTemplateName}</h1>
-                {showPlatformToggle ? (
-                  <div className="hidden min-w-0 shrink-0 md:block">{platformToggle("default")}</div>
-                ) : (
+                {!showPlatformToggle ? (
                   <div className="hidden shrink-0 rounded-full border border-tt-line bg-tt-surface-faint px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft md:block">
                     {platform === "android" ? "Android" : "iOS"}
                   </div>
-                )}
+                ) : null}
               </div>
 
               <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-3 overflow-hidden pl-12">
@@ -1977,6 +1975,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
               </section>
 
               {/* 프리뷰섹션 */}
+              <div className="order-2 grid min-h-0 min-w-0 place-items-center [container-type:size] lg:order-none">
+                <div className="flex max-h-full w-[min(calc(46.154cqh-30px),100%)] min-w-0 flex-col items-center gap-2">
+                  {showPlatformToggle ? <div className="flex w-full justify-center">{platformToggle("default")}</div> : null}
               <ProjectPreviewPanel
                 analysis={analysis}
                 activeSection={activeSection}
@@ -1989,10 +1990,12 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 bubbleEdits={renderedPreviewBubbleEdits}
                 selectedSlotId={selectedSlot?.id}
                 selectionPulseKey={selectionPulseKey}
-                deviceFrame={showPlatformToggle}
-                className="order-2 min-h-[420px] lg:order-none lg:min-h-0"
+                deviceFrame
+                className="aspect-[1080/2340] w-full"
                 onSelectSlot={selectPreviewSlot}
               />
+                </div>
+              </div>
             </section>
           )}
         </div>
