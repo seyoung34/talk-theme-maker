@@ -65,6 +65,15 @@ describe.skipIf(!enabled)("isolated role-authority PostgREST smoke", () => {
       cleanupVariantStorage: async () => {},
     });
     expect(result.result.partial.ok.sort()).toEqual(["android", "ios"]);
+    const after = await getRoleSaveBaseline(admin as never, bundle);
+    for (const previous of baseline.rows) {
+      const current = after.rows.find(row => row.id === previous.id)!;
+      const key = slotIdOf("main_title_color", previous.platform);
+      expect(current.colors).toEqual({ ...(previous.colors as object), [key]: "#FFABCDEF" });
+      expect(current.candidate_selections).toEqual(previous.candidate_selections);
+      expect(current.bubble_edits).toEqual(previous.bubble_edits);
+      expect(current.upload_refs).toEqual(previous.upload_refs);
+    }
     const old = baseline.rows.find(row => row.id === android)!;
     const missed = must(await admin.from("system_template_variants").update({ colors: old.colors }).eq("id", android).eq("updated_at", old.updated_at).select("id"));
     expect(missed).toHaveLength(0);
@@ -121,12 +130,17 @@ describe.skipIf(!enabled)("isolated role-authority PostgREST smoke", () => {
 
   it("replaces an image in its own revision and removes its old object", async () => {
     const id = crypto.randomUUID();
+    const otherId = crypto.randomUUID();
     const single = crypto.randomUUID();
     const oldPath = `system-templates/${id}/revisions/old/main_background/old.png`;
     must(await admin.from("system_template_bundles").insert({ id: single, title: "Image" }));
     must(await admin.storage.from("theme-assets").upload(oldPath, new Blob(["old"], { type: "image/png" })));
     must(await admin.from("system_template_variants").insert(makeRow("android", { id, bundleId: single, images: { main_background: [{ n: "old", storagePath: oldPath }] } })));
+    const otherPath = `system-templates/${otherId}/revisions/old/other.png`;
+    must(await admin.storage.from("theme-assets").upload(otherPath, new Blob(["other"], { type: "image/png" })));
+    must(await admin.from("system_template_variants").insert(makeRow("ios", { id: otherId, bundleId: single, images: { main_background: [{ n: "other", storagePath: otherPath }] } })));
     const baseline = await getRoleSaveBaseline(admin as never, single);
+    const otherBefore = baseline.rows.find(row => row.id === otherId)!;
     const editorBaseline = composeRoleDraft(baseline.before.base, baseline.before.overrides.android);
     const editorRoleDraft = structuredClone(editorBaseline);
     editorRoleDraft.uploads.main_background = [{ id: "main_background:upload:new", file: new File(["new"], "new.png", { type: "image/png" }) }];
@@ -150,5 +164,11 @@ describe.skipIf(!enabled)("isolated role-authority PostgREST smoke", () => {
     expect((await fetch(signed!.signedUrl)).ok).toBe(true);
     const old = must(await admin.storage.from("theme-assets").list(`system-templates/${id}/revisions/old/main_background`));
     expect(old!.some(entry => entry.name === "old.png")).toBe(false);
+    const otherAfter = (await getRoleSaveBaseline(admin as never, single)).rows.find(row => row.id === otherId)!;
+    expect(otherAfter.upload_refs).toEqual(otherBefore.upload_refs);
+    expect(otherAfter.updated_at).toBe(otherBefore.updated_at);
+    const otherSigned = must(await admin.storage.from("theme-assets").createSignedUrl(otherPath, 60));
+    expect(new URL(otherSigned!.signedUrl).hostname).toBe("127.0.0.1");
+    expect((await fetch(otherSigned!.signedUrl)).ok).toBe(true);
   }, 30000);
 });
