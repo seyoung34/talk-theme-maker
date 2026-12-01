@@ -1,6 +1,7 @@
 import { composeRoleDraft, canon, isKindMismatchRole } from "@/lib/theme/role/systemStore/classify";
 import type { RoleDraft } from "@/lib/theme/role/projection";
-import { rolesVisibleOn } from "@/lib/theme/role/registry";
+import { rolesVisibleOn, type CanonicalRole } from "@/lib/theme/role/registry";
+import { aliasKeyToPlatformRole } from "@/lib/theme/role/aliases";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 type State = { base: RoleDraft; overrides: Record<ThemePlatform, RoleDraft> };
@@ -51,12 +52,12 @@ export function applyEditToStored({ before, editorRoleDraft, editorBaseline, act
     }
   }
   // Preserve optional shape where no legacy values exist.
-  for (const draft of [after.base, ...Object.values(after.overrides)]) if (!Object.keys(draft.bubble.legacy ?? {}).length) delete draft.bubble.legacy;
+  for (const [draft, original] of [[after.base, before.base], [after.overrides.android, before.overrides.android], [after.overrides.ios, before.overrides.ios]] as const) if (!original.bubble.legacy && !Object.keys(draft.bubble.legacy ?? {}).length) delete draft.bubble.legacy;
   const changes: { platform: ThemePlatform; role: string }[] = [];
   for (const platform of platforms) {
     const a = maps(composeRoleDraft(before.base, before.overrides[platform]));
     const b = maps(composeRoleDraft(after.base, after.overrides[platform]));
-    for (const role of changed) if ((platform === active || rolesVisibleOn(platform).has(role as never)) && a.some((map, i) => !equal(map[role], b[i][role]))) changes.push({ platform, role });
+    for (const role of changed) if ((platform === active || rolesVisibleOn(platform).has(aliasKeyToPlatformRole(role as CanonicalRole, platform))) && a.some((map, i) => !equal(map[role], b[i][role]))) changes.push({ platform, role });
   }
   return { after, changes };
 }
