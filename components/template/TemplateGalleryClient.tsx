@@ -518,12 +518,12 @@ export default function TemplateGalleryClient() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-x-clip bg-[linear-gradient(180deg,#e8f1ff_0%,#f4f9ff_18%,#ffffff_44%,#f7fbff_72%,#e9f2ff_100%)] text-[var(--color-on-background)]">
+    <main className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       {/* 랜딩과 동일한 결의 단일 배경 레이어 */}
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute left-[-9rem] top-[4%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(147,197,253,0.38),transparent_68%)] blur-3xl" />
-        <div className="absolute right-[-9rem] top-[10%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,rgba(254,229,0,0.14),transparent_70%)] blur-3xl" />
-        <div className="absolute left-[-8rem] bottom-[6%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,rgba(147,197,253,0.28),transparent_70%)] blur-3xl" />
+        <div className="absolute left-[-9rem] top-[4%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.38),transparent_68%)] blur-3xl" />
+        <div className="absolute right-[-9rem] top-[10%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.14),transparent_70%)] blur-3xl" />
+        <div className="absolute left-[-8rem] bottom-[6%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.28),transparent_70%)] blur-3xl" />
       </div>
       <SiteHeader currentPath="/template" />
 
@@ -591,12 +591,12 @@ export default function TemplateGalleryClient() {
                   title="최근 작업"
                   onOpen={continueRecentWork}
                   openLabel="최근 작업 계속하기"
-                  className="snap-start border-[#93c5fd] bg-[#eff6ff]"
-                  mobileVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="thumb" /> : <div className="aspect-[16/15] rounded-[12px] bg-[#dbeafe]" />}
-                  desktopVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="card" /> : <div className="aspect-[16/15] rounded-[20px] bg-[#dbeafe]" />}
+                  className="snap-start border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)]"
+                  mobileVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="thumb" /> : <div className="aspect-[16/15] rounded-[12px] bg-[var(--tt-surface-quiet)]" />}
+                  desktopVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="card" /> : <div className="aspect-[16/15] rounded-[20px] bg-[var(--tt-surface-quiet)]" />}
                   desktopContent={<RecentWorkDesktopContent record={recentWork} />}
                   desktopFooter={
-                    <span className="mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-[#2563eb] px-4 py-2.5 text-sm font-black text-white">
+                    <span className="mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-2.5 text-sm font-black text-white">
                       계속 편집
                       <ArrowRight className="w-4 h-4" />
                     </span>
@@ -958,7 +958,7 @@ function hasEveryScreenImage(screenImages: Partial<Record<PreviewScreenId, strin
 
 // 제목 오른쪽 화살표. 카드 전체가 눌리므로 "템플릿 확인" 같은 문구 없이 방향만 알려 준다.
 function CardTitleArrow() {
-  return <ArrowRight className="size-5 shrink-0 text-[var(--color-on-surface-variant)] transition group-hover:translate-x-0.5 group-hover:text-[#2f6bbf]" aria-hidden="true" />;
+  return <ArrowRight className="size-5 shrink-0 text-[var(--color-on-surface-variant)] transition group-hover:translate-x-0.5 group-hover:text-[var(--tt-link)]" aria-hidden="true" />;
 }
 
 // 시스템 템플릿은 모두 Android/iOS를 지원하므로 플랫폼 표기는 두지 않는다.
@@ -1008,7 +1008,7 @@ function RecentWorkDesktopContent({ record }: { record: EditorAutosaveDraft }) {
     <div className="min-w-0">
       <div className="flex items-center gap-2">
         <strong className="truncate text-lg font-black text-[var(--color-on-surface)]">최근 작업</strong>
-        <span className="shrink-0 rounded-full bg-[#dbeafe] px-2.5 py-1 text-[11px] font-black text-[#1d4ed8]">자동 저장</span>
+        <span className="shrink-0 rounded-full bg-[var(--tt-surface-quiet)] px-2.5 py-1 text-[11px] font-black text-[var(--tt-link)]">자동 저장</span>
       </div>
       <p className="mt-1 truncate text-sm font-semibold text-[var(--color-on-surface-variant)]">{record.source.templateName}</p>
       <p className="mt-1 text-xs leading-5 text-[var(--color-on-surface-variant)]">
@@ -1521,22 +1521,22 @@ function RecentWorkConflictDialog({
       <section className="relative w-full max-w-lg rounded-[28px] bg-white p-5 shadow-[0_30px_80px_rgba(15,23,42,0.28)] sm:p-6">
         <button
           type="button"
-          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-[var(--color-on-surface-variant)] transition hover:bg-[#eff6ff] hover:text-[#1d4ed8] active:bg-[#dbeafe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] sm:right-5 sm:top-5"
+          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-[var(--color-on-surface-variant)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:right-5 sm:top-5"
           onClick={onCancel}
           aria-label="최근 작업 선택 닫기"
         >
           <X size={20} aria-hidden="true" />
         </button>
-        <span className="inline-flex rounded-full bg-[#dbeafe] px-3 py-1.5 text-xs font-black text-[#1d4ed8]">자동 저장 · {formatDate(record.updatedAt)}</span>
+        <span className="inline-flex rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1.5 text-xs font-black text-[var(--tt-link)]">자동 저장 · {formatDate(record.updatedAt)}</span>
         <h2 id="recent-work-conflict-title" className="mt-4 pr-10 text-xl font-black text-[var(--color-on-surface)]">최근 작업이 남아 있습니다</h2>
         <p className="mt-2 pr-4 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">
           선택한 템플릿으로 시작하면, 새 편집기에서 내용을 처음 바꿀 때 최근 작업이 교체됩니다.
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2.5">
-          <button type="button" className="min-h-14 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-black leading-5 text-[#0f172a] transition hover:border-[#93c5fd] hover:bg-[#eff6ff] hover:text-[#1d4ed8] active:border-[#93c5fd] active:bg-[#dbeafe] active:text-[#1d4ed8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]" onClick={onContinueRecent}>
+          <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-white px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onContinueRecent}>
             최근 작업 계속하기
           </button>
-          <button type="button" className="min-h-14 rounded-xl border border-[#cbd5e1] bg-white px-3 py-2 text-sm font-black leading-5 text-[#0f172a] transition hover:border-[#93c5fd] hover:bg-[#eff6ff] hover:text-[#1d4ed8] active:border-[#93c5fd] active:bg-[#dbeafe] active:text-[#1d4ed8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]" onClick={onStartSelected}>
+          <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-white px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onStartSelected}>
             선택한 템플릿으로 시작
           </button>
         </div>
