@@ -1275,8 +1275,8 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
               장식보다 뒤에 그린다. 확인해야 할 것이 "무엇이 이 선을 지나가는가"라서, 장식에
               가려 버리면 전체 폭으로 늘린 의미가 없다.
             */}
-            <div className="pointer-events-none absolute inset-y-0 bg-tt-ink-muted" style={{ left: geometry.stretch.x * scale - stretchThickness / 2, width: stretchThickness }} />
-            <div className="pointer-events-none absolute inset-x-0 bg-tt-ink-muted" style={{ top: geometry.stretch.y * scale - stretchThickness / 2, height: stretchThickness }} />
+            <div className="pointer-events-none absolute inset-y-0 bg-sky-400/70" style={{ left: geometry.stretch.x * scale - stretchThickness / 2, width: stretchThickness }} />
+            <div className="pointer-events-none absolute inset-x-0 bg-sky-400/70" style={{ top: geometry.stretch.y * scale - stretchThickness / 2, height: stretchThickness }} />
           </div>
           {/*
             손잡이는 stage 바깥에 둔다. stage는 `overflow-hidden`이라 안에 넣으면 모서리 밖으로
@@ -1303,7 +1303,7 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
       <div className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-bold text-tt-ink-soft ${compactControls ? "px-1" : ""}`}>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm border border-dashed border-tt-line-strong" />프레임</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm border border-dashed border-emerald-600/80" />글자 영역</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-tt-ink-muted" />늘어나는 구간</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-sky-400/70" />늘어나는 구간</span>
       </div>
     </div>
   );
