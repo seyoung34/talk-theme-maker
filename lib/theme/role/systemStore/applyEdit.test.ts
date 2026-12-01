@@ -31,7 +31,7 @@ describe("applyEditToStored", () => {
   it("keeps kind-mismatched edits on the active platform", () => {
     const edit = structuredClone(baseline);
     edit.bubble.flipX.bubble_me_1 = true;
-    const result = apply(edit);
+    const result = applyEditToStored({ before, editorBaseline: baseline, editorRoleDraft: edit, active: "android", propagateRoles: ["bubble_me_1"] });
     expect(result.changes).toEqual([{ platform: "android", role: "bubble_me_1" }]);
     expect(result.after.overrides.ios).toEqual(before.overrides.ios);
   });

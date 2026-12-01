@@ -23,7 +23,7 @@ const copy = (draft: RoleDraft): RoleDraft => ({ ...draft, colors: { ...draft.co
 
 /** The required baseline is the merged editor draft fixed at open time. Compare edits
  * against it, and apply only those edits to the latest stored before state. */
-export function applyEditToStored({ before, editorRoleDraft, editorBaseline, active }: { before: State; editorRoleDraft: RoleDraft; editorBaseline: RoleDraft; active: ThemePlatform }) {
+export function applyEditToStored({ before, editorRoleDraft, editorBaseline, active, propagateRoles = [] }: { before: State; editorRoleDraft: RoleDraft; editorBaseline: RoleDraft; active: ThemePlatform; propagateRoles?: readonly string[] }) {
   const after: State = { base: copy(before.base), overrides: { android: copy(before.overrides.android), ios: copy(before.overrides.ios) } };
   const oldMaps = maps(editorBaseline);
   const newMaps = maps(editorRoleDraft);
@@ -46,8 +46,12 @@ export function applyEditToStored({ before, editorRoleDraft, editorBaseline, act
       }
       if (equal(previous, value)) continue;
       const inBase = baseMaps.some(map => Object.hasOwn(map, role));
-      const target = inBase && !isKindMismatchRole(role) ? baseMaps[i] : overrideMaps[i];
-      if (value === undefined) delete target[role]; else target[role] = value;
+      const propagate = propagateRoles.includes(role) && !isKindMismatchRole(role);
+      const targets = propagate ? [maps(after.overrides.android)[i], maps(after.overrides.ios)[i]] : [inBase && !isKindMismatchRole(role) ? baseMaps[i] : overrideMaps[i]];
+      for (const target of targets) {
+        if (value === undefined) delete target[role]; else target[role] = value;
+      }
+      if (propagate) delete baseMaps[i][role];
       changed.add(role);
     }
   }
