@@ -239,7 +239,7 @@ export function ProjectQuickEditPanel({
         onRemoveUpload={(uploadId) => onRemoveUpload(slot, uploadId)}
       />
 
-      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[#e5e7eb] bg-white p-5 shadow-[0_12px_28px_rgba(15,23,42,0.04)]">
+      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-5 shadow-[0_12px_28px_rgba(15,23,42,0.04)]">
         {slot.kind === "color" ? (
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} imageColorPalette={imageColorPalette} imageColorPaletteError={imageColorPaletteError} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} />
         ) : (
@@ -258,7 +258,7 @@ export function ProjectQuickEditPanel({
               role="button"
               tabIndex={0}
               aria-label="이미지 추가"
-              className={`grid cursor-pointer gap-4 rounded-xl border-2 border-dashed p-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa] ${dragActive || pasteFeedback ? "border-[#60a5fa] bg-[#eff6ff]" : "border-[#d7dee8] bg-[#f8fafc] hover:border-[#93c5fd] hover:bg-[#f5f9ff]"}`}
+              className={`grid cursor-pointer gap-4 rounded-xl border-2 border-dashed p-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${dragActive || pasteFeedback ? "border-[var(--tt-focus-ring)] bg-[var(--tt-surface-quiet)]" : "border-[var(--tt-line-dashed)] bg-[var(--tt-surface-faint)] hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)]"}`}
               onClick={() => fileInputRefs.current[slot.id]?.click()}
               onKeyDown={(event) => {
                 if (event.target !== event.currentTarget) return;
@@ -282,9 +282,9 @@ export function ProjectQuickEditPanel({
               onDrop={handleDrop}
             >
               <div>
-                <p className="text-sm font-semibold text-[#0f172a]">내 이미지로 바꾸기</p>
-                <p className="mt-1 text-[12px] font-medium text-[#6b7280]">이미지를 끌어다 놓거나 이 영역을 클릭해 선택하세요. 붙여넣기도 할 수 있어요.</p>
-                <p className="mt-2 rounded-xl border border-[#dbeafe] bg-white/80 px-3 py-2 text-[11px] font-bold leading-5 text-[#475569]">
+                <p className="text-sm font-semibold text-[var(--tt-ink)]">내 이미지로 바꾸기</p>
+                <p className="mt-1 text-[12px] font-medium text-[var(--tt-ink-muted)]">이미지를 끌어다 놓거나 이 영역을 클릭해 선택하세요. 붙여넣기도 할 수 있어요.</p>
+                <p className="mt-2 rounded-xl border border-[var(--tt-line)] bg-white/80 px-3 py-2 text-[11px] font-bold leading-5 text-[var(--tt-ink-soft)]">
                   올린 이미지는 이 브라우저의 내 템플릿에 저장돼요.
                 </p>
                 <p className="sr-only" role="status" aria-live="polite">{pasteFeedback ? "클립보드 이미지를 추가했습니다." : ""}</p>
@@ -294,7 +294,7 @@ export function ProjectQuickEditPanel({
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#d1d5db] bg-white px-4 py-3 text-sm font-semibold text-[#374151] transition enabled:hover:border-[#bfdbfe] enabled:hover:bg-[#eff6ff] enabled:hover:text-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--tt-line-strong)] bg-white px-4 py-3 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
                   disabled={!slot.editableInBubbleEditor && (!canOpenImageEditor || isPreparingEditSource)}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -309,7 +309,7 @@ export function ProjectQuickEditPanel({
                 {slot.editableInBubbleEditor && pairedBubbleSlot ? (
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#bfdbfe] bg-[#eff6ff] px-4 py-3 text-sm font-semibold text-[#1d4ed8] transition hover:bg-[#dbeafe]"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-4 py-3 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
                     onClick={(event) => {
                       event.stopPropagation();
                       onCopyBubbleToPair(slot);
@@ -480,18 +480,18 @@ function CandidatePicker({
   const canToggle = isOpen || activeGroup.items.length > compactCapacity || (activeGroup.key === "admin" && hasMoreAdminAssets);
   const collectionClassName = isOpen
     ? "flex flex-wrap gap-3"
-    : "flex gap-3 overflow-x-auto pb-2 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]";
+    : "flex gap-3 overflow-x-auto pb-2 [scrollbar-color:var(--tt-line-strong)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--tt-line-strong)]";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[#e5e7eb] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
+    <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-base font-semibold text-[#0f172a]">{slot.label}</h2>
+          <h2 className="mr-2 text-base font-semibold text-[var(--tt-ink)]">{slot.label}</h2>
           {groups.map((group) => (
             <button
               key={group.key}
               type="button"
-              className={`inline-flex h-9 items-center rounded-full border px-3.5 text-[12px] font-semibold transition ${activeGroup.key === group.key ? "border-[#2563eb] bg-[#eff6ff] text-[#1d4ed8]" : "border-[#e5e7eb] bg-[#f8fafc] text-[#475569] hover:bg-white"
+              className={`tt-press inline-flex h-9 items-center rounded-full border px-3.5 text-[12px] font-semibold transition ${activeGroup.key === group.key ? "border-[var(--tt-link)] bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]" : "border-[var(--tt-line)] bg-[var(--tt-surface-faint)] text-[var(--tt-ink-soft)] hover:bg-white"
                 }`}
               onClick={() => setActiveTab(group.key)}
             >
@@ -506,7 +506,7 @@ function CandidatePicker({
         {canToggle ? (
           <button
             type="button"
-            className="min-h-9 shrink-0 rounded-lg px-2 text-[12px] font-semibold text-[#2563eb] transition hover:bg-[#eff6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+            className="min-h-9 shrink-0 rounded-lg px-2 text-[12px] font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)]"
             onClick={onToggle}
             aria-expanded={isOpen}
           >
@@ -540,7 +540,7 @@ function CandidatePicker({
             {activeGroup.key === "admin" && hasMoreAdminAssets ? (
               <button
                 type="button"
-                className={`flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-3 text-center text-xs font-semibold text-[#475569] transition hover:border-[#93c5fd] hover:bg-[#eff6ff] disabled:opacity-50 ${getCandidateCardWidthClass(layoutKind)}`}
+                className={`flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-3 text-center text-xs font-semibold text-[var(--tt-ink-soft)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] disabled:opacity-50 ${getCandidateCardWidthClass(layoutKind)}`}
                 onClick={onLoadMoreAdminAssets}
                 disabled={isLoadingAdminAssets}
               >
@@ -580,11 +580,11 @@ function CandidateCard({
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
-        className={`grid w-full gap-2 rounded-2xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
-          ? "border-[#2563eb] bg-[#eff6ff] shadow-[inset_0_0_0_1px_rgba(37,99,235,0.18)]"
+        className={`grid w-full gap-2 rounded-2xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
+          ? "border-[var(--tt-link)] bg-[var(--tt-surface-quiet)] shadow-[inset_0_0_0_1px_var(--tt-line-strong)]"
           : candidate.active
-            ? "border-[#cbd5e1] bg-white"
-            : "border-[#e5e7eb] bg-white hover:border-[#93c5fd] hover:bg-[#f8fbff]"
+            ? "border-[var(--tt-line-strong)] bg-white"
+            : "border-[var(--tt-line)] bg-white hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)]"
           } ${candidate.inherited ? "cursor-default" : ""}`}
         onClick={() => {
           if (candidate.inherited) return;
@@ -593,7 +593,7 @@ function CandidateCard({
       >
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
         <span
-          className={`truncate text-center font-semibold text-[#111827] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
+          className={`truncate text-center font-semibold text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
           title={getCandidateAccessibleName(candidate)}
         >
           {candidate.title}
@@ -603,7 +603,7 @@ function CandidateCard({
         <button
           type="button"
           aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
-          className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[#475569] text-white shadow-sm ring-2 ring-white transition hover:bg-[#1e293b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+          className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[var(--tt-ink-soft)] text-white shadow-sm ring-2 ring-white transition hover:bg-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)]"
           onClick={() => onRemove(candidate.id)}
         >
           <X size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -618,21 +618,21 @@ function CandidateSkeletonCard({ layoutKind }: { layoutKind: CandidateLayoutKind
 
   return (
     <div
-      className={`grid gap-2 rounded-2xl border border-[#e5e7eb] bg-white p-2 ${getCandidateCardWidthClass(layoutKind)}`}
+      className={`grid gap-2 rounded-2xl border border-[var(--tt-line)] bg-white p-2 ${getCandidateCardWidthClass(layoutKind)}`}
       aria-hidden="true"
     >
-      <span className={`w-full rounded-xl bg-gradient-to-r from-[#f1f5f9] via-white to-[#f1f5f9] bg-[length:200%_100%] motion-safe:animate-pulse ${aspectClassName}`} />
-      <span className="mx-auto h-3 w-3/4 rounded-full bg-[#e2e8f0] motion-safe:animate-pulse" />
+      <span className={`w-full rounded-xl bg-gradient-to-r from-[var(--tt-surface-quiet)] via-white to-[var(--tt-surface-quiet)] bg-[length:200%_100%] motion-safe:animate-pulse ${aspectClassName}`} />
+      <span className="mx-auto h-3 w-3/4 rounded-full bg-[var(--tt-line)] motion-safe:animate-pulse" />
     </div>
   );
 }
 
 function AdminAssetPlaceholderCard({ layoutKind }: { layoutKind: CandidateLayoutKind }) {
   return (
-    <div className={`flex min-h-28 flex-col justify-center rounded-2xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-3 py-3 text-center ${getCandidateCardWidthClass(layoutKind)}`}>
-      <span className="mx-auto mb-3 block size-10 rounded-xl border border-[#dbe3ed] bg-white" aria-hidden="true" />
-      <span className="text-[12px] font-semibold text-[#111827]">추천 에셋</span>
-      <span className="mt-1 line-clamp-2 text-[11px] font-medium leading-[1.3] text-[#6b7280]">
+    <div className={`flex min-h-28 flex-col justify-center rounded-2xl border border-dashed border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-3 py-3 text-center ${getCandidateCardWidthClass(layoutKind)}`}>
+      <span className="mx-auto mb-3 block size-10 rounded-xl border border-[var(--tt-line)] bg-white" aria-hidden="true" />
+      <span className="text-[12px] font-semibold text-[var(--tt-ink)]">추천 에셋</span>
+      <span className="mt-1 line-clamp-2 text-[11px] font-medium leading-[1.3] text-[var(--tt-ink-muted)]">
         이 슬롯에 표시할 추천 에셋이 없습니다.
       </span>
     </div>
@@ -643,7 +643,7 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
   const aspectClassName = layoutKind === "wallpaper" ? "aspect-[1/2]" : "aspect-square";
 
   if (candidate.id === disabledImageCandidateId) {
-    return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[#f1f5f9] text-[#64748b] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
+    return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-muted)] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
   }
   if (candidate.colorValue) {
     return <ColorSwatch value={candidate.colorValue} className={`w-full rounded-xl ${aspectClassName}`} />;
@@ -651,9 +651,9 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
   // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`getEditableSourceUrl`).
   const tileUrl = candidate.thumbnailUrl ?? candidate.previewUrl;
   if (tileUrl) {
-    return <span className={`w-full overflow-hidden rounded-xl bg-[#f8fafc] bg-center bg-no-repeat ${layoutKind === "wallpaper" ? "bg-cover" : "bg-contain"} ${aspectClassName}`} style={{ backgroundImage: `url(${tileUrl})` }} />;
+    return <span className={`w-full overflow-hidden rounded-xl bg-[var(--tt-surface-faint)] bg-center bg-no-repeat ${layoutKind === "wallpaper" ? "bg-cover" : "bg-contain"} ${aspectClassName}`} style={{ backgroundImage: `url(${tileUrl})` }} />;
   }
-  return <span className={`w-full overflow-hidden rounded-xl bg-[#e5e7eb] ${aspectClassName}`} />;
+  return <span className={`w-full overflow-hidden rounded-xl bg-[var(--tt-line)] ${aspectClassName}`} />;
 }
 
 /**
@@ -736,7 +736,7 @@ function ColorEditor({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-      <div className="grid gap-4 rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-4">
+      <div className="grid gap-4 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-4">
         {/*
           기준 슬롯 연동. 배경에서 파생되는 슬롯의 "역할별 자동 맞춤"과 개념이 같으므로
           카드도 같은 것을 쓴다. 다른 점은 두 가지뿐이다 — 기준이 배경이 아니라 다른 슬롯이고,
@@ -744,65 +744,65 @@ function ColorEditor({
           `autoColorRecipe`와 파생 규칙을 동시에 갖는 슬롯은 없다.
         */}
         {derivedLink ? (
-          <div className="grid gap-3 rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-3">
+          <div className="grid gap-3 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] p-3">
             <div className="flex items-start gap-2">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[#2563eb]"><Link2 size={16} aria-hidden="true" /></span>
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-[#1e3a8a]">역할별 자동 맞춤</p>
+                  <p className="text-xs font-bold text-[var(--tt-ink)]">역할별 자동 맞춤</p>
                   <InfoTooltip label={`${slot.label} 자동 맞춤 기준`} content={`${derivedLink.description} ${derivedLink.baseLabel}을 바꾸면 이 색도 함께 갱신됩니다.`} />
                 </div>
-                <p className="mt-1 text-[11px] font-medium leading-5 text-[#475569]">{derivedLink.linked ? `${derivedLink.description} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${derivedLink.baseLabel} 기준으로 다시 맞출 수 있습니다.`}</p>
+                <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{derivedLink.linked ? `${derivedLink.description} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${derivedLink.baseLabel} 기준으로 다시 맞출 수 있습니다.`}</p>
               </div>
             </div>
-            {derivedLink.color ? <div className="flex items-center gap-3 rounded-lg border border-white/80 bg-white p-2.5 shadow-sm"><ColorSwatch value={derivedLink.color} className="size-9 rounded-lg" /><div className="min-w-0"><p className="text-[10px] font-bold text-[#64748b]">현재 추천 색상</p><p className="mt-0.5 font-mono text-xs font-bold text-[#0f172a]">{derivedLink.color.toUpperCase()}</p></div></div> : null}
+            {derivedLink.color ? <div className="flex items-center gap-3 rounded-lg border border-white/80 bg-white p-2.5 shadow-sm"><ColorSwatch value={derivedLink.color} className="size-9 rounded-lg" /><div className="min-w-0"><p className="text-[10px] font-bold text-[var(--tt-ink-muted)]">현재 추천 색상</p><p className="mt-0.5 font-mono text-xs font-bold text-[var(--tt-ink)]">{derivedLink.color.toUpperCase()}</p></div></div> : null}
             <div className="flex flex-wrap justify-center gap-4">
               <div className="inline-flex overflow-hidden rounded-lg shadow-sm">
-                <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-l-lg bg-[#2563eb] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={derivedLink.linked} onClick={onRestoreDerivedLink}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
-                <InfoTooltip label="기준 색 연동 안내" content={`직접 지정을 해제하고 ${derivedLink.baseLabel} 기준 자동 계산으로 되돌립니다. 이후 기준 색이 바뀌면 이 슬롯도 함께 갱신되며, 다른 슬롯은 변경하지 않습니다.`} triggerClassName="min-h-9 rounded-r-lg border-l border-white/30 bg-[#2563eb] px-2 text-white hover:bg-[#1d4ed8] focus-visible:bg-[#1d4ed8]" />
+                <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-l-lg bg-[var(--tt-link)] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={derivedLink.linked} onClick={onRestoreDerivedLink}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
+                <InfoTooltip label="기준 색 연동 안내" content={`직접 지정을 해제하고 ${derivedLink.baseLabel} 기준 자동 계산으로 되돌립니다. 이후 기준 색이 바뀌면 이 슬롯도 함께 갱신되며, 다른 슬롯은 변경하지 않습니다.`} triggerClassName="min-h-9 rounded-r-lg border-l border-white/30 bg-[var(--tt-link)] px-2 text-white hover:bg-[var(--tt-link)] focus-visible:bg-[var(--tt-link)]" />
               </div>
             </div>
           </div>
         ) : null}
         {slot.autoColorRecipe ? (
-          <div className="grid gap-3 rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-3">
+          <div className="grid gap-3 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] p-3">
             <div className="flex items-start gap-2">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[#2563eb]"><Link2 size={16} aria-hidden="true" /></span>
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-[#1e3a8a]">역할별 자동 맞춤</p>
+                  <p className="text-xs font-bold text-[var(--tt-ink)]">역할별 자동 맞춤</p>
                   <InfoTooltip label={`${slot.label} 자동 맞춤 기준`} content={getAutoColorExplanation(slot)} />
                 </div>
-                <p className="mt-1 text-[11px] font-medium leading-5 text-[#475569]">{isAutoColor ? `${getAutoColorReason(slot)} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${getAutoColorReason(slot)} 다시 맞출 수 있습니다.`}</p>
+                <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{isAutoColor ? `${getAutoColorReason(slot)} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${getAutoColorReason(slot)} 다시 맞출 수 있습니다.`}</p>
               </div>
             </div>
-            {recommendedColor ? <div className="flex items-center gap-3 rounded-lg border border-white/80 bg-white p-2.5 shadow-sm"><ColorSwatch value={recommendedColor} className="size-9 rounded-lg" /><div className="min-w-0"><p className="text-[10px] font-bold text-[#64748b]">현재 추천 색상</p><p className="mt-0.5 font-mono text-xs font-bold text-[#0f172a]">{recommendedColor}</p></div></div> : <p className="text-[11px] font-semibold leading-5 text-[#64748b]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>}
+            {recommendedColor ? <div className="flex items-center gap-3 rounded-lg border border-white/80 bg-white p-2.5 shadow-sm"><ColorSwatch value={recommendedColor} className="size-9 rounded-lg" /><div className="min-w-0"><p className="text-[10px] font-bold text-[var(--tt-ink-muted)]">현재 추천 색상</p><p className="mt-0.5 font-mono text-xs font-bold text-[var(--tt-ink)]">{recommendedColor}</p></div></div> : <p className="text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>}
             <div className="flex flex-wrap gap-2 justify-center gap-4">
               <div className="inline-flex overflow-hidden rounded-lg shadow-sm">
-                <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-l-lg bg-[#2563eb] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={!canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
-                <InfoTooltip label="추천 색 다시 적용 안내" content="현재 슬롯만 자동 맞춤 상태로 다시 연결합니다. 이후 배경 이미지나 기준 배경색이 바뀌면 이 슬롯의 추천 색도 함께 갱신되며, 다른 수동 설정값은 변경하지 않습니다." triggerClassName="min-h-9 rounded-r-lg border-l border-white/30 bg-[#2563eb] px-2 text-white hover:bg-[#1d4ed8] focus-visible:bg-[#1d4ed8]" />
+                <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-l-lg bg-[var(--tt-link)] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={!canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
+                <InfoTooltip label="추천 색 다시 적용 안내" content="현재 슬롯만 자동 맞춤 상태로 다시 연결합니다. 이후 배경 이미지나 기준 배경색이 바뀌면 이 슬롯의 추천 색도 함께 갱신되며, 다른 수동 설정값은 변경하지 않습니다." triggerClassName="min-h-9 rounded-r-lg border-l border-white/30 bg-[var(--tt-link)] px-2 text-white hover:bg-[var(--tt-link)] focus-visible:bg-[var(--tt-link)]" />
               </div>
               <div className="inline-flex overflow-hidden rounded-lg shadow-sm">
-                <button type="button" className="min-h-9 rounded-l-lg border border-r-0 border-[#bfdbfe] bg-white px-3 text-xs font-bold text-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-45" disabled={!canApplyAutoColorToAll || !hasUnlinkedAutoColorSlots(autoColorSummary)} onClick={onApplyAutoColorToAll}>{getAutoColorAllLabel(autoColorSummary)}</button>
-                <InfoTooltip label="메인 색상 자동 연동 관리 안내" content="친구·채팅 목록·더보기·하단 탭에 더해 채팅방·잠금화면 배경까지, 자동 맞춤 대상 색상 중 끊긴 연동만 다시 잇습니다. 이미 연동 중인 슬롯은 그대로 두고, 앞으로도 배경이 바뀔 때마다 계속 따라갑니다. 배경 이미지가 없으면 현재 배경색을 기준으로 계산합니다." triggerClassName="min-h-9 rounded-r-lg border border-[#bfdbfe] bg-white px-2 text-[#1d4ed8] hover:bg-[#eff6ff] focus-visible:bg-[#eff6ff]" />
+                <button type="button" className="min-h-9 rounded-l-lg border border-r-0 border-[var(--tt-line-strong)] bg-white px-3 text-xs font-bold text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45" disabled={!canApplyAutoColorToAll || !hasUnlinkedAutoColorSlots(autoColorSummary)} onClick={onApplyAutoColorToAll}>{getAutoColorAllLabel(autoColorSummary)}</button>
+                <InfoTooltip label="메인 색상 자동 연동 관리 안내" content="친구·채팅 목록·더보기·하단 탭에 더해 채팅방·잠금화면 배경까지, 자동 맞춤 대상 색상 중 끊긴 연동만 다시 잇습니다. 이미 연동 중인 슬롯은 그대로 두고, 앞으로도 배경이 바뀔 때마다 계속 따라갑니다. 배경 이미지가 없으면 현재 배경색을 기준으로 계산합니다." triggerClassName="min-h-9 rounded-r-lg border border-[var(--tt-line-strong)] bg-white px-2 text-[var(--tt-link)] hover:bg-[var(--tt-surface-quiet)] focus-visible:bg-[var(--tt-surface-quiet)]" />
               </div>
             </div>
             {autoColorSummary.total > 0 ? (
-              <p className="text-center text-[11px] font-semibold text-[#64748b]">
-                배경 자동 연동 <span className="font-bold text-[#1d4ed8]">{autoColorSummary.linked}/{autoColorSummary.total}</span>개
+              <p className="text-center text-[11px] font-semibold text-[var(--tt-ink-muted)]">
+                배경 자동 연동 <span className="font-bold text-[var(--tt-link)]">{autoColorSummary.linked}/{autoColorSummary.total}</span>개
                 {autoColorSummary.linked < autoColorSummary.total ? " · 나머지는 직접 설정한 색상입니다." : " · 모두 연동 중입니다."}
               </p>
             ) : null}
           </div>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-end">
-          <label className="grid gap-1.5 text-[11px] font-bold text-[#475569]" htmlFor={colorId}>색상
+          <label className="grid gap-1.5 text-[11px] font-bold text-[var(--tt-ink-soft)]" htmlFor={colorId}>색상
             <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker}>
               <button
                 id={colorId}
                 type="button"
                 aria-label={`${slot.label} 색상 선택 열기`}
-                className="group relative block size-12 overflow-hidden rounded-xl outline-none ring-offset-2 transition hover:ring-2 hover:ring-[#bfdbfe] focus-visible:ring-2 focus-visible:ring-[#2563eb] active:scale-95"
+                className="group relative block size-12 overflow-hidden rounded-xl outline-none ring-offset-2 transition hover:ring-2 hover:ring-[var(--tt-line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--tt-link)] active:scale-95"
               >
                 <ColorSwatch value={effectiveColor} className="size-full rounded-xl" />
                 <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[9px] font-black tracking-wide text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">선택</span>
@@ -815,15 +815,15 @@ function ColorEditor({
             value={draft}
             aria-invalid={!normalizedDraftRgb}
             aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
-            className={`h-12 min-w-0 rounded-xl border bg-white px-4 font-mono text-sm font-semibold text-[#111827] outline-none focus:ring-2 ${normalizedDraftRgb ? "border-[#d1d5db] focus:border-[#60a5fa] focus:ring-[#bfdbfe]" : "border-[#ef4444] focus:ring-[#fecaca]"}`}
+            className={`h-12 min-w-0 rounded-xl border bg-white px-4 font-mono text-sm font-semibold text-[var(--tt-ink)] outline-none focus:ring-2 ${normalizedDraftRgb ? "border-[var(--tt-line-strong)] focus:border-[var(--tt-focus-ring)] focus:ring-[var(--tt-line-strong)]" : "border-[#ef4444] focus:ring-[#fecaca]"}`}
             onChange={(event) => commitRgb(event.currentTarget.value)}
             onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
           />
         </div>
         {!normalizedDraftRgb ? <p id={`${colorId}-error`} className="text-[11px] font-semibold text-[#b91c1c]" role="alert">#RRGGBB 형식으로 입력해 주세요.</p> : null}
-        {alphaSupported ? <div className="grid gap-2 rounded-xl border border-[#e2e8f0] bg-white px-3 py-3 sm:grid-cols-[minmax(0,1fr)_96px] sm:items-end">
-          <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[#475569]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="w-full accent-[#2563eb]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
-          <div className="relative"><input aria-label={`${slot.label} 투명도 퍼센트`} type="number" min="0" max="100" value={themeColorAlphaPercent(value)} className="h-10 w-full rounded-lg border border-[#d1d5db] bg-white pl-3 pr-8 text-right text-sm font-bold" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /><span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#64748b]">%</span></div>
+        {alphaSupported ? <div className="grid gap-2 rounded-xl border border-[var(--tt-line)] bg-white px-3 py-3 sm:grid-cols-[minmax(0,1fr)_96px] sm:items-end">
+          <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[var(--tt-ink-soft)]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="w-full accent-[var(--tt-link)]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
+          <div className="relative"><input aria-label={`${slot.label} 투명도 퍼센트`} type="number" min="0" max="100" value={themeColorAlphaPercent(value)} className="h-10 w-full rounded-lg border border-[var(--tt-line-strong)] bg-white pl-3 pr-8 text-right text-sm font-bold" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /><span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span></div>
         </div> : null}
         <ColorContextPreview slot={slot} value={effectiveColor} />
         {contrastWarning ? (
@@ -842,7 +842,7 @@ function ColorContextPreview({ slot, value }: { slot: ThemeAssetSlot; value: str
   if (slot.role.startsWith("notification_")) return <div className="rounded-xl p-3 text-xs font-semibold shadow-sm" style={{ backgroundColor: slot.role.includes("background") ? cssColor : "#FFFFFF", color: slot.role === "notification_text_color" ? cssColor : "#111827" }}><BellPreviewIcon /> 새로운 알림을 확인해 주세요.</div>;
   if (slot.role.startsWith("direct_share_")) return <div className="flex items-center justify-between rounded-xl border border-black/5 p-3 text-xs font-semibold" style={{ backgroundColor: slot.role === "direct_share_background_color" ? cssColor : "#F8FAFC", color: slot.role === "direct_share_text_color" ? cssColor : "#111827" }}><span>바로 공유</span><span className="rounded-full px-3 py-1 text-white" style={{ backgroundColor: slot.role === "direct_share_button_color" ? cssColor : "#2563EB" }}>공유</span></div>;
   if (slot.role.includes("badge")) return <div className="flex items-center gap-3 rounded-xl bg-white p-3 text-xs font-semibold"><span>새 소식</span><span className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style={{ backgroundColor: cssColor }}>3</span></div>;
-  if (slot.role.includes("pressed") || slot.role.includes("focused")) return <div className="grid grid-cols-2 gap-2 text-[11px] font-semibold"><span className="rounded-lg border border-[#e5e7eb] bg-white p-3 text-[#64748b]">기본 상태</span><span className="rounded-lg border border-[#dbeafe] p-3" style={{ backgroundColor: cssColor, color: readableThemeForeground(value) }}>선택·눌림</span></div>;
+  if (slot.role.includes("pressed") || slot.role.includes("focused")) return <div className="grid grid-cols-2 gap-2 text-[11px] font-semibold"><span className="rounded-lg border border-[var(--tt-line)] bg-white p-3 text-[var(--tt-ink-muted)]">기본 상태</span><span className="rounded-lg border border-[var(--tt-line)] p-3" style={{ backgroundColor: cssColor, color: readableThemeForeground(value) }}>선택·눌림</span></div>;
   if (slot.role === "chat_menu_icon_color" || slot.role === "chat_menu_button_color") return <div className="flex items-center gap-3 rounded-xl bg-white p-3 text-xs font-semibold"><span className="grid size-9 place-items-center rounded-full" style={{ backgroundColor: slot.role === "chat_menu_button_color" ? cssColor : "#F1F5F9", color: slot.role === "chat_menu_icon_color" ? cssColor : "#334155" }}>＋</span>입력 메뉴</div>;
   return null;
 }
@@ -855,15 +855,15 @@ function InfoTooltip({ label, content, triggerClassName }: { label: string; cont
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <button type="button" aria-label={label} className={`grid shrink-0 place-items-center transition focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2563eb] ${triggerClassName ?? "size-7 rounded-lg text-[#64748b] hover:bg-white hover:text-[#2563eb] focus-visible:bg-white focus-visible:text-[#2563eb]"}`}>
+        <button type="button" aria-label={label} className={`grid shrink-0 place-items-center transition focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--tt-link)] ${triggerClassName ?? "size-7 rounded-lg text-[var(--tt-ink-muted)] hover:bg-white hover:text-[var(--tt-link)] focus-visible:bg-white focus-visible:text-[var(--tt-link)]"}`}>
           <Info size={17} strokeWidth={2.1} aria-hidden="true" />
         </button>
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Content side="top" align="center" sideOffset={8} collisionPadding={12} className="radix-tooltip-content z-[80] w-[min(280px,calc(100vw-24px))] rounded-xl border border-[#dbe3ed] bg-white p-3.5 text-left shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none">
+        <Tooltip.Content side="top" align="center" sideOffset={8} collisionPadding={12} className="radix-tooltip-content z-[80] w-[min(280px,calc(100vw-24px))] rounded-xl border border-[var(--tt-line)] bg-white p-3.5 text-left shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none">
           <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-[#eff6ff] text-[#2563eb]"><Info size={15} strokeWidth={2.2} aria-hidden="true" /></span>
-            <p className="min-w-0 text-[12px] font-medium leading-[1.6] text-[#475569]">{content}</p>
+            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]"><Info size={15} strokeWidth={2.2} aria-hidden="true" /></span>
+            <p className="min-w-0 text-[12px] font-medium leading-[1.6] text-[var(--tt-ink-soft)]">{content}</p>
           </div>
           <Tooltip.Arrow className="fill-white" width={12} height={6} />
         </Tooltip.Content>
