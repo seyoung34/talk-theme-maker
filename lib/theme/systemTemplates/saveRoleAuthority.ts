@@ -86,6 +86,7 @@ export type RoleAuthoritySaveInput = {
   bundlePayload: Record<string, unknown>;
   editorRoleDraft: RoleDraft;
   editorBaseline: RoleDraft;
+  propagateRoles?: readonly string[];
 };
 
 export type RoleAuthoritySaveOutput = {
@@ -101,7 +102,7 @@ export async function runRoleAuthoritySave(input: RoleAuthoritySaveInput, deps: 
   const activeBaseline = baseline.rows.find((row) => row.id === input.variantId && row.platform === platform);
   if (!activeBaseline) throw new RoleAuthorityUnavailableError("활성 variant가 bundle에 없습니다.");
 
-  const { after } = applyEditToStored({ before: baseline.before, editorRoleDraft: input.editorRoleDraft, editorBaseline: input.editorBaseline, active: platform });
+  const { after, changes } = applyEditToStored({ before: baseline.before, editorRoleDraft: input.editorRoleDraft, editorBaseline: input.editorBaseline, active: platform, propagateRoles: input.propagateRoles });
   const { patches, skipped } = materializeVariants({ before: baseline.before, after, rows: baseline.rows, ids: baseline.ids });
 
   // 사전 CAS: 쓰기 전에 기준선 이후 바뀐 곳이 없는지 한 번 더 본다(창을 좁히는 용도, 진짜 보호는 아래 조건부 update).
@@ -135,7 +136,7 @@ export async function runRoleAuthoritySave(input: RoleAuthoritySaveInput, deps: 
     if (update.error || !written) {
       // 활성 쪽이 막히면 반대쪽은 쓰지 않는다. 활성 성공 후 반대 실패는 롤백 없이 partial로 보고한다(D-2).
       if (isActive) throw update.error ?? new RoleAuthorityConflictError();
-      partial.failed.push({ platform: target, reason: update.error ? "error" : "cas-conflict" });
+      partial.failed.push({ platform: target, reason: update.error ? "error" : "cas-conflict", roles: changes.filter((change) => change.platform === target).map((change) => change.role) });
       continue;
     }
     partial.ok.push(target);
