@@ -1213,7 +1213,7 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
           {/* 내보내는 PNG는 모서리가 각진 사각형이라 미리보기도 각지게 둔다. 둥글리면 실제와 어긋난다. */}
           <div ref={stageRef} className="absolute inset-0 touch-none overflow-hidden" style={{ ...checkerboardStyle }} onPointerMove={handleMove} onPointerUp={endDrag}>
             {/* 프레임(내보내는 PNG의 경계). 체커보드만으로는 어디까지가 결과물인지 읽히지 않는다. */}
-            <span className={`pointer-events-none absolute inset-0 border-2 border-dashed transition ${frameDragging ? "border-blue-500" : "border-slate-400/70"}`} aria-hidden="true" />
+            <span className={`pointer-events-none absolute inset-0 border-2 border-dashed transition ${frameDragging ? "border-tt-ink" : "border-tt-line-strong"}`} aria-hidden="true" />
             <div
               className={onBodyChange ? "group absolute cursor-move" : "absolute"}
               style={{ left: geometry.body.x * scale, top: geometry.body.y * scale, width: geometry.body.width * scale, height: geometry.body.height * scale, borderRadius: geometry.radius * scale, background: spec.design.fill, border: spec.design.borderWidth ? `${spec.design.borderWidth * scale}px solid ${spec.design.borderColor}` : undefined }}
@@ -1256,11 +1256,11 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
                     onPointerDown={interactive ? beginDecoDrag("move", layer) : undefined}
                   >
                     {interactive && isSelected ? <>
-                      <span className="absolute inset-0 rounded-sm ring-1 ring-blue-400/70" />
-                      <button type="button" aria-label="회전" className="absolute -top-3 left-1/2 grid size-6 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-blue-200 bg-white text-blue-600 shadow" onPointerDown={beginDecoDrag("rotate", layer)}><RotateCw size={13} /></button>
-                      <button type="button" aria-label="이미지 제거" className="absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border border-rose-200 bg-white text-rose-600 shadow" onPointerDown={(event) => event.stopPropagation()} onClick={() => onRemoveLayer?.(layer.id)}><X size={13} /></button>
-                      <button type="button" aria-label="좌우 반전" className="absolute -bottom-2.5 -left-2.5 grid size-6 place-items-center rounded-full border border-blue-200 bg-white text-blue-600 shadow" onPointerDown={(event) => event.stopPropagation()} onClick={() => onDecorationChange?.(layer.id, { flipX: !layer.flipX })}><FlipHorizontal size={13} /></button>
-                      <button type="button" aria-label="크기 조절" className="absolute -bottom-2.5 -right-2.5 size-5 cursor-nwse-resize rounded-full border border-blue-200 bg-white shadow" onPointerDown={beginDecoDrag("resize", layer)} />
+                      <span className="absolute inset-0 rounded-sm ring-1 ring-tt-focus-ring" />
+                      <button type="button" aria-label="회전" className="absolute -top-3 left-1/2 grid size-6 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-tt-line-strong bg-tt-surface text-tt-ink shadow" onPointerDown={beginDecoDrag("rotate", layer)}><RotateCw size={13} /></button>
+                      <button type="button" aria-label="이미지 제거" className="absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border border-rose-200 bg-tt-surface text-rose-600 shadow" onPointerDown={(event) => event.stopPropagation()} onClick={() => onRemoveLayer?.(layer.id)}><X size={13} /></button>
+                      <button type="button" aria-label="좌우 반전" className="absolute -bottom-2.5 -left-2.5 grid size-6 place-items-center rounded-full border border-tt-line-strong bg-tt-surface text-tt-ink shadow" onPointerDown={(event) => event.stopPropagation()} onClick={() => onDecorationChange?.(layer.id, { flipX: !layer.flipX })}><FlipHorizontal size={13} /></button>
+                      <button type="button" aria-label="크기 조절" className="absolute -bottom-2.5 -right-2.5 size-5 cursor-nwse-resize rounded-full border border-tt-line-strong bg-tt-surface shadow" onPointerDown={beginDecoDrag("resize", layer)} />
                     </> : null}
                   </div>
                 </div>
@@ -1275,8 +1275,8 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
               장식보다 뒤에 그린다. 확인해야 할 것이 "무엇이 이 선을 지나가는가"라서, 장식에
               가려 버리면 전체 폭으로 늘린 의미가 없다.
             */}
-            <div className="pointer-events-none absolute inset-y-0 bg-sky-400/70" style={{ left: geometry.stretch.x * scale - stretchThickness / 2, width: stretchThickness }} />
-            <div className="pointer-events-none absolute inset-x-0 bg-sky-400/70" style={{ top: geometry.stretch.y * scale - stretchThickness / 2, height: stretchThickness }} />
+            <div className="pointer-events-none absolute inset-y-0 bg-tt-ink-muted" style={{ left: geometry.stretch.x * scale - stretchThickness / 2, width: stretchThickness }} />
+            <div className="pointer-events-none absolute inset-x-0 bg-tt-ink-muted" style={{ top: geometry.stretch.y * scale - stretchThickness / 2, height: stretchThickness }} />
           </div>
           {/*
             손잡이는 stage 바깥에 둔다. stage는 `overflow-hidden`이라 안에 넣으면 모서리 밖으로
@@ -1292,18 +1292,18 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
         캔버스 위의 작업 공간을 가리지 않는다.
       */}
       <div className={`${compactControls ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5" : "flex min-w-0 items-center justify-center gap-2"}`}>
-        <p className={`flex min-w-0 flex-wrap items-center gap-y-1 overflow-hidden transition ${compactControls ? "justify-start gap-x-1 text-left" : "justify-center gap-x-2 text-center"} ${dragging ? "text-xs font-black text-slate-900" : "text-[10px] font-bold text-slate-400 min-[360px]:text-[11px]"}`} aria-live="polite">
+        <p className={`flex min-w-0 flex-wrap items-center gap-y-1 overflow-hidden transition ${compactControls ? "justify-start gap-x-1 text-left" : "justify-center gap-x-2 text-center"} ${dragging ? "text-xs font-black text-tt-ink" : "text-[10px] font-bold text-tt-ink-muted min-[360px]:text-[11px]"}`} aria-live="polite">
           <span>프레임 {geometry.canvas.width} × {geometry.canvas.height}</span>
           {frameLimit ? <span className="rounded-full bg-amber-100 px-1.5 text-[10px] font-black text-amber-700">{frameLimit}</span> : null}
-          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span aria-hidden="true" className="text-tt-ink-muted">·</span>
           <span>말풍선 {geometry.body.width} × {geometry.body.height}</span>
         </p>
         {compactControls ? zoomControls : null}
       </div>
-      <div className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-500 ${compactControls ? "px-1" : ""}`}>
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm border border-dashed border-slate-400/70" />프레임</span>
+      <div className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-bold text-tt-ink-soft ${compactControls ? "px-1" : ""}`}>
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm border border-dashed border-tt-line-strong" />프레임</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm border border-dashed border-emerald-600/80" />글자 영역</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-sky-400/70" />늘어나는 구간</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-tt-ink-muted" />늘어나는 구간</span>
       </div>
     </div>
   );
@@ -1326,7 +1326,7 @@ function ZoomControls({ compact = false, percent, canZoomIn, canZoomOut, fitDisa
   onZoomOut: () => void;
   onFit: () => void;
 }) {
-  const button = `grid place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-35 ${compact ? "size-7 min-[360px]:size-8" : "size-8"}`;
+  const button = `grid place-items-center rounded-lg text-tt-ink-soft transition hover:bg-tt-surface-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring disabled:opacity-35 ${compact ? "size-7 min-[360px]:size-8" : "size-8"}`;
   return (
     /*
       이 막대는 뷰포트 **안**에 있다. 전파를 멈추지 않으면 버튼을 누른 것이 "빈 자리를 두드렸다"로도
@@ -1334,12 +1334,12 @@ function ZoomControls({ compact = false, percent, canZoomIn, canZoomOut, fitDisa
       되돌아가고(확대가 안 되는 것처럼 보인다), 누를 때마다 골라 둔 장식의 선택이 풀린다.
     */
     <div
-      className={compact ? "flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-0.5 shadow-sm backdrop-blur" : "pointer-events-auto absolute bottom-2 right-2 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm backdrop-blur"}
+      className={compact ? "flex shrink-0 items-center gap-0.5 rounded-xl border border-tt-line bg-tt-surface p-0.5 shadow-sm backdrop-blur" : "pointer-events-auto absolute bottom-2 right-2 flex items-center gap-0.5 rounded-xl border border-tt-line bg-tt-surface p-1 shadow-sm backdrop-blur"}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <button type="button" className={button} aria-label="축소" disabled={!canZoomOut} onClick={onZoomOut}><Minus size={15} /></button>
       <button type="button" className={button} aria-label="확대" disabled={!canZoomIn} onClick={onZoomIn}><Plus size={15} /></button>
-      {!compact ? <span className="min-w-11 text-center text-[11px] font-black tabular-nums text-slate-500" aria-live="polite">{percent}%</span> : null}
+      {!compact ? <span className="min-w-11 text-center text-[11px] font-black tabular-nums text-tt-ink-soft" aria-live="polite">{percent}%</span> : null}
       <button type="button" className={button} aria-label="화면에 맞추기" title="화면에 맞추기" disabled={fitDisabled} onClick={onFit}><Maximize size={15} /></button>
     </div>
   );
@@ -1398,14 +1398,14 @@ function FrameResizeHandles({ active, onBegin, onMove, onEnd, onKeyDown }: {
           key={handle.label}
           type="button"
           aria-label={`프레임 크기 조절 (${handle.label})`}
-          className={`absolute ${handle.position} ${handle.cursor} grid size-6 touch-none place-items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+          className={`absolute ${handle.position} ${handle.cursor} grid size-6 touch-none place-items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring`}
           onPointerDown={onBegin(handle)}
           onPointerMove={onMove}
           onPointerUp={onEnd}
           onPointerCancel={onEnd}
           onKeyDown={onKeyDown(handle)}
         >
-          <span className={`size-3 border bg-white shadow-sm transition ${active ? "border-blue-500 ring-2 ring-blue-200" : "border-slate-400"}`} />
+          <span className={`size-3 border bg-tt-surface shadow-sm transition ${active ? "border-tt-ink ring-2 ring-tt-focus-ring" : "border-tt-line-strong"}`} />
         </button>
       ))}
     </>
@@ -1423,7 +1423,7 @@ function FrameResizeHandles({ active, onBegin, onMove, onEnd, onKeyDown }: {
 function BodyMoveAffordance({ active }: { active: boolean }) {
   return (
     <span
-      className={`pointer-events-none absolute -bottom-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-white shadow-sm transition ${active ? "border-blue-500 text-blue-600" : "border-slate-300 text-slate-500 group-hover:border-blue-500 group-hover:text-blue-600"}`}
+      className={`pointer-events-none absolute -bottom-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-tt-surface shadow-sm transition ${active ? "border-tt-ink text-tt-ink" : "border-tt-line text-tt-ink-soft group-hover:border-tt-ink group-hover:text-tt-ink"}`}
       aria-hidden="true"
     >
       <Move size={11} />
@@ -1432,15 +1432,15 @@ function BodyMoveAffordance({ active }: { active: boolean }) {
 }
 
 function BuilderSection({ children, compact = false }: { children: React.ReactNode; compact?: boolean }) {
-  return <section className={`grid ${compact ? "gap-2 px-1 pb-1" : "gap-3 rounded-2xl border border-slate-200 p-4"}`}>{children}</section>;
+  return <section className={`grid ${compact ? "gap-2 px-1 pb-1" : "gap-3 rounded-2xl border border-tt-line p-4"}`}>{children}</section>;
 }
 
 function RangeField({ label, value, min, max, suffix = "", onChange, compact = false }: { label: string; value: number; min: number; max: number; suffix?: string; onChange: (value: number) => void; compact?: boolean }) {
   return (
-    <label className={`grid grid-cols-[1fr_auto] gap-x-3 font-bold text-slate-600 ${compact ? "gap-y-0 text-[11px]" : "gap-y-1 text-xs"}`}>
+    <label className={`grid grid-cols-[1fr_auto] gap-x-3 font-bold text-tt-ink-soft ${compact ? "gap-y-0 text-[11px]" : "gap-y-1 text-xs"}`}>
       <span>{label}</span>
       <span className="tabular-nums">{Math.round(value)}{suffix}</span>
-      <input type="range" className={`col-span-2 accent-blue-600 ${compact ? "h-4" : ""}`} min={min} max={max} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} />
+      <input type="range" className={`col-span-2 accent-tt-ink ${compact ? "h-4" : ""}`} min={min} max={max} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} />
     </label>
   );
 }
@@ -1451,19 +1451,19 @@ function RangeField({ label, value, min, max, suffix = "", onChange, compact = f
  */
 function ColorField({ label, value, onChange, compact = false }: { label: string; value: string; onChange: (value: string) => void; compact?: boolean }) {
   return (
-    <div className={`flex items-center font-bold text-slate-600 ${compact ? "gap-1.5 py-1 text-[11px]" : "gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"}`}>
+    <div className={`flex items-center font-bold text-tt-ink-soft ${compact ? "gap-1.5 py-1 text-[11px]" : "gap-2 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs"}`}>
       <ThemeColorPicker value={value} label={label} onChange={onChange}>
         <button
           type="button"
           aria-label={`${label} 색상 선택 열기`}
-          className={`relative shrink-0 cursor-pointer overflow-hidden border border-black/10 transition hover:ring-2 hover:ring-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-95 ${compact ? "size-7 rounded-md" : "size-8 rounded-lg shadow-sm"}`}
+          className={`relative shrink-0 cursor-pointer overflow-hidden border border-tt-line transition hover:ring-2 hover:ring-tt-focus-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring active:scale-95 ${compact ? "size-7 rounded-md" : "size-8 rounded-lg shadow-sm"}`}
         >
           <span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value) }} aria-hidden="true" />
         </button>
       </ThemeColorPicker>
       <span className="grid min-w-0 leading-tight">
         <span className="truncate">{label}</span>
-        <span className={`truncate font-mono font-medium text-slate-400 ${compact ? "text-[9px]" : "text-[10px]"}`}>{themeColorRgbHex(value)}</span>
+        <span className={`truncate font-mono font-medium text-tt-ink-muted ${compact ? "text-[9px]" : "text-[10px]"}`}>{themeColorRgbHex(value)}</span>
       </span>
     </div>
   );
