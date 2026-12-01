@@ -1,4 +1,5 @@
 import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis } from "lucide-react";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { isSlotVisibleInSection, sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import type { ThemeSection } from "@/lib/theme/types";
@@ -21,7 +22,8 @@ export function ProjectSectionRail({
     <button
       key={section}
       type="button"
-      className={`flex items-center rounded-xl border text-left ${sizingClass} ${variant === "chips" ? `transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink shadow-none" : "border-tt-line bg-tt-surface-faint text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface hover:text-tt-ink"}` : `tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink" : "border-tt-line bg-tt-surface text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface-faint hover:text-tt-ink"}`}`}
+      data-indicator-active={variant === "full" && activeSection === section ? "" : undefined}
+      className={`flex items-center rounded-xl border text-left ${sizingClass} ${variant === "chips" ? `transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink shadow-none" : "border-tt-line bg-tt-surface-faint text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface hover:text-tt-ink"}` : `relative z-10 tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-transparent text-tt-ink" : "border-tt-line bg-transparent text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface-faint hover:text-tt-ink"}`}`}
       onClick={() => onSelectSection(section)}
       aria-current={activeSection === section ? "page" : undefined}
     >
@@ -46,7 +48,8 @@ export function ProjectSectionRail({
         <span className="mt-1 block text-[11px] font-medium leading-relaxed text-tt-ink-muted">미리보기와 설정이 열립니다.</span>
       </div>
 
-      <nav className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] lg:grid lg:overflow-visible lg:pb-0" aria-label="화면 선택">
+      <nav className="tt-selection-group relative flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] lg:grid lg:overflow-visible lg:pb-0" aria-label="화면 선택">
+        <SelectionIndicator activeKey={activeSection} className="rounded-xl bg-tt-surface-quiet" />
         {sectionButtons}
       </nav>
     </aside>
