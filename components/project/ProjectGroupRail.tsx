@@ -95,13 +95,13 @@ export function ProjectGroupRail({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-    <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-[#f8fafc] p-3 md:max-h-none"}>
+    <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-tt-panel border border-tt-line bg-tt-surface-faint p-3 md:max-h-none"}>
         <div className={`flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
           {groups.map((group) => (
             <button
               key={group}
               type="button"
-              className={`tt-press min-w-[104px] shrink-0 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition lg:min-w-0 ${group === activeGroup ? "border-[#bfdbfe] bg-white text-[#0f172a] shadow-sm" : "border-transparent bg-transparent text-[#6b7280] hover:border-[#e5e7eb] hover:bg-white hover:text-[#111827]"}`}
+              className={`tt-press min-w-[104px] shrink-0 border px-3 py-2.5 text-left text-sm font-semibold lg:min-w-0 ${variant === "sheet" ? "rounded-lg transition" : "rounded-xl transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"} ${variant === "sheet" ? (group === activeGroup ? "border-[#bfdbfe] bg-white text-[#0f172a] shadow-sm" : "border-transparent bg-transparent text-[#6b7280] hover:border-[#e5e7eb] hover:bg-white hover:text-[#111827]") : (group === activeGroup ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink" : "border-transparent bg-transparent text-tt-ink-muted hover:border-tt-line hover:bg-tt-surface hover:text-tt-ink")}`}
               onClick={() => onSelectGroup(group)}
             >
               {groupLabels[group]}
@@ -111,7 +111,7 @@ export function ProjectGroupRail({
         <div className="h-px bg-[#e5e7eb]" />
         <div className="grid min-w-0 content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
         {basicSlots.map((slot) => (
-          <SlotRailItem
+          <SlotRailItem desktop={variant === "panel"}
             key={slot.id}
             slot={slot}
             selected={selectedSlotId === slot.id}
@@ -135,7 +135,7 @@ export function ProjectGroupRail({
               <span className="rounded-full bg-[#e2e8f0] px-1.5 py-0.5 text-[10px] text-[#334155]">{modifiedAdvancedCount}/{advancedSlots.length}</span>
               <ChevronDown size={14} className={`transition-transform ${advancedOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
-            {advancedOpen ? advancedSlots.map((slot) => <SlotRailItem key={slot.id} slot={slot} selected={selectedSlotId === slot.id} status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)} thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} warning={contrastWarnings[slot.id]} linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)} onSelect={() => onSelectSlot(slot)} />) : null}
+            {advancedOpen ? advancedSlots.map((slot) => <SlotRailItem desktop={variant === "panel"} key={slot.id} slot={slot} selected={selectedSlotId === slot.id} status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)} thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} warning={contrastWarnings[slot.id]} linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)} onSelect={() => onSelectSlot(slot)} />) : null}
           </div>
         ) : null}
         {compatibilitySlots.length > 0 ? (
@@ -155,7 +155,7 @@ export function ProjectGroupRail({
               <>
                 <p className="px-2 text-[11px] font-medium leading-relaxed text-[#64748b]">시스템 템플릿의 이전 Android 리소스와 개별 호환 출력을 점검할 때만 수정하세요.</p>
                 {compatibilitySlots.map((slot) => (
-                  <SlotRailItem
+                  <SlotRailItem desktop={variant === "panel"}
                     key={slot.id}
                     slot={slot}
                     selected={selectedSlotId === slot.id}
@@ -192,13 +192,13 @@ function getSlotDisplayStatus(
   return getSelectedUpload(slot, uploads, selections, allSlots) ? "내 업로드" : "기본 이미지";
 }
 
-function SlotRailItem({ slot, selected, status, thumbnailUrl, warning, linked, onSelect }: { slot: ThemeAssetSlot; selected: boolean; status: string; thumbnailUrl?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
+function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, linked, onSelect }: { desktop: boolean; slot: ThemeAssetSlot; selected: boolean; status: string; thumbnailUrl?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
   const helpText = getSlotHelpText(slot);
   const colorPreview = slot.kind === "color" ? getStatusColorPreview(status) : null;
   const isImageSlot = slot.kind !== "color";
   return (
     <div className="group relative">
-      <button type="button" className={`w-full rounded-xl border px-3 py-3 pr-10 text-left transition ${selected ? "border-[#93c5fd] bg-[#eff6ff] shadow-sm" : warning ? "border-amber-200 bg-amber-50/70 hover:border-amber-300 hover:bg-amber-50" : "border-[#e5e7eb] bg-white hover:border-[#cbd5e1] hover:bg-[#fcfcfd]"}`} onClick={onSelect}>
+      <button type="button" className={`w-full rounded-xl border px-3 py-3 pr-10 text-left ${desktop ? "tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" : "transition"} ${selected ? (desktop ? "border-tt-line-strong bg-tt-surface-quiet shadow-sm" : "border-[#93c5fd] bg-[#eff6ff] shadow-sm") : warning ? "border-amber-200 bg-amber-50/70 hover:border-amber-300 hover:bg-amber-50" : "border-[#e5e7eb] bg-white hover:border-[#cbd5e1] hover:bg-[#fcfcfd]"}`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#111827]">{slot.label}</span>
           {linked ? (

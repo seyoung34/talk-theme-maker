@@ -14,7 +14,9 @@ const headerPairs = [
   ["header primary", token("surface"), token("ink")],
   ["header primary hover", token("surface"), token("ink-soft")],
 ];
-pairs.push(...headerPairs);
+const railPairs = [["rail selected", token("ink"), token("surface-quiet")], ["rail muted", token("ink-muted"), token("surface-faint")], ["rail label", token("ink-soft"), token("surface")]];
+if (railPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Rail text contrast is below 4.5:1");
+pairs.push(...headerPairs, ...railPairs);
 if (headerPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Header text contrast is below 4.5:1");
 pairs.push(["original muted white", "#666f76", "#ffffff"], ["original muted canvas", "#666f76", "#f7f7f8"], ["original muted field", "#666f76", "#f4f5f6"], ["original muted stage", "#666f76", "#efeff1"], ["original line white", "#e8eaec", "#ffffff"], ["original line canvas", "#e8eaec", "#f7f7f8"], ["dashed white", "#bdbdbd", "#ffffff"], ["strong line white", "#d0d0d0", "#ffffff"], ["line white", "#e5e5e5", "#ffffff"]);
 for (const row of pairs) {

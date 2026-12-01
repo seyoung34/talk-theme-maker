@@ -21,7 +21,7 @@ export function ProjectSectionRail({
     <button
       key={section}
       type="button"
-      className={`flex items-center rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${sizingClass} ${activeSection === section ? "border-[#93c5fd] bg-[#eff6ff] text-[#1d4ed8] shadow-[inset_0_0_0_1px_rgba(37,99,235,0.18)]" : "border-[#e5e7eb] bg-[#fcfcfd] text-[#475569] hover:border-[#cbd5e1] hover:bg-white hover:text-[#111827]"}`}
+      className={`flex items-center rounded-xl border text-left ${sizingClass} ${variant === "chips" ? `transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${activeSection === section ? "border-[#93c5fd] bg-[#eff6ff] text-[#1d4ed8] shadow-[inset_0_0_0_1px_rgba(37,99,235,0.18)]" : "border-[#e5e7eb] bg-[#fcfcfd] text-[#475569] hover:border-[#cbd5e1] hover:bg-white hover:text-[#111827]"}` : `tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${activeSection === section ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink" : "border-tt-line bg-tt-surface text-tt-ink-soft hover:border-tt-line-strong hover:bg-tt-surface-faint hover:text-tt-ink"}`}`}
       onClick={() => onSelectSection(section)}
       aria-current={activeSection === section ? "page" : undefined}
     >
@@ -39,11 +39,11 @@ export function ProjectSectionRail({
   }
 
   return (
-    <aside className="grid h-full min-h-0 w-full shrink-0 content-start gap-3 rounded-2xl border border-[#d9dee7] bg-white/92 p-3 shadow-[0_12px_28px_rgba(15,23,42,0.09)] backdrop-blur-sm  lg:w-[170px]">
-      <div className="rounded-xl border border-[#e5e7eb] bg-[#f8fafc] px-3 py-3">
-        <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#2563eb]">화면 탐색</span>
-        <strong className="mt-1 block text-[13px] font-bold leading-snug text-[#0f172a]">편집할 화면을 선택하세요</strong>
-        <span className="mt-1 block text-[11px] font-medium leading-relaxed text-[#64748b]">미리보기와 설정이 열립니다.</span>
+    <aside className="grid h-full min-h-0 w-full shrink-0 content-start gap-3 rounded-tt-panel border border-tt-line bg-tt-surface p-3 shadow-tt-panel  lg:w-[170px]">
+      <div className="rounded-xl border border-tt-line bg-tt-surface-faint px-3 py-3">
+        <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-tt-ink-soft">화면 탐색</span>
+        <strong className="mt-1 block text-[13px] font-bold leading-snug text-tt-ink">편집할 화면을 선택하세요</strong>
+        <span className="mt-1 block text-[11px] font-medium leading-relaxed text-tt-ink-muted">미리보기와 설정이 열립니다.</span>
       </div>
 
       <nav className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] lg:grid lg:overflow-visible lg:pb-0" aria-label="화면 선택">
