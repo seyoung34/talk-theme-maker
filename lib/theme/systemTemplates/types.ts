@@ -75,6 +75,8 @@ export type SystemRoleSaveResult = {
   partial: { ok: ThemePlatform[]; failed: { platform: ThemePlatform; reason: "cas-conflict" | "error"; roles: string[] }[] };
   /** 정본(role_draft) 갱신이 실패했다. 저장 자체는 성공이고 읽기 쪽이 낡은 정본을 폴백으로 처리한다. */
   roleDraftStale: boolean;
+  /** 카드 미리보기를 다시 그리지 못해 이전 이미지를 유지한 플랫폼. */
+  previewStale?: ThemePlatform[];
   /** 이번 PR에서 쓰지 않은 변경(업로드가 필요한 변경, 없는 variant 등). */
   skipped: { platform: ThemePlatform; key: string; reason: string }[];
   /** 저장 뒤 각 variant의 `updated_at` 문자열(다음 저장의 CAS 기준선). */

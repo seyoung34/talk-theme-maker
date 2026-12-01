@@ -8,6 +8,7 @@ import type { SlotCandidateSelections, SlotUploadEntry, SlotUploads } from "@/li
 import { getPreviewColorRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import type { SystemTemplateDeleteResult, SystemTemplateRepository } from "@/lib/theme/systemTemplates/repository";
 import { RoleAuthorityUnavailableError, isRoleAuthorityUnavailableError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
+import type { VariantStorageSession } from "@/lib/theme/systemTemplates/saveRoleAuthority";
 import { generateSystemTemplateThumbnail, thumbnailTabIconRoles } from "@/lib/theme/systemTemplates/thumbnail";
 import { shadowPublishThemeAsset } from "@/lib/theme/assetCatalog/shadowPublishClient";
 import { templateLogicalAssetId } from "@/lib/theme/assetCatalog/logicalAssetId";
@@ -379,6 +380,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     const { result, bundle, activeRow } = await runRoleAuthoritySave(
       { supabase, bundleId, variantId, platform: input.platform, bundlePayload, editorRoleDraft, editorBaseline, propagateRoles: input.propagateRoles },
       {
+        openStorageSession: (id, revisionId) => createRoleAuthorityStorageSession(supabase, id, revisionId),
         cleanupVariantStorage: (id, previous, next) => removeObsoleteSystemTemplateStorage(
           supabase,
           id,
@@ -466,43 +468,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     let persisted = false;
 
     try {
-      let cardPreviewPath = row.preview_metadata?.cardPreviewPath;
-      const slots = getThemeSlots(row.platform);
-      // 카드 썸네일과 4화면이 필요한 role의 합집합을 한 번에 서명한다. 따로 부르면 같은 경로를
-      // 두 번 서명하게 되고, 굽는 도중 URL이 갈라진다.
-      const pathByRole = collectPreviewPathsByRole(slots, uploadRefs, candidateSelections);
-      // 관리자 브라우저 → Supabase Storage 직접 서명. Next.js 라우트를 거치지 않는다.
-      const signedUrlByPath = pathByRole.size > 0 ? await createAdminThemeAssetSignedUrls(supabase, Array.from(new Set(pathByRole.values()))) : {};
-      const imageUrlByRole: Partial<Record<ThemeResourceRole, string>> = {};
-      for (const [role, storagePath] of pathByRole) {
-        if (signedUrlByPath[storagePath]) imageUrlByRole[role] = signedUrlByPath[storagePath];
-      }
-
-      let thumbnail: Blob | null = null;
-      try {
-        thumbnail = await generateSystemTemplateThumbnail(
-          { baseTemplateId: row.base_template_id, platform: row.platform, overrides: { colors, uploads: {}, candidateSelections, bubbleEdits } },
-          imageUrlByRole,
-        );
-      } catch (thumbnailError) {
-        console.warn("Card thumbnail could not be rendered; keeping previous.", thumbnailError);
-      }
-
-      if (thumbnail) {
-        const storagePath = `${storagePrefix}/preview/card.webp`;
-        // 공개 버킷. 갤러리에 그대로 노출되는 이미지라 서명할 이유가 없고, 서명하면 10분 뒤
-        // 깨진다. 원본 에셋은 계속 비공개 버킷에 둔다.
-        const { error: uploadError } = await supabase.storage.from(themePublicBucketName).upload(storagePath, thumbnail, {
-          contentType: "image/webp",
-          cacheControl: "3600",
-          upsert: false,
-        });
-        if (uploadError) throw uploadError;
-        trackUploadedPath(storageTracker, themePublicBucketName, storagePath);
-        cardPreviewPath = storagePath;
-      }
-
-      const screenPreviews = await renderAndUploadScreenPreviews({
+      const { metadata: previewMetadata } = await bakeVariantPreview({
         supabase,
         variantId: id,
         storagePrefix,
@@ -513,21 +479,8 @@ export const systemTemplateRepository: SystemTemplateRepository = {
         candidateSelections,
         bubbleEdits,
         uploadRefs,
-        cardPreviewPath,
-        signedUrlByPath,
-        expectedPaths: Array.from(new Set(pathByRole.values())),
-        previous: row.preview_metadata?.screenPreviews,
-      });
-
-      const previewMetadata = buildPreviewMetadata({
-        baseTemplateId: row.base_template_id,
-        platform: row.platform,
-        colors,
-        candidateSelections,
-        bubbleEdits,
-        uploadRefs,
-        cardPreviewPath,
-        screenPreviews,
+        previous: row.preview_metadata,
+        onSigningFailure: "throw",
       });
       const { error: updateError } = await supabase
         .from("system_template_variants")
@@ -729,7 +682,7 @@ function previewStoragePaths(previewMetadata: SystemTemplatePreviewMetadata | nu
   ].filter((path): path is string => Boolean(path));
 }
 
-async function removeObsoleteSystemTemplateStorage(
+export async function removeObsoleteSystemTemplateStorage(
   supabase: ReturnType<typeof createClient>,
   variantId: string,
   previous: PreviousVariantStorage | undefined,
@@ -1365,6 +1318,162 @@ async function renderAndUploadScreenPreviews({
     console.warn("Screen previews could not be generated; the modal falls back to live rendering.", screenError);
     return previous;
   }
+}
+
+/**
+ * 저장된 variant 값(서명 가능한 Storage 경로 기준)으로 카드 썸네일과 4화면을 굽고 preview metadata를 만든다.
+ * 일괄 재생성과 관리자 양쪽 저장이 같은 입력·같은 코드로 굽는다.
+ *
+ * 서명 실패 처리만 다르다. `throw`는 재생성용(인프라 실패는 호출자에게 전달), `keep-previous`는 저장용
+ * (굽기를 건너뛰고 이전 카드·화면 경로를 유지한다 — 미리보기를 못 구운 것은 모달 폴백으로 감당한다).
+ */
+async function bakeVariantPreview({
+  supabase,
+  variantId,
+  storagePrefix,
+  storageTracker,
+  baseTemplateId,
+  platform,
+  colors,
+  candidateSelections,
+  bubbleEdits,
+  uploadRefs,
+  previous,
+  onSigningFailure,
+}: {
+  supabase: ReturnType<typeof createClient>;
+  variantId: string;
+  storagePrefix: string;
+  storageTracker: StorageUploadTracker;
+  baseTemplateId: ThemeTemplateId;
+  platform: ThemePlatform;
+  colors: ThemeEditOverrides["colors"];
+  candidateSelections: SlotCandidateSelections;
+  bubbleEdits: ThemeEditOverrides["bubbleEdits"];
+  uploadRefs: RemoteSlotUploads;
+  previous: SystemTemplatePreviewMetadata | null | undefined;
+  onSigningFailure: "throw" | "keep-previous";
+}): Promise<{ metadata: SystemTemplatePreviewMetadata; stale: boolean }> {
+  let cardPreviewPath = previous?.cardPreviewPath;
+  const slots = getThemeSlots(platform);
+  // 카드 썸네일과 4화면이 필요한 role의 합집합을 한 번에 서명한다. 따로 부르면 같은 경로를
+  // 두 번 서명하게 되고, 굽는 도중 URL이 갈라진다.
+  const pathByRole = collectPreviewPathsByRole(slots, uploadRefs, candidateSelections);
+  // 관리자 브라우저 → Supabase Storage 직접 서명. Next.js 라우트를 거치지 않는다.
+  let signedUrlByPath: Record<string, string> = {};
+  if (pathByRole.size > 0) {
+    try {
+      signedUrlByPath = await createAdminThemeAssetSignedUrls(supabase, Array.from(new Set(pathByRole.values())));
+    } catch (signingError) {
+      if (onSigningFailure === "throw") throw signingError;
+      console.warn("Preview asset signing failed; keeping the previous previews for this save.", signingError);
+      return { metadata: buildPreviewMetadata({ baseTemplateId, platform, colors, candidateSelections, bubbleEdits, uploadRefs, cardPreviewPath, screenPreviews: previous?.screenPreviews }), stale: true };
+    }
+  }
+  const imageUrlByRole: Partial<Record<ThemeResourceRole, string>> = {};
+  for (const [role, storagePath] of pathByRole) {
+    if (signedUrlByPath[storagePath]) imageUrlByRole[role] = signedUrlByPath[storagePath];
+  }
+
+  // 실패 처리를 두 갈래로 나눈다. 서명·업로드 같은 인프라 실패는 다음 템플릿에서도 똑같이
+  // 실패하므로 삼키지 않고 던진다. 이미지 로드/디코딩·canvas 실패는 그 템플릿 하나의 문제라
+  // 기존 webp를 유지하고 previewMetadata 갱신은 그대로 진행한다.
+  let thumbnail: Blob | null = null;
+  try {
+    thumbnail = await generateSystemTemplateThumbnail(
+      { baseTemplateId, platform, overrides: { colors, uploads: {}, candidateSelections, bubbleEdits } },
+      imageUrlByRole,
+    );
+  } catch (thumbnailError) {
+    console.warn("Card thumbnail could not be rendered; keeping previous.", thumbnailError);
+  }
+
+  if (thumbnail) {
+    const storagePath = `${storagePrefix}/preview/card.webp`;
+    // 공개 버킷. 갤러리에 그대로 노출되는 이미지라 서명할 이유가 없고, 서명하면 10분 뒤
+    // 깨진다. 원본 에셋은 계속 비공개 버킷에 둔다.
+    const { error: uploadError } = await supabase.storage.from(themePublicBucketName).upload(storagePath, thumbnail, {
+      contentType: "image/webp",
+      cacheControl: "3600",
+      upsert: false,
+    });
+    if (uploadError) throw uploadError;
+    trackUploadedPath(storageTracker, themePublicBucketName, storagePath);
+    cardPreviewPath = storagePath;
+  }
+
+  const screenPreviews = await renderAndUploadScreenPreviews({
+    supabase,
+    variantId,
+    storagePrefix,
+    storageTracker,
+    baseTemplateId,
+    platform,
+    colors,
+    candidateSelections,
+    bubbleEdits,
+    uploadRefs,
+    cardPreviewPath,
+    signedUrlByPath,
+    expectedPaths: Array.from(new Set(pathByRole.values())),
+    previous: previous?.screenPreviews,
+  });
+
+  return { metadata: buildPreviewMetadata({ baseTemplateId, platform, colors, candidateSelections, bubbleEdits, uploadRefs, cardPreviewPath, screenPreviews }), stale: !thumbnail };
+}
+
+/**
+ * 관리자 양쪽 저장의 variant별 Storage 작업(업로드·굽기·실패 시 삭제). 접두는 그 variant의
+ * `revisions/<revisionId>/` 하나뿐이고, 이번 시도에서 성공한 경로만 tracker에 남아 `discard`가 지운다.
+ * 업로드·catalog 게시·굽기는 활성 저장 경로의 검증된 함수를 그대로 쓴다.
+ */
+export function createRoleAuthorityStorageSession(supabase: ReturnType<typeof createClient>, variantId: string, revisionId: string): VariantStorageSession {
+  const storagePrefix = `system-templates/${sanitizeStoragePathPart(variantId)}/revisions/${sanitizeStoragePathPart(revisionId)}`;
+  const storageTracker = createStorageUploadTracker();
+  return {
+    async uploadPlanned(uploads) {
+      const published: Awaited<ReturnType<VariantStorageSession["uploadPlanned"]>> = {};
+      for (const planned of uploads) {
+        const isOriginal = planned.refDraft.imageEdit?.originalStoragePath === planned.toPath;
+        // 문자열 소스는 이미 올라간 객체다(반대 플랫폼이 공유 값을 이어받는 경우). 바이트 공유 없이 이 variant 접두로 복사한다.
+        const file = typeof planned.from === "string"
+          ? await storagePathToFile(planned.from, isOriginal ? planned.refDraft.imageEdit?.originalName ?? planned.refDraft.fileName : planned.refDraft.fileName, isOriginal ? "" : planned.refDraft.mimeType)
+          : planned.from;
+        const { error } = await supabase.storage.from(themeAssetsBucketName).upload(planned.toPath, file, {
+          contentType: file.type || "application/octet-stream",
+          cacheControl: themeAssetCacheControl,
+          upsert: false,
+        });
+        if (error) throw error;
+        trackUploadedPath(storageTracker, themeAssetsBucketName, planned.toPath);
+        // 활성 경로와 같다: 변환본(imageEdit)은 원본과 바이트가 달라 게시하지 않고, 게시 실패는 저장 실패가 아니다.
+        if (planned.publishCatalog && !planned.refDraft.imageEdit) {
+          const extra = await publishTemplateUploadToCatalog(planned.id, file, planned.toPath);
+          if (extra) published[planned.toPath] = extra;
+        }
+      }
+      return published;
+    },
+    async bake(input) {
+      return bakeVariantPreview({
+        supabase,
+        variantId,
+        storagePrefix,
+        storageTracker,
+        baseTemplateId: input.baseTemplateId as ThemeTemplateId,
+        platform: input.platform,
+        colors: (input.colors ?? {}) as ThemeEditOverrides["colors"],
+        candidateSelections: (input.candidateSelections ?? {}) as SlotCandidateSelections,
+        bubbleEdits: normalizeBubbleEdits(input.bubbleEdits as Partial<ThemeEditOverrides["bubbleEdits"]> | null | undefined),
+        uploadRefs: (input.uploadRefs ?? {}) as RemoteSlotUploads,
+        previous: input.previous as SystemTemplatePreviewMetadata | null | undefined,
+        onSigningFailure: "keep-previous",
+      });
+    },
+    async discard() {
+      await removeTrackedSystemTemplateStorage(supabase, storageTracker);
+    },
+  };
 }
 
 /**

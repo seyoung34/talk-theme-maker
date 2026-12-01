@@ -11,7 +11,7 @@ import { RoleAuthorityConflictError, RoleAuthorityUnavailableError } from "@/lib
 type Row = ReturnType<typeof makeRow> & { preview_metadata: unknown; updated_at: string };
 type Inject = { variantUpdate: Partial<Record<ThemePlatform, "error" | "conflict">>; roleUpdateError: boolean; hooks: Record<string, () => void> };
 
-const variantColumns = new Set(["colors", "candidate_selections", "upload_refs", "bubble_edits"]);
+const variantColumns = new Set(["colors", "candidate_selections", "upload_refs", "bubble_edits", "preview_metadata"]);
 const stamp = (n: number) => `2026-12-01T00:00:00.${String(n).padStart(6, "0")}+00:00`;
 
 const androidRow = () => makeRow("android", { colors: { main_title_color: "#FF010203" }, geometry: { bubble_me_1: squareGeometry } });
@@ -97,19 +97,136 @@ function setup(rows = [androidRow(), iosRow()], options: Parameters<typeof creat
   const draft = rows.length ? buildSystemRoleDraft(bundleOf(), rows).draft : undefined;
   const baseline = draft ? composeRoleDraft(draft.base, draft.overrides.android) : ({} as RoleDraft);
   const cleanup = vi.fn(async (variantId: string) => { fake.events.push(`cleanup:${variantId}`); });
-  const deps: RoleAuthoritySaveDeps = { cleanupVariantStorage: cleanup };
+  const deps: RoleAuthoritySaveDeps = { cleanupVariantStorage: cleanup, openStorageSession: () => ({ uploadPlanned: async () => ({}), bake: async ({ previous }) => ({ metadata: previous, stale: false }), discard: async () => {} }) };
   const run = (edit: (draft: RoleDraft) => void, platform: ThemePlatform = "android", extra: Partial<RoleAuthoritySaveInput> = {}) => {
     const editor = structuredClone(baseline);
     edit(editor);
     return runRoleAuthoritySave({ supabase: fake.client, bundleId: "bundle-1", variantId: `bundle-1-${platform}`, platform, bundlePayload: { title: "합성", status: "draft" }, editorRoleDraft: editor, editorBaseline: baseline, ...extra }, deps);
   };
   const recolor = (value: string) => (draft: RoleDraft) => { draft.colors.main_title_color = value; };
-  return { fake, baseline, cleanup, run, recolor };
+  return { fake, baseline, cleanup, deps, run, recolor };
 }
 
 const writeEvents = (events: string[]) => events.filter((event) => /update|role-update|cleanup/.test(event));
+const editUpload = (draft: RoleDraft) => {
+  draft.uploads.main_background = [{ id: "main_background:upload:1", file: new File(["x"], "x.png") }];
+  draft.selections.main_background = "main_background:upload:1";
+  draft.colors.main_title_color = "#FFABCDEF";
+};
+const propagation = { propagateRoles: ["main_background"] };
+function trackSessions(fake: ReturnType<typeof createFake>, deps: RoleAuthoritySaveDeps) {
+  deps.openStorageSession = id => ({
+    uploadPlanned: async () => { fake.events.push(`upload:${id}`); return {}; },
+    bake: async () => { fake.events.push(`bake:${id}`); return { metadata: { baked: id }, stale: false }; },
+    discard: async () => { fake.events.push(`discard:${id}`); },
+  });
+}
 
 describe("runRoleAuthoritySave", () => {
+  it.each(["error", "conflict"] as const)("discards only the opposite session after its %s", async failure => {
+    const { fake, deps, run } = setup();
+    trackSessions(fake, deps);
+    fake.inject.variantUpdate.ios = failure;
+    const { result } = await run(editUpload, "android", propagation);
+    expect(result.partial.failed[0]).toMatchObject({ platform: "ios", reason: failure === "conflict" ? "cas-conflict" : "error" });
+    expect(fake.events.filter(event => event.startsWith("upload:"))).toEqual(["upload:bundle-1-android", "upload:bundle-1-ios"]);
+    expect(fake.events.filter(event => event.startsWith("discard:"))).toEqual(["discard:bundle-1-ios"]);
+    expect(fake.events.indexOf("discard:bundle-1-ios")).toBeGreaterThan(fake.events.indexOf("variant-update:ios"));
+    expect(fake.events).toContain("variant-update:android");
+  });
+
+  it.each([
+    ["active-prefix-reference", "system-templates/bundle-1-android/old.png"],
+    ["foreign-prefix-reference", "system-templates/foreign/old.png"],
+  ])("skips all writes for a variant blocked by %s", async (reason, path) => {
+    const { fake, deps, run } = setup();
+    trackSessions(fake, deps);
+    fake.table[1].upload_refs = { unrelated: [{ id: "old", fileName: "old.png", mimeType: "image/png", size: 1, storagePath: path }] };
+    const { result } = await run(editUpload, "android", propagation);
+    expect(result.skipped).toContainEqual(expect.objectContaining({ platform: "ios", reason }));
+    expect(fake.events).toContain("variant-update:android");
+    expect(fake.events).not.toContain("variant-update:ios");
+    expect(fake.writes.filter(write => write.id === "bundle-1-ios")).toEqual([]);
+    expect(fake.events).not.toContain("upload:bundle-1-ios");
+  });
+
+  it("discards every uploaded session on pre-CAS conflict without writing", async () => {
+    const { fake, deps, run } = setup();
+    trackSessions(fake, deps);
+    fake.inject.hooks["read:variants"] = () => { fake.table[0].updated_at = stamp(99); };
+    await expect(run(editUpload, "android", propagation)).rejects.toBeInstanceOf(RoleAuthorityConflictError);
+    expect(fake.events.filter(event => event.startsWith("upload:"))).toEqual(["upload:bundle-1-android", "upload:bundle-1-ios"]);
+    expect(fake.events.filter(event => event.startsWith("discard:"))).toEqual(["discard:bundle-1-android", "discard:bundle-1-ios"]);
+    expect(fake.events.indexOf("precas")).toBeLessThan(fake.events.indexOf("discard:bundle-1-android"));
+    expect(fake.writes).toEqual([]);
+  });
+
+  it.each(["error", "conflict"] as const)("discards both sessions when active update fails with %s", async failure => {
+    const { fake, deps, run } = setup();
+    trackSessions(fake, deps);
+    fake.inject.variantUpdate.android = failure;
+    await expect(run(editUpload, "android", propagation)).rejects.toBeDefined();
+    expect(fake.events.filter(event => event.startsWith("upload:"))).toEqual(["upload:bundle-1-android", "upload:bundle-1-ios"]);
+    expect(fake.events.filter(event => event.startsWith("discard:"))).toEqual(["discard:bundle-1-android", "discard:bundle-1-ios"]);
+    expect(fake.events).not.toContain("variant-update:ios");
+    expect(fake.writes.filter(write => write.table === "system_template_variants")).toEqual([]);
+  });
+
+  it("writes baked metadata only for the changed variant", async () => {
+    const { fake, deps, run } = setup([androidRow(), iosRow()], { previews: { android: { old: "android" }, ios: { old: "ios" } } });
+    trackSessions(fake, deps);
+    const previousIos = structuredClone(fake.table[1].preview_metadata);
+    const iosStamp = fake.table[1].updated_at;
+    await run(draft => { draft.bubble.flipX.bubble_me_1 = true; });
+    const writes = fake.writes.filter(write => write.table === "system_template_variants");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ id: "bundle-1-android", payload: { preview_metadata: { baked: "bundle-1-android" } } });
+    expect(fake.events).toContain("bake:bundle-1-android");
+    expect(fake.events).not.toContain("bake:bundle-1-ios");
+    expect(fake.table[1].preview_metadata).toEqual(previousIos);
+    expect(fake.table[1].updated_at).toBe(iosStamp);
+  });
+  it("uploads and bakes before writes and applies refs with selection", async () => {
+    const { fake, deps, run } = setup();
+    deps.newRevisionId = () => "revision";
+    deps.openStorageSession = id => ({
+      uploadPlanned: async uploads => { fake.events.push(`upload:${id}`); expect(uploads[0].toPath).toContain("/revisions/revision/"); return {}; },
+      bake: async ({ previous }) => { fake.events.push(`bake:${id}`); return { metadata: previous, stale: false }; },
+      discard: async () => { fake.events.push(`discard:${id}`); },
+    });
+    await run(draft => { draft.uploads.main_background = [{ id: "main_background:upload:1", file: new File(["x"], "x.png") }]; draft.selections.main_background = "main_background:upload:1"; });
+    expect(fake.events.findIndex(e => e.startsWith("upload:"))).toBeLessThan(fake.events.indexOf("bundle-update"));
+    expect(fake.events.findIndex(e => e.startsWith("bake:"))).toBeLessThan(fake.events.indexOf("bundle-update"));
+    const write = fake.writes.find(w => w.table === "system_template_variants")!;
+    expect(write.payload).toHaveProperty("upload_refs");
+    expect(write.payload).toHaveProperty("candidate_selections");
+  });
+  it("discards tracked uploads and writes no rows when upload fails", async () => {
+    const { fake, deps, run } = setup();
+    deps.openStorageSession = () => ({ uploadPlanned: async () => { throw new Error("upload failed"); }, bake: async () => ({ metadata: null, stale: false }), discard: async () => { fake.events.push("discard"); } });
+    await expect(run(draft => { draft.uploads.main_background = [{ id: "main_background:upload:1", file: new File(["x"], "x.png") }]; })).rejects.toThrow("upload failed");
+    expect(fake.events).toContain("discard");
+    expect(fake.writes).toEqual([]);
+  });
+  it("uses a fresh revision after a failed attempt", async () => {
+    const { deps, run } = setup();
+    let revision = 0;
+    const paths: string[] = [];
+    deps.newRevisionId = () => `revision-${++revision}`;
+    deps.openStorageSession = () => ({ uploadPlanned: async uploads => { paths.push(uploads[0].toPath); throw new Error("fail"); }, bake: async () => ({ metadata: null, stale: false }), discard: async () => {} });
+    const edit = (draft: RoleDraft) => { draft.uploads.main_background = [{ id: "main_background:upload:1", file: new File(["x"], "x.png") }]; };
+    await expect(run(edit)).rejects.toThrow("fail");
+    await expect(run(edit)).rejects.toThrow("fail");
+    expect(paths[0]).toContain("/revisions/revision-1/");
+    expect(paths[1]).toContain("/revisions/revision-2/");
+  });
+  it("rejects unsupported decoration edits before storage and database writes", async () => {
+    const { fake, deps, run } = setup();
+    const open = vi.fn(deps.openStorageSession); deps.openStorageSession = open;
+    await expect(run(draft => { draft.bubble.decorationSources.test = "changed" as never; })).rejects.toMatchObject({ code: "role-authority-unsupported-edit" });
+    expect(open).not.toHaveBeenCalled();
+    expect(fake.writes).toEqual([]);
+  });
   it("calls in the planned order: baseline, pre-CAS, bundle, active, opposite, role draft, cleanup", async () => {
     const { fake, run, recolor } = setup();
     const { result } = await run(recolor("#FFABCDEF"));
@@ -260,11 +377,11 @@ describe("runRoleAuthoritySave", () => {
     expect(Object.keys(result.newUpdatedAt)).toEqual(["android"]);
   });
 
-  it("reports changes that need an upload as skipped and writes nothing for them", async () => {
+  it("reports invalid upload ids and writes nothing for them", async () => {
     const { fake, run } = setup();
     const before = structuredClone(fake.table.map((row) => row.upload_refs));
     const { result } = await run((draft) => { draft.uploads.main_background = [{ id: "new-upload", file: new File(["x"], "x.png", { type: "image/png" }) }]; });
-    expect(result.skipped.some((entry) => entry.reason === "pending-upload")).toBe(true);
+    expect(result.skipped.some((entry) => entry.reason === "invalid-upload-id")).toBe(true);
     expect(fake.events.filter((event) => event.startsWith("variant-update"))).toEqual([]);
     expect(fake.table.map((row) => row.upload_refs)).toEqual(before);
   });
