@@ -107,6 +107,23 @@ spacing:
   stack-lg: 64px
 ---
 
+## 현재 결정 (2026-12-01) — 전 화면 무채색
+
+2026-12-01에 디자인 방향을 다시 정했다. 아래 "이전 결정" 내용(2026-11-04의 Playful Sky, Kakao Pop 랜딩·갤러리 결정과 Sky Pop 팔레트)은 **되돌린다.** 노랑(Kakao Yellow)·하늘색 브랜드 색은 폐기하고, 랜딩·갤러리·편집기 등 전 화면을 무채색으로 통일한다(D-1 A).
+
+- 팔레트: R=G=B 무채색 `--tt-*` 토큰. 값과 출처는 [docs/design-provenance.md](docs/design-provenance.md).
+- 글꼴: Pretendard(OFL), 아이콘: lucide(ISC), 색 선택: react-colorful(MIT), 모션: motion(MIT). Pretendard·motion은 새 의존성으로 승인되었고 아직 설치 전이다. 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- 밀도: 현재 편집기 밀도 유지. 모서리 반경은 12·18.
+- 레이아웃: 원본 유지(편집 화면은 중앙 창). 섹션 레일·헤더·미리보기는 factory 느낌에 가깝게 맞춘다.
+- 모션 단계: quick / snappy / panel / settle / bounce / dock / reduced. `prefers-reduced-motion`을 따른다.
+- 보류: 다크 모드, 핑크 팔레트.
+- 리디 문서 원문은 쓰지 않는다.
+- 이 결정은 문서 반영만 했다. 코드·스타일은 아직 바뀌지 않았고, 아래 이전 결정 문서가 현재 코드를 설명한다.
+
+## 이전 결정 (2026-11-04 외, 2026-12-01에 되돌림 — 삭제하지 않고 보존)
+
+아래 전체는 '이전 결정'이다. 노랑·하늘색 브랜드, Playful Sky 방향, 위 frontmatter의 Sky Pop 색 값이 여기에 해당하며, 이식이 끝날 때까지는 현재 코드의 실제 모습을 설명한다.
+
 ## Brand & Style
 
 Sky Pop is the visual language of the TalkTheme landing experience: a friendly, energetic marketing surface that sits above the calmer, precision-focused editor UI. Where the editor is a quiet studio, the landing page is the storefront window — playful, bright, and built to make "내 취향으로 만든 카톡" feel exciting rather than technical.
