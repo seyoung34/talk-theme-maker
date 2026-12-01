@@ -81,6 +81,13 @@
 .radix-dialog-content[data-state="open"] { animation: tt-dialog-in 360ms var(--tt-ease-panel) both; }
 .radix-dialog-content[data-state="closed"] { animation: tt-dialog-out 140ms var(--tt-ease-exit) forwards; }
 
+/*
+ * Hand-built dialogs (exit / save / external-browser notice) are not Radix: they mount and unmount
+ * with their parent, so only the enter animation applies. Same motion as the Radix ones.
+ */
+.tt-dialog-overlay { animation: tt-dialog-overlay-in 180ms ease-out; }
+.tt-dialog-card { animation: tt-dialog-in 360ms var(--tt-ease-panel) both; }
+
 .radix-popover-content,
 .radix-tooltip-content {
   --tt-from-x: 0px;
@@ -107,13 +114,13 @@
 .tt-toast { animation: tt-toast-in 360ms var(--tt-ease-panel) both; }
 
 /*
- * Pill shape for the autosave badge. Padding is cancelled by an equal negative margin so the badge
+ * Compact shape for the autosave badge. Padding is cancelled by an equal negative margin so the badge
  * takes the same room in the header and action bar as before. It sits in @layer components so
  * utilities such as `sr-only` (padding/margin reset) still win.
  */
 @layer components {
   .tt-save-badge {
-    border-radius: var(--tt-radius-pill);
+    border-radius: var(--tt-radius-control);
     background: var(--tt-surface-faint);
     padding: 2px 8px;
     margin: -2px -8px;
@@ -149,6 +156,8 @@
   .radix-dialog-overlay,
   .radix-dialog-content,
   .radix-tooltip-content,
+  .tt-dialog-overlay,
+  .tt-dialog-card,
   .tt-toast,
   .tt-save-badge { animation: none !important; }
 

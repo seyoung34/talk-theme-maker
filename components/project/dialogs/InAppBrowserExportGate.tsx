@@ -28,8 +28,8 @@ export function InAppBrowserExportGate({
   const isInstagram = browser === "instagram";
 
   return (
-    <div className="fixed inset-0 z-[120] grid place-items-center bg-[rgba(15,23,42,0.42)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="외부 브라우저 안내">
-      <section className="grid w-full max-w-[420px] gap-4 rounded-[28px] border border-[#e5e7eb] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
+    <div className="tt-dialog-overlay fixed inset-0 z-[120] grid place-items-center bg-[rgba(15,23,42,0.42)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="외부 브라우저 안내">
+      <section className="tt-dialog-card grid w-full max-w-[420px] gap-4 rounded-[28px] border border-[#e5e7eb] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
         <div className="grid gap-1">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-[#0f172a]">{isInstagram ? "인스타그램 앱 안에서는 받을 수 없어요" : "앱 안의 브라우저에서는 받기 어려워요"}</h2>

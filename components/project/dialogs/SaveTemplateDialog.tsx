@@ -19,8 +19,8 @@ export function SaveTemplateDialog({ activeUserTemplate, isSaving, mode, name, o
   const canSubmit = mode === "overwrite" ? canOverwrite : !nameValidation.error;
 
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center bg-[rgba(15,23,42,0.42)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="내 템플릿 저장">
-      <section className="grid w-full max-w-[420px] gap-5 rounded-[28px] border border-[#e5e7eb] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
+    <div className="tt-dialog-overlay fixed inset-0 z-[100] grid place-items-center bg-[rgba(15,23,42,0.42)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="내 템플릿 저장">
+      <section className="tt-dialog-card grid w-full max-w-[420px] gap-5 rounded-[28px] border border-[#e5e7eb] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
         {/*
           닫기를 제목과 같은 줄에 두고 안내문은 그 아래에서 카드 폭을 다 쓴다. 안내문 옆에 글자 버튼을
           세우면 문단이 좁아져 여러 줄로 늘어나는 대신, 버튼 아래는 빈 공간으로 남는다.
