@@ -103,12 +103,12 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
     }
   });
 
-  test("일반 세션(관리자 아님): 토글도 프레임도 없고 기존 플랫폼 표시만 남는다", async ({ page }) => {
+  test("일반 세션(관리자 아님): 토글 없이 데스크톱 프레임과 플랫폼 표시가 나온다", async ({ page }) => {
     await page.goto("/edit");
     await waitForEditorReady(page);
     await expect(toggle(page)).toHaveCount(0);
     await expect(page.locator("[data-platform-toggle]")).toHaveCount(0);
-    await expect(page.locator("[data-preview-frame]")).toHaveCount(0);
+    await expect(page.locator("[data-preview-frame]:visible")).toHaveCount(1);
     await expect(page.getByText("Android", { exact: true }).first()).toBeVisible();
   });
 
