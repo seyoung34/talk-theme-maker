@@ -5,6 +5,37 @@ import { SelectionIndicator } from "./SelectionIndicator";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("SelectionIndicator", () => {
+  it("animates the leading and trailing edges separately and fades for reduced motion", () => {
+    const animate = vi.fn().mockImplementation(() => ({ cancel: vi.fn() }));
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+    try {
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+        const x = this.dataset.item === "b" ? 60 : 0;
+        const width = this.dataset.item ? 40 : 100;
+        return { x, y: 0, left: x, right: x + width, top: 0, bottom: 32, width, height: 32, toJSON: () => ({}) };
+      });
+      const view = (active: string) => <div><SelectionIndicator activeKey={active} /><button data-item="a" data-indicator-active={active === "a" ? "" : undefined}>A</button><button data-item="b" data-indicator-active={active === "b" ? "" : undefined}>B</button></div>;
+      const { container, rerender } = render(view("a"));
+      expect(animate).not.toHaveBeenCalled();
+      rerender(view("b"));
+      expect(animate).toHaveBeenCalledTimes(2);
+      expect(animate.mock.calls[0][0]).toEqual([{ left: "0px" }, { left: "60px" }]);
+      expect(animate.mock.calls[0][1]).toMatchObject({ duration: 500, easing: expect.stringMatching(/^linear\(/) });
+      expect(animate.mock.calls[1][0]).toEqual([{ right: "60px" }, { right: "0px" }]);
+      expect(animate.mock.calls[1][1]).toMatchObject({ duration: 850, easing: expect.stringMatching(/^linear\(/) });
+      animate.mockClear();
+      vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
+      rerender(view("a"));
+      expect(container.querySelector("span")?.style.left).toBe("0px");
+      expect(animate).toHaveBeenCalledOnce();
+      expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], { duration: 100 });
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, "animate", original);
+      else Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    }
+  });
+
   it("measures the selected item before showing the indicator and follows selection", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const x = this.dataset.item === "b" ? 60 : 0;
