@@ -113,6 +113,7 @@ export type EditorActiveUserTemplate = { id: string; name: string; createdAt: nu
 
 /** 시스템 템플릿의 두 플랫폼 variant를 role 하나로 합쳐 열었다는 표시와, 합친 variant의 ID(내보내기 출처 기록용). */
 export type SystemTemplateRoleMerge = {
+  editorBaseline?: import("@/lib/theme/role/projection").RoleDraft;
   variantIds: Partial<Record<ThemePlatform, string>>;
   /**
    * 합칠 때 활성 값만 남고 반대 variant의 값이 정본에 들어가지 못한 항목. 사용자가 모르게 사라지지 않게 기록해 두고, 지금은 화면에 보이지 않는다.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession } from "@/components/project/editorSession";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import type { ActiveSystemTemplate, ActiveUserTemplate, ProjectNotice } from "@/components/project/editorTypes";
@@ -13,6 +13,8 @@ import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleB
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { validateTemplateName } from "@/lib/theme/templateName";
 import { resolveWorkOriginBundleId } from "@/lib/theme/templateOrigin";
+import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
+import type { SystemRoleSaveResult } from "@/lib/theme/systemTemplates/types";
 
 type UseTemplatePersistenceOptions = {
   activeSystemTemplate: ActiveSystemTemplate | null;
@@ -63,6 +65,9 @@ type UseTemplatePersistenceOptions = {
 export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
   const [isSavingSystemTemplate, setIsSavingSystemTemplate] = useState(false);
+  const [systemRoleSaveResult, setSystemRoleSaveResult] = useState<SystemRoleSaveResult | null>(null);
+  const [systemRoleSaveError, setSystemRoleSaveError] = useState<unknown>(null);
+  const roleResultBundle = useRef<string | undefined>(undefined);
 
   const saveCurrentTemplate = useCallback(async () => {
     const name = options.saveMode === "overwrite" ? options.activeUserTemplate?.name ?? options.saveName.trim() : options.saveName.trim();
@@ -132,6 +137,11 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       setIsSavingSystemTemplate(true);
       options.setNotice({ tone: "info", message: "시스템 템플릿을 저장하는 중입니다." });
       const uploads = await options.ensureSystemTemplateUploadsHydrated();
+      const baseline = options.activeSystemTemplate?.roleMerge?.editorBaseline;
+      const bundleId = options.activeSystemTemplate?.bundleId;
+      const editorRoleDraft = process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isRoleDraftReadEnabled() && isSystemTemplateSwitchEnabled() && baseline ? options.getRoleDraft?.({ uploads }) : undefined;
+      let roleResult: SystemRoleSaveResult | undefined;
+      setSystemRoleSaveError(null);
       const savedTemplate = await systemTemplateRepository.save({
         id: options.activeSystemTemplate?.id,
         bundleId: options.activeSystemTemplate?.bundleId ?? options.systemTemplateBundleId ?? undefined,
@@ -149,6 +159,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         priceAmount: options.systemPricingType === "paid" ? Number(options.systemPriceAmount) || 0 : undefined,
         creditCost: options.systemPricingType === "credit" ? Number(options.systemCreditCost) || 0 : undefined,
         tags: options.systemTags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        ...(editorRoleDraft && baseline ? { editorRoleDraft, editorBaseline: baseline, onSaveResult: (result: SystemRoleSaveResult) => { roleResult = result; roleResultBundle.current = bundleId; setSystemRoleSaveResult(result); }, ...(bundleId && roleResultBundle.current === bundleId && systemRoleSaveResult?.partial.failed.length ? { propagateRoles: [...new Set(systemRoleSaveResult.partial.failed.flatMap(failure => failure.roles))] } : {}) } : {}),
         overrides: {
           colors: options.colors,
           uploads,
@@ -157,6 +168,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         },
       });
       options.setActiveSystemTemplate({
+        ...(options.activeSystemTemplate?.roleMerge && editorRoleDraft && baseline ? { roleMerge: { ...options.activeSystemTemplate.roleMerge, editorBaseline: roleResult ? advanceBaseline(baseline, editorRoleDraft, roleResult.appliedRoles) : baseline } } : {}),
         id: savedTemplate.id,
         bundleId: savedTemplate.bundleId ?? savedTemplate.id,
         title: savedTemplate.title,
@@ -179,15 +191,26 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       });
       options.setSystemSaveDialogOpen(false);
       options.setNotice({ tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 저장했습니다.` });
-      options.onTemplateSaved?.();
+      if (!roleResult || (roleResult.ok && !roleResult.skipped.length)) options.onTemplateSaved?.();
       trackAnalyticsEvent("template_save_completed", { save_mode: "system", platform: options.platform });
     } catch (error) {
       console.error(error);
+      setSystemRoleSaveError(error);
       options.setNotice({ tone: "error", message: "시스템 템플릿 저장 중 오류가 발생했습니다." });
     } finally {
       setIsSavingSystemTemplate(false);
     }
   }, [options]);
 
-  return { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate };
+  return { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate, systemRoleSaveResult, systemRoleSaveError };
+}
+
+function advanceBaseline(baseline: RoleDraft, draft: RoleDraft, roles: string[]): RoleDraft {
+  const next = structuredClone(baseline);
+  const maps = (value: RoleDraft) => [value.colors, value.selections, value.uploads, value.remoteUploadRefs, value.bubble.geometry, value.bubble.flipX, value.bubble.designs, value.bubble.decorationSources, value.bubble.legacy ?? {}] as Record<string, unknown>[];
+  const target = maps(next), source = maps(draft);
+  for (let i = 0; i < target.length; i++) for (const role of roles) {
+    if (Object.hasOwn(source[i], role)) target[i][role] = source[i][role]; else delete target[i][role];
+  }
+  return next;
 }

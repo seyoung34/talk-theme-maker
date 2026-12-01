@@ -135,7 +135,8 @@ export function useEditorBootstrap({
       replaceDraft(normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, prepared.draft));
       seedRoleDraft?.(prepared.roleDraft);
       setActiveUserTemplate(record.source.activeUserTemplate ?? null);
-      setActiveSystemTemplate(record.source.activeSystemTemplate ?? null);
+      // 복구 초안에는 서버 기준선이 없으므로 기존 저장 경로만 사용한다.
+      setActiveSystemTemplate(withoutEditorBaseline(record.source.activeSystemTemplate));
       setSystemTemplateBundleId(record.source.systemTemplateBundleId ?? record.source.activeSystemTemplate?.bundleId ?? null);
       // 필드가 없는 기존 자동 저장은 출처 미기록이다. 다른 상태에서 추정해 채우지 않는다.
       setSourceSystemTemplateBundleId(normalizeSourceSystemTemplateBundleId(record.source.sourceSystemTemplateBundleId));
@@ -198,7 +199,7 @@ export function useEditorBootstrap({
             replaceDraft(normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, prepared.draft));
             seedRoleDraft?.(prepared.roleDraft);
             setActiveUserTemplate(recovery.editor.activeUserTemplate ?? null);
-            setActiveSystemTemplate(recovery.editor.activeSystemTemplate ?? null);
+            setActiveSystemTemplate(withoutEditorBaseline(recovery.editor.activeSystemTemplate));
             setSystemTemplateBundleId(recovery.editor.systemTemplateBundleId ?? recovery.editor.activeSystemTemplate?.bundleId ?? null);
             setSourceSystemTemplateBundleId(normalizeSourceSystemTemplateBundleId(recovery.editor.sourceSystemTemplateBundleId));
             if (recovery.editor.activeSystemTemplate) {
@@ -512,6 +513,7 @@ async function mergeCounterpartSystemVariant({
       roleDraft: merged.roleDraft,
       view: merged.view,
       roleMerge: {
+        ...(process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" ? { editorBaseline: structuredClone(merged.roleDraft) } : {}),
         variantIds: { [saved.platform]: saved.id, [other.platform]: other.id },
         conflicts: merged.conflicts,
         needsResize: merged.needsResize,
@@ -534,6 +536,11 @@ async function mergeCounterpartSystemVariant({
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+function withoutEditorBaseline(template: ActiveSystemTemplate | null | undefined): ActiveSystemTemplate | null {
+  if (!template?.roleMerge) return template ?? null;
+  return { ...template, roleMerge: { ...template.roleMerge, editorBaseline: undefined } };
 }
 
 function isPageReload() {
