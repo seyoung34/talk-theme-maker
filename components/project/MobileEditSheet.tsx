@@ -130,7 +130,7 @@ export function MobileEditSheet({
       ref={sheetRef}
       role="region"
       aria-label={ariaLabel ?? "편집 패널"}
-      className="[transition-duration:440ms!important] [transition-timing-function:var(--tt-ease-settle)!important] motion-reduce:[transition-duration:0.01ms!important] fixed inset-x-0 bottom-0 z-40 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-t-tt-panel border-t border-tt-line bg-tt-surface shadow-[0_-16px_48px_rgb(0_0_0_/_0.18)]"
+      className="!duration-[440ms] !ease-[var(--tt-ease-settle)] motion-reduce:!duration-[0.01ms] fixed inset-x-0 bottom-0 z-40 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-t-tt-panel border-t border-tt-line bg-tt-surface shadow-[0_-16px_48px_rgb(0_0_0_/_0.18)]"
       style={{ height: heightStyle, transition: liveHeight != null ? "none" : "height 200ms cubic-bezier(0.22,1,0.36,1)" }}
     >
       <button
