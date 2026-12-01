@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import type { PlatformSwitchBlock } from "@/lib/theme/role/editorState";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -28,17 +29,19 @@ export function PlatformToggle({ platform, blockReason = null, size = "default",
         role="group"
         aria-label="편집 플랫폼"
         aria-describedby={hint ? hintId : undefined}
-        className="inline-flex shrink-0 rounded-full border border-tt-line bg-tt-surface-quiet p-0.5"
+        className="tt-selection-group relative inline-flex shrink-0 rounded-full border border-tt-line bg-tt-surface-quiet p-0.5"
       >
+        <SelectionIndicator activeKey={platform} className="rounded-full bg-tt-ink" />
         {(["ios", "android"] as const).map((item) => (
           <button
             key={item}
             type="button"
             aria-pressed={platform === item}
+            data-indicator-active={platform === item ? "" : undefined}
             disabled={disabled && platform !== item}
             aria-disabled={disabled && platform !== item ? true : undefined}
             onClick={() => { if (platform !== item && !disabled) onChange(item); }}
-            className={`${size === "touch" ? "min-h-10 px-4 text-sm" : "min-h-8 px-3 text-xs"} rounded-full font-semibold transition-[background-color,color,transform] duration-[390ms] [transition-timing-function:var(--tt-ease-snappy)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${platform === item ? "bg-tt-ink text-tt-surface" : "text-tt-ink-soft hover:bg-tt-line"}`}
+            className={`${size === "touch" ? "min-h-10 px-4 text-sm" : "min-h-8 px-3 text-xs"} relative z-10 rounded-full font-semibold transition-[background-color,color,transform] duration-[390ms] [transition-timing-function:var(--tt-ease-snappy)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${platform === item ? "text-tt-surface" : "text-tt-ink-soft hover:bg-tt-line"}`}
           >
             {item === "ios" ? "iOS" : "Android"}
           </button>
