@@ -10,6 +10,12 @@ describe("platform toggle gate", () => {
     expect(shouldShowPlatformToggle(all)).toBe(true);
   });
 
+  it("opens the admin editor only when the authority path is ready", () => {
+    expect(shouldShowPlatformToggle({ ...all, isAdminMode: true, systemAuthorityReady: true })).toBe(true);
+    expect(shouldShowPlatformToggle({ ...all, isAdminMode: true, systemAuthorityReady: false })).toBe(false);
+    expect(shouldShowPlatformToggle({ ...all, isAdminMode: true, systemAuthorityReady: true, roleDraftRead: false })).toBe(false);
+  });
+
   it.each([
     ["toggle flag off", { toggleFlag: false }],
     ["read flag off", { roleDraftRead: false }],

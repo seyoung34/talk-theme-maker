@@ -10,6 +10,7 @@ vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { save
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
+import { RoleAuthorityCancelledError, RoleAuthorityConflictError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 
 const bundleA = "abcdef01-2345-6789-abcd-ef0123456789";
 const bundleB = "abcdef02-2345-6789-abcd-ef0123456789";
@@ -64,6 +65,60 @@ beforeEach(() => {
 });
 
 describe("시스템 role 저장 연결", () => {
+  it("확인 취소 시 오류 알림 없이 저장 대화상자를 유지한다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", "1");
+    const write = vi.fn();
+    const upload = vi.fn();
+    vi.mocked(systemTemplateRepository.save).mockImplementationOnce(async input => {
+      const confirmed = await input.confirmRoleChanges!([{ platform: "ios", role: "main_title_color" }]);
+      if (!confirmed) throw new RoleAuthorityCancelledError();
+      upload(); write();
+      throw new Error("unexpected write");
+    });
+    const options = createOptions({ isAdminMode: true, systemTitle: "원본", activeSystemTemplate: { ...systemTemplate(bundleA), roleMerge: { variantIds: {}, editorBaseline: createEmptyRoleDraft() } }, getRoleDraft: createEmptyRoleDraft });
+    const hook = renderHook(() => useTemplatePersistence(options as never));
+    let saving!: Promise<void>;
+    await act(async () => { saving = hook.result.current.saveSystemTemplate(); });
+    expect(hook.result.current.roleChanges).toEqual([{ platform: "ios", role: "main_title_color" }]);
+    await act(async () => { hook.result.current.resolveRoleChanges(false); await saving; });
+    expect(options.setNotice).toHaveBeenLastCalledWith(null);
+    expect(options.setNotice.mock.calls.some(([notice]) => notice?.tone === "error")).toBe(false);
+    expect(options.setSystemSaveDialogOpen).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+  it.each([
+    [new RoleAuthorityConflictError(), "다른 곳에서 바뀌었습니다"],
+    [new RoleAuthorityUnsupportedEditError([{ platform: "ios", key: "bubble.decorationSources", reason: "unsupported-decoration-sources" }]), "말풍선 장식은 저장할 수 없습니다"],
+  ])("저장 오류를 관리자에게 알린다", async (error, message) => {
+    vi.mocked(systemTemplateRepository.save).mockRejectedValueOnce(error);
+    const options = createOptions({ isAdminMode: true, systemTitle: "원본", activeSystemTemplate: systemTemplate(bundleA) });
+    const hook = renderHook(() => useTemplatePersistence(options as never));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await act(async () => { await hook.result.current.saveSystemTemplate(); });
+    expect(options.setNotice).toHaveBeenLastCalledWith(expect.objectContaining({ tone: "error", message: expect.stringContaining(message) }));
+    log.mockRestore();
+  });
+
+  it("부분 실패와 낡은 정본·미리보기 및 건너뛴 변경을 함께 안내한다", async () => {
+    const data = { ok: false, appliedRoles: [], partial: { ok: ["android"], failed: [{ platform: "ios", reason: "error", roles: ["main_title_color"] }] }, roleDraftStale: true, previewStale: ["ios"], skipped: [{ platform: "ios", key: "bubble.legacy", reason: "unsupported-legacy-edit" }], newUpdatedAt: {} };
+    vi.mocked(systemTemplateRepository.save).mockImplementationOnce(async input => { input.onSaveResult?.(data as never); return { ...systemTemplate(bundleA), baseTemplateId: "basic", platform: "android" } as never; });
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", "1");
+    const options = createOptions({ isAdminMode: true, systemTitle: "원본", activeSystemTemplate: { ...systemTemplate(bundleA), roleMerge: { variantIds: {}, editorBaseline: createEmptyRoleDraft() } }, getRoleDraft: createEmptyRoleDraft });
+    const hook = renderHook(() => useTemplatePersistence(options as never));
+    await act(async () => { await hook.result.current.saveSystemTemplate(); });
+    const notice = options.setNotice.mock.lastCall?.[0];
+    expect(notice.message).toContain("ios: main_title_color");
+    expect(notice.message).toContain("정본 갱신에 실패");
+    expect(notice.message).toContain("미리보기 갱신 실패");
+    expect(notice.message).toContain("이전 형식 편집은 저장할 수 없습니다");
+    vi.unstubAllEnvs();
+  });
   it.each([["0", "1"], ["1", "0"]])("읽기=%s 전환=%s이면 쓰기 플래그와 기준선이 있어도 새 필드를 넘기지 않는다", async (read, toggle) => {
     vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
     vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", read);

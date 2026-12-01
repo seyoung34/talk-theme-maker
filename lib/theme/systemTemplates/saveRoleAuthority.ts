@@ -8,7 +8,7 @@ import { materializeVariants } from "@/lib/theme/role/systemStore/materialize";
 import { planPendingUploads, type PendingUploadPlan } from "@/lib/theme/role/systemStore/uploadPlan";
 import type { SystemStoreIds } from "@/lib/theme/role/systemStore/projection";
 import { computeVariantSig, isRoleDraftFresh } from "@/lib/theme/role/systemStore/signature";
-import { RoleAuthorityConflictError, RoleAuthorityUnavailableError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
+import { RoleAuthorityCancelledError, RoleAuthorityConflictError, RoleAuthorityUnavailableError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 import type { RemoteUploadEntry, SystemRoleSaveResult } from "@/lib/theme/systemTemplates/types";
 import type { ThemePlatform } from "@/lib/theme/types";
 import { slotToRole } from "@/lib/theme/role/registry";
@@ -43,6 +43,7 @@ export type RoleSaveBaseline = {
   ids: Partial<Record<ThemePlatform, SystemStoreIds>>;
   /** 저장된 role_draft가 신선해서 그대로 쓴 경우 true, 행에서 다시 분류했으면 false. */
   fresh: boolean;
+  publishedPublic: boolean;
 };
 
 type StoredRoleDraft = { schema: number; base: RoleDraft; overrides: Record<ThemePlatform, RoleDraft>; ids: Record<ThemePlatform, SystemStoreIds> };
@@ -55,22 +56,22 @@ function isStoredRoleDraft(value: unknown): value is StoredRoleDraft {
 /** bundle `role_draft*`와 variant 행(`updated_at` 포함)을 한 번에 읽어 저장 기준선을 만든다. 쓰기는 하지 않는다. */
 export async function getRoleSaveBaseline(supabase: Client, bundleId: string): Promise<RoleSaveBaseline> {
   const [bundleResult, variantsResult] = await Promise.all([
-    supabase.from("system_template_bundles").select("id,role_draft,role_draft_schema,role_draft_sigs").eq("id", bundleId).maybeSingle(),
+    supabase.from("system_template_bundles").select("id,role_draft,role_draft_schema,role_draft_sigs,status,visibility").eq("id", bundleId).maybeSingle(),
     supabase.from("system_template_variants").select(baselineVariantColumns).eq("bundle_id", bundleId),
   ]);
   if (bundleResult.error) throw bundleResult.error;
   if (variantsResult.error) throw variantsResult.error;
-  const bundle = bundleResult.data as unknown as { id: string; role_draft: unknown; role_draft_schema: number | null; role_draft_sigs: unknown } | null;
+  const bundle = bundleResult.data as unknown as { id: string; role_draft: unknown; role_draft_schema: number | null; role_draft_sigs: unknown; status?: string; visibility?: string } | null;
   const rows = (variantsResult.data ?? []) as unknown as BaselineVariantRow[];
   if (!bundle || !rows.length) throw new RoleAuthorityUnavailableError("저장된 bundle 또는 variant가 없습니다.");
 
   if (await isRoleDraftFresh(bundle, rows) && isStoredRoleDraft(bundle.role_draft)) {
     const { base, overrides, ids } = bundle.role_draft;
-    return { bundleId, rows, before: { base, overrides }, ids, fresh: true };
+    return { bundleId, rows, before: { base, overrides }, ids, fresh: true, publishedPublic: bundle.status === "published" && bundle.visibility === "public" };
   }
   try {
     const { draft } = buildSystemRoleDraft({ id: bundleId }, rows);
-    return { bundleId, rows, before: { base: draft.base, overrides: draft.overrides }, ids: draft.ids, fresh: false };
+    return { bundleId, rows, before: { base: draft.base, overrides: draft.overrides }, ids: draft.ids, fresh: false, publishedPublic: bundle.status === "published" && bundle.visibility === "public" };
   } catch (error) {
     throw new RoleAuthorityUnavailableError(error instanceof Error ? error.message : "role draft를 다시 분류하지 못했습니다.");
   }
@@ -117,6 +118,7 @@ export type RoleAuthoritySaveInput = {
   editorRoleDraft: RoleDraft;
   editorBaseline: RoleDraft;
   propagateRoles?: readonly string[];
+  confirmRoleChanges?: (changes: { platform: ThemePlatform; role: string }[]) => Promise<boolean>;
 };
 
 export type RoleAuthoritySaveOutput = {
@@ -133,9 +135,10 @@ export async function runRoleAuthoritySave(input: RoleAuthoritySaveInput, deps: 
   if (!activeBaseline) throw new RoleAuthorityUnavailableError("활성 variant가 bundle에 없습니다.");
 
   const { after, changes } = applyEditToStored({ before: baseline.before, editorRoleDraft: input.editorRoleDraft, editorBaseline: input.editorBaseline, active: platform, propagateRoles: input.propagateRoles });
+  if (input.confirmRoleChanges && changes.length && (baseline.publishedPublic || (input.bundlePayload.status === "published" && input.bundlePayload.visibility === "public")) && !await input.confirmRoleChanges(changes)) throw new RoleAuthorityCancelledError();
   const { patches, skipped } = materializeVariants({ before: baseline.before, after, rows: baseline.rows, ids: baseline.ids });
   const unsupported = skipped.filter(item => item.key === "bubble.decorationSources" || item.reason === "unsupported-legacy-edit");
-  if (unsupported.length) throw new RoleAuthorityUnsupportedEditError(unsupported.map(item => ({ ...item, reason: item.key === "bubble.decorationSources" ? "unsupported-decoration-sources" : item.reason })));
+  if (unsupported.length) throw new RoleAuthorityUnsupportedEditError(unsupported.map(item => ({ ...item, roles: changes.filter(change => change.platform === item.platform).map(change => change.role), reason: item.key === "bubble.decorationSources" ? "unsupported-decoration-sources" : item.reason })));
 
   const revisionId = (deps.newRevisionId ?? (() => crypto.randomUUID()))();
   const { plans, rejected } = planPendingUploads({ after, skipped, rows: baseline.rows, active: platform, revisionId });

@@ -65,6 +65,7 @@ export type SystemTemplateSaveInput = Omit<SystemTemplateRecord, "id" | "created
   editorRoleDraft?: RoleDraft;
   editorBaseline?: RoleDraft;
   propagateRoles?: readonly string[];
+  confirmRoleChanges?: (changes: { platform: ThemePlatform; role: string }[]) => Promise<boolean>;
   /** 새 경로로 저장했을 때만 호출된다. `save()`는 record만 돌려주므로 나머지 결과는 여기로 나온다. */
   onSaveResult?: (result: SystemRoleSaveResult) => void;
 };

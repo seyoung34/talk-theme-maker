@@ -15,6 +15,12 @@ import { validateTemplateName } from "@/lib/theme/templateName";
 import { resolveWorkOriginBundleId } from "@/lib/theme/templateOrigin";
 import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
 import type { SystemRoleSaveResult } from "@/lib/theme/systemTemplates/types";
+import { RoleAuthorityCancelledError, RoleAuthorityConflictError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
+
+function describeSkipped(item: { platform: string; key: string; reason: string; roles?: string[] }): string {
+  const reasons: Record<string, string> = { "unsupported-decoration-sources": "말풍선 장식은 저장할 수 없습니다", "unsupported-legacy-edit": "이전 형식 편집은 저장할 수 없습니다", "missing-variant": "해당 플랫폼 템플릿이 없습니다", "pending-upload": "이미지를 저장할 수 없습니다", "active-prefix-reference": "이미지 참조를 저장할 수 없습니다", "foreign-prefix-reference": "다른 템플릿의 이미지 참조입니다", "variant-reference-guard": "이미지 참조를 저장할 수 없습니다" };
+  return `${item.platform} ${item.roles?.length ? `변경 role ${item.roles.join(", ")} / ` : ""}${item.key}: ${reasons[item.reason] ?? `저장할 수 없음 (${item.reason})`}`;
+}
 
 type UseTemplatePersistenceOptions = {
   activeSystemTemplate: ActiveSystemTemplate | null;
@@ -68,6 +74,9 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
   const [systemRoleSaveResult, setSystemRoleSaveResult] = useState<SystemRoleSaveResult | null>(null);
   const [systemRoleSaveError, setSystemRoleSaveError] = useState<unknown>(null);
   const roleResultBundle = useRef<string | undefined>(undefined);
+  const [roleChanges, setRoleChanges] = useState<{ platform: ThemePlatform; role: string }[] | null>(null);
+  const confirmation = useRef<((value: boolean) => void) | null>(null);
+  const resolveRoleChanges = (value: boolean) => { confirmation.current?.(value); confirmation.current = null; setRoleChanges(null); };
 
   const saveCurrentTemplate = useCallback(async () => {
     const name = options.saveMode === "overwrite" ? options.activeUserTemplate?.name ?? options.saveName.trim() : options.saveName.trim();
@@ -143,7 +152,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       let roleResult: SystemRoleSaveResult | undefined;
       setSystemRoleSaveError(null);
       const savedTemplate = await systemTemplateRepository.save({
-        id: options.activeSystemTemplate?.id,
+        id: editorRoleDraft ? options.activeSystemTemplate?.roleMerge?.variantIds[options.platform] ?? options.activeSystemTemplate?.id : options.activeSystemTemplate?.id,
         bundleId: options.activeSystemTemplate?.bundleId ?? options.systemTemplateBundleId ?? undefined,
         createdAt: options.activeSystemTemplate?.createdAt,
         title: titleValidation.value,
@@ -160,6 +169,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         creditCost: options.systemPricingType === "credit" ? Number(options.systemCreditCost) || 0 : undefined,
         tags: options.systemTags.split(",").map((tag) => tag.trim()).filter(Boolean),
         ...(editorRoleDraft && baseline ? { editorRoleDraft, editorBaseline: baseline, onSaveResult: (result: SystemRoleSaveResult) => { roleResult = result; roleResultBundle.current = bundleId; setSystemRoleSaveResult(result); }, ...(bundleId && roleResultBundle.current === bundleId && systemRoleSaveResult?.partial.failed.length ? { propagateRoles: [...new Set(systemRoleSaveResult.partial.failed.flatMap(failure => failure.roles))] } : {}) } : {}),
+        ...(editorRoleDraft ? { confirmRoleChanges: (changes: { platform: ThemePlatform; role: string }[]) => new Promise<boolean>(resolve => { confirmation.current = resolve; setRoleChanges(changes); }) } : {}),
         overrides: {
           colors: options.colors,
           uploads,
@@ -190,19 +200,22 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         editMode: options.mode,
       });
       options.setSystemSaveDialogOpen(false);
-      options.setNotice({ tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 저장했습니다.` });
-      if (!roleResult || (roleResult.ok && !roleResult.skipped.length)) options.onTemplateSaved?.();
+      const result = roleResult as SystemRoleSaveResult | undefined;
+      const messages = [result?.partial.failed.length ? `일부 저장 실패: ${result.partial.failed.map(f => `${f.platform}: ${f.roles.join(", ")}`).join(" / ")}. 다시 저장해 주세요.` : "", result?.roleDraftStale ? "정본 갱신에 실패했습니다. 다시 저장해 주세요." : "", result?.previewStale?.length ? `미리보기 갱신 실패: ${result.previewStale.join(", ")}. 다시 저장해 주세요.` : "", result?.skipped.length ? `저장하지 못한 변경: ${result.skipped.map(describeSkipped).join(", ")}` : ""].filter(Boolean);
+      options.setNotice(messages.length ? { tone: "warning", message: messages.join(" "), persistent: true } : { tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 저장했습니다.` });
+      if (!result || (result.ok && !result.skipped.length && !result.roleDraftStale && !result.previewStale?.length)) options.onTemplateSaved?.();
       trackAnalyticsEvent("template_save_completed", { save_mode: "system", platform: options.platform });
     } catch (error) {
+      if (error instanceof RoleAuthorityCancelledError) { options.setNotice(null); return; }
       console.error(error);
       setSystemRoleSaveError(error);
-      options.setNotice({ tone: "error", message: "시스템 템플릿 저장 중 오류가 발생했습니다." });
+      options.setNotice({ tone: "error", persistent: true, message: error instanceof RoleAuthorityConflictError ? "다른 곳에서 바뀌었습니다. 다시 불러온 뒤 저장해 주세요." : error instanceof RoleAuthorityUnsupportedEditError ? `저장할 수 없는 변경: ${error.skipped.map(describeSkipped).join(", ")}` : "시스템 템플릿 저장 중 오류가 발생했습니다." });
     } finally {
       setIsSavingSystemTemplate(false);
     }
   }, [options]);
 
-  return { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate, systemRoleSaveResult, systemRoleSaveError };
+  return { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate, systemRoleSaveResult, systemRoleSaveError, roleChanges, resolveRoleChanges };
 }
 
 function advanceBaseline(baseline: RoleDraft, draft: RoleDraft, roles: string[]): RoleDraft {

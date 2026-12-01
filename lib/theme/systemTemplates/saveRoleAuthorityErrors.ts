@@ -4,9 +4,10 @@
  */
 export const roleAuthorityUnavailableCode = "role-authority-baseline-unavailable";
 export const roleAuthorityConflictCode = "role-authority-conflict";
+export class RoleAuthorityCancelledError extends Error {}
 export class RoleAuthorityUnsupportedEditError extends Error {
   readonly code = "role-authority-unsupported-edit";
-  constructor(readonly skipped: { platform: string; key: string; reason: string }[]) {
+  constructor(readonly skipped: { platform: string; key: string; reason: string; roles?: string[] }[]) {
     super(`저장할 수 없는 변경: ${skipped.map(item => `${item.platform}:${item.key}`).join(", ")}`);
     this.name = "RoleAuthorityUnsupportedEditError";
   }

@@ -378,7 +378,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     };
     const { runRoleAuthoritySave } = await import("@/lib/theme/systemTemplates/saveRoleAuthority");
     const { result, bundle, activeRow } = await runRoleAuthoritySave(
-      { supabase, bundleId, variantId, platform: input.platform, bundlePayload, editorRoleDraft, editorBaseline, propagateRoles: input.propagateRoles },
+      { supabase, bundleId, variantId, platform: input.platform, bundlePayload, editorRoleDraft, editorBaseline, propagateRoles: input.propagateRoles, confirmRoleChanges: input.confirmRoleChanges },
       {
         openStorageSession: (id, revisionId) => createRoleAuthorityStorageSession(supabase, id, revisionId),
         cleanupVariantStorage: (id, previous, next) => removeObsoleteSystemTemplateStorage(
@@ -565,6 +565,7 @@ async function saveViaRoleAuthority(input: SystemTemplateSaveInput): Promise<Sys
     return record;
   } catch (error) {
     if (!isRoleAuthorityUnavailableError(error)) throw error;
+    if (input.confirmRoleChanges) throw error;
     console.warn("Role authority save is unavailable for this template; falling back to the variant save.", error);
     return undefined;
   }
