@@ -497,11 +497,17 @@ async function mergeCounterpartSystemVariant({
     const unhydrated = validCanonical?.[otherPlatform] ?? systemVariantToThemeDraft(other, {});
     const slotIds = getInitialPreviewSlotIds(other.platform, other.overrides.uploadRefs, unhydrated.candidateSelections);
     const uploads = await hydratePreviewUploads(other.overrides.uploadRefs, slotIds, () => {});
-    const merged = mergeSystemVariantViews({
+    const merge = (active: ThemeDraft, counterpart: ThemeDraft) => mergeSystemVariantViews({
       templateId: saved.baseTemplateId,
-      active: { platform: saved.platform, view: validCanonical?.[saved.platform] ? { ...validCanonical[saved.platform]!, uploads: activeView.uploads } : activeView },
-      other: { platform: other.platform, view: { ...unhydrated, uploads } },
+      active: { platform: saved.platform, view: active },
+      other: { platform: other.platform, view: counterpart },
     });
+    let merged;
+    try {
+      merged = merge(validCanonical?.[saved.platform] ? { ...validCanonical[saved.platform]!, uploads: activeView.uploads } : activeView, { ...unhydrated, uploads });
+    } catch {
+      merged = merge(activeView, { ...systemVariantToThemeDraft(other, {}), uploads });
+    }
     return {
       roleDraft: merged.roleDraft,
       view: merged.view,
