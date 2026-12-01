@@ -328,7 +328,7 @@ export function ChatroomPreview({
             <button
               key={`${hotspot.slotId}-${index}-${hotspot.y}`}
               type="button"
-              className="absolute z-20 bg-transparent"
+              className="absolute z-20 rounded-xl bg-transparent hover:outline hover:outline-2 hover:outline-tt-focus-ring focus-visible:outline focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               style={{
                 left: `${(hotspot.x / previewCanvasWidth) * 100}%`,
                 top: `${(hotspot.y / contentCanvasHeight) * 100}%`,
@@ -612,6 +612,7 @@ function drawChatPreview(
       fill: message.mine ? (defaults?.myBubble ?? "#facc15") : (defaults?.friendBubble ?? "#ffffff"),
       textColor: message.mine ? myBubbleTextColor : friendBubbleTextColor,
       selected: selectedSlotId === slot?.id,
+      selectionColor: "#5e5e5e",
     });
 
     if (slot) hotspots.push({ slotId: slot.id, x, y, width: size.width, height: size.height });

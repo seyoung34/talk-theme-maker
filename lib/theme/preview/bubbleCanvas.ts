@@ -24,9 +24,10 @@ export function drawBubble(
     fill: string;
     textColor: string;
     selected?: boolean;
+    selectionColor?: string;
   },
 ) {
-  const { asset, edit, platform, x, y, width, height, text, fill, textColor, selected = false } = options;
+  const { asset, edit, platform, x, y, width, height, text, fill, textColor, selected = false, selectionColor = "#60a5fa" } = options;
   const flipX = Boolean(edit?.flipX);
 
   if (asset) {
@@ -60,7 +61,7 @@ export function drawBubble(
   // 글자는 미러링하지 않으므로 글자 영역만 같은 축으로 뒤집어 준다.
   const contentRect = mirrorContentRect(getPreviewContentRect(asset, platform, edit, x, y, width, height), flipX, x, width);
   if (selected) {
-    ctx.strokeStyle = "#60a5fa";
+    ctx.strokeStyle = selectionColor;
     ctx.lineWidth = 6;
     roundRect(ctx, x - 4, y - 4, width + 8, height + 8, 34);
     ctx.stroke();
