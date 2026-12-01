@@ -135,6 +135,13 @@ describe("나인패치 marker 해석", () => {
     );
   });
 
+  it.each([false, true])("geometry 정본에서 legacy 값이 빠져도 Android 9-patch 마커는 같다 (flipX=%s)", (flipX) => {
+    const legacy = { geometry, markers: storedMarkers, insets: { top: 1, right: 2, bottom: 3, left: 4 }, stretch: { x: 1, y: 1 }, flipX };
+    expect(resolveAndroidNinePatchMarkers({ geometry, flipX }, sourceMarkers, 80, 50)).toEqual(
+      resolveAndroidNinePatchMarkers(legacy, sourceMarkers, 80, 50),
+    );
+  });
+
   it("geometry가 없으면 저장된 marker를 그대로 쓴다", () => {
     expect(resolveAndroidNinePatchMarkers({ markers: storedMarkers }, sourceMarkers, 80, 50)).toBe(storedMarkers);
   });

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { getIosSourceCanvas, getPreviewContentRect, mirrorContentRect, stretchPointToInsets } from "@/lib/theme/preview/bubbleCanvas";
+import { describe, expect, it, vi } from "vitest";
+import { drawBubble, getIosSourceCanvas, getPreviewContentRect, mirrorContentRect, stretchPointToInsets } from "@/lib/theme/preview/bubbleCanvas";
 import { centeredBubbleGeometry } from "@/lib/theme/bubbleGeometry";
 import type { BubbleAsset, BubbleSlot } from "@/lib/theme/types";
 
@@ -51,6 +51,18 @@ describe("stretchPointToInsets", () => {
 });
 
 describe("getPreviewContentRect", () => {
+  it.each(["android", "ios"] as const)("%s geometry 프리뷰는 legacy 필드 유무와 무관하게 같은 그림과 텍스트 영역을 만든다", (platform) => {
+    const asset = bubbleAsset("bubble.9.png", "me", 80, 50);
+    const geometry = { stretch: { x: 30, y: 20 }, contentInsets: { top: 8, right: 12, bottom: 10, left: 14 } };
+    const legacy = { geometry, markers: { top: { start: 1, end: 3 }, left: { start: 1, end: 3 }, bottom: { start: 2, end: 40 }, right: { start: 2, end: 30 } }, insets: { top: 1, right: 2, bottom: 3, left: 4 }, stretch: { x: 1, y: 2 } };
+    const canonical = { geometry };
+    const render = (edit: typeof canonical) => {
+      const ctx = { drawImage: vi.fn(), fillText: vi.fn(), measureText: vi.fn(() => ({ width: 10 })) } as unknown as CanvasRenderingContext2D;
+      drawBubble(ctx, { asset, edit, platform, x: 0, y: 0, width: 160, height: 100, text: "text", fill: "white", textColor: "black" });
+      return { images: vi.mocked(ctx.drawImage).mock.calls, text: vi.mocked(ctx.fillText).mock.calls, rect: getPreviewContentRect(asset, platform, edit, 0, 0, 160, 100) };
+    };
+    expect(render(canonical)).toEqual(render(legacy));
+  });
   it("에셋이 없으면 고정 여백 사각형을 쓴다", () => {
     expect(getPreviewContentRect(null, "ios", undefined, 10, 20, 200, 120)).toEqual({ x: 38, y: 40, width: 144, height: 80 });
   });
