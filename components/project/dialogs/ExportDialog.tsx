@@ -22,6 +22,7 @@ export function ExportDialog({
   isCancellingExport: boolean; onCancelExport: () => void;
 }) {
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [returnFocus] = useState(() => typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
   const steps = getExportProgressSteps(exportMode);
   const exportNameError = platform === "ios" && (exportName.trim().length === 0 || exportName.trim().length > 80) ? "테마 이름은 1~80자로 입력해 주세요." : null;
   const canSubmit = exportName.trim().length > 0 && !exportNameError;
@@ -54,7 +55,7 @@ export function ExportDialog({
     <Dialog.Root open onOpenChange={(open) => { if (!open && canCloseWhileExporting) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[100] bg-[rgba(15,23,42,0.48)] backdrop-blur-[2px]" />
-        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[620px] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[22px] border border-[#e2e8f0] bg-white shadow-[0_24px_72px_rgba(15,23,42,0.24)] focus:outline-none" onEscapeKeyDown={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }}>
+        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] max-w-[620px] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[22px] border border-[#e2e8f0] bg-white shadow-[0_24px_72px_rgba(15,23,42,0.24)] focus:outline-none" onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus?.focus(); }} onEscapeKeyDown={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }}>
           <div className="flex items-start justify-between gap-4 border-b border-[#e2e8f0] px-5 py-4">
             <div className="grid gap-1"><Dialog.Title className="text-lg font-bold text-[#0f172a]">{dialogTitle}</Dialog.Title><Dialog.Description className="text-xs font-medium text-[#64748b]">{dialogDescription}</Dialog.Description></div>
             <Dialog.Close asChild><button type="button" className="grid size-9 shrink-0 place-items-center rounded-full text-[#64748b] transition hover:bg-[#f1f5f9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] disabled:cursor-not-allowed disabled:opacity-40" disabled={!canCloseWhileExporting} aria-label="다운로드 창 닫기"><X size={18} /></button></Dialog.Close>
