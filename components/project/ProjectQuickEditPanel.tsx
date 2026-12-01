@@ -239,7 +239,7 @@ export function ProjectQuickEditPanel({
         onRemoveUpload={(uploadId) => onRemoveUpload(slot, uploadId)}
       />
 
-      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-5 shadow-[0_12px_28px_rgba(15,23,42,0.04)]">
+      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-5 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:shadow-none">
         {slot.kind === "color" ? (
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} imageColorPalette={imageColorPalette} imageColorPaletteError={imageColorPaletteError} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} />
         ) : (
@@ -483,7 +483,7 @@ function CandidatePicker({
     : "flex gap-3 overflow-x-auto pb-2 [scrollbar-color:var(--tt-line-strong)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--tt-line-strong)]";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
+    <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <h2 className="mr-2 text-base font-semibold text-[var(--tt-ink)]">{slot.label}</h2>
@@ -491,7 +491,7 @@ function CandidatePicker({
             <button
               key={group.key}
               type="button"
-              className={`tt-press inline-flex h-9 items-center rounded-full border px-3.5 text-[12px] font-semibold transition ${activeGroup.key === group.key ? "border-[var(--tt-link)] bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]" : "border-[var(--tt-line)] bg-[var(--tt-surface-faint)] text-[var(--tt-ink-soft)] hover:bg-white"
+              className={`tt-press inline-flex h-9 items-center rounded-full border border-transparent px-3.5 text-[12px] font-semibold transition ${activeGroup.key === group.key ? "bg-[var(--tt-surface-quiet)] font-bold text-[var(--tt-ink)]" : "text-[var(--tt-ink-soft)] hover:bg-[var(--tt-surface-faint)]"
                 }`}
               onClick={() => setActiveTab(group.key)}
             >
@@ -581,7 +581,7 @@ function CandidateCard({
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
         className={`grid w-full gap-2 rounded-2xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
-          ? "border-[var(--tt-link)] bg-[var(--tt-surface-quiet)] shadow-[inset_0_0_0_1px_var(--tt-line-strong)]"
+          ? "border-transparent bg-[var(--tt-surface-quiet)] font-bold"
           : candidate.active
             ? "border-[var(--tt-line-strong)] bg-white"
             : "border-[var(--tt-line)] bg-white hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)]"

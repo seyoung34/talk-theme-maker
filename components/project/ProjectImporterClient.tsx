@@ -1870,7 +1870,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 />
               </div>
 
-              <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-3 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/95 p-3 shadow-[0_12px_28px_rgba(15,23,42,0.09)] backdrop-blur-sm md:grid-cols-[224px_minmax(0,1fr)] md:gap-0 lg:order-none xl:grid-cols-[248px_minmax(0,1fr)]">
+              <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-3 overflow-hidden p-3 md:grid-cols-[224px_minmax(0,1fr)] md:gap-0 lg:order-none xl:grid-cols-[248px_minmax(0,1fr)]">
                 <ProjectGroupRail
                   groups={groups}
                   activeGroup={activeGroup}
