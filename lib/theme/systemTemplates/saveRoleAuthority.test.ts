@@ -209,7 +209,7 @@ describe("runRoleAuthoritySave", () => {
     const second = await run(recolor("#FFABCDEF"), "android", { propagateRoles: first.result.partial.failed[0].roles });
     expect(fake.events.filter((event) => event.startsWith("variant-update"))).toEqual(["variant-update:ios"]);
     expect(fake.table[0].updated_at).toBe(activeStamp);
-    expect(fake.table[1].colors["ios-main-text-color"]).toBe("#FFABCDEF");
+    expect(fake.table[1].colors).toMatchObject({ "ios-main-text-color": "#FFABCDEF" });
     expect(second.result.partial).toEqual({ ok: ["ios"], failed: [] });
   });
 
