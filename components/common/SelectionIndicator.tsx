@@ -27,6 +27,11 @@ export function SelectionIndicator({ activeKey, className = "" }: { activeKey: s
       const reduced = prefersReducedMotion();
       if (!initialized.current || !animateMove || reduced) {
         left.set(next.left); right.set(next.right); top.set(next.top); bottom.set(next.bottom);
+        // Motion values render on the next frame; apply the measured box now so the
+        // server-rendered fallback can be removed without a blank frame.
+        if (ref.current) {
+          Object.assign(ref.current.style, { left: `${next.left}px`, right: `${next.right}px`, top: `${next.top}px`, bottom: `${next.bottom}px`, opacity: initialized.current && animateMove && reduced ? "0" : "1" });
+        }
         if (initialized.current && animateMove && reduced) {
           opacity.set(0);
           controls.push(animate(opacity, 1, spring.reduced));
