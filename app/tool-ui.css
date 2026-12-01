@@ -167,3 +167,7 @@
     opacity: 0.85;
   }
 }
+/* Keep the selected pill visible in server markup until it has been measured. */
+.tt-selection-group:not([data-indicator-ready]) > [data-indicator-active] {
+  background-color: var(--tt-ink);
+}
