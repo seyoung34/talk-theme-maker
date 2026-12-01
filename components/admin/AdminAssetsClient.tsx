@@ -1049,7 +1049,7 @@ export default function AdminAssetsClient({ initialData }: {
 
   return (
     <main className="grid h-[100dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-tt-surface-faint text-tt-ink [--color-error-container:#fff1f2]">
-      <header className="flex min-h-12 items-center justify-between gap-4 border-b border-tt-line bg-white px-4 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
+      <header className="flex min-h-12 items-center justify-between gap-4 border-b border-tt-line bg-white px-4 shadow-[0_1px_0_rgba(0,0,0,0.03)]">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/admin" onClick={(event) => {
             if (isSavingAsset || blockBubbleWorkspaceChange()) { event.preventDefault(); return; }
@@ -1155,7 +1155,7 @@ export default function AdminAssetsClient({ initialData }: {
                     }
                   }}
                   className={`grid gap-2 rounded-2xl border-2 border-dashed px-4 py-5 transition ${dragActive
-                    ? "border-[var(--color-info)] bg-[var(--color-info-container)] shadow-[inset_0_0_0_1px_rgba(37,99,235,0.12)]"
+                    ? "border-[var(--color-info)] bg-[var(--color-info-container)] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]"
                     : "border-[var(--color-outline-variant)] bg-[var(--color-surface-low)]"
                     }`}
                   onDragEnter={(event) => {
@@ -1330,7 +1330,7 @@ export default function AdminAssetsClient({ initialData }: {
             <section inert={bubbleWorkspaceMode !== "library" && (isSavingAsset || isLoadingEditAsset)} className="relative grid min-h-0 min-w-0 content-start gap-4 bg-[var(--color-background)] p-4 [overflow-anchor:none] lg:col-start-2 lg:row-start-1 lg:h-full lg:overflow-y-auto lg:overscroll-y-contain lg:[scrollbar-gutter:stable]">
               {assetKind === "bubble" ? (
                 <div className="absolute left-1/2 top-3 z-30 -translate-x-1/2">
-                  <div className="pointer-events-auto inline-flex rounded-full border border-tt-line-strong bg-white/95 p-1 shadow-[0_8px_24px_rgba(37,99,235,0.16)] backdrop-blur">
+                  <div className="pointer-events-auto inline-flex rounded-full border border-tt-line-strong bg-white/95 p-1 shadow-[0_8px_24px_rgba(0,0,0,0.16)] backdrop-blur">
                     <button type="button" onClick={() => requestBubbleWorkspaceMode("library")} aria-label="말풍선 후보 라이브러리 보기" aria-pressed={bubbleWorkspaceMode === "library"} title="후보 라이브러리" className={`grid size-8 place-items-center rounded-full transition ${bubbleWorkspaceMode === "library" ? "bg-tt-ink text-white shadow-sm" : "text-tt-ink-muted hover:bg-tt-surface-faint hover:text-tt-ink-soft"}`}><Library size={15} aria-hidden="true" /></button>
                     <button type="button" onClick={() => requestBubbleWorkspaceMode("adjust")} aria-label="말풍선 편집 화면 보기" aria-pressed={bubbleWorkspaceMode !== "library"} title="말풍선 편집" className={`grid size-8 place-items-center rounded-full transition ${bubbleWorkspaceMode !== "library" ? "bg-tt-ink text-white shadow-sm" : "text-tt-ink-muted hover:bg-tt-surface-faint hover:text-tt-ink-soft"}`}><SlidersHorizontal size={15} aria-hidden="true" /></button>
                   </div>
@@ -1613,7 +1613,7 @@ export default function AdminAssetsClient({ initialData }: {
       <Dialog.Root open={isSaveConfirmOpen} onOpenChange={(open) => { if (!isSavingAsset) setIsSaveConfirmOpen(open); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[60] bg-tt-ink/35 backdrop-blur-[2px]" />
-          <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-tt-line bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.22)] outline-none">
+          <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-tt-line bg-white p-5 shadow-[0_24px_72px_rgba(0,0,0,0.22)] outline-none">
             <span className="mb-4 grid size-10 place-items-center rounded-xl bg-tt-surface-faint text-tt-ink-soft"><Save size={20} aria-hidden="true" /></span>
             <Dialog.Title className="text-xl font-extrabold text-tt-ink">{editingAsset ? "에셋 변경을 저장할까요?" : "관리 후보를 저장할까요?"}</Dialog.Title>
             <Dialog.Description className="mt-2 text-sm font-semibold leading-6 text-tt-ink-soft">{editingAsset ? "이름과 조정값을 저장합니다. 연결된 시스템 템플릿은 자동으로 재발행되지 않습니다." : "아래 정보를 확인한 뒤 저장하세요. 여러 파일을 선택하면 파일마다 하나의 관리 후보로 등록됩니다."}</Dialog.Description>
@@ -1641,7 +1641,7 @@ export default function AdminAssetsClient({ initialData }: {
         <Dialog.Portal>
           <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[60] bg-black/45 backdrop-blur-[2px]" />
           <Dialog.Content
-            className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-[var(--color-outline-variant)] bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.24)] outline-none"
+            className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-[var(--color-outline-variant)] bg-white p-5 shadow-[0_24px_72px_rgba(0,0,0,0.24)] outline-none"
             onEscapeKeyDown={(event) => { if (deletingAssetId) event.preventDefault(); }}
             onPointerDownOutside={(event) => { if (deletingAssetId) event.preventDefault(); }}
           >
