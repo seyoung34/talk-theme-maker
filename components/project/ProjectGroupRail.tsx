@@ -101,7 +101,7 @@ export function ProjectGroupRail({
             <button
               key={group}
               type="button"
-              className={`min-w-[104px] shrink-0 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition lg:min-w-0 ${group === activeGroup ? "border-[#bfdbfe] bg-white text-[#0f172a] shadow-sm" : "border-transparent bg-transparent text-[#6b7280] hover:border-[#e5e7eb] hover:bg-white hover:text-[#111827]"}`}
+              className={`tt-press min-w-[104px] shrink-0 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition lg:min-w-0 ${group === activeGroup ? "border-[#bfdbfe] bg-white text-[#0f172a] shadow-sm" : "border-transparent bg-transparent text-[#6b7280] hover:border-[#e5e7eb] hover:bg-white hover:text-[#111827]"}`}
               onClick={() => onSelectGroup(group)}
             >
               {groupLabels[group]}

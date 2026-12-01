@@ -1,0 +1,169 @@
+/*
+ * Shared look and motion for the tool areas (editor, account, billing, admin).
+ * Values come from tokens.css (--tt-*). Markup is not touched here: components opt in with a class
+ * (`tt-press`, `radix-*`) or are matched by an attribute they already carry.
+ *
+ * Why some rules are not in a Tailwind layer: Tailwind utilities live in @layer, so an un-layered
+ * rule beats them regardless of specificity. Rules that must override a utility (focus outline
+ * color, press transition) are un-layered on purpose; rules that a utility should still be able to
+ * override (default focus ring, save badge) sit in @layer.
+ */
+
+/* ---------- Focus ring ---------- */
+
+/*
+ * Default ring for anything keyboard-focusable that has no ring of its own. A utility such as
+ * `focus-visible:outline-none` or `focus-visible:outline-2` still wins over this layered rule.
+ * #5e5e5e is 6.48:1 on white and 5.9:1 on --tt-canvas (scripts/design-contrast.mjs), above the
+ * 4.5 target.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--tt-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Old per-component rings (`focus-visible:outline-[#2563eb]` and similar) set the color through a
+ * utility. Un-layered, this overrides only the color, so every ring in the tool areas ends up the
+ * same neutral gray without changing widths or offsets.
+ */
+:focus-visible {
+  outline-color: var(--tt-focus-ring);
+}
+
+/* ---------- Press (jelly) ---------- */
+
+/*
+ * Main buttons, toggles and chips only. Slot rows, inputs and candidate tiles do not get this.
+ * Pressing squashes the control; letting go springs back along the `quick` step (lib/motion.ts).
+ * `transition` is set here (not in a layer) so it replaces the utility `transition` / `transition-colors`
+ * and still carries the color changes those utilities provided.
+ */
+.tt-press,
+[data-platform-toggle] [aria-pressed] {
+  transition:
+    transform 520ms var(--tt-ease-quick),
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+.tt-press:not(:disabled):not([aria-disabled="true"]):active,
+[data-platform-toggle] [aria-pressed]:not(:disabled):not([aria-disabled="true"]):active {
+  transform: var(--tt-press-scale);
+  transition-duration: 110ms;
+  transition-timing-function: ease-out;
+}
+
+/* ---------- Radix surfaces ---------- */
+
+/*
+ * Enter uses the spring steps (snappy for small floating surfaces, panel for dialogs); leave is
+ * shorter and does not overshoot. The `closed` rules matter: Radix keeps the element mounted
+ * until the running animation ends, so without one the surface would vanish with no exit.
+ * `forwards` holds the last frame so it does not flash back to visible before it unmounts.
+ * Translate for centering uses the individual `translate` property (Tailwind v4), so the
+ * `transform` animated here does not fight it.
+ */
+@keyframes tt-dialog-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tt-dialog-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes tt-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes tt-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.98); } }
+@keyframes tt-float-in { from { opacity: 0; transform: translate(var(--tt-from-x, 0), var(--tt-from-y, 0)) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes tt-float-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.97); } }
+
+.radix-dialog-overlay[data-state="open"] { animation: tt-dialog-overlay-in 180ms ease-out; }
+.radix-dialog-overlay[data-state="closed"] { animation: tt-dialog-overlay-out 140ms var(--tt-ease-exit) forwards; }
+.radix-dialog-content[data-state="open"] { animation: tt-dialog-in 360ms var(--tt-ease-panel) both; }
+.radix-dialog-content[data-state="closed"] { animation: tt-dialog-out 140ms var(--tt-ease-exit) forwards; }
+
+/*
+ * Hand-built dialogs (exit / save / external-browser notice) are not Radix: they mount and unmount
+ * with their parent, so only the enter animation applies. Same motion as the Radix ones.
+ */
+.tt-dialog-overlay { animation: tt-dialog-overlay-in 180ms ease-out; }
+.tt-dialog-card { animation: tt-dialog-in 360ms var(--tt-ease-panel) both; }
+
+.radix-popover-content,
+.radix-tooltip-content {
+  --tt-from-x: 0px;
+  --tt-from-y: 0px;
+}
+.radix-popover-content[data-side="top"], .radix-tooltip-content[data-side="top"] { --tt-from-y: 4px; }
+.radix-popover-content[data-side="bottom"], .radix-tooltip-content[data-side="bottom"] { --tt-from-y: -4px; }
+.radix-popover-content[data-side="left"], .radix-tooltip-content[data-side="left"] { --tt-from-x: 4px; }
+.radix-popover-content[data-side="right"], .radix-tooltip-content[data-side="right"] { --tt-from-x: -4px; }
+
+.radix-popover-content { transform-origin: var(--radix-popover-content-transform-origin); }
+.radix-tooltip-content { transform-origin: var(--radix-tooltip-content-transform-origin); }
+.radix-popover-content[data-state="open"] { animation: tt-float-in 260ms var(--tt-ease-snappy) both; }
+.radix-popover-content[data-state="closed"] { animation: tt-float-out 120ms var(--tt-ease-exit) forwards; }
+.radix-tooltip-content[data-state="delayed-open"],
+.radix-tooltip-content[data-state="instant-open"] { animation: tt-float-in 220ms var(--tt-ease-snappy) both; }
+.radix-tooltip-content[data-state="closed"] { animation: tt-float-out 100ms var(--tt-ease-exit) forwards; }
+
+/* ---------- Toast and save badge ---------- */
+
+@keyframes tt-toast-in { from { opacity: 0; transform: translateY(-10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes tt-badge-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+
+.tt-toast { animation: tt-toast-in 360ms var(--tt-ease-panel) both; }
+
+/*
+ * Compact shape for the autosave badge. Padding is cancelled by an equal negative margin so the badge
+ * takes the same room in the header and action bar as before. It sits in @layer components so
+ * utilities such as `sr-only` (padding/margin reset) still win.
+ */
+@layer components {
+  .tt-save-badge {
+    border-radius: var(--tt-radius-control);
+    background: var(--tt-surface-faint);
+    padding: 2px 8px;
+    margin: -2px -8px;
+    animation: tt-badge-in 240ms var(--tt-ease-snappy) both;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+
+/*
+ * Global switch. Animations and transitions finish in one frame instead of being removed, so
+ * `animationend` / `transitionend` listeners (and Radix unmounting) still fire. Spinners keep
+ * turning: they show that work is in progress, not decoration. JS-driven motion reads the same
+ * preference through prefersReducedMotion() in lib/motion.ts.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .radix-popover-content,
+  .radix-dialog-overlay,
+  .radix-dialog-content,
+  .radix-tooltip-content,
+  .tt-dialog-overlay,
+  .tt-dialog-card,
+  .tt-toast,
+  .tt-save-badge { animation: none !important; }
+
+  .tt-press:not(:disabled):not([aria-disabled="true"]):active,
+  [data-platform-toggle] [aria-pressed]:not(:disabled):not([aria-disabled="true"]):active {
+    transform: none;
+    opacity: 0.85;
+  }
+}

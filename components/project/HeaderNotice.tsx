@@ -28,24 +28,25 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
+  // Neutral surface for every tone; the tone shows as a colored left edge (status colors only).
   const noticeToneClass =
     notice.tone === "success"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      ? "border-l-[#047857]"
       : notice.tone === "warning"
-        ? "border-amber-200 bg-amber-50 text-amber-800"
+        ? "border-l-[#c2410c]"
         : notice.tone === "error"
-          ? "border-rose-200 bg-rose-50 text-rose-800"
-          : "border-sky-200 bg-sky-50 text-sky-800";
+          ? "border-l-[#be123c]"
+          : "border-l-tt-ink-muted";
 
   return (
-    <div className={`pointer-events-auto fixed left-1/2 top-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-[0_18px_40px_rgba(15,23,42,0.14)] backdrop-blur-sm ${noticeToneClass}`}>
+    <div className={`tt-toast pointer-events-auto fixed left-1/2 top-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-4 py-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
       {/* 자르지 않는다. 어느 슬롯이 막고 있는지 같은 정보가 잘리면 알림의 쓸모가 없어진다. */}
       {/* 줄바꿈이 있는 안내(예: 용량이 큰 이미지 목록)를 그대로 그린다. 줄바꿈이 없는 알림에는 영향이 없다. */}
       <span className="min-w-0 flex-1 whitespace-pre-line">{notice.message}</span>
       {notice.action ? (
         <button
           type="button"
-          className="shrink-0 rounded-lg border border-current/25 px-2.5 py-1 text-xs font-black transition hover:bg-current/10"
+          className="tt-press shrink-0 rounded-lg border border-tt-line-strong px-2.5 py-1 text-xs font-black hover:bg-tt-surface-quiet"
           onClick={() => {
             notice.action?.onAct();
             onDismiss();
@@ -54,7 +55,7 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
           {notice.action.label}
         </button>
       ) : null}
-      <button type="button" className="shrink-0 text-current/70 hover:text-current" onClick={onDismiss} aria-label="알림 닫기">
+      <button type="button" className="shrink-0 text-tt-ink-muted hover:text-tt-ink" onClick={onDismiss} aria-label="알림 닫기">
         닫기
       </button>
     </div>

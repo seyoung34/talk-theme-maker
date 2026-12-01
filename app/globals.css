@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./tool-ui.css";
 @import "pretendard/dist/web/static/pretendard.css";
 
 /*
@@ -138,26 +139,6 @@ select {
   box-shadow: 0 2px 6px rgb(15 23 42 / 0.25);
 }
 
-@keyframes radix-popover-in {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes radix-dialog-overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes radix-dialog-content-in {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes radix-tooltip-in {
-  from { opacity: 0; transform: translateX(-4px) scale(0.98); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
-}
-
 @keyframes signup-email-form-in {
   from { opacity: 0; transform: translateY(-8px) scaleY(0.96); }
   to { opacity: 1; transform: translateY(0) scaleY(1); }
@@ -207,11 +188,7 @@ select {
   to { background-position: -200% 0; }
 }
 
-.radix-popover-content[data-state="open"] { animation: radix-popover-in 150ms ease-out; }
-.radix-dialog-overlay[data-state="open"] { animation: radix-dialog-overlay-in 160ms ease-out; }
-.radix-dialog-content[data-state="open"] { animation: radix-dialog-content-in 180ms ease-out; }
-.radix-tooltip-content[data-state="delayed-open"],
-.radix-tooltip-content[data-state="instant-open"] { animation: radix-tooltip-in 140ms ease-out; }
+/* Radix popover / dialog / tooltip enter and exit: see tool-ui.css. */
 
 .preview-selection-motion[data-selection-pulse="0"] [class*="ring-[#60a5fa]"],
 .preview-selection-motion[data-selection-pulse="0"] [class*="border-[#60a5fa]"] {
@@ -235,10 +212,6 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .radix-popover-content,
-  .radix-dialog-overlay,
-  .radix-dialog-content,
-  .radix-tooltip-content,
   .preview-selection-motion [class*="ring-[#60a5fa]"],
   .preview-selection-motion [class*="border-[#60a5fa]"] { animation: none !important; }
 
