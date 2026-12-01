@@ -486,7 +486,7 @@ function CandidatePicker({
     <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-base font-semibold text-[var(--tt-ink)]">{slot.label}</h2>
+          <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
           {groups.map((group) => (
             <button
               key={group.key}
