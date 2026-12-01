@@ -1,6 +1,7 @@
 "use client";
 
 import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis } from "lucide-react";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { isSlotVisibleInSection, sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import type { ThemeSection } from "@/lib/theme/types";
@@ -32,16 +33,18 @@ export function MobileSectionNav({
 
   return (
     <nav
-      className="flex w-full min-w-0 touch-pan-x snap-x snap-mandatory gap-0.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="relative flex w-full min-w-0 touch-pan-x snap-x snap-mandatory gap-0.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       aria-label="화면 선택"
     >
+      <SelectionIndicator activeKey={activeSection} className="rounded-xl bg-tt-surface-quiet" />
       {visibleSections.map((section) => {
         const active = activeSection === section;
         return (
           <button
             key={section}
             type="button"
-            className={`tt-press grid min-h-[52px] min-w-[47px] flex-1 shrink-0 snap-start place-items-center gap-0.5 rounded-xl px-0.5 py-1.5 transition focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${active ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-muted hover:bg-tt-surface-faint hover:text-tt-ink"}`}
+            data-indicator-active={active ? "" : undefined}
+            className={`tt-press relative z-10 grid min-h-[52px] min-w-[47px] flex-1 shrink-0 snap-start place-items-center gap-0.5 rounded-xl px-0.5 py-1.5 transition focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${active ? "text-tt-ink" : "text-tt-ink-muted hover:bg-tt-surface-faint hover:text-tt-ink"}`}
             onClick={() => onSelectSection(section)}
             aria-label={sectionLabels[section]}
             aria-current={active ? "page" : undefined}

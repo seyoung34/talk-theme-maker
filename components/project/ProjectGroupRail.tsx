@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
+
 import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, Info, Link2, SlidersHorizontal } from "lucide-react";
@@ -96,12 +98,14 @@ export function ProjectGroupRail({
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
     <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-tt-panel border border-tt-line bg-tt-surface-faint p-3 md:max-h-none"}>
-        <div className={`flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
+        <div className={`relative flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
+          <SelectionIndicator activeKey={activeGroup} className={`rounded-xl border border-tt-line-strong ${variant === "sheet" ? "bg-tt-surface shadow-sm" : "bg-tt-surface-quiet"}`} />
           {groups.map((group) => (
             <button
               key={group}
               type="button"
-              className={`tt-press min-w-[104px] shrink-0 border px-3 py-2.5 text-left text-sm font-semibold lg:min-w-0 ${variant === "sheet" ? "rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" : "rounded-xl transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"} ${variant === "sheet" ? (group === activeGroup ? "border-tt-line-strong bg-tt-surface text-tt-ink shadow-sm" : "border-transparent bg-transparent text-tt-ink-muted hover:border-tt-line hover:bg-tt-surface hover:text-tt-ink") : (group === activeGroup ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink" : "border-transparent bg-transparent text-tt-ink-muted hover:border-tt-line hover:bg-tt-surface hover:text-tt-ink")}`}
+              data-indicator-active={group === activeGroup ? "" : undefined}
+              className={`tt-press relative z-10 min-h-10 min-w-[104px] shrink-0 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring lg:min-w-0 ${group === activeGroup ? "text-tt-ink" : "text-tt-ink-muted hover:border-tt-line hover:bg-tt-surface hover:text-tt-ink"}`}
               onClick={() => onSelectGroup(group)}
             >
               {groupLabels[group]}
