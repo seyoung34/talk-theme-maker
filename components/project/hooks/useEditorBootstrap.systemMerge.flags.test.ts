@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const takeTemplateStartPayload = vi.fn();
 const getMetadata = vi.fn();
 const getVariantMetadataByBundle = vi.fn();
+const getFreshRoleViews = vi.fn();
 
 vi.mock("@/components/project/editorSession", () => ({ persistEditorSession: vi.fn(), takeTemplateStartPayload: (...args: unknown[]) => takeTemplateStartPayload(...args) }));
 vi.mock("@/lib/theme/project/autosaveDraft", () => ({ readAutosaveDraft: vi.fn(async () => null), clearAutosaveDraft: vi.fn(async () => undefined) }));
@@ -18,6 +19,7 @@ vi.mock("@/lib/theme/systemTemplates", () => ({
   systemTemplateRepository: {
     getMetadata: (...args: unknown[]) => getMetadata(...args),
     getVariantMetadataByBundle: (...args: unknown[]) => getVariantMetadataByBundle(...args),
+    getFreshRoleViews: (...args: unknown[]) => getFreshRoleViews(...args),
     get: vi.fn(),
   },
 }));
@@ -88,6 +90,7 @@ beforeEach(() => {
   takeTemplateStartPayload.mockReset();
   getMetadata.mockReset().mockImplementation(async (id: string) => (id === "v-android" ? androidVariant() : null));
   getVariantMetadataByBundle.mockReset().mockImplementation(async () => iosVariant());
+  getFreshRoleViews.mockReset().mockResolvedValue(null);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -95,6 +98,22 @@ afterEach(() => {
 });
 
 describe("시스템 템플릿 전환 플래그", () => {
+  it("정본 읽기 플래그가 꺼지면 정본 조회를 하지 않는다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "0");
+    await openAndroid(createOptions());
+    expect(getFreshRoleViews).not.toHaveBeenCalled();
+  });
+  it("정본 읽기 플래그가 켜지면 정본 뷰를 합친다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    const android = systemVariantToThemeDraft(androidVariant(), {});
+    const ios = systemVariantToThemeDraft(iosVariant(), {});
+    ios.colors[slotId("tab_text_color", "ios")] = "#FFABCDEF";
+    getFreshRoleViews.mockResolvedValue({ android, ios });
+    const options = createOptions();
+    await openAndroid(options);
+    expect(getFreshRoleViews).toHaveBeenCalledWith("bundle-1");
+    expect(seeded(options)!.colors.tab_text_color).toBe("#FFABCDEF");
+  });
   it.each([["0"], [""], ["true"]])("플래그가 %j이면 합치지 않는다 — 반대 variant 조회·수화 없음, 뷰와 정본이 지금 열기와 같다", async (value) => {
     vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", value);
     const options = createOptions();

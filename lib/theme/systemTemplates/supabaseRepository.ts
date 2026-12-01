@@ -18,6 +18,12 @@ import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { parseBubbleGeometryMap } from "@/lib/theme/bubbleGeometry";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
+import { isRoleDraftFresh } from "@/lib/theme/role/systemStore/signature";
+import { composeRoleDraft, type SystemVariantRow } from "@/lib/theme/role/systemStore/classify";
+import { isRoleDraftShape } from "@/lib/theme/role/persistence";
+import { projectSystemStoreDraft, type SystemStoreIds } from "@/lib/theme/role/systemStore/projection";
+import type { RoleDraft } from "@/lib/theme/role/projection";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
 
 type BundleRow = {
   id: string;
@@ -61,6 +67,26 @@ type PreviousVariantStorage = {
 type VariantStorageRow = Pick<VariantRow, "id" | "bundle_id" | "upload_refs" | "preview_metadata">;
 
 export const systemTemplateRepository: SystemTemplateRepository = {
+  async getFreshRoleViews(bundleId) {
+    try {
+      const client = createClient();
+      const bundleResult = await client.from("system_template_bundles").select("id,role_draft,role_draft_schema,role_draft_sigs").eq("id", bundleId).maybeSingle();
+      if (bundleResult.error || !bundleResult.data) return null;
+      const variantsResult = await client.from("system_template_variants").select("id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs").eq("bundle_id", bundleId);
+      if (variantsResult.error || !variantsResult.data) return null;
+      const bundle = bundleResult.data as unknown as { id: string; role_draft: unknown; role_draft_schema: number | null; role_draft_sigs: unknown };
+      const variants = variantsResult.data as unknown as SystemVariantRow[];
+      if (!await isRoleDraftFresh(bundle, variants)) return null;
+      const stored = bundle.role_draft as { schema: number; base: RoleDraft; overrides: Record<ThemePlatform, RoleDraft>; ids: Record<ThemePlatform, SystemStoreIds> };
+      if (stored.schema !== 1 || !isRoleDraftShape(stored.base) || !stored.overrides || !isRoleDraftShape(stored.overrides.android) || !isRoleDraftShape(stored.overrides.ios) || !stored.ids) return null;
+      const views: Partial<Record<ThemePlatform, ThemeDraft>> = {};
+      for (const row of variants) {
+        const platform = row.platform as ThemePlatform;
+        views[platform] = projectSystemStoreDraft(composeRoleDraft(stored.base, stored.overrides[platform]), platform, stored.ids[platform]);
+      }
+      return views;
+    } catch { return null; }
+  },
   async list() {
     const supabase = createClient();
     const { data, error } = await supabase
