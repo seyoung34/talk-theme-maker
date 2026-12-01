@@ -28,6 +28,11 @@ function findSlot(id: string): ThemeAssetSlot {
 }
 
 describe("iOS bubble export defaults", () => {
+  it.each([false, true])("geometry 정본에서 legacy 값이 빠져도 iOS CSS는 같다 (flipX=%s)", (flipX) => {
+    const geometry = { stretch: { x: 60, y: 30 }, contentInsets: { top: 30, right: 45, bottom: 15, left: 24 } };
+    const fallback = [{ top: 10, right: 17, bottom: 7, left: 11 }, { x: 17, y: 17 }, 3, { width: 300, height: 150 }] as const;
+    expect(getIosCssValues({ geometry, flipX }, ...fallback)).toEqual(getIosCssValues({ geometry, flipX, insets: { top: 1, right: 2, bottom: 3, left: 4 }, stretch: { x: 1, y: 2 } }, ...fallback));
+  });
   it("basic 말풍선은 Android의 1/2 변형과 같은 네 개의 기본 artwork를 사용한다", () => {
     const bubbleSlots = iosThemeSlots.filter((slot) => (
       slot.role === "bubble_me_1"

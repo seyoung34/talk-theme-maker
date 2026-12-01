@@ -7,6 +7,7 @@ import { assertValidTemplateName } from "@/lib/theme/templateName";
 const storeName = themeDatabaseStores.systemTemplates;
 
 export const localSystemTemplateRepository: SystemTemplateRepository = {
+  async getFreshRoleViews() { return null; },
   async list() {
     const records = await withThemeDatabaseStore<SystemTemplateRecord[]>(storeName, "readonly", (store) => store.getAll());
     return records.map(toSummary).sort((a, b) => b.updatedAt - a.updatedAt);
