@@ -617,7 +617,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     }
     setBubbleBuilderOpen(true);
   };
-  const completion = getCompletion(slots, uploads, colors, candidateSelections, templateId, activeTemplate, authoringSlots);
+  getCompletion(slots, uploads, colors, candidateSelections, templateId, activeTemplate, authoringSlots);
   const {
     adminAssetCursor,
     adminAssetsWithPreview,
@@ -1739,7 +1739,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       {initialLoadState.status === "ready" ? (
         <div className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
           {viewportMode === "desktop" ? (
-            <header className="grid min-w-0 w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-1 py-1">
+            <header className="flex min-w-0 w-full items-center justify-between gap-4 px-1 py-1">
               <div className="flex items-center min-w-0 gap-2 justify-self-start md:gap-4">
                 <button
                   type="button"
@@ -1755,25 +1755,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                     {platform === "android" ? "Android" : "iOS"}
                   </div>
                 ) : null}
-              </div>
-
-              <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-3 overflow-hidden pl-12">
-                <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-tt-line md:w-24 md:flex-none">
-                  <div className="h-full rounded-full bg-tt-ink" style={{ width: `${completion.total > 0 ? Math.round((completion.ready / completion.total) * 100) : 0}%` }} />
-                </div>
-                <span className="shrink-0 text-xs font-semibold text-tt-ink-muted">
-                  {completion.ready}/{completion.total} 준비
-                </span>
-                <span className="hidden shrink-0 text-xs font-semibold text-tt-ink-soft lg:inline">
-                  {analysis.diagnostics.length > 0 ? `${analysis.diagnostics.length}개 확인 필요` : "문제 없음"}
-                </span>
-                <span className="hidden min-w-0 truncate text-xs font-medium text-tt-ink-muted xl:block">
-                  {sectionLabels[activeSection]} / {selectedSlot?.label ?? "선택된 요소 없음"}
-                </span>
                 <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" />
               </div>
 
-              <div className="col-start-2 row-span-2 row-start-1 flex max-w-full min-w-0 items-center justify-end gap-2">
+              <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
                 <Tooltip.Provider delayDuration={260}>
                   {isAdminMode ? (
                     <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
