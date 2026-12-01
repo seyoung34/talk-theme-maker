@@ -367,7 +367,7 @@ function SystemTemplateSkeletonCards({ count }: { count: number }) {
   return (
     <>
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="grid min-h-[392px] content-between rounded-[28px] border border-[var(--color-outline-variant)] bg-white/70 p-4 shadow-[0_16px_36px_rgba(42,103,103,0.04)]">
+        <div key={index} className="grid min-h-[392px] content-between rounded-[28px] border border-[var(--color-outline-variant)] bg-white/70 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.04)]">
           <div className="grid gap-4">
             <div className="aspect-[16/15] animate-pulse rounded-[22px] bg-[var(--color-surface-low)]" />
             <div className="grid gap-2">
@@ -415,7 +415,7 @@ function PublicationOptionGroup<T extends string>({
           return (
             <label
               key={option.value}
-              className={`grid cursor-pointer gap-1 rounded-[16px] border p-3 transition ${isSelected ? "border-[var(--color-primary)] bg-[var(--color-primary-container)]/45 shadow-[0_8px_20px_rgba(42,103,103,0.08)]" : "border-[var(--color-outline-variant)] bg-[var(--color-surface-low)] hover:bg-white"}`}
+              className={`grid cursor-pointer gap-1 rounded-[16px] border p-3 transition ${isSelected ? "border-[var(--color-primary)] bg-[var(--color-primary-container)]/45 shadow-[0_8px_20px_rgba(0,0,0,0.08)]" : "border-[var(--color-outline-variant)] bg-[var(--color-surface-low)] hover:bg-white"}`}
             >
               <span className="flex items-center gap-2 text-sm font-black text-[var(--color-on-surface)]">
                 <input
@@ -447,11 +447,11 @@ function PublicationTag(props: PublicationTagProps) {
   const statusClasses: Record<SystemTemplateStatus, string> = {
     draft: "border-amber-200 bg-amber-50 text-amber-800",
     published: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    archived: "border-slate-200 bg-slate-100 text-slate-600",
+    archived: "border-tt-line bg-tt-surface-quiet text-tt-ink-muted",
   };
   const visibilityClasses: Record<SystemTemplateVisibility, string> = {
-    private: "border-slate-200 bg-white text-slate-600",
-    public: "border-sky-200 bg-sky-50 text-sky-700",
+    private: "border-tt-line bg-white text-tt-ink-muted",
+    public: "border-tt-line-strong bg-tt-surface-quiet text-tt-ink",
   };
   const className = props.kind === "status" ? statusClasses[props.value] : visibilityClasses[props.value];
   const label = props.kind === "status"
@@ -531,8 +531,8 @@ function SystemTemplateManageModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[color:rgba(27,28,25,0.55)] p-4" role="dialog" aria-modal="true" aria-label={`${bundle.title} 관리`}>
-      <section className="grid max-h-[calc(100dvh-24px)] w-full max-w-5xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-white shadow-[0_28px_64px_rgba(42,103,103,0.2)] sm:max-h-[calc(100dvh-32px)] sm:rounded-[32px]">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[color:rgba(0,0,0,0.55)] p-4" role="dialog" aria-modal="true" aria-label={`${bundle.title} 관리`}>
+      <section className="grid max-h-[calc(100dvh-24px)] w-full max-w-5xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-white shadow-[0_28px_64px_rgba(0,0,0,0.2)] sm:max-h-[calc(100dvh-32px)] sm:rounded-[32px]">
         <header className="flex items-start justify-between gap-3 border-b border-[var(--color-outline-variant)] px-4 py-3 sm:px-5 sm:py-4">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--color-on-surface-variant)]">System template</p>
@@ -549,7 +549,7 @@ function SystemTemplateManageModal({
             <TemplateVisualPreview visual={bundle.visual} size="card" />
           </div>
           <div className="grid content-start gap-4">
-            <section className="grid gap-4 rounded-[22px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(42,103,103,0.06)] sm:p-5">
+            <section className="grid gap-4 rounded-[22px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(0,0,0,0.06)] sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-black uppercase tracking-[0.14em] text-[var(--color-on-surface-variant)]">Publication</p>
@@ -593,7 +593,7 @@ function SystemTemplateManageModal({
               </div>
             </section>
 
-            <section className="grid gap-4 rounded-[22px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(42,103,103,0.06)] sm:p-5">
+            <section className="grid gap-4 rounded-[22px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(0,0,0,0.06)] sm:p-5">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.14em] text-[var(--color-on-surface-variant)]">Tags</p>
                 <h3 className="mt-1 text-lg font-black text-[var(--color-on-surface)]">태그</h3>
@@ -724,7 +724,7 @@ function CreateSystemTemplateMenu({ onCreate }: { onCreate: (platform: ThemePlat
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} className="z-[60] w-64 rounded-xl border border-[var(--color-outline-variant)] bg-white p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.14)]">
+        <Popover.Content align="end" sideOffset={6} className="z-[60] w-64 rounded-xl border border-[var(--color-outline-variant)] bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.14)]">
           <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-black uppercase tracking-[0.08em] text-[var(--color-on-surface-variant)]">플랫폼 선택</p>
           {createOptions.map((option) => (
             <button
@@ -769,8 +769,8 @@ function RegeneratePreviewsConfirmDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[100] bg-[rgba(15,23,42,0.48)] backdrop-blur-sm" />
-        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid w-[calc(100%-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-2xl border border-[var(--color-outline-variant)] bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.2)] outline-none">
+        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[100] bg-[rgba(0,0,0,0.48)] backdrop-blur-sm" />
+        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid w-[calc(100%-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-2xl border border-[var(--color-outline-variant)] bg-white p-6 shadow-[0_24px_60px_rgba(0,0,0,0.2)] outline-none">
           <div className="grid gap-2">
             <Dialog.Title className="text-lg font-bold text-[var(--color-on-surface)]">모든 프리뷰를 다시 만들까요?</Dialog.Title>
             <Dialog.Description className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">
@@ -822,8 +822,8 @@ function PublicationSaveConfirmDialog({
   const willAppearInGallery = status === "published" && visibility === "public";
 
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center bg-[rgba(15,23,42,0.48)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="publication-save-title">
-      <section className="grid w-full max-w-[480px] gap-5 rounded-[28px] border border-[#e5e7eb] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.2)] sm:p-6">
+    <div className="fixed inset-0 z-[100] grid place-items-center bg-[rgba(0,0,0,0.48)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="publication-save-title">
+      <section className="grid w-full max-w-[480px] gap-5 rounded-[28px] border border-tt-line bg-white p-5 shadow-[0_24px_60px_rgba(0,0,0,0.2)] sm:p-6">
         <div className="grid gap-3">
           <span className="w-fit rounded-full bg-[var(--color-primary-container)] px-3 py-1 text-xs font-black text-[var(--color-on-primary-container)]">저장 확인</span>
           <div>
@@ -846,7 +846,7 @@ function PublicationSaveConfirmDialog({
           {error ? <p className="text-sm font-bold text-red-700" role="alert">{error}</p> : null}
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" className="rounded-xl border border-[#d1d5db] bg-white px-4 py-2.5 text-sm font-semibold text-[#334155] disabled:opacity-50" onClick={onClose} disabled={isSaving}>
+          <button type="button" className="rounded-xl border border-tt-line-strong bg-white px-4 py-2.5 text-sm font-semibold text-tt-ink-soft disabled:opacity-50" onClick={onClose} disabled={isSaving}>
             취소
           </button>
           <button type="button" className="rounded-xl bg-[var(--color-inverse-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-inverse-on-surface)] disabled:cursor-wait disabled:opacity-60" onClick={onConfirm} disabled={isSaving}>
@@ -873,15 +873,15 @@ function DeleteSystemTemplateDialog({
 }) {
   const targetLabel = platform ? `${bundle.title} ${platformLabel(platform)} variant` : `${bundle.title} 전체`;
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center bg-[rgba(15,23,42,0.42)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="시스템 템플릿 삭제">
-      <section className="grid w-full max-w-[440px] gap-5 rounded-[28px] border border-[#e5e7eb] bg-white p-5 shadow-[0_24px_60px_rgba(15,23,42,0.18)]">
+    <div className="fixed inset-0 z-[100] grid place-items-center bg-[rgba(0,0,0,0.42)] p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="시스템 템플릿 삭제">
+      <section className="grid w-full max-w-[440px] gap-5 rounded-[28px] border border-tt-line bg-white p-5 shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
         <div className="grid gap-2">
           <span className="w-fit rounded-full bg-red-50 px-3 py-1 text-xs font-black text-red-700">삭제 확인</span>
           <h3 className="font-[var(--font-display)] text-2xl font-semibold text-[var(--color-on-surface)]">{targetLabel}</h3>
           <p className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">삭제하면 DB와 관리자 목록, 템플릿 갤러리에서 사라집니다. 전체 삭제는 모든 플랫폼 버전도 함께 지웁니다.</p>
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" className="rounded-xl border border-[#d1d5db] bg-white px-4 py-2 text-sm font-semibold text-[#334155]" onClick={onClose} disabled={isDeleting}>
+          <button type="button" className="rounded-xl border border-tt-line-strong bg-white px-4 py-2 text-sm font-semibold text-tt-ink-soft" onClick={onClose} disabled={isDeleting}>
             취소
           </button>
           <button type="button" className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60" onClick={onConfirm} disabled={isDeleting}>

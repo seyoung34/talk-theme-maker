@@ -22,7 +22,7 @@ import type { ThemePlatform } from "@/lib/theme/types";
 export const TRANSPARENCY_CHECKER_STYLE: CSSProperties = {
   backgroundColor: "#ffffff",
   backgroundImage:
-    "linear-gradient(45deg, #dce1e5 25%, transparent 25%), linear-gradient(-45deg, #dce1e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #dce1e5 75%), linear-gradient(-45deg, transparent 75%, #dce1e5 75%)",
+    "linear-gradient(45deg, var(--tt-line) 25%, transparent 25%), linear-gradient(-45deg, var(--tt-line) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--tt-line) 75%), linear-gradient(-45deg, transparent 75%, var(--tt-line) 75%)",
   backgroundSize: "18px 18px",
   backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0",
 };
@@ -142,7 +142,7 @@ export function AdminAssetCard({
   const tileUrl = adminAssetListTileUrl(asset);
   const scopeLabel = getAdminAssetScopeLabel(describeAdminAssetScope(asset.targets));
   return (
-    <article aria-label={`${asset.title}${selected ? " · 수정 중" : ""}`} className={`relative grid gap-3 overflow-hidden rounded-[24px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(42,103,103,0.06)] transition duration-200 ${selected ? "ring-2 ring-[var(--color-info)]" : ""} ${deleting ? "opacity-70" : "hover:-translate-y-0.5 hover:shadow-[0_18px_36px_rgba(42,103,103,0.1)]"}`}>
+    <article aria-label={`${asset.title}${selected ? " · 수정 중" : ""}`} className={`relative grid gap-3 overflow-hidden rounded-[24px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(0,0,0,0.06)] transition duration-200 ${selected ? "ring-2 ring-[var(--color-info)]" : ""} ${deleting ? "opacity-70" : "hover:-translate-y-0.5 hover:shadow-[0_18px_36px_rgba(0,0,0,0.1)]"}`}>
       {deleting ? (
         <div className="absolute inset-0 z-10 grid place-items-center bg-white/70 backdrop-blur-[1px]" role="status" aria-live="polite">
           <span className="inline-flex items-center gap-2 rounded-full border border-red-100 bg-red-50 px-3 py-2 text-xs font-black text-red-700 shadow-sm">
@@ -208,7 +208,7 @@ export function AdminAssetDockCard({
 }) {
   const tileUrl = adminAssetListTileUrl(asset);
   return (
-    <article className="grid min-w-48 max-w-48 grid-rows-[76px_auto] gap-2 rounded-2xl border border-[var(--color-outline-variant)] bg-white p-2.5 shadow-[0_8px_18px_rgba(42,103,103,0.06)]">
+    <article className="grid min-w-48 max-w-48 grid-rows-[76px_auto] gap-2 rounded-2xl border border-[var(--color-outline-variant)] bg-white p-2.5 shadow-[0_8px_18px_rgba(0,0,0,0.06)]">
       <button type="button" onClick={onEdit} className="relative overflow-hidden rounded-xl border border-[var(--color-outline-variant)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-info)]" style={TRANSPARENCY_CHECKER_STYLE} aria-label={`${asset.title} 수정`}>
         <span className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: tileUrl ? `url(${tileUrl})` : undefined }} aria-hidden="true" />
         {warnings.length > 0 ? <span className="absolute right-1.5 top-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-800">확인 {warnings.length}</span> : null}
@@ -222,7 +222,7 @@ export function AdminAssetSkeletonGrid({ columns = 5 }: { columns?: 3 | 4 | 5 })
   return (
     <div className={`grid gap-3 sm:grid-cols-2 ${columns === 3 ? "xl:grid-cols-3" : columns === 4 ? "xl:grid-cols-4" : "xl:grid-cols-5"}`}>
       {Array.from({ length: 6 }).map((_, index) => (
-        <div key={index} className="grid gap-3 rounded-[24px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(42,103,103,0.04)]">
+        <div key={index} className="grid gap-3 rounded-[24px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(0,0,0,0.04)]">
           <span className="aspect-[4/3] animate-pulse rounded-[18px] bg-[var(--color-surface-low)]" />
           <span className="h-4 w-2/3 animate-pulse rounded-full bg-[var(--color-surface-low)]" />
           <span className="h-3 w-full animate-pulse rounded-full bg-[var(--color-surface-low)]" />

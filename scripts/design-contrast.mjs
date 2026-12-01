@@ -40,6 +40,9 @@ const dialogPairs = [["dialog text", token("ink"), token("surface")], ["dialog m
 const mobilePairs = [["mobile selected", token("ink"), token("surface-quiet")], ["mobile muted", token("ink-muted"), token("surface")], ["mobile primary", token("surface"), token("ink")], ["mobile primary hover", token("surface"), token("ink-soft")]];
 const mobilePanelPairs = [["mobile group active", token("surface"), token("ink")], ["mobile slot selected", token("link"), token("surface")], ["mobile segment selected", token("link"), token("surface")], ["mobile candidate selected", token("link"), token("surface-quiet")], ["mobile action hover", token("link"), token("stage")]];
 const bubblePairs = [["bubble control hover", token("link"), token("surface-quiet")], ["bubble panel text", token("ink-soft"), token("surface-faint")], ["group linked badge", token("link"), token("surface-quiet")]];
+const adminPairs = [["admin muted", token("ink-muted"), token("surface-faint")], ["admin note", token("note-ink"), token("note-bg")], ["admin selected", token("ink"), token("surface-quiet")], ["admin primary", token("surface"), token("ink")], ["admin secondary", token("ink-soft"), token("surface-faint")]];
+if (adminPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Admin text contrast below 4.5:1");
+pairs.push(...adminPairs);
 if (bubblePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Bubble and group text contrast below 4.5:1");
 pairs.push(...bubblePairs);
 if (mobilePanelPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Mobile panel text contrast is below 4.5:1");
