@@ -48,4 +48,13 @@ describe("planPendingUploads", () => {
     expect(result.rejected.map(x => x.reason)).toEqual(expect.arrayContaining(["foreign-prefix-reference", "invalid-upload-id"]));
     expect(result.plans).toEqual([]);
   });
+  it("rejects a selection that is neither the base candidate nor a planned ref", () => {
+    const input = fixture();
+    input.after.base.selections[role] = `${role}:upload:missing`;
+    const result = planPendingUploads(input);
+    for (const platform of ["android", "ios"] as const) {
+      expect(result.rejected).toContainEqual({ platform, key: roleToSlot(role, platform)!.id, reason: "unknown-candidate" });
+      expect(result.plans.some(plan => plan.platform === platform)).toBe(false);
+    }
+  });
 });
