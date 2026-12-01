@@ -9,9 +9,10 @@ import { useEffect, useState } from "react";
  */
 export function useAdminSession(enabled: boolean): boolean {
   const [isAdmin, setIsAdmin] = useState(false);
+  const devPreview = process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1";
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || devPreview) {
       setIsAdmin(false);
       return;
     }
@@ -30,7 +31,7 @@ export function useAdminSession(enabled: boolean): boolean {
     return () => {
       active = false;
     };
-  }, [enabled]);
+  }, [enabled, devPreview]);
 
-  return enabled && isAdmin;
+  return enabled && (devPreview || isAdmin);
 }
