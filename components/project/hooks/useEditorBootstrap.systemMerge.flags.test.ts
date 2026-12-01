@@ -72,7 +72,7 @@ type Options = ReturnType<typeof createOptions>;
 
 const seeded = (options: Options) => options.seedRoleDraft.mock.calls.at(-1)?.[0] as RoleDraft | undefined;
 const replaced = (options: Options) => options.replaceDraft.mock.calls.at(-1)?.[0] as ThemeDraft;
-const activeSystemTemplate = (options: Options) => options.setActiveSystemTemplate.mock.calls.at(-1)?.[0] as { roleMerge?: { variantIds: Record<string, string>; conflicts?: unknown[]; needsResize?: unknown[] } } | null;
+const activeSystemTemplate = (options: Options) => options.setActiveSystemTemplate.mock.calls.at(-1)?.[0] as { roleMerge?: { variantIds: Record<string, string>; conflicts?: unknown[]; needsResize?: unknown[]; editorBaseline?: RoleDraft } } | null;
 
 async function openAndroid(options: Options) {
   takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", systemTemplateId: "v-android", systemTemplateBundleId: "bundle-1", editMode: "user" });
@@ -133,6 +133,18 @@ describe("시스템 템플릿 전환 플래그", () => {
     expect(getVariantMetadataByBundle).toHaveBeenCalledWith("bundle-1", "ios");
     expect(seeded(options)!.colors.tab_text_color).toBe("#FF222222");
     expect(activeSystemTemplate(options)?.roleMerge?.variantIds).toEqual({ android: "v-android", ios: "v-ios" });
+  });
+
+  it("쓰기 플래그가 켜지면 병합 상태의 독립된 기준선을 고정한다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    const options = createOptions();
+    await openAndroid(options);
+    const draft = seeded(options)!;
+    const baseline = activeSystemTemplate(options)!.roleMerge!.editorBaseline!;
+    expect(baseline).toEqual(draft);
+    draft.colors.tab_text_color = "#FF000000";
+    expect(baseline.colors.tab_text_color).toBe("#FF222222");
   });
 
   it("읽기 플래그가 꺼져 있으면(seedRoleDraft 없음) 전환 플래그가 켜져 있어도 합치지 않는다", async () => {
