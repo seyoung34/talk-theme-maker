@@ -24,6 +24,13 @@ const sitePairs = [
   ["site info", "info", "surface"], ["site info strong", "info-strong", "info-container-high"],
   ["site info text", "on-info-container", "info-container"], ["site info variant", "on-info-container-variant", "info-container-high"],
 ].map(([label, fg, bg]) => [label, site(fg), site(bg)]);
+const publicNoticePairs = [
+  ["footer legal notice", token("ink-muted"), token("surface-faint")],
+  ["payment notice", site("outline"), token("surface")],
+  ["policy contents", token("ink-muted"), token("surface")],
+];
+if (publicNoticePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Public notice text contrast below 4.5:1");
+pairs.push(...publicNoticePairs);
 if (sitePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Site text contrast below 4.5:1");
 pairs.push(...sitePairs);
 const headerPairs = [
