@@ -1,15 +1,22 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectSectionRail } from "./ProjectSectionRail";
 
 describe("section rail side panel", () => {
   beforeEach(() => localStorage.clear());
+  afterEach(cleanup);
   const props = { activeSection: "main" as const, slots: [], onSelectSection: vi.fn() };
 
   it("does not show a panel or toggle without content", () => {
-    const { container } = render(<ProjectSectionRail {...props} />);
+    render(<ProjectSectionRail {...props} />);
     expect(screen.queryByLabelText(/사이드 패널/)).toBeNull();
-    expect(container).toMatchSnapshot();
+    expect(screen.queryByRole("separator", { name: "섹션 레일 너비" })).toBeNull();
+  });
+
+  it("shows the placeholder in developer preview", () => {
+    render(<ProjectSectionRail {...props} devPreview />);
+    fireEvent.click(screen.getByRole("button", { name: "사이드 패널 열기" }));
+    expect(screen.getByText("AI 요청·에셋 패널이 여기에 들어옵니다")).toBeTruthy();
   });
 
   it("opens, resizes, persists, and closes the panel", () => {

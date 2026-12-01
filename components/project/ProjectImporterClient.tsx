@@ -1867,6 +1867,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   slots={authoringSlots}
                   onSelectSection={selectSection}
                   drawerContent={drawerContent}
+                  devPreview={process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1"}
                 />
               </div>
 
