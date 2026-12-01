@@ -4,7 +4,7 @@ exports[`section rail side panel > does not show a panel or toggle without conte
 <div>
   <aside
     class="relative h-full shrink-0"
-    style="width: 170px;"
+    style="width: 128px;"
   >
     <button
       aria-expanded="true"
@@ -53,9 +53,9 @@ exports[`section rail side panel > does not show a panel or toggle without conte
     <div
       aria-label="섹션 레일 너비"
       aria-orientation="vertical"
-      aria-valuemax="240"
-      aria-valuemin="120"
-      aria-valuenow="170"
+      aria-valuemax="180"
+      aria-valuemin="112"
+      aria-valuenow="128"
       class="absolute inset-y-0 right-0 w-2 cursor-col-resize rounded hover:bg-tt-line focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
       role="separator"
       tabindex="0"

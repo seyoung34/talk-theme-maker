@@ -97,9 +97,9 @@ export function ProjectGroupRail({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-    <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-tt-panel border border-tt-line bg-tt-surface-faint p-3 md:max-h-none"}>
+    <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden p-3 md:max-h-none"}>
         <div className={`relative flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
-          <SelectionIndicator activeKey={activeGroup} className={`rounded-xl border border-tt-line-strong ${variant === "sheet" ? "bg-tt-surface shadow-sm" : "bg-tt-surface-quiet"}`} />
+          <SelectionIndicator activeKey={activeGroup} className={`rounded-xl ${variant === "sheet" ? "border border-tt-line-strong bg-tt-surface shadow-sm" : "bg-tt-surface-quiet"}`} />
           {groups.map((group) => (
             <button
               key={group}
@@ -202,7 +202,7 @@ function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, 
   const isImageSlot = slot.kind !== "color";
   return (
     <div className="group relative">
-      <button type="button" className={`w-full rounded-xl border px-3 py-3 pr-10 text-left ${desktop ? "tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" : "transition"} ${selected ? (desktop ? "border-tt-line-strong bg-tt-surface-quiet shadow-sm" : "border-tt-line-strong bg-tt-surface-quiet shadow-sm") : warning ? "border-amber-200 bg-amber-50/70 hover:border-amber-300 hover:bg-amber-50" : "border-[#e5e7eb] bg-white hover:border-[#cbd5e1] hover:bg-[#fcfcfd]"}`} onClick={onSelect}>
+      <button type="button" className={`w-full rounded-xl px-3 py-3 pr-10 text-left ${desktop ? "tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" : "border transition"} ${selected ? (desktop ? "bg-tt-surface-quiet font-bold" : "border-tt-line-strong bg-tt-surface-quiet shadow-sm") : warning ? "border-amber-200 bg-amber-50/70 hover:bg-amber-50" : desktop ? "hover:bg-tt-surface-faint" : "border-[#e5e7eb] bg-white hover:border-[#cbd5e1] hover:bg-[#fcfcfd]"}`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#111827]">{slot.label}</span>
           {linked ? (

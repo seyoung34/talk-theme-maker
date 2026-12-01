@@ -2,7 +2,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAdminSession } from "./useAdminSession";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const stubFetch = (impl: () => Promise<unknown>) => {
   const fetchMock = vi.fn(impl);
   vi.stubGlobal("fetch", fetchMock);
@@ -11,6 +11,17 @@ const stubFetch = (impl: () => Promise<unknown>) => {
 const json = (body: unknown, ok = true) => Promise.resolve({ ok, json: () => Promise.resolve(body) });
 
 describe("useAdminSession", () => {
+  it.each([
+    ["development", "1", true],
+    ["production", "1", false],
+    ["development", "0", false],
+  ])("limits preview to non-production with the flag (%s, %s)", (mode, flag, expected) => {
+    vi.stubEnv("NODE_ENV", mode);
+    vi.stubEnv("NEXT_PUBLIC_DEV_ADMIN_PREVIEW", flag);
+    stubFetch(() => json({ isAdmin: false }));
+    const { result } = renderHook(() => useAdminSession(true));
+    expect(result.current).toBe(expected);
+  });
   it("does not request the session while disabled", () => {
     const fetchMock = stubFetch(() => json({ isAdmin: true }));
     const { result } = renderHook(() => useAdminSession(false));
