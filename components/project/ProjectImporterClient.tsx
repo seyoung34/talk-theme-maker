@@ -1540,7 +1540,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   if (editorTabLockStatus === "blocked") {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-[#eef1f5] p-5 text-[#0f172a]">
+      <main className="grid min-h-[100dvh] place-items-center bg-tt-canvas p-5 text-tt-ink">
         <section className="w-full max-w-md rounded-[28px] border border-[#dbe3ed] bg-white p-6 text-center shadow-[0_24px_72px_rgba(15,23,42,0.12)]">
           <h1 className="text-xl font-black">다른 탭에서 편집 중입니다.</h1>
           <p className="mt-3 text-sm font-semibold leading-6 text-[#64748b]">
@@ -1556,7 +1556,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   if (editorTabLockStatus === "pending") {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-[#eef1f5] p-5 text-[#0f172a]">
+      <main className="grid min-h-[100dvh] place-items-center bg-tt-canvas p-5 text-tt-ink">
         <p className="text-sm font-bold text-[#64748b]">편집기를 준비하는 중입니다.</p>
       </main>
     );
@@ -1576,7 +1576,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   // #eef1f5는 휘도 241로 패널과 14단계를 벌리면서 채도는 2.7%다 — 위에서 경계한 #e8f1ff의
   // 1/3이라 색상 밀림은 일어나지 않는다. 면끼리의 차이라 축소에도 그대로 남는다.
   return (
-    <main className="min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#eef1f5] px-3 py-3 text-[#111827] md:px-4 md:py-4 lg:h-[100dvh] lg:overflow-hidden">
+    <main className="min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-4 md:py-4 lg:h-[100dvh] lg:overflow-hidden">
       {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign?.design.variants ? undefined : selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
       {notice ? <HeaderNotice notice={notice} onDismiss={dismissNotice} /> : null}
       {pendingAutosave ? (
@@ -1737,38 +1737,38 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       {initialLoadState.status === "ready" ? (
         <div className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
           {viewportMode === "desktop" ? (
-            <header className="grid min-h-[56px] min-w-0 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/95 px-3 py-2.5 shadow-[0_12px_28px_rgba(15,23,42,0.09)] backdrop-blur-sm md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-4 md:px-4">
+            <header className="grid min-h-[56px] min-w-0 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-tt-panel border border-tt-line bg-tt-surface px-3 py-2.5 shadow-tt-panel md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-4 md:px-4">
               <div className="flex items-center min-w-0 gap-2 justify-self-start md:gap-4">
                 <button
                   type="button"
                   onClick={requestExit}
                   aria-label="편집 종료"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#e5e7eb] bg-[#f8fafc] text-xl font-bold leading-none text-[#111827] transition hover:bg-white"
+                  className="tt-press grid h-10 w-10 shrink-0 place-items-center rounded-tt-control border border-tt-line bg-tt-surface-faint text-xl font-bold leading-none text-tt-ink transition hover:bg-tt-surface"
                 >
                   &larr;
                 </button>
-                <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-[#0f172a] md:text-[22px]">{displayTemplateName}</h1>
+                <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-tt-ink md:text-[22px]">{displayTemplateName}</h1>
               </div>
 
               <div className="flex items-center min-w-0 col-span-2 row-start-3 gap-2 overflow-hidden justify-self-stretch md:col-span-1 md:row-auto md:gap-3 md:justify-self-center">
                 {showPlatformToggle ? (
                   <div className="hidden min-w-0 shrink-0 md:block">{platformToggle("default")}</div>
                 ) : (
-                  <div className="hidden shrink-0 rounded-full border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-semibold text-[#475569] md:block">
+                  <div className="hidden shrink-0 rounded-full border border-tt-line bg-tt-surface-faint px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft md:block">
                     {platform === "android" ? "Android" : "iOS"}
                   </div>
                 )}
-                <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-[#e5e7eb] md:w-24 md:flex-none">
-                  <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${completion.total > 0 ? Math.round((completion.ready / completion.total) * 100) : 0}%` }} />
+                <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-tt-line md:w-24 md:flex-none">
+                  <div className="h-full rounded-full bg-tt-ink" style={{ width: `${completion.total > 0 ? Math.round((completion.ready / completion.total) * 100) : 0}%` }} />
                 </div>
-                <span className="shrink-0 text-xs font-semibold text-[#64748b]">
+                <span className="shrink-0 text-xs font-semibold text-tt-ink-muted">
                   {completion.ready}/{completion.total} 준비
                 </span>
-                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 md:inline-flex" />
-                <span className={`hidden shrink-0 text-xs font-semibold lg:inline ${analysis.diagnostics.length > 0 ? "text-amber-700" : "text-emerald-700"}`}>
+                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" />
+                <span className="hidden shrink-0 text-xs font-semibold text-tt-ink-soft lg:inline">
                   {analysis.diagnostics.length > 0 ? `${analysis.diagnostics.length}개 확인 필요` : "문제 없음"}
                 </span>
-                <span className="hidden min-w-0 truncate text-xs font-medium text-[#64748b] xl:block">
+                <span className="hidden min-w-0 truncate text-xs font-medium text-tt-ink-muted xl:block">
                   {sectionLabels[activeSection]} / {selectedSlot?.label ?? "선택된 요소 없음"}
                 </span>
               </div>
@@ -1777,7 +1777,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 {isAdminMode ? (
                   <button
                     type="button"
-                    className="rounded-xl bg-[#0f172a] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(15,23,42,0.18)] transition hover:bg-[#1e293b] disabled:cursor-wait disabled:opacity-60"
+                    className="tt-press rounded-tt-control bg-tt-ink px-4 py-2.5 text-sm font-semibold text-tt-surface transition hover:bg-tt-ink-soft disabled:cursor-wait disabled:opacity-60"
                     onClick={openSystemSaveDialog}
                     disabled={isSavingSystemTemplate}
                   >
@@ -1786,7 +1786,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 ) : null}
                 <button
                   type="button"
-                  className={`${isAdminMode ? "hidden" : ""} rounded-xl border border-[#d1d5db] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#334155] transition hover:bg-[#f8fafc] disabled:cursor-wait disabled:opacity-60 md:px-3.5 md:text-xs`}
+                  className={`${isAdminMode ? "hidden" : ""} tt-press rounded-tt-control border border-tt-line-strong bg-tt-surface px-2.5 py-2 text-[11px] font-semibold text-tt-ink-soft transition hover:bg-tt-surface-faint disabled:cursor-wait disabled:opacity-60 md:px-3.5 md:text-xs`}
                   onClick={openSaveDialog}
                   disabled={isSavingTemplate}
                 >
@@ -1794,7 +1794,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 </button>
                 <button
                   type="button"
-                  className={`${isAdminMode ? "hidden" : ""} rounded-xl bg-[#0f172a] px-3 py-2.5 text-xs font-semibold text-white shadow-[0_12px_28px_rgba(15,23,42,0.18)] transition hover:bg-[#1e293b] disabled:cursor-wait disabled:opacity-60 md:px-4 md:text-sm`}
+                  className={`${isAdminMode ? "hidden" : ""} tt-press rounded-tt-control bg-tt-ink px-3 py-2.5 text-xs font-semibold text-tt-surface transition hover:bg-tt-ink-soft disabled:cursor-wait disabled:opacity-60 md:px-4 md:text-sm`}
                   onClick={() => requestExport()}
                   disabled={isPreparingExport || isExporting}
                 >
