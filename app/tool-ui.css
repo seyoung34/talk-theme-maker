@@ -10,7 +10,7 @@
  */
 
 .tt-side-panel { overflow: hidden; flex: none; transition: width 440ms var(--tt-ease-settle); }
-@media (prefers-reduced-motion: reduce) { .tt-side-panel { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tt-side-panel { transition: none !important; } }
 
 /* ---------- Focus ring ---------- */
 
