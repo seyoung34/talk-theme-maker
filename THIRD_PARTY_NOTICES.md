@@ -4,12 +4,12 @@
 
 | 패키지 | 버전 | 라이선스 | 저작권 표기(패키지 파일 기준) | 상태 |
 | --- | --- | --- | --- | --- |
-| pretendard (글꼴) | 1.3.9 | OFL-1.1 (SIL Open Font License 1.1) | Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard), with Reserved Font Name Pretendard. | 도입 예정(승인됨). 아직 `package.json`에 없음 |
-| motion (애니메이션) | 14.14.0 | MIT | Copyright (c) 2024 Motion B.V. (https://motion.dev) | 도입 예정(승인됨). 아직 `package.json`에 없음 |
+| pretendard (글꼴) | 1.3.9 | OFL-1.1 (SIL Open Font License 1.1) | Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard), with Reserved Font Name Pretendard. | 사용 중 |
+| motion (애니메이션) | 14.14.0 | MIT | Copyright (c) 2024 Motion B.V. (https://motion.dev) | 사용 중 |
 | lucide-react (아이콘) | 1.73.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors | 사용 중(`package.json` `^1.17.0`) |
 | react-colorful (색 선택기) | 5.8.1 | MIT | Copyright (c) 2020-present Vlad Shilov | 사용 중(`package.json` `^5.7.0`, `ThemeColorPicker`) |
 
-- pretendard·motion의 버전과 저작권 표기는 factory-v2가 2026-11-29에 설치된 패키지 파일에서 읽은 값이다. 이 저장소에는 아직 설치되지 않아 도입 시 설치된 버전으로 다시 확인해 고친다.
+- pretendard·motion의 설치 버전은 각각 1.3.9와 14.14.0이다. Motion 라이선스는 설치된 패키지의 LICENSE.md에서 확인했다.
 - lucide-react·react-colorful의 저작권 표기는 2026-12-01에 이 저장소 `node_modules`의 LICENSE 첫 줄을 읽은 것이다. 표의 버전은 factory-v2에서 읽은 값이며, 이 저장소의 설치 버전과 다를 수 있다.
 
 ## 확인 필요

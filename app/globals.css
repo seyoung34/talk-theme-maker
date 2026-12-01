@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./tokens.css";
+@import "pretendard/dist/web/static/pretendard.css";
 
 /*
  * 뉴트럴·surface 계열은 `DESIGN.md`의 "Sky Pop" 팔레트를 따른다.
