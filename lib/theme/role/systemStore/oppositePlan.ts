@@ -1,10 +1,10 @@
 import { aliasKeyToPlatformRole } from "@/lib/theme/role/aliases";
-import { candidateIdToRoleKey, candidateIdToSlotId, platformTranslationRules, projectDraftToPlatform, type RoleDraft } from "@/lib/theme/role/projection";
+import { candidateIdToRoleKey, platformTranslationRules, projectDraftToPlatform, type RoleDraft } from "@/lib/theme/role/projection";
 import { roleToSlot, type CanonicalRole } from "@/lib/theme/role/registry";
 import { canon, isKindMismatchRole, type SystemVariantRow } from "@/lib/theme/role/systemStore/classify";
 import { sameRemoteUnit } from "@/lib/theme/role/systemVariantMerge";
-import { sanitizeStoragePathPart } from "@/lib/theme/remoteAssets";
-import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
+import { baseCandidateId } from "@/lib/theme/role/ownedId";
+import { storagePart as part, variantPrefix as pathPrefix, refPaths as paths, referenceGuard, ownedUploadId } from "./uploadGuards";
 import type { RemoteUploadEntry } from "@/lib/theme/systemTemplates/types";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -36,9 +36,6 @@ export type OppositePlanInput = {
 
 const obj = (v: unknown): ObjectMap => v && typeof v === "object" && !Array.isArray(v) ? v as ObjectMap : {};
 const equal = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
-const part = sanitizeStoragePathPart;
-const pathPrefix = (id: string) => `system-templates/${part(id)}/`;
-const paths = (ref: RemoteUploadEntry) => [ref.storagePath, ref.catalogMetadata?.legacyStoragePath, ref.imageEdit?.originalStoragePath].filter((x): x is string => !!x);
 
 /** Pure plan only: the caller must upload before applying any pending role or inserting create. */
 export function planOppositeWrite(input: OppositePlanInput): OppositePlan {
@@ -49,12 +46,8 @@ export function planOppositeWrite(input: OppositePlanInput): OppositePlan {
   if (!opposite && input.published && !input.confirmCreate) { skip("*", "confirm-create"); plan.create = null; return plan; }
   if (opposite && (opposite.id !== input.oppositeId || opposite.platform !== platform || opposite.bundle_id !== active.bundle_id || opposite.base_template_id !== active.base_template_id)) { skip("*", "variant-mismatch"); return plan; }
   const refs = obj(opposite?.upload_refs);
-  if (Object.values(refs).some(value => Array.isArray(value) && value.some(ref => paths(ref as RemoteUploadEntry).some(path => path.startsWith(pathPrefix(active.id)))))) {
-    skip("*", "active-prefix-reference"); return plan;
-  }
-  if (opposite && Object.values(refs).some(value => Array.isArray(value) && value.some(ref => paths(ref as RemoteUploadEntry).some(path => !path.startsWith(pathPrefix(opposite.id)))))) {
-    skip("*", "foreign-prefix-reference"); return plan;
-  }
+  const guard = referenceGuard(refs, input.oppositeId, active.id);
+  if (guard) { skip("*", guard); return plan; }
   const target = projectDraftToPlatform(current, platform).draft;
   const activePlatform = active.platform as ThemePlatform;
   const edits = opposite ? input.edited : ([...new Set([...Object.keys(current.colors), ...Object.keys(current.selections), ...Object.keys(current.uploads), ...Object.keys(current.remoteUploadRefs), ...Object.keys(current.bubble.flipX)])] as CanonicalRole[]).flatMap(role => (["colors", "image", "flipX"] as Bucket[]).map(bucket => ({ role, bucket })));
@@ -100,8 +93,8 @@ export function planOppositeWrite(input: OppositePlanInput): OppositePlan {
       let unsafe = false;
       for (const source of sources) {
         const ref = source.ref;
-        const id = candidateIdToSlotId(candidateIdToRoleKey(source.file?.id ?? ref!.id), platform);
-        if (!isOwnCandidate(slot.id, id)) { unsafe = true; break; }
+        const id = ownedUploadId(source.file?.id ?? ref!.id, platform, slot.id);
+        if (!id) { unsafe = true; break; }
         const from = source.file?.file ?? ref?.storagePath ?? ref?.catalogMetadata?.legacyStoragePath;
         if (!from && ref?.catalog && !paths(ref).length && !ref.catalog.assetId.startsWith("tpl:")) { newRefs.push({ ...ref, id }); continue; }
         if (!from) { unsafe = true; break; }
