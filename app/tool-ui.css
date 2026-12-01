@@ -9,6 +9,9 @@
  * override (default focus ring, save badge) sit in @layer.
  */
 
+.tt-side-panel { overflow: hidden; flex: none; transition: width 440ms var(--tt-ease-settle); }
+@media (prefers-reduced-motion: reduce) { .tt-side-panel { transition: none; } }
+
 /* ---------- Focus ring ---------- */
 
 /*
