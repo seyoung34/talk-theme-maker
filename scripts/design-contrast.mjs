@@ -7,6 +7,15 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 const css = fs.readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
 const token = (name) => { const match = css.match(new RegExp(`--tt-${name}:\\s*(#[0-9a-fA-F]{6})`)); if (!match) throw new Error(`Missing token ${name}`); return match[1]; };
 const pairs = [["ink white", "#1a1a1a", "#ffffff"], ["ink canvas", "#1a1a1a", "#f7f7f8"], ["ink-soft white", "#444444", "#ffffff"], ["muted white", "#666666", "#ffffff"], ["muted canvas", "#666666", "#f7f7f8"], ["muted field", "#666666", "#f4f5f6"], ["muted quiet", "#666666", "#f2f2f2"], ["muted faint", "#666666", "#f8f8f8"], ["muted stage", "#666666", "#efeff1"], ["muted card", "#666666", "#eceeef"], ["plan notice", "#505c65", "#eef0f1"], ["link white", "#222222", "#ffffff"], ["note", "#333333", "#eeeeee"], ["focus white", "#5e5e5e", "#ffffff"], ["focus canvas", "#5e5e5e", "#f7f7f8"]];
+const headerPairs = [
+  ["header title", token("ink"), token("surface")],
+  ["header muted", token("ink-muted"), token("surface")],
+  ["header platform", token("ink-soft"), token("surface-faint")],
+  ["header primary", token("surface"), token("ink")],
+  ["header primary hover", token("surface"), token("ink-soft")],
+];
+pairs.push(...headerPairs);
+if (headerPairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Header text contrast is below 4.5:1");
 pairs.push(["original muted white", "#666f76", "#ffffff"], ["original muted canvas", "#666f76", "#f7f7f8"], ["original muted field", "#666f76", "#f4f5f6"], ["original muted stage", "#666f76", "#efeff1"], ["original line white", "#e8eaec", "#ffffff"], ["original line canvas", "#e8eaec", "#f7f7f8"], ["dashed white", "#bdbdbd", "#ffffff"], ["strong line white", "#d0d0d0", "#ffffff"], ["line white", "#e5e5e5", "#ffffff"]);
 for (const row of pairs) {
   const key = row[0].split(" ")[0];
