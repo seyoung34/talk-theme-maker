@@ -104,7 +104,7 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 pl-11">
-        <a href={browserUrl} target={isAndroid ? undefined : "_blank"} rel="noopener noreferrer" onClick={dismiss} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2563eb] px-4 py-2 text-xs font-black text-white transition hover:bg-[#1d4ed8]">
+        <a href={browserUrl} target={isAndroid ? undefined : "_blank"} rel="noopener noreferrer" onClick={dismiss} className="tt-press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--tt-ink)] px-4 py-2 text-xs font-black text-white transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
           <ExternalLink size={14} aria-hidden="true" />
           외부 브라우저에서 열기
         </a>
