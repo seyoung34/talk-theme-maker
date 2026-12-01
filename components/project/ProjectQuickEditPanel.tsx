@@ -540,7 +540,7 @@ function CandidatePicker({
             {activeGroup.key === "admin" && hasMoreAdminAssets ? (
               <button
                 type="button"
-                className={`flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-3 text-center text-xs font-semibold text-[#475569] transition hover:border-[#93c5fd] hover:bg-[#eff6ff] disabled:opacity-50 ${getCandidateCardWidthClass(layoutKind)}`}
+                className={`flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-3 text-center text-xs font-semibold text-[var(--tt-ink-soft)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] disabled:opacity-50 ${getCandidateCardWidthClass(layoutKind)}`}
                 onClick={onLoadMoreAdminAssets}
                 disabled={isLoadingAdminAssets}
               >
@@ -580,11 +580,11 @@ function CandidateCard({
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
-        className={`grid w-full gap-2 rounded-2xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
-          ? "border-[#2563eb] bg-[#eff6ff] shadow-[inset_0_0_0_1px_rgba(37,99,235,0.18)]"
+        className={`grid w-full gap-2 rounded-2xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
+          ? "border-[var(--tt-link)] bg-[var(--tt-surface-quiet)] shadow-[inset_0_0_0_1px_var(--tt-line-strong)]"
           : candidate.active
-            ? "border-[#cbd5e1] bg-white"
-            : "border-[#e5e7eb] bg-white hover:border-[#93c5fd] hover:bg-[#f8fbff]"
+            ? "border-[var(--tt-line-strong)] bg-white"
+            : "border-[var(--tt-line)] bg-white hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)]"
           } ${candidate.inherited ? "cursor-default" : ""}`}
         onClick={() => {
           if (candidate.inherited) return;
@@ -593,7 +593,7 @@ function CandidateCard({
       >
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
         <span
-          className={`truncate text-center font-semibold text-[#111827] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
+          className={`truncate text-center font-semibold text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
           title={getCandidateAccessibleName(candidate)}
         >
           {candidate.title}
@@ -603,7 +603,7 @@ function CandidateCard({
         <button
           type="button"
           aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
-          className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[#475569] text-white shadow-sm ring-2 ring-white transition hover:bg-[#1e293b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+          className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[var(--tt-ink-soft)] text-white shadow-sm ring-2 ring-white transition hover:bg-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)]"
           onClick={() => onRemove(candidate.id)}
         >
           <X size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -618,21 +618,21 @@ function CandidateSkeletonCard({ layoutKind }: { layoutKind: CandidateLayoutKind
 
   return (
     <div
-      className={`grid gap-2 rounded-2xl border border-[#e5e7eb] bg-white p-2 ${getCandidateCardWidthClass(layoutKind)}`}
+      className={`grid gap-2 rounded-2xl border border-[var(--tt-line)] bg-white p-2 ${getCandidateCardWidthClass(layoutKind)}`}
       aria-hidden="true"
     >
-      <span className={`w-full rounded-xl bg-gradient-to-r from-[#f1f5f9] via-white to-[#f1f5f9] bg-[length:200%_100%] motion-safe:animate-pulse ${aspectClassName}`} />
-      <span className="mx-auto h-3 w-3/4 rounded-full bg-[#e2e8f0] motion-safe:animate-pulse" />
+      <span className={`w-full rounded-xl bg-gradient-to-r from-[var(--tt-surface-quiet)] via-white to-[var(--tt-surface-quiet)] bg-[length:200%_100%] motion-safe:animate-pulse ${aspectClassName}`} />
+      <span className="mx-auto h-3 w-3/4 rounded-full bg-[var(--tt-line)] motion-safe:animate-pulse" />
     </div>
   );
 }
 
 function AdminAssetPlaceholderCard({ layoutKind }: { layoutKind: CandidateLayoutKind }) {
   return (
-    <div className={`flex min-h-28 flex-col justify-center rounded-2xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-3 py-3 text-center ${getCandidateCardWidthClass(layoutKind)}`}>
-      <span className="mx-auto mb-3 block size-10 rounded-xl border border-[#dbe3ed] bg-white" aria-hidden="true" />
-      <span className="text-[12px] font-semibold text-[#111827]">추천 에셋</span>
-      <span className="mt-1 line-clamp-2 text-[11px] font-medium leading-[1.3] text-[#6b7280]">
+    <div className={`flex min-h-28 flex-col justify-center rounded-2xl border border-dashed border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-3 py-3 text-center ${getCandidateCardWidthClass(layoutKind)}`}>
+      <span className="mx-auto mb-3 block size-10 rounded-xl border border-[var(--tt-line)] bg-white" aria-hidden="true" />
+      <span className="text-[12px] font-semibold text-[var(--tt-ink)]">추천 에셋</span>
+      <span className="mt-1 line-clamp-2 text-[11px] font-medium leading-[1.3] text-[var(--tt-ink-muted)]">
         이 슬롯에 표시할 추천 에셋이 없습니다.
       </span>
     </div>
@@ -643,7 +643,7 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
   const aspectClassName = layoutKind === "wallpaper" ? "aspect-[1/2]" : "aspect-square";
 
   if (candidate.id === disabledImageCandidateId) {
-    return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[#f1f5f9] text-[#64748b] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
+    return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-muted)] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
   }
   if (candidate.colorValue) {
     return <ColorSwatch value={candidate.colorValue} className={`w-full rounded-xl ${aspectClassName}`} />;
@@ -651,9 +651,9 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
   // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`getEditableSourceUrl`).
   const tileUrl = candidate.thumbnailUrl ?? candidate.previewUrl;
   if (tileUrl) {
-    return <span className={`w-full overflow-hidden rounded-xl bg-[#f8fafc] bg-center bg-no-repeat ${layoutKind === "wallpaper" ? "bg-cover" : "bg-contain"} ${aspectClassName}`} style={{ backgroundImage: `url(${tileUrl})` }} />;
+    return <span className={`w-full overflow-hidden rounded-xl bg-[var(--tt-surface-faint)] bg-center bg-no-repeat ${layoutKind === "wallpaper" ? "bg-cover" : "bg-contain"} ${aspectClassName}`} style={{ backgroundImage: `url(${tileUrl})` }} />;
   }
-  return <span className={`w-full overflow-hidden rounded-xl bg-[#e5e7eb] ${aspectClassName}`} />;
+  return <span className={`w-full overflow-hidden rounded-xl bg-[var(--tt-line)] ${aspectClassName}`} />;
 }
 
 /**
