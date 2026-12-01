@@ -14,4 +14,8 @@ test("기존 레일 설정을 무시하고 고정 폭과 섹션 이름을 유지
   await expect(rail.getByRole("button").first()).toBeVisible();
   await rail.getByRole("button").first().focus();
   await expect(rail.getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(rail.getByRole("button").nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(rail.getByRole("button").nth(1)).toHaveAttribute("aria-current", "page");
 });
