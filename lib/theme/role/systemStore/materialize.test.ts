@@ -57,4 +57,16 @@ describe("materializeVariants", () => {
     expect(result.patches.android?.bubble_edits).toBeDefined();
     expect(result.patches.ios).toBeUndefined();
   });
+  it("preserves other keys in the same bubble edit map", () => {
+    const bubbleRows = [makeRow("android", { flipX: { bubble_me_2: true } })];
+    const original = buildSystemRoleDraft(bundleOf(), bubbleRows).draft;
+    const next = structuredClone(original);
+    next.overrides.android.bubble.flipX.bubble_me_1 = true;
+    const result = materializeVariants({ before: original, after: next, rows: bubbleRows, ids: original.ids });
+    const flip = result.patches.android?.bubble_edits?.flipX as Record<string, unknown>;
+    const untouched = slotIdOf("bubble_me_2", "android");
+    const edited = slotIdOf("bubble_me_1", "android");
+    expect(flip).toEqual({ [untouched]: true, [edited]: true });
+    expect(Object.keys(flip)).toEqual([untouched, edited]);
+  });
 });
