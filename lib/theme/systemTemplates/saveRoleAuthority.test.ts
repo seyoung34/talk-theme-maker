@@ -123,12 +123,18 @@ function trackSessions(fake: ReturnType<typeof createFake>, deps: RoleAuthorityS
 }
 
 describe("runRoleAuthoritySave", () => {
+  it("reports roles applied to all changed variants", async () => {
+    const { run, recolor } = setup();
+    const { result } = await run(recolor("#FF123456"));
+    expect(result.appliedRoles).toContain("main_title_color");
+  });
   it.each(["error", "conflict"] as const)("discards only the opposite session after its %s", async failure => {
     const { fake, deps, run } = setup();
     trackSessions(fake, deps);
     fake.inject.variantUpdate.ios = failure;
     const { result } = await run(editUpload, "android", propagation);
     expect(result.partial.failed[0]).toMatchObject({ platform: "ios", reason: failure === "conflict" ? "cas-conflict" : "error" });
+    expect(result.appliedRoles).not.toContain("main_background");
     expect(fake.events.filter(event => event.startsWith("upload:"))).toEqual(["upload:bundle-1-android", "upload:bundle-1-ios"]);
     expect(fake.events.filter(event => event.startsWith("discard:"))).toEqual(["discard:bundle-1-ios"]);
     expect(fake.events.indexOf("discard:bundle-1-ios")).toBeGreaterThan(fake.events.indexOf("variant-update:ios"));
@@ -144,6 +150,7 @@ describe("runRoleAuthoritySave", () => {
     fake.table[1].upload_refs = { unrelated: [{ id: "old", fileName: "old.png", mimeType: "image/png", size: 1, storagePath: path }] };
     const { result } = await run(editUpload, "android", propagation);
     expect(result.skipped).toContainEqual(expect.objectContaining({ platform: "ios", reason }));
+    expect(result.appliedRoles).not.toContain("main_background");
     expect(fake.events).toContain("variant-update:android");
     expect(fake.events).not.toContain("variant-update:ios");
     expect(fake.writes.filter(write => write.id === "bundle-1-ios")).toEqual([]);

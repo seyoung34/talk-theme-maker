@@ -12,7 +12,7 @@ describe("save() role authority flag branch", () => {
   let loaded: Mock<() => void>;
   let runRoleAuthoritySave: ReturnType<typeof vi.fn>;
   let legacyBundleWrites: Record<string, unknown>[];
-  const result: SystemRoleSaveResult = { ok: true, partial: { ok: ["android"], failed: [] }, roleDraftStale: false, skipped: [], newUpdatedAt: { android: "2026-12-01T00:00:00.000001+00:00" } };
+  const result: SystemRoleSaveResult = { ok: true, appliedRoles: [], partial: { ok: ["android"], failed: [] }, roleDraftStale: false, skipped: [], newUpdatedAt: { android: "2026-12-01T00:00:00.000001+00:00" } };
   const roleDraft = {} as RoleDraft;
 
   async function load() {

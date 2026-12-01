@@ -11,6 +11,8 @@ import { computeVariantSig, isRoleDraftFresh } from "@/lib/theme/role/systemStor
 import { RoleAuthorityConflictError, RoleAuthorityUnavailableError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 import type { RemoteUploadEntry, SystemRoleSaveResult } from "@/lib/theme/systemTemplates/types";
 import type { ThemePlatform } from "@/lib/theme/types";
+import { slotToRole } from "@/lib/theme/role/registry";
+import { resolveRoleAlias } from "@/lib/theme/role/aliases";
 
 /**
  * E2 PR-3a/3b: 관리자 양쪽 저장 오케스트레이터.
@@ -227,7 +229,7 @@ export async function runRoleAuthoritySave(input: RoleAuthoritySaveInput, deps: 
   }
 
   return {
-    result: { ok: partial.failed.length === 0, partial, roleDraftStale, skipped: remainingSkipped, newUpdatedAt, previewStale: previewStale.filter(target => patched.includes(target)) },
+    result: { ok: partial.failed.length === 0, partial, roleDraftStale, skipped: remainingSkipped, newUpdatedAt, previewStale: previewStale.filter(target => patched.includes(target)), appliedRoles: [...new Set(changes.filter(change => changes.filter(item => item.role === change.role).every(item => patched.includes(item.platform)) && !remainingSkipped.some(item => resolveRoleAlias(slotToRole({ id: item.key, platform: item.platform }) ?? item.key).canonical === change.role)).map(change => change.role))] },
     bundle,
     activeRow: finalRows.get(platform)!,
   };

@@ -1,8 +1,10 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const takeTemplateStartPayload = vi.fn();
 const readAutosaveDraft = vi.fn();
+const readRecoveryDraft = vi.fn();
+const saveSystem = vi.fn();
 const getMetadata = vi.fn();
 const getVariantMetadataByBundle = vi.fn();
 const persistEditorSession = vi.fn();
@@ -15,7 +17,8 @@ vi.mock("@/lib/theme/project/autosaveDraft", () => ({
   readAutosaveDraft: (...args: unknown[]) => readAutosaveDraft(...args),
   clearAutosaveDraft: vi.fn(async () => undefined),
 }));
-vi.mock("@/lib/theme/project/recoveryDraft", () => ({ readRecoveryDraft: vi.fn(async () => null), clearRecoveryDraft: vi.fn(async () => undefined) }));
+vi.mock("@/lib/theme/project/recoveryDraft", () => ({ readRecoveryDraft: (...args: unknown[]) => readRecoveryDraft(...args), clearRecoveryDraft: vi.fn(async () => undefined) }));
+vi.mock("@/lib/analytics/ga4", () => ({ trackAnalyticsEvent: vi.fn() }));
 vi.mock("@/lib/theme/userTemplates", () => ({ getUserTemplate: vi.fn() }));
 vi.mock("@/lib/theme/project/catalogPreviewHydration", () => ({ hydrateCatalogPreviewUrls: vi.fn(async (uploads: unknown) => uploads) }));
 vi.mock("@/lib/theme/systemTemplates", () => ({
@@ -23,10 +26,12 @@ vi.mock("@/lib/theme/systemTemplates", () => ({
     getMetadata: (...args: unknown[]) => getMetadata(...args),
     getVariantMetadataByBundle: (...args: unknown[]) => getVariantMetadataByBundle(...args),
     get: vi.fn(),
+    save: (...args: unknown[]) => saveSystem(...args),
   },
 }));
 
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
+import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { buildRoleDraftFields } from "@/lib/theme/role/persistence";
@@ -89,6 +94,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", "1");
   takeTemplateStartPayload.mockReset();
   readAutosaveDraft.mockReset().mockResolvedValue(null);
+  readRecoveryDraft.mockReset().mockResolvedValue(null);
+  saveSystem.mockReset().mockResolvedValue({ ...androidVariant(), baseTemplateId: "basic", platform: "android" });
   getMetadata.mockReset().mockImplementation(async (id: string) => (id === "v-android" ? androidVariant() : id === "v-ios" ? iosVariant() : null));
   getVariantMetadataByBundle.mockReset().mockImplementation(async (_bundle: string, platform: ThemePlatform) => (platform === "android" ? androidVariant() : iosVariant()));
   persistEditorSession.mockReset();
@@ -231,6 +238,32 @@ describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽�
 });
 
 describe("useEditorBootstrap: 합쳐 연 시스템 템플릿의 자동 저장 복원", () => {
+  it.each(["autosave", "recovery"])("%s 복원 시 저장된 기준선을 제거하고 이전 저장 경로를 쓴다", async (kind) => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    const draft = createInitialThemeDraft("android", "basic");
+    const roleDraft = liftDraftFromPlatform(draft, "android").draft;
+    const template = { id: "v-android", bundleId: "bundle-1", title: "봄", tags: [], status: "published", visibility: "public", pricingType: "free", createdAt: 1, roleMerge: { variantIds: { android: "v-android", ios: "v-ios" }, editorBaseline: roleDraft } };
+    const fields = buildRoleDraftFields(draft, "android", roleDraft);
+    if (kind === "autosave") {
+      takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", autosaveAction: "resume", editMode: "admin" });
+      readAutosaveDraft.mockResolvedValue({ id: "editor-autosave:admin", version: 1, mode: "admin", createdAt: 1, updatedAt: 2, expiresAt: 9999999999999, source: { templateId: "basic", platform: "android", activeSystemTemplate: template }, editor: { activeSection: "main", activeGroup: "background" }, draft, ...fields });
+    } else {
+      takeTemplateStartPayload.mockReturnValue(null);
+      readRecoveryDraft.mockResolvedValue({ id: "editor-recovery:admin", version: 1, createdAt: 1, updatedAt: 2, expiresAt: 9999999999999, resume: { reason: "login_required", token: "token", reopenExportDialog: true }, editor: { mode: "admin", templateId: "basic", platform: "android", activeSection: "main", activeGroup: "background", activeSystemTemplate: template }, exportOptions: { exportMode: "apk", name: "테마" }, draft, ...fields });
+    }
+    const options = createOptions({ mode: "admin", resumeToken: kind === "recovery" ? "token" : null });
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(kind === "autosave" ? options.onAutosaveRestored : options.onRecoveryRestored).toHaveBeenCalled());
+    const restored = options.setActiveSystemTemplate.mock.lastCall?.[0];
+    expect(restored.roleMerge.editorBaseline).toBeUndefined();
+    expect(restored.roleMerge.variantIds).toEqual(template.roleMerge.variantIds);
+    const persistence = renderHook(() => useTemplatePersistence({ ...options, activeSystemTemplate: restored, activeUserTemplate: null, bubbleGeometry: {}, bubbleInsets: {}, bubbleMarkers: {}, bubbleStretch: {}, bubbleFlipX: {}, bubbleDesigns: {}, bubbleDecorationSources: {}, candidateSelections: {}, colors: {}, ensureSystemTemplateUploadsHydrated: async () => ({}), getRoleDraft: () => roleDraft, isAdminMode: true, platform: "android", saveMode: "overwrite", saveName: "", setSaveDialogOpen: vi.fn(), setSystemSaveDialogOpen: vi.fn(), sourceSystemTemplateBundleId: null, systemCreditCost: "", systemDescription: "", systemPriceAmount: "", systemPricingType: "free", systemStatus: "draft", systemTags: "", systemTemplateBundleId: "bundle-1", systemTitle: "봄", systemVisibility: "private", templateId: "basic" } as never));
+    await act(async () => { await persistence.result.current.saveSystemTemplate(); });
+    expect(saveSystem).toHaveBeenCalledOnce();
+    expect(saveSystem.mock.lastCall?.[0]).not.toHaveProperty("editorRoleDraft");
+    expect(saveSystem.mock.lastCall?.[0]).not.toHaveProperty("editorBaseline");
+  });
   it("합침 표시와 variant ID가 복원되고, 세션에는 현재 플랫폼의 variant ID를 남긴다", async () => {
     takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "ios", autosaveAction: "resume", editMode: "user" });
     const draft = createInitialThemeDraft("ios", "basic");
