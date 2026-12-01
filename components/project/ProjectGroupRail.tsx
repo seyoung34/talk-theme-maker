@@ -126,7 +126,7 @@ export function ProjectGroupRail({
           <div className="mt-1 grid gap-2 border-t border-[#dbe3ed] pt-2">
             <button
               type="button"
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-[#2563eb]"
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               aria-expanded={advancedOpen}
               onClick={() => setAdvancedOpen((current) => !current)}
             >
@@ -142,7 +142,7 @@ export function ProjectGroupRail({
           <div className="mt-1 grid gap-2 border-t border-[#dbe3ed] pt-2">
             <button
               type="button"
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-[#2563eb]"
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               aria-expanded={compatibilityOpen}
               onClick={() => setCompatibilityOpen((current) => !current)}
             >
@@ -198,11 +198,11 @@ function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, 
   const isImageSlot = slot.kind !== "color";
   return (
     <div className="group relative">
-      <button type="button" className={`w-full rounded-xl border px-3 py-3 pr-10 text-left ${desktop ? "tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" : "transition"} ${selected ? (desktop ? "border-tt-line-strong bg-tt-surface-quiet shadow-sm" : "border-[#93c5fd] bg-[#eff6ff] shadow-sm") : warning ? "border-amber-200 bg-amber-50/70 hover:border-amber-300 hover:bg-amber-50" : "border-[#e5e7eb] bg-white hover:border-[#cbd5e1] hover:bg-[#fcfcfd]"}`} onClick={onSelect}>
+      <button type="button" className={`w-full rounded-xl border px-3 py-3 pr-10 text-left ${desktop ? "tt-press transition-colors duration-[var(--tt-duration-panel)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" : "transition"} ${selected ? (desktop ? "border-tt-line-strong bg-tt-surface-quiet shadow-sm" : "border-tt-line-strong bg-tt-surface-quiet shadow-sm") : warning ? "border-amber-200 bg-amber-50/70 hover:border-amber-300 hover:bg-amber-50" : "border-[#e5e7eb] bg-white hover:border-[#cbd5e1] hover:bg-[#fcfcfd]"}`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#111827]">{slot.label}</span>
           {linked ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#eff6ff] px-1.5 py-0.5 text-[10px] font-bold text-[#2563eb]">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-link">
               <Link2 size={11} aria-hidden="true" />
               연동
             </span>
@@ -234,8 +234,8 @@ function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, 
         </span>
       </button>
       <Tooltip.Root>
-        <Tooltip.Trigger asChild><span tabIndex={0} aria-label={`${slot.label} 안내`} className="absolute right-2 top-2 grid size-8 cursor-help place-items-center text-[#64748b] transition-colors hover:text-[#2563eb] focus-visible:rounded-lg focus-visible:text-[#2563eb] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563eb]"><Info size={18} strokeWidth={2} aria-hidden="true" /></span></Tooltip.Trigger>
-        <Tooltip.Portal><Tooltip.Content side="right" align="start" sideOffset={10} collisionPadding={12} className="radix-tooltip-content z-[70] w-[min(248px,calc(100vw-24px))] rounded-xl border border-[#dbe3ed] bg-white p-3.5 text-left shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none"><div className="flex items-start gap-2.5"><span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg ${warning ? "bg-amber-100 text-amber-700" : "bg-[#eff6ff] text-[#2563eb]"}`}>{warning ? <AlertTriangle size={15} strokeWidth={2.2} aria-hidden="true" /> : <Info size={15} strokeWidth={2.2} aria-hidden="true" />}</span><div className="min-w-0"><p className="text-xs font-bold text-[#0f172a]">{slot.label}</p><p className="mt-1 text-[12px] font-medium leading-[1.55] text-[#64748b]">{helpText}</p>{warning ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-[1.45] text-amber-900">{warning.message} 현재 {warning.ratio.toFixed(1)}:1 / 권장 {warning.minimumRatio}:1 이상</p> : null}</div></div><Tooltip.Arrow className="fill-white" width={12} height={6} /></Tooltip.Content></Tooltip.Portal>
+        <Tooltip.Trigger asChild><span tabIndex={0} aria-label={`${slot.label} 안내`} className="absolute right-2 top-2 grid size-8 cursor-help place-items-center text-[#64748b] transition-colors hover:text-tt-link focus-visible:rounded-lg focus-visible:text-tt-link focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tt-focus-ring"><Info size={18} strokeWidth={2} aria-hidden="true" /></span></Tooltip.Trigger>
+        <Tooltip.Portal><Tooltip.Content side="right" align="start" sideOffset={10} collisionPadding={12} className="radix-tooltip-content z-[70] w-[min(248px,calc(100vw-24px))] rounded-xl border border-[#dbe3ed] bg-white p-3.5 text-left shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none"><div className="flex items-start gap-2.5"><span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg ${warning ? "bg-amber-100 text-amber-700" : "bg-tt-surface-quiet text-tt-link"}`}>{warning ? <AlertTriangle size={15} strokeWidth={2.2} aria-hidden="true" /> : <Info size={15} strokeWidth={2.2} aria-hidden="true" />}</span><div className="min-w-0"><p className="text-xs font-bold text-[#0f172a]">{slot.label}</p><p className="mt-1 text-[12px] font-medium leading-[1.55] text-[#64748b]">{helpText}</p>{warning ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-[1.45] text-amber-900">{warning.message} 현재 {warning.ratio.toFixed(1)}:1 / 권장 {warning.minimumRatio}:1 이상</p> : null}</div></div><Tooltip.Arrow className="fill-white" width={12} height={6} /></Tooltip.Content></Tooltip.Portal>
       </Tooltip.Root>
     </div>
   );
