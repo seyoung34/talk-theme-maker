@@ -138,7 +138,7 @@ export async function runRoleAuthoritySave(input: RoleAuthoritySaveInput, deps: 
   if (input.confirmRoleChanges && changes.length && (baseline.publishedPublic || (input.bundlePayload.status === "published" && input.bundlePayload.visibility === "public")) && !await input.confirmRoleChanges(changes)) throw new RoleAuthorityCancelledError();
   const { patches, skipped } = materializeVariants({ before: baseline.before, after, rows: baseline.rows, ids: baseline.ids });
   const unsupported = skipped.filter(item => item.key === "bubble.decorationSources" || item.reason === "unsupported-legacy-edit");
-  if (unsupported.length) throw new RoleAuthorityUnsupportedEditError(unsupported.map(item => ({ ...item, reason: item.key === "bubble.decorationSources" ? "unsupported-decoration-sources" : item.reason })));
+  if (unsupported.length) throw new RoleAuthorityUnsupportedEditError(unsupported.map(item => ({ ...item, roles: changes.filter(change => change.platform === item.platform).map(change => change.role), reason: item.key === "bubble.decorationSources" ? "unsupported-decoration-sources" : item.reason })));
 
   const revisionId = (deps.newRevisionId ?? (() => crypto.randomUUID()))();
   const { plans, rejected } = planPendingUploads({ after, skipped, rows: baseline.rows, active: platform, revisionId });

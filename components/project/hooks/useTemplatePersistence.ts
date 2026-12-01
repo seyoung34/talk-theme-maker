@@ -17,9 +17,9 @@ import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/the
 import type { SystemRoleSaveResult } from "@/lib/theme/systemTemplates/types";
 import { RoleAuthorityCancelledError, RoleAuthorityConflictError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 
-function describeSkipped(item: { platform: string; key: string; reason: string }): string {
+function describeSkipped(item: { platform: string; key: string; reason: string; roles?: string[] }): string {
   const reasons: Record<string, string> = { "unsupported-decoration-sources": "말풍선 장식은 저장할 수 없습니다", "unsupported-legacy-edit": "이전 형식 편집은 저장할 수 없습니다", "missing-variant": "해당 플랫폼 템플릿이 없습니다", "pending-upload": "이미지를 저장할 수 없습니다", "active-prefix-reference": "이미지 참조를 저장할 수 없습니다", "foreign-prefix-reference": "다른 템플릿의 이미지 참조입니다", "variant-reference-guard": "이미지 참조를 저장할 수 없습니다" };
-  return `${item.platform} ${item.key}: ${reasons[item.reason] ?? `저장할 수 없음 (${item.reason})`}`;
+  return `${item.platform} ${item.roles?.length ? `변경 role ${item.roles.join(", ")} / ` : ""}${item.key}: ${reasons[item.reason] ?? `저장할 수 없음 (${item.reason})`}`;
 }
 
 type UseTemplatePersistenceOptions = {
