@@ -1764,13 +1764,13 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 <span className="shrink-0 text-xs font-semibold text-tt-ink-muted">
                   {completion.ready}/{completion.total} 준비
                 </span>
-                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" />
                 <span className="hidden shrink-0 text-xs font-semibold text-tt-ink-soft lg:inline">
                   {analysis.diagnostics.length > 0 ? `${analysis.diagnostics.length}개 확인 필요` : "문제 없음"}
                 </span>
                 <span className="hidden min-w-0 truncate text-xs font-medium text-tt-ink-muted xl:block">
                   {sectionLabels[activeSection]} / {selectedSlot?.label ?? "선택된 요소 없음"}
                 </span>
+                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" />
               </div>
 
               <div className="col-start-2 row-span-2 row-start-1 flex max-w-full min-w-0 items-center justify-end gap-2">
