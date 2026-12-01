@@ -43,7 +43,7 @@ export default function AdminLoginClient() {
     <main className="min-h-screen bg-[var(--color-background)] text-[var(--color-on-background)]">
       <SiteHeader currentPath="/admin" />
       <div className="mx-auto grid min-h-[calc(100dvh-72px)] max-w-md place-items-center px-5 py-8">
-        <form className="grid w-full gap-4 rounded-[28px] border border-[var(--color-outline-variant)] bg-white p-5 shadow-[0_18px_48px_rgba(42,103,103,0.08)]" onSubmit={submit}>
+        <form className="grid w-full gap-4 rounded-[28px] border border-[var(--color-outline-variant)] bg-white p-5 shadow-[0_18px_48px_rgba(0,0,0,0.08)]" onSubmit={submit}>
           <div>
             <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--color-on-surface-variant)]">Admin</p>
             <h1 className="mt-1 font-[var(--font-display)] text-3xl font-semibold text-[var(--color-on-surface)]">관리자 로그인</h1>
