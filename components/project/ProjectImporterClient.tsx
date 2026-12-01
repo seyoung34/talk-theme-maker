@@ -6,7 +6,8 @@ import { isOwnCandidate, ownedId } from "@/lib/theme/role/ownedId";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { Download, LoaderCircle, Save, X } from "lucide-react";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowser";
 import { BubbleBuilderDialog } from "@/components/editor/BubbleBuilderDialog";
@@ -1772,32 +1773,16 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
               </div>
 
               <div className="col-start-2 row-span-2 row-start-1 flex max-w-full min-w-0 items-center justify-end gap-2">
-                {isAdminMode ? (
-                  <button
-                    type="button"
-                    className="tt-press rounded-full bg-tt-ink px-4 py-2.5 text-sm font-semibold text-tt-surface transition hover:bg-tt-ink-soft disabled:cursor-wait disabled:opacity-60"
-                    onClick={openSystemSaveDialog}
-                    disabled={isSavingSystemTemplate}
-                  >
-                    {isSavingSystemTemplate ? "저장 중.." : "시스템 템플릿으로 저장"}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className={`${isAdminMode ? "hidden" : ""} tt-press rounded-full border border-tt-line-strong bg-tt-surface px-2.5 py-2 text-[11px] font-semibold text-tt-ink-soft transition hover:bg-tt-surface-faint disabled:cursor-wait disabled:opacity-60 md:px-3.5 md:text-xs`}
-                  onClick={openSaveDialog}
-                  disabled={isSavingTemplate}
-                >
-                  {isSavingTemplate ? "저장 중.." : <><span className="md:hidden">저장</span><span className="hidden md:inline">내 템플릿으로 저장</span></>}
-                </button>
-                <button
-                  type="button"
-                  className={`${isAdminMode ? "hidden" : ""} tt-press rounded-full bg-tt-ink px-3 py-2.5 text-xs font-semibold text-tt-surface transition hover:bg-tt-ink-soft disabled:cursor-wait disabled:opacity-60 md:px-4 md:text-sm`}
-                  onClick={() => requestExport()}
-                  disabled={isPreparingExport || isExporting}
-                >
-                  {isExporting ? "다운로드 준비 중.." : isPreparingExport ? "다운로드 준비 중…" : "다운로드"}
-                </button>
+                <Tooltip.Provider delayDuration={260}>
+                  {isAdminMode ? (
+                    <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
+                  ) : (
+                    <>
+                      <HeaderIconButton label="내 템플릿으로 저장" onClick={openSaveDialog} busy={isSavingTemplate} />
+                      <HeaderIconButton label="다운로드" onClick={() => requestExport()} busy={isPreparingExport || isExporting} primary />
+                    </>
+                  )}
+                </Tooltip.Provider>
               </div>
             </header>
           ) : null}
@@ -2065,4 +2050,20 @@ function omitBubbleEditValue<T>(values: Partial<Record<string, T>>, slotId: stri
   const next = { ...values };
   delete next[slotId];
   return next;
+}
+
+function HeaderIconButton({ label, onClick, busy, primary = false }: { label: string; onClick: () => void; busy: boolean; primary?: boolean }) {
+  const Icon = busy ? LoaderCircle : primary ? Download : Save;
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <button type="button" aria-label={label} onClick={onClick} disabled={busy} className={`tt-press grid size-10 shrink-0 place-items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-wait disabled:opacity-60 ${primary ? "bg-tt-ink text-tt-surface hover:bg-tt-ink-soft" : "border border-tt-line-strong bg-tt-surface text-tt-ink-soft hover:bg-tt-surface-faint"}`}>
+          <Icon size={18} aria-hidden="true" className={busy ? "animate-spin motion-reduce:animate-none" : undefined} />
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content side="bottom" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">{label}</Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
 }
