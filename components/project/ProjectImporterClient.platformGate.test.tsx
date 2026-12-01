@@ -105,6 +105,7 @@ function frameTraces(container: HTMLElement) {
   };
 }
 const noTraces = { toggle: 0, frameMarker: 0, frameCss: false, containerType: false, mobileFramed: false };
+const desktopTraces = { toggle: 0, frameMarker: 2, frameCss: true, containerType: true, mobileFramed: false };
 
 beforeEach(async () => {
   vi.stubEnv("NEXT_PUBLIC_E2E_EDITOR_DEBUG", "1");
@@ -119,7 +120,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("관리자 세션이어도 다른 게이트 조건이 하나라도 닫히면 토글도 프레임도 없다", () => {
+describe("게이트가 닫히면 토글은 없고 데스크톱 프레임은 표시한다", () => {
   const closedGates: Array<[string, { flags?: Flags; mode?: "user" | "admin" }]> = [
     ["(a) 토글 플래그 꺼짐", { flags: { toggle: "0", read: "1" } }],
     ["(b) 읽기 플래그 꺼짐", { flags: { toggle: "1", read: "0" } }],
@@ -131,24 +132,23 @@ describe("관리자 세션이어도 다른 게이트 조건이 하나라도 닫�
     it.each(closedGates)(`${viewport}: %s`, async (_name, options) => {
       harness.viewport = viewport;
       const { container } = await renderEditor({ ...options, isAdminSession: true });
-      expect(frameTraces(container)).toEqual(noTraces);
+      expect(frameTraces(container)).toEqual(viewport === "desktop" ? desktopTraces : noTraces);
     });
   }
 
-  it("모든 화면 섹션에서 프레임이 없다(채팅방 레이어 포함)", async () => {
-    // 미리보기 패널은 채팅방 레이어를 항상 함께 그리므로, 닫힌 게이트에서도 그 레이어에 프레임이 없어야 한다.
+  it("닫힌 게이트에서도 데스크톱 채팅방 레이어에 프레임이 있다", async () => {
     const { container } = await renderEditor({ flags: { toggle: "0", read: "1" } });
     expect(container.querySelector('[data-testid="chatroom"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="chatroom"]')!.closest("[data-preview-frame]")).toBeNull();
+    expect(container.querySelector('[data-testid="chatroom"]')!.closest("[data-preview-frame]")).not.toBeNull();
   });
 });
 
-describe("플래그가 모두 켜져도 관리자 세션이 아니면 프레임이 없다", () => {
+describe("관리자 세션이 아니면 토글이 없다", () => {
   for (const viewport of ["desktop", "mobile"] as const) {
     it(`${viewport}: isAdminSession=false`, async () => {
       harness.viewport = viewport;
       const { container } = await renderEditor({ isAdminSession: false });
-      expect(frameTraces(container)).toEqual(noTraces);
+      expect(frameTraces(container)).toEqual(viewport === "desktop" ? desktopTraces : noTraces);
     });
   }
 });
