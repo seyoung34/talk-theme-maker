@@ -12,6 +12,12 @@ for (const row of pairs) {
   const key = row[0].split(" ")[0];
   const aliases = { ink: "ink", "ink-soft": "ink-soft", muted: "ink-muted", link: "link", focus: "focus-ring", note: "note-ink" };
   if (aliases[key]) row[1] = token(aliases[key]);
+  if (row[0] === "muted quiet") row[2] = token("surface-quiet");
+  if (row[0] === "muted faint") row[2] = token("surface-faint");
+  if (row[0] === "note") row[2] = token("note-bg");
+  if (row[0] === "dashed white") row[1] = token("line-dashed");
+  if (row[0] === "strong line white") row[1] = token("line-strong");
+  if (row[0] === "line white") row[1] = token("line");
 }
 console.log("| Pair | Foreground | Background | Contrast |\n| --- | --- | --- | --- |");
 for (const [name, fg, bg] of pairs) console.log(`| ${name} | ${fg} | ${bg} | ${ratio(fg,bg).toFixed(2)}:1 |`);
