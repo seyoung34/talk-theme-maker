@@ -39,7 +39,8 @@ export function planPendingUploads(input: { after: State; skipped: readonly { pl
       const id = ownedUploadId(file?.id ?? ref!.id, platform, slot);
       if (!id) { error = "invalid-upload-id"; break; }
       // An unchanged ref already owned by this variant needs no copy or catalog publication.
-      if (!file && ref && refPaths(ref).every(path => path.startsWith(variantPrefix(row.id)))) { refs.push({ ...ref, id }); continue; }
+      if (!file && ref && refPaths(ref).length > 0 && refPaths(ref).every(path => path.startsWith(variantPrefix(row.id)))) { refs.push({ ...ref, id }); continue; }
+      if (!file && ref?.catalog && refPaths(ref).length === 0 && !ref.catalog.assetId.startsWith("tpl:")) { refs.push({ ...ref, id }); continue; }
       const from = file?.file ?? ref?.storagePath ?? ref?.catalogMetadata?.legacyStoragePath;
       if (!from) { error = "upload-source-unavailable"; break; }
       const name = file?.file?.name ?? ref?.fileName ?? "asset";
