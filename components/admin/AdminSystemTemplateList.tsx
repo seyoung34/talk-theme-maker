@@ -367,7 +367,7 @@ function SystemTemplateSkeletonCards({ count }: { count: number }) {
   return (
     <>
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="grid min-h-[392px] content-between rounded-[28px] border border-[var(--color-outline-variant)] bg-white/70 p-4 shadow-[0_16px_36px_rgba(42,103,103,0.04)]">
+        <div key={index} className="grid min-h-[392px] content-between rounded-[28px] border border-[var(--color-outline-variant)] bg-white/70 p-4 shadow-[0_16px_36px_rgba(0,0,0,0.04)]">
           <div className="grid gap-4">
             <div className="aspect-[16/15] animate-pulse rounded-[22px] bg-[var(--color-surface-low)]" />
             <div className="grid gap-2">
@@ -415,7 +415,7 @@ function PublicationOptionGroup<T extends string>({
           return (
             <label
               key={option.value}
-              className={`grid cursor-pointer gap-1 rounded-[16px] border p-3 transition ${isSelected ? "border-[var(--color-primary)] bg-[var(--color-primary-container)]/45 shadow-[0_8px_20px_rgba(42,103,103,0.08)]" : "border-[var(--color-outline-variant)] bg-[var(--color-surface-low)] hover:bg-white"}`}
+              className={`grid cursor-pointer gap-1 rounded-[16px] border p-3 transition ${isSelected ? "border-[var(--color-primary)] bg-[var(--color-primary-container)]/45 shadow-[0_8px_20px_rgba(0,0,0,0.08)]" : "border-[var(--color-outline-variant)] bg-[var(--color-surface-low)] hover:bg-white"}`}
             >
               <span className="flex items-center gap-2 text-sm font-black text-[var(--color-on-surface)]">
                 <input
@@ -531,8 +531,8 @@ function SystemTemplateManageModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[color:rgba(27,28,25,0.55)] p-4" role="dialog" aria-modal="true" aria-label={`${bundle.title} 관리`}>
-      <section className="grid max-h-[calc(100dvh-24px)] w-full max-w-5xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-white shadow-[0_28px_64px_rgba(42,103,103,0.2)] sm:max-h-[calc(100dvh-32px)] sm:rounded-[32px]">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[color:rgba(0,0,0,0.55)] p-4" role="dialog" aria-modal="true" aria-label={`${bundle.title} 관리`}>
+      <section className="grid max-h-[calc(100dvh-24px)] w-full max-w-5xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-white shadow-[0_28px_64px_rgba(0,0,0,0.2)] sm:max-h-[calc(100dvh-32px)] sm:rounded-[32px]">
         <header className="flex items-start justify-between gap-3 border-b border-[var(--color-outline-variant)] px-4 py-3 sm:px-5 sm:py-4">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--color-on-surface-variant)]">System template</p>
@@ -549,7 +549,7 @@ function SystemTemplateManageModal({
             <TemplateVisualPreview visual={bundle.visual} size="card" />
           </div>
           <div className="grid content-start gap-4">
-            <section className="grid gap-4 rounded-[22px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(42,103,103,0.06)] sm:p-5">
+            <section className="grid gap-4 rounded-[22px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(0,0,0,0.06)] sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-black uppercase tracking-[0.14em] text-[var(--color-on-surface-variant)]">Publication</p>
@@ -593,7 +593,7 @@ function SystemTemplateManageModal({
               </div>
             </section>
 
-            <section className="grid gap-4 rounded-[22px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(42,103,103,0.06)] sm:p-5">
+            <section className="grid gap-4 rounded-[22px] border border-[var(--color-outline-variant)] bg-white p-4 shadow-[0_12px_28px_rgba(0,0,0,0.06)] sm:p-5">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.14em] text-[var(--color-on-surface-variant)]">Tags</p>
                 <h3 className="mt-1 text-lg font-black text-[var(--color-on-surface)]">태그</h3>
