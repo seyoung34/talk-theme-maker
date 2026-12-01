@@ -377,7 +377,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     };
     const { runRoleAuthoritySave } = await import("@/lib/theme/systemTemplates/saveRoleAuthority");
     const { result, bundle, activeRow } = await runRoleAuthoritySave(
-      { supabase, bundleId, variantId, platform: input.platform, bundlePayload, editorRoleDraft, editorBaseline },
+      { supabase, bundleId, variantId, platform: input.platform, bundlePayload, editorRoleDraft, editorBaseline, propagateRoles: input.propagateRoles },
       {
         cleanupVariantStorage: (id, previous, next) => removeObsoleteSystemTemplateStorage(
           supabase,

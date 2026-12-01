@@ -163,7 +163,7 @@ describe("runRoleAuthoritySave", () => {
     fake.inject.variantUpdate.ios = "error";
     const { result } = await run(recolor("#FFABCDEF"));
     expect(result.ok).toBe(false);
-    expect(result.partial).toEqual({ ok: ["android"], failed: [{ platform: "ios", reason: "error" }] });
+    expect(result.partial).toEqual({ ok: ["android"], failed: [{ platform: "ios", reason: "error", roles: ["main_title_color"] }] });
     expect(fake.events.filter((event) => event.startsWith("cleanup"))).toEqual(["cleanup:bundle-1-android"]);
     expect(cleanup).toHaveBeenCalledTimes(1);
     expect(fake.events).toContain("role-update");
@@ -180,7 +180,7 @@ describe("runRoleAuthoritySave", () => {
     const { fake, run, recolor } = setup();
     fake.inject.variantUpdate.ios = "conflict";
     const { result } = await run(recolor("#FFABCDEF"));
-    expect(result.partial).toEqual({ ok: ["android"], failed: [{ platform: "ios", reason: "cas-conflict" }] });
+    expect(result.partial).toEqual({ ok: ["android"], failed: [{ platform: "ios", reason: "cas-conflict", roles: ["main_title_color"] }] });
   });
 
   it("is idempotent on retry: the written variant is not written again", async () => {
@@ -197,6 +197,20 @@ describe("runRoleAuthoritySave", () => {
     expect(fake.table).toEqual(rowsAfterFirst);
     expect(second.result).toMatchObject({ ok: true, partial: { ok: [], failed: [] } });
     expect(second.result.newUpdatedAt).toEqual({ android: rowsAfterFirst[0].updated_at, ios: rowsAfterFirst[1].updated_at });
+  });
+
+  it("propagates failed roles on retry without rewriting the active row", async () => {
+    const { fake, run, recolor } = setup();
+    fake.inject.variantUpdate.ios = "error";
+    const first = await run(recolor("#FFABCDEF"));
+    const activeStamp = fake.table[0].updated_at;
+    fake.inject.variantUpdate = {};
+    fake.events.length = 0;
+    const second = await run(recolor("#FFABCDEF"), "android", { propagateRoles: first.result.partial.failed[0].roles });
+    expect(fake.events.filter((event) => event.startsWith("variant-update"))).toEqual(["variant-update:ios"]);
+    expect(fake.table[0].updated_at).toBe(activeStamp);
+    expect(fake.table[1].colors["ios-main-text-color"]).toBe("#FFABCDEF");
+    expect(second.result.partial).toEqual({ ok: ["ios"], failed: [] });
   });
 
   it("retries a clean save to the same end state as the first (same input, same rows)", async () => {

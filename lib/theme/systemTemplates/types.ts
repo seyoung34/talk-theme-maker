@@ -64,6 +64,7 @@ export type SystemTemplateSaveInput = Omit<SystemTemplateRecord, "id" | "created
    */
   editorRoleDraft?: RoleDraft;
   editorBaseline?: RoleDraft;
+  propagateRoles?: readonly string[];
   /** 새 경로로 저장했을 때만 호출된다. `save()`는 record만 돌려주므로 나머지 결과는 여기로 나온다. */
   onSaveResult?: (result: SystemRoleSaveResult) => void;
 };
@@ -71,7 +72,7 @@ export type SystemTemplateSaveInput = Omit<SystemTemplateRecord, "id" | "created
 /** 새 경로(`saveWithRoleAuthority`)의 저장 결과. `partial.ok`는 실제로 쓴 플랫폼, 안 바뀐 플랫폼은 어느 쪽에도 없다. */
 export type SystemRoleSaveResult = {
   ok: boolean;
-  partial: { ok: ThemePlatform[]; failed: { platform: ThemePlatform; reason: "cas-conflict" | "error" }[] };
+  partial: { ok: ThemePlatform[]; failed: { platform: ThemePlatform; reason: "cas-conflict" | "error"; roles: string[] }[] };
   /** 정본(role_draft) 갱신이 실패했다. 저장 자체는 성공이고 읽기 쪽이 낡은 정본을 폴백으로 처리한다. */
   roleDraftStale: boolean;
   /** 이번 PR에서 쓰지 않은 변경(업로드가 필요한 변경, 없는 variant 등). */
