@@ -20,7 +20,7 @@ export function ChatroomPreview({ analysis, onBack, ...props }: Props) {
     getResolvedColor(inputSlot, props.colors, props.selections, props.templateId, props.template, props.slots) ?? props.template.defaults.chatInputBackground,
     "chat_input_background_color", props.platform,
   ));
-  const style = { "--chat-input-color": color } as CSSProperties;
+  const style = { "--chat-input-color": inputBarColor(color) } as CSSProperties;
 
   return <div className="app-chatroom-adapter h-full w-full" style={style} onClickCapture={(event) => {
     const target = event.target as HTMLElement;
@@ -34,10 +34,20 @@ export function ChatroomPreview({ analysis, onBack, ...props }: Props) {
     <FactoryChatroomPreview {...props} analysis={previewAnalysis} />
     <style jsx>{`
       .app-chatroom-adapter :global(.chatroom-inputbar__pill) {
-        background-color: color-mix(in srgb, var(--chat-input-color) 96%, transparent) !important;
+        background-color: var(--chat-input-color) !important;
       }
       .app-chatroom-adapter :global([class*="ring-[#60a5fa]"]) { --tw-ring-color: var(--tt-selection); }
       .app-chatroom-adapter :global(.chatroom-inputbar__pill--selected) { outline-color: var(--tt-selection); }
     `}</style>
   </div>;
+}
+
+function inputBarColor(color: string) {
+  if (color === "transparent") return color;
+  const rgb = color.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)/i);
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, 0.96)`;
+  const hex = color.replace("#", "");
+  const full = hex.length === 3 ? hex.split("").map((part) => part + part).join("") : hex;
+  const value = Number.parseInt(full, 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, 0.96)`;
 }
