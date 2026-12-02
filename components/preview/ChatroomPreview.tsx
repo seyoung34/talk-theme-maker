@@ -298,7 +298,7 @@ export function ChatroomPreview({
       {backgroundSlot ? (
         <button
           type="button"
-          className={`absolute inset-0 z-[2] ${selectedSlotId === backgroundSlot.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
+          className={`absolute inset-0 z-[2] ${selectedSlotId === backgroundSlot.id ? "ring-2 ring-inset ring-tt-selection" : ""}`}
           aria-label="채팅방 배경 선택"
           onClick={() => onSelectSlot?.(backgroundSlot.id)}
         />
@@ -328,7 +328,7 @@ export function ChatroomPreview({
             <button
               key={`${hotspot.slotId}-${index}-${hotspot.y}`}
               type="button"
-              className="absolute z-20 rounded-xl bg-transparent hover:outline hover:outline-2 hover:outline-tt-focus-ring focus-visible:outline focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
+              className="absolute z-20 rounded-xl bg-transparent hover:outline hover:outline-2 hover:outline-tt-selection/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               style={{
                 left: `${(hotspot.x / previewCanvasWidth) * 100}%`,
                 top: `${(hotspot.y / contentCanvasHeight) * 100}%`,
@@ -429,7 +429,7 @@ function ChatroomInputBarV2({
 }) {
   return (
     <div
-      className={`absolute inset-x-[4.5%] bottom-[2.08%] z-30 flex items-center gap-[clamp(3px,1.8cqw,8px)] rounded-full border border-white/65 px-[clamp(4px,1.8cqw,8px)] shadow-[0_4px_12px_rgba(15,23,42,0.14),inset_0_1px_rgba(255,255,255,0.36)] backdrop-blur-[16px] ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
+      className={`absolute inset-x-[4.5%] bottom-[2.08%] z-30 flex items-center gap-[clamp(3px,1.8cqw,8px)] rounded-full border border-white/65 px-[clamp(4px,1.8cqw,8px)] shadow-[0_4px_12px_rgba(15,23,42,0.14),inset_0_1px_rgba(255,255,255,0.36)] backdrop-blur-[16px] ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-tt-selection" : ""}`}
       style={{
         height: `${inputBarHeightRatio * 75}%`,
         backgroundColor: hexToRgba(inputBackground, 0.96),
@@ -445,7 +445,7 @@ function ChatroomInputBarV2({
       />
 
       <div className="relative flex h-full w-full items-center gap-[clamp(3px,1.8cqw,8px)]">
-        <button type="button" aria-label="추가" className={`grid size-[clamp(20px,8.6cqw,32px)] shrink-0 place-items-center rounded-full ${selectedSlotId === menuIconSlot?.id || selectedSlotId === menuButtonSlot?.id ? "ring-2 ring-tt-focus-ring" : ""}`} style={{ backgroundColor: menuButtonColor, color: menuIconColor }} onClick={(event) => { event.stopPropagation(); onSelectSlot?.(menuIconSlot?.id ?? menuButtonSlot?.id ?? ""); }}>
+        <button type="button" aria-label="추가" className={`grid size-[clamp(20px,8.6cqw,32px)] shrink-0 place-items-center rounded-full ${selectedSlotId === menuIconSlot?.id || selectedSlotId === menuButtonSlot?.id ? "ring-2 ring-tt-selection" : ""}`} style={{ backgroundColor: menuButtonColor, color: menuIconColor }} onClick={(event) => { event.stopPropagation(); onSelectSlot?.(menuIconSlot?.id ?? menuButtonSlot?.id ?? ""); }}>
           <Plus className="h-[58%] w-[58%]" strokeWidth={2.2} />
         </button>
 
@@ -453,7 +453,7 @@ function ChatroomInputBarV2({
         <div className="flex min-w-0 flex-1 items-center gap-[clamp(3px,1.8cqw,8px)]">
           <button
             type="button"
-            className={`min-w-0 flex-1 truncate rounded-full px-[0.2em] text-left text-[clamp(10px,4.15cqw,16px)] font-medium leading-none ${selectedSlotId === inputTextSlot?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
+            className={`min-w-0 flex-1 truncate rounded-full px-[0.2em] text-left text-[clamp(10px,4.15cqw,16px)] font-medium leading-none ${selectedSlotId === inputTextSlot?.id ? "ring-2 ring-tt-selection" : ""}`}
             style={{ color: inputTextColor }}
             onClick={(event) => {
               event.stopPropagation();
@@ -469,7 +469,7 @@ function ChatroomInputBarV2({
 
         <button
           type="button"
-          className={`grid size-[clamp(20px,8.6cqw,32px)] shrink-0 place-items-center rounded-full ${selectedSlotId === sendSlot?.id || selectedSlotId === sendIconSlot?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
+          className={`grid size-[clamp(20px,8.6cqw,32px)] shrink-0 place-items-center rounded-full ${selectedSlotId === sendSlot?.id || selectedSlotId === sendIconSlot?.id ? "ring-2 ring-tt-selection" : ""}`}
           style={{ backgroundColor: sendButtonColor }}
           onClick={(event) => {
             event.stopPropagation();
@@ -516,7 +516,7 @@ function ChatroomInputBar({
 }) {
   return (
     <div
-      className={`absolute inset-x-0 bottom-0 z-30 border-t border-white/25 ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
+      className={`absolute inset-x-0 bottom-0 z-30 border-t border-white/25 ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-tt-selection" : ""}`}
       style={{
         height: `${inputBarHeightRatio * 100}%`,
         backgroundColor: hexToRgba(inputBackground, 0.96),
@@ -545,7 +545,7 @@ function ChatroomInputBar({
 
         <button
           type="button"
-          className={`grid aspect-square h-[clamp(2rem,70%,2.65rem)] shrink-0 place-items-center rounded-full text-[#078aa3] ${selectedSlotId === sendSlot?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
+          className={`grid aspect-square h-[clamp(2rem,70%,2.65rem)] shrink-0 place-items-center rounded-full text-[#078aa3] ${selectedSlotId === sendSlot?.id ? "ring-2 ring-tt-selection" : ""}`}
           style={{ backgroundColor: sendButtonColor }}
           onClick={(event) => {
             event.stopPropagation();
@@ -617,7 +617,7 @@ function drawChatPreview(
       fill: message.mine ? (defaults?.myBubble ?? "#facc15") : (defaults?.friendBubble ?? "#ffffff"),
       textColor: message.mine ? myBubbleTextColor : friendBubbleTextColor,
       selected: selectedSlotId === slot?.id,
-      selectionColor: "#5e5e5e",
+      selectionColor: "#2563eb",
     });
 
     if (slot) hotspots.push({ slotId: slot.id, x, y, width: size.width, height: size.height });

@@ -33,6 +33,9 @@ if (publicNoticePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error
 pairs.push(...publicNoticePairs);
 if (sitePairs.some(([, fg, bg]) => ratio(fg, bg) < 4.5)) throw new Error("Site text contrast below 4.5:1");
 pairs.push(...sitePairs);
+const selectionPairs = [["selection white", token("selection"), token("surface")], ["selection canvas", token("selection"), token("surface-quiet")]];
+if (selectionPairs.some(([, fg, bg]) => ratio(fg, bg) < 3)) throw new Error("Selection contrast below 3:1");
+pairs.push(...selectionPairs);
 const headerPairs = [
   ["header title", token("ink"), token("surface")],
   ["header muted", token("ink-muted"), token("surface")],

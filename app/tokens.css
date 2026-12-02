@@ -13,6 +13,7 @@
   /* action text (replaces the old blue link color) and keyboard focus ring */
   --tt-link: #222222;
   --tt-focus-ring: #5e5e5e;
+  --tt-selection: #2563eb;
   /* notice box */
   --tt-note-bg: #eeeeee;
   --tt-note-ink: #333333;
@@ -62,6 +63,7 @@
   --color-tt-stage: var(--tt-stage);
   --color-tt-link: var(--tt-link);
   --color-tt-focus-ring: var(--tt-focus-ring);
+  --color-tt-selection: var(--tt-selection);
   --color-tt-note-bg: var(--tt-note-bg);
   --color-tt-note-ink: var(--tt-note-ink);
   --radius-tt-control: var(--tt-radius-control);

@@ -30,7 +30,7 @@
 /* Preview controls keep their theme fills; an inset outline signals a selectable target. */
 @media (hover: hover) and (pointer: fine) {
   .preview-selection-motion button:hover {
-    outline: 2px solid var(--tt-focus-ring);
+    outline: 2px solid color-mix(in srgb, var(--tt-selection) 45%, transparent);
     outline-offset: -2px;
   }
 }
