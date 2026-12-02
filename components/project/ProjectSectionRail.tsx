@@ -74,9 +74,9 @@ export function ProjectSectionRail({
     </aside>
   );
   if (panelContent == null) return rail;
-  return <div className="flex h-full min-w-0">
+  return <div className="relative h-full w-32">
     {rail}
-    <div id="project-side-panel" inert={!drawerOpen} className="tt-side-panel" style={{ width: drawerOpen ? drawerWidth : 0, transition: drawerDragging ? "none" : undefined }}>
+    <div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" style={{ width: drawerWidth, transition: drawerDragging ? "none" : undefined }} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); saveDrawer(drawerWidth, false); } }}>
       <div className="relative h-full overflow-auto" style={{ width: drawerWidth }}>{panelContent}
         {drawerOpen && <div role="separator" aria-label="사이드 패널 너비" aria-orientation="vertical" aria-valuemin={200} aria-valuemax={400} aria-valuenow={drawerWidth} tabIndex={0} className="absolute inset-y-0 right-0 w-2 cursor-col-resize hover:bg-tt-line focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-tt-focus-ring" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); saveDrawer(Math.max(200, Math.min(400, drawerWidth + (event.key === "ArrowRight" ? 10 : -10))), true); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDrawerDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; saveDrawer(Math.max(200, Math.min(400, Math.round(event.clientX - left))), true); } }} onPointerUp={() => setDrawerDragging(false)} onPointerCancel={() => setDrawerDragging(false)} />}
       </div>

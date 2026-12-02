@@ -31,4 +31,19 @@ describe("section rail side panel", () => {
     fireEvent.click(toggle);
     expect(document.getElementById("project-side-panel")?.hasAttribute("inert")).toBe(true);
   });
+
+  it("keeps the rail width fixed and closes with Escape inside the panel", () => {
+    render(<ProjectSectionRail {...props} drawerContent={<button>패널 작업</button>} />);
+    const panel = document.getElementById("project-side-panel")!;
+    const rail = panel.parentElement!;
+    expect(panel.hasAttribute("inert")).toBe(true);
+    expect(rail.className).toContain("w-32");
+    fireEvent.click(screen.getByRole("button", { name: "사이드 패널 열기" }));
+    expect(panel.hasAttribute("inert")).toBe(false);
+    expect(panel.dataset.open).toBe("true");
+    expect(rail.className).toContain("w-32");
+    fireEvent.keyDown(screen.getByRole("button", { name: "패널 작업" }), { key: "Escape" });
+    expect(panel.hasAttribute("inert")).toBe(true);
+    expect(panel.dataset.open).toBe("false");
+  });
 });
