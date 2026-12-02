@@ -504,16 +504,15 @@ function CandidatePicker({
         </div>
 
         {canToggle ? (
-          <button
+          <Tooltip.Provider delayDuration={260} skipDelayDuration={100}><Tooltip.Root><Tooltip.Trigger asChild><button
             type="button"
             className="tt-press grid size-10 shrink-0 place-items-center rounded-lg text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
             onClick={onToggle}
             aria-expanded={isOpen}
             aria-label={isOpen ? "간단히 보기" : "전체 보기"}
-            title={isOpen ? "간단히 보기" : "전체 보기"}
           >
             {isOpen ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
-          </button>
+          </button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="top" sideOffset={6} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">{isOpen ? "간단히 보기" : "전체 보기"}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root></Tooltip.Provider>
         ) : null}
       </div>
 
