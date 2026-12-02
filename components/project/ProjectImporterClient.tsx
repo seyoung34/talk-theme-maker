@@ -1867,7 +1867,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
             <div className="min-h-0" />
           ) : (
             // 섹션레일,편집창,프리뷰
-            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_clamp(320px,30vw,460px)] lg:grid-rows-1">
+            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-3 lg:grid-cols-[auto_minmax(360px,1fr)_clamp(320px,30vw,460px)] lg:grid-rows-1">
               <div className="order-1 h-full min-w-0 lg:order-none">
                 <ProjectSectionRail
                   activeSection={activeSection}
@@ -1956,7 +1956,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               </section>
 
               {/* 프리뷰섹션 */}
-              <div className="order-2 grid min-h-0 min-w-0 place-items-center [container-type:size] lg:order-none">
+              <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
                 <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
               <ProjectPreviewPanel
                 analysis={analysis}

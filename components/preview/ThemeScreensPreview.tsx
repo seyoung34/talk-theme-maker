@@ -210,7 +210,7 @@ function FriendsScreen({
           <div className="grid min-h-[60px] grid-cols-[64px_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label="카카오톡 광고 예시 영역">
             <span className="grid h-12 w-16 place-items-center rounded-lg bg-[#e2e5e9] text-[9px] font-bold tracking-[0.08em] text-[#868e96]" aria-hidden="true">AD</span>
             <span className="min-w-0">
-              <strong className="block truncate text-[12px] font-semibold text-[#343a40]">카카오톡 채널의 새로운 소식</strong>
+              <strong className="block truncate text-[clamp(10px,4.2cqw,12px)] font-semibold text-[#343a40]">카카오톡 채널의 새로운 소식</strong>
               <span className="mt-1 block truncate text-[10px] font-medium text-[#868e96]">테마와 무관한 광고 예시 영역입니다.</span>
             </span>
           </div>
@@ -374,7 +374,7 @@ function ChatsScreen({
           <div className="grid min-h-[60px] grid-cols-[64px_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label="카카오톡 광고 예시 영역">
             <span className="grid h-12 w-16 place-items-center rounded-lg bg-[#e2e5e9] text-[9px] font-bold tracking-[0.08em] text-[#868e96]" aria-hidden="true">AD</span>
             <span className="min-w-0">
-              <strong className="block truncate text-[12px] font-semibold text-[#343a40]">카카오톡 채널의 새로운 소식</strong>
+              <strong className="block truncate text-[clamp(10px,4.2cqw,12px)] font-semibold text-[#343a40]">카카오톡 채널의 새로운 소식</strong>
               <span className="mt-1 block truncate text-[10px] font-medium text-[#868e96]">테마와 무관한 광고 예시 영역입니다.</span>
             </span>
           </div>
@@ -617,7 +617,7 @@ function PhoneFrame({
 }) {
   return (
     <div
-      className={`mx-auto aspect-[1080/2340] h-full max-h-full w-auto max-w-full overflow-hidden rounded-[32px] border shadow-[0_12px_32px_rgba(15,23,42,0.08)] ${selected ? "border-tt-selection" : "border-transparent"}`}
+      className={`mx-auto aspect-[1080/2340] h-full max-h-full w-auto max-w-full overflow-hidden rounded-[32px] border shadow-[0_12px_32px_rgba(15,23,42,0.08)] [container-type:inline-size] ${selected ? "border-tt-selection" : "border-transparent"}`}
       role="button"
       tabIndex={0}
       onClick={onSelect}
