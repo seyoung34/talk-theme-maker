@@ -582,7 +582,7 @@ function CandidateCard({
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
         title={getCandidateAccessibleName(candidate)}
-        className={`tt-candidate tt-editor-choice tt-press grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-10 place-items-center p-1" : "bg-white p-2"}`}
+        className={`tt-editor-choice tt-press grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-10 place-items-center p-1" : "bg-white p-2"}`}
         onClick={() => {
           if (candidate.inherited) return;
           onApply(candidate);
