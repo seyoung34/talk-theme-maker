@@ -197,6 +197,29 @@
 .tt-selection-group:not([data-indicator-ready]) > [data-indicator-active] {
   background-color: var(--tt-ink);
 }
+
+/* Shared editor selection and scroll affordances. */
+.tt-editor-choice {
+  border: 1px solid transparent;
+  transition: background-color var(--tt-duration-panel), border-color var(--tt-duration-panel);
+}
+.tt-editor-choice:hover { background-color: var(--tt-surface-faint); }
+.tt-editor-choice[aria-pressed="true"] {
+  background-color: var(--tt-surface-quiet);
+  border-color: var(--tt-line-strong);
+}
+.tt-editor-choice:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
+.tt-editor-choice:disabled, .tt-editor-choice[aria-disabled="true"] { cursor: default; opacity: .55; }
+.tt-edit-scroll, .tt-edit-scroll * {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active {
+  scrollbar-color: var(--tt-ink-muted) transparent;
+}
+.tt-edit-scroll ::-webkit-scrollbar { width: 7px; height: 7px; }
+.tt-edit-scroll ::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+.tt-edit-scroll *:hover::-webkit-scrollbar-thumb, .tt-edit-scroll *:active::-webkit-scrollbar-thumb { background: var(--tt-ink-muted); }
 .preview-phone-shell {
   border: 2px solid #818a95;
   border-radius: 42px;

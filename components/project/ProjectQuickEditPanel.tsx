@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type DragEvent, type MutableRefObject } from "react";
-import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { ImageEditDialog } from "@/components/image-editor/ImageEditDialog";
@@ -506,11 +506,13 @@ function CandidatePicker({
         {canToggle ? (
           <button
             type="button"
-            className="min-h-9 shrink-0 rounded-lg px-2 text-[12px] font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)]"
+            className="tt-press grid size-10 shrink-0 place-items-center rounded-lg text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
             onClick={onToggle}
             aria-expanded={isOpen}
+            aria-label={isOpen ? "간단히 보기" : "전체 보기"}
+            title={isOpen ? "간단히 보기" : "전체 보기"}
           >
-            {isOpen ? "간단히 보기" : "전체 보기"}
+            {isOpen ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
           </button>
         ) : null}
       </div>
@@ -574,13 +576,14 @@ function CandidateCard({
   onRemove?: (uploadId: string) => void;
 }) {
   return (
-    <div className={`relative min-w-0 ${getCandidateCardWidthClass(layoutKind)}`}>
+    <div className={`relative min-w-0 ${layoutKind === "color" ? "w-10" : getCandidateCardWidthClass(layoutKind)}`}>
       <button
         type="button"
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
-        className={`tt-candidate grid w-full gap-2 rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
+        title={getCandidateAccessibleName(candidate)}
+        className={`tt-candidate tt-editor-choice tt-press grid w-full gap-2 rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${layoutKind === "color" ? "size-10 place-items-center p-1" : "p-2"} ${candidate.selected
           ? "border-transparent bg-[var(--tt-surface-quiet)] font-bold"
           : candidate.active
             ? "border-[var(--tt-line-strong)] bg-white"
@@ -592,9 +595,9 @@ function CandidateCard({
         }}
       >
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
-        {candidate.selected ? <span className="tt-candidate-check absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-tt-ink text-white" aria-hidden="true"><Check size={14} /></span> : null}
+        {candidate.selected ? <span className={`tt-candidate-check absolute grid place-items-center rounded-full bg-tt-ink text-white ${layoutKind === "color" ? "right-0 top-0 size-4" : "right-2 top-2 size-6"}`} aria-hidden="true"><Check size={layoutKind === "color" ? 10 : 14} /></span> : null}
         <span
-          className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
+          className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "sr-only" : "px-1 text-[12px]"}`}
           title={getCandidateAccessibleName(candidate)}
         >
           {candidate.title}
@@ -647,7 +650,7 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
     return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-muted)] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
   }
   if (candidate.colorValue) {
-    return <ColorSwatch value={candidate.colorValue} className={`w-full rounded-xl ${aspectClassName}`} />;
+    return <ColorSwatch value={candidate.colorValue} className={layoutKind === "color" ? "size-7 rounded-md" : `w-full rounded-xl ${aspectClassName}`} />;
   }
   // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`getEditableSourceUrl`).
   const tileUrl = candidate.thumbnailUrl ?? candidate.previewUrl;
