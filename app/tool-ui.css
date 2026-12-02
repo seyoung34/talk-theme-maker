@@ -208,6 +208,8 @@
   background-color: var(--tt-choice-selected);
   border-color: var(--tt-choice-border);
 }
+/* Let the animated rail indicator remain visible once it has measured its target. */
+[data-indicator-ready] > .tt-editor-choice[aria-current="page"] { background-color: transparent; }
 .tt-editor-choice:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-editor-choice:disabled, .tt-editor-choice[aria-disabled="true"] { cursor: default; opacity: .55; }
 .tt-editor-button, .tt-editor-button-secondary, .tt-editor-icon {
