@@ -1,12 +1,23 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectSectionRail } from "./ProjectSectionRail";
+import { getThemeSlots } from "@/lib/theme/templates";
 import { readFileSync } from "node:fs";
 
 describe("section rail side panel", () => {
   beforeEach(() => localStorage.clear());
   afterEach(cleanup);
   const props = { activeSection: "main" as const, slots: [], onSelectSection: vi.fn() };
+
+  it("uses the shared editor choice state for active and inactive sections", () => {
+    render(<ProjectSectionRail {...props} slots={getThemeSlots("android")} />);
+    const active = screen.getByRole("button", { name: "친구·메인" });
+    const inactive = screen.getByRole("button", { name: "채팅방" });
+    expect(active.className).toContain("tt-editor-choice");
+    expect(inactive.className).toContain("tt-editor-choice");
+    expect(active.getAttribute("aria-current")).toBe("page");
+    expect(inactive.hasAttribute("aria-current")).toBe(false);
+  });
 
   it("closes on Escape from the trigger and restores focus after closing from inside", () => {
     render(<ProjectSectionRail {...props} drawerContent={<button>패널 작업</button>} />);
