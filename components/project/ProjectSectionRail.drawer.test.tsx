@@ -51,6 +51,8 @@ describe("section rail side panel", () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const handle = screen.getByRole("separator", { name: "사이드 패널 너비" });
+    expect(handle.parentElement?.id).toBe("project-side-panel");
+    expect(handle.querySelector(".tt-side-panel-resize-grip")).toBeTruthy();
     fireEvent.keyDown(handle, { key: "ArrowRight" });
     expect(handle.getAttribute("aria-valuenow")).toBe("370");
     expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 370, open: true });

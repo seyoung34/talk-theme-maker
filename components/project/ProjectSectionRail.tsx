@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
+import { motion, useReducedMotion } from "motion/react";
 import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis, PanelLeftOpen, PanelLeftClose, X } from "lucide-react";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { isSlotVisibleInSection, sectionLabels, sectionOrder } from "@/components/project/projectModel";
@@ -26,6 +27,7 @@ export function ProjectSectionRail({
   const [drawerWidth, setDrawerWidth] = useState(360);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerDragging, setDrawerDragging] = useState(false);
+  const reducedMotion = useReducedMotion();
   const triggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     try {
@@ -79,11 +81,10 @@ export function ProjectSectionRail({
   if (panelContent == null) return rail;
   return <div className="relative h-full w-[116px]" onKeyDown={(event) => { if (drawerOpen && event.key === "Escape") { event.stopPropagation(); closeDrawer(); } }}>
     {rail}
-    <div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" style={{ width: drawerWidth, transition: drawerDragging ? "none" : undefined }}>
-      <div className="tt-side-panel-inner relative h-full overflow-auto" style={{ width: drawerWidth }}><div className="flex items-center justify-between border-b border-tt-line px-4 py-1"><h2 className="text-sm font-bold text-tt-ink">AI 요청·에셋</h2><button type="button" aria-label="AI 요청·에셋 닫기" onClick={closeDrawer} className="grid size-10 place-items-center rounded-lg text-tt-ink-soft hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring"><X size={18} aria-hidden="true" /></button></div>{panelContent}
-        {drawerOpen && <div role="separator" aria-label="사이드 패널 너비" aria-orientation="vertical" aria-valuemin={200} aria-valuemax={400} aria-valuenow={drawerWidth} tabIndex={0} className="absolute inset-y-0 right-0 w-2 cursor-col-resize hover:bg-tt-line focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-tt-focus-ring" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); saveDrawer(Math.max(200, Math.min(400, drawerWidth + (event.key === "ArrowRight" ? 10 : -10))), true); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDrawerDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; saveDrawer(Math.max(200, Math.min(400, Math.round(event.clientX - left))), true); } }} onPointerUp={() => setDrawerDragging(false)} onPointerCancel={() => setDrawerDragging(false)} />}
-      </div>
-    </div>
+    <motion.div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" initial={false} animate={{ width: drawerOpen ? drawerWidth : 0 }} transition={drawerDragging ? { duration: 0 } : reducedMotion ? { duration: 0.12 } : { type: "spring", stiffness: 380, damping: 34, mass: 0.9 }}>
+      <div className="tt-side-panel-inner relative h-full overflow-auto" style={{ width: drawerWidth }}><div className="flex items-center justify-between border-b border-tt-line px-4 py-1"><h2 className="text-sm font-bold text-tt-ink">AI 요청·에셋</h2><button type="button" aria-label="AI 요청·에셋 닫기" onClick={closeDrawer} className="grid size-10 place-items-center rounded-lg text-tt-ink-soft hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring"><X size={18} aria-hidden="true" /></button></div>{panelContent}</div>
+      {drawerOpen && <div role="separator" aria-label="사이드 패널 너비" aria-orientation="vertical" aria-valuemin={200} aria-valuemax={400} aria-valuenow={drawerWidth} aria-valuetext={`${drawerWidth}픽셀`} tabIndex={0} className="tt-side-panel-resize" title="드래그하거나 방향키로 폭 조절" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); saveDrawer(Math.max(200, Math.min(400, drawerWidth + (event.key === "ArrowRight" ? 10 : -10))), true); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDrawerDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; saveDrawer(Math.max(200, Math.min(400, Math.round(event.clientX - left))), true); } }} onPointerUp={() => setDrawerDragging(false)} onPointerCancel={() => setDrawerDragging(false)}><span aria-hidden="true" className="tt-side-panel-resize-grip" /></div>}
+    </motion.div>
     </div>;
 }
 

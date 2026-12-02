@@ -44,7 +44,9 @@ export function findBestFile(analysis: ThemeProjectAnalysis, role: ThemeResource
 }
 
 export function getThemeFileSourceName(file: ThemeProjectFile) {
-  return file.file?.name ?? file.sourceUrl ?? file.name;
+  // v2-ext: object and data URLs have no filename. Use the registered artwork name for format detection.
+  const url = file.sourceUrl;
+  return file.file?.name ?? (url && !/^(blob|data):/i.test(url) ? url : file.name);
 }
 
 export async function imageUrlForThemeFile(
@@ -125,7 +127,7 @@ export function themeFileRemoteIdentity(file: ThemeProjectFile) {
 
 // 파싱 결과 캐시용 키. 바이트와 주소를 모두 담는다 — 위와 같은 이유로 둘 중 하나만 고르지 않는다.
 export function themeFileCacheKey(file: ThemeProjectFile) {
-  return `${file.path}:${file.size}:${file.file?.lastModified ?? ""}:${themeFileRemoteIdentity(file)}`;
+  return `${file.path}:${file.name}:${file.size}:${file.file?.lastModified ?? ""}:${themeFileRemoteIdentity(file)}`;
 }
 
 export function readFileAsDataUrl(file: File): Promise<string> {

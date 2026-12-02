@@ -25,6 +25,15 @@ describe("getThemeFileSourceName", () => {
   it("source metadata가 없을 때만 target 파일명으로 되돌린다", () => {
     expect(getThemeFileSourceName(projectFile())).toBe("target-bubble.9.png");
   });
+
+  it("blob과 data URL에서는 원본 파일명으로 형식을 판별하고 파일명이 다르면 캐시를 분리한다", () => {
+    for (const sourceUrl of ["blob:http://localhost/preview", "data:image/png;base64,AA=="]) {
+      const ninePatch = projectFile({ sourceUrl, name: "bubble.9.png" });
+      const plain = projectFile({ sourceUrl, name: "bubble.png" });
+      expect(getThemeFileSourceName(ninePatch)).toBe("bubble.9.png");
+      expect(themeFileCacheKey(ninePatch)).not.toBe(themeFileCacheKey(plain));
+    }
+  });
 });
 
 describe("findBestFile", () => {
