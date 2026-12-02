@@ -345,12 +345,12 @@ export function ChatroomPreview({
       </div>
 
       {/* 헤더 */}
-      <div className={`absolute inset-x-[4%] top-[3.6%] z-30 h-[5.3%] items-center ${isIos ? "grid grid-cols-[1fr_auto_1fr] gap-1" : "flex justify-between"}`} style={{ color: headerForeground }}>
+      <div className={`absolute inset-x-[4%] top-[3.6%] z-30 h-[5.3%] items-center text-[clamp(12px,4.2cqw,18px)] ${isIos ? "grid grid-cols-[1fr_auto_1fr] gap-[2%]" : "flex justify-between"}`} style={{ color: headerForeground }}>
         <div className={`flex min-w-0 items-center ${isIos ? "w-fit gap-1 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-2"}`}>
           <button type="button" aria-label="이전 화면" onClick={onBack}><ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={2.2} /></button>
-          {isIos ? <span className="text-xs font-semibold">762</span> : <strong className="truncate text-[18px] font-semibold tracking-[-0.02em]">채팅방</strong>}
+          {isIos ? <span className="text-[0.88em] font-semibold">762</span> : <strong className="truncate text-[1em] font-bold leading-[1.2]">채팅방</strong>}
         </div>
-        {isIos ? <strong className="text-center text-[16px] font-semibold">채팅방</strong> : null}
+        {isIos ? <strong className="text-center text-[1em] font-bold leading-[1.2]">채팅방</strong> : null}
         <div className={`flex items-center ${isIos ? "justify-self-end gap-2 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-3"}`}>
           <Search className="h-5 w-5" strokeWidth={2.1} />
           <Phone className="h-5 w-5" strokeWidth={2.1} />
