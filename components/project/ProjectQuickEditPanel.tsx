@@ -452,14 +452,14 @@ function CandidatePicker({
       label: "팔레트",
       items: [
         ...(slot.kind === "color" ? defaultCandidates : []),
-        ...candidates.filter((candidate) => candidate.source === "palette"),
+        ...candidates.filter((candidate) => candidate.source === "palette" || (slot.kind === "color" && candidate.source === "creator")),
       ],
       persistent: slot.kind === "color",
     },
     { key: "template" as const, label: "템플릿 에셋", items: candidates.filter((candidate) => candidate.source === "template") },
     { key: "upload" as const, label: "내 업로드", items: candidates.filter((candidate) => candidate.source === "upload") },
     { key: "creator" as const, label: "제작자 후보", items: candidates.filter((candidate) => candidate.source === "creator") },
-  ].filter((group) => group.persistent || group.items.length > 0);
+  ].filter((group) => (slot.kind !== "color" || group.key === "palette") && (group.persistent || group.items.length > 0));
 
   const preferredTab = preferredSource ?? groups[0]?.key;
   const [activeTab, setActiveTab] = useState<CandidateGroup["key"] | undefined>(preferredTab);
