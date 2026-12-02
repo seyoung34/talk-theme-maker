@@ -8,6 +8,20 @@ describe("section rail side panel", () => {
   afterEach(cleanup);
   const props = { activeSection: "main" as const, slots: [], onSelectSection: vi.fn() };
 
+  it("closes on Escape from the trigger and restores focus after closing from inside", () => {
+    render(<ProjectSectionRail {...props} drawerContent={<button>패널 작업</button>} />);
+    const toggle = screen.getByRole("button", { name: "사이드 패널 열기" });
+    fireEvent.click(toggle);
+    toggle.focus();
+    fireEvent.keyDown(toggle, { key: "Escape" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    const close = screen.getByRole("button", { name: "AI 요청·에셋 닫기" });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it("does not show a panel or toggle without content", () => {
     render(<ProjectSectionRail {...props} />);
     expect(screen.queryByLabelText(/사이드 패널/)).toBeNull();
@@ -50,6 +64,7 @@ describe("section rail side panel", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "패널 작업" }), { key: "Escape" });
     expect(panel.hasAttribute("inert")).toBe(true);
     expect(panel.dataset.open).toBe("false");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "사이드 패널 열기" }));
     style.remove();
   });
 });

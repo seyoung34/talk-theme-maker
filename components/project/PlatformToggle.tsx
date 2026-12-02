@@ -18,7 +18,7 @@ function PlatformIcon({ platform }: { platform: ThemePlatform }) {
  * 편집 플랫폼 토글. 값은 `useRoleEditorState().switchPlatform`이 투영 재선택으로 바꾼다 — 이 컴포넌트는 선택을 들고 있지 않다.
  * `blockReason`은 "반대 플랫폼으로 지금 전환할 수 있는가"의 판정(`getSwitchBlock`)이다. `null`이 아니면 비활성이다.
  */
-export function PlatformToggle({ platform, blockReason = null, size = "default", onChange }: {
+export function PlatformToggle({ platform, blockReason = null, onChange }: {
   platform: ThemePlatform;
   blockReason?: PlatformSwitchBlock | null;
   size?: "default" | "touch";
@@ -47,7 +47,7 @@ export function PlatformToggle({ platform, blockReason = null, size = "default",
             disabled={disabled && platform !== item}
             aria-disabled={disabled && platform !== item ? true : undefined}
             onClick={() => { if (platform !== item && !disabled) onChange(item); }}
-            className={`${size === "touch" ? "h-10" : "h-8"} relative z-10 grid w-[38px] place-items-center rounded-full transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${platform === item ? "text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"}`}
+            className={`relative z-10 grid size-10 place-items-center rounded-full transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${platform === item ? "text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"}`}
           >
             <PlatformIcon platform={item} />
           </button>
