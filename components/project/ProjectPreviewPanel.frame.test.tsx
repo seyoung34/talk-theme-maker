@@ -68,4 +68,9 @@ describe("ProjectPreviewPanel device frame", () => {
       cleanup();
     }
   });
+
+  it("allows the framed lock shell and controls to extend beyond the preview box", () => {
+    const { container } = renderPanel("passcode", true);
+    expect(container.querySelector("aside")?.className).toContain("overflow-visible");
+  });
 });

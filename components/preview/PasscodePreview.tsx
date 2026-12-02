@@ -95,14 +95,14 @@ export function PasscodePreview({ analysis, slots, selectedSlotId, colors, selec
   const warnings = getContrastWarnings(palette, Boolean(urls.passcode_background), mode);
 
   return (
-    <section className="flex h-full w-full min-h-0 flex-col gap-2">
-      <div className="flex min-h-0 flex-1 items-center gap-2">
-        <div className="grid h-full min-h-0 min-w-0 flex-1 place-items-center [container-type:size]">
+    <section className={`relative h-full w-full min-h-0 pr-14 lg:pr-0 ${warnings.length ? "pb-14 lg:pb-0" : ""}`}>
+      <div className="h-full min-h-0">
+        <div className="grid h-full min-h-0 min-w-0 place-items-center [container-type:size]">
           {deviceFrame ? <PreviewPhoneFrame platform={platform}><PasscodeDevice {...deviceProps} /></PreviewPhoneFrame> : <div className="aspect-[1080/2340] w-[min(46.154cqh,100%)] max-h-full"><PasscodeDevice {...deviceProps} /></div>}
         </div>
-        <PasscodeToolbar mode={mode} supportsPattern={supportsPattern} onModeChange={setMode} onReset={resetSimulation} />
+        <div className="absolute right-0 top-1/2 -translate-y-1/2 lg:left-[calc(100%+8px)] lg:right-auto"><PasscodeToolbar mode={mode} supportsPattern={supportsPattern} onModeChange={setMode} onReset={resetSimulation} /></div>
       </div>
-      {warnings.length ? <p role="status" className="rounded-lg bg-neutral-100 px-3 py-2 text-[11px] font-semibold text-neutral-700">{warnings.join(" · ")}</p> : null}
+      {warnings.length ? <p role="status" className="absolute bottom-0 left-0 right-0 rounded-lg bg-neutral-100 px-3 py-2 text-[11px] font-semibold text-neutral-700 lg:left-auto lg:right-[calc(100%+8px)] lg:w-56">{warnings.join(" · ")}</p> : null}
     </section>
   );
 }

@@ -27,6 +27,7 @@ it("places controls outside the optional device frame", () => {
   const frame = container.querySelector("[data-preview-frame]") as HTMLElement;
   expect(frame.querySelector("[data-passcode-device]")).toBeTruthy();
   expect(within(frame).queryByRole("button", { name: "입력 상태 초기화" })).toBeNull();
+  expect(screen.getByRole("button", { name: "입력 상태 초기화" }).parentElement?.parentElement?.parentElement?.className).toContain("lg:left-[calc(100%+8px)]");
 });
 
 it("shows contrast warnings outside the phone", () => {
