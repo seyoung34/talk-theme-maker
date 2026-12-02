@@ -213,7 +213,7 @@ export function ProjectQuickEditPanel({
   };
 
   return (
-    <div key={slot.id} className="tt-slot-enter grid min-h-0 content-start gap-3">
+    <div key={slot.id} className="tt-slot-enter grid min-h-0 content-start gap-tt-6">
       <CandidatePicker
         slot={slot}
         candidates={candidates}
@@ -239,7 +239,7 @@ export function ProjectQuickEditPanel({
         onRemoveUpload={(uploadId) => onRemoveUpload(slot, uploadId)}
       />
 
-      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
+      <section className="grid min-h-0 content-start gap-tt-4 rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
         {slot.kind === "color" ? (
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} imageColorPalette={imageColorPalette} imageColorPaletteError={imageColorPaletteError} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} />
         ) : (
@@ -258,7 +258,7 @@ export function ProjectQuickEditPanel({
               role="button"
               tabIndex={0}
               aria-label="이미지 추가"
-              className={`grid cursor-pointer gap-4 rounded-xl border-2 border-dashed p-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${dragActive || pasteFeedback ? "border-[var(--tt-focus-ring)] bg-[var(--tt-surface-quiet)]" : "border-[var(--tt-line-dashed)] bg-[var(--tt-surface-faint)] hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)]"}`}
+              className={`grid cursor-pointer gap-tt-3 rounded-xl border-2 border-dashed p-tt-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${dragActive || pasteFeedback ? "border-[var(--tt-focus-ring)] bg-[var(--tt-surface-quiet)]" : "border-[var(--tt-line-dashed)] bg-[var(--tt-surface-faint)] hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)]"}`}
               onClick={() => fileInputRefs.current[slot.id]?.click()}
               onKeyDown={(event) => {
                 if (event.target !== event.currentTarget) return;
@@ -479,7 +479,7 @@ function CandidatePicker({
   const compactCapacity = layoutKind === "wallpaper" ? 6 : layoutKind === "color" ? 8 : 4;
   const canToggle = isOpen || activeGroup.items.length > compactCapacity || (activeGroup.key === "admin" && hasMoreAdminAssets);
   const collectionClassName = isOpen
-    ? "flex flex-wrap gap-3"
+    ? "flex flex-wrap gap-tt-2"
     : "flex max-h-60 flex-wrap gap-2 overflow-y-auto pb-1 pr-1 [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet";
 
   return (
@@ -734,7 +734,7 @@ function ColorEditor({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-      <div className="grid gap-4 border-t border-[var(--tt-line)] pt-4">
+      <div className="grid gap-tt-4 border-t border-[var(--tt-line)] pt-tt-4">
         {/*
           기준 슬롯 연동. 배경에서 파생되는 슬롯의 "역할별 자동 맞춤"과 개념이 같으므로
           카드도 같은 것을 쓴다. 다른 점은 두 가지뿐이다 — 기준이 배경이 아니라 다른 슬롯이고,
@@ -775,7 +775,7 @@ function ColorEditor({
               </div>
             </div>
             {recommendedColor ? <div role="img" aria-label={`현재 추천 색상 ${recommendedColor}`} title={recommendedColor}><ColorSwatch value={recommendedColor} className="size-7 rounded-md" /></div> : <p className="text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>}
-            <div className="flex flex-wrap gap-2 justify-center gap-4">
+            <div className="flex flex-wrap justify-center gap-tt-4">
               <div className="inline-flex items-center gap-1">
                 <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={!canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
                 <InfoTooltip label="추천 색 다시 적용 안내" content="현재 슬롯만 자동 맞춤 상태로 다시 연결합니다. 이후 배경 이미지나 기준 배경색이 바뀌면 이 슬롯의 추천 색도 함께 갱신되며, 다른 수동 설정값은 변경하지 않습니다." triggerClassName="tt-editor-icon tt-press" />

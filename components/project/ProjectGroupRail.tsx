@@ -95,7 +95,7 @@ export function ProjectGroupRail({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-    <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden p-3 md:max-h-none"}>
+    <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-4 overflow-hidden p-tt-2 md:max-h-none"}>
         <div className={`relative flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "tt-selection-group lg:grid lg:overflow-visible lg:pb-0"}`}>
           {groups.map((group) => (
             <button
