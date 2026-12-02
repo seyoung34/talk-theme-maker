@@ -86,6 +86,7 @@ export function ChatroomPreview({
   selectedSlotId,
   onSelectSlot,
   iosInputBarAppearance = false,
+  compactScrollEnd = false,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -98,6 +99,7 @@ export function ChatroomPreview({
   selectedSlotId?: string;
   onSelectSlot?: (slotId: string) => void;
   iosInputBarAppearance?: boolean;
+  compactScrollEnd?: boolean;
 }) {
   const slotByRole = useMemo(
     () => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>,
@@ -327,10 +329,11 @@ export function ChatroomPreview({
       authorColor: headerForeground,
       profileImage,
       canvasHeight: contentCanvasHeight,
+      compactScrollEnd,
       onHotspotsChange: setHotspots,
       onCanvasHeightChange: setContentCanvasHeight,
     });
-  }, [analysis.previewDefaults, bubbleAssets, bubbleEdits, contentCanvasHeight, expectedBubbleAssetSlotIds, friendBubbleTextColor, headerForeground, myBubbleTextColor, platform, profileImage, selectedSlotId, slotByRole, unreadCountColor]);
+  }, [analysis.previewDefaults, bubbleAssets, bubbleEdits, compactScrollEnd, contentCanvasHeight, expectedBubbleAssetSlotIds, friendBubbleTextColor, headerForeground, myBubbleTextColor, platform, profileImage, selectedSlotId, slotByRole, unreadCountColor]);
 
   const backgroundSlot = slotByRole.chat_background;
   const inputSlot = slotByRole.chat_input_background_color;
@@ -830,17 +833,19 @@ function drawChatPreview(
     authorColor: string;
     profileImage?: HTMLImageElement | null;
     canvasHeight: number;
+    compactScrollEnd: boolean;
     onHotspotsChange: (hotspots: Hotspot[]) => void;
     onCanvasHeightChange: (height: number) => void;
   },
 ) {
-  const { defaults, platform, slots, selectedSlotId, bubbleAssets, bubbleEdits, myBubbleTextColor, friendBubbleTextColor, unreadCountColor, authorColor, profileImage, canvasHeight, onHotspotsChange, onCanvasHeightChange } = options;
+  const { defaults, platform, slots, selectedSlotId, bubbleAssets, bubbleEdits, myBubbleTextColor, friendBubbleTextColor, unreadCountColor, authorColor, profileImage, canvasHeight, compactScrollEnd, onHotspotsChange, onCanvasHeightChange } = options;
 
   ctx.clearRect(0, 0, previewCanvasWidth, canvasHeight);
 
   const hotspots: Hotspot[] = [];
   // v2-ext: iOS content begins below its header while the scroll viewport itself reaches behind it.
   let y = 62 + (platform === "ios" ? canvasTopInset : 0);
+  let lastBubbleBottom = y;
 
   drawTimelineStamp(ctx, y - 24, "19:47", authorColor); // v2-ext: contrast with the chat background
 
@@ -900,16 +905,21 @@ function drawChatPreview(
       ctx.textAlign = "left";
     }
 
+    lastBubbleBottom = y + size.height;
     y += size.height + (message.mine ? 56 : hasGroupedIncomingContinuation ? 24 : 72);
   }
 
   // v2-ext: keep enough trailing canvas below the last message for scrolling it above the floating input.
-  const requiredCanvasHeight = Math.max(minScrollCanvasHeight, y + canvasBottomInset);
+  // The app leaves space for the overlay and a small visible gap, measured from
+  // the bubble itself rather than the next-message spacing or a minimum canvas.
+  const requiredCanvasHeight = compactScrollEnd
+    ? lastBubbleBottom + inputBarHeight + 54
+    : Math.max(minScrollCanvasHeight, y + canvasBottomInset);
   if (Math.abs(requiredCanvasHeight - canvasHeight) > 1) {
     onCanvasHeightChange(requiredCanvasHeight);
   }
 
-  drawTimelineStamp(ctx, Math.min(canvasHeight - 56, y + 26), "23:55", authorColor); // v2-ext: contrast with the chat background
+  if (!compactScrollEnd) drawTimelineStamp(ctx, Math.min(canvasHeight - 56, y + 26), "23:55", authorColor); // v2-ext: contrast with the chat background
   onHotspotsChange(hotspots);
 }
 
