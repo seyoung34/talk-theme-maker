@@ -28,18 +28,18 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  // Neutral surface for every tone; the tone shows as a colored left edge (status colors only).
+  // Neutral edge shades keep notices consistent with the editor palette.
   const noticeToneClass =
     notice.tone === "success"
-      ? "border-l-[#047857]"
+      ? "border-l-[#666666]"
       : notice.tone === "warning"
-        ? "border-l-[#c2410c]"
+        ? "border-l-[#444444]"
         : notice.tone === "error"
-          ? "border-l-[#be123c]"
+          ? "border-l-[#1a1a1a]"
           : "border-l-tt-ink-muted";
 
   return (
-    <div className={`tt-toast pointer-events-auto fixed left-1/2 top-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-4 py-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
+    <div className={`tt-toast pointer-events-auto fixed left-1/2 top-tt-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-tt-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-tt-4 py-tt-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
       {/* 자르지 않는다. 어느 슬롯이 막고 있는지 같은 정보가 잘리면 알림의 쓸모가 없어진다. */}
       {/* 줄바꿈이 있는 안내(예: 용량이 큰 이미지 목록)를 그대로 그린다. 줄바꿈이 없는 알림에는 영향이 없다. */}
       <span className="min-w-0 flex-1 whitespace-pre-line">{notice.message}</span>

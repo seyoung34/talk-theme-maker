@@ -1745,7 +1745,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       {initialLoadState.status === "ready" ? (
         <div className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
           {viewportMode === "desktop" ? (
-            <header className="flex min-w-0 w-full items-center justify-between gap-4 px-1 py-1">
+            <header className="flex min-w-0 w-full items-center justify-between gap-tt-4 py-tt-1">
               <div className="flex items-center min-w-0 gap-2 justify-self-start md:gap-4">
                 <button
                   type="button"
@@ -1867,7 +1867,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
             <div className="min-h-0" />
           ) : (
             // 섹션레일,편집창,프리뷰
-            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-3 lg:grid-cols-[auto_minmax(360px,1fr)_clamp(320px,30vw,460px)] lg:grid-rows-1">
+            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-tt-4 lg:grid-cols-[auto_minmax(360px,1fr)_clamp(320px,30vw,460px)] lg:grid-rows-1">
               <div className="order-1 h-full min-w-0 lg:order-none">
                 <ProjectSectionRail
                   activeSection={activeSection}
@@ -1878,7 +1878,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 />
               </div>
 
-              <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-3 overflow-hidden p-2 md:grid-cols-[minmax(150px,224px)_minmax(0,1fr)] md:gap-0 lg:order-none xl:grid-cols-[minmax(150px,248px)_minmax(0,1fr)]">
+              <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-tt-3 overflow-hidden md:grid-cols-[minmax(150px,224px)_minmax(0,1fr)] md:gap-tt-3 lg:order-none xl:grid-cols-[minmax(150px,224px)_minmax(0,1fr)]">
                 <ProjectGroupRail
                   groups={groups}
                   activeGroup={activeGroup}
@@ -1925,7 +1925,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   role={mobileEditSheetOpen ? "dialog" : undefined}
                   aria-modal={mobileEditSheetOpen ? "true" : undefined}
                   aria-label={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
-                  className={`${mobileEditSheetOpen ? "fixed inset-x-3 bottom-3 z-50 grid max-h-[82dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] border border-[#dbe3ed] bg-white p-3 shadow-[0_28px_80px_rgba(15,23,42,0.28)]" : "hidden"} min-h-0 min-w-0 lg:static lg:z-auto lg:grid lg:h-full lg:max-h-full lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:px-3 lg:shadow-none`}
+                  className={`${mobileEditSheetOpen ? "fixed inset-x-3 bottom-3 z-50 grid max-h-[82dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] border border-[#dbe3ed] bg-white p-3 shadow-[0_28px_80px_rgba(15,23,42,0.28)]" : "hidden"} min-h-0 min-w-0 lg:static lg:z-auto lg:grid lg:h-full lg:max-h-full lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
                 >
                   <div className="mb-2 grid gap-2 rounded-2xl bg-[#f8fafc] px-3 py-2 lg:hidden">
                     <span className="mx-auto h-1 w-10 rounded-full bg-[#cbd5e1]" aria-hidden="true" />

@@ -31,7 +31,11 @@
   --tt-space-2: 8px;
   --tt-space-3: 12px;
   --tt-space-4: 16px;
+  --tt-space-5: 20px;
   --tt-space-6: 24px;
+  --tt-space-8: 32px;
+  --tt-space-10: 40px;
+  /* Editor: outer/column 16, panel 16, controls 8–12, sections 24, title/body 8. */
   --tt-shadow-panel: 0 8px 24px rgb(0 0 0 / 0.08);
   --tt-duration-quick: 100ms;
   --tt-duration-panel: 200ms;
@@ -77,5 +81,8 @@
   --spacing-tt-2: var(--tt-space-2);
   --spacing-tt-3: var(--tt-space-3);
   --spacing-tt-4: var(--tt-space-4);
+  --spacing-tt-5: var(--tt-space-5);
   --spacing-tt-6: var(--tt-space-6);
+  --spacing-tt-8: var(--tt-space-8);
+  --spacing-tt-10: var(--tt-space-10);
 }
