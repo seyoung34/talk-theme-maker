@@ -39,7 +39,7 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
           : "border-l-tt-ink-muted";
 
   return (
-    <div className={`tt-toast pointer-events-auto fixed bottom-tt-4 right-tt-4 z-[90] flex w-[min(calc(100vw-32px),460px)] items-center gap-tt-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-tt-4 py-tt-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
+    <div className={`tt-toast pointer-events-auto fixed left-1/2 top-tt-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-tt-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-tt-4 py-tt-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
       {/* 자르지 않는다. 어느 슬롯이 막고 있는지 같은 정보가 잘리면 알림의 쓸모가 없어진다. */}
       {/* 줄바꿈이 있는 안내(예: 용량이 큰 이미지 목록)를 그대로 그린다. 줄바꿈이 없는 알림에는 영향이 없다. */}
       <span className="min-w-0 flex-1 whitespace-pre-line">{notice.message}</span>
