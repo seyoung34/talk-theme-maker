@@ -64,6 +64,7 @@ describe("section rail side panel", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "패널 작업" }), { key: "Escape" });
     expect(panel.hasAttribute("inert")).toBe(true);
     expect(panel.dataset.open).toBe("false");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "사이드 패널 열기" }));
     style.remove();
   });
 });
