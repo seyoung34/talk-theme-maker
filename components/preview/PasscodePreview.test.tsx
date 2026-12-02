@@ -38,3 +38,12 @@ it("shows contrast warnings outside the phone", () => {
   expect(container.querySelector("[data-passcode-device] [role=status]")).toBeNull();
   color.value = undefined;
 });
+
+it("renders the selected background ring above the phone content without intercepting clicks", () => {
+  const props = { analysis: { summary: { platform: "android" }, files: [], resources: [], diagnostics: [] }, slots: [{ id: "background", role: "passcode_background" }], selectedSlotId: "background", colors: {}, selections: {}, template: {}, templateId: "basic" } as unknown as Parameters<typeof PasscodePreview>[0];
+  const { container } = render(<PasscodePreview {...props} />);
+  const device = container.querySelector("[data-passcode-device]")!;
+  const ring = device.querySelector("[data-passcode-background-selection]")!;
+  expect(device.lastElementChild).toBe(ring);
+  expect(ring.className).toContain("pointer-events-none");
+});

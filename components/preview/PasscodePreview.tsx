@@ -141,9 +141,9 @@ function PasscodeDevice({ mode, backgroundUrl, indicatorUrls, keypadPressedImage
   onPressedKeyChange: (key: string | null) => void;
   onPatternChange: (nodes: number[]) => void;
 }) {
-  const backgroundSelected = selectedSlotId === slotByRole.passcode_background?.id || selectedSlotId === slotByRole.passcode_background_color?.id;
+  const backgroundSelected = Boolean(selectedSlotId && (selectedSlotId === slotByRole.passcode_background?.id || selectedSlotId === slotByRole.passcode_background_color?.id));
   return (
-    <div data-passcode-device className={`relative h-full w-full overflow-hidden rounded-[30px] border transition ${backgroundSelected ? "border-tt-selection ring-2 ring-inset ring-tt-selection" : "border-transparent"}`} style={{ backgroundColor: themeColorToCss(palette.background) }} onClick={() => onSelectRole(backgroundUrl ? "passcode_background" : "passcode_background_color")}>
+    <div data-passcode-device className="relative h-full w-full overflow-hidden rounded-[30px] border border-transparent transition" style={{ backgroundColor: themeColorToCss(palette.background) }} onClick={() => onSelectRole(backgroundUrl ? "passcode_background" : "passcode_background_color")}>
       {/* 실기기에서 잠금화면 배경 이미지는 화면 전체가 아니라 키패드 위쪽 영역에만 들어가고, 그 영역 비율은 대략 16:10이다. */}
       <div className="grid h-full grid-rows-[minmax(0,16fr)_minmax(0,10fr)]">
         <PasscodeHeader mode={mode} palette={palette} backgroundUrl={backgroundUrl} enteredDigits={enteredDigits} indicatorUrls={indicatorUrls} selectedSlotId={selectedSlotId} slotByRole={slotByRole} onSelectRole={onSelectRole} />
@@ -153,6 +153,7 @@ function PasscodeDevice({ mode, backgroundUrl, indicatorUrls, keypadPressedImage
           <PatternPad palette={palette} selectedSlotId={selectedSlotId} slotByRole={slotByRole} nodes={patternNodes} onSelectRole={onSelectRole} onChange={onPatternChange} />
         )}
       </div>
+      {backgroundSelected ? <div aria-hidden="true" data-passcode-background-selection className="pointer-events-none absolute inset-0 rounded-[29px] ring-2 ring-inset ring-tt-selection" /> : null}
     </div>
   );
 }
