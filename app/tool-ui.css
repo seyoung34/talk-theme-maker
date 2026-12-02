@@ -239,6 +239,11 @@
 .tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active { --tt-scroll-thumb: var(--tt-ink-muted); }
 .tt-edit-scroll:is([class*="overflow-auto"], [class*="overflow-y-auto"], [class*="overflow-x-auto"]),
 .tt-edit-scroll :is([class*="overflow-auto"], [class*="overflow-y-auto"], [class*="overflow-x-auto"]) { scrollbar-gutter: stable; }
+@media (min-width: 1024px) {
+  .tt-edit-scroll { scrollbar-gutter: auto !important; }
+  .tt-edit-scroll header { position: relative; }
+  .tt-edit-scroll header > div:first-child { gap: 20px; }
+}
 .tt-edit-scroll::-webkit-scrollbar, .tt-edit-scroll ::-webkit-scrollbar { width: 7px !important; height: 7px !important; }
 .tt-edit-scroll::-webkit-scrollbar-track, .tt-edit-scroll ::-webkit-scrollbar-track { background: transparent !important; }
 .tt-edit-scroll::-webkit-scrollbar-thumb, .tt-edit-scroll ::-webkit-scrollbar-thumb { background-color: var(--tt-scroll-thumb) !important; border-radius: 999px; }
