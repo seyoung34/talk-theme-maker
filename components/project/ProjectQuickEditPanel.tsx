@@ -594,7 +594,7 @@ function CandidateCard({
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
         {candidate.selected ? <span className="tt-candidate-check absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-tt-ink text-white" aria-hidden="true"><Check size={14} /></span> : null}
         <span
-          className={`line-clamp-2 min-h-8 text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
+          className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
           title={getCandidateAccessibleName(candidate)}
         >
           {candidate.title}
