@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 describe("GET /api/session", () => {
   let cookieList: { name: string }[];
   let createClient: ReturnType<typeof vi.fn>;
+  let configured: boolean;
 
   const supabaseStub = (overrides: { user?: { id: string; email: string; user_metadata?: Record<string, unknown> } } = {}) => ({
     auth: { getUser: vi.fn(async () => ({ data: { user: overrides.user ?? null }, error: null })) },
@@ -26,18 +27,21 @@ describe("GET /api/session", () => {
   async function load() {
     vi.doMock("next/headers", () => ({ cookies: async () => ({ getAll: () => cookieList }) }));
     vi.doMock("@/lib/supabase/server", () => ({ createClient }));
+    vi.doMock("@/lib/supabase/config", () => ({ hasSupabaseBrowserConfig: () => configured }));
     return (await import("@/app/api/session/route")).GET;
   }
 
   beforeEach(() => {
     vi.resetModules();
     cookieList = [];
+    configured = true;
     createClient = vi.fn(async () => supabaseStub());
   });
 
   afterEach(() => {
     vi.doUnmock("next/headers");
     vi.doUnmock("@/lib/supabase/server");
+    vi.doUnmock("@/lib/supabase/config");
   });
 
   it("세션 쿠키가 없으면 Supabase를 부르지 않는다", async () => {
@@ -48,6 +52,17 @@ describe("GET /api/session", () => {
 
     expect(await response.json()).toEqual({ user: null, isAdmin: false });
     expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("개발 환경에서 설정이 없으면 쿠키가 있어도 비로그인이다", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    configured = false;
+    cookieList = [{ name: "sb-test" }];
+    const response = await (await load())();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ user: null, isAdmin: false });
+    expect(createClient).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 
   it("쿠키가 하나도 없어도 같은 응답이다", async () => {

@@ -9,7 +9,7 @@ describe("session response without configuration", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
     const { sessionResponse } = await import("./sessionResponse");
     const createClient = vi.fn(() => { throw new Error("missing config"); });
-    const response = await sessionResponse([{ name: "sb-test" }], createClient);
+    const response = await sessionResponse([{ name: "sb-test" }], createClient, false);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ user: null, isAdmin: false });
     expect(createClient).not.toHaveBeenCalled();
@@ -24,6 +24,6 @@ describe("session response without configuration", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", key);
     const { sessionResponse } = await import("./sessionResponse");
     const createClient = vi.fn(() => { throw new Error("client called"); });
-    await expect(sessionResponse([{ name: "sb-test" }], createClient)).rejects.toThrow("client called");
+    await expect(sessionResponse([{ name: "sb-test" }], createClient, Boolean(url && key))).rejects.toThrow("client called");
   });
 });
