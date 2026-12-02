@@ -464,9 +464,9 @@ function ChatroomInputBarV2({
           >
             사용자 입력
           </button>
-          <span className="grid size-[clamp(20px,8.6cqw,32px)] shrink-0 place-items-center rounded-full" style={{ backgroundColor: menuButtonColor, color: menuIconColor }}>
+          <button type="button" aria-label="이모지" className="grid size-[clamp(20px,8.6cqw,32px)] shrink-0 place-items-center rounded-full" style={{ backgroundColor: menuButtonColor, color: menuIconColor }} onClick={(event) => { event.stopPropagation(); onSelectSlot?.(menuIconSlot?.id ?? menuButtonSlot?.id ?? ""); }}>
             <Smile className="h-[58%] w-[58%]" strokeWidth={2.1} />
-          </span>
+          </button>
         </div>
 
         <button
