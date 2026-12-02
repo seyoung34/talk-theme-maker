@@ -17,6 +17,16 @@ export function PasscodePreview({ deviceFrame = false, ...props }: Props) {
   const controlsRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const reducedMotion = useReducedMotion();
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("tt-passcode-controls") ?? "null");
+      if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) setPosition(saved);
+    } catch { /* Storage can be unavailable. */ }
+  }, []);
+  useEffect(() => {
+    if (!position) return;
+    try { sessionStorage.setItem("tt-passcode-controls", JSON.stringify(position)); } catch { /* Keep controls usable. */ }
+  }, [position]);
   const [warnings, setWarnings] = useState("");
   const platform = props.analysis.summary.platform;
   useEffect(() => {
@@ -42,7 +52,7 @@ export function PasscodePreview({ deviceFrame = false, ...props }: Props) {
     {backgroundSelected && <div data-passcode-background-selection className="pointer-events-none absolute inset-0 rounded-[30px] ring-2 ring-inset ring-tt-selection" />}
     {platform === "android" && <div ref={controlsRef} className="absolute z-10" style={{ top: position?.y ?? 8, left: position?.x ?? "50%", transform: position ? undefined : "translateX(-50%)" }}>
       <motion.div initial={reducedMotion ? false : { opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={reducedMotion ? { duration: 0 } : spring.quick} className="flex items-center rounded-xl border border-neutral-300 bg-neutral-100 p-1 shadow-[0_8px_22px_rgba(0,0,0,0.2)]" role="group" aria-label="잠금 방식">
-        <button type="button" aria-label="잠금 방식 컨트롤 이동" className="grid size-10 cursor-move touch-none place-items-center rounded-lg text-neutral-600 focus-visible:ring-2 focus-visible:ring-tt-focus-ring" onPointerDown={(event) => { const rect = controlsRef.current!.getBoundingClientRect(); const deviceRect = deviceRef.current!.getBoundingClientRect(); dragRef.current = { x: event.clientX, y: event.clientY, left: rect.left - deviceRect.left, top: rect.top - deviceRect.top }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const drag = dragRef.current; if (drag) move(drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onKeyDown={(event) => { const delta = event.key === "ArrowLeft" ? [-10, 0] : event.key === "ArrowRight" ? [10, 0] : event.key === "ArrowUp" ? [0, -10] : event.key === "ArrowDown" ? [0, 10] : null; if (delta) { event.preventDefault(); const rect = controlsRef.current!.getBoundingClientRect(); const deviceRect = deviceRef.current!.getBoundingClientRect(); move(rect.left - deviceRect.left + delta[0], rect.top - deviceRect.top + delta[1]); } else if (event.key === "Escape") setPosition(null); }}><GripVertical size={16} aria-hidden="true" /></button>
+        <button type="button" aria-label="잠금 방식 컨트롤 이동" className="grid size-10 cursor-move touch-none place-items-center rounded-lg text-neutral-600 focus-visible:ring-2 focus-visible:ring-tt-focus-ring" onPointerDown={(event) => { const rect = controlsRef.current!.getBoundingClientRect(); const deviceRect = deviceRef.current!.getBoundingClientRect(); dragRef.current = { x: event.clientX, y: event.clientY, left: rect.left - deviceRect.left, top: rect.top - deviceRect.top }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { const drag = dragRef.current; if (drag) move(drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y); }} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onKeyDown={(event) => { const delta = event.key === "ArrowLeft" ? [-10, 0] : event.key === "ArrowRight" ? [10, 0] : event.key === "ArrowUp" ? [0, -10] : event.key === "ArrowDown" ? [0, 10] : null; if (delta) { event.preventDefault(); const rect = controlsRef.current!.getBoundingClientRect(); const deviceRect = deviceRef.current!.getBoundingClientRect(); move(rect.left - deviceRect.left + delta[0], rect.top - deviceRect.top + delta[1]); } else if (event.key === "Escape") { setPosition(null); try { sessionStorage.removeItem("tt-passcode-controls"); } catch { /* Storage can be unavailable. */ } } }}><GripVertical size={16} aria-hidden="true" /></button>
         <ModeButton active={mode === "number"} label="숫자" icon={<KeyRound size={14} />} onClick={() => setMode("number")} />
         <ModeButton active={mode === "pattern"} label="패턴" icon={<Grid3X3 size={14} />} onClick={() => setMode("pattern")} />
       </motion.div>
