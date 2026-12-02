@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type DragEvent, type MutableRefObject } from "react";
-import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { ImageEditDialog } from "@/components/image-editor/ImageEditDialog";
@@ -491,8 +491,8 @@ function CandidatePicker({
             <button
               key={group.key}
               type="button"
-              className={`tt-press inline-flex h-9 items-center rounded-full border border-transparent px-3.5 text-[12px] font-semibold transition ${activeGroup.key === group.key ? "bg-[var(--tt-surface-quiet)] font-bold text-[var(--tt-ink)]" : "text-[var(--tt-ink-soft)] hover:bg-[var(--tt-surface-faint)]"
-                }`}
+              className="tt-editor-choice tt-press inline-flex h-10 items-center rounded-xl px-3.5 text-[12px] font-semibold text-[var(--tt-ink)]"
+              aria-pressed={activeGroup.key === group.key}
               onClick={() => setActiveTab(group.key)}
             >
               <span>{group.label}</span>
@@ -504,14 +504,15 @@ function CandidatePicker({
         </div>
 
         {canToggle ? (
-          <button
+          <Tooltip.Provider delayDuration={260} skipDelayDuration={100}><Tooltip.Root><Tooltip.Trigger asChild><button
             type="button"
-            className="min-h-9 shrink-0 rounded-lg px-2 text-[12px] font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)]"
+            className="tt-press grid size-10 shrink-0 place-items-center rounded-lg text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
             onClick={onToggle}
             aria-expanded={isOpen}
+            aria-label={isOpen ? "간단히 보기" : "전체 보기"}
           >
-            {isOpen ? "간단히 보기" : "전체 보기"}
-          </button>
+            {isOpen ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+          </button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="top" sideOffset={6} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">{isOpen ? "간단히 보기" : "전체 보기"}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root></Tooltip.Provider>
         ) : null}
       </div>
 
@@ -574,27 +575,23 @@ function CandidateCard({
   onRemove?: (uploadId: string) => void;
 }) {
   return (
-    <div className={`relative min-w-0 ${getCandidateCardWidthClass(layoutKind)}`}>
+    <div className={`relative min-w-0 ${layoutKind === "color" ? "w-10" : getCandidateCardWidthClass(layoutKind)}`}>
       <button
         type="button"
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
-        className={`tt-candidate grid w-full gap-2 rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
-          ? "border-transparent bg-[var(--tt-surface-quiet)] font-bold"
-          : candidate.active
-            ? "border-[var(--tt-line-strong)] bg-white"
-            : "border-[var(--tt-line)] bg-white hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)]"
-          } ${candidate.inherited ? "cursor-default" : ""}`}
+        title={getCandidateAccessibleName(candidate)}
+        className={`tt-editor-choice tt-press grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-10 place-items-center p-1" : "bg-white p-2"}`}
         onClick={() => {
           if (candidate.inherited) return;
           onApply(candidate);
         }}
       >
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
-        {candidate.selected ? <span className="tt-candidate-check absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-tt-ink text-white" aria-hidden="true"><Check size={14} /></span> : null}
+        {candidate.selected ? <span className={`tt-candidate-check absolute grid place-items-center rounded-full bg-tt-ink text-white ${layoutKind === "color" ? "right-0 top-0 size-4" : "right-2 top-2 size-6"}`} aria-hidden="true"><Check size={layoutKind === "color" ? 10 : 14} /></span> : null}
         <span
-          className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
+          className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "sr-only" : "px-1 text-[12px]"}`}
           title={getCandidateAccessibleName(candidate)}
         >
           {candidate.title}
@@ -647,7 +644,7 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
     return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-muted)] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
   }
   if (candidate.colorValue) {
-    return <ColorSwatch value={candidate.colorValue} className={`w-full rounded-xl ${aspectClassName}`} />;
+    return <ColorSwatch value={candidate.colorValue} className={layoutKind === "color" ? "size-7 rounded-md" : `w-full rounded-xl ${aspectClassName}`} />;
   }
   // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`getEditableSourceUrl`).
   const tileUrl = candidate.thumbnailUrl ?? candidate.previewUrl;
@@ -737,7 +734,7 @@ function ColorEditor({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-      <div className="grid gap-4 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-4">
+      <div className="grid gap-4 border-t border-[var(--tt-line)] pt-4">
         {/*
           기준 슬롯 연동. 배경에서 파생되는 슬롯의 "역할별 자동 맞춤"과 개념이 같으므로
           카드도 같은 것을 쓴다. 다른 점은 두 가지뿐이다 — 기준이 배경이 아니라 다른 슬롯이고,
@@ -745,7 +742,7 @@ function ColorEditor({
           `autoColorRecipe`와 파생 규칙을 동시에 갖는 슬롯은 없다.
         */}
         {derivedLink ? (
-          <div className="grid gap-3 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] p-3">
+          <div className="grid gap-3 rounded-xl bg-[var(--tt-surface-faint)] p-3">
             <div className="flex items-start gap-2">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
@@ -756,17 +753,17 @@ function ColorEditor({
                 <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{derivedLink.linked ? `${derivedLink.description} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${derivedLink.baseLabel} 기준으로 다시 맞출 수 있습니다.`}</p>
               </div>
             </div>
-            {derivedLink.color ? <div className="flex items-center gap-3 rounded-lg border border-white/80 bg-white p-2.5 shadow-sm"><ColorSwatch value={derivedLink.color} className="size-9 rounded-lg" /><div className="min-w-0"><p className="text-[10px] font-bold text-[var(--tt-ink-muted)]">현재 추천 색상</p><p className="mt-0.5 font-mono text-xs font-bold text-[var(--tt-ink)]">{derivedLink.color.toUpperCase()}</p></div></div> : null}
+            {derivedLink.color ? <div role="img" aria-label={`현재 추천 색상 ${derivedLink.color.toUpperCase()}`} title={derivedLink.color.toUpperCase()}><ColorSwatch value={derivedLink.color} className="size-7 rounded-md" /></div> : null}
             <div className="flex flex-wrap justify-center gap-4">
-              <div className="inline-flex overflow-hidden rounded-lg shadow-sm">
-                <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-l-lg bg-[var(--tt-link)] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={derivedLink.linked} onClick={onRestoreDerivedLink}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
-                <InfoTooltip label="기준 색 연동 안내" content={`직접 지정을 해제하고 ${derivedLink.baseLabel} 기준 자동 계산으로 되돌립니다. 이후 기준 색이 바뀌면 이 슬롯도 함께 갱신되며, 다른 슬롯은 변경하지 않습니다.`} triggerClassName="min-h-9 rounded-r-lg border-l border-white/30 bg-[var(--tt-link)] px-2 text-white hover:bg-[var(--tt-link)] focus-visible:bg-[var(--tt-link)]" />
+              <div className="inline-flex items-center gap-1">
+                <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={derivedLink.linked} onClick={onRestoreDerivedLink}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
+                <InfoTooltip label="기준 색 연동 안내" content={`직접 지정을 해제하고 ${derivedLink.baseLabel} 기준 자동 계산으로 되돌립니다. 이후 기준 색이 바뀌면 이 슬롯도 함께 갱신되며, 다른 슬롯은 변경하지 않습니다.`} triggerClassName="tt-editor-icon tt-press" />
               </div>
             </div>
           </div>
         ) : null}
         {slot.autoColorRecipe ? (
-          <div className="grid gap-3 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] p-3">
+          <div className="grid gap-3 rounded-xl bg-[var(--tt-surface-faint)] p-3">
             <div className="flex items-start gap-2">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
@@ -777,15 +774,15 @@ function ColorEditor({
                 <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{isAutoColor ? `${getAutoColorReason(slot)} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${getAutoColorReason(slot)} 다시 맞출 수 있습니다.`}</p>
               </div>
             </div>
-            {recommendedColor ? <div className="flex items-center gap-3 rounded-lg border border-white/80 bg-white p-2.5 shadow-sm"><ColorSwatch value={recommendedColor} className="size-9 rounded-lg" /><div className="min-w-0"><p className="text-[10px] font-bold text-[var(--tt-ink-muted)]">현재 추천 색상</p><p className="mt-0.5 font-mono text-xs font-bold text-[var(--tt-ink)]">{recommendedColor}</p></div></div> : <p className="text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>}
+            {recommendedColor ? <div role="img" aria-label={`현재 추천 색상 ${recommendedColor}`} title={recommendedColor}><ColorSwatch value={recommendedColor} className="size-7 rounded-md" /></div> : <p className="text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>}
             <div className="flex flex-wrap gap-2 justify-center gap-4">
-              <div className="inline-flex overflow-hidden rounded-lg shadow-sm">
-                <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-l-lg bg-[var(--tt-link)] px-3 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45" disabled={!canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
-                <InfoTooltip label="추천 색 다시 적용 안내" content="현재 슬롯만 자동 맞춤 상태로 다시 연결합니다. 이후 배경 이미지나 기준 배경색이 바뀌면 이 슬롯의 추천 색도 함께 갱신되며, 다른 수동 설정값은 변경하지 않습니다." triggerClassName="min-h-9 rounded-r-lg border-l border-white/30 bg-[var(--tt-link)] px-2 text-white hover:bg-[var(--tt-link)] focus-visible:bg-[var(--tt-link)]" />
+              <div className="inline-flex items-center gap-1">
+                <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={!canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
+                <InfoTooltip label="추천 색 다시 적용 안내" content="현재 슬롯만 자동 맞춤 상태로 다시 연결합니다. 이후 배경 이미지나 기준 배경색이 바뀌면 이 슬롯의 추천 색도 함께 갱신되며, 다른 수동 설정값은 변경하지 않습니다." triggerClassName="tt-editor-icon tt-press" />
               </div>
-              <div className="inline-flex overflow-hidden rounded-lg shadow-sm">
-                <button type="button" className="min-h-9 rounded-l-lg border border-r-0 border-[var(--tt-line-strong)] bg-white px-3 text-xs font-bold text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45" disabled={!canApplyAutoColorToAll || !hasUnlinkedAutoColorSlots(autoColorSummary)} onClick={onApplyAutoColorToAll}>{getAutoColorAllLabel(autoColorSummary)}</button>
-                <InfoTooltip label="메인 색상 자동 연동 관리 안내" content="친구·채팅 목록·더보기·하단 탭에 더해 채팅방·잠금화면 배경까지, 자동 맞춤 대상 색상 중 끊긴 연동만 다시 잇습니다. 이미 연동 중인 슬롯은 그대로 두고, 앞으로도 배경이 바뀔 때마다 계속 따라갑니다. 배경 이미지가 없으면 현재 배경색을 기준으로 계산합니다." triggerClassName="min-h-9 rounded-r-lg border border-[var(--tt-line-strong)] bg-white px-2 text-[var(--tt-link)] hover:bg-[var(--tt-surface-quiet)] focus-visible:bg-[var(--tt-surface-quiet)]" />
+              <div className="inline-flex items-center gap-1">
+                <button type="button" className="tt-editor-button-secondary tt-press" disabled={!canApplyAutoColorToAll || !hasUnlinkedAutoColorSlots(autoColorSummary)} onClick={onApplyAutoColorToAll}>{getAutoColorAllLabel(autoColorSummary)}</button>
+                <InfoTooltip label="메인 색상 자동 연동 관리 안내" content="친구·채팅 목록·더보기·하단 탭에 더해 채팅방·잠금화면 배경까지, 자동 맞춤 대상 색상 중 끊긴 연동만 다시 잇습니다. 이미 연동 중인 슬롯은 그대로 두고, 앞으로도 배경이 바뀔 때마다 계속 따라갑니다. 배경 이미지가 없으면 현재 배경색을 기준으로 계산합니다." triggerClassName="tt-editor-icon tt-press" />
               </div>
             </div>
             {autoColorSummary.total > 0 ? (
@@ -803,7 +800,7 @@ function ColorEditor({
                 id={colorId}
                 type="button"
                 aria-label={`${slot.label} 색상 선택 열기`}
-                className="group relative block size-10 overflow-hidden rounded-xl outline-none ring-offset-2 transition hover:ring-2 hover:ring-[var(--tt-line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--tt-link)] active:scale-95"
+                className="tt-editor-icon tt-press group relative block size-10 overflow-hidden"
               >
                 <ColorSwatch value={effectiveColor} className="size-full rounded-xl" />
                 <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[9px] font-black tracking-wide text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">선택</span>
@@ -816,21 +813,21 @@ function ColorEditor({
             value={draft}
             aria-invalid={!normalizedDraftRgb}
             aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
-            className={`h-10 w-full max-w-56 min-w-0 rounded-xl border bg-white px-3 font-mono text-sm font-semibold text-[var(--tt-ink)] outline-none focus:ring-2 ${normalizedDraftRgb ? "border-[var(--tt-line-strong)] focus:border-[var(--tt-focus-ring)] focus:ring-[var(--tt-line-strong)]" : "border-[#ef4444] focus:ring-[#fecaca]"}`}
+            className={`tt-editor-input w-full max-w-56 min-w-0 px-3 font-mono text-sm font-semibold text-[var(--tt-ink)] ${normalizedDraftRgb ? "" : "border-[#ef4444]"}`}
             onChange={(event) => commitRgb(event.currentTarget.value)}
             onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
           />
         </div>
         {!normalizedDraftRgb ? <p id={`${colorId}-error`} className="text-[11px] font-semibold text-[#b91c1c]" role="alert">#RRGGBB 형식으로 입력해 주세요.</p> : null}
-        {alphaSupported ? <div className="grid gap-2 rounded-xl border border-[var(--tt-line)] bg-white px-3 py-3 sm:grid-cols-[minmax(0,1fr)_96px] sm:items-end">
+        {alphaSupported ? <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_96px] sm:items-end">
           <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[var(--tt-ink-soft)]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="tt-editor-range w-full accent-[var(--tt-link)]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
-          <div className="relative"><input aria-label={`${slot.label} 투명도 퍼센트`} type="number" min="0" max="100" value={themeColorAlphaPercent(value)} className="h-10 w-full rounded-lg border border-[var(--tt-line-strong)] bg-white pl-3 pr-8 text-right text-sm font-bold" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /><span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span></div>
+          <div className="relative"><input aria-label={`${slot.label} 투명도 퍼센트`} type="number" min="0" max="100" value={themeColorAlphaPercent(value)} className="tt-editor-input w-full pl-3 pr-8 text-right text-sm font-bold" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /><span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span></div>
         </div> : null}
         <ColorContextPreview slot={slot} value={effectiveColor} />
         {contrastWarning ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
             <p className="text-[11px] font-semibold text-amber-900">{contrastWarning.message} 현재 {contrastWarning.ratio.toFixed(1)}:1 / 권장 {contrastWarning.minimumRatio}:1 이상</p>
-            <button type="button" className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-amber-900 shadow-sm" onClick={() => onChange(slot, readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button>
+            <button type="button" className="tt-editor-button-secondary tt-press" onClick={() => onChange(slot, readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button>
           </div>
         ) : null}
       </div>
