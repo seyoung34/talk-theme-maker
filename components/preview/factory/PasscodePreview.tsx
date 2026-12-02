@@ -73,7 +73,7 @@ export function PasscodePreview({ analysis, slots, selectedSlotId, colors, selec
     setEnteredDigits(0);
     setPressedKey(null);
     setPatternNodes([]);
-  }, [resetKey]);
+  }, [resetKey, mode]);
 
   const selectRole = (role: ThemeResourceRole) => {
     const slot = slotByRole[role];

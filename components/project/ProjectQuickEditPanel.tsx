@@ -452,14 +452,14 @@ function CandidatePicker({
       label: "팔레트",
       items: [
         ...(slot.kind === "color" ? defaultCandidates : []),
-        ...candidates.filter((candidate) => candidate.source === "palette"),
+        ...candidates.filter((candidate) => candidate.source === "palette" || (slot.kind === "color" && candidate.source === "creator")),
       ],
       persistent: slot.kind === "color",
     },
     { key: "template" as const, label: "템플릿 에셋", items: candidates.filter((candidate) => candidate.source === "template") },
     { key: "upload" as const, label: "내 업로드", items: candidates.filter((candidate) => candidate.source === "upload") },
     { key: "creator" as const, label: "제작자 후보", items: candidates.filter((candidate) => candidate.source === "creator") },
-  ].filter((group) => group.persistent || group.items.length > 0);
+  ].filter((group) => (slot.kind !== "color" || group.key === "palette") && (group.persistent || group.items.length > 0));
 
   const preferredTab = preferredSource ?? groups[0]?.key;
   const [activeTab, setActiveTab] = useState<CandidateGroup["key"] | undefined>(preferredTab);
@@ -487,7 +487,7 @@ function CandidatePicker({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
-          {groups.map((group) => (
+          {groups.length > 1 && groups.map((group) => (
             <button
               key={group.key}
               type="button"
@@ -517,7 +517,7 @@ function CandidatePicker({
       </div>
 
       {activeGroup ? (
-        <div className={`relative mt-4 grid gap-3 ${!isOpen && canToggle ? "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-3 after:bg-gradient-to-t after:from-black/10 after:to-transparent" : ""}`}>
+        <div className={`relative mt-4 grid gap-3 ${!isOpen && canToggle ? "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-2 after:bg-gradient-to-t after:from-black/[0.03] after:to-transparent" : ""}`}>
           <div
             className={collectionClassName}
             aria-busy={activeGroup.key === "admin" && isLoadingAdminAssets}
