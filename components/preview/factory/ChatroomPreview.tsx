@@ -85,6 +85,7 @@ export function ChatroomPreview({
   bubbleEdits,
   selectedSlotId,
   onSelectSlot,
+  iosInputBarAppearance = false,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -96,6 +97,7 @@ export function ChatroomPreview({
   bubbleEdits: Partial<Record<ThemeResourceRole, BubbleEditState>>;
   selectedSlotId?: string;
   onSelectSlot?: (slotId: string) => void;
+  iosInputBarAppearance?: boolean;
 }) {
   const slotByRole = useMemo(
     () => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>,
@@ -420,6 +422,7 @@ export function ChatroomPreview({
 
       <ChatroomInputBarV2
         platform={platform}
+        iosAppearance={iosInputBarAppearance}
         inputBackground={inputBackground}
         sendButtonColor={sendButtonColor}
         inputTextColor={inputTextColor}
@@ -582,8 +585,9 @@ export function ChatroomPreview({
 }
 
 // v2-ext: platform-aware pill input modeled after iOS capsules and Android chat controls.
-function ChatroomInputBarV2({
+export function ChatroomInputBarV2({
   platform,
+  iosAppearance = false,
   inputBackground,
   sendButtonColor,
   inputTextColor,
@@ -600,6 +604,7 @@ function ChatroomInputBarV2({
   onSelectSlot,
 }: {
   platform: ThemePlatform;
+  iosAppearance?: boolean;
   inputBackground: string;
   sendButtonColor: string;
   inputTextColor: string;
@@ -615,7 +620,7 @@ function ChatroomInputBarV2({
   selectedSlotId?: string;
   onSelectSlot?: (slotId: string) => void;
 }) {
-  const isIos = platform === "ios";
+  const isIos = platform === "ios" || iosAppearance;
 
   return (
     <div
@@ -634,7 +639,7 @@ function ChatroomInputBarV2({
       />
 
       <div
-        className={`chatroom-inputbar__pill chatroom-inputbar__pill--${platform} ${selectedSlotId === inputSlot?.id ? "chatroom-inputbar__pill--selected" : ""}`}
+        className={`chatroom-inputbar__pill chatroom-inputbar__pill--${isIos ? "ios" : "android"} ${selectedSlotId === inputSlot?.id ? "chatroom-inputbar__pill--selected" : ""}`}
         style={{
           // v2-ext: preserve enough transparency for the timeline to pass visibly under the pill.
           backgroundColor: hexToRgba(inputBackground, isIos ? 0.78 : 0.86),
@@ -659,8 +664,8 @@ function ChatroomInputBarV2({
           <Smile aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.1} />
         </button>
 
-        <button type="button" aria-label={isIos ? "해시태그" : "보내기"} className={`chatroom-inputbar__control ${selectedSlotId === sendSlot?.id || selectedSlotId === sendIconSlot?.id ? "ring-2 ring-[#60a5fa]" : ""}`} style={{ backgroundColor: isIos ? menuButtonColor : sendButtonColor, color: isIos ? menuIconColor : sendIconColor }} onClick={(event) => { event.stopPropagation(); onSelectSlot?.(isIos ? (menuIconSlot?.id ?? menuButtonSlot?.id ?? "") : (sendSlot?.id ?? "")); }}>
-          {isIos ? <Hash aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.2} onClick={(event) => { event.stopPropagation(); if (menuIconSlot) onSelectSlot?.(menuIconSlot.id); }} /> : <SendHorizontal aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.5} onClick={(event) => { event.stopPropagation(); if (sendIconSlot) onSelectSlot?.(sendIconSlot.id); }} />}
+        <button type="button" aria-label={platform === "ios" ? "해시태그" : "보내기"} className={`chatroom-inputbar__control ${selectedSlotId === sendSlot?.id || selectedSlotId === sendIconSlot?.id ? "ring-2 ring-[#60a5fa]" : ""}`} style={{ backgroundColor: isIos ? menuButtonColor : sendButtonColor, color: isIos ? menuIconColor : sendIconColor }} onClick={(event) => { event.stopPropagation(); if (sendSlot) onSelectSlot?.(sendSlot.id); }}>
+          {isIos ? <Hash aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.2} onClick={(event) => { event.stopPropagation(); if (sendIconSlot) onSelectSlot?.(sendIconSlot.id); }} /> : <SendHorizontal aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.5} onClick={(event) => { event.stopPropagation(); if (sendIconSlot) onSelectSlot?.(sendIconSlot.id); }} />}
         </button>
       </div>
 
