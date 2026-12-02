@@ -9,6 +9,7 @@ import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeResourceRole } from "@/lib/theme/types";
 import { themeColorContrast, themeColorToCss } from "@/lib/theme/color";
+import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
 
 type PasscodeMode = "number" | "pattern";
 type RoleFiles = Partial<Record<ThemeResourceRole, ThemeProjectFile>>;
@@ -24,7 +25,7 @@ type PasscodePalette = {
   patternLine: string;
 };
 
-export function PasscodePreview({ analysis, slots, selectedSlotId, colors, selections, template, templateId, onSelectSlot }: {
+export function PasscodePreview({ analysis, slots, selectedSlotId, colors, selections, template, templateId, onSelectSlot, deviceFrame = false }: {
   analysis: ThemeProjectAnalysis;
   slots: ThemeAssetSlot[];
   selectedSlotId?: string;
@@ -33,6 +34,7 @@ export function PasscodePreview({ analysis, slots, selectedSlotId, colors, selec
   template: ThemeTemplate;
   templateId: ThemeTemplateId;
   onSelectSlot?: (slotId: string) => void;
+  deviceFrame?: boolean;
 }) {
   const [mode, setMode] = useState<PasscodeMode>("number");
   const [enteredDigits, setEnteredDigits] = useState(0);
@@ -58,7 +60,7 @@ export function PasscodePreview({ analysis, slots, selectedSlotId, colors, selec
   }, [colors, platform, selections, slotByRole, slots, template, templateId]);
 
   useEffect(() => {
-    if (selectedSlotId === slotByRole.passcode_pattern_line_color?.id) setMode("pattern");
+    if (selectedSlotId && selectedSlotId === slotByRole.passcode_pattern_line_color?.id) setMode("pattern");
   }, [selectedSlotId, slotByRole.passcode_pattern_line_color?.id]);
 
   useEffect(() => {
@@ -93,34 +95,34 @@ export function PasscodePreview({ analysis, slots, selectedSlotId, colors, selec
   const warnings = getContrastWarnings(palette, Boolean(urls.passcode_background), mode);
 
   return (
-    <section className="grid h-full w-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden rounded-[24px] border border-[#d7ddd8] bg-white/96 p-3 shadow-[0_22px_48px_rgba(15,23,42,0.12)]">
-      <PasscodeToolbar mode={mode} supportsPattern={supportsPattern} onModeChange={setMode} onReset={resetSimulation} />
-
-      <div className="grid min-h-0 place-items-center overflow-auto rounded-[18px]  py-4">
-        <PasscodeDevice {...deviceProps} />
+    <section className={`relative h-full w-full min-h-0 pr-14 lg:pr-0 ${warnings.length ? "pb-14 lg:pb-0" : ""}`}>
+      <div className="h-full min-h-0">
+        <div className="grid h-full min-h-0 min-w-0 place-items-center [container-type:size]">
+          {deviceFrame ? <PreviewPhoneFrame platform={platform}><PasscodeDevice {...deviceProps} /></PreviewPhoneFrame> : <div className="aspect-[1080/2340] w-[min(46.154cqh,100%)] max-h-full"><PasscodeDevice {...deviceProps} /></div>}
+        </div>
+        <div className="absolute right-0 top-1/2 -translate-y-1/2 lg:left-[calc(100%+8px)] lg:right-auto"><PasscodeToolbar mode={mode} supportsPattern={supportsPattern} onModeChange={setMode} onReset={resetSimulation} /></div>
       </div>
-
-      {warnings.length ? <p className="truncate rounded-lg bg-[#fff6d8] px-3 py-2 text-[11px] font-semibold text-[#725a00]" title={warnings.join(" ")}>{warnings.join(" · ")}</p> : <span />}
+      {warnings.length ? <p role="status" className="absolute bottom-0 left-0 right-0 rounded-lg bg-neutral-100 px-3 py-2 text-[11px] font-semibold text-neutral-700 lg:left-auto lg:right-[calc(100%+8px)] lg:w-56">{warnings.join(" · ")}</p> : null}
     </section>
   );
 }
 
 function PasscodeToolbar({ mode, supportsPattern, onModeChange, onReset }: { mode: PasscodeMode; supportsPattern: boolean; onModeChange: (mode: PasscodeMode) => void; onReset: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <div className={`grid rounded-xl bg-[#eef2f3] p-1 ${supportsPattern ? "grid-cols-2" : "grid-cols-1"}`} role="group" aria-label="잠금 방식">
+    <div className="flex w-12 shrink-0 flex-col gap-1 rounded-[15px] border border-neutral-300 bg-neutral-100 p-[3px]">
+      <div className="grid gap-1" role="group" aria-label="잠금 방식">
         <ModeButton active={mode === "number"} label="숫자" icon={<KeyRound size={14} />} onClick={() => onModeChange("number")} />
         {supportsPattern ? <ModeButton active={mode === "pattern"} label="패턴" icon={<Grid3X3 size={14} />} onClick={() => onModeChange("pattern")} /> : null}
       </div>
       <div className="flex items-center gap-1">
-        <button type="button" className="grid size-9 place-items-center rounded-lg text-[#64748b] hover:bg-[#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring" onClick={onReset} aria-label="입력 상태 초기화"><RotateCcw size={16} aria-hidden="true" /></button>
+        <button type="button" className="grid size-10 place-items-center rounded-lg text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring" onClick={onReset} aria-label="입력 상태 초기화"><RotateCcw size={16} aria-hidden="true" /></button>
       </div>
     </div>
   );
 }
 
 function ModeButton({ active, label, icon, onClick }: { active: boolean; label: string; icon: React.ReactNode; onClick: () => void }) {
-  return <button type="button" aria-pressed={active} onClick={onClick} className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring ${active ? "bg-white text-[#0f172a] shadow-sm" : "text-[#64748b]"}`}>{icon}{label}</button>;
+  return <button type="button" aria-pressed={active} onClick={onClick} className={`grid min-h-10 w-10 place-items-center rounded-lg py-1 text-[10px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring ${active ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-600"}`}>{icon}{label}</button>;
 }
 
 function PasscodeDevice({ mode, backgroundUrl, indicatorUrls, keypadPressedImageUrl, palette, slotByRole, selectedSlotId, enteredDigits, pressedKey, patternNodes, onSelectRole, onDigitsChange, onPressedKeyChange, onPatternChange }: {
@@ -139,9 +141,9 @@ function PasscodeDevice({ mode, backgroundUrl, indicatorUrls, keypadPressedImage
   onPressedKeyChange: (key: string | null) => void;
   onPatternChange: (nodes: number[]) => void;
 }) {
-  const backgroundSelected = selectedSlotId === slotByRole.passcode_background?.id || selectedSlotId === slotByRole.passcode_background_color?.id;
+  const backgroundSelected = Boolean(selectedSlotId && (selectedSlotId === slotByRole.passcode_background?.id || selectedSlotId === slotByRole.passcode_background_color?.id));
   return (
-    <div className={`relative aspect-[1080/2340] w-full max-w-[268px] overflow-hidden rounded-[30px] border shadow-[0_12px_32px_rgba(15,23,42,0.08)] transition ${backgroundSelected ? "border-tt-selection ring-2 ring-inset ring-tt-selection" : "border-transparent"}`} style={{ backgroundColor: themeColorToCss(palette.background) }} onClick={() => onSelectRole(backgroundUrl ? "passcode_background" : "passcode_background_color")}>
+    <div data-passcode-device className="relative h-full w-full overflow-hidden rounded-[30px] border border-transparent transition" style={{ backgroundColor: themeColorToCss(palette.background) }} onClick={() => onSelectRole(backgroundUrl ? "passcode_background" : "passcode_background_color")}>
       {/* 실기기에서 잠금화면 배경 이미지는 화면 전체가 아니라 키패드 위쪽 영역에만 들어가고, 그 영역 비율은 대략 16:10이다. */}
       <div className="grid h-full grid-rows-[minmax(0,16fr)_minmax(0,10fr)]">
         <PasscodeHeader mode={mode} palette={palette} backgroundUrl={backgroundUrl} enteredDigits={enteredDigits} indicatorUrls={indicatorUrls} selectedSlotId={selectedSlotId} slotByRole={slotByRole} onSelectRole={onSelectRole} />
@@ -151,6 +153,7 @@ function PasscodeDevice({ mode, backgroundUrl, indicatorUrls, keypadPressedImage
           <PatternPad palette={palette} selectedSlotId={selectedSlotId} slotByRole={slotByRole} nodes={patternNodes} onSelectRole={onSelectRole} onChange={onPatternChange} />
         )}
       </div>
+      {backgroundSelected ? <div aria-hidden="true" data-passcode-background-selection className="pointer-events-none absolute inset-0 rounded-[29px] ring-2 ring-inset ring-tt-selection" /> : null}
     </div>
   );
 }

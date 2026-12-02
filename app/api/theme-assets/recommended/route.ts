@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createTtlCache } from "@/lib/shared/ttlCache";
 import { createSingleFlight } from "@/lib/shared/singleFlight";
 import { createAdminClient } from "@/lib/supabase/server";
+import { hasSupabaseBrowserConfig } from "@/lib/supabase/config";
 import { canonicalAdminAssetToCandidate, mapCanonicalAdminAssetRow, withAdminAssetPlatformVariant, type AdminAssetCandidate, type AdminAssetKind, type AdminAssetTarget } from "@/lib/theme/adminAssets";
 import {
   getAdminAssetRecommendationPool,
@@ -135,6 +136,10 @@ export async function GET(request: NextRequest) {
 
     if (!isAllowedPlatform(platform) || !isAllowedAssetKind(assetKind)) {
       return NextResponse.json({ error: "Valid platform and assetKind are required." }, { status: 400 });
+    }
+
+    if (process.env.NODE_ENV !== "production" && !hasSupabaseBrowserConfig()) {
+      return NextResponse.json({ items: [] });
     }
 
     // 편집기에서 슬롯을 고를 때마다 호출되는 경로다. 등록 후보 집합을 짧게 재사용해

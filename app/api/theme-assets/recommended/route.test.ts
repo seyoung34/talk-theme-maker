@@ -105,6 +105,7 @@ describe("GET /api/theme-assets/recommended", () => {
     findActiveByKeys = vi.fn(async () => []);
     createRegistryStore = vi.fn(() => ({ findActiveByKeys }));
     vi.doMock("@/lib/supabase/server", () => ({ createAdminClient }));
+    vi.doMock("@/lib/supabase/config", () => ({ hasSupabaseBrowserConfig: () => true }));
     vi.doMock("@/lib/theme/assetCatalog/registryStore", () => ({ createRegistryStore }));
     vi.doMock("@/lib/theme/assetCatalog/previewUrl", () => ({
       getR2PreviewOrigin: () => previewOrigin,
