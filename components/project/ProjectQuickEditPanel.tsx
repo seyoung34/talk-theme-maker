@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type DragEvent, type MutableRefObject } from "react";
-import { Edit3, ImageOff, Info, Link2, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, RefreshCw, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { ImageEditDialog } from "@/components/image-editor/ImageEditDialog";
@@ -213,7 +213,7 @@ export function ProjectQuickEditPanel({
   };
 
   return (
-    <div className="grid min-h-0 content-start gap-3">
+    <div key={slot.id} className="tt-slot-enter grid min-h-0 content-start gap-3">
       <CandidatePicker
         slot={slot}
         candidates={candidates}
@@ -239,7 +239,7 @@ export function ProjectQuickEditPanel({
         onRemoveUpload={(uploadId) => onRemoveUpload(slot, uploadId)}
       />
 
-      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-5 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:shadow-none">
+      <section className="grid min-h-0 content-start gap-4 rounded-xl border border-[var(--tt-line)] bg-white p-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
         {slot.kind === "color" ? (
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} imageColorPalette={imageColorPalette} imageColorPaletteError={imageColorPaletteError} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} />
         ) : (
@@ -294,7 +294,7 @@ export function ProjectQuickEditPanel({
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--tt-line-strong)] bg-white px-4 py-3 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
                   disabled={!slot.editableInBubbleEditor && (!canOpenImageEditor || isPreparingEditSource)}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -309,7 +309,7 @@ export function ProjectQuickEditPanel({
                 {slot.editableInBubbleEditor && pairedBubbleSlot ? (
                   <button
                     type="button"
-                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-4 py-3 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-3 py-2 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
                     onClick={(event) => {
                       event.stopPropagation();
                       onCopyBubbleToPair(slot);
@@ -480,13 +480,13 @@ function CandidatePicker({
   const canToggle = isOpen || activeGroup.items.length > compactCapacity || (activeGroup.key === "admin" && hasMoreAdminAssets);
   const collectionClassName = isOpen
     ? "flex flex-wrap gap-3"
-    : "flex gap-3 overflow-x-auto pb-2 [scrollbar-color:var(--tt-line-strong)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--tt-line-strong)]";
+    : "flex max-h-56 flex-wrap gap-2 overflow-y-auto pb-1 [scrollbar-width:thin]";
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:shadow-none">
+    <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-base font-semibold text-[var(--tt-ink)]">{slot.label}</h2>
+          <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
           {groups.map((group) => (
             <button
               key={group.key}
@@ -580,7 +580,7 @@ function CandidateCard({
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
-        className={`grid w-full gap-2 rounded-2xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
+        className={`tt-candidate grid w-full gap-2 rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] ${layoutKind === "color" ? "p-1.5" : "p-2"} ${candidate.selected
           ? "border-transparent bg-[var(--tt-surface-quiet)] font-bold"
           : candidate.active
             ? "border-[var(--tt-line-strong)] bg-white"
@@ -592,6 +592,7 @@ function CandidateCard({
         }}
       >
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
+        {candidate.selected ? <span className="tt-candidate-check absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-tt-ink text-white" aria-hidden="true"><Check size={14} /></span> : null}
         <span
           className={`truncate text-center font-semibold text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
           title={getCandidateAccessibleName(candidate)}
@@ -802,7 +803,7 @@ function ColorEditor({
                 id={colorId}
                 type="button"
                 aria-label={`${slot.label} 색상 선택 열기`}
-                className="group relative block size-12 overflow-hidden rounded-xl outline-none ring-offset-2 transition hover:ring-2 hover:ring-[var(--tt-line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--tt-link)] active:scale-95"
+                className="group relative block size-10 overflow-hidden rounded-xl outline-none ring-offset-2 transition hover:ring-2 hover:ring-[var(--tt-line-strong)] focus-visible:ring-2 focus-visible:ring-[var(--tt-link)] active:scale-95"
               >
                 <ColorSwatch value={effectiveColor} className="size-full rounded-xl" />
                 <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[9px] font-black tracking-wide text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">선택</span>
@@ -815,14 +816,14 @@ function ColorEditor({
             value={draft}
             aria-invalid={!normalizedDraftRgb}
             aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
-            className={`h-12 min-w-0 rounded-xl border bg-white px-4 font-mono text-sm font-semibold text-[var(--tt-ink)] outline-none focus:ring-2 ${normalizedDraftRgb ? "border-[var(--tt-line-strong)] focus:border-[var(--tt-focus-ring)] focus:ring-[var(--tt-line-strong)]" : "border-[#ef4444] focus:ring-[#fecaca]"}`}
+            className={`h-10 w-full max-w-56 min-w-0 rounded-xl border bg-white px-3 font-mono text-sm font-semibold text-[var(--tt-ink)] outline-none focus:ring-2 ${normalizedDraftRgb ? "border-[var(--tt-line-strong)] focus:border-[var(--tt-focus-ring)] focus:ring-[var(--tt-line-strong)]" : "border-[#ef4444] focus:ring-[#fecaca]"}`}
             onChange={(event) => commitRgb(event.currentTarget.value)}
             onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
           />
         </div>
         {!normalizedDraftRgb ? <p id={`${colorId}-error`} className="text-[11px] font-semibold text-[#b91c1c]" role="alert">#RRGGBB 형식으로 입력해 주세요.</p> : null}
         {alphaSupported ? <div className="grid gap-2 rounded-xl border border-[var(--tt-line)] bg-white px-3 py-3 sm:grid-cols-[minmax(0,1fr)_96px] sm:items-end">
-          <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[var(--tt-ink-soft)]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="w-full accent-[var(--tt-link)]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
+          <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[var(--tt-ink-soft)]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="tt-editor-range w-full accent-[var(--tt-link)]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
           <div className="relative"><input aria-label={`${slot.label} 투명도 퍼센트`} type="number" min="0" max="100" value={themeColorAlphaPercent(value)} className="h-10 w-full rounded-lg border border-[var(--tt-line-strong)] bg-white pl-3 pr-8 text-right text-sm font-bold" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /><span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span></div>
         </div> : null}
         <ColorContextPreview slot={slot} value={effectiveColor} />
