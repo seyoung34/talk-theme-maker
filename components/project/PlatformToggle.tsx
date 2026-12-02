@@ -47,7 +47,7 @@ export function PlatformToggle({ platform, blockReason = null, size = "default",
             disabled={disabled && platform !== item}
             aria-disabled={disabled && platform !== item ? true : undefined}
             onClick={() => { if (platform !== item && !disabled) onChange(item); }}
-            className={`${size === "touch" ? "h-10" : "h-8"} relative z-10 grid w-[38px] place-items-center rounded-full transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${platform === item ? "text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"}`}
+            className={`${size === "touch" ? "h-10" : "h-10"} relative z-10 grid w-10 place-items-center rounded-full transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${platform === item ? "text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"}`}
           >
             <PlatformIcon platform={item} />
           </button>

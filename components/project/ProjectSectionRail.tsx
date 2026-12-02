@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis, PanelLeftOpen } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis, PanelLeftOpen, X } from "lucide-react";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { isSlotVisibleInSection, sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
@@ -25,6 +26,7 @@ export function ProjectSectionRail({
   const [drawerWidth, setDrawerWidth] = useState(280);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerDragging, setDrawerDragging] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("tt-side-panel") ?? "null");
@@ -37,6 +39,7 @@ export function ProjectSectionRail({
     setDrawerOpen(open);
     try { localStorage.setItem("tt-side-panel", JSON.stringify({ width: nextWidth, open })); } catch { /* Keep the controls usable. */ }
   };
+  const closeDrawer = () => { saveDrawer(drawerWidth, false); triggerRef.current?.focus(); };
   const panelContent = drawerContent ?? (devPreview ? <p className="p-4 text-sm text-tt-ink-soft">AI 요청·에셋 패널이 여기에 들어옵니다</p> : null);
   const visibleSections = sectionOrder.filter((section) => slots.some((slot) => isSlotVisibleInSection(slot, section)));
 
@@ -64,7 +67,7 @@ export function ProjectSectionRail({
 
   const rail = (
     <aside className="relative h-full w-32 shrink-0">
-      {panelContent != null && <button type="button" className="tt-press m-2 grid size-9 place-items-center rounded-xl text-tt-ink-soft hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" aria-label={drawerOpen ? "사이드 패널 닫기" : "사이드 패널 열기"} aria-expanded={drawerOpen} aria-controls="project-side-panel" onClick={() => saveDrawer(drawerWidth, !drawerOpen)}><PanelLeftOpen size={18} aria-hidden="true" /></button>}
+      {panelContent != null && <Tooltip.Provider delayDuration={260}><Tooltip.Root><Tooltip.Trigger asChild><button ref={triggerRef} type="button" className="tt-press m-2 grid size-9 place-items-center rounded-xl text-tt-ink-soft hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" aria-label={drawerOpen ? "사이드 패널 닫기" : "사이드 패널 열기"} aria-expanded={drawerOpen} aria-controls="project-side-panel" onClick={() => saveDrawer(drawerWidth, !drawerOpen)}><PanelLeftOpen size={18} aria-hidden="true" /></button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="right" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">AI 요청·에셋 열기/닫기</Tooltip.Content></Tooltip.Portal></Tooltip.Root></Tooltip.Provider>}
       <nav className="relative grid gap-1" aria-label="화면 선택">
         <SelectionIndicator activeKey={activeSection} className="rounded-xl bg-tt-surface-quiet" />
         {visibleSections.map((section) => <button key={section} type="button" data-indicator-active={activeSection === section ? "" : undefined} aria-current={activeSection === section ? "page" : undefined} onClick={() => onSelectSection(section)} className="relative flex min-h-10 min-w-0 items-center gap-1 overflow-hidden rounded-xl px-2 text-left text-xs font-semibold text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring">
@@ -74,10 +77,10 @@ export function ProjectSectionRail({
     </aside>
   );
   if (panelContent == null) return rail;
-  return <div className="relative h-full w-32">
+  return <div className="relative h-full w-32" onKeyDown={(event) => { if (drawerOpen && event.key === "Escape") { event.stopPropagation(); closeDrawer(); } }}>
     {rail}
-    <div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" style={{ width: drawerWidth, transition: drawerDragging ? "none" : undefined }} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); saveDrawer(drawerWidth, false); } }}>
-      <div className="relative h-full overflow-auto" style={{ width: drawerWidth }}>{panelContent}
+    <div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" style={{ width: drawerWidth, transition: drawerDragging ? "none" : undefined }}>
+      <div className="relative h-full overflow-auto" style={{ width: drawerWidth }}><div className="flex items-center justify-between border-b border-tt-line px-4 py-1"><h2 className="text-sm font-bold text-tt-ink">AI 요청·에셋</h2><button type="button" aria-label="AI 요청·에셋 닫기" onClick={closeDrawer} className="grid size-10 place-items-center rounded-lg text-tt-ink-soft hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring"><X size={18} aria-hidden="true" /></button></div>{panelContent}
         {drawerOpen && <div role="separator" aria-label="사이드 패널 너비" aria-orientation="vertical" aria-valuemin={200} aria-valuemax={400} aria-valuenow={drawerWidth} tabIndex={0} className="absolute inset-y-0 right-0 w-2 cursor-col-resize hover:bg-tt-line focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-tt-focus-ring" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); saveDrawer(Math.max(200, Math.min(400, drawerWidth + (event.key === "ArrowRight" ? 10 : -10))), true); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDrawerDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; saveDrawer(Math.max(200, Math.min(400, Math.round(event.clientX - left))), true); } }} onPointerUp={() => setDrawerDragging(false)} onPointerCancel={() => setDrawerDragging(false)} />}
       </div>
     </div>

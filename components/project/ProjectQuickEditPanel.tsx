@@ -594,7 +594,7 @@ function CandidateCard({
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
         {candidate.selected ? <span className="tt-candidate-check absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-tt-ink text-white" aria-hidden="true"><Check size={14} /></span> : null}
         <span
-          className={`truncate text-center font-semibold text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
+          className={`line-clamp-2 min-h-8 text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "font-mono text-[9px] tracking-tight" : "px-1 text-[12px]"}`}
           title={getCandidateAccessibleName(candidate)}
         >
           {candidate.title}
@@ -604,7 +604,7 @@ function CandidateCard({
         <button
           type="button"
           aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
-          className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[var(--tt-ink-soft)] text-white shadow-sm ring-2 ring-white transition hover:bg-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)]"
+          className="absolute right-0 top-0 grid size-10 place-items-center rounded-full text-white transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--tt-link)] [&>svg]:rounded-full [&>svg]:bg-[var(--tt-ink-soft)] [&>svg]:shadow-sm [&>svg]:ring-2 [&>svg]:ring-white hover:[&>svg]:bg-[var(--tt-ink)]"
           onClick={() => onRemove(candidate.id)}
         >
           <X size={14} strokeWidth={2.5} aria-hidden="true" />
