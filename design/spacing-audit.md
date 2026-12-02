@@ -36,7 +36,7 @@
 
 슬롯 선택, 색상 편집 하단, 업로드, 저장 알림 캡처도 각각 남겼다. 후보 로딩 상태는 네트워크 응답에 따라 달라지므로 측정은 기본 템플릿의 관찰 시점에 한정한다. 캡처는 `E:/TalkTheme-자료/design/screens/sp-{before,after}-{1440,1280}-{default,slot,color,upload,toast}.png`에 보관한다.
 
-TypeScript AST 비교에서 JSX `className`을 제거하면 3개 파일이 일치한다. `ProjectQuickEditPanel.tsx`는 JSX 밖 `candidateListClassName` 문자열의 `gap-3`을 `gap-tt-2`로 변경해 차이가 남으며, 해당 차이도 스타일 문자열뿐이다. CSS 토큰과 스냅샷은 별도 스타일 변경이다.
+TypeScript AST 비교에서 JSX `className`을 제거하면 배치와 그룹 레일 파일이 일치한다. `ProjectQuickEditPanel.tsx`는 JSX 밖 `candidateListClassName` 간격 문자열, `HeaderNotice.tsx`는 JSX 밖 알림 테두리 색상 문자열에 차이가 남으며 모두 스타일 문자열이다. CSS 토큰과 스냅샷은 별도 스타일 변경이다.
 
 ## #144 리베이스 후 추가 실측
 
