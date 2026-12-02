@@ -9,7 +9,8 @@
  * override (default focus ring, save badge) sit in @layer.
  */
 
-.tt-side-panel { overflow: hidden; flex: none; transition: width 440ms var(--tt-ease-settle); }
+.tt-side-panel { position: absolute; inset: 0 auto 0 100%; z-index: 20; overflow: hidden; background: var(--tt-surface); box-shadow: var(--tt-shadow-panel); opacity: 0; visibility: hidden; transform: translateX(-12px); transition: transform 440ms var(--tt-ease-settle), opacity 440ms var(--tt-ease-settle), visibility 440ms; }
+.tt-side-panel[data-open="true"] { opacity: 1; visibility: visible; transform: translateX(0); }
 @keyframes tt-slot-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 @keyframes tt-check-pop { from { transform: scale(.65); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .tt-slot-enter { animation: tt-slot-enter 180ms var(--tt-ease-snappy) both; }

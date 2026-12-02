@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectSectionRail } from "./ProjectSectionRail";
+import { readFileSync } from "node:fs";
 
 describe("section rail side panel", () => {
   beforeEach(() => localStorage.clear());
@@ -30,5 +31,25 @@ describe("section rail side panel", () => {
     expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 290, open: true });
     fireEvent.click(toggle);
     expect(document.getElementById("project-side-panel")?.hasAttribute("inert")).toBe(true);
+  });
+
+  it("keeps the rail width fixed and closes with Escape inside the panel", () => {
+    const style = document.createElement("style");
+    style.textContent = readFileSync("app/tool-ui.css", "utf8");
+    document.head.append(style);
+    render(<ProjectSectionRail {...props} drawerContent={<button>패널 작업</button>} />);
+    const panel = document.getElementById("project-side-panel")!;
+    const rail = panel.parentElement!;
+    expect(panel.hasAttribute("inert")).toBe(true);
+    expect(rail.className).toContain("w-32");
+    expect(getComputedStyle(panel).position).toBe("absolute");
+    fireEvent.click(screen.getByRole("button", { name: "사이드 패널 열기" }));
+    expect(panel.hasAttribute("inert")).toBe(false);
+    expect(panel.dataset.open).toBe("true");
+    expect(rail.className).toContain("w-32");
+    fireEvent.keyDown(screen.getByRole("button", { name: "패널 작업" }), { key: "Escape" });
+    expect(panel.hasAttribute("inert")).toBe(true);
+    expect(panel.dataset.open).toBe("false");
+    style.remove();
   });
 });
