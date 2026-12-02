@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasSupabaseAuthCookie } from "./authCookie";
+import { hasSupabaseBrowserConfig } from "./config";
 
 const signedOut = { user: null, isAdmin: false };
 
 // Cookie presence only skips work for anonymous requests; getUser verifies auth.
 export async function sessionResponse(cookieList: { name: string }[], createClient: () => Promise<SupabaseClient> | SupabaseClient) {
+  if (process.env.NODE_ENV !== "production" && !hasSupabaseBrowserConfig()) return Response.json(signedOut);
   if (!hasSupabaseAuthCookie(cookieList)) return Response.json(signedOut);
   const supabase = await createClient();
   const { data: userData, error: userError } = await supabase.auth.getUser();
