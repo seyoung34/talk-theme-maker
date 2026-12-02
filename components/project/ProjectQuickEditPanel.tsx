@@ -516,7 +516,7 @@ function CandidatePicker({
       </div>
 
       {activeGroup ? (
-        <div className="mt-4 grid gap-3">
+        <div className={`relative mt-4 grid gap-3 ${!isOpen && canToggle ? "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-3 after:bg-gradient-to-t after:from-black/10 after:to-transparent" : ""}`}>
           <div
             className={collectionClassName}
             aria-busy={activeGroup.key === "admin" && isLoadingAdminAssets}
