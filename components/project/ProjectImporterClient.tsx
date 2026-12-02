@@ -1895,6 +1895,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   contrastWarnings={contrastWarnings}
                   onSelectSlot={(slot) => {
                     focusSlot(slot.id);
+                    setPreviewSection(isSlotVisibleInSection(slot, activeSection) ? activeSection : slot.section);
                     revealSlot(slot);
                     setMobileEditSheetOpen(true);
                   }}
