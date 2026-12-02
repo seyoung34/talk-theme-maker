@@ -1759,6 +1759,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               </div>
 
               <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
+                {showPlatformToggle ? platformToggle("default") : null}
                 <Tooltip.Provider delayDuration={260}>
                   {isAdminMode ? (
                     <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
@@ -1950,7 +1951,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               {/* 프리뷰섹션 */}
               <div className="order-2 grid min-h-0 min-w-0 place-items-center [container-type:size] lg:order-none">
                 <div className="flex max-h-full w-[min(calc(46.154cqh-30px),100%)] min-w-0 flex-col items-center gap-2">
-                  {showPlatformToggle ? <div className="flex w-full justify-center">{platformToggle("default")}</div> : null}
               <ProjectPreviewPanel
                 analysis={analysis}
                 activeSection={activeSection}
