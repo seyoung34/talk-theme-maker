@@ -10,6 +10,9 @@
   /* quiet surfaces */
   --tt-surface-faint: #f8f8f8;
   --tt-surface-quiet: #f2f2f2;
+  --tt-choice-hover: var(--tt-surface-faint);
+  --tt-choice-selected: var(--tt-surface-quiet);
+  --tt-choice-border: var(--tt-line-strong);
   /* action text (replaces the old blue link color) and keyboard focus ring */
   --tt-link: #222222;
   --tt-focus-ring: #5e5e5e;
