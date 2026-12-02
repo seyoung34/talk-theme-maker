@@ -49,7 +49,7 @@ export function ProjectPreviewPanel({
   const frameContainer = deviceFrame ? " [container-type:size]" : "";
 
   return (
-    <aside className={`preview-selection-motion grid min-h-0 place-items-center  ${deviceFrame && activeSection !== "common" && activeSection !== "passcode" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2}>
+    <aside className={`preview-selection-motion grid min-h-0 place-items-center text-[13px] leading-[1.45]  ${deviceFrame && activeSection !== "common" && activeSection !== "passcode" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2}>
       <div
         className={`col-start-1 row-start-1 grid h-full min-h-0 w-full min-w-0 place-items-center${frameContainer} ${chatroomActive ? "" : "pointer-events-none invisible"}`}
         aria-hidden={!chatroomActive}
