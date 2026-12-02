@@ -1,7 +1,7 @@
 "use client";
 
 import { applyPlatformColorAlpha } from "@/lib/theme/project/platformColor";
-import { ArrowLeft, SendHorizontal, Menu, Phone, Plus, Search, Smile } from "lucide-react";
+import { ArrowLeft, Hash, SendHorizontal, Menu, Phone, Plus, Search, Smile } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getResolvedColor, type BubbleEditState, type SlotCandidateSelections } from "@/components/project/projectModel";
 import { blobForThemeFile, blobForThemePreview, findBestFile, getThemeFileSourceName, loadCrossOriginImage, themeFileCacheKey } from "@/components/preview/previewResourceUtils";
@@ -294,7 +294,7 @@ export function ChatroomPreview({
   const menuButtonSlot = isIos ? slotByRole.chat_button_background_color : slotByRole.chat_menu_button_color;
 
   return (
-    <div className="relative mx-auto aspect-1080/2123 h-full max-h-full w-auto max-w-full overflow-hidden rounded-xl border border-transparent bg-white shadow-[0_12px_32px_rgba(15,23,42,0.08)]">
+    <div className="relative mx-auto aspect-1080/2123 h-full max-h-full w-auto max-w-full overflow-hidden rounded-xl border border-transparent bg-white shadow-[0_12px_32px_rgba(15,23,42,0.08)] [container-type:inline-size]">
       {backgroundSlot ? (
         <button
           type="button"
@@ -357,6 +357,7 @@ export function ChatroomPreview({
       </div>
 
       <ChatroomInputBarV2
+        isIos={isIos}
         inputBackground={inputBackground}
         sendButtonColor={sendButtonColor}
         inputTextColor={inputTextColor}
@@ -397,6 +398,7 @@ export function ChatroomPreview({
 }
 
 function ChatroomInputBarV2({
+  isIos,
   inputBackground,
   sendButtonColor,
   inputTextColor,
@@ -412,6 +414,7 @@ function ChatroomInputBarV2({
   selectedSlotId,
   onSelectSlot,
 }: {
+  isIos: boolean;
   inputBackground: string;
   sendButtonColor: string;
   inputTextColor: string;
@@ -449,7 +452,6 @@ function ChatroomInputBarV2({
           <Plus className="h-[58%] w-[58%]" strokeWidth={2.2} />
         </button>
 
-        {/* 입력 필드 배경은 메뉴 버튼 배경과 동일한 키를 공유한다(입력창 배경 컬러, 투명도 조절 가능). */}
         <div className="flex min-w-0 flex-1 items-center gap-[clamp(3px,1.8cqw,8px)]">
           <button
             type="button"
@@ -476,7 +478,7 @@ function ChatroomInputBarV2({
             if (sendSlot) onSelectSlot?.(sendSlot.id);
           }}
         >
-          <SendHorizontal
+          {isIos ? <Hash className="h-[58%] w-[58%]" strokeWidth={2.2} style={{ color: sendIconColor }} onClick={(event) => { event.stopPropagation(); if (sendIconSlot) onSelectSlot?.(sendIconSlot.id); }} /> : <SendHorizontal
             className="h-[58%] w-[58%]"
             strokeWidth={2.5}
             style={{ color: sendIconColor }}
@@ -484,7 +486,7 @@ function ChatroomInputBarV2({
               event.stopPropagation();
               if (sendIconSlot) onSelectSlot?.(sendIconSlot.id);
             }}
-          />
+          />}
         </button>
       </div>
     </div>
@@ -617,7 +619,7 @@ function drawChatPreview(
       fill: message.mine ? (defaults?.myBubble ?? "#facc15") : (defaults?.friendBubble ?? "#ffffff"),
       textColor: message.mine ? myBubbleTextColor : friendBubbleTextColor,
       selected: selectedSlotId === slot?.id,
-      selectionColor: "#2563eb",
+      selectionColor: getComputedStyle(ctx.canvas).getPropertyValue("--tt-selection").trim() || "#2563eb",
     });
 
     if (slot) hotspots.push({ slotId: slot.id, x, y, width: size.width, height: size.height });
