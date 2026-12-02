@@ -28,14 +28,14 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  // Neutral surface for every tone; the tone shows as a colored left edge (status colors only).
+  // Neutral edge shades keep notices consistent with the editor palette.
   const noticeToneClass =
     notice.tone === "success"
-      ? "border-l-[#047857]"
+      ? "border-l-[#666666]"
       : notice.tone === "warning"
-        ? "border-l-[#c2410c]"
+        ? "border-l-[#444444]"
         : notice.tone === "error"
-          ? "border-l-[#be123c]"
+          ? "border-l-[#1a1a1a]"
           : "border-l-tt-ink-muted";
 
   return (
