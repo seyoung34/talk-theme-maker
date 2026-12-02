@@ -141,7 +141,7 @@ function PasscodeDevice({ mode, backgroundUrl, indicatorUrls, keypadPressedImage
 }) {
   const backgroundSelected = selectedSlotId === slotByRole.passcode_background?.id || selectedSlotId === slotByRole.passcode_background_color?.id;
   return (
-    <div className={`relative aspect-[1080/2340] w-full max-w-[268px] overflow-hidden rounded-[30px] border shadow-[0_12px_32px_rgba(15,23,42,0.08)] transition ${backgroundSelected ? "border-tt-focus-ring ring-2 ring-inset ring-tt-focus-ring" : "border-transparent"}`} style={{ backgroundColor: themeColorToCss(palette.background) }} onClick={() => onSelectRole(backgroundUrl ? "passcode_background" : "passcode_background_color")}>
+    <div className={`relative aspect-[1080/2340] w-full max-w-[268px] overflow-hidden rounded-[30px] border shadow-[0_12px_32px_rgba(15,23,42,0.08)] transition ${backgroundSelected ? "border-tt-selection ring-2 ring-inset ring-tt-selection" : "border-transparent"}`} style={{ backgroundColor: themeColorToCss(palette.background) }} onClick={() => onSelectRole(backgroundUrl ? "passcode_background" : "passcode_background_color")}>
       {/* 실기기에서 잠금화면 배경 이미지는 화면 전체가 아니라 키패드 위쪽 영역에만 들어가고, 그 영역 비율은 대략 16:10이다. */}
       <div className="grid h-full grid-rows-[minmax(0,16fr)_minmax(0,10fr)]">
         <PasscodeHeader mode={mode} palette={palette} backgroundUrl={backgroundUrl} enteredDigits={enteredDigits} indicatorUrls={indicatorUrls} selectedSlotId={selectedSlotId} slotByRole={slotByRole} onSelectRole={onSelectRole} />
@@ -157,7 +157,7 @@ function PasscodeDevice({ mode, backgroundUrl, indicatorUrls, keypadPressedImage
 
 function PasscodeHeader({ mode, palette, backgroundUrl, enteredDigits, indicatorUrls, selectedSlotId, slotByRole, onSelectRole }: { mode: PasscodeMode; palette: PasscodePalette; backgroundUrl?: string; enteredDigits: number; indicatorUrls: RoleUrls; selectedSlotId?: string; slotByRole: Partial<Record<ThemeResourceRole, ThemeAssetSlot>>; onSelectRole: (role: ThemeResourceRole) => void }) {
   return (
-    <div className={`grid min-h-0 content-center justify-items-center gap-3 overflow-hidden bg-cover bg-center px-7 text-center ${selectedSlotId === slotByRole.passcode_color?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`} style={{ color: themeColorToCss(palette.text), backgroundImage: backgroundUrl ? `url(${backgroundUrl})` : undefined }}>
+    <div className={`grid min-h-0 content-center justify-items-center gap-3 overflow-hidden bg-cover bg-center px-7 text-center ${selectedSlotId === slotByRole.passcode_color?.id ? "ring-2 ring-inset ring-tt-selection" : ""}`} style={{ color: themeColorToCss(palette.text), backgroundImage: backgroundUrl ? `url(${backgroundUrl})` : undefined }}>
       <button type="button" className="grid gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring" onClick={(event) => { event.stopPropagation(); onSelectRole("passcode_color"); }}>
         <strong className="text-[21px] font-semibold leading-none">암호</strong>
         {mode === "number" ? <span className="text-[11px] font-medium leading-none opacity-65">카카오톡 암호를 입력해주세요.</span> : <span className="text-[11px] font-medium leading-none opacity-65">잠금해제 패턴을 입력해주세요.</span>}
@@ -174,7 +174,7 @@ function PasscodeIndicators({ enteredDigits, urls, selectedSlotId, slotByRole, o
     const role = `passcode_indicator_${position}${checked ? "_checked" : ""}` as ThemeResourceRole;
     const src = urls[role];
     const selected = selectedSlotId === slotByRole[role]?.id;
-    return <button key={position} type="button" className={`grid size-10 place-items-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring ${selected ? "ring-2 ring-tt-focus-ring" : ""}`} aria-label={`${position}번째 암호 ${checked ? "입력" : "기본"} 이미지`} onClick={(event) => { event.stopPropagation(); onSelectRole(role); }}>{src ? <img src={src} alt="" className="object-contain size-10" /> : <span className={`size-2.5 rounded-full border border-current ${checked ? "bg-current" : "bg-transparent opacity-45"}`} />}</button>;
+    return <button key={position} type="button" className={`grid size-10 place-items-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring ${selected ? "ring-2 ring-tt-selection" : ""}`} aria-label={`${position}번째 암호 ${checked ? "입력" : "기본"} 이미지`} onClick={(event) => { event.stopPropagation(); onSelectRole(role); }}>{src ? <img src={src} alt="" className="object-contain size-10" /> : <span className={`size-2.5 rounded-full border border-current ${checked ? "bg-current" : "bg-transparent opacity-45"}`} />}</button>;
   })}</div>;
 }
 
@@ -192,7 +192,7 @@ function NumberPad({ palette, pressedImageUrl, selectedSlotId, slotByRole, enter
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
   const selected = ["passcode_keypad_color", "passcode_keypad_pressed_color", "passcode_keypad_background_color", "passcode_keypad_pressed_background_color", "passcode_keypad_pressed_image"].some((role) => selectedSlotId === slotByRole[role as ThemeResourceRole]?.id);
   return (
-    <div className={`grid min-h-0 grid-cols-3 content-end gap-x-7 gap-y-2 overflow-hidden px-8 pb-5 pt-3 ${selected ? "ring-2 ring-inset ring-tt-focus-ring/65" : ""}`} style={{ backgroundColor: themeColorToCss(palette.keypadBackground) }}>
+    <div className={`grid min-h-0 grid-cols-3 content-end gap-x-7 gap-y-2 overflow-hidden px-8 pb-5 pt-3 ${selected ? "ring-2 ring-inset ring-tt-selection/65" : ""}`} style={{ backgroundColor: themeColorToCss(palette.keypadBackground) }}>
       {keys.map((key, index) => key === "" ? <span key={`blank-${index}`} /> : (
         <button key={key} type="button" aria-label={key === "delete" ? "한 자리 지우기" : `${key} 입력`} className="grid size-10 place-items-center justify-self-center rounded-full text-[17px] font-semibold transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring" style={{ color: themeColorToCss(pressedKey === key && !pressedImageUrl ? palette.keypadPressed : palette.keypad), backgroundColor: pressedKey === key && !pressedImageUrl ? themeColorToCss(palette.keypadPressedBackground) : "transparent", backgroundImage: pressedKey === key && pressedImageUrl ? `url(${pressedImageUrl})` : undefined, backgroundPosition: "center", backgroundRepeat: "no-repeat", backgroundSize: "contain" }}
           onPointerDown={() => onPressedKeyChange(key)} onPointerUp={() => onPressedKeyChange(null)} onPointerCancel={() => onPressedKeyChange(null)} onPointerLeave={() => { if (pressedKey === key) onPressedKeyChange(null); }}
@@ -210,7 +210,7 @@ function PatternPad({ palette, selectedSlotId, slotByRole, nodes, onSelectRole, 
   const selected = selectedSlotId === slotByRole.passcode_pattern_line_color?.id || selectedSlotId === slotByRole.passcode_keypad_color?.id || selectedSlotId === slotByRole.passcode_keypad_background_color?.id;
   const addNode = (node: number) => onChange(nodes.includes(node) ? nodes : [...nodes, node]);
   return (
-    <div className={`grid min-h-0 content-center overflow-hidden px-8 pb-6 pt-4 ${selected ? "ring-2 ring-inset ring-tt-focus-ring/65" : ""}`} style={{ backgroundColor: themeColorToCss(palette.keypadBackground) }} onPointerUp={() => setDrawing(false)} onPointerLeave={() => setDrawing(false)}>
+    <div className={`grid min-h-0 content-center overflow-hidden px-8 pb-6 pt-4 ${selected ? "ring-2 ring-inset ring-tt-selection/65" : ""}`} style={{ backgroundColor: themeColorToCss(palette.keypadBackground) }} onPointerUp={() => setDrawing(false)} onPointerLeave={() => setDrawing(false)}>
       <div className="relative mx-auto grid aspect-square w-full max-w-[170px] grid-cols-3 place-items-center" onClick={(event) => { event.stopPropagation(); onSelectRole("passcode_pattern_line_color"); }}>
         <svg className="absolute inset-0 pointer-events-none size-full" viewBox="0 0 180 180" aria-hidden="true"><polyline points={points} fill="none" stroke={themeColorToCss(palette.patternLine)} strokeLinecap="round" strokeLinejoin="round" strokeWidth="5" /></svg>
         {Array.from({ length: 9 }).map((_, index) => {
