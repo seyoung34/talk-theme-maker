@@ -31,7 +31,7 @@ export function ChatroomPreview({ analysis, onBack, ...props }: Props) {
       props.onSelectSlot?.(inputSlot.id);
     }
   }}>
-    <FactoryChatroomPreview {...props} analysis={previewAnalysis} iosInputBarAppearance />
+    <FactoryChatroomPreview {...props} analysis={previewAnalysis} iosInputBarAppearance compactScrollEnd />
     <style jsx>{`
       .app-chatroom-adapter :global(.chatroom-inputbar__pill) {
         background-color: var(--chat-input-color) !important;
