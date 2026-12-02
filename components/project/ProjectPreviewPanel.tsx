@@ -24,6 +24,7 @@ export function ProjectPreviewPanel({
   className,
   deviceFrame = false,
   onSelectSlot,
+  onNavigate,
 }: {
   analysis: ThemeProjectAnalysis;
   activeSection: ThemeSection;
@@ -40,6 +41,7 @@ export function ProjectPreviewPanel({
   /** 채팅방·메인·탭·더보기 미리보기를 기기 프레임 안에 그린다(플랫폼 토글이 보이는 조건과 같을 때만). 잠금·공통 화면은 그대로다. */
   deviceFrame?: boolean;
   onSelectSlot: (slotId: string | undefined) => void;
+  onNavigate?: (section: ThemeSection) => void;
 }) {
   const chatroomActive = activeSection === "chatroom";
   const framePlatform = analysis.summary.platform;
@@ -63,6 +65,7 @@ export function ProjectPreviewPanel({
           templateId={templateId}
           bubbleEdits={bubbleEdits}
           onSelectSlot={onSelectSlot}
+          onBack={() => onNavigate?.("tabs")}
         />)}
       </div>
       {!chatroomActive ? (

@@ -82,6 +82,7 @@ export function ChatroomPreview({
   bubbleEdits,
   selectedSlotId,
   onSelectSlot,
+  onBack,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -93,6 +94,7 @@ export function ChatroomPreview({
   bubbleEdits: Partial<Record<ThemeResourceRole, BubbleEditState>>;
   selectedSlotId?: string;
   onSelectSlot?: (slotId: string) => void;
+  onBack?: () => void;
 }) {
   const slotByRole = useMemo(
     () => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>,
@@ -345,7 +347,7 @@ export function ChatroomPreview({
       {/* 헤더 */}
       <div className={`absolute inset-x-[4%] top-[3.6%] z-30 h-[5.3%] items-center ${isIos ? "grid grid-cols-[1fr_auto_1fr] gap-1" : "flex justify-between"}`} style={{ color: headerForeground }}>
         <div className={`flex min-w-0 items-center ${isIos ? "w-fit gap-1 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-2"}`}>
-          <ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={2.2} />
+          <button type="button" aria-label="이전 화면" onClick={onBack}><ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={2.2} /></button>
           {isIos ? <span className="text-xs font-semibold">762</span> : <strong className="truncate text-[18px] font-semibold tracking-[-0.02em]">채팅방</strong>}
         </div>
         {isIos ? <strong className="text-center text-[16px] font-semibold">채팅방</strong> : null}
