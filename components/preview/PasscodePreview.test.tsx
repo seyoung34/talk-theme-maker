@@ -21,6 +21,14 @@ it("keeps simulation controls outside the phone and reflects and resets their st
   expect(within(phone).getByText("잠금해제 패턴을 입력해주세요.")).toBeTruthy();
 });
 
+it("places controls outside the optional device frame", () => {
+  const props = { analysis: { summary: { platform: "android" }, files: [], resources: [], diagnostics: [] }, slots: [], colors: {}, selections: {}, template: {}, templateId: "basic", deviceFrame: true } as unknown as Parameters<typeof PasscodePreview>[0];
+  const { container } = render(<PasscodePreview {...props} />);
+  const frame = container.querySelector("[data-preview-frame]") as HTMLElement;
+  expect(frame.querySelector("[data-passcode-device]")).toBeTruthy();
+  expect(within(frame).queryByRole("button", { name: "입력 상태 초기화" })).toBeNull();
+});
+
 it("shows contrast warnings outside the phone", () => {
   color.value = "#ffffff";
   const props = { analysis: { summary: { platform: "android" }, files: [], resources: [], diagnostics: [] }, slots: [], colors: {}, selections: {}, template: {}, templateId: "basic" } as unknown as Parameters<typeof PasscodePreview>[0];
