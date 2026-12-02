@@ -8,7 +8,7 @@ import { applyPlatformColorAlpha } from "@/lib/theme/project/platformColor";
 
 type Props = ComponentProps<typeof FactoryChatroomPreview> & { onBack?: () => void };
 
-/** App contracts around the unchanged factory renderer. */
+/** App contracts around the factory renderer. */
 export function ChatroomPreview({ analysis, onBack, ...props }: Props) {
   // Factory's profile lookup is not part of the app's current chatroom contract.
   const previewAnalysis = useMemo(() => ({
@@ -31,7 +31,7 @@ export function ChatroomPreview({ analysis, onBack, ...props }: Props) {
       props.onSelectSlot?.(inputSlot.id);
     }
   }}>
-    <FactoryChatroomPreview {...props} analysis={previewAnalysis} />
+    <FactoryChatroomPreview {...props} analysis={previewAnalysis} iosInputBarAppearance />
     <style jsx>{`
       .app-chatroom-adapter :global(.chatroom-inputbar__pill) {
         background-color: var(--chat-input-color) !important;
@@ -43,11 +43,12 @@ export function ChatroomPreview({ analysis, onBack, ...props }: Props) {
 }
 
 function inputBarColor(color: string) {
+  // Preview-only compositing; the project and export retain the resolved slot value.
   if (color === "transparent") return color;
   const rgb = color.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)/i);
-  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, 0.96)`;
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, 0.78)`;
   const hex = color.replace("#", "");
   const full = hex.length === 3 ? hex.split("").map((part) => part + part).join("") : hex;
   const value = Number.parseInt(full, 16);
-  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, 0.96)`;
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, 0.78)`;
 }
