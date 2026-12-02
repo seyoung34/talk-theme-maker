@@ -52,7 +52,7 @@ export function CommonAssetsPreview({
 
       <div className="grid min-h-0 place-items-center overflow-auto p-4">
         <div className={`grid w-full ${contentClassName} justify-items-center gap-4`}>
-          <div className={`grid w-full place-items-center overflow-hidden border border-[#e5e7eb] bg-[linear-gradient(180deg,#f8fafc,#eef2f7)] ${frameClassName}`}>
+          <div className={`grid w-full place-items-center overflow-hidden border border-[#e5e7eb] bg-[linear-gradient(180deg,#f8fafc,#eef2f7)] ${frameClassName} ${selectedSlotId === activeSlot.id ? "ring-2 ring-inset ring-tt-selection" : ""}`}>
             {url ? (
               <span className="block h-full w-full bg-white bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url(${url})` }} />
             ) : (
