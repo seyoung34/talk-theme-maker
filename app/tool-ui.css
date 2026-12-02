@@ -225,18 +225,20 @@
 .tt-editor-button:disabled, .tt-editor-button-secondary:disabled { opacity: .45; cursor: not-allowed; }
 .tt-editor-input { height: 40px; border: 1px solid var(--tt-line-strong); border-radius: var(--tt-radius-control); background: white; }
 .tt-edit-scroll, .tt-edit-scroll * {
-  scrollbar-width: thin !important;
-  scrollbar-color: transparent transparent !important;
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
+  --tt-scroll-thumb: transparent;
 }
+.tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active { --tt-scroll-thumb: var(--tt-ink-muted); }
 .tt-edit-scroll:is([class*="overflow-auto"], [class*="overflow-y-auto"], [class*="overflow-x-auto"]),
 .tt-edit-scroll :is([class*="overflow-auto"], [class*="overflow-y-auto"], [class*="overflow-x-auto"]) { scrollbar-gutter: stable; }
-.tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active {
-  scrollbar-color: var(--tt-ink-muted) transparent !important;
-}
 .tt-edit-scroll::-webkit-scrollbar, .tt-edit-scroll ::-webkit-scrollbar { width: 7px !important; height: 7px !important; }
 .tt-edit-scroll::-webkit-scrollbar-track, .tt-edit-scroll ::-webkit-scrollbar-track { background: transparent !important; }
-.tt-edit-scroll::-webkit-scrollbar-thumb, .tt-edit-scroll ::-webkit-scrollbar-thumb { background: transparent !important; border-radius: 999px; }
-.tt-edit-scroll:hover::-webkit-scrollbar-thumb, .tt-edit-scroll *:hover::-webkit-scrollbar-thumb, .tt-edit-scroll *:active::-webkit-scrollbar-thumb { background: var(--tt-ink-muted) !important; }
+.tt-edit-scroll::-webkit-scrollbar-thumb, .tt-edit-scroll ::-webkit-scrollbar-thumb { background-color: var(--tt-scroll-thumb) !important; border-radius: 999px; }
+@supports (-moz-appearance: none) {
+  .tt-edit-scroll, .tt-edit-scroll * { scrollbar-width: thin !important; scrollbar-color: transparent transparent !important; }
+  .tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active { scrollbar-color: var(--tt-ink-muted) transparent !important; }
+}
 .preview-phone-shell {
   border: 2px solid #818a95;
   border-radius: 42px;
