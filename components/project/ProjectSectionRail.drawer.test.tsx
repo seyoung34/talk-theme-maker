@@ -66,6 +66,14 @@ describe("section rail side panel", () => {
     expect(screen.getByRole("separator", { name: "사이드 패널 너비" }).getAttribute("aria-valuenow")).toBe("240");
   });
 
+  it("allows keyboard resizing past the old 400px limit", () => {
+    localStorage.setItem("tt-side-panel", JSON.stringify({ width: 400, open: true }));
+    render(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} />);
+    const handle = screen.getByRole("separator", { name: "사이드 패널 너비" });
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(handle.getAttribute("aria-valuenow")).toBe("410");
+  });
+
   it("keeps the rail width fixed and closes with Escape inside the panel", () => {
     const style = document.createElement("style");
     style.textContent = readFileSync("app/tool-ui.css", "utf8");

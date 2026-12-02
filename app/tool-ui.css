@@ -9,7 +9,7 @@
  * override (default focus ring, save badge) sit in @layer.
  */
 
-.tt-side-panel { position: absolute; inset: 0 auto 0 100%; z-index: 20; overflow: hidden; border-radius: 0 12px 12px 0; background: var(--tt-surface-faint); box-shadow: inset -1px 0 var(--tt-line-strong), 12px 0 28px rgb(0 0 0 / 0.12); }
+.tt-side-panel { position: absolute; inset: 0 auto 0 100%; z-index: 20; overflow: hidden; border-radius: 0 12px 12px 0; background: var(--tt-surface); box-shadow: inset -1px 0 var(--tt-line-strong), 12px 0 28px rgb(0 0 0 / 0.12); }
 .tt-side-panel-inner { transition: opacity 360ms ease, transform 520ms linear(0, 0.078, 0.243, 0.437, 0.621, 0.777, 0.895, 0.977, 1.027, 1.052, 1.06, 1.056, 1.047, 1.035, 1.024, 1.015, 1.007, 1.002, 0.999, 0.997, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1); }
 .tt-side-panel[data-open="false"] .tt-side-panel-inner { opacity: 0; transform: translateX(-18px); pointer-events: none; transition-duration: 160ms; }
 .tt-side-panel-resize { position: absolute; z-index: 8; inset: 0 0 0 auto; display: flex; width: 12px; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; user-select: none; }
