@@ -1,12 +1,23 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectSectionRail } from "./ProjectSectionRail";
+import { getThemeSlots } from "@/lib/theme/templates";
 import { readFileSync } from "node:fs";
 
 describe("section rail side panel", () => {
   beforeEach(() => localStorage.clear());
   afterEach(cleanup);
   const props = { activeSection: "main" as const, slots: [], onSelectSection: vi.fn() };
+
+  it("uses the shared editor choice state for active and inactive sections", () => {
+    render(<ProjectSectionRail {...props} slots={getThemeSlots("android")} />);
+    const active = screen.getByRole("button", { name: "친구·메인" });
+    const inactive = screen.getByRole("button", { name: "채팅방" });
+    expect(active.className).toContain("tt-editor-choice");
+    expect(inactive.className).toContain("tt-editor-choice");
+    expect(active.getAttribute("aria-current")).toBe("page");
+    expect(inactive.hasAttribute("aria-current")).toBe(false);
+  });
 
   it("closes on Escape from the trigger and restores focus after closing from inside", () => {
     render(<ProjectSectionRail {...props} drawerContent={<button>패널 작업</button>} />);
@@ -41,10 +52,16 @@ describe("section rail side panel", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const handle = screen.getByRole("separator", { name: "사이드 패널 너비" });
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("290");
-    expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 290, open: true });
+    expect(handle.getAttribute("aria-valuenow")).toBe("370");
+    expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 370, open: true });
     fireEvent.click(toggle);
     expect(document.getElementById("project-side-panel")?.hasAttribute("inert")).toBe(true);
+  });
+
+  it("keeps a saved width when the default changes", () => {
+    localStorage.setItem("tt-side-panel", JSON.stringify({ width: 240, open: true }));
+    render(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} />);
+    expect(screen.getByRole("separator", { name: "사이드 패널 너비" }).getAttribute("aria-valuenow")).toBe("240");
   });
 
   it("keeps the rail width fixed and closes with Escape inside the panel", () => {
@@ -55,12 +72,12 @@ describe("section rail side panel", () => {
     const panel = document.getElementById("project-side-panel")!;
     const rail = panel.parentElement!;
     expect(panel.hasAttribute("inert")).toBe(true);
-    expect(rail.className).toContain("w-32");
+    expect(rail.className).toContain("w-[116px]");
     expect(getComputedStyle(panel).position).toBe("absolute");
     fireEvent.click(screen.getByRole("button", { name: "사이드 패널 열기" }));
     expect(panel.hasAttribute("inert")).toBe(false);
     expect(panel.dataset.open).toBe("true");
-    expect(rail.className).toContain("w-32");
+    expect(rail.className).toContain("w-[116px]");
     fireEvent.keyDown(screen.getByRole("button", { name: "패널 작업" }), { key: "Escape" });
     expect(panel.hasAttribute("inert")).toBe(true);
     expect(panel.dataset.open).toBe("false");

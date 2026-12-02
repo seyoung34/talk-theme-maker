@@ -82,6 +82,7 @@ export function ChatroomPreview({
   bubbleEdits,
   selectedSlotId,
   onSelectSlot,
+  onBack,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -93,6 +94,7 @@ export function ChatroomPreview({
   bubbleEdits: Partial<Record<ThemeResourceRole, BubbleEditState>>;
   selectedSlotId?: string;
   onSelectSlot?: (slotId: string) => void;
+  onBack?: () => void;
 }) {
   const slotByRole = useMemo(
     () => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>,
@@ -343,16 +345,14 @@ export function ChatroomPreview({
       </div>
 
       {/* 헤더 */}
-      <div className={`absolute inset-x-[4%] top-[3.6%] z-30 h-[5.3%] items-center ${isIos ? "grid grid-cols-[1fr_auto_1fr] gap-1" : "flex justify-between"}`} style={{ color: headerForeground }}>
-        <div className={`flex min-w-0 items-center ${isIos ? "w-fit gap-1 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-2"}`}>
-          <ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-          {isIos ? <span className="text-xs font-semibold">762</span> : <strong className="truncate text-[18px] font-semibold tracking-[-0.02em]">채팅방</strong>}
+      <div className={`absolute inset-x-[4%] top-[3.6%] z-30 grid h-[5.3%] items-center text-[clamp(12px,4.2cqw,18px)] ${isIos ? "grid-cols-[1fr_auto_1fr] gap-[2%]" : "grid-cols-[minmax(0,1fr)_auto] gap-x-[clamp(2px,1cqw,5px)]"}`} style={{ color: headerForeground }}>
+        <div className={`flex min-w-0 items-center ${isIos ? "h-[92%] w-fit rounded-full border border-white/50 bg-white/70 pl-[0.16em] pr-[0.58em] shadow-sm backdrop-blur-[12px]" : "gap-[0.08em]"}`}>
+          <button type="button" aria-label="이전 화면" onClick={onBack} className={`grid shrink-0 place-items-center rounded-full ${isIos ? "h-[clamp(24px,9cqw,35px)] w-[clamp(22px,8cqw,31px)]" : "h-[clamp(26px,10cqw,38px)] w-[clamp(24px,9cqw,34px)]"}`}><ArrowLeft className={isIos ? "h-[62%] w-[62%]" : "h-[57%] w-[57%]"} strokeWidth={2.2} /></button>
+          {isIos ? <span className="text-[0.88em] font-semibold">762</span> : <strong className="truncate text-[1em] font-bold leading-[1.2]">채팅방</strong>}
         </div>
-        {isIos ? <strong className="text-center text-[16px] font-semibold">채팅방</strong> : null}
-        <div className={`flex items-center ${isIos ? "justify-self-end gap-2 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-3"}`}>
-          <Search className="h-5 w-5" strokeWidth={2.1} />
-          <Phone className="h-5 w-5" strokeWidth={2.1} />
-          <Menu className="h-5 w-5" strokeWidth={2.1} />
+        {isIos ? <strong className="text-center text-[1em] font-bold leading-[1.2]">채팅방</strong> : null}
+        <div className={`flex items-center ${isIos ? "h-[92%] justify-self-end gap-[0.02em] rounded-full border border-white/50 bg-white/70 px-[0.12em] shadow-sm backdrop-blur-[12px]" : "gap-[0.05em]"}`}>
+          {[Search, Phone, Menu].map((Icon, index) => <span key={index} className={`grid shrink-0 place-items-center ${isIos ? "h-[clamp(24px,9cqw,35px)] w-[clamp(22px,8cqw,31px)]" : "h-[clamp(26px,10cqw,38px)] w-[clamp(24px,9cqw,34px)]"}`}><Icon className={isIos ? "h-[62%] w-[62%]" : "h-[57%] w-[57%]"} strokeWidth={2.2} /></span>)}
         </div>
       </div>
 
@@ -603,8 +603,8 @@ function drawChatPreview(
     if (!message.mine && !groupedIncoming) {
       drawAvatar(ctx, avatarX, y + 12, 74);
       ctx.fillStyle = authorColor;
-      ctx.font = "32px Segoe UI, Noto Sans KR, sans-serif";
-      ctx.fillText(message.author, x, y - 16);
+      ctx.font = "32px Pretendard, sans-serif";
+      ctx.fillText(message.author, x + 10, y - 16);
     }
 
     drawBubble(ctx, {
@@ -631,7 +631,7 @@ function drawChatPreview(
 
     if (!continued) {
       ctx.fillStyle = "rgba(255,255,255,0.78)";
-      ctx.font = "26px Segoe UI, sans-serif";
+      ctx.font = "26px Pretendard, sans-serif";
       ctx.textAlign = message.mine ? "right" : "left";
       ctx.fillText(message.mine ? "23:55" : "19:47", message.mine ? x - 20 : x + size.width + 72, y + size.height - 8);
       ctx.textAlign = "left";
@@ -654,7 +654,7 @@ function drawTimelineStamp(ctx: CanvasRenderingContext2D, y: number, label: stri
   roundRect(ctx, 470, y, 140, 44, 22);
   ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,0.75)";
-  ctx.font = "24px Segoe UI, sans-serif";
+  ctx.font = "24px Pretendard, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(label, 540, y + 30);
   ctx.textAlign = "left";
@@ -675,7 +675,7 @@ function drawAvatar(ctx: CanvasRenderingContext2D, x: number, y: number, size: n
 function drawUnreadBadge(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, count: number) {
   const label = String(count);
   ctx.fillStyle = color;
-  ctx.font = "bold 22px Segoe UI, sans-serif";
+  ctx.font = "bold 22px Pretendard, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(label, x, y + 24);
   ctx.textAlign = "left";

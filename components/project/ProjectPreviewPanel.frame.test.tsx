@@ -35,8 +35,7 @@ describe("ProjectPreviewPanel device frame", () => {
     expect(container.innerHTML).not.toContain("container-type");
   });
 
-  // 기준선 스냅샷은 2b-2b 이전 코드(207ddc9)에서 만든 것이다.
-  it("matches the pre-frame markup for every section when the frame is off", () => {
+  it("keeps the unframed structure for every section", () => {
     for (const section of ["chatroom", "main", "tabs", "more", "passcode", "common"] as const) {
       expect(renderPanel(section).container.innerHTML).toMatchSnapshot(section);
       cleanup();

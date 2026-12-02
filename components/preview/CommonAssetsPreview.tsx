@@ -44,24 +44,24 @@ export function CommonAssetsPreview({
   const contentClassName = activeSlot.role === "splash_landscape" ? "max-w-[560px]" : "max-w-[320px]";
 
   return (
-    <section className="grid h-full w-full max-w-[920px] min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4 rounded-[28px] border border-[#d7ddd8] bg-white/96 p-5 shadow-[0_22px_48px_rgba(15,23,42,0.12)]">
+    <section className="grid h-full w-full max-w-[920px] min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4 rounded-[28px] border border-[#dedede] bg-white/96 p-5 shadow-[0_22px_48px_rgba(0,0,0,0.12)]">
       <header className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold text-[#0f172a]">{groupLabels[activeGroup]}</h2>
-        <span className="rounded-full border border-[#e5e7eb] bg-[#f8fafc] px-3 py-1 text-xs font-semibold text-[#475569]">{activeSlot.label}</span>
+        <h2 className="text-lg font-semibold text-[#171717]">{groupLabels[activeGroup]}</h2>
+        <span className="rounded-full border border-[#e5e5e5] bg-[#f8f8f8] px-3 py-1 text-xs font-semibold text-[#525252]">{activeSlot.label}</span>
       </header>
 
       <div className="grid min-h-0 place-items-center overflow-auto p-4">
         <div className={`grid w-full ${contentClassName} justify-items-center gap-4`}>
-          <div className={`grid w-full place-items-center overflow-hidden border border-[#e5e7eb] bg-[linear-gradient(180deg,#f8fafc,#eef2f7)] ${frameClassName} ${selectedSlotId === activeSlot.id ? "ring-2 ring-inset ring-tt-selection" : ""}`}>
+          <div className={`grid w-full place-items-center overflow-hidden border border-[#e5e5e5] bg-[linear-gradient(180deg,#f8f8f8,#efefef)] ${frameClassName} ${selectedSlotId === activeSlot.id ? "ring-2 ring-inset ring-tt-selection" : ""}`}>
             {url ? (
               <span className="block h-full w-full bg-white bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url(${url})` }} />
             ) : (
-              <ImageIcon className="h-12 w-12 text-[#94a3b8]" />
+              <ImageIcon className="h-12 w-12 text-[#a3a3a3]" />
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-[#0f172a]">{activeSlot.label}</span>
-            {activeSlot.required ? <span className="shrink-0 rounded-full bg-[#dbeafe] px-2 py-0.5 text-[11px] font-semibold text-[#1d4ed8]">필수</span> : null}
+            <span className="text-sm font-semibold text-[#171717]">{activeSlot.label}</span>
+            {activeSlot.required ? <span className="shrink-0 rounded-full bg-[#e5e5e5] px-2 py-0.5 text-[11px] font-semibold text-[#404040]">필수</span> : null}
           </div>
         </div>
       </div>

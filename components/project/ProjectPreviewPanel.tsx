@@ -24,6 +24,7 @@ export function ProjectPreviewPanel({
   className,
   deviceFrame = false,
   onSelectSlot,
+  onNavigate,
 }: {
   analysis: ThemeProjectAnalysis;
   activeSection: ThemeSection;
@@ -40,6 +41,7 @@ export function ProjectPreviewPanel({
   /** 채팅방·메인·탭·더보기 미리보기를 기기 프레임 안에 그린다(플랫폼 토글이 보이는 조건과 같을 때만). 잠금·공통 화면은 그대로다. */
   deviceFrame?: boolean;
   onSelectSlot: (slotId: string | undefined) => void;
+  onNavigate?: (section: ThemeSection) => void;
 }) {
   const chatroomActive = activeSection === "chatroom";
   const framePlatform = analysis.summary.platform;
@@ -47,7 +49,7 @@ export function ProjectPreviewPanel({
   const frameContainer = deviceFrame ? " [container-type:size]" : "";
 
   return (
-    <aside className={`preview-selection-motion grid min-h-0 place-items-center  ${deviceFrame && activeSection !== "common" && activeSection !== "passcode" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2}>
+    <aside className={`preview-selection-motion grid min-h-0 place-items-center text-[13px] leading-[1.45]  ${deviceFrame && activeSection !== "common" && activeSection !== "passcode" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2}>
       <div
         className={`col-start-1 row-start-1 grid h-full min-h-0 w-full min-w-0 place-items-center${frameContainer} ${chatroomActive ? "" : "pointer-events-none invisible"}`}
         aria-hidden={!chatroomActive}
@@ -63,6 +65,7 @@ export function ProjectPreviewPanel({
           templateId={templateId}
           bubbleEdits={bubbleEdits}
           onSelectSlot={onSelectSlot}
+          onBack={() => onNavigate?.("tabs")}
         />)}
       </div>
       {!chatroomActive ? (

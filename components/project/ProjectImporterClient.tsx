@@ -119,6 +119,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [initialLoadState, setInitialLoadState] = useState<InitialLoadState>({ status: "idle" });
   const [platform, setPlatform] = useState<ThemePlatform>("android");
   const [activeSection, setActiveSection] = useState<ThemeSection>("main");
+  const [previewSection, setPreviewSection] = useState<ThemeSection>("main");
+  useEffect(() => setPreviewSection(activeSection), [activeSection]);
   const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
   const [selectionPulseKey, setSelectionPulseKey] = useState(0);
@@ -964,6 +966,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
   const selectSection = (section: ThemeSection) => {
     setActiveSection(section);
+    setPreviewSection(section);
     const nextGroups = getSectionGroups(section, authoringSlots);
     const nextGroup = nextGroups[0];
     if (nextGroup) setActiveGroup(nextGroup);
@@ -976,6 +979,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const selectGroup = (group: ThemeSlotGroup) => {
+    setPreviewSection(activeSection);
     setActiveGroup(group);
     const firstSlot = authoringSlots.find((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, group));
     setSelectedSlotId(firstSlot?.id);
@@ -991,6 +995,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     focusSlot(slotId);
     const slot = slots.find((item) => item.id === slotId);
     if (!slot) return;
+    setPreviewSection(isSlotVisibleInSection(slot, activeSection) ? activeSection : slot.section);
     revealSlot(slot);
     if (viewportMode === "mobile") {
       setMobileSheetSnap("half");
@@ -1403,7 +1408,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
   const previewProps = {
     analysis,
-    activeSection,
+    activeSection: previewSection,
     template: activeTemplate,
     templateId,
     slots,
@@ -1415,6 +1420,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     selectionPulseKey,
     deviceFrame: showPlatformToggle,
     onSelectSlot: selectPreviewSlot,
+    onNavigate: setPreviewSection,
   };
 
   const mobilePreviewClearance = mobileSheetLiveHeight != null ? `min(${Math.round(mobileSheetLiveHeight)}px, ${mobileSheetHeight.half})` : mobileSheetSnap === "collapsed" ? mobileSheetHeight.collapsed : mobileSheetHeight.half;
@@ -1861,7 +1867,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
             <div className="min-h-0" />
           ) : (
             // 섹션레일,편집창,프리뷰
-            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_clamp(220px,calc(46.154dvh-92.308px),320px)] lg:grid-rows-1">
+            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-3 lg:grid-cols-[auto_minmax(360px,1fr)_clamp(320px,30vw,460px)] lg:grid-rows-1">
               <div className="order-1 h-full min-w-0 lg:order-none">
                 <ProjectSectionRail
                   activeSection={activeSection}
@@ -1889,6 +1895,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   contrastWarnings={contrastWarnings}
                   onSelectSlot={(slot) => {
                     focusSlot(slot.id);
+                    setPreviewSection(isSlotVisibleInSection(slot, activeSection) ? activeSection : slot.section);
                     revealSlot(slot);
                     setMobileEditSheetOpen(true);
                   }}
@@ -1942,18 +1949,18 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                       </button>
                     </div>
                   </div>
-                  <div className="min-h-0 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1] lg:h-full lg:rounded-xl lg:bg-tt-surface lg:p-4 lg:ring-1 lg:ring-tt-line">
+                  <div className="min-h-0 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1] lg:h-full lg:rounded-xl lg:bg-tt-surface lg:p-4 lg:ring-1 lg:ring-inset lg:ring-tt-line">
                     {quickEditPanel}
                   </div>
                 </div>
               </section>
 
               {/* 프리뷰섹션 */}
-              <div className="order-2 grid min-h-0 min-w-0 place-items-center [container-type:size] lg:order-none">
-                <div className="flex max-h-full w-[min(calc(46.154cqh-30px),100%)] min-w-0 flex-col items-center gap-2">
+              <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
+                <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
               <ProjectPreviewPanel
                 analysis={analysis}
-                activeSection={activeSection}
+                activeSection={previewSection}
                 template={activeTemplate}
                 templateId={templateId}
                 slots={slots}
@@ -1966,6 +1973,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 deviceFrame
                 className="aspect-[1080/2340] w-full"
                 onSelectSlot={selectPreviewSlot}
+                onNavigate={setPreviewSection}
               />
                 </div>
               </div>
