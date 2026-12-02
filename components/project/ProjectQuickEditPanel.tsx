@@ -753,8 +753,8 @@ function ColorEditor({
                 <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{derivedLink.linked ? `${derivedLink.description} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${derivedLink.baseLabel} 기준으로 다시 맞출 수 있습니다.`}</p>
               </div>
             </div>
-            {derivedLink.color ? <div role="img" aria-label={`현재 추천 색상 ${derivedLink.color.toUpperCase()}`} title={derivedLink.color.toUpperCase()}><ColorSwatch value={derivedLink.color} className="size-7 rounded-md" /></div> : null}
-            <div className="flex flex-wrap justify-center gap-4">
+            {derivedLink.color ? <div role="img" aria-label={`현재 추천 색상 ${derivedLink.color.toUpperCase()}`} title={derivedLink.color.toUpperCase()} className="ml-10"><ColorSwatch value={derivedLink.color} className="size-7 rounded-md" /></div> : null}
+            <div className="flex flex-wrap items-start gap-tt-2 pl-10">
               <div className="inline-flex items-center gap-1">
                 <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={derivedLink.linked} onClick={onRestoreDerivedLink}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
                 <InfoTooltip label="기준 색 연동 안내" content={`직접 지정을 해제하고 ${derivedLink.baseLabel} 기준 자동 계산으로 되돌립니다. 이후 기준 색이 바뀌면 이 슬롯도 함께 갱신되며, 다른 슬롯은 변경하지 않습니다.`} triggerClassName="tt-editor-icon tt-press" />
@@ -774,8 +774,8 @@ function ColorEditor({
                 <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{isAutoColor ? `${getAutoColorReason(slot)} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${getAutoColorReason(slot)} 다시 맞출 수 있습니다.`}</p>
               </div>
             </div>
-            {recommendedColor ? <div role="img" aria-label={`현재 추천 색상 ${recommendedColor}`} title={recommendedColor}><ColorSwatch value={recommendedColor} className="size-7 rounded-md" /></div> : <p className="text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>}
-            <div className="flex flex-wrap justify-center gap-tt-4">
+            {recommendedColor ? <div role="img" aria-label={`현재 추천 색상 ${recommendedColor}`} title={recommendedColor} className="ml-10"><ColorSwatch value={recommendedColor} className="size-7 rounded-md" /></div> : <p className="pl-10 text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>}
+            <div className="flex flex-wrap items-start gap-tt-2 pl-10">
               <div className="inline-flex items-center gap-1">
                 <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={!canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
                 <InfoTooltip label="추천 색 다시 적용 안내" content="현재 슬롯만 자동 맞춤 상태로 다시 연결합니다. 이후 배경 이미지나 기준 배경색이 바뀌면 이 슬롯의 추천 색도 함께 갱신되며, 다른 수동 설정값은 변경하지 않습니다." triggerClassName="tt-editor-icon tt-press" />
@@ -786,7 +786,7 @@ function ColorEditor({
               </div>
             </div>
             {autoColorSummary.total > 0 ? (
-              <p className="text-center text-[11px] font-semibold text-[var(--tt-ink-muted)]">
+              <p className="pl-10 text-[11px] font-semibold text-[var(--tt-ink-muted)]">
                 배경 자동 연동 <span className="font-bold text-[var(--tt-link)]">{autoColorSummary.linked}/{autoColorSummary.total}</span>개
                 {autoColorSummary.linked < autoColorSummary.total ? " · 나머지는 직접 설정한 색상입니다." : " · 모두 연동 중입니다."}
               </p>
