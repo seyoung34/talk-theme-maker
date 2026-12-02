@@ -203,10 +203,10 @@
   border: 1px solid transparent;
   transition: background-color var(--tt-duration-panel), border-color var(--tt-duration-panel);
 }
-.tt-editor-choice:hover { background-color: var(--tt-surface-faint); }
-.tt-editor-choice[aria-pressed="true"] {
-  background-color: var(--tt-surface-quiet);
-  border-color: var(--tt-line-strong);
+.tt-editor-choice:hover { background-color: var(--tt-choice-hover); }
+.tt-editor-choice[aria-pressed="true"], .tt-editor-choice[aria-current="page"] {
+  background-color: var(--tt-choice-selected);
+  border-color: var(--tt-choice-border);
 }
 .tt-editor-choice:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-editor-choice:disabled, .tt-editor-choice[aria-disabled="true"] { cursor: default; opacity: .55; }

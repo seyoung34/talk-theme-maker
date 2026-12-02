@@ -491,8 +491,8 @@ function CandidatePicker({
             <button
               key={group.key}
               type="button"
-              className={`tt-press inline-flex h-9 items-center rounded-full border border-transparent px-3.5 text-[12px] font-semibold transition ${activeGroup.key === group.key ? "bg-[var(--tt-surface-quiet)] font-bold text-[var(--tt-ink)]" : "text-[var(--tt-ink-soft)] hover:bg-[var(--tt-surface-faint)]"
-                }`}
+              className="tt-editor-choice tt-press inline-flex h-10 items-center rounded-xl px-3.5 text-[12px] font-semibold text-[var(--tt-ink)]"
+              aria-pressed={activeGroup.key === group.key}
               onClick={() => setActiveTab(group.key)}
             >
               <span>{group.label}</span>
@@ -583,12 +583,7 @@ function CandidateCard({
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
         title={getCandidateAccessibleName(candidate)}
-        className={`tt-candidate tt-editor-choice tt-press grid w-full gap-2 rounded-xl border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${layoutKind === "color" ? "size-10 place-items-center p-1" : "p-2"} ${candidate.selected
-          ? "border-transparent bg-[var(--tt-surface-quiet)] font-bold"
-          : candidate.active
-            ? "border-[var(--tt-line-strong)] bg-white"
-            : "border-[var(--tt-line)] bg-white hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)]"
-          } ${candidate.inherited ? "cursor-default" : ""}`}
+        className={`tt-candidate tt-editor-choice tt-press grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-10 place-items-center p-1" : "bg-white p-2"}`}
         onClick={() => {
           if (candidate.inherited) return;
           onApply(candidate);
