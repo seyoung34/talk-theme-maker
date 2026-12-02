@@ -181,7 +181,7 @@ function FriendsScreen({
     <MainScreenFrame>
       <button
         type="button"
-        className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 px-6 pb-4 pt-4 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+        className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-t-[31px] px-6 pb-4 pt-4 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
         style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }}
         onClick={(event) => {
           event.stopPropagation();
@@ -217,7 +217,7 @@ function FriendsScreen({
 
           <button
             type="button"
-            className={`px-1 text-left ${selectedSlotId === sectionTitleSlot?.id ? "rounded-lg ring-2 ring-[#60a5fa]" : ""}`}
+            className={`px-1 text-left ${selectedSlotId === sectionTitleSlot?.id ? "rounded-lg ring-2 ring-tt-focus-ring" : ""}`}
             onClick={(event) => {
               event.stopPropagation();
               if (sectionTitleSlot) onSelectSlot?.(sectionTitleSlot.id);
@@ -237,7 +237,7 @@ function FriendsScreen({
                 </div>
                 <button
                   type="button"
-                  className={`block w-full text-center ${selectedSlotId === slotByRole.main_title_color?.id ? "rounded-md bg-white/70 px-0.5 py-0.5 ring-1 ring-[#60a5fa]" : ""}`}
+                  className={`block w-full text-center ${selectedSlotId === slotByRole.main_title_color?.id ? "rounded-md bg-white/70 px-0.5 py-0.5 ring-1 ring-tt-focus-ring" : ""}`}
                   style={{ color: preview.titleColor }}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -253,7 +253,7 @@ function FriendsScreen({
           <button
             type="button"
             aria-label="친구·채팅 리스트 셀 구분선 색상 편집"
-            className={`grid h-1 items-center rounded-sm ${selectedSlotId === slotByRole.main_body_cell_border_color?.id ? "ring-1 ring-[#60a5fa]" : ""}`}
+            className={`grid h-1 items-center rounded-sm ${selectedSlotId === slotByRole.main_body_cell_border_color?.id ? "ring-1 ring-tt-focus-ring" : ""}`}
             onClick={(event) => {
               event.stopPropagation();
               if (slotByRole.main_body_cell_border_color) onSelectSlot?.(slotByRole.main_body_cell_border_color.id);
@@ -273,7 +273,7 @@ function FriendsScreen({
               <div key={row.name} className="grid gap-0.5">
                 <button
                   type="button"
-                  className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-1 py-1.5 text-left ${selectedSlotId === slotByRole.main_body_cell_color?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+                  className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-1 py-1.5 text-left ${selectedSlotId === slotByRole.main_body_cell_color?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
                   style={{ backgroundColor: getVisibleCellBackground(preview.bodyCellColor) }}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -335,7 +335,7 @@ function ChatsScreen({
     <MainScreenFrame>
       <button
         type="button"
-        className={`flex items-end justify-between px-5 pb-2 pt-3 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+        className={`flex items-end justify-between rounded-t-[31px] px-5 pb-2 pt-3 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
         style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }}
         onClick={(event) => {
           event.stopPropagation();
@@ -353,7 +353,7 @@ function ChatsScreen({
       </button>
 
       <div className="grid min-w-0 content-start min-h-0 gap-3 pb-1 overflow-hidden">
-        <div className={`min-w-0 px-4 pt-2 ${selectedSlotId === (platform === "ios" ? slotByRole.main_background_color?.id : slotByRole.main_header_color?.id) ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`} style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }} onClick={(event) => { event.stopPropagation(); const target = platform === "ios" ? slotByRole.main_background_color : slotByRole.main_header_color; if (target) onSelectSlot?.(target.id); }}>
+        <div className={`min-w-0 px-4 pt-2 ${selectedSlotId === (platform === "ios" ? slotByRole.main_background_color?.id : slotByRole.main_header_color?.id) ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`} style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }} onClick={(event) => { event.stopPropagation(); const target = platform === "ios" ? slotByRole.main_background_color : slotByRole.main_header_color; if (target) onSelectSlot?.(target.id); }}>
           <div className="flex items-center gap-2 overflow-hidden">
             <FilterPill compact active color={preview.titleColor} backgroundColor={preview.mainBackgroundColor}>전체</FilterPill>
             <FilterPill compact color={preview.titleColor}>
@@ -388,7 +388,7 @@ function ChatsScreen({
               key={`${row.name}-${index}`}
               role="button"
               tabIndex={0}
-              className={`grid min-w-0 grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-1 py-2 text-left ${selectedSlotId === slotByRole.main_body_cell_color?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+              className={`grid min-w-0 grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg px-1 py-2 text-left ${selectedSlotId === slotByRole.main_body_cell_color?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
               style={{ backgroundColor: getVisibleCellBackground(preview.bodyCellColor) }}
               onClick={(event) => {
                 event.stopPropagation();
@@ -405,7 +405,7 @@ function ChatsScreen({
               <div className="min-w-0">
                 <button
                   type="button"
-                  className={`block text-left ${selectedSlotId === slotByRole.main_title_color?.id ? "rounded-md ring-1 ring-[#60a5fa]" : ""}`}
+                  className={`block text-left ${selectedSlotId === slotByRole.main_title_color?.id ? "rounded-md ring-1 ring-tt-focus-ring" : ""}`}
                   onClick={(event) => {
                     event.stopPropagation();
                     if (slotByRole.main_title_color) onSelectSlot?.(slotByRole.main_title_color.id);
@@ -417,7 +417,7 @@ function ChatsScreen({
                 </button>
                 <button
                   type="button"
-                  className={`mt-0.5 block text-left ${selectedSlotId === slotByRole.tab_paragraph_color?.id ? "rounded-md ring-1 ring-[#60a5fa]" : ""}`}
+                  className={`mt-0.5 block text-left ${selectedSlotId === slotByRole.tab_paragraph_color?.id ? "rounded-md ring-1 ring-tt-focus-ring" : ""}`}
                   onClick={(event) => {
                     event.stopPropagation();
                     if (slotByRole.tab_paragraph_color) onSelectSlot?.(slotByRole.tab_paragraph_color.id);
@@ -466,7 +466,7 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
       <div className="min-w-0">
         <button
           type="button"
-          className={`flex w-full min-w-0 items-center justify-between gap-4 px-4 pb-3 pt-4 text-left ${headerSelected ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+          className={`flex w-full min-w-0 items-center justify-between gap-4 px-4 pb-3 pt-4 text-left ${headerSelected ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
           style={{ backgroundColor: headerColor, color: preview.headerForegroundColor }}
           onClick={(event) => { event.stopPropagation(); onSelectSlot?.(headerColorSlot?.id ?? slotByRole.main_header_foreground_color?.id ?? ""); }}
         >
@@ -481,10 +481,10 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
           </div>
         </button>
 
-        <div className={`flex min-w-0 items-center gap-2 px-4 pb-3 ${chipSelected ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`} style={{ backgroundColor: chipColor }} onClick={(event) => { event.stopPropagation(); if (slotByRole.main_header_color) onSelectSlot?.(slotByRole.main_header_color.id); }}>
+        <div className={`flex min-w-0 items-center gap-2 px-4 pb-3 ${chipSelected ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`} style={{ backgroundColor: chipColor }} onClick={(event) => { event.stopPropagation(); if (slotByRole.main_header_color) onSelectSlot?.(slotByRole.main_header_color.id); }}>
           <button
             type="button"
-            className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === slotByRole.main_title_color?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+            className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === slotByRole.main_title_color?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
             style={{ backgroundColor: preview.titleColor, color: preview.mainBackgroundColor }}
             onClick={(event) => { event.stopPropagation(); if (slotByRole.main_title_color) onSelectSlot?.(slotByRole.main_title_color.id); }}
           >
@@ -492,7 +492,7 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
           </button>
           <button
             type="button"
-            className={`flex shrink-0 items-center gap-1 rounded-full border px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === slotByRole.main_title_color?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+            className={`flex shrink-0 items-center gap-1 rounded-full border px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === slotByRole.main_title_color?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
             style={{ borderColor: hexToRgba(readableThemeForeground(chipColor), 0.22), color: preview.titleColor }}
             onClick={(event) => { event.stopPropagation(); if (slotByRole.main_title_color) onSelectSlot?.(slotByRole.main_title_color.id); }}
           >
@@ -515,7 +515,7 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
         <div className="rounded-2xl px-2 pb-1.5 pt-3 shadow-[0_10px_24px_rgba(15,23,42,0.05)]" style={{ backgroundColor: hexToRgba(preview.titleColor, 0.06) }}>
           <button
             type="button"
-            className={`grid w-full grid-cols-4 gap-y-3 ${selectedSlotId === slotByRole.main_title_color?.id ? "rounded-xl ring-2 ring-[#60a5fa]" : ""}`}
+            className={`grid w-full grid-cols-4 gap-y-3 ${selectedSlotId === slotByRole.main_title_color?.id ? "rounded-xl ring-2 ring-tt-focus-ring" : ""}`}
             onClick={(event) => { event.stopPropagation(); if (slotByRole.main_title_color) onSelectSlot?.(slotByRole.main_title_color.id); }}
           >
             {moreFeatureItems.map(({ label, icon: Icon, badge }) => (
@@ -617,7 +617,7 @@ function PhoneFrame({
 }) {
   return (
     <div
-      className={`mx-auto aspect-[1080/2340] h-full max-h-full w-auto max-w-full overflow-hidden rounded-[32px] border shadow-[0_12px_32px_rgba(15,23,42,0.08)] ${selected ? "border-[#60a5fa]" : "border-transparent"}`}
+      className={`mx-auto aspect-[1080/2340] h-full max-h-full w-auto max-w-full overflow-hidden rounded-[32px] border shadow-[0_12px_32px_rgba(15,23,42,0.08)] ${selected ? "border-tt-focus-ring" : "border-transparent"}`}
       role="button"
       tabIndex={0}
       onClick={onSelect}
@@ -659,7 +659,7 @@ function BottomTabBar({
 }) {
   return (
     <div
-      className={`grid grid-cols-5 items-center px-3 ${selectedSlotId === slotByRole.tab_background?.id || selectedSlotId === slotByRole.tab_background_image?.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+      className={`grid grid-cols-5 items-center rounded-b-[31px] px-3 ${selectedSlotId === slotByRole.tab_background?.id || selectedSlotId === slotByRole.tab_background_image?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
       style={{
         // 두 플랫폼 모두 슬롯 색을 그대로 그린다. Android만 96%로 낮추면 뒤 배경이 4% 비쳐
         // 결과물에 없는 색이 나온다.
@@ -711,7 +711,7 @@ function TabAsset({
     <button
       type="button"
       aria-label={label}
-      className={`relative grid place-items-center rounded-[18px] px-0.5 py-2 ${selected ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+      className={`relative grid place-items-center rounded-[18px] px-0.5 py-2 ${selected ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
       onClick={(event) => {
         event.stopPropagation();
         if (slot) onSelectSlot?.(slot.id);
@@ -794,7 +794,7 @@ function UnreadBadge({ value }: { value: string }) {
 
 function SectionLabel({ label, color, selected, onClick }: { label: string; color: string; selected: boolean; onClick: () => void }) {
   return (
-    <button type="button" className={`text-left ${selected ? "rounded-lg ring-1 ring-[#60a5fa]" : ""}`} onClick={onClick}>
+    <button type="button" className={`text-left ${selected ? "rounded-lg ring-1 ring-tt-focus-ring" : ""}`} onClick={onClick}>
       <span className="text-[14px] font-semibold" style={{ color }}>
         {label}
       </span>

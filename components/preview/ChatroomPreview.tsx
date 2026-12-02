@@ -25,14 +25,14 @@ type Hotspot = {
 const previewCanvasWidth = 1080;
 const previewCanvasHeight = 2123;
 const minScrollCanvasHeight = 3180;
-const inputBarHeightRatio = 86 / 1600;
+const inputBarHeightRatio = 104 / 1600;
 const inputBarHeight = Math.round(previewCanvasHeight * inputBarHeightRatio);
 
-const canvasTopInset = 132;
-const canvasBottomInset = inputBarHeight + 44;
+const canvasTopInset = 212;
+const canvasBottomInset = inputBarHeight + 58;
 
 const bubbleLeftInset = 44;
-const bubbleRightInset = 44;
+const bubbleRightInset = 24;
 
 /**
  * 프리뷰 대화 샘플.
@@ -298,7 +298,7 @@ export function ChatroomPreview({
       {backgroundSlot ? (
         <button
           type="button"
-          className={`absolute inset-0 z-0 ${selectedSlotId === backgroundSlot.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+          className={`absolute inset-0 z-[2] ${selectedSlotId === backgroundSlot.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
           aria-label="채팅방 배경 선택"
           onClick={() => onSelectSlot?.(backgroundSlot.id)}
         />
@@ -328,7 +328,7 @@ export function ChatroomPreview({
             <button
               key={`${hotspot.slotId}-${index}-${hotspot.y}`}
               type="button"
-              className="absolute z-20 bg-transparent"
+              className="absolute z-20 rounded-xl bg-transparent hover:outline hover:outline-2 hover:outline-tt-focus-ring focus-visible:outline focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               style={{
                 left: `${(hotspot.x / previewCanvasWidth) * 100}%`,
                 top: `${(hotspot.y / contentCanvasHeight) * 100}%`,
@@ -343,15 +343,16 @@ export function ChatroomPreview({
       </div>
 
       {/* 헤더 */}
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-5 pt-4 pb-4" style={{ color: headerForeground }}>
-        <div className="flex items-center gap-4">
-          <ArrowLeft className="h-7 w-7" strokeWidth={2.2} />
-          <strong className="text-[18px] font-semibold tracking-[-0.02em]">채팅방</strong>
+      <div className={`absolute inset-x-[4%] top-[3.6%] z-30 h-[5.3%] items-center ${isIos ? "grid grid-cols-[1fr_auto_1fr] gap-1" : "flex justify-between"}`} style={{ color: headerForeground }}>
+        <div className={`flex min-w-0 items-center ${isIos ? "w-fit gap-1 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-2"}`}>
+          <ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={2.2} />
+          {isIos ? <span className="text-xs font-semibold">762</span> : <strong className="truncate text-[18px] font-semibold tracking-[-0.02em]">채팅방</strong>}
         </div>
-        <div className="flex items-center gap-5">
-          <Search className="w-6 h-6" strokeWidth={2.1} />
-          <Phone className="w-6 h-6" strokeWidth={2.1} />
-          <Menu className="w-6 h-6" strokeWidth={2.1} />
+        {isIos ? <strong className="text-center text-[16px] font-semibold">채팅방</strong> : null}
+        <div className={`flex items-center ${isIos ? "justify-self-end gap-2 rounded-full bg-white/70 px-2 py-1 shadow-sm backdrop-blur-sm" : "gap-3"}`}>
+          <Search className="h-5 w-5" strokeWidth={2.1} />
+          <Phone className="h-5 w-5" strokeWidth={2.1} />
+          <Menu className="h-5 w-5" strokeWidth={2.1} />
         </div>
       </div>
 
@@ -428,7 +429,7 @@ function ChatroomInputBarV2({
 }) {
   return (
     <div
-      className={`absolute inset-x-0 bottom-0 z-30 border-t border-white/25 ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+      className={`absolute inset-x-[3%] bottom-[1%] z-30 overflow-hidden rounded-full ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
       style={{
         height: `${inputBarHeightRatio * 100}%`,
         backgroundColor: hexToRgba(inputBackground, 0.96),
@@ -444,7 +445,7 @@ function ChatroomInputBarV2({
       />
 
       <div className="relative flex h-full items-center gap-[clamp(0.45rem,2.8%,0.75rem)] px-[clamp(0.65rem,4%,1rem)] py-[clamp(0.35rem,2.2%,0.65rem)] [container-type:inline-size]">
-        <button type="button" className={`grid aspect-square h-[clamp(2rem,70%,2.65rem)] shrink-0 place-items-center rounded-full ${selectedSlotId === menuIconSlot?.id || selectedSlotId === menuButtonSlot?.id ? "ring-2 ring-[#60a5fa]" : ""}`} style={{ backgroundColor: menuButtonColor, color: menuIconColor }} onClick={(event) => { event.stopPropagation(); onSelectSlot?.(menuIconSlot?.id ?? menuButtonSlot?.id ?? ""); }}>
+        <button type="button" className={`grid aspect-square h-[clamp(2rem,70%,2.65rem)] shrink-0 place-items-center rounded-full ${selectedSlotId === menuIconSlot?.id || selectedSlotId === menuButtonSlot?.id ? "ring-2 ring-tt-focus-ring" : ""}`} style={{ backgroundColor: menuButtonColor, color: menuIconColor }} onClick={(event) => { event.stopPropagation(); onSelectSlot?.(menuIconSlot?.id ?? menuButtonSlot?.id ?? ""); }}>
           <Plus className="h-[58%] w-[58%]" strokeWidth={2.4} />
         </button>
 
@@ -452,7 +453,7 @@ function ChatroomInputBarV2({
         <div className="flex h-[clamp(2rem,72%,2.8rem)] min-w-0 flex-1 items-center gap-[clamp(0.35rem,2.4%,0.6rem)] rounded-full pl-[clamp(0.85rem,5%,1.35rem)] pr-[clamp(0.35rem,2%,0.5rem)]" style={{ backgroundColor: menuButtonColor }}>
           <button
             type="button"
-            className={`min-w-0 flex-1 truncate text-left text-[clamp(0.98rem,4.2cqw,1.55rem)] font-medium ${selectedSlotId === inputTextSlot?.id ? "rounded-full ring-2 ring-[#60a5fa]" : ""}`}
+            className={`min-w-0 flex-1 truncate text-left text-[clamp(0.98rem,4.2cqw,1.55rem)] font-medium ${selectedSlotId === inputTextSlot?.id ? "rounded-full ring-2 ring-tt-focus-ring" : ""}`}
             style={{ color: inputTextColor }}
             onClick={(event) => {
               event.stopPropagation();
@@ -468,7 +469,7 @@ function ChatroomInputBarV2({
 
         <button
           type="button"
-          className={`grid aspect-square h-[clamp(2rem,70%,2.65rem)] shrink-0 place-items-center rounded-full ${selectedSlotId === sendSlot?.id || selectedSlotId === sendIconSlot?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+          className={`grid aspect-square h-[clamp(2rem,70%,2.65rem)] shrink-0 place-items-center rounded-full ${selectedSlotId === sendSlot?.id || selectedSlotId === sendIconSlot?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
           style={{ backgroundColor: sendButtonColor }}
           onClick={(event) => {
             event.stopPropagation();
@@ -515,7 +516,7 @@ function ChatroomInputBar({
 }) {
   return (
     <div
-      className={`absolute inset-x-0 bottom-0 z-30 border-t border-white/25 ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+      className={`absolute inset-x-0 bottom-0 z-30 border-t border-white/25 ${selectedSlotId === inputSlot?.id ? "ring-2 ring-inset ring-tt-focus-ring" : ""}`}
       style={{
         height: `${inputBarHeightRatio * 100}%`,
         backgroundColor: hexToRgba(inputBackground, 0.96),
@@ -544,7 +545,7 @@ function ChatroomInputBar({
 
         <button
           type="button"
-          className={`grid aspect-square h-[clamp(2rem,70%,2.65rem)] shrink-0 place-items-center rounded-full text-[#078aa3] ${selectedSlotId === sendSlot?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+          className={`grid aspect-square h-[clamp(2rem,70%,2.65rem)] shrink-0 place-items-center rounded-full text-[#078aa3] ${selectedSlotId === sendSlot?.id ? "ring-2 ring-tt-focus-ring" : ""}`}
           style={{ backgroundColor: sendButtonColor }}
           onClick={(event) => {
             event.stopPropagation();
@@ -585,15 +586,19 @@ function drawChatPreview(
 
   drawTimelineStamp(ctx, y - 24, "19:47");
 
-  for (const message of sampleMessages) {
+  for (const [index, message] of sampleMessages.entries()) {
+    const previous = sampleMessages[index - 1];
+    const next = sampleMessages[index + 1];
+    const groupedIncoming = !message.mine && previous && !previous.mine && previous.author === message.author;
+    const continued = next && next.mine === message.mine && next.author === message.author;
     const slot = slots[message.role];
     const edit = bubbleEdits[message.role];
     const asset = slot ? bubbleAssets[slot.id] ?? null : null;
     const size = getAutoBubbleSize(ctx, asset, platform, edit, message.text);
-    const x = message.mine ? previewCanvasWidth - bubbleRightInset - size.width : bubbleLeftInset + 94;
+    const x = message.mine ? previewCanvasWidth - bubbleRightInset - size.width : bubbleLeftInset + 106;
     const avatarX = bubbleLeftInset;
 
-    if (!message.mine) {
+    if (!message.mine && !groupedIncoming) {
       drawAvatar(ctx, avatarX, y + 12, 74);
       ctx.fillStyle = authorColor;
       ctx.font = "32px Segoe UI, Noto Sans KR, sans-serif";
@@ -612,6 +617,7 @@ function drawChatPreview(
       fill: message.mine ? (defaults?.myBubble ?? "#facc15") : (defaults?.friendBubble ?? "#ffffff"),
       textColor: message.mine ? myBubbleTextColor : friendBubbleTextColor,
       selected: selectedSlotId === slot?.id,
+      selectionColor: "#5e5e5e",
     });
 
     if (slot) hotspots.push({ slotId: slot.id, x, y, width: size.width, height: size.height });
@@ -621,13 +627,15 @@ function drawChatPreview(
       drawUnreadBadge(ctx, x + size.width + 14, y + size.height - 38, unreadCountColor, unreadCount);
     }
 
-    ctx.fillStyle = "rgba(255,255,255,0.78)";
-    ctx.font = "26px Segoe UI, sans-serif";
-    ctx.textAlign = message.mine ? "right" : "left";
-    ctx.fillText(message.mine ? "23:55" : "19:47", message.mine ? x - 20 : x + size.width + 72, y + size.height - 8);
-    ctx.textAlign = "left";
+    if (!continued) {
+      ctx.fillStyle = "rgba(255,255,255,0.78)";
+      ctx.font = "26px Segoe UI, sans-serif";
+      ctx.textAlign = message.mine ? "right" : "left";
+      ctx.fillText(message.mine ? "23:55" : "19:47", message.mine ? x - 20 : x + size.width + 72, y + size.height - 8);
+      ctx.textAlign = "left";
+    }
 
-    y += size.height + (message.mine ? 56 : 72);
+    y += size.height + (message.mine ? 56 : continued ? 24 : 72);
   }
 
   const requiredCanvasHeight = Math.max(minScrollCanvasHeight, y + 140);
