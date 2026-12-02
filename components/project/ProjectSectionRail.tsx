@@ -23,7 +23,7 @@ export function ProjectSectionRail({
   drawerContent?: ReactNode;
   devPreview?: boolean;
 }) {
-  const [drawerWidth, setDrawerWidth] = useState(280);
+  const [drawerWidth, setDrawerWidth] = useState(360);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerDragging, setDrawerDragging] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);

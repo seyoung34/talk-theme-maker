@@ -41,10 +41,16 @@ describe("section rail side panel", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const handle = screen.getByRole("separator", { name: "사이드 패널 너비" });
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("290");
-    expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 290, open: true });
+    expect(handle.getAttribute("aria-valuenow")).toBe("370");
+    expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 370, open: true });
     fireEvent.click(toggle);
     expect(document.getElementById("project-side-panel")?.hasAttribute("inert")).toBe(true);
+  });
+
+  it("keeps a saved width when the default changes", () => {
+    localStorage.setItem("tt-side-panel", JSON.stringify({ width: 240, open: true }));
+    render(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} />);
+    expect(screen.getByRole("separator", { name: "사이드 패널 너비" }).getAttribute("aria-valuenow")).toBe("240");
   });
 
   it("keeps the rail width fixed and closes with Escape inside the panel", () => {
