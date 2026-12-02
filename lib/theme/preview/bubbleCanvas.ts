@@ -80,7 +80,7 @@ export function getAutoBubbleSize(ctx: CanvasRenderingContext2D, asset: BubbleAs
   let width = minWidth;
   let height = minHeight;
 
-  ctx.font = `${bubbleTextFontSize}px Segoe UI, Noto Sans KR, sans-serif`;
+  ctx.font = `${bubbleTextFontSize}px Pretendard, sans-serif`;
   const longestRawLine = Math.max(0, ...String(text).split("\n").map((line) => ctx.measureText(line).width));
 
   for (let index = 0; index < 8; index += 1) {
@@ -135,7 +135,7 @@ function getAndroidRenderAsset(asset: BubbleAsset, edit: BubbleEditState | undef
 
 function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, maxHeight: number, color: string) {
   ctx.fillStyle = color;
-  ctx.font = `${bubbleTextFontSize}px Segoe UI, Noto Sans KR, sans-serif`;
+  ctx.font = `${bubbleTextFontSize}px Pretendard, sans-serif`;
   const lineHeight = bubbleTextLineHeight;
   const lines = wrapTextLines(ctx, text, maxWidth);
   const maxLines = Math.max(1, Math.min(lines.length, Math.floor(maxHeight / lineHeight)));
