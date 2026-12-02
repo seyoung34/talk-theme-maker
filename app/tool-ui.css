@@ -210,6 +210,20 @@
 }
 .tt-editor-choice:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-editor-choice:disabled, .tt-editor-choice[aria-disabled="true"] { cursor: default; opacity: .55; }
+.tt-editor-button, .tt-editor-button-secondary, .tt-editor-icon {
+  min-height: 40px;
+  border-radius: var(--tt-radius-control);
+  font-weight: 700;
+}
+.tt-editor-button, .tt-editor-button-secondary { padding: 0 12px; font-size: 12px; }
+.tt-editor-button { background: var(--tt-ink); color: white; }
+.tt-editor-button-secondary { border: 1px solid var(--tt-line-strong); background: white; color: var(--tt-ink); }
+.tt-editor-icon { width: 40px; color: var(--tt-ink-soft); }
+.tt-editor-button:hover:enabled { background: var(--tt-ink-soft); }
+.tt-editor-button-secondary:hover:enabled, .tt-editor-icon:hover { background: var(--tt-surface-quiet); }
+.tt-editor-button:focus-visible, .tt-editor-button-secondary:focus-visible, .tt-editor-icon:focus-visible, .tt-editor-input:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
+.tt-editor-button:disabled, .tt-editor-button-secondary:disabled { opacity: .45; cursor: not-allowed; }
+.tt-editor-input { height: 40px; border: 1px solid var(--tt-line-strong); border-radius: var(--tt-radius-control); background: white; }
 .tt-edit-scroll, .tt-edit-scroll * {
   scrollbar-width: thin !important;
   scrollbar-color: transparent transparent !important;
