@@ -42,6 +42,30 @@
   --tt-duration-quick: 100ms;
   --tt-duration-panel: 200ms;
   --tt-duration-reduced: 100ms;
+  /* CSS motion timings: see lib/motion.ts and DESIGN.md for usage. */
+  --tt-time-instant: 0ms;
+  --tt-time-reduced: 0.01ms;
+  --tt-time-press: 110ms;
+  --tt-time-feedback: 150ms;
+  --tt-time-drawer-exit: 160ms;
+  --tt-time-small-enter: 180ms;
+  --tt-time-control: 200ms;
+  --tt-time-tooltip-enter: 220ms;
+  --tt-time-badge: 240ms;
+  --tt-time-popover-enter: 260ms;
+  --tt-time-progress: 300ms;
+  --tt-time-panel-enter: 360ms;
+  --tt-time-settle: 440ms;
+  --tt-time-press-return: 520ms;
+  --tt-time-popover-exit: 120ms;
+  --tt-time-dialog-exit: 140ms;
+  --tt-time-tooltip-exit: 100ms;
+  --tt-time-spinner: 1s;
+  --tt-ease-standard: ease;
+  --tt-ease-out: ease-out;
+  --tt-ease-layout: cubic-bezier(0.22, 1, 0.36, 1);
+  --tt-ease-preview-press: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tt-ease-drawer-inner: linear(0, 0.078, 0.243, 0.437, 0.621, 0.777, 0.895, 0.977, 1.027, 1.052, 1.06, 1.056, 1.047, 1.035, 1.024, 1.015, 1.007, 1.002, 0.999, 0.997, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
   /*
    * CSS versions of the spring steps in lib/motion.ts (mass 1, from rest, sampled at 24 steps by
    * solving the damped spring; duration = time to settle within 0.2%). lib/motion.ts stays the

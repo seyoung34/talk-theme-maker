@@ -26,6 +26,8 @@ export const spring = {
   reduced: { duration: 0.1 },
   /** Reduced-motion where the old code already used an effectively instant change. */
   instant: { duration: 0.01 },
+  /** No animation for reduced motion or direct manipulation. */
+  immediate: { duration: 0 },
 } as const;
 
 /** WAAPI selection-indicator timing and maximum lag between edges, in ms and px. */

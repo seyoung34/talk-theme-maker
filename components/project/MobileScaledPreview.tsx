@@ -90,7 +90,7 @@ export function MobileScaledPreview({
         style={{
           width: scaledSize.width,
           height: scaledSize.height,
-          transition: noTransition ? "none" : "width 360ms cubic-bezier(0.22,1,0.36,1), height 360ms cubic-bezier(0.22,1,0.36,1)",
+          transition: noTransition ? "none" : "width var(--tt-time-panel-enter) var(--tt-ease-layout), height var(--tt-time-panel-enter) var(--tt-ease-layout)",
         }}
       >
         <div
@@ -100,7 +100,7 @@ export function MobileScaledPreview({
             height: reference.height,
             transform: `translateX(-50%) scale(${scale})`,
             transformOrigin: "top center",
-            transition: noTransition ? "none" : "transform 360ms cubic-bezier(0.22,1,0.36,1)",
+            transition: noTransition ? "none" : "transform var(--tt-time-panel-enter) var(--tt-ease-layout)",
           }}
         >
           {children}

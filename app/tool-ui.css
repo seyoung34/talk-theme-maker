@@ -10,21 +10,21 @@
  */
 
 .tt-side-panel { position: absolute; inset: 0 auto 0 100%; z-index: 20; overflow: hidden; border-radius: 0 12px 12px 0; background: var(--tt-surface); box-shadow: inset -1px 0 var(--tt-line-strong), 12px 0 28px rgb(0 0 0 / 0.12); }
-.tt-side-panel-inner { transition: opacity 360ms ease, transform 520ms linear(0, 0.078, 0.243, 0.437, 0.621, 0.777, 0.895, 0.977, 1.027, 1.052, 1.06, 1.056, 1.047, 1.035, 1.024, 1.015, 1.007, 1.002, 0.999, 0.997, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1); }
-.tt-side-panel[data-open="false"] .tt-side-panel-inner { opacity: 0; transform: translateX(-18px); pointer-events: none; transition-duration: 160ms; }
+.tt-side-panel-inner { transition: opacity var(--tt-time-panel-enter) var(--tt-ease-standard), transform var(--tt-time-press-return) var(--tt-ease-drawer-inner); }
+.tt-side-panel[data-open="false"] .tt-side-panel-inner { opacity: 0; transform: translateX(-18px); pointer-events: none; transition-duration: var(--tt-time-drawer-exit); }
 .tt-side-panel-resize { position: absolute; z-index: 8; inset: 0 0 0 auto; display: flex; width: 12px; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; user-select: none; }
 .tt-side-panel-resize:hover, .tt-side-panel-resize:focus-visible { background: linear-gradient(90deg, transparent, #bdbdbd99, transparent); }
 .tt-side-panel-resize:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: -2px; }
 .tt-side-panel-resize-grip { width: 4px; height: 28px; border-radius: 99px; background: radial-gradient(circle at center, #a6a6a6 1.25px, transparent 1.5px) center top / 4px 7px repeat-y; opacity: .72; }
 @keyframes tt-slot-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 @keyframes tt-check-pop { from { transform: scale(.65); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.tt-slot-enter { animation: tt-slot-enter 180ms var(--tt-ease-snappy) both; }
-.tt-candidate { transition: transform 180ms var(--tt-ease-snappy), box-shadow 180ms var(--tt-ease-snappy), background-color 180ms, border-color 180ms; }
+.tt-slot-enter { animation: tt-slot-enter var(--tt-time-small-enter) var(--tt-ease-snappy) both; }
+.tt-candidate { transition: transform var(--tt-time-small-enter) var(--tt-ease-snappy), box-shadow var(--tt-time-small-enter) var(--tt-ease-snappy), background-color var(--tt-time-small-enter), border-color var(--tt-time-small-enter); }
 .tt-candidate:not([aria-disabled="true"]):hover { transform: translateY(-1px); box-shadow: 0 4px 12px #00000018; }
-.tt-candidate-check { animation: tt-check-pop 200ms var(--tt-ease-snappy) both; }
-.tt-editor-range::-webkit-slider-thumb { transition: transform 180ms var(--tt-ease-snappy); }
+.tt-candidate-check { animation: tt-check-pop var(--tt-time-control) var(--tt-ease-snappy) both; }
+.tt-editor-range::-webkit-slider-thumb { transition: transform var(--tt-time-small-enter) var(--tt-ease-snappy); }
 .tt-editor-range:hover::-webkit-slider-thumb, .tt-editor-range:focus-visible::-webkit-slider-thumb { transform: scale(1.2); }
-.tt-editor-range::-moz-range-thumb { transition: transform 180ms var(--tt-ease-snappy); }
+.tt-editor-range::-moz-range-thumb { transition: transform var(--tt-time-small-enter) var(--tt-ease-snappy); }
 .tt-editor-range:hover::-moz-range-thumb, .tt-editor-range:focus-visible::-moz-range-thumb { transform: scale(1.2); }
 @media (prefers-reduced-motion: reduce) {
   .tt-side-panel-inner { transition: none !important; }
@@ -75,19 +75,19 @@
 .tt-press,
 [data-platform-toggle] [aria-pressed] {
   transition:
-    transform 520ms var(--tt-ease-quick),
-    color 150ms ease,
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease,
-    opacity 150ms ease;
+    transform var(--tt-time-press-return) var(--tt-ease-quick),
+    color var(--tt-time-feedback) var(--tt-ease-standard),
+    background-color var(--tt-time-feedback) var(--tt-ease-standard),
+    border-color var(--tt-time-feedback) var(--tt-ease-standard),
+    box-shadow var(--tt-time-feedback) var(--tt-ease-standard),
+    opacity var(--tt-time-feedback) var(--tt-ease-standard);
 }
 
 .tt-press:not(:disabled):not([aria-disabled="true"]):active,
 [data-platform-toggle] [aria-pressed]:not(:disabled):not([aria-disabled="true"]):active {
   transform: var(--tt-press-scale);
-  transition-duration: 110ms;
-  transition-timing-function: ease-out;
+  transition-duration: var(--tt-time-press);
+  transition-timing-function: var(--tt-ease-out);
 }
 
 /* ---------- Radix surfaces ---------- */
@@ -107,17 +107,17 @@
 @keyframes tt-float-in { from { opacity: 0; transform: translate(var(--tt-from-x, 0), var(--tt-from-y, 0)) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes tt-float-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.97); } }
 
-.radix-dialog-overlay[data-state="open"] { animation: tt-dialog-overlay-in 180ms ease-out; }
-.radix-dialog-overlay[data-state="closed"] { animation: tt-dialog-overlay-out 140ms var(--tt-ease-exit) forwards; }
-.radix-dialog-content[data-state="open"] { animation: tt-dialog-in 360ms var(--tt-ease-panel) both; }
-.radix-dialog-content[data-state="closed"] { animation: tt-dialog-out 140ms var(--tt-ease-exit) forwards; }
+.radix-dialog-overlay[data-state="open"] { animation: tt-dialog-overlay-in var(--tt-time-small-enter) var(--tt-ease-out); }
+.radix-dialog-overlay[data-state="closed"] { animation: tt-dialog-overlay-out var(--tt-time-dialog-exit) var(--tt-ease-exit) forwards; }
+.radix-dialog-content[data-state="open"] { animation: tt-dialog-in var(--tt-time-panel-enter) var(--tt-ease-panel) both; }
+.radix-dialog-content[data-state="closed"] { animation: tt-dialog-out var(--tt-time-dialog-exit) var(--tt-ease-exit) forwards; }
 
 /*
  * Hand-built dialogs (exit / save / external-browser notice) are not Radix: they mount and unmount
  * with their parent, so only the enter animation applies. Same motion as the Radix ones.
  */
-.tt-dialog-overlay { animation: tt-dialog-overlay-in 180ms ease-out; }
-.tt-dialog-card { animation: tt-dialog-in 360ms var(--tt-ease-panel) both; }
+.tt-dialog-overlay { animation: tt-dialog-overlay-in var(--tt-time-small-enter) var(--tt-ease-out); }
+.tt-dialog-card { animation: tt-dialog-in var(--tt-time-panel-enter) var(--tt-ease-panel) both; }
 
 .radix-popover-content,
 .radix-tooltip-content {
@@ -131,18 +131,18 @@
 
 .radix-popover-content { transform-origin: var(--radix-popover-content-transform-origin); }
 .radix-tooltip-content { transform-origin: var(--radix-tooltip-content-transform-origin); }
-.radix-popover-content[data-state="open"] { animation: tt-float-in 260ms var(--tt-ease-snappy) both; }
-.radix-popover-content[data-state="closed"] { animation: tt-float-out 120ms var(--tt-ease-exit) forwards; }
+.radix-popover-content[data-state="open"] { animation: tt-float-in var(--tt-time-popover-enter) var(--tt-ease-snappy) both; }
+.radix-popover-content[data-state="closed"] { animation: tt-float-out var(--tt-time-popover-exit) var(--tt-ease-exit) forwards; }
 .radix-tooltip-content[data-state="delayed-open"],
-.radix-tooltip-content[data-state="instant-open"] { animation: tt-float-in 220ms var(--tt-ease-snappy) both; }
-.radix-tooltip-content[data-state="closed"] { animation: tt-float-out 100ms var(--tt-ease-exit) forwards; }
+.radix-tooltip-content[data-state="instant-open"] { animation: tt-float-in var(--tt-time-tooltip-enter) var(--tt-ease-snappy) both; }
+.radix-tooltip-content[data-state="closed"] { animation: tt-float-out var(--tt-time-tooltip-exit) var(--tt-ease-exit) forwards; }
 
 /* ---------- Toast and save badge ---------- */
 
 @keyframes tt-toast-in { from { opacity: 0; transform: translateY(-10px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes tt-badge-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
 
-.tt-toast { animation: tt-toast-in 360ms var(--tt-ease-panel) both; }
+.tt-toast { animation: tt-toast-in var(--tt-time-panel-enter) var(--tt-ease-panel) both; }
 
 /*
  * Compact shape for the autosave badge. Padding is cancelled by an equal negative margin so the badge
@@ -155,7 +155,7 @@
     background: var(--tt-surface-faint);
     padding: 2px 8px;
     margin: -2px -8px;
-    animation: tt-badge-in 240ms var(--tt-ease-snappy) both;
+    animation: tt-badge-in var(--tt-time-badge) var(--tt-ease-snappy) both;
   }
 }
 
@@ -171,15 +171,15 @@
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: var(--tt-time-reduced) !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0ms !important;
+    transition-duration: var(--tt-time-reduced) !important;
+    transition-delay: var(--tt-time-instant) !important;
     scroll-behavior: auto !important;
   }
 
   .animate-spin {
-    animation-duration: 1s !important;
+    animation-duration: var(--tt-time-spinner) !important;
     animation-iteration-count: infinite !important;
   }
 
@@ -208,9 +208,9 @@
   transition: background-color var(--tt-duration-panel), box-shadow var(--tt-duration-panel);
 }
 .tt-editor-choice.tt-press {
-  transition: transform 520ms var(--tt-ease-quick), color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+  transition: transform var(--tt-time-press-return) var(--tt-ease-quick), color var(--tt-time-feedback) var(--tt-ease-standard), background-color var(--tt-time-feedback) var(--tt-ease-standard), box-shadow var(--tt-time-feedback) var(--tt-ease-standard), opacity var(--tt-time-feedback) var(--tt-ease-standard);
 }
-.tt-editor-choice.tt-press:active { transition-duration: 110ms; transition-timing-function: ease-out; }
+.tt-editor-choice.tt-press:active { transition-duration: var(--tt-time-press); transition-timing-function: var(--tt-ease-out); }
 .tt-editor-choice:hover { background-color: var(--tt-choice-hover); }
 .tt-editor-choice[aria-pressed="true"], .tt-editor-choice[aria-current="page"] {
   background-color: var(--tt-choice-selected);
@@ -220,7 +220,7 @@
 [data-indicator-ready] > .tt-editor-choice[aria-pressed="true"][data-indicator-active] { background-color: transparent; }
 .tt-section-indicator { background: var(--tt-choice-selected); box-shadow: var(--tt-shadow-selection); }
 .tt-group-indicator { background: var(--tt-choice-selected); }
-.tt-slot-choice[aria-pressed="true"] { background: var(--tt-choice-slot-selected); animation: tt-slot-selected 180ms var(--tt-ease-snappy); }
+.tt-slot-choice[aria-pressed="true"] { background: var(--tt-choice-slot-selected); animation: tt-slot-selected var(--tt-time-small-enter) var(--tt-ease-snappy); }
 @keyframes tt-slot-selected { from { transform: scale(.98); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tt-slot-choice[aria-pressed="true"] { animation: none; } }
 .tt-editor-choice:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }

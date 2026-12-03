@@ -29,7 +29,7 @@ export function InitialTemplateLoadingPanel({
               <span>{hasProgress ? `${progressValue}%` : "준비 중"}</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[var(--tt-line)]">
-              <div className="h-full rounded-full bg-[var(--tt-link)] transition-all duration-300" style={{ width: `${progressValue}%` }} />
+              <div className="h-full rounded-full bg-[var(--tt-link)] transition-all duration-[var(--tt-time-progress)]" style={{ width: `${progressValue}%` }} />
             </div>
             {hasProgress ? <p className="text-[11px] font-semibold text-[var(--tt-ink-muted)]">{current}/{total} 단계 완료</p> : null}
           </div>
