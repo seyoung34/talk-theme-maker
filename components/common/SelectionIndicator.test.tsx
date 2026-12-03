@@ -1,11 +1,11 @@
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SelectionIndicator } from "./SelectionIndicator";
+import { isLeadingEdge, SelectionIndicator } from "./SelectionIndicator";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("SelectionIndicator", () => {
-  it("animates the leading and trailing edges separately and fades for reduced motion", () => {
+  it("animates the leading and trailing edges separately and jumps for reduced motion", () => {
     const animate = vi.fn().mockImplementation(() => ({ cancel: vi.fn() }));
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
     Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
@@ -21,19 +21,28 @@ describe("SelectionIndicator", () => {
       rerender(view("b"));
       expect(animate).toHaveBeenCalledTimes(2);
       expect(animate.mock.calls[0][0]).toEqual([{ left: "0px" }, { left: "60px" }]);
-      expect(animate.mock.calls[0][1]).toMatchObject({ duration: 500, easing: expect.stringMatching(/^linear\(/) });
+      expect(animate.mock.calls[0][1]).toMatchObject({ duration: 460, easing: expect.stringMatching(/^linear\(/) });
       expect(animate.mock.calls[1][0]).toEqual([{ right: "60px" }, { right: "0px" }]);
-      expect(animate.mock.calls[1][1]).toMatchObject({ duration: 850, easing: expect.stringMatching(/^linear\(/) });
+      expect(animate.mock.calls[1][1]).toMatchObject({ duration: 460, easing: expect.stringMatching(/^linear\(/) });
       animate.mockClear();
       vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
       rerender(view("a"));
       expect(container.querySelector("span")?.style.left).toBe("0px");
-      expect(animate).toHaveBeenCalledOnce();
-      expect(animate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], { duration: 100 });
+      expect(animate).not.toHaveBeenCalled();
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, "animate", original);
       else Reflect.deleteProperty(HTMLElement.prototype, "animate");
     }
+  });
+
+  it("assigns the forward edge for both vertical and horizontal directions", () => {
+    expect(isLeadingEdge("bottom", false, true)).toBe(true);
+    expect(isLeadingEdge("top", false, true)).toBe(false);
+    expect(isLeadingEdge("top", false, false)).toBe(true);
+    expect(isLeadingEdge("bottom", false, false)).toBe(false);
+    expect(isLeadingEdge("right", true, false)).toBe(true);
+    expect(isLeadingEdge("left", true, false)).toBe(false);
+    expect(isLeadingEdge("left", false, false)).toBe(true);
   });
 
   it("measures the selected item before showing the indicator and follows selection", () => {

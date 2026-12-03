@@ -207,6 +207,10 @@
 .tt-editor-choice {
   transition: background-color var(--tt-duration-panel), box-shadow var(--tt-duration-panel);
 }
+.tt-editor-choice.tt-press {
+  transition: transform 520ms var(--tt-ease-quick), color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+.tt-editor-choice.tt-press:active { transition-duration: 110ms; transition-timing-function: ease-out; }
 .tt-editor-choice:hover { background-color: var(--tt-choice-hover); }
 .tt-editor-choice[aria-pressed="true"], .tt-editor-choice[aria-current="page"] {
   background-color: var(--tt-choice-selected);

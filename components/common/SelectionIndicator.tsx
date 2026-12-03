@@ -19,8 +19,29 @@ function springEasing(stiffness: number, damping: number, duration: number) {
   return `linear(${samples.join(", ")})`;
 }
 
-const lead = { duration: 500, easing: springEasing(spring.dockLead.stiffness, spring.dockLead.damping, 500) };
-const trail = { duration: 850, easing: springEasing(spring.dockTrail.stiffness, spring.dockTrail.damping, 850) };
+const duration = 460;
+const lead = { duration, easing: springEasing(spring.dockLead.stiffness, spring.dockLead.damping, duration) };
+// Blend the slower edge towards the leading edge for long jumps, limiting stretching to 12px.
+function trailEasing(distance: number) {
+  const sample = (stiffness: number, damping: number, time: number) => {
+    const half = damping / 2;
+    const frequency = Math.sqrt(stiffness - half ** 2);
+    return 1 - Math.exp(-half * time) * (Math.cos(frequency * time) + half / frequency * Math.sin(frequency * time));
+  };
+  const limit = 12 / Math.max(distance, 1);
+  const samples = Array.from({ length: 25 }, (_, index) => {
+    if (index === 24) return 1;
+    const time = index / 24 * duration / 1000;
+    const fast = sample(spring.dockLead.stiffness, spring.dockLead.damping, time);
+    const slow = sample(spring.dockTrail.stiffness, spring.dockTrail.damping, time);
+    return Number(Math.max(fast - limit, Math.min(fast + limit, slow)).toFixed(4));
+  });
+  return `linear(${samples.join(", ")})`;
+}
+
+export function isLeadingEdge(edge: Edge, movingRight: boolean, movingDown: boolean) {
+  return edge === "left" ? !movingRight : edge === "right" ? movingRight : edge === "top" ? !movingDown : movingDown;
+}
 
 /** Parent is positioned; its active direct child has data-indicator-active. */
 export function SelectionIndicator({ activeKey, className = "" }: { activeKey: string; className?: string }) {
@@ -55,16 +76,14 @@ export function SelectionIndicator({ activeKey, className = "" }: { activeKey: s
       const reduced = prefersReducedMotion();
       for (const edge of edges) indicator.style[edge] = `${next[edge]}px`;
       indicator.style.opacity = "1";
-      if (shouldAnimate && reduced) {
-        animations.push(indicator.animate([{ opacity: 0 }, { opacity: 1 }], { duration: spring.reduced.duration * 1000 }));
-      } else if (shouldAnimate) {
+      if (shouldAnimate && !reduced) {
         const movingRight = next.left > previous.left;
         const movingDown = next.top > previous.top;
         for (const edge of edges) {
           if (previous[edge] === next[edge]) continue;
-          const isLead = edge === "left" ? movingRight : edge === "right" ? !movingRight : edge === "top" ? movingDown : !movingDown;
+          const isLead = isLeadingEdge(edge, movingRight, movingDown);
           try {
-            animations.push(indicator.animate([{ [edge]: `${previous[edge]}px` }, { [edge]: `${next[edge]}px` }], isLead ? lead : trail));
+            animations.push(indicator.animate([{ [edge]: `${previous[edge]}px` }, { [edge]: `${next[edge]}px` }], isLead ? lead : { duration, easing: trailEasing(Math.abs(next[edge] - previous[edge])) }));
           } catch {
             // Browsers without linear() still show the selected state immediately.
           }
