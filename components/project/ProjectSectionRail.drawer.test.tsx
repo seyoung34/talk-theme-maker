@@ -19,17 +19,22 @@ describe("section rail side panel", () => {
     expect(inactive.hasAttribute("aria-current")).toBe(false);
   });
 
-  it("closes on Escape from the trigger and restores focus after closing from inside", () => {
+  it("closes on Escape from the trigger and keeps focus on the toggle when closing from panel header", () => {
     render(<ProjectSectionRail {...props} drawerContent={<button>패널 작업</button>} />);
     const toggle = screen.getByRole("button", { name: "사이드 패널 열기" });
     fireEvent.click(toggle);
+    expect(screen.queryByRole("button", { name: "AI 요청·에셋 닫기" })).toBeNull();
+    expect(toggle.getAttribute("aria-label")).toBe("사이드 패널 닫기");
+    expect(toggle.style.left).toBe("420px");
     toggle.focus();
     fireEvent.keyDown(toggle, { key: "Escape" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.style.left).toBe("");
     fireEvent.click(toggle);
-    const close = screen.getByRole("button", { name: "AI 요청·에셋 닫기" });
-    close.focus();
-    fireEvent.click(close);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(toggle);
   });
 

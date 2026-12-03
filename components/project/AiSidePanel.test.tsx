@@ -65,12 +65,17 @@ describe("AiSidePanel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows local fixture preview button when engine URL is not configured and applies fixture to /edit", async () => {
+  it("does not render old header copy and applies local fixture to /edit", async () => {
     const props = createProps();
     render(<AiSidePanel {...props} />);
 
+    expect(screen.queryByText("AI 테마 생성")).toBeNull();
+    expect(screen.queryByText(/로컬 시험 모드/)).toBeNull();
+
     const fixtureButton = await screen.findByRole("button", { name: "테스트 픽스처 불러오기" });
     fireEvent.click(fixtureButton);
+
+    expect(screen.getByRole("heading", { name: "나만의 테마 에셋" })).toBeTruthy();
 
     const applyButton = await screen.findByRole("button", { name: "/edit에 적용" });
     fireEvent.click(applyButton);
@@ -78,6 +83,53 @@ describe("AiSidePanel", () => {
     await waitFor(() => {
       expect(props.onApplyEngineResult).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("renders request bubble and collapsible progress steps when submitting a job", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs") {
+          return new Response(JSON.stringify({ jobId: "job-1", created: true }), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs/job-1") {
+          return new Response(
+            JSON.stringify({
+              id: "job-1",
+              status: "running",
+              done: false,
+              steps: [{ name: "mascot-1", status: "running" }],
+              issues: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+
+    const props = createProps();
+    render(<AiSidePanel {...props} />);
+
+    const textarea = screen.getByLabelText("테마 컨셉");
+    fireEvent.change(textarea, { target: { value: "포근한 치즈 고양이" } });
+    fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
+
+    await waitFor(() => {
+      expect(document.querySelector(".tt-ai-request-bubble")?.textContent).toBe("포근한 치즈 고양이");
+    });
+    expect(await screen.findByText("캐릭터 v1 진행 중")).toBeTruthy();
+    expect(screen.getByText("캐릭터 v1")).toBeTruthy();
   });
 
   it("renders undo button, bubble retry button, and missing/conflict report", async () => {
