@@ -1,5 +1,7 @@
 "use client";
 
+import { showLocalTemplate } from "./localTemplate";
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Clock3, Eye, Gift, Hash, Info, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
@@ -648,6 +650,12 @@ export default function TemplateGalleryClient() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
+            {showLocalTemplate(process.env.NODE_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL, isSystemTemplatesLoading, systemTemplates.length) ? (
+              <button type="button" onClick={() => router.push("/edit")} className="rounded-2xl border border-tt-line p-5 text-left hover:bg-tt-surface-quiet">
+                <strong>로컬 테스트 템플릿</strong>
+                <p>로컬 개발 서버 전용 — 클릭하면 /edit 편집기로 바로 이동합니다</p>
+              </button>
+            ) : null}
             {galleryTemplates.map((template) => (
               <TemplateCard
                 key={template.id}
