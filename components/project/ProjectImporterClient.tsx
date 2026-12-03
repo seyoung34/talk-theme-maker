@@ -55,6 +55,8 @@ import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
 import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
+import { AiSettingsModal } from "@/components/project/AiSettingsModal";
+import { isAiSettingsFlagEnabled, shouldShowAiSettings } from "@/components/project/aiSettingsGate";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
 import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
@@ -288,8 +290,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [blockWhileMaterializationPending]);
   const systemAuthorityReady = process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge?.editorBaseline && activeSystemTemplate.bundleId && activeSystemTemplate.roleMerge.variantIds.android && activeSystemTemplate.roleMerge.variantIds.ios);
   const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && (!isAdminMode || systemAuthorityReady);
-  const isAdminSession = useAdminSession(platformToggleFlags);
+  const aiSettingsFlags = isAiSettingsFlagEnabled() && !isAdminMode;
+  const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags);
   const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
+  const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isAdminSession, isAdminMode });
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
     if (showPlatformToggle) saveLastPlatform(next);
     // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
@@ -1982,6 +1987,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   onSelectSection={selectSection}
                   drawerContent={drawerContent}
                   devPreview={process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1"}
+                  onOpenSettings={showAiSettings ? () => setAiSettingsOpen(true) : undefined}
                 />
               </div>
 
@@ -2076,6 +2082,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           )}
         </div>
       ) : null}
+      {showAiSettings ? <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} /> : null}
     </main>
   );
 }
