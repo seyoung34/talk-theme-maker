@@ -19,13 +19,14 @@ describe("section rail side panel", () => {
     expect(inactive.hasAttribute("aria-current")).toBe(false);
   });
 
-  it("closes on Escape from the trigger and keeps focus on the toggle when closing from panel header", () => {
+  it("closes on Escape from the trigger and keeps toggle fixed in the rail", () => {
     render(<ProjectSectionRail {...props} drawerContent={<button>패널 작업</button>} />);
     const toggle = screen.getByRole("button", { name: "사이드 패널 열기" });
     fireEvent.click(toggle);
-    expect(screen.queryByRole("button", { name: "AI 요청·에셋 닫기" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "AI 요청·에셋" })).toBeNull();
     expect(toggle.getAttribute("aria-label")).toBe("사이드 패널 닫기");
-    expect(toggle.style.left).toBe("420px");
+    expect(toggle.style.left).toBe("");
+    expect(toggle.className).toContain("size-9");
     toggle.focus();
     fireEvent.keyDown(toggle, { key: "Escape" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -36,6 +37,21 @@ describe("section rail side panel", () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(toggle);
+  });
+
+  it("renders red dot badge on toggle for busy and ready states", () => {
+    const { rerender } = render(
+      <ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} drawerBadge={{ busy: true }} />,
+    );
+    const toggle = screen.getByRole("button", { name: "사이드 패널 열기" });
+    expect(toggle.querySelector(".tt-rail-badge-ping")).toBeTruthy();
+
+    rerender(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} drawerBadge={{ ready: true }} />);
+    expect(toggle.querySelector(".tt-rail-badge-ping")).toBeNull();
+    expect(toggle.querySelector(".bg-\\[\\#ef4444\\]")).toBeTruthy();
+
+    rerender(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} drawerBadge={{}} />);
+    expect(toggle.querySelector(".bg-\\[\\#ef4444\\]")).toBeNull();
   });
 
   it("does not show a panel or toggle without content", () => {
@@ -59,16 +75,18 @@ describe("section rail side panel", () => {
     expect(handle.parentElement?.id).toBe("project-side-panel");
     expect(handle.querySelector(".tt-side-panel-resize-grip")).toBeTruthy();
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("370");
-    expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 370, open: true });
+    expect(handle.getAttribute("aria-valuenow")).toBe("376");
+    expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 376, open: true });
+    fireEvent.keyDown(handle, { key: "ArrowRight", shiftKey: true });
+    expect(handle.getAttribute("aria-valuenow")).toBe("424");
     fireEvent.click(toggle);
     expect(document.getElementById("project-side-panel")?.hasAttribute("inert")).toBe(true);
   });
 
-  it("keeps a saved width when the default changes", () => {
+  it("clamps a saved width below 280px to 280px", () => {
     localStorage.setItem("tt-side-panel", JSON.stringify({ width: 240, open: true }));
     render(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} />);
-    expect(screen.getByRole("separator", { name: "사이드 패널 너비" }).getAttribute("aria-valuenow")).toBe("240");
+    expect(screen.getByRole("separator", { name: "사이드 패널 너비" }).getAttribute("aria-valuenow")).toBe("280");
   });
 
   it("allows keyboard resizing past the old 400px limit", () => {
@@ -76,7 +94,7 @@ describe("section rail side panel", () => {
     render(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} />);
     const handle = screen.getByRole("separator", { name: "사이드 패널 너비" });
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("410");
+    expect(handle.getAttribute("aria-valuenow")).toBe("416");
   });
 
   it("keeps the rail width fixed and closes with Escape inside the panel", () => {

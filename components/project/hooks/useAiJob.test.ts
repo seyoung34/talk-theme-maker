@@ -1,0 +1,244 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deriveAiJobProgress, useAiJob } from "./useAiJob";
+
+function makeMinimalZipBlob(): Promise<Blob> {
+  // Use loadFixtureEngineResult or mock downloadAiJobResult?
+  // Here we mock fetch for /api/ai/config, /api/ai/jobs, /api/ai/jobs/:id
+  // and spy on downloadAiJobResult or return a real zip.
+  return Promise.resolve(new Blob([]));
+}
+
+vi.mock("@/lib/theme/engineResult/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/theme/engineResult/client")>();
+  return {
+    ...actual,
+    downloadAiJobResult: vi.fn(),
+  };
+});
+
+describe("deriveAiJobProgress", () => {
+  const base = {
+    submitting: false,
+    downloading: false,
+    pollingJobId: null,
+    jobStatus: null,
+    error: null,
+    cancelled: false,
+    staged: null,
+    applied: false,
+    hasUnreadReady: false,
+  };
+
+  it("maps submitting, queued, running, downloading, ready, failed, cancelled, idle", () => {
+    expect(deriveAiJobProgress({ ...base, submitting: true })).toEqual({
+      state: "submitting",
+      text: "요청 보내는 중",
+      busy: true,
+      hasUnreadReady: false,
+    });
+
+    expect(deriveAiJobProgress({ ...base, pollingJobId: "j1" })).toEqual({
+      state: "queued",
+      text: "생성 대기 중",
+      busy: true,
+      hasUnreadReady: false,
+    });
+
+    expect(
+      deriveAiJobProgress({
+        ...base,
+        pollingJobId: "j1",
+        jobStatus: { id: "j1", status: "running", done: false, steps: [{ name: "mascot-1", status: "running" }], issues: [] },
+      }),
+    ).toEqual({
+      state: "running",
+      text: "캐릭터 v1 진행 중",
+      busy: true,
+      hasUnreadReady: false,
+    });
+
+    expect(deriveAiJobProgress({ ...base, downloading: true })).toEqual({
+      state: "downloading",
+      text: "결과 파일 다운로드 중",
+      busy: true,
+      hasUnreadReady: false,
+    });
+
+    expect(
+      deriveAiJobProgress({
+        ...base,
+        staged: { source: "fixture", jobId: "f1", title: "t", manifest: {} as never, files: new Map() },
+        hasUnreadReady: true,
+      }),
+    ).toEqual({
+      state: "ready",
+      text: "결과 준비됨",
+      busy: false,
+      hasUnreadReady: true,
+    });
+
+    expect(deriveAiJobProgress({ ...base, error: "boom" })).toEqual({
+      state: "failed",
+      text: "생성 실패",
+      busy: false,
+      hasUnreadReady: false,
+    });
+
+    expect(deriveAiJobProgress({ ...base, cancelled: true })).toEqual({
+      state: "cancelled",
+      text: "",
+      busy: false,
+      hasUnreadReady: false,
+    });
+
+    expect(deriveAiJobProgress(base)).toEqual({
+      state: "idle",
+      text: "",
+      busy: false,
+      hasUnreadReady: false,
+    });
+  });
+});
+
+describe("useAiJob", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it("tracks unread ready state when panel is closed and clears it on panel open or markApplied", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    vi.mocked(client.downloadAiJobResult).mockResolvedValue({
+      manifest: {
+        jobId: "job-1",
+        plan: { titleKo: "고양이" },
+        slots: { ios: [], android: [] },
+        bubbles: {},
+      } as never,
+      files: new Map([["a.png", await makeMinimalZipBlob()]]),
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs") {
+          return new Response(JSON.stringify({ jobId: "job-1", created: true }), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs/job-1") {
+          return new Response(
+            JSON.stringify({
+              id: "job-1",
+              status: "succeeded",
+              done: true,
+              steps: [{ name: "mascot-1", status: "succeeded" }],
+              issues: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+
+    const { result, rerender } = renderHook(
+      ({ panelOpen }: { panelOpen: boolean }) => useAiJob({ panelOpen }),
+      { initialProps: { panelOpen: false } },
+    );
+
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.submit({
+        concept: "치즈 고양이",
+        quality: 2,
+        bubbleStructure: "auto",
+        files: [],
+      });
+    });
+
+    expect(ok).toBe(true);
+    await waitFor(() => {
+      expect(result.current.progress.state).toBe("ready");
+    });
+    expect(result.current.progress.hasUnreadReady).toBe(true);
+    expect(result.current.lastJobId).toBe("job-1");
+
+    rerender({ panelOpen: true });
+    await waitFor(() => {
+      expect(result.current.progress.hasUnreadReady).toBe(false);
+    });
+
+    act(() => {
+      result.current.markApplied();
+    });
+    expect(result.current.progress.state).toBe("idle");
+  });
+
+  it("returns false on submit error and supports cancel", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs") {
+          return new Response(JSON.stringify({ error: "요청 실패" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+
+    const { result } = renderHook(() => useAiJob({ panelOpen: true }));
+    let ok = true;
+    await act(async () => {
+      ok = await result.current.submit({
+        concept: "실패 테스트",
+        quality: 2,
+        bubbleStructure: "auto",
+        files: [],
+      });
+    });
+
+    expect(ok).toBe(false);
+    expect(result.current.error).toBe("요청 실패");
+    expect(result.current.progress.state).toBe("failed");
+
+    act(() => {
+      result.current.cancel();
+    });
+    expect(result.current.progress.state).toBe("cancelled");
+  });
+});

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiSidePanel, type AiSidePanelProps } from "./AiSidePanel";
+import { useAiJob } from "@/components/project/hooks/useAiJob";
 import type { EngineApplySummary } from "@/lib/theme/engineResult/applyToEditor";
 
 function emptyReport(): EngineApplySummary["report"] {
@@ -22,7 +23,7 @@ function emptyReport(): EngineApplySummary["report"] {
   };
 }
 
-function createProps(overrides: Partial<AiSidePanelProps> = {}): AiSidePanelProps {
+function createProps(overrides: Partial<Omit<AiSidePanelProps, "aiJob">> = {}): Omit<AiSidePanelProps, "aiJob"> {
   return {
     applying: false,
     canUndoAiApply: false,
@@ -41,6 +42,11 @@ function createProps(overrides: Partial<AiSidePanelProps> = {}): AiSidePanelProp
     onUndoAiApply: vi.fn(async () => ({ ok: true as const })),
     ...overrides,
   };
+}
+
+function AiSidePanelHarness(props: Omit<AiSidePanelProps, "aiJob">) {
+  const aiJob = useAiJob({ panelOpen: true });
+  return <AiSidePanel {...props} aiJob={aiJob} />;
 }
 
 describe("AiSidePanel", () => {
@@ -67,7 +73,7 @@ describe("AiSidePanel", () => {
 
   it("does not render old header copy and applies local fixture to /edit", async () => {
     const props = createProps();
-    render(<AiSidePanel {...props} />);
+    render(<AiSidePanelHarness {...props} />);
 
     expect(screen.queryByText("AI 테마 생성")).toBeNull();
     expect(screen.queryByText(/로컬 시험 모드/)).toBeNull();
@@ -85,7 +91,7 @@ describe("AiSidePanel", () => {
     });
   });
 
-  it("renders request bubble and collapsible progress steps when submitting a job", async () => {
+  it("clears concept on submit, hides 4-phase pills, and auto-expands steps while running", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -108,7 +114,11 @@ describe("AiSidePanel", () => {
               id: "job-1",
               status: "running",
               done: false,
-              steps: [{ name: "mascot-1", status: "running" }],
+              steps: [
+                { name: "planning", status: "skipped" },
+                { name: "mascot-1", status: "running" },
+                { name: "kit-1", status: "interrupted" },
+              ],
               issues: [],
             }),
             { status: 200, headers: { "Content-Type": "application/json" } },
@@ -119,17 +129,82 @@ describe("AiSidePanel", () => {
     );
 
     const props = createProps();
-    render(<AiSidePanel {...props} />);
+    render(<AiSidePanelHarness {...props} />);
 
-    const textarea = screen.getByLabelText("테마 컨셉");
+    const textarea = screen.getByLabelText("테마 컨셉") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "포근한 치즈 고양이" } });
     fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
 
     await waitFor(() => {
       expect(document.querySelector(".tt-ai-request-bubble")?.textContent).toBe("포근한 치즈 고양이");
     });
+    await waitFor(() => {
+      expect(textarea.value).toBe("");
+    });
+
     expect(await screen.findByText("캐릭터 v1 진행 중")).toBeTruthy();
     expect(screen.getByText("캐릭터 v1")).toBeTruthy();
+    expect(screen.getByText("건너뜀")).toBeTruthy();
+    expect(screen.getByText("중단")).toBeTruthy();
+
+    // 4-phase pills (계획 / 캐릭터 / 키트 / 합성) are removed.
+    expect(screen.queryByText("키트")).toBeNull();
+    expect(screen.queryByText("합성")).toBeNull();
+
+    // Steps list is expanded while generating.
+    const headingButton = screen.getByRole("button", { name: /캐릭터 v1 진행 중/ });
+    expect(headingButton.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps concept when submit fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs") {
+          return new Response(JSON.stringify({ error: "서버 오류" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+
+    const props = createProps();
+    render(<AiSidePanelHarness {...props} />);
+
+    const textarea = screen.getByLabelText("테마 컨셉") as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "지워지면 안 됨" } });
+    fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
+
+    expect(await screen.findByText(/✳ 요청을 완료하지 못했어요/)).toBeTruthy();
+    expect(textarea.value).toBe("지워지면 안 됨");
+  });
+
+  it("supports custom quality dropdown and gates bubble structure select", () => {
+    const props = createProps();
+    const { rerender } = render(<AiSidePanelHarness {...props} showBubbleStructureOption={false} />);
+
+    expect(screen.queryByLabelText("말풍선 구조")).toBeNull();
+
+    const qualityTrigger = screen.getByRole("button", { name: "품질" });
+    expect(qualityTrigger.textContent).toContain("2 · 표준");
+    fireEvent.click(qualityTrigger);
+
+    const listbox = screen.getByRole("listbox", { name: "품질 선택" });
+    expect(listbox).toBeTruthy();
+    fireEvent.click(screen.getByRole("option", { name: /4 · 최고/ }));
+    expect(qualityTrigger.textContent).toContain("4 · 최고");
+
+    rerender(<AiSidePanelHarness {...props} showBubbleStructureOption />);
+    expect(screen.getByLabelText("말풍선 구조")).toBeTruthy();
   });
 
   it("renders undo button, bubble retry button, and missing/conflict report", async () => {
@@ -155,7 +230,7 @@ describe("AiSidePanel", () => {
       lastSummary: summary,
     });
 
-    render(<AiSidePanel {...props} />);
+    render(<AiSidePanelHarness {...props} />);
 
     expect(await screen.findByText(/누락 슬롯 1건/)).toBeTruthy();
     expect(screen.getByText(/플랫폼 충돌 1건/)).toBeTruthy();

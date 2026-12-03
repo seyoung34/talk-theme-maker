@@ -52,6 +52,7 @@ import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
 import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
+import { useAiJob } from "@/components/project/hooks/useAiJob";
 import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
 import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
@@ -146,7 +147,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   useEffect(() => setPreviewSection(activeSection), [activeSection]);
   const showLocalReview = process.env.NODE_ENV !== "production" && isLocalReviewEnabled();
   const [localReviewOpen, setLocalReviewOpen] = useState(false);
-  const [lastAiJobId, setLastAiJobId] = useState<string | null>(null);
+  const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  const aiJob = useAiJob({ panelOpen: sidePanelOpen });
+  const lastAiJobId = aiJob.lastJobId;
   const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
   const [selectionPulseKey, setSelectionPulseKey] = useState(0);
@@ -301,6 +304,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags);
   const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
   const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isAdminSession, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
+  const showBubbleStructureOption = process.env.NODE_ENV !== "production" || isAdminMode || isAdminSession;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
     if (showPlatformToggle) saveLastPlatform(next);
@@ -1918,6 +1922,19 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" />
               </div>
 
+              <div className="pointer-events-none flex min-w-0 flex-1 justify-center px-2">
+                {aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? (
+                  <span className="tt-header-generation" role="status" aria-live="polite">
+                    <span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>
+                    {aiJob.progress.busy ? (
+                      <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text}>
+                        <span className="tt-header-generation-bar" />
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
+              </div>
+
               <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
                 <div className="absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2"><PasscodeModeControls visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} platformControl={showPlatformToggle ? platformToggle("default") : undefined} /></div>
                 <Tooltip.Provider delayDuration={260}>
@@ -2055,18 +2072,21 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   slots={authoringSlots}
                   onSelectSection={selectSection}
                   localReview={showLocalReview ? { active: localReviewOpen, onSelect: () => setLocalReviewOpen(true) } : undefined}
+                  drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady }}
+                  onDrawerOpenChange={setSidePanelOpen}
                   drawerContent={
                     drawerContent ??
                     (showAiSettings && roleDraftEnabled ? (
                       <AiSidePanel
+                        aiJob={aiJob}
                         applying={aiResultApply.applying}
                         canUndoAiApply={aiResultApply.canUndoAiApply}
                         bubbleFallback={aiResultApply.bubbleFallback}
                         lastSummary={aiResultApply.lastSummary}
+                        showBubbleStructureOption={showBubbleStructureOption}
                         onApplyEngineResult={aiResultApply.applyEngineResult}
                         onRetryBubbleCompose={aiResultApply.retryBubbleCompose}
                         onUndoAiApply={aiResultApply.undoAiApply}
-                        onLastJobIdChange={setLastAiJobId}
                       />
                     ) : undefined)
                   }
