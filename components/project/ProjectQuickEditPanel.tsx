@@ -2,7 +2,7 @@
 
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
-import { useEffect, useId, useState, type DragEvent, type MutableRefObject } from "react";
+import { useEffect, useId, useState, type DragEvent, type MutableRefObject, type ReactNode } from "react";
 import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
@@ -11,7 +11,7 @@ import { getCandidateCardWidthClass, getCandidateLayoutKind, type CandidateLayou
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
-import { autoColorAllLabel, autoColorCopy, autoColorDescription, autoColorSingleLabel, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
+import { autoColorCopy, countUnlinked } from "@/components/project/autoColorCopy";
 import { buildSlotCandidates, getResolvedColor, getSharedSlotUploadEntries, isRemovableUploadCandidate, getDerivedColorLink, disabledImageCandidateId, type AutoColorLinkSummary, type DerivedColorLink, getDefaultColor, getSelectedCandidate, getSelectedUpload, type BubbleEditState, type SlotCandidate, type SlotCandidateSelections, type SlotColors, type SlotUploads, getCandidateAccessibleName} from "@/components/project/projectModel";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
@@ -49,8 +49,6 @@ export function ProjectQuickEditPanel({
   onEditedUpload,
   onColorChange,
   onUnlinkColor,
-  imageColorPalette,
-  imageColorPaletteError,
   recommendedColor,
   contrastWarning,
   isAutoColor,
@@ -215,9 +213,8 @@ export function ProjectQuickEditPanel({
     }
   };
 
-  return (
-    <div key={slot.id} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-4" : "gap-tt-6"}`}>
-      <CandidatePicker
+  const candidatePicker = (
+    <CandidatePicker
         slot={slot}
         candidates={candidates}
         selectedCandidate={selectedPickerCandidate}
@@ -242,10 +239,15 @@ export function ProjectQuickEditPanel({
         allowTemplateAssetRemoval={allowTemplateAssetRemoval}
         onRemoveUpload={(uploadId) => onRemoveUpload(slot, uploadId)}
       />
+  );
 
-      <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "border-t border-[var(--tt-line)] pt-4" : "rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
+  return (
+    <div key={slot.id} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-4" : "gap-tt-6"}`}>
+      {slot.kind !== "color" ? candidatePicker : null}
+
+      <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "" : "rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
         {slot.kind === "color" ? (
-          <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} imageColorPalette={imageColorPalette} imageColorPaletteError={imageColorPaletteError} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} />
+          <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} palette={candidatePicker} />
         ) : (
           <>
             <input
@@ -486,10 +488,10 @@ function CandidatePicker({
     : `flex max-h-60 flex-wrap gap-2 overflow-y-auto ${layoutKind === "color" ? "p-1 pb-2" : "pb-1 pr-1"} [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet`;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
+    <section className={slot.kind === "color" ? "overflow-hidden" : "overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none"}>
       <div className="flex items-start justify-between gap-3">
         <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
+          {slot.kind !== "color" ? <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2> : null}
           {slot.kind === "color" && groups.length > 1 ? <SelectionIndicator activeKey={activeGroup.key} className="rounded-xl bg-white shadow-sm" /> : null}
           {groups.length > 1 && groups.map((group) => (
             <button
@@ -678,8 +680,6 @@ function ColorEditor({
   platform,
   value,
   onChange,
-  imageColorPalette,
-  imageColorPaletteError,
   recommendedColor,
   contrastWarning,
   isAutoColor,
@@ -690,13 +690,12 @@ function ColorEditor({
   onApplyAutoColorToAll,
   derivedLink,
   onRestoreDerivedLink,
+  palette,
 }: {
   slot: ThemeAssetSlot;
   platform: ThemePlatform;
   value: string;
   onChange: (slot: ThemeAssetSlot, value: string) => void;
-  imageColorPalette: ImageColorPalette | null;
-  imageColorPaletteError: string | null;
   recommendedColor?: string;
   contrastWarning?: SlotContrastWarning;
   isAutoColor: boolean;
@@ -707,6 +706,7 @@ function ColorEditor({
   onApplyAutoColorToAll: () => void;
   derivedLink?: DerivedColorLink;
   onRestoreDerivedLink: () => void;
+  palette: ReactNode;
 }) {
   // hex 입력창은 RGB 초안만 들고 있다. 알파는 항상 `value`(부모 상태)에서 읽고, 슬라이더가
   // 직접 커밋한다 — 두 컨트롤이 같은 문자열을 두고 경합하지 않는다.
@@ -722,7 +722,13 @@ function ColorEditor({
 
   useEffect(() => setDraft(themeColorRgbHex(value)), [slot.id, value]);
 
+  const automatic = derivedLink ? derivedLink.linked : Boolean(slot.autoColorRecipe && isAutoColor);
+  const hasAuto = Boolean(derivedLink || slot.autoColorRecipe);
+  const makeDirect = () => { if (automatic) onChange(slot, value); };
+  const selectAuto = () => { if (!automatic) { if (derivedLink) onRestoreDerivedLink(); else if (canApplyAutoColor) onApplyAutoColor(); } };
+
   const commitRgb = (nextRgbText: string) => {
+    if (automatic && !normalizeRgbHex(nextRgbText)) makeDirect();
     setDraft(nextRgbText);
     const normalized = normalizeRgbHex(nextRgbText);
     if (normalized) onChange(slot, setThemeColorRgb(value, normalized));
@@ -740,67 +746,14 @@ function ColorEditor({
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
       <div className="grid gap-tt-4">
-        {/*
-          기준 슬롯 연동. 배경에서 파생되는 슬롯의 "역할별 자동 맞춤"과 개념이 같으므로
-          카드도 같은 것을 쓴다. 다른 점은 두 가지뿐이다 — 기준이 배경이 아니라 다른 슬롯이고,
-          되돌리기는 값을 새로 쓰는 게 아니라 직접 지정을 지우는 동작이다.
-          `autoColorRecipe`와 파생 규칙을 동시에 갖는 슬롯은 없다.
-        */}
-        {derivedLink ? (
-          <div className="grid gap-3 border-b border-[var(--tt-line)] pb-4">
-            <div className="flex items-start gap-2">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-[var(--tt-ink)]">{autoColorTitle(derivedLink.baseLabel)} · {derivedLink.linked ? autoColorCopy.on : autoColorCopy.off}</p>
-                  <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
-                </div>
-                <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{autoColorDescription(derivedLink.linked, slot, derivedLink.baseLabel)}</p>
-              </div>
-            </div>
-            {!derivedLink.linked && derivedLink.color ? <div className="ml-10 flex items-center gap-2"><ColorSwatch value={derivedLink.color} className="size-7 rounded-md" /><span className="text-xs">{derivedLink.color.toUpperCase()}</span></div> : null}
-            <div className="flex flex-wrap items-start gap-tt-2 pl-10">
-              <div className="inline-flex items-center gap-1">
-                <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={derivedLink.linked} onClick={onRestoreDerivedLink}><RefreshCw size={13} aria-hidden="true" />{autoColorSingleLabel(derivedLink.linked)}</button>
-                <InfoTooltip label="이 색 자동 맞춤 안내" content={autoColorCopy.singleTooltip} triggerClassName="tt-editor-icon tt-press" />
-              </div>
-            </div>
-          </div>
-        ) : null}
-        {slot.autoColorRecipe ? (
-          <div className="grid gap-3 border-b border-[var(--tt-line)] pb-4">
-            <div className="flex items-start gap-2">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-[var(--tt-ink)]">{autoColorTitle()} · {isAutoColor ? autoColorCopy.on : autoColorCopy.off}</p>
-                  <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
-                </div>
-                <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{autoColorDescription(isAutoColor, slot)}</p>
-              </div>
-            </div>
-            {!isAutoColor && (recommendedColor ? <div className="ml-10 flex items-center gap-2"><ColorSwatch value={recommendedColor} className="size-7 rounded-md" /><span className="text-xs">{recommendedColor.toUpperCase()}</span></div> : <p className="pl-10 text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>)}
-            <div className="flex flex-wrap items-start gap-tt-2 pl-10">
-              <div className="inline-flex items-center gap-1">
-                <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={isAutoColor || !canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />{autoColorSingleLabel(isAutoColor)}</button>
-                <InfoTooltip label="이 색 자동 맞춤 안내" content={autoColorCopy.singleTooltip} triggerClassName="tt-editor-icon tt-press" />
-              </div>
-              {countUnlinked(autoColorSummary) > 0 ? <div className="inline-flex items-center gap-1">
-                <button type="button" className="tt-editor-button-secondary tt-press" disabled={!canApplyAutoColorToAll} onClick={onApplyAutoColorToAll}>{autoColorAllLabel(autoColorSummary)}</button>
-                <InfoTooltip label="전체 자동 맞춤 안내" content={autoColorCopy.allTooltip} triggerClassName="tt-editor-icon tt-press" />
-              </div> : null}
-            </div>
-              <p className="pl-10 text-[11px] font-semibold text-[var(--tt-ink-muted)]">
-                {autoColorSummaryText(autoColorSummary)}
-              </p>
-          </div>
-        ) : null}
+        <h2 className="text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
         <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-end">
-          <label className="grid gap-1.5 text-[11px] font-bold text-[var(--tt-ink-soft)]" htmlFor={colorId}>색상
+          <label className="grid gap-1.5 text-[11px] font-bold text-[var(--tt-ink-soft)]" htmlFor={colorId}>현재 색
             <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker}>
               <button
                 id={colorId}
                 type="button"
+                onClick={makeDirect}
                 aria-label={`${slot.label} 색상 선택 열기`}
                 className="tt-editor-icon tt-press group relative block size-10 overflow-hidden"
               >
@@ -821,9 +774,29 @@ function ColorEditor({
           />
         </div>
         {!normalizedDraftRgb ? <p id={`${colorId}-error`} className="text-[11px] font-semibold text-[#b91c1c]" role="alert">#RRGGBB 형식으로 입력해 주세요.</p> : null}
+        {alphaSupported ? <p className="text-xs font-semibold text-[var(--tt-ink-soft)]">투명도 {themeColorAlphaPercent(value)}%</p> : null}
+        {hasAuto ? <div className="flex flex-wrap items-center gap-2">
+          <div role="radiogroup" aria-label={`${slot.label} 색상 모드`} className="inline-flex rounded-xl bg-tt-surface-quiet p-1" onKeyDown={(event) => {
+            if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+            event.preventDefault();
+            if (automatic) makeDirect(); else selectAuto();
+            const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+            (automatic ? buttons[buttons.length - 1] : buttons[0])?.focus();
+          }}>
+            <button type="button" role="radio" aria-checked={automatic} tabIndex={automatic ? 0 : -1} disabled={!automatic && !derivedLink && !canApplyAutoColor} onClick={selectAuto} className={`rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50 ${automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>자동</button>
+            <button type="button" role="radio" aria-checked={!automatic} tabIndex={!automatic ? 0 : -1} onClick={makeDirect} className={`rounded-lg px-3 py-2 text-xs font-bold ${!automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>직접</button>
+          </div>
+          {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춰 조정 중` : "배경에 맞춰 조정 중"}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
+          <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
+        </div> : null}
+        <div className={automatic ? "opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""}>{palette}</div>
+        {automatic ? <button type="button" aria-expanded={false} onClick={makeDirect} className="justify-self-start text-xs font-semibold text-tt-ink-soft">고급 ▾</button> : null}
+        {!automatic ? <div className="grid gap-3">
+          <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker}><button type="button" onClick={makeDirect} className="tt-editor-button justify-self-start">색상 피커</button></ThemeColorPicker>
         {alphaSupported ? <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_96px] sm:items-end">
           <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[var(--tt-ink-soft)]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="tt-editor-range w-full accent-[var(--tt-link)]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
           <div className="relative"><input aria-label={`${slot.label} 투명도 퍼센트`} type="number" min="0" max="100" value={themeColorAlphaPercent(value)} className="tt-editor-input w-full pl-3 pr-8 text-right text-sm font-bold" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /><span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span></div>
+        </div> : null}
         </div> : null}
         <ColorContextPreview slot={slot} value={effectiveColor} />
         {contrastWarning ? (
@@ -832,6 +805,7 @@ function ColorEditor({
             <button type="button" className="tt-editor-button-secondary tt-press" onClick={() => onChange(slot, readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button>
           </div>
         ) : null}
+        {countUnlinked(autoColorSummary) > 0 ? <button type="button" disabled={!canApplyAutoColorToAll} onClick={onApplyAutoColorToAll} className="justify-self-start text-xs font-semibold text-tt-ink-muted hover:text-tt-ink disabled:opacity-50">자동 해제된 {countUnlinked(autoColorSummary)}곳 모두 맞추기 →</button> : null}
       </div>
     </Tooltip.Provider>
   );

@@ -1216,8 +1216,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
    * 피커를 한 번 만지면 `colors[slot.id]`에 값이 써져 연동이 끊긴다. 이 경로가 없으면
    * 실수로 만진 사용자가 원래 상태로 돌아올 방법이 없다.
    */
-  const unlinkColor = (slot: ThemeAssetSlot) => {
-    clearAutoColorUndo(slot.id);
+  const unlinkColor = (slot: ThemeAssetSlot, preserveUndo = false) => {
+    if (!preserveUndo) clearAutoColorUndo(slot.id);
     setColors((current) => omitBubbleEditValue(current, slot.id));
     setCandidateSelections((current) => omitBubbleEditValue(current, slot.id));
     setSelectedSlotId(slot.id);
@@ -1590,7 +1590,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       onRemoveUpload={removeUploadedSlotCandidate}
       onEditedUpload={uploadEditedSlot}
       onColorChange={changeColor}
-      onUnlinkColor={unlinkColor}
+      onUnlinkColor={(slot) => {
+        showAutoColorUndo([slot.id], `‘${slot.label}’ 색을 기준 색에 맞췄어요`);
+        unlinkColor(slot, true);
+      }}
       imageColorPalette={activeImageColorPalette}
       imageColorPaletteError={selectedSlotPaletteError}
       recommendedColor={selectedSlot ? mainColorRecommendations[selectedSlot.id] : undefined}

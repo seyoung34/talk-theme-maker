@@ -111,9 +111,11 @@ const currentPagerLabel = () => screen.getByText(/^후보 \d+\/\d+ 페이지$/).
 it("자동 맞춤 상태에 따라 추천색과 전체 버튼을 표시한다", () => {
   const slot = slots.find((item) => item.autoColorRecipe)!;
   const { rerender } = renderPanel({ slot, isAutoColor: false, recommendedColor: "#123456", autoColorSummary: { linked: 2, total: 5 } });
+  expect(screen.getByText(/자동 조정 · 직접/)).toBeTruthy();
   expect(screen.getByText("#123456")).toBeTruthy();
   expect(screen.getByRole("button", { name: /끊긴 3곳 모두 맞추기/ })).toBeTruthy();
   rerender({ isAutoColor: true, autoColorSummary: { linked: 5, total: 5 } });
+  expect(screen.getByText(/자동 조정 · 자동/)).toBeTruthy();
   expect(screen.queryByText("#123456")).toBeNull();
   expect(screen.getByRole("button", { name: /자동 맞춤 중/ }).hasAttribute("disabled")).toBe(true);
   expect(screen.queryByRole("button", { name: /끊긴/ })).toBeNull();
