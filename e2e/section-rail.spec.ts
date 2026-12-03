@@ -8,7 +8,7 @@ test("기존 레일 설정을 무시하고 고정 폭과 섹션 이름을 유지
   await waitForEditorReady(page);
   const rail = page.getByRole("navigation", { name: "화면 선택" }).first();
   await expect(rail).toBeVisible();
-  await expect(rail.locator("..")).toHaveCSS("width", "128px");
+  await expect(rail.locator("..")).toHaveCSS("width", "116px");
   await expect(page.getByRole("separator", { name: "섹션 레일 너비" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /사이드 패널/ })).toHaveCount(0);
   await expect(rail.getByRole("button").first()).toBeVisible();
