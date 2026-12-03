@@ -6,6 +6,7 @@ import { AI_PROVIDER_PROFILE_KEY, AiSettingsModal } from "./AiSettingsModal";
 describe("AiSettingsModal", () => {
   beforeEach(() => {
     localStorage.clear();
+    delete document.documentElement.dataset.theme;
   });
   afterEach(() => {
     cleanup();
@@ -20,6 +21,7 @@ describe("AiSettingsModal", () => {
   it("shows local dev badge, persists provider profile to localStorage, and displays feature status", () => {
     render(<AiSettingsModal open onClose={vi.fn()} isProduction={false} />);
     expect(screen.getByRole("dialog", { name: "설정" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "AI 엔진" }));
     expect(screen.getByTestId("ai-settings-env-badge").textContent).toBe("로컬 개발");
 
     const apiRadio = screen.getByRole("radio", { name: /서비스\(API\)/ });
@@ -45,6 +47,7 @@ describe("AiSettingsModal", () => {
     localStorage.setItem(AI_PROVIDER_PROFILE_KEY, "codex");
     render(<AiSettingsModal open onClose={vi.fn()} isProduction />);
 
+    fireEvent.click(screen.getByRole("button", { name: "AI 엔진" }));
     expect(screen.getByTestId("ai-settings-env-badge").textContent).toBe("서비스(API)");
     const apiRadio = screen.getByRole("radio", { name: /서비스\(API\)/ });
     const codexRadio = screen.getByRole("radio", { name: /로컬 시험\(codex\)/ }) as HTMLButtonElement;
@@ -56,6 +59,15 @@ describe("AiSettingsModal", () => {
 
     fireEvent.click(codexRadio);
     expect(apiRadio.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("persists the selected theme", () => {
+    render(<AiSettingsModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: /다크/ }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("tt-theme")).toBe("dark");
+    fireEvent.click(screen.getByRole("radio", { name: /라이트/ }));
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
 
   it("closes on Escape, backdrop mousedown, and close button while restoring focus to trigger", async () => {
@@ -94,7 +106,7 @@ describe("AiSettingsModal", () => {
   it("traps Tab and Shift+Tab focus within enabled buttons", () => {
     render(<AiSettingsModal open onClose={vi.fn()} isProduction={false} />);
     const closeBtn = screen.getByRole("button", { name: "설정 닫기" });
-    const agyRadio = screen.getByRole("radio", { name: /로컬 시험\(agy\)/ });
+    const agyRadio = screen.getByRole("radio", { name: /다크/ });
 
     agyRadio.focus();
     fireEvent.keyDown(document, { key: "Tab" });

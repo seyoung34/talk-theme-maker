@@ -112,3 +112,10 @@
   --spacing-tt-8: var(--tt-space-8);
   --spacing-tt-10: var(--tt-space-10);
 }
+
+[data-theme="dark"] {
+  --tt-canvas: #171717; --tt-surface: #242424; --tt-surface-quiet: #303030; --tt-surface-faint: #292929;
+  --tt-ink: #f2f2f2; --tt-ink-soft: #cccccc; --tt-ink-muted: #aaaaaa; --tt-line: #444444; --tt-line-strong: #606060;
+  --tt-line-dashed: #777777; --tt-field: #303030; --tt-stage: #1f1f1f; --tt-link: #eeeeee; --tt-focus-ring: #dddddd;
+  --tt-choice-slot-selected: #3c3c3c; --tt-note-bg: #333333; --tt-note-ink: #eeeeee;
+}

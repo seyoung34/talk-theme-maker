@@ -65,6 +65,8 @@ export function AiSettingsModal({
   isProduction?: boolean;
 }) {
   const [storedProfile, setStoredProfile] = useState<AiProviderProfile>("api");
+  const [section, setSection] = useState<"theme" | "ai">("theme");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const reduced = useReducedMotion();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -84,6 +86,7 @@ export function AiSettingsModal({
   useEffect(() => {
     if (!open) return;
     setStoredProfile(readStoredProviderProfile());
+    setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
   }, [open]);
 
   useEffect(() => {
@@ -151,7 +154,7 @@ export function AiSettingsModal({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className="max-h-[calc(100dvh-40px)] w-full max-w-[460px] overflow-x-hidden overflow-y-auto rounded-[26px] border border-tt-line bg-tt-surface p-[22px] text-tt-ink shadow-[0_18px_40px_rgba(0,0,0,0.14)] focus:outline-none"
+            className="max-h-[calc(100dvh-40px)] w-full max-w-[640px] overflow-x-hidden overflow-y-auto rounded-[26px] border border-tt-line bg-tt-surface p-[22px] text-tt-ink shadow-[0_18px_40px_rgba(0,0,0,0.14)] focus:outline-none"
             initial={{ opacity: 0, scale: 0.9, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8, transition: { duration: 0.12 } }}
@@ -171,6 +174,14 @@ export function AiSettingsModal({
               </button>
             </div>
 
+            <div className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
+              <nav aria-label="설정 항목" className="flex gap-2 sm:flex-col">
+                {([ ["theme", "테마"], ["ai", "AI 엔진"] ] as const).map(([id, label]) => (
+                  <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)} className={`rounded-xl px-3 py-2 text-left text-sm font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${section === id ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft"}`}>{label}</button>
+                ))}
+              </nav>
+              <div>
+              {section === "theme" ? <fieldset className="border-0 p-0"><legend className="mb-2 text-xs font-bold text-tt-ink-muted">테마</legend><div role="radiogroup" aria-label="테마" className="grid gap-2">{([ ["light", "라이트"], ["dark", "다크"] ] as const).map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={theme === value} onClick={() => { setTheme(value); document.documentElement.dataset.theme = value; try { localStorage.setItem("tt-theme", value); } catch {} }} className="rounded-xl border border-tt-line bg-tt-surface-quiet px-4 py-3 text-left text-sm text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring">{label}{theme === value ? " ✓" : ""}</button>)}</div></fieldset> : <>
             <fieldset className="mb-[18px] border-0 p-0">
               <legend className="mb-2 p-0 text-xs font-bold text-tt-ink-muted">실행 환경</legend>
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-tt-line bg-tt-surface-faint px-3.5 py-2.5">
@@ -237,6 +248,9 @@ export function AiSettingsModal({
             <p className="m-0 rounded-xl bg-tt-surface-quiet px-3 py-2 text-[11px] leading-relaxed text-tt-ink-soft">
               로컬 시험용 설정은 서비스 결과와 품질이 다를 수 있습니다. 비밀값과 토큰은 표시하거나 저장하지 않습니다.
             </p>
+              </>}
+              </div>
+            </div>
           </motion.div>
         </motion.div>
       ) : null}
