@@ -27,6 +27,17 @@ import {
 } from "@/lib/theme/engineResult/client";
 import { MAX_REFERENCES } from "@/lib/theme/engineResult/referenceLimits";
 
+import { chipForSlot, unsupportedTargetGuide } from "@/lib/theme/engineResult/editTargets";
+import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
+import type { RoleDraft } from "@/lib/theme/role/projection";
+import type { CanonicalRole } from "@/lib/theme/role/registry";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
+import type { ThemePlatform } from "@/lib/theme/types";
+import type { ThemeTemplateId } from "@/lib/theme/templates";
+import type { AiRevisionStaged } from "./hooks/useAiJob";
+import type { EditableKind } from "@/lib/theme/engineResult/client";
+import { AiRevisionCompare } from "./AiRevisionCompare";
+
 const SCROLLBAR_IDLE_MS = 850;
 
 const QUALITY_OPTIONS: ReadonlyArray<{ value: number; label: string; description: string }> = [
@@ -278,6 +289,13 @@ function getStepStatusLabel(status: string): string {
 }
 
 export type AiSidePanelProps = {
+  aiProject?: AiProjectState;
+  currentRoleDraft?: RoleDraft;
+  selectedSlot?: { id: string; role: string; kind: string };
+  platform?: ThemePlatform;
+  templateId?: ThemeTemplateId;
+  onPreviewRevision?: (view: ThemeDraft | null) => void;
+  onApplyEngineRevision?: (staged: AiRevisionStaged, options: { overwriteRoles: readonly CanonicalRole[] }) => Promise<ApplyEngineResultOutcome>;
   aiJob: UseAiJobReturn;
   applying: boolean;
   canUndoAiApply: boolean;
@@ -294,6 +312,7 @@ export type AiSidePanelProps = {
 };
 
 export function AiSidePanel({
+  aiProject, currentRoleDraft, selectedSlot, platform, templateId, onPreviewRevision, onApplyEngineRevision,
   aiJob,
   applying,
   canUndoAiApply,
@@ -510,6 +529,7 @@ export function AiSidePanel({
       className="tt-ai-drawer tt-auto-scrollbar min-h-0 flex-1 overflow-y-auto"
       onScroll={onScrollActivity}
     >
+      {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupPanel ai={aiProject} current={currentRoleDraft} slot={selectedSlot} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} />}
       {submittedRequest && (
         <div className="tt-ai-request">
           <div className="tt-ai-request-bubble" tabIndex={0}>
@@ -618,6 +638,7 @@ export function AiSidePanel({
         </p>
       )}
 
+      <details open={aiProject ? undefined : true}><summary>{aiProject ? "처음부터 다시 만들기" : "AI 테마 만들기"}</summary>
       <form onSubmit={handleSubmit} className="tt-ai-composer">
         {previews.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -699,7 +720,7 @@ export function AiSidePanel({
             )}
           </button>
         </div>
-      </form>
+      </form></details>
 
       {config && !config.engineConfigured && (
         <button
@@ -867,4 +888,31 @@ export function AiSidePanel({
       {previewImage && <AssetPreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />}
     </div>
   );
+}
+
+function AiFollowupPanel({ ai, current, slot, platform, templateId, aiJob, applying, onPreview, onApply }: {
+  ai: AiProjectState; current: RoleDraft; slot?: { id: string; role: string; kind: string }; platform: ThemePlatform; templateId: ThemeTemplateId; aiJob: UseAiJobReturn; applying: boolean;
+  onPreview: (view: ThemeDraft | null) => void; onApply: NonNullable<AiSidePanelProps["onApplyEngineRevision"]>;
+}) {
+  const [instruction,setInstruction] = useState("");
+  const [removed,setRemoved] = useState<string>();
+  const [confirmed,setConfirmed] = useState<EditableKind[]>([]);
+  const targetLabels = { character: "캐릭터", partner: "상대", background: "채팅 배경" };
+  const phase = aiJob.revisionPhase;
+  const resumeRevision = aiJob.resumeRevision;
+  const chip = slot && removed !== slot.id ? chipForSlot(slot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
+  useEffect(() => { if (phase.phase === "confirm") setConfirmed(phase.response.suggested); }, [phase]);
+  useEffect(() => { if (ai.pendingRevisionId) resumeRevision(ai.jobId, ai.pendingRevisionId, ai.appliedRevision); }, [ai.pendingRevisionId, ai.jobId, ai.appliedRevision, resumeRevision]);
+  return <section aria-label="AI 수정" className="grid gap-3 p-4"><h2>AI 수정</h2>
+    {chip && <div>{chip.labelKo} <button type="button" onClick={() => setRemoved(slot?.id)}>칩 빼기</button>{chip.kind !== "editable" && <p>{chip.guideKo}</p>}</div>}
+    <form onSubmit={e => { e.preventDefault(); if (!instruction.trim() || (chip && chip.kind !== "editable")) return; void aiJob.submitRevision({ jobId: ai.jobId, instruction: instruction.trim(), selectedKind: chip?.kind === "editable" ? chip.target : undefined }, { appliedRevision: ai.appliedRevision }); }}>
+      <input aria-label="AI 수정 요청" value={instruction} maxLength={500} onChange={e => setInstruction(e.target.value)} placeholder="더 통통하게, 볼터치 넣어줘" />
+      <button disabled={applying || ["asking","running","downloading"].includes(phase.phase) || Boolean(chip && chip.kind !== "editable")}>수정 요청</button>
+    </form><p>색·크기·말풍선 늘림은 AI 없이 바로 고칠 수 있어요.</p>
+    {phase.phase === "confirm" && <div><p>이 이미지들을 바꿀까요?</p>{phase.response.options.map(k => <label key={k} className="block"><input type="checkbox" checked={confirmed.includes(k)} onChange={e => setConfirmed(prev => e.target.checked ? [...prev,k] : prev.filter(x => x !== k))} />{targetLabels[k]} {phase.response.wording[k]}</label>)}<p>그대로 둘 것: {phase.response.preserved.map(k => targetLabels[k]).join(", ")}</p>{phase.response.unsupported.map(k => <p key={k}>{unsupportedTargetGuide(k)}</p>)}<button disabled={!confirmed.length} onClick={() => void aiJob.confirmRevision(confirmed)}>바꾸기</button><button onClick={aiJob.clearRevision}>취소</button></div>}
+    {phase.phase === "answered" && <p>{phase.response.status === "unsupported" ? phase.response.unsupported.map(unsupportedTargetGuide).join(" ") : phase.response.status === "nothing" ? "바꿀 대상을 찾지 못했어요. 바꿀 요소를 미리보기에서 눌러 주세요." : "캐릭터를 바꾸는 중이에요. 끝난 뒤 다시 요청해 주세요."}</p>}
+    {(phase.phase === "asking" || phase.phase === "running" || phase.phase === "downloading") && <p role="status">{phase.phase === "running" ? phase.revision.targets.map(k => targetLabels[k]).join(", ") + " 다시 그리는 중" : "수정 결과 준비 중"}</p>}
+    {phase.phase === "failed" && <p role="alert">{phase.message}<button onClick={() => void aiJob.retryRevision()}>다시 시도</button></p>}
+    {phase.phase === "staged" && <AiRevisionCompare staged={phase.staged} current={current} ai={ai} platform={platform} templateId={templateId} applying={applying} onPreview={onPreview} onDismiss={aiJob.clearRevision} onApply={async roles => { const result = await onApply(phase.staged, { overwriteRoles: roles }); if (result.ok) { aiJob.clearRevision(); aiJob.setNotice("적용했어요."); } else aiJob.setError("수정 결과를 적용하지 못했어요."); }} />}
+  </section>;
 }

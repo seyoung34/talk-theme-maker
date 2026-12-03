@@ -22,6 +22,9 @@ export function chipForSlot(slot: { id: string; role: string; kind: string }, ai
   if (slot.role === "chat_background") return { kind: "editable", target: "background", labelKo: "채팅 배경" };
   if (slot.role.startsWith("passcode_")) return unsupported("lock-screen");
   if (slot.role.startsWith("profile_image") || slot.role === "theme_icon") return unsupported("profile-icon");
+  if (slot.role === "tab_background") return { kind: "direct", labelKo: "탭 배경", guideKo: "탭 배경은 슬롯에서 직접 바꿔 주세요." };
+  if (slot.role.startsWith("bubble_")) return { kind: "direct", labelKo: "선택 말풍선", guideKo: "선택 말풍선은 직접 편집할 수 있어요." };
   if (slot.role.startsWith("tab_")) return unsupported("tab-icon");
-  return unsupported("main-background");
+  if (slot.role === "main_background") return unsupported("main-background");
+  return { kind: "direct", labelKo: slot.role.startsWith("launcher_") ? "앱 아이콘" : slot.role === "splash" ? "시작 화면" : "이미지", guideKo: "이 이미지는 아직 말로 바꿀 수 없어요. 슬롯에서 직접 바꿔 주세요." };
 }

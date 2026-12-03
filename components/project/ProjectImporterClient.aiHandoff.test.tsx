@@ -85,6 +85,8 @@ vi.mock("@/components/project/hooks/useProjectExport", () => ({
 }));
 vi.mock("@/components/project/hooks/useAiJob", () => ({
   useAiJob: () => ({
+    revisionPhase: { phase: "idle" },
+    clearRevision: vi.fn(),
     config: { engineConfigured: true, engineHost: "engine.local" },
     configError: null,
     submittedRequest: null,

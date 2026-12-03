@@ -1,4 +1,6 @@
 import { fillDefaultSelections } from "@/lib/theme/role/editorState";
+import { changedRolesFromSlots, mergeRevisionIntoDraft, userModifiedRoles, type AiProjectState } from "./aiProject";
+import { isBubbleRole, type CanonicalRole } from "@/lib/theme/role/registry";
 import { projectDraftToPlatform, type RoleDraft, type UnmappedEntry } from "@/lib/theme/role/projection";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
@@ -11,6 +13,19 @@ export type BubbleComposeFallback = {
   issues: string[];
   canRetry: true;
 };
+
+export async function assembleEngineRevisionForEditor(rawManifest: unknown, files: ReadonlyMap<string, Blob>, options: AssembleEngineResultOptions & {
+  current: RoleDraft; ai: AiProjectState; changedSlotIds: readonly string[]; overwriteRoles: readonly CanonicalRole[];
+}) {
+  const assembled = await assembleEngineResultForEditor(rawManifest, files, options);
+  if (!assembled.ok) return assembled;
+  const changedRoles = changedRolesFromSlots(assembled.manifest, options.changedSlotIds);
+  const modified = userModifiedRoles(options.current, options.ai);
+  const keptUserRoles = changedRoles.filter(r => modified.includes(r) && !options.overwriteRoles.includes(r));
+  const appliedRoles = changedRoles.filter(r => !keptUserRoles.includes(r) && !(assembled.summary.bubbleFallback && isBubbleRole(r)));
+  const roleDraft = mergeRevisionIntoDraft(options.current, assembled.roleDraft, appliedRoles);
+  return { ...assembled, incomingRoleDraft: assembled.roleDraft, roleDraft, platformView: projectDraftToPlatform(roleDraft, options.activePlatform).draft, changedRoles, keptUserRoles, appliedRoles };
+}
 
 export type EngineApplySummary = {
   report: EngineRoleDraftReport;

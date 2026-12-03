@@ -1,3 +1,4 @@
+import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiSidePanel, type AiSidePanelProps } from "./AiSidePanel";
@@ -240,5 +241,30 @@ describe("AiSidePanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
     await waitFor(() => expect(props.onUndoAiApply).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("AI followup controls", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  const ai = { schema: 1 as const, jobId: "20261204T010000Z-abcdef", appliedRevision: 1, baseline: {}, appliedAt: new Date().toISOString() };
+  function props(slot: AiSidePanelProps["selectedSlot"]) { return createProps({ aiProject: ai, currentRoleDraft: createEmptyRoleDraft(), selectedSlot: slot, platform: "android", templateId: "basic", onPreviewRevision: vi.fn(), onApplyEngineRevision: vi.fn() }); }
+  it("shows unsupported/direct guidance and allows removing the chip", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
+    render(<AiSidePanelHarness {...props({ id: "tab", role: "tab_icon_friends", kind: "image" })} />);
+    expect(screen.getByText(/탭 아이콘은 아직/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "칩 빼기" }));
+    expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it("renders confirm options with suggested targets checked", async () => {
+    vi.stubGlobal("fetch", vi.fn(async input => new Response(JSON.stringify(String(input).endsWith("/revisions") ? { status: "confirm", reason: "ambiguous", options: ["character", "background"], suggested: ["character"], preserved: ["partner"], unsupported: [], wording: { character: "캐릭터 수정" } } : { engineConfigured: true, engineHost: null }))));
+    render(<AiSidePanelHarness {...props({ id: "bg", role: "chat_background", kind: "image" })} />);
+    fireEvent.change(screen.getByLabelText("AI 수정 요청"), { target: { value: "더 둥글게" } });
+    fireEvent.click(screen.getByRole("button", { name: "수정 요청" }));
+    await screen.findByText("이 이미지들을 바꿀까요?");
+    await waitFor(() => expect((screen.getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true));
+    expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.queryByText("이 이미지들을 바꿀까요?")).toBeNull();
   });
 });
