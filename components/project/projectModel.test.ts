@@ -334,6 +334,10 @@ describe("대비 보정 슬롯의 팔레트", () => {
         expect(candidates.filter((item) => item.paletteGroup === group).map((item) => item.colorValue)).not.toContain(`#${background.slice(3)}`);
       }
     }
+    const initial = buildSlotCandidates(unread, {}, { [chatBackground.id]: "#FFFFFF", [unread.id]: "#802468AC" }, selections, "basic", template, slots);
+    const matchingColor = initial.find((item) => item.paletteGroup === "matching")!.colorValue!;
+    const updated = buildSlotCandidates(unread, {}, { [chatBackground.id]: matchingColor, [unread.id]: "#802468AC" }, selections, "basic", template, slots);
+    expect(updated.filter((item) => item.paletteGroup === "matching").map((item) => item.colorValue)).not.toContain(matchingColor);
   });
 
   it("다른 색은 그대로 고를 수 있다", () => {
