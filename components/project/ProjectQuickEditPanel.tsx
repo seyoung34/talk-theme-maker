@@ -433,7 +433,7 @@ function CandidatePicker({
   isLoadingAdminAssets: boolean;
   onLoadMoreAdminAssets: () => void;
 }) {
-  type CandidateGroup = { key: SlotCandidate["source"]; label: string; items: SlotCandidate[]; persistent?: boolean };
+  type CandidateGroup = { key: SlotCandidate["source"] | "neutral" | "matching"; label: string; items: SlotCandidate[]; persistent?: boolean };
   const defaultCandidates = candidates.filter((candidate) => candidate.source === "default");
   const preferredSource = selectedCandidate?.source === "default"
     ? slot.kind === "color" ? "palette" : "admin"
@@ -450,19 +450,18 @@ function CandidatePicker({
     },
     {
       key: "palette" as const,
-      label: "팔레트",
-      items: [
-        ...(slot.kind === "color" ? defaultCandidates : []),
-        ...candidates.filter((candidate) => candidate.source === "palette" || (slot.kind === "color" && candidate.source === "creator")),
-      ],
+      label: "현재 테마",
+      items: candidates.filter((candidate) => candidate.source === "palette" && candidate.paletteGroup === "current"),
       persistent: slot.kind === "color",
     },
+    { key: "neutral" as const, label: "뉴트럴", items: candidates.filter((candidate) => candidate.paletteGroup === "neutral"), persistent: slot.kind === "color" },
+    { key: "matching" as const, label: "어울리는 색", items: candidates.filter((candidate) => candidate.paletteGroup === "matching"), persistent: slot.kind === "color" },
     { key: "template" as const, label: "템플릿 에셋", items: candidates.filter((candidate) => candidate.source === "template") },
     { key: "upload" as const, label: "내 업로드", items: candidates.filter((candidate) => candidate.source === "upload") },
     { key: "creator" as const, label: "제작자 후보", items: candidates.filter((candidate) => candidate.source === "creator") },
-  ].filter((group) => (slot.kind !== "color" || group.key === "palette") && (group.persistent || group.items.length > 0));
+  ].filter((group) => (slot.kind !== "color" ? group.key !== "palette" && group.key !== "neutral" && group.key !== "matching" : group.key === "palette" || group.key === "neutral" || group.key === "matching") && (group.persistent || group.items.length > 0));
 
-  const preferredTab = preferredSource ?? groups[0]?.key;
+  const preferredTab = slot.kind === "color" ? "palette" : preferredSource ?? groups[0]?.key;
   const [activeTab, setActiveTab] = useState<CandidateGroup["key"] | undefined>(preferredTab);
 
   useEffect(() => {
