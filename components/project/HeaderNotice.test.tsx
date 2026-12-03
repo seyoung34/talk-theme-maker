@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { HeaderNotice, noticeAutoDismissMs } from "@/components/project/HeaderNotice";
 import type { ProjectNotice } from "@/components/project/editorTypes";
 
@@ -93,6 +93,25 @@ describe("HeaderNotice", () => {
     act(() => { vi.advanceTimersByTime(noticeAutoDismissMs * 4); });
 
     expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  it("시간이 지정된 행동 알림은 마우스와 포커스 동안 시간을 멈춘다", () => {
+    const dismiss = vi.fn();
+    const { getByRole } = render(<HeaderNotice notice={{ tone: "success", message: "변경", autoDismissMs: 6000, action: { label: "실행 취소", onAct: vi.fn() } }} onDismiss={dismiss} />);
+    const button = getByRole("button", { name: "실행 취소" });
+    const container = button.parentElement!;
+    act(() => vi.advanceTimersByTime(2000));
+    fireEvent.mouseEnter(container);
+    fireEvent.focus(button);
+    act(() => vi.advanceTimersByTime(10000));
+    fireEvent.mouseLeave(container);
+    act(() => vi.advanceTimersByTime(10000));
+    expect(dismiss).not.toHaveBeenCalled();
+    fireEvent.blur(button);
+    act(() => vi.advanceTimersByTime(3999));
+    expect(dismiss).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
   it("행동을 누르면 실행하고 알림을 닫는다", () => {
