@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, MinusCircle, RefreshCw, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
 
 type RubricScoreItem = { id: string; number: number; labelKo: string };
 type RubricFailureFlag = { id: string; number: number; labelKo: string };
@@ -134,6 +134,63 @@ function safetyPassedOf(doc: EngineJudgmentDoc | null | undefined): boolean {
   return doc.value?.scores?.some((score) => score.item === SAFETY_ITEM_ID && score.value === true) ?? false;
 }
 
+const KIT_ROLE_LABELS: Record<string, string> = {
+  tab_icon_friends: "친구 탭",
+  tab_icon_friends_focused: "친구 탭(선택)",
+  tab_icon_chats: "채팅 탭",
+  tab_icon_chats_focused: "채팅 탭(선택)",
+  tab_icon_now: "지금 탭",
+  tab_icon_now_focused: "지금 탭(선택)",
+  tab_icon_shopping: "쇼핑 탭",
+  tab_icon_shopping_focused: "쇼핑 탭(선택)",
+  tab_icon_more: "더보기 탭",
+  tab_icon_more_focused: "더보기 탭(선택)",
+  tab_icon_call: "통화 탭",
+  tab_icon_call_focused: "통화 탭(선택)",
+  tab_icon_piccoma: "피코마 탭",
+  tab_icon_piccoma_focused: "피코마 탭(선택)",
+  passcode_background: "잠금화면 배경",
+  passcode_indicator_1: "잠금 표시 1",
+  passcode_indicator_1_checked: "잠금 표시 1(선택)",
+  passcode_indicator_2: "잠금 표시 2",
+  passcode_indicator_2_checked: "잠금 표시 2(선택)",
+  passcode_indicator_3: "잠금 표시 3",
+  passcode_indicator_3_checked: "잠금 표시 3(선택)",
+  passcode_indicator_4: "잠금 표시 4",
+  passcode_indicator_4_checked: "잠금 표시 4(선택)",
+  theme_icon: "테마 아이콘",
+  profile_image_1: "프로필 이미지",
+  profile_image_full_1: "프로필 배경 이미지",
+};
+
+type KitManifestItem = {
+  slotId?: string;
+  role?: string;
+  platform?: string;
+  file?: string;
+  method?: string;
+};
+
+type KitManifestDoc = {
+  items?: KitManifestItem[];
+  errors?: string[];
+  inputs?: {
+    spec?: {
+      passcodeSprite?: boolean;
+    };
+  };
+};
+
+type ReviewAssetEntry = {
+  key: string;
+  path: string;
+  label: string;
+  badge?: string;
+  failed?: boolean;
+};
+
+type AssetViewTab = "all" | "original" | "processed";
+
 function roleLabel(role: string): string {
   if (role === "bubble_me_1") return "나 1";
   if (role === "bubble_me_2") return "나 2";
@@ -171,23 +228,70 @@ function orderSteps(steps: readonly EngineReviewStep[]): EngineReviewStep[] {
     .map(({ step }) => step);
 }
 
-function formatDuration(startedAt?: string, endedAt?: string): string {
-  if (!startedAt || !endedAt) return "-";
-  const start = Date.parse(startedAt);
-  const end = Date.parse(endedAt);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return "-";
-  const seconds = Math.round((end - start) / 1000);
+function formatDurationMs(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return "-";
+  const seconds = Math.round(ms / 1000);
   if (seconds < 60) return `${seconds}초`;
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return `${mins}분 ${secs}초`;
 }
 
+function formatDuration(startedAt?: string, endedAt?: string): string {
+  if (!startedAt || !endedAt) return "-";
+  const start = Date.parse(startedAt);
+  const end = Date.parse(endedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return "-";
+  return formatDurationMs(end - start);
+}
+
+function computeTotalDuration(steps: readonly EngineReviewStep[]): string {
+  const starts = steps
+    .map((step) => (step.startedAt ? Date.parse(step.startedAt) : NaN))
+    .filter((value) => Number.isFinite(value));
+  const ends = steps
+    .map((step) => (step.endedAt ? Date.parse(step.endedAt) : NaN))
+    .filter((value) => Number.isFinite(value));
+  if (starts.length === 0 || ends.length === 0) return "-";
+  return formatDurationMs(Math.max(...ends) - Math.min(...starts));
+}
+
+function stepStatusMeta(status: string): { label: string; toneClass: string; kind: "ok" | "fail" | "running" | "other" } {
+  if (status === "succeeded" || status === "completed") {
+    return { label: "성공", toneClass: "text-emerald-700 dark:text-emerald-300", kind: "ok" };
+  }
+  if (status === "failed") {
+    return { label: "실패", toneClass: "text-rose-700 dark:text-rose-300", kind: "fail" };
+  }
+  if (status === "running") {
+    return { label: "진행 중", toneClass: "text-tt-ink", kind: "running" };
+  }
+  if (status === "skipped") {
+    return { label: "건너뜀", toneClass: "text-tt-ink-soft", kind: "other" };
+  }
+  if (status === "interrupted") {
+    return { label: "중단", toneClass: "text-amber-700 dark:text-amber-300", kind: "other" };
+  }
+  return { label: status, toneClass: "text-tt-ink-soft", kind: "other" };
+}
+
 function reviewFileUrl(jobId: string, path: string): string {
   return `/api/ai/jobs/${encodeURIComponent(jobId)}/review-files/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-function ReviewImageTile({ jobId, path, label }: { jobId: string; path?: string; label: string }) {
+function ReviewImageTile({
+  jobId,
+  path,
+  label,
+  badge,
+  failedStep,
+}: {
+  jobId: string;
+  path?: string;
+  label: string;
+  badge?: string;
+  failedStep?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [jobId, path]);
 
@@ -202,10 +306,27 @@ function ReviewImageTile({ jobId, path, label }: { jobId: string; path?: string;
 
   const url = reviewFileUrl(jobId, path);
   return (
-    <figure className="flex flex-col gap-1.5 rounded-xl border border-tt-line bg-tt-surface-faint p-2">
-      <figcaption className="text-[11px] font-bold text-tt-ink">{label}</figcaption>
+    <figure
+      className={`flex flex-col gap-1.5 rounded-xl border p-2 ${
+        failedStep ? "border-rose-500/40 bg-rose-500/5" : "border-tt-line bg-tt-surface"
+      }`}
+    >
+      <figcaption className="flex items-center justify-between gap-1 text-[11px] font-bold text-tt-ink">
+        <span className="min-w-0 truncate">{label}</span>
+        {badge ? (
+          <span
+            className={`shrink-0 rounded border px-1 py-0.5 text-[10px] font-semibold leading-none ${
+              failedStep
+                ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                : "border-tt-line bg-tt-surface-faint text-tt-ink-soft"
+            }`}
+          >
+            {badge}
+          </span>
+        ) : null}
+      </figcaption>
       {failed ? (
-        <div className="rounded-lg border border-tt-line bg-tt-surface px-2 py-4 text-center text-xs text-tt-ink-soft">
+        <div className="rounded-lg border border-tt-line bg-tt-surface-faint px-2 py-4 text-center text-xs text-tt-ink-soft">
           파일을 불러올 수 없습니다.
         </div>
       ) : (
@@ -213,6 +334,7 @@ function ReviewImageTile({ jobId, path, label }: { jobId: string; path?: string;
           href={url}
           target="_blank"
           rel="noreferrer"
+          title={path}
           aria-label={`${label} 원본 크기로 열기`}
           className="block overflow-hidden rounded-lg border border-tt-line bg-[repeating-conic-gradient(#e2e8f0_0%_25%,transparent_0%_50%)] bg-[length:12px_12px]"
         >
@@ -221,11 +343,11 @@ function ReviewImageTile({ jobId, path, label }: { jobId: string; path?: string;
             src={url}
             alt={label}
             onError={() => setFailed(true)}
-            className="max-h-36 w-full object-contain"
+            className="h-28 w-full object-contain"
           />
         </a>
       )}
-      <small className="truncate text-[10px] text-tt-ink-soft" title={path}>
+      <small className="truncate font-mono text-[10px] text-tt-ink-soft" title={path}>
         {path}
       </small>
     </figure>
@@ -238,6 +360,8 @@ export function LocalEngineReviewSection({ lastJobId = null }: { lastJobId?: str
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reviewData, setReviewData] = useState<EngineReviewResponse | null>(null);
+  const [kitManifests, setKitManifests] = useState<Record<string, KitManifestDoc>>({});
+  const [assetViewTab, setAssetViewTab] = useState<AssetViewTab>("all");
 
   useEffect(() => {
     if (lastJobId) {
@@ -249,6 +373,7 @@ export function LocalEngineReviewSection({ lastJobId = null }: { lastJobId?: str
   const fetchReview = useCallback(async (jobId: string, signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
+    setKitManifests({});
     try {
       const response = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/review`, {
         cache: "no-store",
@@ -261,6 +386,37 @@ export function LocalEngineReviewSection({ lastJobId = null }: { lastJobId?: str
         return;
       }
       setReviewData(payload);
+
+      const resolvedId = payload.job?.id ?? jobId;
+      const manifestPaths = (payload.job?.steps ?? [])
+        .flatMap((step) => step.outputs ?? [])
+        .filter((output) => /^(kit\/kit-[^/]+)\/manifest\.json$/i.test(output));
+      if (manifestPaths.length > 0) {
+        const entries = await Promise.all(
+          manifestPaths.map(async (manifestPath) => {
+            try {
+              const manifestResponse = await fetch(reviewFileUrl(resolvedId, manifestPath), {
+                cache: "no-store",
+                signal,
+              });
+              if (!manifestResponse.ok) return null;
+              const doc = (await manifestResponse.json().catch(() => null)) as KitManifestDoc | null;
+              if (!doc || typeof doc !== "object") return null;
+              const kitDir = manifestPath.replace(/\/manifest\.json$/i, "");
+              return [kitDir, doc] as const;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        if (!signal?.aborted) {
+          const loaded: Record<string, KitManifestDoc> = {};
+          for (const entry of entries) {
+            if (entry) loaded[entry[0]] = entry[1];
+          }
+          setKitManifests(loaded);
+        }
+      }
     } catch (cause) {
       if (cause instanceof Error && cause.name === "AbortError") return;
       setReviewData(null);
@@ -299,11 +455,95 @@ export function LocalEngineReviewSection({ lastJobId = null }: { lastJobId?: str
   const verdict = useMemo(() => (evaluation ? evaluateReviewItems(evaluation) : null), [evaluation]);
   const safetyPassed = safetyPassedOf(judgment);
   const steps = useMemo(() => reviewData?.job?.steps ?? [], [reviewData?.job?.steps]);
-  const imageSteps = useMemo(
-    () => steps.filter((step) => /^(mascot|partner|background|integrated)(-\d+)?$/.test(step.name)),
-    [steps],
-  );
+  const orderedSteps = useMemo(() => orderSteps(steps), [steps]);
   const resolvedJobId = reviewData?.job?.id ?? activeJobId ?? "";
+
+  const { originalAssets, processedAssets } = useMemo(() => {
+    const originals: ReviewAssetEntry[] = [];
+    const processed: ReviewAssetEntry[] = [];
+    const seenOriginal = new Set<string>();
+    const seenProcessed = new Set<string>();
+
+    for (const step of orderedSteps) {
+      const outputs = (step.outputs ?? []).filter((output) => /\.(png|jpe?g|webp)$/i.test(output));
+      const baseLabel = stepLabel(step.name);
+      const isFailed = step.status === "failed";
+
+      const stepOriginals = outputs.filter((output) => output.startsWith("generated/"));
+      stepOriginals.forEach((path, index) => {
+        if (seenOriginal.has(path)) return;
+        seenOriginal.add(path);
+        originals.push({
+          key: `orig-${path}`,
+          path,
+          label: stepOriginals.length > 1 ? `${baseLabel} · 생성 원본 (${index + 1})` : `${baseLabel} · 생성 원본`,
+          badge: isFailed ? "실패 단계" : undefined,
+          failed: isFailed,
+        });
+      });
+
+      const stepProcessed = outputs.filter((output) => output.startsWith("processed/"));
+      stepProcessed.forEach((path, index) => {
+        if (seenProcessed.has(path)) return;
+        seenProcessed.add(path);
+        processed.push({
+          key: `proc-${path}`,
+          path,
+          label: stepProcessed.length > 1 ? `${baseLabel} · 후처리 (${index + 1})` : `${baseLabel} · 후처리`,
+        });
+      });
+    }
+
+    for (const [kitDir, kitDoc] of Object.entries(kitManifests)) {
+      const items = kitDoc.items ?? [];
+      const methods = new Set(items.map((item) => item.method).filter(Boolean));
+      const kitSources: Array<{ path: string; label: string; enabled: boolean }> = [
+        { path: `${kitDir}/sheet/sheet.png`, label: "키트 탭 아이콘 시트 원본", enabled: methods.has("generated-sheet") },
+        { path: `${kitDir}/portrait/source.png`, label: "키트 프로필·아이콘 원본", enabled: methods.has("generated-portrait") },
+        { path: `${kitDir}/lock-background/source.png`, label: "키트 잠금화면 배경 원본", enabled: methods.has("generated-lock-background") },
+        { path: `${kitDir}/indicators/sheet.png`, label: "키트 잠금 표시 시트 원본", enabled: Boolean(kitDoc.inputs?.spec?.passcodeSprite) },
+      ];
+      for (const source of kitSources) {
+        if (!source.enabled || seenOriginal.has(source.path)) continue;
+        seenOriginal.add(source.path);
+        originals.push({
+          key: `kit-orig-${source.path}`,
+          path: source.path,
+          label: source.label,
+          badge: "키트 원본",
+        });
+      }
+
+      for (const item of items) {
+        if (!item.file || !/\.(png|jpe?g|webp)$/i.test(item.file)) continue;
+        const path = `${kitDir}/${item.file}`;
+        if (seenProcessed.has(path)) continue;
+        seenProcessed.add(path);
+        const platformLabel =
+          item.platform === "ios" ? "iOS" : item.platform === "android" ? "Android" : item.platform;
+        const roleKo = KIT_ROLE_LABELS[item.role ?? ""] ?? item.role ?? item.slotId ?? item.file;
+        processed.push({
+          key: `kit-proc-${path}`,
+          path,
+          label: platformLabel ? `${platformLabel} · ${roleKo}` : roleKo,
+          badge: platformLabel,
+        });
+      }
+    }
+
+    return { originalAssets: originals, processedAssets: processed };
+  }, [kitManifests, orderedSteps]);
+
+  const totalDuration = useMemo(() => computeTotalDuration(steps), [steps]);
+  const stepSummaryCounts = useMemo(() => {
+    let succeeded = 0;
+    let failed = 0;
+    for (const step of steps) {
+      if (step.status === "succeeded" || step.status === "completed") succeeded += 1;
+      else if (step.status === "failed") failed += 1;
+    }
+    return { succeeded, failed };
+  }, [steps]);
 
   const judgmentRows = useMemo(() => {
     if (!evaluation) return [];
@@ -524,94 +764,154 @@ export function LocalEngineReviewSection({ lastJobId = null }: { lastJobId?: str
             </div>
           ) : null}
 
-          {/* 4. 생성 원본 vs 코드 처리 결과 이미지 비교 */}
-          <div className="grid gap-2 rounded-xl border border-tt-line bg-tt-surface-faint p-3 text-xs">
-            <strong className="text-tt-ink">이미지 원본과 처리 결과</strong>
-            {imageSteps.length === 0 ? (
-              <p className="text-tt-ink-soft">기록된 이미지 생성 단계가 없습니다.</p>
+          {/* 4. 생성 원본 vs 후처리 완료 에셋 */}
+          <div className="grid gap-3 rounded-xl border border-tt-line bg-tt-surface-faint p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-tt-ink">생성 원본 / 후처리 에셋</strong>
+              <div className="inline-flex rounded-lg border border-tt-line bg-tt-surface p-0.5 text-[11px]" role="tablist" aria-label="에셋 분류 보기">
+                {(
+                  [
+                    { id: "all", label: `전체 보기 (${originalAssets.length + processedAssets.length})` },
+                    { id: "original", label: `생성 원본 (${originalAssets.length})` },
+                    { id: "processed", label: `후처리 완료 (${processedAssets.length})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={assetViewTab === tab.id}
+                    onClick={() => setAssetViewTab(tab.id)}
+                    className={`rounded-md px-2 py-1 font-semibold transition-colors ${
+                      assetViewTab === tab.id ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {originalAssets.length === 0 && processedAssets.length === 0 ? (
+              <p className="text-tt-ink-soft">기록된 이미지 출력이 없습니다.</p>
             ) : (
-              <div className="grid gap-2.5">
-                {imageSteps.map((step, index) => {
-                  const images = (step.outputs ?? []).filter((p) => /\.(png|jpe?g|webp)$/i.test(p));
-                  const originals = images.filter((p) => p.startsWith("generated/"));
-                  const processed = images.filter((p) => p.startsWith("processed/"));
-                  return (
-                    <article key={`${step.name}-${index}`} className="grid gap-1.5 rounded-xl border border-tt-line bg-tt-surface p-2.5">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-tt-ink">{stepLabel(step.name)}</span>
-                        <span className="text-tt-ink-soft">{step.status}</span>
+              <div className="grid gap-3">
+                {(assetViewTab === "all" || assetViewTab === "original") && (
+                  <section aria-label="생성 원본 에셋" className="grid gap-2">
+                    <h4 className="text-[11px] font-bold text-tt-ink">
+                      생성 원본 에셋 ({originalAssets.length})
+                    </h4>
+                    {originalAssets.length === 0 ? (
+                      <p className="text-tt-ink-soft">생성 원본 이미지가 없습니다.</p>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                        {originalAssets.map((asset) => (
+                          <ReviewImageTile
+                            key={asset.key}
+                            jobId={resolvedJobId}
+                            path={asset.path}
+                            label={asset.label}
+                            badge={asset.badge}
+                            failedStep={asset.failed}
+                          />
+                        ))}
                       </div>
-                      {step.error?.message ? (
-                        <p className="text-[11px] text-rose-600 dark:text-rose-400">{step.error.message}</p>
-                      ) : null}
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {originals.length > 0 ? (
-                          originals.map((path) => (
-                            <ReviewImageTile key={path} jobId={resolvedJobId} path={path} label="AI 생성 원본" />
-                          ))
-                        ) : (
-                          <ReviewImageTile jobId={resolvedJobId} label="AI 생성 원본" />
-                        )}
-                        {processed.length > 0 ? (
-                          processed.map((path) => (
-                            <ReviewImageTile key={path} jobId={resolvedJobId} path={path} label="코드 처리 결과" />
-                          ))
-                        ) : (
-                          <ReviewImageTile jobId={resolvedJobId} label="코드 처리 결과" />
-                        )}
+                    )}
+                  </section>
+                )}
+
+                {(assetViewTab === "all" || assetViewTab === "processed") && (
+                  <section aria-label="후처리 완료 에셋" className="grid gap-2">
+                    <h4 className="text-[11px] font-bold text-tt-ink">
+                      후처리 완료 에셋 ({processedAssets.length})
+                    </h4>
+                    {processedAssets.length === 0 ? (
+                      <p className="text-tt-ink-soft">후처리 완료 이미지가 없습니다.</p>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                        {processedAssets.map((asset) => (
+                          <ReviewImageTile
+                            key={asset.key}
+                            jobId={resolvedJobId}
+                            path={asset.path}
+                            label={asset.label}
+                            badge={asset.badge}
+                          />
+                        ))}
                       </div>
-                    </article>
-                  );
-                })}
+                    )}
+                  </section>
+                )}
               </div>
             )}
           </div>
 
           {/* 5. 단계 및 소요 시간 표 */}
           {steps.length > 0 ? (
-            <details className="rounded-xl border border-tt-line bg-tt-surface-faint p-3 text-xs">
-              <summary className="cursor-pointer font-bold text-tt-ink">
-                단계 및 소요 시간 ({steps.length})
-              </summary>
-              <div className="mt-2 overflow-x-auto">
+            <section aria-label="단계 및 소요 시간" className="grid gap-2 rounded-xl border border-tt-line bg-tt-surface-faint p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-tt-ink">단계 및 소요 시간 ({steps.length})</strong>
+                <span className="text-[11px] font-semibold text-tt-ink-soft">
+                  총 소요 시간 {totalDuration} · 성공 {stepSummaryCounts.succeeded}건 · 실패 {stepSummaryCounts.failed}건
+                </span>
+              </div>
+              <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-tt-line text-[11px] text-tt-ink-soft">
                       <th className="py-1 pr-2 font-semibold">단계</th>
                       <th className="py-1 pr-2 font-semibold">상태</th>
-                      <th className="py-1 pr-2 font-semibold">소요</th>
-                      <th className="py-1 font-semibold">비고</th>
+                      <th className="py-1 pr-2 font-semibold">소요 시간</th>
+                      <th className="py-1 font-semibold">비고 / 에러</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {orderSteps(steps).map((step, index) => (
-                      <tr
-                        key={`${step.name}-${index}`}
-                        className={`border-b border-tt-line/60 last:border-b-0 ${
-                          step.status === "failed" ? "bg-rose-500/5 text-rose-700 dark:text-rose-300" : ""
-                        }`}
-                      >
-                        <td className="py-1.5 pr-2 font-mono text-[11px] text-tt-ink">{stepLabel(step.name)}</td>
-                        <td className="py-1.5 pr-2 text-tt-ink-soft">{step.status}</td>
-                        <td className="py-1.5 pr-2 font-mono text-[11px] text-tt-ink-soft">
-                          {formatDuration(step.startedAt, step.endedAt)}
-                        </td>
-                        <td className="py-1.5 text-tt-ink-soft">
-                          {step.note}
-                          {step.error?.message ? (
-                            <span className="text-rose-600 dark:text-rose-400">
-                              {step.note ? " / " : ""}
-                              {step.error.code ? `${step.error.code}: ` : ""}
-                              {step.error.message}
+                    {orderedSteps.map((step, index) => {
+                      const statusMeta = stepStatusMeta(step.status);
+                      return (
+                        <tr
+                          key={`${step.name}-${index}`}
+                          className={`border-b border-tt-line/60 last:border-b-0 ${
+                            step.status === "failed" ? "bg-rose-500/5 text-rose-700 dark:text-rose-300" : ""
+                          }`}
+                        >
+                          <td className="py-1.5 pr-2 align-top font-mono text-[11px] whitespace-nowrap text-tt-ink">
+                            {stepLabel(step.name)}
+                          </td>
+                          <td className={`py-1.5 pr-2 align-top whitespace-nowrap font-semibold ${statusMeta.toneClass}`}>
+                            <span className="inline-flex items-center gap-1">
+                              {statusMeta.kind === "ok" ? (
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              ) : statusMeta.kind === "fail" ? (
+                                <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              ) : statusMeta.kind === "running" ? (
+                                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              ) : (
+                                <MinusCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              )}
+                              <span>{statusMeta.label}</span>
                             </span>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="py-1.5 pr-2 align-top font-mono text-[11px] whitespace-nowrap text-tt-ink-soft">
+                            {formatDuration(step.startedAt, step.endedAt)}
+                          </td>
+                          <td className="py-1.5 align-top whitespace-normal break-words text-tt-ink-soft">
+                            {step.note ? <span>{step.note}</span> : null}
+                            {step.error?.message ? (
+                              <span className="block font-mono text-[11px] text-rose-600 dark:text-rose-400">
+                                {step.error.code ? `${step.error.code}: ` : ""}
+                                {step.error.message}
+                              </span>
+                            ) : null}
+                            {!step.note && !step.error?.message ? "-" : null}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
-            </details>
+            </section>
           ) : null}
         </div>
       ) : null}

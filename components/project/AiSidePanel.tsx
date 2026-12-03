@@ -12,7 +12,8 @@ import {
   type KeyboardEvent,
   type UIEvent,
 } from "react";
-import { AlertTriangle, ArrowUp, Check, ChevronDown, Circle, ImagePlus, Loader2, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, ArrowUp, Check, ChevronDown, Circle, ImagePlus, Loader2, Minus, RotateCcw, X } from "lucide-react";
+import type { UseAiJobReturn } from "@/components/project/hooks/useAiJob";
 import type {
   ApplyEngineResultOutcome,
   RetryBubbleComposeOutcome,
@@ -20,29 +21,19 @@ import type {
 } from "@/components/project/hooks/useAiResultApply";
 import type { BubbleComposeFallback, EngineApplySummary } from "@/lib/theme/engineResult/applyToEditor";
 import {
-  AI_PIPELINE_PHASES,
-  AiEngineClientError,
-  createAiJob,
-  downloadAiJobResult,
-  fetchAiEngineConfig,
-  getAiJobStatus,
-  loadFixtureEngineResult,
   mapStepNameToKoreanLabel,
   summarizeJobProgress,
   type AiBubbleStructureOption,
-  type AiEngineConfig,
-  type EngineJobStatus,
 } from "@/lib/theme/engineResult/client";
-import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 
 const MAX_REFERENCES = 4;
 const SCROLLBAR_IDLE_MS = 850;
 
-const QUALITY_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
-  { value: 1, label: "1 · 빠름" },
-  { value: 2, label: "2 · 표준" },
-  { value: 3, label: "3 · 정밀" },
-  { value: 4, label: "4 · 최고" },
+const QUALITY_OPTIONS: ReadonlyArray<{ value: number; label: string; description: string }> = [
+  { value: 1, label: "1 · 빠름", description: "빠른 시안 확인용" },
+  { value: 2, label: "2 · 표준", description: "균형 잡힌 기본 품질" },
+  { value: 3, label: "3 · 정밀", description: "디테일과 완성도 강화" },
+  { value: 4, label: "4 · 최고", description: "가장 정교한 결과물" },
 ];
 
 const BUBBLE_OPTIONS: ReadonlyArray<{ value: AiBubbleStructureOption; label: string }> = [
@@ -85,14 +76,6 @@ const BUBBLE_ROLES = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_
 const TAB_NAMES = ["friends", "chats", "now", "shopping", "more"] as const;
 const INDICATOR_NUMBERS = [1, 2, 3, 4] as const;
 const TRAILING_ROLES = ["chat_background", "profile_image_1", "theme_icon", "main_background", "passcode_background"] as const;
-
-type StagedResult = {
-  source: "engine" | "fixture";
-  jobId: string;
-  title: string;
-  manifest: EngineResultManifest;
-  files: Map<string, Blob>;
-};
 
 type ImagePreview = { url: string; label: string };
 
@@ -192,11 +175,115 @@ function AssetThumbnail({
   );
 }
 
+function QualityDropdown({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (next: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const selected = QUALITY_OPTIONS.find((option) => option.value === value) ?? QUALITY_OPTIONS[1];
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label="품질"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className="tt-press inline-flex h-7 items-center gap-1 rounded-full border border-tt-line bg-tt-surface px-2.5 text-[11px] font-semibold text-tt-ink hover:bg-tt-surface-quiet"
+      >
+        <span>{selected.label}</span>
+        <ChevronDown size={12} aria-hidden="true" className={open ? "rotate-180 transition-transform" : "transition-transform"} />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label="품질 선택"
+          className="absolute bottom-full left-0 z-30 mb-1.5 min-w-[196px] rounded-2xl border border-tt-line bg-tt-surface p-1.5 shadow-tt-panel"
+        >
+          {QUALITY_OPTIONS.map((option) => {
+            const isSelected = option.value === value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                  triggerRef.current?.focus();
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors ${
+                  isSelected ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft hover:bg-tt-surface-faint hover:text-tt-ink"
+                }`}
+              >
+                <span className="grid gap-0.5">
+                  <span className="text-[11px] font-semibold text-tt-ink">{option.label}</span>
+                  <span className="text-[10px] text-tt-ink-muted">{option.description}</span>
+                </span>
+                {isSelected && <Check size={13} aria-hidden="true" className="shrink-0 text-tt-ink" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function renderStepIcon(status: string) {
+  if (status === "running") return <Loader2 />;
+  if (status === "succeeded") return <Check />;
+  if (status === "skipped") return <Minus />;
+  if (status === "failed" || status === "interrupted") return <X />;
+  return <Circle />;
+}
+
+function getStepStatusLabel(status: string): string {
+  if (status === "succeeded") return "완료";
+  if (status === "running") return "진행 중";
+  if (status === "skipped") return "건너뜀";
+  if (status === "interrupted") return "중단";
+  if (status === "failed") return "실패";
+  return "대기";
+}
+
 export type AiSidePanelProps = {
+  aiJob: UseAiJobReturn;
   applying: boolean;
   canUndoAiApply: boolean;
   bubbleFallback: BubbleComposeFallback | null;
   lastSummary: EngineApplySummary | null;
+  showBubbleStructureOption?: boolean;
   onApplyEngineResult: (
     rawManifest: unknown,
     files: ReadonlyMap<string, Blob>,
@@ -204,18 +291,18 @@ export type AiSidePanelProps = {
   ) => Promise<ApplyEngineResultOutcome>;
   onRetryBubbleCompose: () => Promise<RetryBubbleComposeOutcome>;
   onUndoAiApply: () => Promise<UndoAiApplyOutcome>;
-  onLastJobIdChange?: (jobId: string | null) => void;
 };
 
 export function AiSidePanel({
+  aiJob,
   applying,
   canUndoAiApply,
   bubbleFallback,
   lastSummary,
+  showBubbleStructureOption = false,
   onApplyEngineResult,
   onRetryBubbleCompose,
   onUndoAiApply,
-  onLastJobIdChange,
 }: AiSidePanelProps) {
   const conceptId = useId();
   const stepsDetailsId = useId();
@@ -225,32 +312,40 @@ export function AiSidePanel({
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
 
-  const [config, setConfig] = useState<AiEngineConfig | null>(null);
-  const [configError, setConfigError] = useState<string | null>(null);
-
-  const [submittedRequest, setSubmittedRequest] = useState<{ concept: string; createdAt: string } | null>(null);
-  const [stepsExpanded, setStepsExpanded] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [pollingJobId, setPollingJobId] = useState<string | null>(null);
-  const [jobStatus, setJobStatus] = useState<EngineJobStatus | null>(null);
-  const [downloading, setDownloading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [staged, setStaged] = useState<StagedResult | null>(null);
+  const [stepsExpanded, setStepsExpanded] = useState(aiJob.isGenerating);
   const [stagedFileUrls, setStagedFileUrls] = useState<Map<string, string>>(new Map());
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
 
-  const pollTimerRef = useRef<number | null>(null);
-  const cancelledRef = useRef(false);
-  const lastInputRef = useRef<{ concept: string; quality: number; bubbleStructure: AiBubbleStructureOption; files: File[] } | null>(null);
+  const prevGeneratingRef = useRef(aiJob.isGenerating);
   const onScrollActivity = useScrollbarActivity();
 
-  const currentEngineJobId = pollingJobId ?? jobStatus?.id ?? (staged?.source === "engine" ? staged.jobId : null);
+  const {
+    config,
+    configError,
+    submittedRequest,
+    pollingJobId,
+    jobStatus,
+    downloading,
+    isGenerating,
+    error,
+    notice,
+    staged,
+    canRetry,
+    submit,
+    retry,
+    cancel,
+    loadFixture,
+    markApplied,
+    setError,
+    setNotice,
+  } = aiJob;
+
   useEffect(() => {
-    if (currentEngineJobId) {
-      onLastJobIdChange?.(currentEngineJobId);
+    if (prevGeneratingRef.current !== isGenerating) {
+      prevGeneratingRef.current = isGenerating;
+      setStepsExpanded(isGenerating);
     }
-  }, [currentEngineJobId, onLastJobIdChange]);
+  }, [isGenerating]);
 
   useEffect(() => {
     const urls = files.map((file) => URL.createObjectURL(file));
@@ -275,146 +370,31 @@ export function AiSidePanel({
     };
   }, [staged]);
 
-  useEffect(() => {
-    let active = true;
-    fetchAiEngineConfig()
-      .then((value) => {
-        if (active) {
-          setConfig(value);
-          setConfigError(null);
-        }
-      })
-      .catch((cause) => {
-        if (active) {
-          setConfig({ engineConfigured: false, engineHost: null });
-          setConfigError(cause instanceof Error ? cause.message : "엔진 설정을 확인하지 못했습니다.");
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const stopPolling = useCallback(() => {
-    cancelledRef.current = true;
-    if (pollTimerRef.current !== null) {
-      window.clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
+  const submitConcept = async () => {
+    const pendingConcept = concept.trim();
+    if (!pendingConcept || isGenerating || applying) return;
+    const effectiveBubble = showBubbleStructureOption ? bubbleStructure : "auto";
+    const ok = await submit({
+      concept: pendingConcept,
+      quality,
+      bubbleStructure: effectiveBubble,
+      files,
+      mode: "create",
+    });
+    if (ok) {
+      setConcept((current) => (current.trim() === pendingConcept ? "" : current));
     }
-    setPollingJobId(null);
-  }, []);
-
-  useEffect(() => stopPolling, [stopPolling]);
-
-  const startPolling = useCallback(
-    (jobId: string, title: string) => {
-      cancelledRef.current = false;
-      setPollingJobId(jobId);
-      setError(null);
-      setNotice(null);
-
-      let attempt = 0;
-
-      const pollOnce = async () => {
-        if (cancelledRef.current) return;
-        try {
-          const status = await getAiJobStatus(jobId);
-          if (cancelledRef.current) return;
-          setJobStatus(status);
-
-          if (status.done) {
-            setPollingJobId(null);
-            if (status.status === "failed") {
-              const firstIssue = status.issues[0]?.whatKo;
-              setError(firstIssue || "AI 테마 생성이 실패했습니다.");
-              return;
-            }
-            setDownloading(true);
-            try {
-              const result = await downloadAiJobResult(jobId);
-              if (cancelledRef.current) return;
-              setStaged({
-                source: "engine",
-                jobId,
-                title,
-                manifest: result.manifest,
-                files: result.files,
-              });
-              setNotice("결과를 불러왔습니다. 확인 후 /edit에 적용할 수 있습니다.");
-            } catch (downloadCause) {
-              if (!cancelledRef.current) {
-                setError(downloadCause instanceof Error ? downloadCause.message : "결과를 가져오지 못했습니다.");
-              }
-            } finally {
-              if (!cancelledRef.current) setDownloading(false);
-            }
-            return;
-          }
-
-          attempt += 1;
-          const baseDelay = Math.min(5000, 3000 + Math.floor(attempt / 3) * 1000);
-          const delay = typeof document !== "undefined" && document.hidden ? baseDelay * 2 : baseDelay;
-          pollTimerRef.current = window.setTimeout(() => {
-            void pollOnce();
-          }, delay);
-        } catch (cause) {
-          if (cancelledRef.current) return;
-          setPollingJobId(null);
-          setError(cause instanceof Error ? cause.message : "작업 상태를 조회하지 못했습니다.");
-        }
-      };
-
-      void pollOnce();
-    },
-    [],
-  );
-
-  const runSubmit = useCallback(
-    async (payload: { concept: string; quality: number; bubbleStructure: AiBubbleStructureOption; files: File[] }) => {
-      stopPolling();
-      setSubmitting(true);
-      setError(null);
-      setNotice(null);
-      setJobStatus(null);
-      setStaged(null);
-      setStepsExpanded(true);
-      setSubmittedRequest({ concept: payload.concept, createdAt: new Date().toISOString() });
-      lastInputRef.current = payload;
-
-      try {
-        const { jobId } = await createAiJob({
-          concept: payload.concept,
-          quality: payload.quality,
-          bubbleStructure: payload.bubbleStructure,
-          references: payload.files,
-        });
-        startPolling(jobId, payload.concept.trim().slice(0, 24) || "AI 테마");
-      } catch (cause) {
-        if (cause instanceof AiEngineClientError && cause.code === "ENGINE_NOT_CONFIGURED") {
-          setConfig({ engineConfigured: false, engineHost: null });
-        }
-        setError(cause instanceof Error ? cause.message : "AI 테마 생성 요청에 실패했습니다.");
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [startPolling, stopPolling],
-  );
-
-  const submitConcept = () => {
-    if (!concept.trim() || submitting || pollingJobId || downloading) return;
-    void runSubmit({ concept: concept.trim(), quality, bubbleStructure, files });
   };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    submitConcept();
+    void submitConcept();
   };
 
   const handleTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      submitConcept();
+      void submitConcept();
     }
   };
 
@@ -425,35 +405,13 @@ export function AiSidePanel({
     setFiles((prev) => [...prev, ...picked].slice(0, MAX_REFERENCES));
   };
 
-  const handleCancel = () => {
-    stopPolling();
-    setNotice("진행 중인 상태 확인을 취소했습니다.");
-  };
-
   const handleRetry = () => {
-    if (lastInputRef.current) {
-      void runSubmit(lastInputRef.current);
+    if (canRetry) {
+      void retry();
       return;
     }
     if (concept.trim()) {
-      void runSubmit({ concept: concept.trim(), quality, bubbleStructure, files });
-    }
-  };
-
-  const handleLoadFixture = () => {
-    setError(null);
-    try {
-      const fixtureResult = loadFixtureEngineResult();
-      setStaged({
-        source: "fixture",
-        jobId: fixtureResult.manifest.jobId,
-        title: fixtureResult.manifest.plan.titleKo ?? "테스트 픽스처 테마",
-        manifest: fixtureResult.manifest,
-        files: fixtureResult.files,
-      });
-      setNotice("로컬 테스트 픽스처를 불러왔습니다. /edit에 적용해 흐름을 확인할 수 있습니다.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "픽스처를 불러오지 못했습니다.");
+      void submitConcept();
     }
   };
 
@@ -467,6 +425,7 @@ export function AiSidePanel({
       setError(detail ? `적용하지 못했습니다: ${detail}` : `적용하지 못했습니다 (${outcome.reason}).`);
       return;
     }
+    markApplied();
     setNotice(
       outcome.summary.bubbleFallback
         ? "테마를 적용했습니다. 말풍선 합성은 실패해 기본 말풍선을 유지했습니다."
@@ -531,9 +490,7 @@ export function AiSidePanel({
   const hasGalleryImages =
     visibleBubbles.length > 0 || hasTabs || hasIndicators || visibleTrailing.length > 0;
 
-  const isGenerating = submitting || pollingJobId !== null || downloading;
-  const progress = jobStatus ? summarizeJobProgress(jobStatus) : null;
-  const activePhaseIndex = progress ? AI_PIPELINE_PHASES.findIndex((p) => p.id === progress.phase) : 0;
+  const progressSummary = jobStatus ? summarizeJobProgress(jobStatus) : null;
 
   const renderPairRow = (roles: string[], selected: boolean) =>
     roles.map((base) => {
@@ -585,11 +542,11 @@ export function AiSidePanel({
             onClick={() => setStepsExpanded((prev) => !prev)}
           >
             <span className={`tt-ai-agent-spark ${isGenerating ? "is-active" : ""}`} aria-hidden="true">
-              {isGenerating ? <Loader2 size={15} /> : "✳"}
+              {isGenerating ? <Loader2 size={17} /> : "✳"}
             </span>
             <span className="tt-ai-agent-heading-text">
               <strong aria-live="polite">
-                {downloading ? "결과 파일 다운로드 중" : progress?.text ?? "작업 요청 중"}
+                {downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}
               </strong>
             </span>
             <ChevronDown className="tt-ai-agent-chevron" aria-hidden="true" />
@@ -603,53 +560,15 @@ export function AiSidePanel({
             aria-hidden={!stepsExpanded}
           >
             <div>
-              <ol className="mt-2.5 grid grid-cols-4 gap-1 text-center text-[11px]">
-                {AI_PIPELINE_PHASES.map((phase, index) => {
-                  const isDone = jobStatus?.done && jobStatus.status === "succeeded";
-                  const isActive = !isDone && index === activePhaseIndex;
-                  const isPassed = isDone || index < activePhaseIndex;
-                  return (
-                    <li
-                      key={phase.id}
-                      className={`rounded-lg border px-1.5 py-1 font-semibold ${
-                        isActive
-                          ? "border-tt-line-strong bg-tt-surface text-tt-ink"
-                          : isPassed
-                            ? "border-tt-line bg-tt-surface-quiet text-tt-ink"
-                            : "border-tt-line bg-tt-surface-faint text-tt-ink-soft"
-                      }`}
-                    >
-                      {phase.label}
-                    </li>
-                  );
-                })}
-              </ol>
-
               {jobStatus && jobStatus.steps.length > 0 && (
                 <ol className="tt-ai-agent-steps">
                   {jobStatus.steps.map((step, index) => (
                     <li key={`${step.name}-${index}`} data-status={step.status}>
                       <span className="tt-ai-agent-icon" aria-hidden="true">
-                        {step.status === "running" ? (
-                          <Loader2 />
-                        ) : step.status === "succeeded" ? (
-                          <Check />
-                        ) : step.status === "failed" ? (
-                          <X />
-                        ) : (
-                          <Circle />
-                        )}
+                        {renderStepIcon(step.status)}
                       </span>
                       <span className="tt-ai-agent-label">{mapStepNameToKoreanLabel(step.name)}</span>
-                      <span className="tt-ai-agent-status">
-                        {step.status === "succeeded"
-                          ? "완료"
-                          : step.status === "running"
-                            ? "진행 중"
-                            : step.status === "failed"
-                              ? "실패"
-                              : "대기"}
-                      </span>
+                      <span className="tt-ai-agent-status">{getStepStatusLabel(step.status)}</span>
                     </li>
                   ))}
                 </ol>
@@ -659,7 +578,7 @@ export function AiSidePanel({
                 <div className="mt-2.5 flex justify-end">
                   <button
                     type="button"
-                    onClick={handleCancel}
+                    onClick={cancel}
                     className="rounded-full border border-tt-line bg-tt-surface px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft hover:text-tt-ink"
                   >
                     취소
@@ -676,9 +595,9 @@ export function AiSidePanel({
           <div className="flex items-start gap-2">
             <AlertTriangle size={14} className="mt-0.5 shrink-0 text-tt-ink" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <strong>요청을 완료하지 못했어요</strong>
+              <strong>✳ 요청을 완료하지 못했어요</strong>
               <p>{error}</p>
-              {(lastInputRef.current || concept.trim()) && !isGenerating && (
+              {(canRetry || concept.trim()) && !isGenerating && (
                 <button
                   type="button"
                   onClick={handleRetry}
@@ -748,31 +667,22 @@ export function AiSidePanel({
             </label>
           )}
 
-          <select
-            aria-label="품질"
-            value={quality}
-            onChange={(event) => setQuality(Number(event.target.value))}
-            className="tt-ai-composer-select"
-          >
-            {QUALITY_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <QualityDropdown value={quality} onChange={setQuality} />
 
-          <select
-            aria-label="말풍선 구조"
-            value={bubbleStructure}
-            onChange={(event) => setBubbleStructure(event.target.value as AiBubbleStructureOption)}
-            className="tt-ai-composer-select"
-          >
-            {BUBBLE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          {showBubbleStructureOption && (
+            <select
+              aria-label="말풍선 구조"
+              value={bubbleStructure}
+              onChange={(event) => setBubbleStructure(event.target.value as AiBubbleStructureOption)}
+              className="tt-ai-composer-select"
+            >
+              {BUBBLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
 
           <button
             type="submit"
@@ -793,13 +703,13 @@ export function AiSidePanel({
 
       {config && !config.engineConfigured && (
         <button
-            type="button"
-            onClick={handleLoadFixture}
-            title={configError ?? undefined}
-            disabled={applying || isGenerating}
-            className="tt-press mt-3 self-start text-xs font-medium text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50"
-          >
-            테스트 픽스처 불러오기
+          type="button"
+          onClick={loadFixture}
+          title={configError ?? undefined}
+          disabled={applying || isGenerating}
+          className="tt-press mt-3 self-start text-xs font-medium text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50"
+        >
+          테스트 픽스처 불러오기
         </button>
       )}
 
@@ -829,7 +739,7 @@ export function AiSidePanel({
 
                 {hasTabs && (
                   <div className="tt-ai-gallery-tabs" aria-label="탭 아이콘">
-                    <h4 className="m-0 text-xs font-semibold text-tt-ink-muted">탭 아이콘</h4>
+                    <h4>탭 아이콘</h4>
                     <div className="tt-ai-gallery-tab-scroll" role="region" aria-label="탭 아이콘 미리보기" tabIndex={0}>
                       <div className="tt-ai-gallery-tab-rows">
                         <div className="tt-ai-gallery-tab-row" aria-label="일반 아이콘">
@@ -847,7 +757,7 @@ export function AiSidePanel({
 
                 {hasIndicators && (
                   <div className="tt-ai-gallery-tabs" aria-label="잠금 표시">
-                    <h4 className="m-0 text-xs font-semibold text-tt-ink-muted">잠금 표시</h4>
+                    <h4>잠금 표시</h4>
                     <div className="tt-ai-gallery-tab-scroll" role="region" aria-label="잠금 표시 미리보기" tabIndex={0}>
                       <div className="tt-ai-gallery-tab-rows">
                         <div className="tt-ai-gallery-tab-row tt-ai-gallery-indicator-row" aria-label="일반 잠금 표시">

@@ -19,6 +19,8 @@ export function ProjectSectionRail({
   devPreview = false,
   onOpenSettings,
   localReview,
+  drawerBadge,
+  onDrawerOpenChange,
 }: {
   activeSection: ThemeSection;
   slots: ThemeAssetSlot[];
@@ -28,6 +30,8 @@ export function ProjectSectionRail({
   devPreview?: boolean;
   onOpenSettings?: () => void;
   localReview?: { active: boolean; onSelect: () => void };
+  drawerBadge?: { busy?: boolean; ready?: boolean };
+  onDrawerOpenChange?: (open: boolean) => void;
 }) {
   const [drawerWidth, setDrawerWidth] = useState(360);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -39,10 +43,13 @@ export function ProjectSectionRail({
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("tt-side-panel") ?? "null");
-      if (Number.isFinite(saved?.width)) setDrawerWidth(Math.max(200, saved.width));
+      if (Number.isFinite(saved?.width)) setDrawerWidth(Math.max(280, saved.width));
       if (typeof saved?.open === "boolean") setDrawerOpen(saved.open);
     } catch { /* Storage can be unavailable. */ }
   }, []);
+  useEffect(() => {
+    onDrawerOpenChange?.(drawerOpen);
+  }, [drawerOpen, onDrawerOpenChange]);
   useEffect(() => {
     const stage = railRef.current?.parentElement?.parentElement;
     if (!stage) return;
@@ -85,6 +92,7 @@ export function ProjectSectionRail({
   }
 
   const hasSettingsButton = onOpenSettings != null;
+  const showDrawerBadge = Boolean(drawerBadge?.busy || drawerBadge?.ready);
   const toggleButton = panelContent != null && (
     <Tooltip.Provider delayDuration={260}>
       <Tooltip.Root>
@@ -92,18 +100,24 @@ export function ProjectSectionRail({
           <button
             ref={triggerRef}
             type="button"
-            style={drawerOpen ? { left: 116 + effectiveWidth - 56 } : undefined}
-            className={
-              drawerOpen
-                ? "tt-press absolute top-1 z-30 grid size-10 place-items-center rounded-[14px] text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
-                : "tt-press mb-2 ml-auto grid size-10 place-items-center rounded-[14px] text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
-            }
+            className="tt-press relative mb-2 ml-auto grid size-9 place-items-center rounded-[14px] border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
             aria-label={drawerOpen ? "사이드 패널 닫기" : "사이드 패널 열기"}
             aria-expanded={drawerOpen}
             aria-controls="project-side-panel"
             onClick={() => saveDrawer(drawerWidth, !drawerOpen)}
           >
             {drawerOpen ? <PanelLeftClose size={17} aria-hidden="true" /> : <PanelLeftOpen size={17} aria-hidden="true" />}
+            {showDrawerBadge && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-1 top-1 flex size-2.5 items-center justify-center"
+              >
+                {drawerBadge?.busy && (
+                  <span className="tt-rail-badge-ping absolute inline-flex size-full rounded-full bg-[#ef4444] opacity-75" />
+                )}
+                <span className="relative inline-flex size-2 rounded-full bg-[#ef4444] ring-2 ring-tt-surface" />
+              </span>
+            )}
           </button>
         </Tooltip.Trigger>
         <Tooltip.Portal>
@@ -116,7 +130,6 @@ export function ProjectSectionRail({
   );
   const rail = (
     <aside className={hasSettingsButton ? "relative flex h-full w-[116px] shrink-0 flex-col border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]" : "relative h-full w-[116px] shrink-0 border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]"}>
-      {panelContent != null && drawerOpen && <div className="mb-2 h-10 shrink-0" aria-hidden="true" />}
       {toggleButton}
       <nav className={hasSettingsButton ? "relative grid flex-1 content-start gap-1" : "relative grid gap-1"} aria-label="화면 선택">
         <SelectionIndicator activeKey={localReview?.active ? "review" : activeSection} className="tt-section-indicator rounded-xl" />
@@ -180,8 +193,8 @@ export function ProjectSectionRail({
   return <div ref={railRef} className="relative h-full w-[116px]" onKeyDown={(event) => { if (drawerOpen && event.key === "Escape") { event.stopPropagation(); closeDrawer(); } }}>
     {rail}
     <motion.div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" initial={false} animate={{ width: drawerOpen ? effectiveWidth : 0 }} transition={drawerDragging || reducedMotion ? spring.immediate : spring.drawer}>
-      <div className="tt-side-panel-inner relative flex h-full flex-col overflow-hidden" style={{ width: effectiveWidth }}><div className="flex min-h-12 shrink-0 items-center justify-between border-b border-tt-line px-4 py-1 pr-14"><h2 className="text-sm font-bold text-tt-ink">AI 요청·에셋</h2></div><div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{panelContent}</div></div>
-      {drawerOpen && <div role="separator" aria-label="사이드 패널 너비" aria-orientation="vertical" aria-valuemin={280} aria-valuemax={drawerMax} aria-valuenow={effectiveWidth} aria-valuetext={`${effectiveWidth}픽셀`} tabIndex={0} className="tt-side-panel-resize" title="드래그하거나 방향키로 폭 조절" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); saveDrawer(Math.max(280, Math.min(drawerMax, effectiveWidth + (event.key === "ArrowRight" ? 10 : -10))), true); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDrawerDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; saveDrawer(Math.max(280, Math.min(drawerMax, Math.round(event.clientX - left))), true); } }} onPointerUp={() => setDrawerDragging(false)} onPointerCancel={() => setDrawerDragging(false)}><span aria-hidden="true" className="tt-side-panel-resize-grip" /></div>}
+      <div className="tt-side-panel-inner relative flex h-full flex-col overflow-hidden" style={{ width: effectiveWidth }}><div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{panelContent}</div></div>
+      {drawerOpen && <div role="separator" aria-label="사이드 패널 너비" aria-orientation="vertical" aria-valuemin={280} aria-valuemax={drawerMax} aria-valuenow={effectiveWidth} aria-valuetext={`${effectiveWidth}픽셀`} tabIndex={0} className="tt-side-panel-resize" title="드래그하거나 방향키로 폭 조절" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); const step = event.shiftKey ? 48 : 16; saveDrawer(Math.max(280, Math.min(drawerMax, effectiveWidth + (event.key === "ArrowRight" ? step : -step))), true); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDrawerDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; saveDrawer(Math.max(280, Math.min(drawerMax, Math.round(event.clientX - left))), true); } }} onPointerUp={() => setDrawerDragging(false)} onPointerCancel={() => setDrawerDragging(false)}><span aria-hidden="true" className="tt-side-panel-resize-grip" /></div>}
     </motion.div>
     </div>;
 }
