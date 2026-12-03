@@ -93,13 +93,131 @@ describe("LocalEngineReviewSection", () => {
     expect(screen.getByText(/캔버스 나 1 200×180/)).toBeTruthy();
     expect(screen.getByText(/얼굴 64px · 나 1 64px/)).toBeTruthy();
 
-    const originalImg = screen.getByAltText("AI 생성 원본") as HTMLImageElement;
-    const processedImg = screen.getByAltText("코드 처리 결과") as HTMLImageElement;
+    const originalImg = screen.getByAltText("캐릭터 v1 · 생성 원본") as HTMLImageElement;
+    const processedImg = screen.getByAltText("캐릭터 v1 · 후처리") as HTMLImageElement;
     expect(originalImg.getAttribute("src")).toBe("/api/ai/jobs/job-42/review-files/generated/mascot.png");
     expect(processedImg.getAttribute("src")).toBe("/api/ai/jobs/job-42/review-files/processed/mascot.png");
 
     expect(screen.getByText("단계 및 소요 시간 (1)")).toBeTruthy();
+    expect(screen.getByText(/총 소요 시간 12초 · 성공 1건 · 실패 0건/)).toBeTruthy();
     expect(screen.getByText("12초")).toBeTruthy();
+  });
+
+  it("loads kit manifest, separates original and processed assets, and shows failed step error and total duration", async () => {
+    fetchSpy.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/ai/jobs/job-kit/review") {
+        return new Response(
+          JSON.stringify({
+            job: {
+              id: "job-kit",
+              qualityMode: "real",
+              steps: [
+                {
+                  name: "planning",
+                  status: "succeeded",
+                  startedAt: "2026-12-03T20:25:14.564Z",
+                  endedAt: "2026-12-03T20:25:41.514Z",
+                  outputs: ["planning/theme.json"],
+                  note: "generation: separated",
+                },
+                {
+                  name: "mascot-1",
+                  status: "succeeded",
+                  startedAt: "2026-12-03T20:25:41.546Z",
+                  endedAt: "2026-12-03T20:27:12.747Z",
+                  outputs: ["generated/mascot-1.png", "processed/mascot-1.png"],
+                },
+                {
+                  name: "partner-1",
+                  status: "failed",
+                  startedAt: "2026-12-03T20:27:12.875Z",
+                  endedAt: "2026-12-03T20:31:51.996Z",
+                  outputs: ["generated/partner-1.png"],
+                  note: "the you side mirrors the mascot",
+                  error: {
+                    code: "processing_failed",
+                    message: "alpha recovery removed 0.0000 of the canvas, below the 0.02 minimum",
+                  },
+                },
+                {
+                  name: "kit-1",
+                  status: "succeeded",
+                  startedAt: "2026-12-03T20:27:12.786Z",
+                  endedAt: "2026-12-03T20:31:53.160Z",
+                  outputs: ["kit/kit-1/manifest.json"],
+                  note: "51 files; image calls 4",
+                },
+              ],
+            },
+            latest: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/ai/jobs/job-kit/review-files/kit/kit-1/manifest.json") {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                role: "tab_icon_friends",
+                platform: "ios",
+                file: "ios/maintabIcoFriends.png",
+                method: "generated-sheet",
+              },
+              {
+                role: "profile_image_1",
+                platform: "android",
+                file: "android/theme_profile_01_image.png",
+                method: "generated-portrait",
+              },
+              {
+                role: "passcode_background",
+                platform: "ios",
+                file: "ios/passcodeBgImage.png",
+                method: "generated-lock-background",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+    });
+
+    render(<LocalEngineReviewSection lastJobId="job-kit" />);
+
+    await waitFor(() => {
+      expect(screen.getByAltText("키트 탭 아이콘 시트 원본")).toBeTruthy();
+    });
+
+    // Original assets include failed partner-1 and kit sources
+    expect(screen.getByAltText("상대 v1 · 생성 원본").getAttribute("src")).toBe(
+      "/api/ai/jobs/job-kit/review-files/generated/partner-1.png",
+    );
+    expect(screen.getByAltText("키트 프로필·아이콘 원본").getAttribute("src")).toBe(
+      "/api/ai/jobs/job-kit/review-files/kit/kit-1/portrait/source.png",
+    );
+    expect(screen.getByAltText("키트 잠금화면 배경 원본").getAttribute("src")).toBe(
+      "/api/ai/jobs/job-kit/review-files/kit/kit-1/lock-background/source.png",
+    );
+
+    // Processed assets include processed/mascot-1.png and kit items
+    expect(screen.getByAltText("캐릭터 v1 · 후처리").getAttribute("src")).toBe(
+      "/api/ai/jobs/job-kit/review-files/processed/mascot-1.png",
+    );
+    expect(screen.getByAltText("iOS · 친구 탭").getAttribute("src")).toBe(
+      "/api/ai/jobs/job-kit/review-files/kit/kit-1/ios/maintabIcoFriends.png",
+    );
+    expect(screen.getByAltText("Android · 프로필 이미지").getAttribute("src")).toBe(
+      "/api/ai/jobs/job-kit/review-files/kit/kit-1/android/theme_profile_01_image.png",
+    );
+
+    // Expanded step table shows total duration, counts, and full error message
+    expect(screen.getByText(/총 소요 시간 6분 39초 · 성공 3건 · 실패 1건/)).toBeTruthy();
+    expect(
+      screen.getByText(/processing_failed: alpha recovery removed 0\.0000 of the canvas, below the 0\.02 minimum/),
+    ).toBeTruthy();
   });
 
   it("shows clear error guidance when engine is disconnected or returns 404", async () => {
