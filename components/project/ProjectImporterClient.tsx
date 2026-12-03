@@ -1202,6 +1202,14 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setSelectedSlotId(slot.id);
   };
 
+  const showManualColorNotice = (slot: ThemeAssetSlot) => {
+    if (!markAutoColorNoticeSeen("manual")) return;
+    setNotice({ tone: "info", message: "이 색은 이제 직접 고른 색이에요. 배경이 바뀌어도 그대로 유지돼요", action: { label: "다시 자동으로", onAct: () => {
+      if (getDerivedColorLink(slot, colors, candidateSelections, templateId, activeTemplate, slots)) unlinkColor(slot);
+      else applyAutoColorRef.current(slot);
+    } } });
+  };
+
   const changeColor = (slot: ThemeAssetSlot, value: string) => {
     clearAutoColorUndo(slot.id);
     const wasAuto = isSlotColorLinked(slot, colors, candidateSelections, templateId, activeTemplate, slots);
@@ -1212,12 +1220,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setSelectedSlotId(slot.id);
     scheduleInteractionEvent("color_changed", slot);
     trackFirstValueReached("color");
-    if (wasAuto && markAutoColorNoticeSeen("manual")) {
-      setNotice({ tone: "info", message: "이 색은 이제 직접 고른 색이에요. 배경이 바뀌어도 그대로 유지돼요", action: { label: "다시 자동으로", onAct: () => {
-        if (getDerivedColorLink(slot, colors, candidateSelections, templateId, activeTemplate, slots)) unlinkColor(slot);
-        else applyAutoColorRef.current(slot);
-      } } });
-    }
+    if (wasAuto) showManualColorNotice(slot);
   };
 
   const showAutoColorUndo = (slotIds: string[], message: string) => {
@@ -1295,6 +1298,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
   const selectCandidate = (slot: ThemeAssetSlot, candidateId: string) => {
     if (slot.kind === "color") clearAutoColorUndo(slot.id); else clearAutoColorUndo();
+    const wasAuto = slot.kind === "color" && isSlotColorLinked(slot, colors, candidateSelections, templateId, activeTemplate, slots);
     invalidatePendingSlotUpload(slot.id);
     const candidateChanged = candidateSelections[slot.id] !== candidateId;
     setCandidateSelections((current) => ({ ...current, [slot.id]: candidateId }));
@@ -1308,6 +1312,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         delete next[slot.id];
         return next;
       });
+      const nextColors = { ...colors };
+      delete nextColors[slot.id];
+      if (wasAuto && !isSlotColorLinked(slot, nextColors, { ...candidateSelections, [slot.id]: candidateId }, templateId, activeTemplate, slots)) showManualColorNotice(slot);
     } else if (candidateChanged) {
       // geometry/markers/inset/stretch는 이미지 픽셀 좌표다. 다른 후보를 고르면
       // 이전 이미지의 좌표를 새 이미지에 재사용하지 않고 기본 marker에서 다시 시작한다.
