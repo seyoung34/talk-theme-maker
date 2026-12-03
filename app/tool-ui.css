@@ -67,7 +67,7 @@
 /* ---------- Press (jelly) ---------- */
 
 /*
- * Main buttons, toggles and chips only. Slot rows, inputs and candidate tiles do not get this.
+ * Main buttons, toggles, group and slot choices, and candidate tiles opt in.
  * Pressing squashes the control; letting go springs back along the `quick` step (lib/motion.ts).
  * `transition` is set here (not in a layer) so it replaces the utility `transition` / `transition-colors`
  * and still carries the color changes those utilities provided.
@@ -217,6 +217,12 @@
 }
 /* Let the animated rail indicator remain visible once it has measured its target. */
 [data-indicator-ready] > .tt-editor-choice[aria-current="page"] { background-color: transparent; }
+[data-indicator-ready] > .tt-editor-choice[aria-pressed="true"][data-indicator-active] { background-color: transparent; }
+.tt-section-indicator { background: var(--tt-choice-selected); box-shadow: var(--tt-shadow-selection); }
+.tt-group-indicator { background: var(--tt-choice-selected); }
+.tt-slot-choice[aria-pressed="true"] { background: var(--tt-choice-slot-selected); animation: tt-slot-selected 180ms var(--tt-ease-snappy); }
+@keyframes tt-slot-selected { from { transform: scale(.98); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tt-slot-choice[aria-pressed="true"] { animation: none; } }
 .tt-editor-choice:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-editor-choice:disabled, .tt-editor-choice[aria-disabled="true"] { cursor: default; opacity: .55; }
 .tt-editor-button, .tt-editor-button-secondary, .tt-editor-icon {

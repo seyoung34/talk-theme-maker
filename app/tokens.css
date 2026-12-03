@@ -12,6 +12,8 @@
   --tt-surface-quiet: #f2f2f2;
   --tt-choice-hover: var(--tt-surface-faint);
   --tt-choice-selected: var(--tt-surface-quiet);
+  --tt-choice-slot-selected: #e8e8e8;
+  --tt-shadow-selection: 0 2px 8px rgb(0 0 0 / 0.08);
   --tt-choice-border: var(--tt-line-strong);
   /* action text (replaces the old blue link color) and keyboard focus ring */
   --tt-link: #222222;
@@ -52,7 +54,7 @@
   --tt-ease-settle: linear(0, 0.047, 0.155, 0.287, 0.422, 0.546, 0.654, 0.744, 0.816, 0.871, 0.913, 0.944, 0.966, 0.981, 0.991, 0.998, 1.001, 1.003, 1.004, 1.004, 1.004, 1.003, 1.003, 1.002, 1);
   /* Leaving is quicker than arriving and never overshoots. */
   --tt-ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --tt-press-scale: scale(1.04, 0.93);
+  --tt-press-scale: scale(0.98);
 }
 
 @theme inline {

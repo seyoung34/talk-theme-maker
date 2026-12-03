@@ -20,7 +20,7 @@ function springEasing(stiffness: number, damping: number, duration: number) {
 }
 
 const duration = 460;
-const lead = { duration, easing: springEasing(spring.dockLead.stiffness, spring.dockLead.damping, duration) };
+const lead = { duration, easing: springEasing(spring.selectionLead.stiffness, spring.selectionLead.damping, duration) };
 // Blend the slower edge towards the leading edge for long jumps, limiting stretching to 12px.
 function trailEasing(distance: number) {
   const sample = (stiffness: number, damping: number, time: number) => {
@@ -32,8 +32,8 @@ function trailEasing(distance: number) {
   const samples = Array.from({ length: 25 }, (_, index) => {
     if (index === 24) return 1;
     const time = index / 24 * duration / 1000;
-    const fast = sample(spring.dockLead.stiffness, spring.dockLead.damping, time);
-    const slow = sample(spring.dockTrail.stiffness, spring.dockTrail.damping, time);
+    const fast = sample(spring.selectionLead.stiffness, spring.selectionLead.damping, time);
+    const slow = sample(spring.selectionTrail.stiffness, spring.selectionTrail.damping, time);
     return Number(Math.max(fast - limit, Math.min(fast + limit, slow)).toFixed(4));
   });
   return `linear(${samples.join(", ")})`;
