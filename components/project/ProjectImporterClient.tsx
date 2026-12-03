@@ -57,6 +57,7 @@ import { PlatformToggle } from "@/components/project/PlatformToggle";
 import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { AiSettingsModal } from "@/components/project/AiSettingsModal";
+import { AiSidePanel } from "@/components/project/AiSidePanel";
 import { isAiSettingsFlagEnabled, shouldShowAiSettings } from "@/components/project/aiSettingsGate";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
@@ -2001,7 +2002,20 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   activeSection={activeSection}
                   slots={authoringSlots}
                   onSelectSection={selectSection}
-                  drawerContent={drawerContent}
+                  drawerContent={
+                    drawerContent ??
+                    (showAiSettings && roleDraftEnabled ? (
+                      <AiSidePanel
+                        applying={aiResultApply.applying}
+                        canUndoAiApply={aiResultApply.canUndoAiApply}
+                        bubbleFallback={aiResultApply.bubbleFallback}
+                        lastSummary={aiResultApply.lastSummary}
+                        onApplyEngineResult={aiResultApply.applyEngineResult}
+                        onRetryBubbleCompose={aiResultApply.retryBubbleCompose}
+                        onUndoAiApply={aiResultApply.undoAiApply}
+                      />
+                    ) : undefined)
+                  }
                   devPreview={process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1"}
                   onOpenSettings={showAiSettings ? () => setAiSettingsOpen(true) : undefined}
                 />
