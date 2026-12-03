@@ -1,0 +1,231 @@
+import fixtureManifestJson from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
+import {
+  listBubbleMaterialPaths,
+  listSlotAssetPaths,
+  parseEngineResultManifest,
+  type EngineResultManifest,
+} from "@/lib/theme/engineResult/manifest";
+
+export type EngineJobStep = {
+  name: string;
+  status: string;
+};
+
+export type EngineJobIssue = {
+  image: string;
+  kind: string;
+  whatKo: string;
+};
+
+export type EngineJobStatus = {
+  id: string;
+  status: string;
+  done: boolean;
+  steps: EngineJobStep[];
+  imageCalls?: number;
+  issues: EngineJobIssue[];
+  usage?: {
+    images: number;
+    costUsd: number;
+    unpricedCalls: number;
+  };
+};
+
+export type AiEngineConfig = {
+  engineConfigured: boolean;
+  engineHost: string | null;
+};
+
+export type AiBubbleStructureOption = "auto" | "separated" | "integrated";
+
+export type CreateAiJobInput = {
+  concept: string;
+  quality?: number;
+  bubbleStructure?: AiBubbleStructureOption;
+  references?: readonly File[];
+  idempotencyKey?: string;
+};
+
+export type AiPipelinePhaseId = "plan" | "character" | "kit" | "compose";
+
+export const AI_PIPELINE_PHASES: ReadonlyArray<{ id: AiPipelinePhaseId; label: string }> = [
+  { id: "plan", label: "계획" },
+  { id: "character", label: "캐릭터" },
+  { id: "kit", label: "키트" },
+  { id: "compose", label: "합성" },
+];
+
+export class AiEngineClientError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status = 500, code?: string) {
+    super(message);
+    this.name = "AiEngineClientError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function mapStepNameToPhase(stepName: string): AiPipelinePhaseId {
+  if (stepName === "planning" || stepName === "plan") return "plan";
+  if (/^(?:mascot|character|partner|integrated)(?:-\d+)?$/.test(stepName)) return "character";
+  if (/^(?:kit|background)(?:-\d+)?$/.test(stepName)) return "kit";
+  if (stepName.includes("compose") || stepName.includes("composition") || stepName.includes("bubble")) {
+    return "compose";
+  }
+  return "kit";
+}
+
+export function mapStepNameToKoreanLabel(stepName: string): string {
+  if (stepName === "planning" || stepName === "plan") return "계획";
+  if (stepName === "background") return "배경";
+  if (stepName === "pipeline") return "작업 진행";
+  if (stepName.includes("compose") || stepName.includes("composition")) return "합성";
+  const mascot = /^mascot-(\d+)$/.exec(stepName);
+  if (mascot) return `캐릭터 v${mascot[1]}`;
+  const partner = /^partner-(\d+)$/.exec(stepName);
+  if (partner) return `상대 캐릭터 v${partner[1]}`;
+  const integrated = /^integrated-(\d+)$/.exec(stepName);
+  if (integrated) return `통합 말풍선 v${integrated[1]}`;
+  const kit = /^kit-(\d+)$/.exec(stepName);
+  if (kit) return `키트 v${kit[1]}`;
+  return stepName;
+}
+
+export function summarizeJobProgress(job: EngineJobStatus): { phase: AiPipelinePhaseId; text: string } {
+  if (job.status === "failed") {
+    return { phase: "plan", text: "생성 실패" };
+  }
+  const runningStep = [...job.steps].reverse().find((step) => step.status === "running");
+  if (runningStep) {
+    const phase = mapStepNameToPhase(runningStep.name);
+    const label = mapStepNameToKoreanLabel(runningStep.name);
+    return { phase, text: `${label} 진행 중` };
+  }
+  if (job.done && job.status === "succeeded") {
+    return { phase: "compose", text: "생성 완료 · 결과 불러오는 중" };
+  }
+  if (job.status === "created") {
+    return { phase: "plan", text: "생성 대기 중" };
+  }
+  return { phase: "plan", text: "다음 단계 준비 중" };
+}
+
+async function readErrorPayload(response: Response, fallback: string): Promise<AiEngineClientError> {
+  const payload = (await response.json().catch(() => ({}))) as { error?: unknown; code?: unknown };
+  const message = typeof payload.error === "string" && payload.error ? payload.error : fallback;
+  const code = typeof payload.code === "string" ? payload.code : undefined;
+  return new AiEngineClientError(message, response.status, code);
+}
+
+export async function fetchAiEngineConfig(): Promise<AiEngineConfig> {
+  const response = await fetch("/api/ai/config", { cache: "no-store" });
+  if (!response.ok) {
+    throw await readErrorPayload(response, "엔진 설정 상태를 확인하지 못했습니다.");
+  }
+  return (await response.json()) as AiEngineConfig;
+}
+
+export async function createAiJob(input: CreateAiJobInput): Promise<{ jobId: string; created: boolean }> {
+  const body = new FormData();
+  body.set("concept", input.concept);
+  if (input.quality !== undefined) body.set("quality", String(input.quality));
+  if (input.bubbleStructure && input.bubbleStructure !== "auto") {
+    body.set("bubbleStructure", input.bubbleStructure);
+  }
+  if (input.idempotencyKey) {
+    body.set("idempotencyKey", input.idempotencyKey);
+  }
+  for (const file of input.references ?? []) {
+    body.append("references", file);
+  }
+
+  const response = await fetch("/api/ai/jobs", {
+    method: "POST",
+    body,
+  });
+  if (!response.ok) {
+    throw await readErrorPayload(response, "AI 테마 생성 요청에 실패했습니다.");
+  }
+  const payload = (await response.json()) as { jobId?: unknown; created?: unknown };
+  if (typeof payload.jobId !== "string" || !payload.jobId) {
+    throw new AiEngineClientError("엔진 응답에 작업 ID가 없습니다.", 502);
+  }
+  return { jobId: payload.jobId, created: Boolean(payload.created) };
+}
+
+export async function getAiJobStatus(jobId: string): Promise<EngineJobStatus> {
+  const response = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}`, {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw await readErrorPayload(response, "작업 상태를 조회하지 못했습니다.");
+  }
+  return (await response.json()) as EngineJobStatus;
+}
+
+function jobFileUrl(jobId: string, assetPath: string): string {
+  const encodedPath = assetPath
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `/api/ai/jobs/${encodeURIComponent(jobId)}/files/${encodedPath}`;
+}
+
+export async function downloadAiJobResult(
+  jobId: string,
+): Promise<{ manifest: EngineResultManifest; files: Map<string, Blob> }> {
+  let manifestRes = await fetch(jobFileUrl(jobId, "result-manifest.json"), { cache: "no-store" });
+  if (manifestRes.status === 404) {
+    manifestRes = await fetch(jobFileUrl(jobId, "manifest.json"), { cache: "no-store" });
+  }
+  if (!manifestRes.ok) {
+    throw await readErrorPayload(manifestRes, "결과 매니페스트를 가져오지 못했습니다.");
+  }
+  const rawManifest = (await manifestRes.json().catch(() => null)) as unknown;
+  const parsed = parseEngineResultManifest(rawManifest);
+  if (!parsed.ok) {
+    throw new AiEngineClientError(`결과 매니페스트 형식이 올바르지 않습니다: ${parsed.issues[0] ?? ""}`, 502);
+  }
+
+  const assetPaths = new Set<string>([
+    ...listSlotAssetPaths(parsed.manifest, "ios"),
+    ...listSlotAssetPaths(parsed.manifest, "android"),
+    ...listBubbleMaterialPaths(parsed.manifest),
+  ]);
+
+  const files = new Map<string, Blob>();
+  await Promise.all(
+    [...assetPaths].map(async (assetPath) => {
+      const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store" });
+      if (!fileRes.ok) {
+        throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
+      }
+      files.set(assetPath, await fileRes.blob());
+    }),
+  );
+
+  return { manifest: parsed.manifest, files };
+}
+
+export function loadFixtureEngineResult(): { manifest: EngineResultManifest; files: Map<string, Blob> } {
+  const parsed = parseEngineResultManifest(structuredClone(fixtureManifestJson));
+  if (!parsed.ok) {
+    throw new AiEngineClientError(`내장 픽스처 매니페스트 오류: ${parsed.issues[0] ?? ""}`, 500);
+  }
+  const sizes = new Map(parsed.manifest.assets.map((asset) => [asset.path, asset.bytes]));
+  const paths = new Set<string>([
+    ...listSlotAssetPaths(parsed.manifest, "ios"),
+    ...listSlotAssetPaths(parsed.manifest, "android"),
+    ...listBubbleMaterialPaths(parsed.manifest),
+  ]);
+  const files = new Map<string, Blob>(
+    [...paths].map((assetPath) => [
+      assetPath,
+      new Blob([new Uint8Array(sizes.get(assetPath) ?? 64)], { type: "image/png" }),
+    ]),
+  );
+  return { manifest: parsed.manifest, files };
+}
