@@ -14,6 +14,7 @@ import {
   type EngineJobStatus,
 } from "@/lib/theme/engineResult/client";
 import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
+import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
 
 export type AiJobRequestMode = "create" | "followup";
 
@@ -24,6 +25,7 @@ export type AiJobSubmitPayload = {
   files: File[];
   mode?: AiJobRequestMode;
   targetJobId?: string;
+  idempotencyKey?: string;
 };
 
 export type AiStagedResult = {
@@ -109,6 +111,56 @@ export function deriveAiJobProgress(input: {
   return { state: "idle", text: "", busy: false, hasUnreadReady: false };
 }
 
+const ACTIVE_JOB_TTL_MS = 30 * 60_000;
+
+type ActiveJobRecord = {
+  jobId: string;
+  concept: string;
+  startedAt: number;
+};
+
+function writeActiveJob(record: ActiveJobRecord): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(aiActiveJobStorageKey, JSON.stringify(record));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearActiveJob(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(aiActiveJobStorageKey);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readActiveJob(now = Date.now()): ActiveJobRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(aiActiveJobStorageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveJobRecord> | null;
+    if (
+      !parsed ||
+      typeof parsed.jobId !== "string" ||
+      !parsed.jobId.trim() ||
+      typeof parsed.concept !== "string" ||
+      typeof parsed.startedAt !== "number" ||
+      !Number.isFinite(parsed.startedAt) ||
+      now - parsed.startedAt > ACTIVE_JOB_TTL_MS
+    ) {
+      window.sessionStorage.removeItem(aiActiveJobStorageKey);
+      return null;
+    }
+    return { jobId: parsed.jobId, concept: parsed.concept, startedAt: parsed.startedAt };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Manage AI theme generation requests, polling, result downloads, and progress state
  * above the drawer UI so header progress and toggle badges stay active even when
@@ -138,6 +190,10 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const pollTimerRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
   const lastInputRef = useRef<AiJobSubmitPayload | null>(null);
+  const pollingJobIdRef = useRef<string | null>(null);
+  const stagedJobIdRef = useRef<string | null>(null);
+  pollingJobIdRef.current = pollingJobId;
+  stagedJobIdRef.current = staged?.source === "engine" ? staged.jobId : null;
 
   useEffect(() => {
     if (panelOpen) {
@@ -177,12 +233,14 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   useEffect(() => stopPolling, [stopPolling]);
 
-  const startPolling = useCallback((jobId: string, title: string) => {
+  const startPolling = useCallback((jobId: string, title: string, concept = title) => {
     cancelledRef.current = false;
     setCancelled(false);
+    pollingJobIdRef.current = jobId;
     setPollingJobId(jobId);
     setError(null);
     setNotice(null);
+    writeActiveJob({ jobId, concept, startedAt: Date.now() });
 
     let attempt = 0;
 
@@ -194,7 +252,9 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         setJobStatus(status);
 
         if (status.done) {
+          pollingJobIdRef.current = null;
           setPollingJobId(null);
+          clearActiveJob();
           if (status.status === "failed") {
             const firstIssue = status.issues[0]?.whatKo;
             setError(firstIssue || "AI 테마 생성이 실패했습니다.");
@@ -232,13 +292,47 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         }, delay);
       } catch (cause) {
         if (cancelledRef.current) return;
+        pollingJobIdRef.current = null;
         setPollingJobId(null);
+        clearActiveJob();
         setError(cause instanceof Error ? cause.message : "작업 상태를 조회하지 못했습니다.");
       }
     };
 
     void pollOnce();
   }, []);
+
+  const resume = useCallback(
+    (input: { jobId: string; concept: string }) => {
+      const normalizedJobId = input.jobId.trim();
+      if (!normalizedJobId) return;
+      if (pollingJobIdRef.current === normalizedJobId || stagedJobIdRef.current === normalizedJobId) {
+        return;
+      }
+      stopPolling();
+      setApplied(false);
+      setUnreadReady(false);
+      setJobStatus(null);
+      setStaged(null);
+      setSubmittedRequest({
+        concept: input.concept,
+        createdAt: new Date().toISOString(),
+        mode: "create",
+      });
+      setCanRetry(false);
+      startPolling(normalizedJobId, input.concept.trim().slice(0, 24) || "AI 테마", input.concept);
+    },
+    [startPolling, stopPolling],
+  );
+
+  useEffect(() => {
+    if (!enabled) return;
+    if (pollingJobIdRef.current || stagedJobIdRef.current) return;
+    const activeJob = readActiveJob();
+    if (activeJob) {
+      resume({ jobId: activeJob.jobId, concept: activeJob.concept });
+    }
+  }, [enabled, resume]);
 
   const submit = useCallback(
     async (payload: AiJobSubmitPayload): Promise<boolean> => {
@@ -262,13 +356,15 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           quality: payload.quality,
           bubbleStructure: payload.bubbleStructure,
           references: payload.files,
+          idempotencyKey: payload.idempotencyKey,
         });
-        startPolling(jobId, payload.concept.trim().slice(0, 24) || "AI 테마");
+        startPolling(jobId, payload.concept.trim().slice(0, 24) || "AI 테마", payload.concept);
         return true;
       } catch (cause) {
         if (cause instanceof AiEngineClientError && cause.code === "ENGINE_NOT_CONFIGURED") {
           setConfig({ engineConfigured: false, engineHost: null });
         }
+        clearActiveJob();
         setError(cause instanceof Error ? cause.message : "AI 테마 생성 요청에 실패했습니다.");
         return false;
       } finally {
@@ -285,6 +381,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   const cancel = useCallback(() => {
     stopPolling();
+    clearActiveJob();
     setError(null);
     setCancelled(true);
     setNotice("진행 중인 상태 확인을 취소했습니다.");
@@ -315,6 +412,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, []);
 
   const markApplied = useCallback(() => {
+    clearActiveJob();
     setUnreadReady(false);
     setApplied(true);
   }, []);
@@ -354,6 +452,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     canRetry,
     progress,
     submit,
+    resume,
     retry,
     cancel,
     loadFixture,

@@ -1,0 +1,147 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import TemplateAiPromptBar from "@/components/template/TemplateAiPromptBar";
+import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
+
+const dummyVisual: TemplatePreviewVisual = {
+  platform: "ios",
+  mainBackgroundColor: "#ffffff",
+  mainHeaderColor: "#ffffff",
+  mainHeaderForegroundColor: "#1a1a1a",
+  bodyCellColor: "#ffffff",
+  sectionTitleColor: "#666666",
+  bodyCellBorderColor: "#e5e5e5",
+  chatBackgroundColor: "#f5f5f5",
+  tabBackgroundColor: "#ffffff",
+  myBubbleFillColor: "#fee500",
+  myBubbleTextColor: "#191600",
+  friendBubbleFillColor: "#ffffff",
+  friendBubbleTextColor: "#191600",
+  titleColor: "#1a1a1a",
+  descriptionColor: "#666666",
+  unreadColor: "#ff7246",
+};
+
+describe("TemplateAiPromptBar", () => {
+  beforeEach(() => {
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: vi.fn(() => "blob:mock-url"),
+      revokeObjectURL: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("disables submit when empty and submits concept and files", async () => {
+    const onSubmit = vi.fn(async () => true);
+    const onConceptChange = vi.fn();
+
+    render(
+      <TemplateAiPromptBar
+        platform="ios"
+        busy={false}
+        error={null}
+        suggestions={[]}
+        onConceptChange={onConceptChange}
+        onSubmit={onSubmit}
+        onOpenSuggestion={vi.fn()}
+      />,
+    );
+
+    const submitBtn = screen.getByRole("button", { name: "AI로 테마 만들기" });
+    expect(submitBtn).toBeDisabled();
+
+    const textarea = screen.getByRole("textbox", { name: "테마 컨셉" });
+    fireEvent.change(textarea, { target: { value: "치즈 고양이" } });
+    expect(onConceptChange).toHaveBeenCalledWith("치즈 고양이");
+    expect(submitBtn).not.toBeDisabled();
+
+    fireEvent.click(submitBtn);
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({ concept: "치즈 고양이", files: [] });
+    });
+    expect(textarea).toHaveValue("");
+  });
+
+  it("ignores Enter while IME is composing", () => {
+    const onSubmit = vi.fn(async () => true);
+    render(
+      <TemplateAiPromptBar
+        platform="android"
+        busy={false}
+        error={null}
+        suggestions={[]}
+        onConceptChange={vi.fn()}
+        onSubmit={onSubmit}
+        onOpenSuggestion={vi.fn()}
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: "테마 컨셉" });
+    fireEvent.change(textarea, { target: { value: "고양이" } });
+    fireEvent.keyDown(textarea, { key: "Enter", isComposing: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(textarea, { key: "Enter", isComposing: false });
+    expect(onSubmit).toHaveBeenCalledWith({ concept: "고양이", files: [] });
+  });
+
+  it("rejects 5th file, >10MB file, and invalid file types with alert", () => {
+    const { container } = render(
+      <TemplateAiPromptBar
+        platform="ios"
+        busy={false}
+        error={null}
+        suggestions={[]}
+        onConceptChange={vi.fn()}
+        onSubmit={vi.fn(async () => true)}
+        onOpenSuggestion={vi.fn()}
+      />,
+    );
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const validFiles = [1, 2, 3, 4].map(
+      (n) => new File(["x"], `img${n}.png`, { type: "image/png" }),
+    );
+    fireEvent.change(fileInput, { target: { files: validFiles } });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    const fifthFile = new File(["x"], "img5.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [fifthFile] } });
+    expect(screen.getByRole("alert")).toHaveTextContent("최대 4장");
+
+    fireEvent.click(screen.getByRole("button", { name: "img1.png 제거" }));
+
+    const hugeFile = new File(["x"], "huge.png", { type: "image/png" });
+    Object.defineProperty(hugeFile, "size", { value: 11 * 1024 * 1024 });
+    fireEvent.change(fileInput, { target: { files: [hugeFile] } });
+    expect(screen.getByRole("alert")).toHaveTextContent("10MB");
+
+    const badTypeFile = new File(["x"], "doc.txt", { type: "text/plain" });
+    fireEvent.change(fileInput, { target: { files: [badTypeFile] } });
+    expect(screen.getByRole("alert")).toHaveTextContent("PNG, JPEG, WebP");
+  });
+
+  it("renders suggestion chips and calls onOpenSuggestion on click", () => {
+    const onOpenSuggestion = vi.fn();
+    render(
+      <TemplateAiPromptBar
+        platform="ios"
+        busy={false}
+        error={null}
+        suggestions={[{ id: "tpl-1", title: "멜론소다", visual: dummyVisual }]}
+        onConceptChange={vi.fn()}
+        onSubmit={vi.fn(async () => true)}
+        onOpenSuggestion={onOpenSuggestion}
+      />,
+    );
+
+    const chip = screen.getByRole("button", { name: /멜론소다/ });
+    fireEvent.click(chip);
+    expect(onOpenSuggestion).toHaveBeenCalledWith("tpl-1");
+  });
+});

@@ -60,6 +60,7 @@ import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/compone
 import { AiSettingsModal } from "@/components/project/AiSettingsModal";
 import { AiSidePanel } from "@/components/project/AiSidePanel";
 import { isAiSettingsFlagEnabled, shouldShowAiSettings } from "@/components/project/aiSettingsGate";
+import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { buildLocalReviewReport, isLocalReviewEnabled } from "@/components/project/localReview";
 import { LocalReviewPanel } from "@/components/project/LocalReviewPanel";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
@@ -148,6 +149,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const showLocalReview = process.env.NODE_ENV !== "production" && isLocalReviewEnabled();
   const [localReviewOpen, setLocalReviewOpen] = useState(false);
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  const [drawerOpenRequest, setDrawerOpenRequest] = useState(0);
   const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
   const [selectionPulseKey, setSelectionPulseKey] = useState(0);
@@ -582,6 +584,16 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [activeTemplate, invalidatePendingSlotUpload, setCandidateSelections, slots, templateId]);
 
   const viewportMode = useViewportMode();
+
+  useEffect(() => {
+    if (initialLoadState.status !== "ready" || !showAiSettings || !roleDraftEnabled || viewportMode !== "desktop") {
+      return;
+    }
+    const handoff = takeAiStartHandoff();
+    if (!handoff) return;
+    aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept });
+    setDrawerOpenRequest((count) => count + 1);
+  }, [aiJob, initialLoadState.status, roleDraftEnabled, showAiSettings, viewportMode]);
   const groups = useMemo(() => getSectionGroups(activeSection, authoringSlots), [activeSection, authoringSlots]);
   const analysis = useMemo(
     () => createThemeProjectAnalysis(activeTemplate, platform, slots, uploads, colors, candidateSelections),
@@ -2074,6 +2086,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   localReview={showLocalReview ? { active: localReviewOpen, onSelect: () => setLocalReviewOpen(true) } : undefined}
                   drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady }}
                   onDrawerOpenChange={setSidePanelOpen}
+                  openRequest={drawerOpenRequest}
                   drawerContent={
                     drawerContent ??
                     (showAiSettings && roleDraftEnabled ? (
