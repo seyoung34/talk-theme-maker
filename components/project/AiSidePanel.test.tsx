@@ -1,4 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { loadFixtureEngineResult } from "@/lib/theme/engineResult/client";
+import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiSidePanel, type AiSidePanelProps } from "./AiSidePanel";
 import { useAiJob } from "@/components/project/hooks/useAiJob";
@@ -241,4 +243,51 @@ describe("AiSidePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
     await waitFor(() => expect(props.onUndoAiApply).toHaveBeenCalledTimes(1));
   });
+});
+
+describe("AI followup controls", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  const ai = { schema: 1 as const, jobId: "20261204T010000Z-abcdef", appliedRevision: 1, baseline: {}, appliedAt: new Date().toISOString() };
+  function props(slot: AiSidePanelProps["selectedSlot"]) { return createProps({ aiProject: ai, currentRoleDraft: createEmptyRoleDraft(), selectedSlot: slot, platform: "android", templateId: "basic", onPreviewRevision: vi.fn(), onApplyEngineRevision: vi.fn() }); }
+  it("shows unsupported/direct guidance and allows removing the chip", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
+    render(<AiSidePanelHarness {...props({ id: "tab", role: "tab_icon_friends", kind: "image" })} />);
+    expect(screen.getByText(/탭 아이콘은 아직/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "칩 빼기" }));
+    expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it("renders confirm options with suggested targets checked", async () => {
+    vi.stubGlobal("fetch", vi.fn(async input => new Response(JSON.stringify(String(input).endsWith("/revisions") ? { status: "confirm", reason: "ambiguous", options: ["character", "background"], suggested: ["character"], preserved: ["partner"], unsupported: [], wording: { character: "캐릭터 수정" } } : { engineConfigured: true, engineHost: null }))));
+    render(<AiSidePanelHarness {...props({ id: "bg", role: "chat_background", kind: "image" })} />);
+    fireEvent.change(screen.getByLabelText("AI 수정 요청"), { target: { value: "더 둥글게" } });
+    fireEvent.click(screen.getByRole("button", { name: "수정 요청" }));
+    await screen.findByText("이 이미지들을 바꿀까요?");
+    await waitFor(() => expect((screen.getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true));
+    expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.queryByText("이 이미지들을 바꿀까요?")).toBeNull();
+  });
+});
+
+it("compares a staged revision, applies it and offers one-step undo", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
+  const fixture = await loadFixtureEngineResult();
+  const hook = renderHook(() => useAiJob({ enabled: false, panelOpen: true }));
+  const clearRevision = vi.fn();
+  const apply = vi.fn(async () => ({ ok: true as const, summary: { report: emptyReport(), unmapped: [], name: "수정", bubbleFallback: null } }));
+  const props = createProps({ aiProject: { schema: 1, jobId: fixture.manifest.jobId, appliedRevision: 1, baseline: {}, appliedAt: new Date().toISOString() }, currentRoleDraft: createEmptyRoleDraft(), platform: "android", templateId: "basic", onPreviewRevision: vi.fn(), onApplyEngineRevision: apply });
+  const staged = { jobId: fixture.manifest.jobId, manifest: fixture.manifest, files: fixture.files, changedSlotIds: fixture.manifest.slots.android.filter(s => s.role === "chat_background").map(s => s.slotId), since: 1, revision: { id: "rev-2", state: "partial" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [{ kind: "background" as const, whatKo: "배경 일부 실패" }], noticesKo: ["비교 안내"], baseManifestRevision: 1 } };
+  const aiJob = { ...hook.result.current, clearRevision, revisionPhase: { phase: "staged" as const, staged } };
+  const rendered = render(<AiSidePanel {...props} aiJob={aiJob} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "적용" })).toBeTruthy());
+  fireEvent.click(screen.getByRole("button", { name: "새 버전" }));
+  expect(screen.getByText("일부 요소만 새 버전이에요.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "적용" }));
+  await waitFor(() => expect(apply).toHaveBeenCalledWith(staged, { overwriteRoles: [] }));
+  expect(clearRevision).toHaveBeenCalled();
+  rendered.rerender(<AiSidePanel {...props} canUndoAiApply aiJob={{ ...aiJob, revisionPhase: { phase: "idle" } }} />);
+  fireEvent.click(screen.getByRole("button", { name: /되돌리기/ }));
+  await waitFor(() => expect(props.onUndoAiApply).toHaveBeenCalled());
+  cleanup(); vi.unstubAllGlobals();
 });

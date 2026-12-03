@@ -1,3 +1,4 @@
+import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { useCallback, useRef, useState } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -118,7 +119,9 @@ function renderApplyHarness(options?: {
         roleEditor.seedRoleDraft(initialRole);
       }
 
+      const [aiProject, setAiProject] = useState<AiProjectState>();
       const aiApply = useAiResultApply({
+        aiProject, onAiProjectChange: setAiProject,
         roleDraftEnabled,
         platform,
         templateId,
@@ -137,6 +140,7 @@ function renderApplyHarness(options?: {
         roleDraft: roleEditor.roleDraft,
         switchPlatform: roleEditor.switchPlatform,
         aiApply,
+        aiProject,
       };
     },
     {
@@ -355,4 +359,27 @@ describe("useAiResultApply (S2 + S3)", () => {
     });
     expect(busyHarness.flushAutosave).not.toHaveBeenCalled();
   });
+});
+
+it("first apply records provenance and undo restores it with the draft", async () => {
+  const { result } = renderApplyHarness();
+  const manifest = loadFixtureManifest();
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest)); });
+  expect(result.current.aiProject?.jobId).toBe(manifest.jobId);
+  await act(async () => { await result.current.aiApply.undoAiApply(); });
+  expect(result.current.aiProject).toBeUndefined();
+});
+
+it("revision apply keeps locally modified baseline protected across revisions and undo", async () => {
+  const { result } = renderApplyHarness();
+  const manifest = loadFixtureManifest();
+  const files = filesOf(manifest);
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files); });
+  const before = result.current.aiProject;
+  const revision = { id: "rev-2", state: "succeeded" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+  const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: manifest.revision + 1 }, files, changedSlotIds: manifest.slots.android.filter(s => s.role === "chat_background").map(s => s.slotId), since: manifest.revision, revision };
+  await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
+  expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
+  await act(async () => { await result.current.aiApply.undoAiApply(); });
+  expect(result.current.aiProject).toEqual(before);
 });

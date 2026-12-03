@@ -1,4 +1,5 @@
 "use client";
+import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
 import { saveLastPlatform } from "@/components/project/lastPlatform";
 
@@ -304,7 +305,32 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags);
   const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
   const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isAdminSession, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
+  const [aiProject, setAiProject] = useState<AiProjectState>();
+  const aiProjectRef = useRef(aiProject);
+  const changeAiProject = useCallback((next: AiProjectState | undefined) => { aiProjectRef.current = next; setAiProject(next); }, []);
+  const [aiPreview, setAiPreview] = useState<ReturnType<typeof getDraft> | null>(null);
+  const aiScope = `${platform}|${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`;
+  const aiScopeRef = useRef(aiScope);
+  const aiReadyRef = useRef(false);
+  useEffect(() => {
+    if (aiScopeRef.current !== aiScope) { aiScopeRef.current = aiScope; if (aiReadyRef.current) changeAiProject(undefined); setAiPreview(null); }
+    aiReadyRef.current = initialLoadState.status === "ready";
+  }, [aiScope, initialLoadState.status, changeAiProject]);
   const aiJob = useAiJob({ enabled: showAiSettings && roleDraftEnabled, panelOpen: sidePanelOpen });
+  const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
+  useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
+  useEffect(() => {
+    if (revisionPhase.phase === "failed" && revisionPhase.status === 404) {
+      changeAiProject(undefined); setAiPreview(null);
+      setAiNotice("이 AI 작업을 더 이상 찾을 수 없어요. 직접 편집은 그대로 할 수 있어요.");
+      clearRevision();
+    }
+  }, [revisionPhase, setAiNotice, clearRevision, changeAiProject]);
+  useEffect(() => {
+    const phase = aiJob.revisionPhase;
+    if (phase.phase === "staged" && aiProjectRef.current?.pendingRevisionId) { const { pendingRevisionId: _pending, ...rest } = aiProjectRef.current; void _pending; changeAiProject(rest); }
+    if (aiProjectRef.current && (phase.phase === "running" || phase.phase === "downloading") && aiProjectRef.current.pendingRevisionId !== phase.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: phase.revision.id });
+  }, [aiJob.revisionPhase, changeAiProject]);
   const lastAiJobId = aiJob.lastJobId;
   const showBubbleStructureOption = process.env.NODE_ENV !== "production" || isAdminMode || isAdminSession;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
@@ -484,8 +510,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave } = useEditorAutosave({
     arm: autosaveArm,
     mode,
-    draftSignature: autosaveSignature,
+    draftSignature: `${autosaveSignature}|${JSON.stringify(aiProject)}`,
     getSnapshot: () => ({
+      aiProject: aiProjectRef.current,
       mode,
       source: {
         templateId,
@@ -542,6 +569,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (blockWhileMaterializationPending()) return;
     try {
       const recovery = await saveRecoveryDraft({
+        aiProject: aiProjectRef.current,
         resume: { reason },
         editor: {
           mode,
@@ -775,6 +803,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
 
   const aiResultApply = useAiResultApply({
+    aiProject,
+    onAiProjectChange: changeAiProject,
     roleDraftEnabled,
     platform,
     templateId,
@@ -918,6 +948,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [mode]);
 
   useEditorBootstrap({
+    onAiProjectRestore: changeAiProject,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
     mode,
@@ -1005,6 +1036,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const startDefaultTemplate = () => {
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();
+    changeAiProject(undefined);
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });
     skipDefaultSelectionResetRef.current = true;
@@ -1571,18 +1603,20 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     <PlatformToggle platform={platform} blockReason={platformToggleBlock} size={size} onChange={(next) => void switchPlatform(next)} />
   );
 
+  const compareAnalysis = aiPreview ? createThemeProjectAnalysis(activeTemplate, platform, slots, aiPreview.uploads, aiPreview.colors, aiPreview.candidateSelections) : analysis;
+  const compareBubbleEdits = aiPreview ? Object.fromEntries((["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const).map(role => [role, slotEditFromRole(role, slots, aiPreview.bubbleGeometry, aiPreview.bubbleMarkers, aiPreview.bubbleInsets, aiPreview.bubbleStretch, aiPreview.bubbleFlipX)])) : renderedPreviewBubbleEdits;
   const previewProps = {
     passcodeMode: platform === "android" ? passcodeMode : "number" as const,
     onPasscodeModeChange: setPasscodeMode,
-    analysis,
+    analysis: compareAnalysis,
     activeSection: previewSection,
     template: activeTemplate,
     templateId,
     slots,
     editorSlots: previewEditorSlots,
-    colors,
-    selections: candidateSelections,
-    bubbleEdits: renderedPreviewBubbleEdits,
+    colors: aiPreview?.colors ?? colors,
+    selections: aiPreview?.candidateSelections ?? candidateSelections,
+    bubbleEdits: compareBubbleEdits,
     selectedSlotId: selectedSlot?.id,
     selectionPulseKey,
     deviceFrame: showPlatformToggle,
@@ -2091,6 +2125,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                     drawerContent ??
                     (showAiSettings && roleDraftEnabled ? (
                       <AiSidePanel
+                        aiProject={aiProject}
+                        currentRoleDraft={roleDraft}
+                        selectedSlot={selectedSlotId ? selectedSlot : undefined}
+                        platform={platform}
+                        templateId={templateId}
+                        onPreviewRevision={setAiPreview}
+                        onApplyEngineRevision={aiResultApply.applyEngineRevision}
                         aiJob={aiJob}
                         applying={aiResultApply.applying}
                         canUndoAiApply={aiResultApply.canUndoAiApply}

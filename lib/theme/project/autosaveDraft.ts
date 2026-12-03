@@ -1,3 +1,4 @@
+import { readAiProject, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { themeDatabaseStores, withThemeDatabaseStore, withThemeDatabaseTransaction } from "@/lib/theme/localDatabase";
 import { stripVolatileUploadFields } from "@/lib/theme/project/state";
 import type {
@@ -23,6 +24,7 @@ import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/ty
 export type EditorAutosaveDraft = RoleDraftRecordFields & {
   id: `editor-autosave:${EditorMode}`;
   version: 1;
+  aiProject?: AiProjectState;
   mode: EditorMode;
   createdAt: number;
   updatedAt: number;
@@ -89,6 +91,7 @@ export async function readAutosaveDraft(mode: EditorMode): Promise<WithSideRoleD
     (store) => store.get(autosaveDraftId(mode)),
   );
   if (!record) return null;
+  record.aiProject = readAiProject(record.aiProject);
   if (record.expiresAt <= Date.now()) {
     await clearAutosaveDraft(mode);
     return null;

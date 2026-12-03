@@ -188,3 +188,17 @@ describe("isQuotaExceeded", () => {
     expect(isQuotaExceeded(null)).toBe(false);
   });
 });
+
+it("AI provenance is optional, round trips and malformed values do not discard the editor draft", async () => {
+  await writeAutosaveDraft(createInput(), null);
+  const old = await readAutosaveDraft("user");
+  expect(old?.aiProject).toBeUndefined();
+  const ai = { schema: 1 as const, jobId: "job", appliedRevision: 2, baseline: { chat_background: "abc" }, appliedAt: new Date().toISOString() };
+  await writeAutosaveDraft(createInput({ aiProject: ai }), old!.updatedAt);
+  const next = await readAutosaveDraft("user");
+  expect(next?.aiProject).toEqual(ai);
+  await withThemeDatabaseStore(themeDatabaseStores.editorAutosaveDrafts, "readwrite", store => store.put({ ...next, aiProject: { schema: 9 } }));
+  const malformed = await readAutosaveDraft("user");
+  expect(malformed?.aiProject).toBeUndefined();
+  expect(malformed?.source.templateId).toBe("basic");
+});

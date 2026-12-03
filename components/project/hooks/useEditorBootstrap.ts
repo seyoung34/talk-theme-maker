@@ -1,4 +1,5 @@
 "use client";
+import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession, takeTemplateStartPayload } from "@/components/project/editorSession";
@@ -25,6 +26,7 @@ import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigi
 import type { ThemePlatform, ThemeResourceRole, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
 type UseEditorBootstrapOptions = {
+  onAiProjectRestore?: (ai: AiProjectState | undefined) => void;
   enabled?: boolean;
   hydratePreviewUploads: (uploadRefs: RemoteSlotUploads, slotIds: string[], onProgress: (completed: number, total: number) => void) => Promise<SlotUploads>;
   mode: "user" | "admin";
@@ -70,6 +72,7 @@ type UseEditorBootstrapOptions = {
 export const defaultSystemVariantTimeoutMs = 8000;
 
 export function useEditorBootstrap({
+  onAiProjectRestore,
   enabled = true,
   hydratePreviewUploads,
   mode,
@@ -174,6 +177,7 @@ export function useEditorBootstrap({
       });
       setInitialLoadState({ status: "ready" });
       setNotice({ tone: "success", message: "저장하지 않았던 편집 내용을 복원했어요." });
+      onAiProjectRestore?.(record.aiProject);
       onAutosaveRestored();
       return true;
     };
@@ -191,6 +195,7 @@ export function useEditorBootstrap({
             if (!restored.ok) throw new Error(`unsupported recovery schema ${restored.schema}`);
             const prepared = await prepareRestoredEditorState(restored, recovery.editor.platform, recovery.editor.templateId, hydrateCatalogPreviewUrls);
             if (!active) return;
+            onAiProjectRestore?.(recovery.aiProject);
             setTemplateId(recovery.editor.templateId);
             setPlatform(recovery.editor.platform);
             setActiveSection(recovery.editor.activeSection);
@@ -457,7 +462,7 @@ export function useEditorBootstrap({
         if (active) onAutosaveArmed(autosaveExpectedUpdatedAt);
       });
     return () => { active = false; };
-  }, [
+  }, [onAiProjectRestore,
     enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored,
     requestAutosaveDecision, resumeToken, setActiveGroup, setActiveSection,
     setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform,

@@ -1,3 +1,4 @@
+import { readAiProject, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { normalizeSystemTemplateVisibility, type RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { stripVolatileUploadFields } from "@/lib/theme/project/state";
 import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDatabase";
@@ -24,6 +25,7 @@ export type RecoveryExportOptions = { exportMode: RecoveryExportMode; name: stri
 export type EditorRecoveryDraft = RoleDraftRecordFields & {
   id: `editor-recovery:${EditorMode}`;
   version: 1;
+  aiProject?: AiProjectState;
   createdAt: number;
   updatedAt: number;
   expiresAt: number;
@@ -99,6 +101,7 @@ export async function readRecoveryDraft(mode: EditorMode, token: string | null |
   if (!token) return null;
   const record = await withThemeDatabaseStore<EditorRecoveryDraft | undefined>(themeDatabaseStores.editorRecoveryDrafts, "readonly", (store) => store.get(recoveryId(mode)));
   if (!record) return null;
+  record.aiProject = readAiProject(record.aiProject);
   if (record.expiresAt <= Date.now()) {
     await clearRecoveryDraft(mode);
     return null;

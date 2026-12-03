@@ -29,7 +29,7 @@ export type AiRevisionPhase =
   | { phase: "answered"; response: Extract<EngineRevisionResponse, { status: "unsupported" | "nothing" | "busy" }> }
   | { phase: "running" | "downloading"; revision: EngineRevisionSummary }
   | { phase: "staged"; staged: AiRevisionStaged }
-  | { phase: "failed"; message: string; revision?: EngineRevisionSummary };
+  | { phase: "failed"; status?: number; message: string; revision?: EngineRevisionSummary };
 type RevisionOptions = { appliedRevision: number; reuse?: ReadonlyMap<string, Blob> };
 
 export type AiJobSubmitPayload = {
@@ -246,7 +246,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         const delay = Math.min(5000, 3000 + Math.floor(++attempt / 3) * 1000) * (document.hidden ? 2 : 1);
         revisionTimer.current = setTimeout(() => { void poll(); }, delay);
       } catch (cause) {
-        if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", message: cause instanceof Error ? cause.message : "수정 상태를 확인하지 못했어요." });
+        if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 상태를 확인하지 못했어요." });
       }
     };
     void poll();
@@ -269,7 +269,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       else throw new Error("수정 요청이 실행되지 않았어요.");
       return true;
     } catch (cause) {
-      if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", message: cause instanceof Error ? cause.message : "수정 요청에 실패했어요." });
+      if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 요청에 실패했어요." });
       return false;
     }
   }, [cancelRevisionPolling, pollRevision]);
@@ -441,6 +441,8 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const submit = useCallback(
     async (payload: AiJobSubmitPayload): Promise<boolean> => {
       stopPolling();
+      cancelRevisionPolling();
+      setRevisionPhase({ phase: "idle" });
       setSubmitting(true);
       setCancelled(false);
       setApplied(false);
@@ -475,7 +477,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         setSubmitting(false);
       }
     },
-    [startPolling, stopPolling],
+    [startPolling, stopPolling, cancelRevisionPolling],
   );
 
   const retry = useCallback(async (): Promise<boolean> => {
