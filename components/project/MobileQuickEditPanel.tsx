@@ -14,7 +14,6 @@ import {
   getSelectedCandidate,
   getSelectedUpload,
   getSharedSlotUploadEntries,
-  hasUnlinkedAutoColorSlots,
   isRemovableUploadCandidate,
   getDerivedColorLink,
   type AutoColorLinkSummary,
@@ -28,6 +27,7 @@ import {
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
+import { autoColorAllLabel, autoColorCopy, autoColorDescription, autoColorSingleLabel, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
 import { getBackgroundSourcePair, getImageEditTarget } from "@/components/project/projectImporterHelpers";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
@@ -330,6 +330,9 @@ function ColorControls({
         // 데스크톱 카드는 기준 슬롯 이름과 계산 방식을 함께 보여 준다. 버튼 문구만 있으면
         // 무엇을 기준으로 맞추는지 알 수 없어 같은 설명을 캡션으로 붙인다.
         <div className="grid gap-1">
+          <p className="text-xs font-bold">{autoColorTitle(derivedLink.baseLabel)} · {derivedLink.linked ? autoColorCopy.on : autoColorCopy.off}</p>
+          <p className="text-[11px] text-tt-ink-soft">{autoColorDescription(derivedLink.linked, slot, derivedLink.baseLabel)}</p>
+          {!derivedLink.linked && derivedLink.color ? <div className="flex items-center gap-2 text-xs"><span className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(derivedLink.color) }} />{derivedLink.color.toUpperCase()}</div> : null}
           <button
             type="button"
             className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-tt-surface-quiet px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-45"
@@ -337,41 +340,44 @@ function ColorControls({
             onClick={() => onUnlinkColor(slot)}
           >
             <Sliders size={15} strokeWidth={2.2} aria-hidden="true" />
-            {derivedLink.linked ? "자동 색상 적용됨" : "추천 색상 자동 적용"}
-            {derivedLink.color ? <span className="ml-1 border rounded size-4 border-black/10" style={{ backgroundColor: themeColorToCss(derivedLink.color) }} aria-hidden="true" /> : null}
+            {autoColorSingleLabel(derivedLink.linked, true)}
           </button>
-          <p className="px-1 text-[11px] font-medium leading-4 text-[#64748b]">{derivedLink.description}</p>
         </div>
       ) : null}
 
-      {canApplyAutoColor ? (
+      {slot.autoColorRecipe ? (
+        <div className="grid gap-1">
+        <p className="text-xs font-bold">{autoColorTitle()} · {isAutoColor ? autoColorCopy.on : autoColorCopy.off}</p>
+        <p className="text-[11px] text-tt-ink-soft">{autoColorDescription(isAutoColor, slot)}</p>
+        {!isAutoColor && recommendedColor ? <div className="flex items-center gap-2 text-xs"><span className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(recommendedColor) }} />{recommendedColor.toUpperCase()}</div> : null}
         <button
           type="button"
           className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-tt-surface-quiet px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
           onClick={onApplyAutoColor}
+          disabled={isAutoColor || !canApplyAutoColor}
         >
           <Sliders size={15} strokeWidth={2.2} aria-hidden="true" />
-          {isAutoColor ? "자동 색상 적용됨" : "추천 색상 자동 적용"}
-          {recommendedColor ? <span className="ml-1 border rounded size-4 border-black/10" style={{ backgroundColor: themeColorToCss(recommendedColor) }} aria-hidden="true" /> : null}
+          {autoColorSingleLabel(isAutoColor, true)}
         </button>
+        </div>
       ) : null}
 
-      {canApplyAutoColorToAll ? (
+      {slot.autoColorRecipe ? (
         <div className="grid gap-1">
+          {countUnlinked(autoColorSummary) > 0 ? (
           <button
             type="button"
             className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-white px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-45"
-            disabled={!hasUnlinkedAutoColorSlots(autoColorSummary)}
+            disabled={!canApplyAutoColorToAll}
             onClick={onApplyAutoColorToAll}
           >
             <Sliders size={15} strokeWidth={2.2} aria-hidden="true" />
-            {hasUnlinkedAutoColorSlots(autoColorSummary) ? "끊긴 연동 모두 다시 잇기" : "모두 연동됨"}
+            {autoColorAllLabel(autoColorSummary, true)}
           </button>
-          {autoColorSummary.total > 0 ? (
-            <p className="px-1 text-center text-[11px] font-medium leading-4 text-[#64748b]">
-              배경 자동 연동 <span className="font-bold text-tt-link">{autoColorSummary.linked}/{autoColorSummary.total}</span>개
-            </p>
           ) : null}
+            <p className="px-1 text-center text-[11px] font-medium leading-4 text-[#64748b]">
+              {autoColorSummaryText(autoColorSummary)}
+            </p>
         </div>
       ) : null}
 

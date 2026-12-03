@@ -14,6 +14,8 @@ const harness = vi.hoisted(() => ({
   previewProps: undefined as unknown,
   viewport: "desktop" as "desktop" | "mobile",
   exportOptions: undefined as undefined | { systemTemplateVariantId?: string | null; systemTemplateBundleId?: string | null },
+  recommendations: {} as Record<string, string>,
+  quickProps: undefined as unknown,
 }));
 const previewProps = () => harness.previewProps as PreviewProps;
 
@@ -35,7 +37,7 @@ vi.mock("@/components/project/hooks/useProjectAssetUploads", () => ({
 vi.mock("@/components/project/hooks/useProjectAutoColors", () => ({
   useProjectAutoColors: () => ({
     activeImageColorPalette: undefined, bubbleImageColorPaletteError: undefined, bubblePalettePending: false, chatImageColorPaletteError: undefined,
-    chatPalettePending: false, contrastWarnings: {}, imageColorPaletteError: undefined, mainBackgroundFile: undefined, mainColorRecommendations: {},
+    chatPalettePending: false, contrastWarnings: {}, imageColorPaletteError: undefined, mainBackgroundFile: undefined, mainColorRecommendations: harness.recommendations,
     mainPalettePending: false, passcodeImageColorPaletteError: undefined, passcodePalettePending: false,
   }),
 }));
@@ -49,7 +51,7 @@ vi.mock("@/components/project/hooks/useProjectExport", () => ({
     };
   },
 }));
-vi.mock("@/components/project/ProjectQuickEditPanel", () => ({ ProjectQuickEditPanel: () => null }));
+vi.mock("@/components/project/ProjectQuickEditPanel", () => ({ ProjectQuickEditPanel: (props: unknown) => { harness.quickProps = props; return null; } }));
 vi.mock("@/components/editor/BubbleBuilderDialog", () => ({ BubbleBuilderDialog: () => null }));
 vi.mock("@/components/project/ProjectPreviewPanel", () => ({ ProjectPreviewPanel: (props: unknown) => { harness.previewProps = props; return null; } }));
 vi.mock("@/components/project/MobileQuickEditPanel", () => ({ MobileQuickEditPanel: () => null }));
@@ -72,6 +74,7 @@ import { createInitialThemeDraft } from "@/lib/theme/project/draft";
 import { clearAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { clearRecoveryDraft } from "@/lib/theme/project/recoveryDraft";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
+import { getThemeSlots, type ThemeAssetSlot } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 type Debug = { getPlatform: () => ThemePlatform };
@@ -132,8 +135,41 @@ beforeEach(async () => {
   harness.previewProps = undefined;
   harness.viewport = "desktop";
   harness.exportOptions = undefined;
+  harness.recommendations = {};
+  harness.quickProps = undefined;
   await clearAutosaveDraft("user");
   await clearRecoveryDraft("user");
+});
+
+it("개별 자동 맞춤을 취소해 이전 색을 복구하고 다른 슬롯 편집을 유지한다", async () => {
+  const slots = getThemeSlots("android");
+  const slot = slots.find((item) => item.role === "main_title_color")!;
+  const other = slots.find((item) => item.role === "chat_background_color")!;
+  harness.recommendations = { [slot.id]: "#ABCDEF" };
+  await renderEditor();
+  type Quick = { onColorChange: (slot: ThemeAssetSlot, value: string) => void; onApplyAutoColor: () => void; colors: Record<string, string> };
+  const quick = () => harness.quickProps as Quick;
+  act(() => quick().onColorChange(slot, "#123456"));
+  act(() => quick().onApplyAutoColor());
+  expect(screen.getByText(`‘${slot.label}’ 색을 배경에 맞췄어요`)).toBeTruthy();
+  act(() => quick().onColorChange(other, "#654321"));
+  await userEvent.click(screen.getByRole("button", { name: "실행 취소" }));
+  expect(quick().colors[slot.id]).toBe("#123456");
+  expect(quick().colors[other.id]).toBe("#654321");
+  expect(screen.getByText("되돌렸어요")).toBeTruthy();
+});
+
+it("자동 맞춤 대상 색을 다시 직접 편집하면 실행 취소가 만료된다", async () => {
+  const slot = getThemeSlots("android").find((item) => item.role === "main_title_color")!;
+  harness.recommendations = { [slot.id]: "#ABCDEF" };
+  await renderEditor();
+  type Quick = { onColorChange: (slot: ThemeAssetSlot, value: string) => void; onApplyAutoColor: () => void };
+  const quick = () => harness.quickProps as Quick;
+  act(() => quick().onColorChange(slot, "#123456"));
+  act(() => quick().onApplyAutoColor());
+  expect(screen.getByRole("button", { name: "실행 취소" })).toBeTruthy();
+  act(() => quick().onColorChange(slot, "#654321"));
+  expect(screen.queryByRole("button", { name: "실행 취소" })).toBeNull();
 });
 afterEach(() => {
   cleanup();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ProjectNotice } from "@/components/project/editorTypes";
 
 export const noticeAutoDismissMs = 2500;
@@ -15,18 +15,24 @@ export const noticeAutoDismissMs = 2500;
  */
 export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onDismiss: () => void }) {
   const dismissRef = useRef(onDismiss);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const remainingRef = useRef(notice.autoDismissMs ?? noticeAutoDismissMs);
 
   useEffect(() => {
     dismissRef.current = onDismiss;
   }, [onDismiss]);
 
+  useEffect(() => { remainingRef.current = notice.autoDismissMs ?? noticeAutoDismissMs; }, [notice]);
   useEffect(() => {
-    // 행동이 붙은 알림도 남긴다. 2.5초는 읽고 누르기에 짧고, 사라지면 그 행동에 다시 닿을
-    // 방법이 없다.
-    if (notice.persistent || notice.action) return;
-    const timeout = window.setTimeout(() => dismissRef.current(), noticeAutoDismissMs);
-    return () => window.clearTimeout(timeout);
-  }, [notice]);
+    if (notice.persistent || (notice.action && notice.autoDismissMs === undefined) || hovered || focused) return;
+    const started = Date.now();
+    const timeout = window.setTimeout(() => dismissRef.current(), remainingRef.current);
+    return () => {
+      window.clearTimeout(timeout);
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - started));
+    };
+  }, [notice, hovered, focused]);
 
   // Neutral edge shades keep notices consistent with the editor palette.
   const noticeToneClass =
@@ -39,7 +45,7 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
           : "border-l-tt-ink-muted";
 
   return (
-    <div className={`tt-toast pointer-events-auto fixed left-1/2 top-tt-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-tt-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-tt-4 py-tt-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
+    <div onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }} className={`tt-toast pointer-events-auto fixed left-1/2 top-tt-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-tt-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-tt-4 py-tt-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
       {/* 자르지 않는다. 어느 슬롯이 막고 있는지 같은 정보가 잘리면 알림의 쓸모가 없어진다. */}
       {/* 줄바꿈이 있는 안내(예: 용량이 큰 이미지 목록)를 그대로 그린다. 줄바꿈이 없는 알림에는 영향이 없다. */}
       <span className="min-w-0 flex-1 whitespace-pre-line">{notice.message}</span>

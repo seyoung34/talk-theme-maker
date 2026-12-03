@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ChevronDown, ImageOff, Info, Link2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, ImageOff, Info } from "lucide-react";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
 import { buildSlotCandidates, groupLabels, isSlotColorLinked, slotStatusLabel, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/components/project/projectModel";
@@ -229,7 +229,7 @@ function MobileSlotOption({ slot, selected, status, appliedTitle, warning, linke
         onClick={onSelect}
       >
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{slot.label}</span>
-        {linked ? <Link2 size={12} className="shrink-0 text-tt-link" aria-hidden="true" /> : null}
+        {linked ? <span className="shrink-0 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-ink-soft">자동</span> : null}
         {warning ? <AlertTriangle size={12} className="shrink-0 text-amber-600" aria-hidden="true" /> : null}
         {isColor ? (
           <span

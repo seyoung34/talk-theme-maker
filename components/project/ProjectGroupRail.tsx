@@ -2,7 +2,7 @@
 
 import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, Info, Link2, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ChevronDown, Info, SlidersHorizontal } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
@@ -207,9 +207,8 @@ function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, 
           {desktop && selected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-tt-ink" /> : null}
           <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${desktop && selected ? "font-bold" : "font-semibold"}`}>{slot.label}</span>
           {linked ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-link">
-              <Link2 size={11} aria-hidden="true" />
-              연동
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-ink-soft">
+              자동
             </span>
           ) : null}
           {warning ? (

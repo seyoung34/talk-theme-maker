@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ProjectGroupRail } from "@/components/project/ProjectGroupRail";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
@@ -48,12 +48,14 @@ describe("ProjectGroupRail", () => {
     expect(unread.optionLevel).not.toBe("advanced");
     renderRail(slots);
     expect(screen.getByText(/^연동 · /)).toBeTruthy();
+    expect(within(screen.getByRole("button", { name: new RegExp(unread.label) })).getByText("자동")).toBeTruthy();
   });
 
   it("그릴 목록을 해석에 그대로 쓰면 연동이 꺼진다", () => {
     // 회귀했을 때 위 테스트가 왜 깨지는지 남겨 두는 대조군이다.
     renderRail(bubbleSlots);
     expect(screen.queryByText(/^연동 · /)).toBeNull();
+    expect(within(screen.getByRole("button", { name: new RegExp(unread.label) })).queryByText("자동")).toBeNull();
   });
 
   it("호환 에셋은 기본 목록과 분리해 사용자가 열었을 때만 보인다", () => {
