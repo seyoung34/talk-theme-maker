@@ -7,7 +7,7 @@ import type { ThemePlatform } from "@/lib/theme/types";
  */
 export function PreviewPhoneFrame({ platform, children }: { platform: ThemePlatform; children: ReactNode }) {
   return (
-    <div data-preview-frame={platform} className="relative aspect-[1080/2340] w-[min(46.154cqh,100%)] max-h-[min(100%,calc(100dvh-100px))] max-w-full transition-[width] duration-[440ms] [transition-timing-function:var(--tt-ease-settle)] motion-reduce:transition-none">
+    <div data-preview-frame={platform} className="relative aspect-[1080/2340] w-[min(46.154cqh,100%)] max-h-[min(100%,calc(100dvh-100px))] max-w-full transition-[width] duration-[var(--tt-time-settle)] [transition-timing-function:var(--tt-ease-settle)] motion-reduce:transition-none">
       {/* 테두리·베젤·그림자뿐인 순수 장식이라 보조기술에서 숨긴다. 안쪽 미리보기(아래 형제)는 숨기지 않는다. */}
       <div
         aria-hidden="true"

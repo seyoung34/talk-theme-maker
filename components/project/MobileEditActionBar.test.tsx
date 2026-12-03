@@ -74,7 +74,7 @@ describe("MobileEditActionBar", () => {
     it("renders nothing extra when no control is given (existing markup)", () => {
       const clock = vi.spyOn(Date, "now").mockReturnValue(20787 * 86400000 + 1);
       const { container } = render(<MobileEditActionBar visible {...base} />);
-      // 기준선 스냅샷은 2b-2b 이전 코드(207ddc9)에서 만든 것이다.
+      // 토글이 없을 때 액션바 마크업을 유지한다.
       expect(container.innerHTML).toMatchSnapshot();
       expect(container.querySelector("[inert]")).toBeNull();
       expect(container.querySelectorAll("button")).toHaveLength(3);

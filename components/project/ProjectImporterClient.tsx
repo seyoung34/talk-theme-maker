@@ -1805,7 +1805,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 className="relative flex-1 min-h-0 overflow-hidden"
                 style={{
                   paddingBottom: mobilePreviewClearance,
-                  transition: mobileSheetLiveHeight != null ? "none" : "padding-bottom 360ms cubic-bezier(0.22,1,0.36,1)",
+                  transition: mobileSheetLiveHeight != null ? "none" : "padding-bottom var(--tt-time-panel-enter) var(--tt-ease-layout)",
                 }}
               >
                 <MobileScaledPreview section={activeSection} framed={showPlatformToggle} placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>

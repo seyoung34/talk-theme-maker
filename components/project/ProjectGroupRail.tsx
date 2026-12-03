@@ -12,6 +12,7 @@ import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPrevie
 import { getStatusColorPreview } from "@/components/project/projectImporterHelpers";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
 // 이미지 슬롯의 현재 적용 미리보기 URL(상속 반영). 색상 슬롯은 대상이 아니다.
 function getSlotThumbnailUrl(
@@ -96,13 +97,15 @@ export function ProjectGroupRail({
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
     <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-4 overflow-hidden p-tt-2 md:max-h-none"}>
-        <div className={`relative flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "tt-selection-group lg:grid lg:overflow-visible lg:pb-0"}`}>
+        <div className={`relative flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
+          {variant === "panel" ? <SelectionIndicator activeKey={activeGroup} className="tt-group-indicator rounded-xl" /> : null}
           {groups.map((group) => (
             <button
               key={group}
               type="button"
               aria-pressed={group === activeGroup}
-              className="tt-editor-choice tt-press relative min-h-10 min-w-[104px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-tt-ink lg:min-w-0"
+              data-indicator-active={group === activeGroup ? "" : undefined}
+              className={`tt-editor-choice tt-press relative min-h-10 min-w-[104px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm text-tt-ink lg:min-w-0 ${group === activeGroup ? "font-bold" : "font-semibold"}`}
               onClick={() => onSelectGroup(group)}
             >
               {groupLabels[group]}
@@ -199,9 +202,10 @@ function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, 
   const isImageSlot = slot.kind !== "color";
   return (
     <div className="group relative">
-      <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press w-full rounded-xl px-3 py-3 pr-10 text-left ${desktop ? "" : "bg-white"}`} onClick={onSelect}>
+      <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press ${desktop ? "tt-slot-choice" : "bg-white"} w-full rounded-xl px-3 py-3 pr-10 text-left`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#111827]">{slot.label}</span>
+          {desktop && selected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-tt-ink" /> : null}
+          <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${desktop && selected ? "font-bold" : "font-semibold"}`}>{slot.label}</span>
           {linked ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-link">
               <Link2 size={11} aria-hidden="true" />

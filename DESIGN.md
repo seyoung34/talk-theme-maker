@@ -114,13 +114,30 @@ spacing:
 2026-12-01에 디자인 방향을 다시 정했다. 아래 "이전 결정" 내용(2026-11-04의 Playful Sky, Kakao Pop 랜딩·갤러리 결정과 Sky Pop 팔레트)은 **되돌린다.** 노랑(Kakao Yellow)·하늘색 브랜드 색은 폐기하고, 랜딩·갤러리·편집기 등 전 화면을 무채색으로 통일한다(D-1 A).
 
 - 팔레트: R=G=B 무채색 `--tt-*` 토큰. 값과 출처는 [docs/design-provenance.md](docs/design-provenance.md).
-- 글꼴: Pretendard(OFL), 아이콘: lucide(ISC), 색 선택: react-colorful(MIT), 모션: motion(MIT). Pretendard·motion은 새 의존성으로 승인되었고 아직 설치 전이다. 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- 글꼴: Pretendard(OFL), 아이콘: lucide(ISC), 색 선택: react-colorful(MIT), 모션: motion(MIT). 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - 밀도: 현재 편집기 밀도 유지. 모서리 반경은 12·18.
 - 레이아웃: 원본 유지(편집 화면은 중앙 창). 섹션 레일·헤더·미리보기는 factory 느낌에 가깝게 맞춘다.
-- 모션 단계: quick / snappy / panel / settle / bounce / dock / reduced. `prefers-reduced-motion`을 따른다.
+- 모션 단계: quick / press / snappy / panel / settle / bounce / selection / drawer / reduced. `prefers-reduced-motion`을 따른다.
 - 보류: 다크 모드, 핑크 팔레트.
 - 리디 문서 원문은 쓰지 않는다.
-- 이 결정은 문서 반영만 했다. 코드·스타일은 아직 바뀌지 않았고, 아래 이전 결정 문서가 현재 코드를 설명한다.
+- 아래 이전 결정은 과거 디자인의 기록이며 현재 구현의 기준이 아니다.
+
+## 모션 규칙
+
+반복 편집을 방해하지 않도록 작고 빠르게 움직이며, 선택과 키보드 포커스는 움직임이 없어도 분명해야 한다. JS spring 단계와 선택 이동의 제한은 `lib/motion.ts`, CSS 시간과 샘플 곡선은 `app/tokens.css`에 둔다. CSS의 spring 샘플과 원본 수치는 `tokens.css`의 주석에서 대응한다.
+
+| 상황 | 사용할 토큰·클래스 |
+|---|---|
+| 버튼·선택 항목 누름 | `tt-press`, CSS `--tt-press-scale`, `--tt-time-press`, `--tt-time-press-return`과 `--tt-ease-quick`; JS spring은 `spring.press` |
+| 섹션·그룹·플랫폼 선택 이동 | 항목들을 감싸는 컨테이너에 `SelectionIndicator` 하나와 `data-indicator-active`; `spring.selectionLead`, `spring.selectionTrail`, `selectionMotion` |
+| 패널·대화상자 등장 | `spring.panel` 또는 `--tt-ease-panel`, `--tt-time-panel-enter`; Radix에는 기존 `radix-dialog-*`, `radix-popover-content` 클래스 |
+| 서랍 | 너비는 `spring.drawer`, 내부 전환은 `--tt-ease-drawer-inner`와 시간 토큰; 직접 드래그 중에는 `spring.immediate` |
+| 퇴장 | CSS `--tt-ease-exit`과 `--tt-time-dialog-exit` / `--tt-time-popover-exit` / `--tt-time-tooltip-exit` |
+
+- 임의의 지속시간·곡선·spring 수치를 컴포넌트에 직접 쓰지 않는다. 필요한 새 동작은 공통 토큰과 사용처를 함께 정한다. 즉시 전환은 `spring.immediate` 또는 CSS `--tt-time-instant`를 쓴다.
+- 목록 항목마다 motion 컴포넌트를 감싸지 않는다. 이동 표시기 하나와 CSS 클래스를 재사용한다.
+- **새 모션은 모두 `prefers-reduced-motion` 처리가 필수다.** JS는 `useReducedMotion` 또는 `prefersReducedMotion()`으로 이동을 생략하고, CSS는 줄임 설정에서 상태가 즉시 표시되는지 확인한다. 포커스 링과 미리보기 선택 링은 유지한다.
+- 검증 시 1440px·1280px에서 양방향 및 짧은·긴 이동을 연속 프레임 캡처 또는 녹화로 확인한다. 빠른 재선택, 키보드, 스크롤, 크기가 다른 항목, 줄임 설정도 확인하고, 캡처가 불가능하면 그 한계를 보고한다. PR에서 토큰 사용과 줄임 처리를 확인한다.
 
 ## 이전 결정 (2026-11-04 외, 2026-12-01에 되돌림 — 삭제하지 않고 보존)
 
