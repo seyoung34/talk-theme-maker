@@ -1409,7 +1409,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   );
 
   const previewProps = {
-    passcodeMode,
+    passcodeMode: platform === "android" ? passcodeMode : "number" as const,
     onPasscodeModeChange: setPasscodeMode,
     analysis,
     activeSection: previewSection,
@@ -1964,21 +1964,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
                 <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
               <ProjectPreviewPanel
-                analysis={analysis}
-                activeSection={previewSection}
-                template={activeTemplate}
-                templateId={templateId}
-                slots={slots}
-                editorSlots={previewEditorSlots}
-                colors={colors}
-                selections={candidateSelections}
-                bubbleEdits={renderedPreviewBubbleEdits}
-                selectedSlotId={selectedSlot?.id}
-                selectionPulseKey={selectionPulseKey}
+                {...previewProps}
                 deviceFrame
                 className="aspect-[1080/2340] w-full"
-                onSelectSlot={selectPreviewSlot}
-                onNavigate={setPreviewSection}
               />
                 </div>
               </div>

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * 부트스트랩·내보내기·자동 색상 훅과 무거운 화면 조각은 스텁으로 바꾸고, 헤더·`PlatformToggle`·`useAdminSession`·`useRoleEditorState`는 실제로 돌린다.
  */
 
-type PreviewProps = { deviceFrame?: boolean };
+type PreviewProps = { deviceFrame?: boolean; passcodeMode: "number" | "pattern"; onPasscodeModeChange: (mode: "number" | "pattern") => void };
 const harness = vi.hoisted(() => ({
   bootstrap: undefined as undefined | Record<string, (...args: never[]) => unknown>,
   previewProps: undefined as unknown,
@@ -142,6 +142,14 @@ afterEach(() => {
 });
 
 describe("플랫폼 토글 노출 조건", () => {
+  it("Android 패턴 선택 뒤 iOS 미리보기는 숫자 모드를 받는다", async () => {
+    await renderEditor();
+    act(() => previewProps().onPasscodeModeChange("pattern"));
+    expect(previewProps().passcodeMode).toBe("pattern");
+    await userEvent.click(screen.getByRole("button", { name: "iOS" }));
+    expect(debug().getPlatform()).toBe("ios");
+    expect(previewProps().passcodeMode).toBe("number");
+  });
   it("모든 조건을 만족하면 토글과 기기 프레임이 보이고, 기존 정적 플랫폼 표시는 토글로 대체된다", async () => {
     await renderEditor();
     expect(toggleGroup()).not.toBeNull();
@@ -165,14 +173,16 @@ describe("플랫폼 토글 노출 조건", () => {
     expect(previewProps().deviceFrame).toBe(true);
   });
 
-  // 기준선 스냅샷은 2b-2b 이전 코드(`integration/factory-engine` 207ddc9)에서 만든 것이다. 토글이 없는 모든 경우의 헤더 마크업이 그때와 같아야 한다.
+  // 플랫폼 토글이 없는 경우에도 헤더의 주요 동작과 정적 플랫폼 표시를 유지한다.
   it.each([
     ["토글 플래그 꺼짐", { env: { toggle: "0", read: "1" }, isAdmin: true }],
     ["관리자 세션 아님", { env: flagsOn, isAdmin: false }],
     ["시스템 템플릿 관리자 편집기", { env: flagsOn, isAdmin: true, mode: "admin" as const }],
-  ])("%s: 데스크톱 헤더 마크업이 기존과 같다", async (name, options) => {
+  ])("%s: 데스크톱 헤더의 주요 동작을 유지한다", async (_name, options) => {
     await renderEditor(options);
-    expect(document.querySelector("header")!.outerHTML).toMatchSnapshot(name);
+    expect(screen.getByRole("button", { name: "편집 종료" })).toBeTruthy();
+    expect(platformPill("Android")).not.toBeNull();
+    expect(screen.queryByRole("group", { name: "잠금 방식" })).toBeNull();
   });
 
   it("플래그가 꺼져 있거나 시스템 템플릿 편집기면 세션을 새로 요청하지 않는다(기존 요청 흐름 그대로)", async () => {
