@@ -84,6 +84,19 @@ describe("SelectionIndicator", () => {
     expect(parent.querySelector('[data-indicator-active]')?.textContent).toBe("B");
   });
 
+  it("includes the parent scroll offset when positioning the indicator", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const y = this.dataset.item === "b" ? 80 : 0;
+      const height = this.dataset.item ? 40 : 200;
+      return { x: 0, y, left: 0, right: 100, top: y, bottom: y + height, width: 100, height, toJSON: () => ({}) };
+    });
+    const view = (active: string) => <div><SelectionIndicator activeKey={active} /><button data-item="a" data-indicator-active={active === "a" ? "" : undefined}>A</button><button data-item="b" data-indicator-active={active === "b" ? "" : undefined}>B</button></div>;
+    const { container, rerender } = render(view("a"));
+    Object.defineProperty(container.firstElementChild!, "scrollTop", { configurable: true, value: 30 });
+    rerender(view("b"));
+    expect(container.querySelector("span")?.style.top).toBe("110px");
+  });
+
   it("jumps to the target under reduced motion", async () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
