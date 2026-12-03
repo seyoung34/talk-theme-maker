@@ -1,0 +1,358 @@
+import { useCallback, useRef, useState } from "react";
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
+import type { ComposeRoleBubblesFn } from "@/lib/theme/engineResult/applyToEditor";
+import { composedBubblesToRoleDraft } from "@/lib/theme/engineResult/compose/roleDraftPatch";
+import { defaultSideConfig, toDesignSpec } from "@/lib/theme/engineResult/compose/config";
+import { bubbleRole, type GeneratedBubble, type GeneratedBubbleSet } from "@/lib/theme/engineResult/compose/dom/generate";
+import { listSlotAssetPaths, parseEngineResultManifest, type EngineResultManifest } from "@/lib/theme/engineResult/manifest";
+import { createEmptyThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
+import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
+import { getThemeSlots, type ThemeTemplateId } from "@/lib/theme/templates";
+import type { BubbleGeometry, ThemePlatform } from "@/lib/theme/types";
+import { useRoleEditorState } from "./useRoleEditorState";
+import { useAiResultApply } from "./useAiResultApply";
+
+function loadFixtureManifest(): EngineResultManifest {
+  const parsed = parseEngineResultManifest(structuredClone(fixture));
+  if (!parsed.ok) throw new Error(parsed.issues.join("\n"));
+  return parsed.manifest;
+}
+
+function filesOf(manifest: EngineResultManifest): Map<string, Blob> {
+  const sizes = new Map(manifest.assets.map((asset) => [asset.path, asset.bytes]));
+  const paths = new Set<string>([
+    ...listSlotAssetPaths(manifest, "ios"),
+    ...listSlotAssetPaths(manifest, "android"),
+  ]);
+  return new Map([...paths].map((path) => [path, new Blob([new Uint8Array(sizes.get(path) ?? 0)])]));
+}
+
+function fakeComposedBubbleSet(): GeneratedBubbleSet {
+  const geometry: BubbleGeometry = {
+    stretch: { x: 40, y: 30 },
+    contentInsets: { top: 10, right: 12, bottom: 10, left: 12 },
+  };
+  const decoMe = new File(["deco-me"], "deco-me.png", { type: "image/png" });
+  const decoYou = new File(["deco-you"], "deco-you.png", { type: "image/png" });
+  const bubbles: GeneratedBubble[] = (["me", "you"] as const).flatMap((side) =>
+    (["first", "group"] as const).map((variant) => {
+      const role = bubbleRole(side, variant);
+      const file = new File(["bubble"], `ios-${role}.png`, { type: "image/png" });
+      return {
+        role,
+        side,
+        variant,
+        file,
+        geometry,
+        asset: { platform: "ios", role, variant, file, geometry },
+        warnings: [],
+        geometryErrors: [],
+        assetWarnings: [],
+        fit: { canvasBefore: { width: 250, height: 230 }, canvasAfter: { width: 250, height: 230 }, stretchSource: "auto" },
+      };
+    }),
+  );
+  return {
+    bubbles,
+    recipes: {
+      me: toDesignSpec("me", { ...defaultSideConfig("me"), decorationFile: decoMe }),
+      you: toDesignSpec("you", { ...defaultSideConfig("you"), decorationFile: decoYou }),
+    },
+    decorationSources: {
+      me: { "builder-deco-me": decoMe },
+      you: { "builder-deco-you": decoYou },
+    },
+    textColor: { me: "#111111", you: "#222222" },
+  };
+}
+
+function renderApplyHarness(options?: {
+  initialPlatform?: ThemePlatform;
+  initialDraft?: ThemeDraft;
+  roleDraftEnabled?: boolean;
+  busy?: boolean;
+  composeBubbles?: ComposeRoleBubblesFn;
+}) {
+  const roleDraftEnabled = options?.roleDraftEnabled ?? true;
+  const flushAutosave = vi.fn(async () => ({ ok: true }));
+  const initialPlatform = options?.initialPlatform ?? "ios";
+  const initialDraft = options?.initialDraft ?? createEmptyThemeDraft();
+
+  const rendered = renderHook(
+    ({ busy, templateId }: { busy: boolean; templateId: ThemeTemplateId }) => {
+      const [platform, setPlatform] = useState<ThemePlatform>(initialPlatform);
+      const [draft, setDraft] = useState<ThemeDraft>(initialDraft);
+      const draftRef = useRef(draft);
+      draftRef.current = draft;
+
+      const getDraft = useCallback(() => draftRef.current, []);
+      const replaceDraft = useCallback((next: ThemeDraft) => {
+        draftRef.current = next;
+        setDraft(next);
+      }, []);
+
+      const isBusy = useCallback(() => busy, [busy]);
+
+      const roleEditor = useRoleEditorState({
+        enabled: roleDraftEnabled,
+        platform,
+        setPlatform,
+        draft,
+        getDraft,
+        replaceDraft,
+        guard: {
+          ready: true,
+          activeSystemTemplate: false,
+          activeUserTemplate: false,
+        },
+        isBusy,
+      });
+
+      // Initialize seed once for tests with custom initialDraft
+      const seededOnceRef = useRef(false);
+      if (!seededOnceRef.current && roleDraftEnabled) {
+        seededOnceRef.current = true;
+        const initialRole = createRoleDraftFromView(initialDraft, initialPlatform, templateId);
+        roleEditor.seedRoleDraft(initialRole);
+      }
+
+      const aiApply = useAiResultApply({
+        roleDraftEnabled,
+        platform,
+        templateId,
+        isBusy,
+        getDraft,
+        getRoleDraft: roleEditor.getRoleDraft,
+        seedRoleDraft: roleEditor.seedRoleDraft,
+        replaceDraft,
+        flushAutosave,
+        composeBubbles: options?.composeBubbles,
+      });
+
+      return {
+        platform,
+        draft,
+        roleDraft: roleEditor.roleDraft,
+        switchPlatform: roleEditor.switchPlatform,
+        aiApply,
+      };
+    },
+    {
+      initialProps: {
+        busy: options?.busy ?? false,
+        templateId: "basic" as ThemeTemplateId,
+      },
+    },
+  );
+
+  return { ...rendered, flushAutosave };
+}
+
+describe("useAiResultApply (S2 + S3)", () => {
+  it("applies engine result via seedRoleDraft + replaceDraft + flushAutosave and preserves values across iOS <-> Android roundtrip", async () => {
+    const manifest = loadFixtureManifest();
+    const files = filesOf(manifest);
+    const composedSet = fakeComposedBubbleSet();
+    const composeBubbles: ComposeRoleBubblesFn = vi.fn<ComposeRoleBubblesFn>(async (draft) => ({
+      ok: true as const,
+      draft: composedBubblesToRoleDraft(draft, composedSet),
+    }));
+
+    const { result, flushAutosave } = renderApplyHarness({ initialPlatform: "ios", composeBubbles });
+
+    let outcome: Awaited<ReturnType<typeof result.current.aiApply.applyEngineResult>> | undefined;
+    await act(async () => {
+      outcome = await result.current.aiApply.applyEngineResult(manifest, files);
+    });
+
+    expect(outcome?.ok).toBe(true);
+    if (!outcome?.ok) return;
+    expect(outcome.summary.bubbleFallback).toBeNull();
+    expect(outcome.summary.report.needsResize.map((entry) => entry.role).sort()).toEqual(["profile_image_1", "theme_icon"]);
+    expect(flushAutosave).toHaveBeenCalledTimes(1);
+    expect(result.current.aiApply.canUndoAiApply).toBe(true);
+
+    const iosSlots = getThemeSlots("ios");
+    const myBubbleIosSlot = iosSlots.find((s) => s.role === "bubble_me_1")!;
+    expect(result.current.draft.uploads[myBubbleIosSlot.id]?.[0]?.file?.name).toBe("ios-bubble_me_1.png");
+    expect(result.current.draft.bubbleGeometry[myBubbleIosSlot.id]).toBeDefined();
+
+    const iosDraftBeforeSwitch = result.current.draft;
+
+    // Switch iOS -> Android -> iOS and verify canonical values are preserved
+    act(() => {
+      const switched = result.current.switchPlatform("android");
+      expect(switched).toEqual({ ok: true });
+    });
+    expect(result.current.platform).toBe("android");
+    const androidSlots = getThemeSlots("android");
+    const androidThemeIcon = androidSlots.find((s) => s.role === "theme_icon")!;
+    expect(result.current.draft.uploads[androidThemeIcon.id]).toHaveLength(1);
+
+    act(() => {
+      const switchedBack = result.current.switchPlatform("ios");
+      expect(switchedBack).toEqual({ ok: true });
+    });
+    expect(result.current.platform).toBe("ios");
+    expect(result.current.draft.colors).toEqual(iosDraftBeforeSwitch.colors);
+    expect(Object.keys(result.current.draft.uploads).sort()).toEqual(Object.keys(iosDraftBeforeSwitch.uploads).sort());
+    expect(result.current.draft.uploads[myBubbleIosSlot.id]?.[0]?.file?.name).toBe("ios-bubble_me_1.png");
+  });
+
+  it("applies non-bubble assets on bubble compose failure, sets bubbleFallback, and retries successfully", async () => {
+    const manifest = loadFixtureManifest();
+    const files = filesOf(manifest);
+    const composedSet = fakeComposedBubbleSet();
+    let shouldFail = true;
+    const composeBubbles: ComposeRoleBubblesFn = vi.fn<ComposeRoleBubblesFn>(async (draft) => {
+      if (shouldFail) {
+        return { ok: false as const, issues: ["말풍선 캔버스 합성 실패"] };
+      }
+      return { ok: true as const, draft: composedBubblesToRoleDraft(draft, composedSet) };
+    });
+
+    const { result, flushAutosave } = renderApplyHarness({ initialPlatform: "ios", composeBubbles });
+
+    await act(async () => {
+      const outcome = await result.current.aiApply.applyEngineResult(manifest, files);
+      expect(outcome.ok).toBe(true);
+    });
+
+    // Non-bubble role (e.g. theme_icon) was applied despite bubble failure
+    const iosSlots = getThemeSlots("ios");
+    const themeIconSlot = iosSlots.find((s) => s.role === "theme_icon")!;
+    const bubbleSlot = iosSlots.find((s) => s.role === "bubble_me_1")!;
+    expect(result.current.draft.uploads[themeIconSlot.id]).toHaveLength(1);
+    expect(result.current.draft.uploads[bubbleSlot.id]).toBeUndefined();
+    expect(result.current.aiApply.bubbleFallback).toEqual({
+      issues: ["말풍선 캔버스 합성 실패"],
+      canRetry: true,
+    });
+    expect(flushAutosave).toHaveBeenCalledTimes(1);
+
+    // Retry bubble compose and succeed
+    shouldFail = false;
+    await act(async () => {
+      const retryOutcome = await result.current.aiApply.retryBubbleCompose();
+      expect(retryOutcome).toEqual({ ok: true });
+    });
+
+    expect(result.current.aiApply.bubbleFallback).toBeNull();
+    expect(result.current.draft.uploads[bubbleSlot.id]?.[0]?.file?.name).toBe("ios-bubble_me_1.png");
+    expect(result.current.draft.uploads[themeIconSlot.id]).toHaveLength(1);
+    expect(flushAutosave).toHaveBeenCalledTimes(2);
+  });
+
+  it("snapshots previous state before apply and restores it completely on undoAiApply", async () => {
+    const manifest = loadFixtureManifest();
+    const files = filesOf(manifest);
+    const composeBubbles: ComposeRoleBubblesFn = vi.fn<ComposeRoleBubblesFn>(async (draft) => ({
+      ok: true as const,
+      draft: composedBubblesToRoleDraft(draft, fakeComposedBubbleSet()),
+    }));
+
+    const iosSlots = getThemeSlots("ios");
+    const mainBgColorSlot = iosSlots.find((s) => s.role === "main_background_color")!;
+    const mainBgSlot = iosSlots.find((s) => s.role === "theme_icon")!;
+    const colorKey = mainBgColorSlot.colorKey ?? mainBgColorSlot.id;
+    const customFile = new File(["user"], "user-custom.png", { type: "image/png" });
+    const initialDraft: ThemeDraft = {
+      ...createEmptyThemeDraft(),
+      colors: { [colorKey]: "#abcdef" },
+      uploads: {
+        [mainBgSlot.id]: [{ id: `${mainBgSlot.id}:upload:1`, file: customFile, source: "user" }],
+      },
+      candidateSelections: { [mainBgSlot.id]: `${mainBgSlot.id}:upload:1` },
+    };
+
+    const { result, flushAutosave } = renderApplyHarness({
+      initialPlatform: "ios",
+      initialDraft,
+      composeBubbles,
+    });
+
+    await act(async () => {
+      await result.current.aiApply.applyEngineResult(manifest, files);
+    });
+
+    expect(result.current.draft.colors[colorKey]).not.toBe("#abcdef");
+    expect(result.current.aiApply.canUndoAiApply).toBe(true);
+
+    await act(async () => {
+      const undoOutcome = await result.current.aiApply.undoAiApply();
+      expect(undoOutcome).toEqual({ ok: true });
+    });
+
+    expect(result.current.draft.colors[colorKey]).toBe("#abcdef");
+    expect(result.current.draft.uploads[mainBgSlot.id]?.[0]?.file).toBe(customFile);
+    expect(result.current.roleDraft?.colors.main_background_color).toBe("#abcdef");
+    expect(result.current.aiApply.canUndoAiApply).toBe(false);
+    expect(flushAutosave).toHaveBeenCalledTimes(2);
+
+    // Snapshot is consumed after undo
+    await act(async () => {
+      const secondUndo = await result.current.aiApply.undoAiApply();
+      expect(secondUndo).toEqual({ ok: false, reason: "no-snapshot" });
+    });
+  });
+
+  it("expires snapshot on platform switch, template switch, and clearAiApplyState", async () => {
+    const manifest = loadFixtureManifest();
+    const files = filesOf(manifest);
+    const composeBubbles: ComposeRoleBubblesFn = vi.fn<ComposeRoleBubblesFn>(async (draft) => ({
+      ok: true as const,
+      draft: composedBubblesToRoleDraft(draft, fakeComposedBubbleSet()),
+    }));
+
+    const { result, rerender } = renderApplyHarness({ initialPlatform: "ios", composeBubbles });
+
+    // 1. Platform switch expires snapshot
+    await act(async () => {
+      await result.current.aiApply.applyEngineResult(manifest, files);
+    });
+    expect(result.current.aiApply.canUndoAiApply).toBe(true);
+    act(() => {
+      result.current.switchPlatform("android");
+    });
+    expect(result.current.aiApply.canUndoAiApply).toBe(false);
+
+    // 2. Template switch expires snapshot
+    await act(async () => {
+      await result.current.aiApply.applyEngineResult(manifest, files);
+    });
+    expect(result.current.aiApply.canUndoAiApply).toBe(true);
+    rerender({ busy: false, templateId: "minimal" as ThemeTemplateId });
+    expect(result.current.aiApply.canUndoAiApply).toBe(false);
+
+    // 3. New project (clearAiApplyState) expires snapshot
+    await act(async () => {
+      await result.current.aiApply.applyEngineResult(manifest, files);
+    });
+    expect(result.current.aiApply.canUndoAiApply).toBe(true);
+    act(() => {
+      result.current.aiApply.clearAiApplyState();
+    });
+    expect(result.current.aiApply.canUndoAiApply).toBe(false);
+  });
+
+  it("rejects applyEngineResult when roleDraftEnabled is false or isBusy is true", async () => {
+    const manifest = loadFixtureManifest();
+    const files = filesOf(manifest);
+
+    const disabledHarness = renderApplyHarness({ roleDraftEnabled: false });
+    await act(async () => {
+      const outcome = await disabledHarness.result.current.aiApply.applyEngineResult(manifest, files);
+      expect(outcome).toEqual({ ok: false, reason: "disabled" });
+    });
+    expect(disabledHarness.flushAutosave).not.toHaveBeenCalled();
+
+    const busyHarness = renderApplyHarness({ roleDraftEnabled: true, busy: true });
+    await act(async () => {
+      const outcome = await busyHarness.result.current.aiApply.applyEngineResult(manifest, files);
+      expect(outcome).toEqual({ ok: false, reason: "busy" });
+    });
+    expect(busyHarness.flushAutosave).not.toHaveBeenCalled();
+  });
+});

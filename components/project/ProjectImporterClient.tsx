@@ -52,6 +52,7 @@ import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
 import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
+import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
 import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
@@ -751,10 +752,24 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     templateId,
   });
 
+  const aiResultApply = useAiResultApply({
+    roleDraftEnabled,
+    platform,
+    templateId,
+    activeTemplateKey: `${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`,
+    isBusy: isPlatformSwitchBusy,
+    getDraft,
+    getRoleDraft,
+    seedRoleDraft,
+    replaceDraft,
+    flushAutosave,
+    skipDefaultSelectionReset,
+  });
+
   const exportExitGuardActive = isExporting && !isExportQueued;
   // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
   // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
-  platformSwitchBusyRef.current = isSavingTemplate || isSavingSystemTemplate || isExporting || isPreparingExport || exportDialogOpen || saveDialogOpen || systemSaveDialogOpen || exitConfirmOpen || bubbleBuilderOpen;
+  platformSwitchBusyRef.current = isSavingTemplate || isSavingSystemTemplate || isExporting || isPreparingExport || exportDialogOpen || saveDialogOpen || systemSaveDialogOpen || exitConfirmOpen || bubbleBuilderOpen || aiResultApply.applying;
   const hasPendingSlotReads = pendingSlotReadCount > 0;
   const hasPendingMaterialization = hasPendingSlotReads || pendingBubbleDecorationReads;
   shouldConfirmExitRef.current = hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization;
@@ -951,6 +966,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
   const startDefaultTemplate = () => {
     clearAutoColorUndo();
+    aiResultApply.clearAiApplyState();
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });
     skipDefaultSelectionResetRef.current = true;
