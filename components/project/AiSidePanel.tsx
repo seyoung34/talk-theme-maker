@@ -783,21 +783,15 @@ export function AiSidePanel({
       </form>
 
       {config && !config.engineConfigured && (
-        <div className="tt-ai-reply mt-3">
-          <strong>✳ 로컬 테스트 픽스처</strong>
-          <p>
-            <code>TALKTHEME_ENGINE_URL</code>이 설정되지 않아 내장 테스트 픽스처로 <code>/edit</code> 적용·되돌리기 흐름을 바로 시험할 수 있습니다.
-          </p>
-          {configError && <p className="text-[11px] text-tt-ink-muted">{configError}</p>}
-          <button
+        <button
             type="button"
             onClick={handleLoadFixture}
+            title={configError ?? undefined}
             disabled={applying || isGenerating}
-            className="tt-press mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-tt-line-strong bg-tt-surface px-3 py-1.5 text-xs font-semibold text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50"
+            className="tt-press mt-3 self-start text-xs font-medium text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50"
           >
             테스트 픽스처 불러오기
-          </button>
-        </div>
+        </button>
       )}
 
       <hr className="tt-ai-divider" />

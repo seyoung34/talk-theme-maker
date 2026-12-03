@@ -313,6 +313,7 @@
 [data-indicator-ready] > .tt-editor-choice[aria-pressed="true"][data-indicator-active] { background-color: transparent; }
 .tt-section-indicator { background: var(--tt-choice-selected); box-shadow: var(--tt-shadow-selection); }
 .tt-group-indicator { background: #d4d4d4; box-shadow: inset 0 0 0 1px #b8b8b8; }
+[data-theme="dark"] .tt-group-indicator { background: #3a3a3a; box-shadow: inset 0 0 0 1px #525252; }
 .tt-slot-choice[aria-pressed="true"] { background: var(--tt-choice-slot-selected); animation: tt-slot-selected var(--tt-time-small-enter) var(--tt-ease-snappy); }
 @keyframes tt-slot-selected { from { transform: scale(.98); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tt-slot-choice[aria-pressed="true"] { animation: none; } }
@@ -354,10 +355,11 @@
 }
 .tt-thin-scroll {
   scrollbar-gutter: stable;
-  scrollbar-width: thin !important;
-  scrollbar-color: var(--tt-line-strong) transparent !important;
 }
-.tt-thin-scroll::-webkit-scrollbar { width: 7px !important; height: 7px !important; }
+@supports not selector(::-webkit-scrollbar) {
+  .tt-thin-scroll { scrollbar-width: thin !important; scrollbar-color: var(--tt-line-strong) transparent !important; }
+}
+.tt-thin-scroll::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
 .tt-thin-scroll::-webkit-scrollbar-track { background: transparent !important; }
 .tt-thin-scroll::-webkit-scrollbar-thumb { background-color: var(--tt-line-strong) !important; border-radius: 999px; }
 .tt-thin-scroll:hover::-webkit-scrollbar-thumb,
