@@ -204,6 +204,7 @@ export type AiSidePanelProps = {
   ) => Promise<ApplyEngineResultOutcome>;
   onRetryBubbleCompose: () => Promise<RetryBubbleComposeOutcome>;
   onUndoAiApply: () => Promise<UndoAiApplyOutcome>;
+  onLastJobIdChange?: (jobId: string | null) => void;
 };
 
 export function AiSidePanel({
@@ -214,6 +215,7 @@ export function AiSidePanel({
   onApplyEngineResult,
   onRetryBubbleCompose,
   onUndoAiApply,
+  onLastJobIdChange,
 }: AiSidePanelProps) {
   const conceptId = useId();
   const stepsDetailsId = useId();
@@ -242,6 +244,13 @@ export function AiSidePanel({
   const cancelledRef = useRef(false);
   const lastInputRef = useRef<{ concept: string; quality: number; bubbleStructure: AiBubbleStructureOption; files: File[] } | null>(null);
   const onScrollActivity = useScrollbarActivity();
+
+  const currentEngineJobId = pollingJobId ?? jobStatus?.id ?? (staged?.source === "engine" ? staged.jobId : null);
+  useEffect(() => {
+    if (currentEngineJobId) {
+      onLastJobIdChange?.(currentEngineJobId);
+    }
+  }, [currentEngineJobId, onLastJobIdChange]);
 
   useEffect(() => {
     const urls = files.map((file) => URL.createObjectURL(file));

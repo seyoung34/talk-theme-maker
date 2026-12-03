@@ -146,6 +146,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   useEffect(() => setPreviewSection(activeSection), [activeSection]);
   const showLocalReview = process.env.NODE_ENV !== "production" && isLocalReviewEnabled();
   const [localReviewOpen, setLocalReviewOpen] = useState(false);
+  const [lastAiJobId, setLastAiJobId] = useState<string | null>(null);
   const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
   const [selectionPulseKey, setSelectionPulseKey] = useState(0);
@@ -2005,6 +2006,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                       <LocalReviewPanel
                         report={localReviewReport}
                         aiSummary={aiResultApply.lastSummary}
+                        lastAiJobId={lastAiJobId}
                         previewSection={previewSection}
                         onPreviewSection={setPreviewSection}
                         onGoToSlot={selectPreviewSlot}
@@ -2064,6 +2066,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                         onApplyEngineResult={aiResultApply.applyEngineResult}
                         onRetryBubbleCompose={aiResultApply.retryBubbleCompose}
                         onUndoAiApply={aiResultApply.undoAiApply}
+                        onLastJobIdChange={setLastAiJobId}
                       />
                     ) : undefined)
                   }
@@ -2077,6 +2080,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   <LocalReviewPanel
                     report={localReviewReport}
                     aiSummary={aiResultApply.lastSummary}
+                    lastAiJobId={lastAiJobId}
                     previewSection={previewSection}
                     onPreviewSection={setPreviewSection}
                     onGoToSlot={selectPreviewSlot}

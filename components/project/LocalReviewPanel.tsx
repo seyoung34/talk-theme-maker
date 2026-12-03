@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertOctagon, AlertTriangle, Info } from "lucide-react";
+import { LocalEngineReviewSection } from "@/components/project/LocalEngineReviewSection";
 import type { LocalReviewReport, ReviewItem, ReviewSeverity } from "@/components/project/localReview";
 import { sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { EngineApplySummary } from "@/lib/theme/engineResult/applyToEditor";
@@ -9,6 +10,7 @@ import type { ThemeSection } from "@/lib/theme/types";
 export type LocalReviewPanelProps = {
   report: LocalReviewReport;
   aiSummary?: EngineApplySummary | null;
+  lastAiJobId?: string | null;
   previewSection: ThemeSection;
   onPreviewSection: (section: ThemeSection) => void;
   onGoToSlot: (slotId: string) => void;
@@ -72,6 +74,7 @@ function ReviewItemRow({ item, onGoToSlot }: { item: ReviewItem; onGoToSlot: (sl
 export function LocalReviewPanel({
   report,
   aiSummary = null,
+  lastAiJobId = null,
   previewSection,
   onPreviewSection,
   onGoToSlot,
@@ -212,6 +215,9 @@ export function LocalReviewPanel({
           ) : null}
         </section>
       ) : null}
+
+      {/* 로컬 엔진 검토 (읽기 전용) */}
+      <LocalEngineReviewSection lastJobId={lastAiJobId} />
     </section>
   );
 }
