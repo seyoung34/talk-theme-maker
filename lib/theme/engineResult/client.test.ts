@@ -43,7 +43,7 @@ describe("engineResult client", () => {
   it("downloads manifest and referenced asset blobs from the proxy API", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.endsWith("/files/result-manifest.json")) {
+      if (url === "/api/ai/jobs/job-abc/manifest") {
         return new Response(JSON.stringify(fixture), {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -59,6 +59,6 @@ describe("engineResult client", () => {
     const downloaded = await downloadAiJobResult("job-abc");
     expect(downloaded.manifest.jobId).toBe(fixture.jobId);
     expect(downloaded.files.size).toBeGreaterThan(0);
-    expect(fetchMock).toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith("/api/ai/jobs/job-abc/manifest", { cache: "no-store" });
   });
 });

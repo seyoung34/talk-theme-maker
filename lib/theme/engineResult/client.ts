@@ -177,10 +177,7 @@ function jobFileUrl(jobId: string, assetPath: string): string {
 export async function downloadAiJobResult(
   jobId: string,
 ): Promise<{ manifest: EngineResultManifest; files: Map<string, Blob> }> {
-  let manifestRes = await fetch(jobFileUrl(jobId, "result-manifest.json"), { cache: "no-store" });
-  if (manifestRes.status === 404) {
-    manifestRes = await fetch(jobFileUrl(jobId, "manifest.json"), { cache: "no-store" });
-  }
+  const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest`, { cache: "no-store" });
   if (!manifestRes.ok) {
     throw await readErrorPayload(manifestRes, "결과 매니페스트를 가져오지 못했습니다.");
   }
