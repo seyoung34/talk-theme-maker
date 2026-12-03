@@ -53,6 +53,7 @@ import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorStat
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
+import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
@@ -118,6 +119,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [templateId, setTemplateId] = useState<ThemeTemplateId>("basic");
   const [initialLoadState, setInitialLoadState] = useState<InitialLoadState>({ status: "idle" });
   const [platform, setPlatform] = useState<ThemePlatform>("android");
+  const [passcodeMode, setPasscodeMode] = useState<"number" | "pattern">("number");
   const [activeSection, setActiveSection] = useState<ThemeSection>("main");
   const [previewSection, setPreviewSection] = useState<ThemeSection>("main");
   useEffect(() => setPreviewSection(activeSection), [activeSection]);
@@ -1407,6 +1409,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   );
 
   const previewProps = {
+    passcodeMode,
+    onPasscodeModeChange: setPasscodeMode,
     analysis,
     activeSection: previewSection,
     template: activeTemplate,
@@ -1765,7 +1769,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               </div>
 
               <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
-                {showPlatformToggle ? <div className="absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2">{platformToggle("default")}</div> : null}
+                <div className="absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2"><PasscodeModeControls visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} platformControl={showPlatformToggle ? platformToggle("default") : undefined} /></div>
                 <Tooltip.Provider delayDuration={260}>
                   {isAdminMode ? (
                     <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
@@ -1796,6 +1800,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
                 onExport={() => requestExport()}
               />
+              {activeSection === "passcode" && platform === "android" ? <div className="relative flex h-12 shrink-0 items-center justify-center"><PasscodeModeControls visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
               <div
                 className="relative flex-1 min-h-0 overflow-hidden"
                 style={{
