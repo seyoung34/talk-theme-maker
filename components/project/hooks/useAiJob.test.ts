@@ -14,6 +14,8 @@ vi.mock("@/lib/theme/engineResult/client", async (importOriginal) => {
   return {
     ...actual,
     downloadAiJobResult: vi.fn(),
+    requestAiRevision: vi.fn(),
+    getAiJobStatus: actual.getAiJobStatus,
   };
 });
 
@@ -101,6 +103,38 @@ describe("deriveAiJobProgress", () => {
   });
 });
 
+describe("revision lifecycle", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); window.sessionStorage.clear(); });
+  it("uses a fresh confirmation key and retains the key on network retry", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ engineConfigured: true, engineHost: null })));
+    const request = vi.mocked(client.requestAiRevision);
+    request.mockResolvedValueOnce({ httpStatus: 200, response: { status: "confirm", reason: "ambiguous", options: ["character"], suggested: ["character"], preserved: [], unsupported: [], wording: {} } });
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    await act(async () => { await result.current.submitRevision({ jobId: "job", instruction: "통통하게" }, { appliedRevision: 1 }); });
+    expect(result.current.revisionPhase.phase).toBe("confirm");
+    const firstKey = request.mock.calls[0][1].idempotencyKey;
+    request.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { await result.current.confirmRevision(["character"]); });
+    const confirmedKey = request.mock.calls[1][1].idempotencyKey;
+    expect(confirmedKey).not.toBe(firstKey);
+    request.mockResolvedValueOnce({ httpStatus: 200, response: { status: "nothing", preserved: [] } });
+    await act(async () => { await result.current.retryRevision(); });
+    expect(request.mock.calls[2][1].idempotencyKey).toBe(confirmedKey);
+  });
+  it.each(["succeeded", "partial", "failed"] as const)("resumes revision to %s", async (state) => {
+    const client = await import("@/lib/theme/engineResult/client");
+    const revision = { id: "rev-1", state, targets: ["character"], preserved: [], createdAt: "2026-12-04T00:00:00Z", imageCalls: 1, failures: [{ kind: "character", whatKo: "실패 안내" }], noticesKo: [], baseManifestRevision: 1, links: { manifest: "/manifest" } };
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(Response.json({ revisions: [revision] }))));
+    const fixture = client.loadFixtureEngineResult();
+    vi.mocked(client.downloadAiJobResult).mockResolvedValue({ ...fixture, changes: { since: 1, slotIds: [] } });
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    act(() => result.current.resumeRevision("job", "rev-1", 1));
+    await waitFor(() => expect(result.current.revisionPhase.phase).toBe(state === "failed" ? "failed" : "staged"));
+    if (state !== "failed") expect(client.downloadAiJobResult).toHaveBeenCalledWith("job", { since: 1, reuse: undefined });
+  });
+});
+
 describe("useAiJob", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -127,6 +161,7 @@ describe("useAiJob", () => {
   it("tracks unread ready state when panel is closed and clears it on panel open or markApplied", async () => {
     const client = await import("@/lib/theme/engineResult/client");
     vi.mocked(client.downloadAiJobResult).mockResolvedValue({
+      changes: null,
       manifest: {
         jobId: "job-1",
         plan: { titleKo: "고양이" },
@@ -246,6 +281,7 @@ describe("useAiJob", () => {
   it("supports resume(), idempotency for same jobId, idempotencyKey forwarding, and active job restore", async () => {
     const client = await import("@/lib/theme/engineResult/client");
     vi.mocked(client.downloadAiJobResult).mockResolvedValue({
+      changes: null,
       manifest: {
         jobId: "job-resume",
         plan: { titleKo: "이어받기" },

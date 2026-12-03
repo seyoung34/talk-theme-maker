@@ -14,6 +14,18 @@ import type { ThemePlatform, ThemeSlotKind } from "@/lib/theme/types";
 
 export const ENGINE_RESULT_VERSION = 1;
 
+/** 변경 메타데이터는 기존 매니페스트 파서와 독립적으로 읽는다. */
+export function readManifestChanges(raw: unknown): { since: number; slotIds: string[] } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (!Number.isSafeInteger(r.changedSince) || (r.changedSince as number) < 1 || !Array.isArray(r.changedSlotIds) || r.changedSlotIds.length > 300) return null;
+  const parsed = parseEngineResultManifest(raw);
+  if (!parsed.ok) return null;
+  const ids = new Set([...parsed.manifest.slots.ios, ...parsed.manifest.slots.android].map((s) => s.slotId));
+  if (!r.changedSlotIds.every((id) => typeof id === "string" && ids.has(id))) return null;
+  return { since: r.changedSince as number, slotIds: [...new Set(r.changedSlotIds as string[])] };
+}
+
 export const engineBubbleRoles = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const;
 export type EngineBubbleRole = (typeof engineBubbleRoles)[number];
 
