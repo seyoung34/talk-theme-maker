@@ -523,9 +523,9 @@ export default function TemplateGalleryClient() {
     <main className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       {/* 랜딩과 동일한 결의 단일 배경 레이어 */}
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute left-[-9rem] top-[4%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.38),transparent_68%)] blur-3xl" />
-        <div className="absolute right-[-9rem] top-[10%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.14),transparent_70%)] blur-3xl" />
-        <div className="absolute left-[-8rem] bottom-[6%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,rgba(190,190,190,0.28),transparent_70%)] blur-3xl" />
+        <div className="absolute left-[-9rem] top-[4%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_68%)] blur-3xl" />
+        <div className="absolute right-[-9rem] top-[10%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_70%)] blur-3xl" />
+        <div className="absolute left-[-8rem] bottom-[6%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_70%)] blur-3xl" />
       </div>
       <SiteHeader currentPath="/template" />
 
@@ -534,7 +534,7 @@ export default function TemplateGalleryClient() {
 
 
         {notice ? (
-          <div className="rounded-[18px] border border-[var(--color-outline-variant)] bg-white px-4 py-3 text-sm font-bold text-[var(--color-on-surface-variant)] shadow-[0_12px_28px_rgba(47,107,191,0.06)]">
+          <div className="rounded-[18px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-4 py-3 text-sm font-bold text-[var(--color-on-surface-variant)] shadow-tt-card">
             {notice}
           </div>
         ) : null}
@@ -598,7 +598,7 @@ export default function TemplateGalleryClient() {
                   desktopVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="card" /> : <div className="aspect-[16/15] rounded-[20px] bg-[var(--tt-surface-quiet)]" />}
                   desktopContent={<RecentWorkDesktopContent record={recentWork} />}
                   desktopFooter={
-                    <span className="mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-2.5 text-sm font-black text-white">
+                    <span className="mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-2.5 text-sm font-black text-[var(--tt-on-ink)]">
                       계속 편집
                       <ArrowRight className="w-4 h-4" />
                     </span>
@@ -670,13 +670,13 @@ export default function TemplateGalleryClient() {
             {isSystemTemplatesLoading ? <TemplateGallerySkeletonCards count={5} /> : null}
           </div>
           {!isSystemTemplatesLoading && galleryTemplates.length === 0 ? (
-            <div className="rounded-[24px] border border-dashed border-[var(--color-outline-variant)] bg-white/70 px-5 py-10 text-center">
+            <div className="rounded-[24px] border border-dashed border-[var(--color-outline-variant)] bg-[color-mix(in_srgb,var(--tt-surface)_70%,transparent)] px-5 py-10 text-center">
               <p className="text-sm font-black text-[var(--color-on-surface)]">현재 공개된 시스템 템플릿이 없습니다.</p>
               <p className="mt-2 text-sm font-semibold text-[var(--color-on-surface-variant)]">새 템플릿이 등록되면 이곳에 표시됩니다.</p>
             </div>
           ) : null}
           {systemTemplateCursor ? (
-            <button type="button" className="mx-auto min-h-11 rounded-full border border-[var(--color-outline-variant)] bg-white px-5 text-sm font-black text-[var(--color-on-surface)] transition hover:bg-[var(--color-surface-low)] disabled:opacity-50" onClick={() => void loadMoreSystemTemplates()} disabled={isLoadingMoreTemplates}>
+            <button type="button" className="mx-auto min-h-11 rounded-full border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-5 text-sm font-black text-[var(--color-on-surface)] transition hover:bg-[var(--color-surface-low)] disabled:opacity-50" onClick={() => void loadMoreSystemTemplates()} disabled={isLoadingMoreTemplates}>
               {isLoadingMoreTemplates ? "불러오는 중" : "템플릿 더 보기"}
             </button>
           ) : null}
@@ -985,9 +985,9 @@ function GalleryTemplateDesktopContent({ template }: { template: GalleryTemplate
 
 function UserTemplateDesktopVisual({ template, visual }: { template: UserTemplateSummary; visual?: TemplatePreviewVisual }) {
   return (
-    <div className="relative overflow-hidden bg-white">
+    <div className="relative overflow-hidden bg-[var(--tt-surface)]">
       {visual ? <TemplateVisualPreview visual={visual} size="card" /> : <UserMiniPreviewSkeleton />}
-      <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-black text-[var(--color-on-surface-variant)] shadow-sm">
+      <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--tt-surface)_90%,transparent)] px-2.5 py-1 text-[11px] font-black text-[var(--color-on-surface-variant)] shadow-sm">
         <Eye className="size-3" aria-hidden="true" />
         {visual ? "저장본 미리보기" : "준비 중"}
       </span>
@@ -1029,7 +1029,7 @@ function RecentWorkDesktopContent({ record }: { record: EditorAutosaveDraft }) {
 function UserMiniPreviewSkeleton() {
   return (
     <div className="grid aspect-[16/15] grid-cols-[0.8fr_1fr] gap-2">
-      <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[18px] bg-white shadow-[0_10px_24px_rgba(47,107,191,0.08)]">
+      <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[18px] bg-[var(--tt-surface)] shadow-tt-card">
         <div className="flex items-center justify-between h-8 px-3">
           <span className="w-12 h-3 rounded-full bg-black/12" />
           <span className="grid rounded-full size-4 place-items-center bg-black/10" />
@@ -1039,18 +1039,18 @@ function UserMiniPreviewSkeleton() {
           <span className="w-3/4 h-4 rounded-full animate-pulse bg-black/10" />
           <span className="w-5/6 h-4 rounded-full animate-pulse bg-black/10" />
         </div>
-        <div className="grid items-center grid-cols-5 px-2 h-7 bg-white/90">
+        <div className="grid items-center grid-cols-5 px-2 h-7 bg-[color-mix(in_srgb,var(--tt-surface)_90%,transparent)]">
           {Array.from({ length: 5 }).map((_, index) => (
             <span key={index} className={`mx-auto rounded-full ${index === 1 ? "size-4 bg-[var(--color-primary-container)]" : "size-3 bg-black/15"}`} />
           ))}
         </div>
       </div>
-      <div className="grid content-between overflow-hidden rounded-[18px] bg-[linear-gradient(160deg,var(--color-secondary-container),white)] p-2 shadow-[0_10px_24px_rgba(47,107,191,0.08)]">
-        <span className="w-20 h-6 rounded-full bg-white/80" />
+      <div className="grid content-between overflow-hidden rounded-[18px] bg-[linear-gradient(160deg,var(--tt-surface-quiet),var(--tt-surface))] p-2 shadow-tt-card">
+        <span className="w-20 h-6 rounded-full bg-[color-mix(in_srgb,var(--tt-surface)_80%,transparent)]" />
         <div className="grid gap-2">
-          <span className="h-8 w-4/5 animate-pulse rounded-[14px] bg-white" />
+          <span className="h-8 w-4/5 animate-pulse rounded-[14px] bg-[var(--tt-surface)]" />
           <span className="h-8 w-3/4 justify-self-end animate-pulse rounded-[14px] bg-[var(--color-primary-container)]" />
-          <span className="h-8 w-5/6 animate-pulse rounded-[14px] bg-white" />
+          <span className="h-8 w-5/6 animate-pulse rounded-[14px] bg-[var(--tt-surface)]" />
         </div>
       </div>
     </div>
@@ -1061,7 +1061,7 @@ function TemplateGallerySkeletonCards({ count }: { count: number }) {
   return (
     <>
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="grid min-h-0 content-between gap-2 overflow-hidden rounded-[16px] border border-[var(--color-outline-variant)] bg-white/70 p-2 shadow-[0_16px_36px_rgba(47,107,191,0.04)] sm:min-h-[360px] sm:gap-4 sm:rounded-[28px] sm:p-4">
+        <div key={index} className="grid min-h-0 content-between gap-2 overflow-hidden rounded-[16px] border border-[var(--color-outline-variant)] bg-[color-mix(in_srgb,var(--tt-surface)_70%,transparent)] p-2 shadow-tt-card sm:min-h-[360px] sm:gap-4 sm:rounded-[28px] sm:p-4">
           <div className="grid gap-1.5 sm:hidden">
             <div className="aspect-[16/15] animate-pulse rounded-[12px] bg-[var(--color-surface-low)]" />
             <div className="flex items-center justify-between gap-2">
@@ -1129,7 +1129,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-[color:rgba(27,28,25,0.55)] p-4"
+      className="fixed inset-0 z-50 grid place-items-center bg-[var(--tt-scrim)] p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`${preview.title} 미리보기`}
@@ -1140,7 +1140,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
         if (event.target === event.currentTarget && backdropPressRef.current) onClose();
       }}
     >
-      <section className="grid h-[min(92dvh,780px)] w-full max-w-3xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-white shadow-[0_28px_64px_rgba(47,107,191,0.2)] sm:rounded-[32px]">
+      <section className="grid h-[min(92dvh,780px)] w-full max-w-3xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-[var(--tt-surface)] shadow-tt-dialog sm:rounded-[32px]">
         <header className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4">
           <div>
             <h2 className="mt-1 font-[var(--font-display)] text-2xl font-semibold leading-tight text-[var(--color-on-surface)] sm:text-3xl">{preview.title}</h2>
@@ -1154,7 +1154,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
           <div className="flex items-center gap-2 shrink-0">
             {preview.onDelete ? (
               <button
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-outline-variant)] bg-white px-3 py-2 text-xs font-black text-[var(--color-error)] transition hover:bg-[var(--color-error-container)] sm:px-4 sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-3 py-2 text-xs font-black text-[var(--color-error)] transition hover:bg-[var(--color-error-container)] sm:px-4 sm:text-sm"
                 type="button"
                 onClick={preview.onDelete}
               >
@@ -1163,7 +1163,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
               </button>
             ) : null}
             <button
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[var(--color-on-surface-variant)] transition hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-on-surface)]"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--tt-surface)] text-[var(--color-on-surface-variant)] transition hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-on-surface)]"
               type="button"
               onClick={onClose}
               aria-label={preview.closeLabel}
@@ -1278,7 +1278,7 @@ function ScreenPreviewSkeleton() {
 
 function ModalScreenFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="relative aspect-9/19.5 h-[min(calc(74vw*19.5/9),62dvh,540px)] w-auto shrink-0 overflow-hidden rounded-[32px] border border-[var(--color-outline-variant)] bg-white shadow-[0_18px_40px_rgba(47,107,191,0.12)]">
+    <div className="relative aspect-9/19.5 h-[min(calc(74vw*19.5/9),62dvh,540px)] w-auto shrink-0 overflow-hidden rounded-[32px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] shadow-tt-card">
       {children}
     </div>
   );
@@ -1292,6 +1292,7 @@ function ScreenAvatar({ src, sizeClass = "size-10" }: { src?: string; sizeClass?
   );
 }
 
+// palette-guard:allow-preview-start
 // 광고 예시 배너 (테마와 무관)
 function PreviewAdBanner() {
   return (
@@ -1512,6 +1513,7 @@ function ProfileScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
     </div>
   );
 }
+// palette-guard:allow-preview-end
 
 function RecentWorkConflictDialog({
   record,
@@ -1525,8 +1527,8 @@ function RecentWorkConflictDialog({
   onCancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-[color:rgba(27,28,25,0.58)] p-4" role="dialog" aria-modal="true" aria-labelledby="recent-work-conflict-title">
-      <section className="relative w-full max-w-lg rounded-[28px] bg-white p-5 shadow-[0_30px_80px_rgba(15,23,42,0.28)] sm:p-6">
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-[var(--tt-scrim)] p-4" role="dialog" aria-modal="true" aria-labelledby="recent-work-conflict-title">
+      <section className="relative w-full max-w-lg rounded-[28px] bg-[var(--tt-surface)] p-5 shadow-tt-dialog sm:p-6">
         <button
           type="button"
           className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-[var(--color-on-surface-variant)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:right-5 sm:top-5"
@@ -1541,10 +1543,10 @@ function RecentWorkConflictDialog({
           선택한 템플릿으로 시작하면, 새 편집기에서 내용을 처음 바꿀 때 최근 작업이 교체됩니다.
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2.5">
-          <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-white px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onContinueRecent}>
+          <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onContinueRecent}>
             최근 작업 계속하기
           </button>
-          <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-white px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onStartSelected}>
+          <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onStartSelected}>
             선택한 템플릿으로 시작
           </button>
         </div>
@@ -1555,8 +1557,8 @@ function RecentWorkConflictDialog({
 
 function UserTemplateInfoModal({ onClose }: { onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[color:rgba(27,28,25,0.55)] p-4" role="dialog" aria-modal="true" aria-label="내 템플릿 안내" onClick={onClose}>
-      <div className="max-w-sm rounded-[24px] bg-white p-5 shadow-[0_28px_64px_rgba(47,107,191,0.2)]" onClick={(event) => event.stopPropagation()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--tt-scrim)] p-4" role="dialog" aria-modal="true" aria-label="내 템플릿 안내" onClick={onClose}>
+      <div className="max-w-sm rounded-[24px] bg-[var(--tt-surface)] p-5 shadow-tt-dialog" onClick={(event) => event.stopPropagation()}>
         <strong className="block text-lg font-black text-[var(--color-on-surface)]">내 템플릿 안내</strong>
         <p className="mt-2 text-sm leading-6 text-[var(--color-on-surface-variant)]">
           편집 상태와 직접 올린 이미지는 이 브라우저에 저장됩니다. 내보내기를 시작하면 파일 생성에 필요한 데이터가 서버로 일시 전송됩니다.
@@ -1575,8 +1577,8 @@ function UserTemplateInfoModal({ onClose }: { onClose: () => void }) {
 
 function TemplatePreviewLoadingOverlay() {
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[color:rgba(27,28,25,0.28)] p-4" role="status" aria-live="polite">
-      <div className="rounded-[24px] border border-[var(--color-outline-variant)] bg-white px-5 py-4 text-sm font-black text-[var(--color-on-surface)] shadow-[0_22px_52px_rgba(47,107,191,0.18)]">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--tt-scrim)] p-4" role="status" aria-live="polite">
+      <div className="rounded-[24px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-5 py-4 text-sm font-black text-[var(--color-on-surface)] shadow-tt-dialog">
         내 템플릿 미리보기를 준비하는 중
       </div>
     </div>
@@ -1587,9 +1589,10 @@ function TemplatePreviewLoadingOverlay() {
 function TemplatePhonePreview({ template, visual }: { template: ThemeTemplate; visual: TemplatePreviewVisual }) {
   return (
     <div
-      className="mx-auto grid h-[min(48dvh,500px)] min-h-[250px] w-full max-w-[310px] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[28px] border border-[var(--color-outline-variant)] bg-cover bg-center shadow-[0_22px_52px_rgba(47,107,191,0.14)] sm:h-[min(68dvh,540px)] sm:max-w-[330px] sm:rounded-[32px] lg:max-w-[340px]"
+      className="mx-auto grid h-[min(48dvh,500px)] min-h-[250px] w-full max-w-[310px] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[28px] border border-[var(--color-outline-variant)] bg-cover bg-center shadow-tt-card sm:h-[min(68dvh,540px)] sm:max-w-[330px] sm:rounded-[32px] lg:max-w-[340px]"
       style={{ backgroundColor: visual.chatBackgroundColor, backgroundImage: visual.chatBackgroundImage ? `url(${visual.chatBackgroundImage})` : undefined }}
     >
+      {/* palette-guard:allow-preview-start */}
       <div className="flex h-12 items-center justify-between bg-white/60 px-4 text-xs font-black text-[var(--color-on-surface)] sm:h-14 sm:px-5 sm:text-sm">
         <span>{template.name}</span>
         <div className="flex items-center gap-3">
@@ -1609,6 +1612,7 @@ function TemplatePhonePreview({ template, visual }: { template: ThemeTemplate; v
         <span className="rounded-full bg-[var(--color-surface-low)] px-4 py-2 text-sm font-semibold text-[var(--color-on-surface-variant)]">사용자 입력</span>
         <Hash className="h-5 w-5 justify-self-center text-[var(--color-on-surface-variant)]" />
       </div>
+      {/* palette-guard:allow-preview-end */}
     </div>
   );
 }
