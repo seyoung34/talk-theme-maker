@@ -4,11 +4,11 @@ type Summary = { linked: number; total: number };
 
 export const autoColorCopy = {
   title: "배경에 맞춰 자동 조정",
-  on: "켜짐",
-  off: "꺼짐",
+  on: "자동",
+  off: "직접",
   offDescription: "지금은 직접 고른 색이에요. 배경에 맞춘 색은 이거예요",
   allOn: "모두 자동으로 맞춰지는 중",
-  tooltip: "주변 화면에 어울리도록 색을 자동으로 맞춰요. 직접 색을 고르면 자동 조정이 꺼져요.",
+  tooltip: "주변 화면에 어울리도록 색을 자동으로 맞춰요. 직접 색을 고르면 직접 모드로 바뀌어요.",
   singleTooltip: "이 색만 자동으로 맞춰요. 다른 색은 바뀌지 않아요.",
   allTooltip: "직접 고른 색 중 자동 조정이 가능한 곳을 모두 맞춰요. 이미 자동으로 맞춰지는 색은 그대로예요.",
 } as const;
