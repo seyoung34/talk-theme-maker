@@ -1872,7 +1872,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       {initialLoadState.status === "ready" ? (
         <div className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
           {viewportMode === "desktop" ? (
-            <header className="flex min-w-0 w-full items-center justify-between gap-tt-4 py-tt-1 lg:pl-3">
+            <header className="flex min-w-0 w-full items-center justify-between gap-tt-2 py-0 lg:pl-3">
               <div className="flex items-center min-w-0 gap-2 justify-self-start md:gap-4">
                 <button
                   type="button"

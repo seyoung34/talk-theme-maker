@@ -848,7 +848,7 @@ function ColorContextPreview({ slot, value }: { slot: ThemeAssetSlot; value: str
 }
 
 function ColorSwatch({ value, className }: { value: string; className: string }) {
-  return <span className={`relative block overflow-hidden bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:8px_8px] bg-[position:0_0,0_4px,4px_-4px,-4px_0px] ${className}`} aria-hidden="true"><span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value), boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.08)" }} /></span>;
+  return <span className={`relative block overflow-hidden bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:8px_8px] bg-[position:0_0,0_4px,4px_-4px,-4px_0px] ${className}`} aria-hidden="true"><span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value), boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.16)" }} /></span>;
 }
 
 function InfoTooltip({ label, content, triggerClassName }: { label: string; content: string; triggerClassName?: string }) {
