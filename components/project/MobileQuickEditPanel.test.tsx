@@ -46,6 +46,9 @@ type Overrides = {
   adminAssets?: Array<AdminAssetCandidate & { previewUrl?: string }>;
   colors?: Record<string, string>;
   onColorChange?: (slot: typeof tabIconSlot, value: string) => void;
+  isAutoColor?: boolean;
+  recommendedColor?: string;
+  autoColorSummary?: { linked: number; total: number };
 };
 
 function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
@@ -65,10 +68,11 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       template={template}
       platform="android"
       selectedBubbleSlot={null}
-      isAutoColor={false}
-      canApplyAutoColor={false}
-      canApplyAutoColorToAll={false}
-      autoColorSummary={{ linked: 0, total: 0 }}
+      isAutoColor={overrides.isAutoColor ?? false}
+      canApplyAutoColor
+      canApplyAutoColorToAll
+      recommendedColor={overrides.recommendedColor}
+      autoColorSummary={overrides.autoColorSummary ?? { linked: 0, total: 0 }}
       fileInputRefs={{ current: {} } satisfies MutableRefObject<Record<string, HTMLInputElement | null>>}
       onUpload={vi.fn()}
       onEditedUpload={vi.fn()}
@@ -103,6 +107,19 @@ function renderPanel(overrides: Overrides = {}) {
 
 const loadMoreTile = () => screen.queryByRole("button", { name: "추천 에셋 더 보기" });
 const currentPagerLabel = () => screen.getByText(/^후보 \d+\/\d+ 페이지$/).textContent;
+
+it("자동 맞춤 상태에 따라 추천색과 전체 버튼을 표시한다", () => {
+  const slot = slots.find((item) => item.autoColorRecipe)!;
+  const { rerender } = renderPanel({ slot, isAutoColor: false, recommendedColor: "#123456", autoColorSummary: { linked: 2, total: 5 } });
+  expect(screen.getByText("#123456")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /끊긴 3곳 모두 맞추기/ })).toBeTruthy();
+  rerender({ isAutoColor: true, autoColorSummary: { linked: 5, total: 5 } });
+  expect(screen.queryByText("#123456")).toBeNull();
+  expect(screen.getByRole("button", { name: /자동 맞춤 중/ }).hasAttribute("disabled")).toBe(true);
+  expect(screen.queryByRole("button", { name: /끊긴/ })).toBeNull();
+  expect(screen.getByText("모두 자동으로 맞춰지는 중")).toBeTruthy();
+  cleanup();
+});
 
 it("팔레트 선택은 슬롯의 알파를 유지하고 RGB만 바꾼다", () => {
   const slot = slots.find((item) => item.role === "chat_background_color")!;

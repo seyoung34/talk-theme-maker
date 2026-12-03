@@ -9,7 +9,8 @@ import { getCandidateCardWidthClass, getCandidateLayoutKind, type CandidateLayou
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
-import { buildSlotCandidates, getResolvedColor, getSharedSlotUploadEntries, hasUnlinkedAutoColorSlots, isRemovableUploadCandidate, getDerivedColorLink, disabledImageCandidateId, type AutoColorLinkSummary, type DerivedColorLink, getDefaultColor, getSelectedCandidate, getSelectedUpload, type BubbleEditState, type SlotCandidate, type SlotCandidateSelections, type SlotColors, type SlotUploads, getCandidateAccessibleName} from "@/components/project/projectModel";
+import { autoColorAllLabel, autoColorCopy, autoColorDescription, autoColorSingleLabel, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
+import { buildSlotCandidates, getResolvedColor, getSharedSlotUploadEntries, isRemovableUploadCandidate, getDerivedColorLink, disabledImageCandidateId, type AutoColorLinkSummary, type DerivedColorLink, getDefaultColor, getSelectedCandidate, getSelectedUpload, type BubbleEditState, type SlotCandidate, type SlotCandidateSelections, type SlotColors, type SlotUploads, getCandidateAccessibleName} from "@/components/project/projectModel";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import type { ImageColorPalette } from "@/lib/theme/colorPalette";
@@ -747,17 +748,17 @@ function ColorEditor({
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-[var(--tt-ink)]">역할별 자동 맞춤</p>
-                  <InfoTooltip label={`${slot.label} 자동 맞춤 기준`} content={`${derivedLink.description} ${derivedLink.baseLabel}을 바꾸면 이 색도 함께 갱신됩니다.`} />
+                  <p className="text-xs font-bold text-[var(--tt-ink)]">{autoColorTitle(derivedLink.baseLabel)} · {derivedLink.linked ? autoColorCopy.on : autoColorCopy.off}</p>
+                  <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
                 </div>
-                <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{derivedLink.linked ? `${derivedLink.description} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${derivedLink.baseLabel} 기준으로 다시 맞출 수 있습니다.`}</p>
+                <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{autoColorDescription(derivedLink.linked, slot, derivedLink.baseLabel)}</p>
               </div>
             </div>
-            {derivedLink.color ? <div role="img" aria-label={`현재 추천 색상 ${derivedLink.color.toUpperCase()}`} title={derivedLink.color.toUpperCase()} className="ml-10"><ColorSwatch value={derivedLink.color} className="size-7 rounded-md" /></div> : null}
+            {!derivedLink.linked && derivedLink.color ? <div className="ml-10 flex items-center gap-2"><ColorSwatch value={derivedLink.color} className="size-7 rounded-md" /><span className="text-xs">{derivedLink.color.toUpperCase()}</span></div> : null}
             <div className="flex flex-wrap items-start gap-tt-2 pl-10">
               <div className="inline-flex items-center gap-1">
-                <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={derivedLink.linked} onClick={onRestoreDerivedLink}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
-                <InfoTooltip label="기준 색 연동 안내" content={`직접 지정을 해제하고 ${derivedLink.baseLabel} 기준 자동 계산으로 되돌립니다. 이후 기준 색이 바뀌면 이 슬롯도 함께 갱신되며, 다른 슬롯은 변경하지 않습니다.`} triggerClassName="tt-editor-icon tt-press" />
+                <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={derivedLink.linked} onClick={onRestoreDerivedLink}><RefreshCw size={13} aria-hidden="true" />{autoColorSingleLabel(derivedLink.linked)}</button>
+                <InfoTooltip label="이 색 자동 맞춤 안내" content={autoColorCopy.singleTooltip} triggerClassName="tt-editor-icon tt-press" />
               </div>
             </div>
           </div>
@@ -768,29 +769,26 @@ function ColorEditor({
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-[var(--tt-ink)]">역할별 자동 맞춤</p>
-                  <InfoTooltip label={`${slot.label} 자동 맞춤 기준`} content={getAutoColorExplanation(slot)} />
+                  <p className="text-xs font-bold text-[var(--tt-ink)]">{autoColorTitle()} · {isAutoColor ? autoColorCopy.on : autoColorCopy.off}</p>
+                  <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
                 </div>
-                <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{isAutoColor ? `${getAutoColorReason(slot)} 변경 사항을 계속 자동 반영합니다.` : `현재는 직접 설정한 색상을 사용합니다. ${getAutoColorReason(slot)} 다시 맞출 수 있습니다.`}</p>
+                <p className="mt-1 text-[11px] font-medium leading-5 text-[var(--tt-ink-soft)]">{autoColorDescription(isAutoColor, slot)}</p>
               </div>
             </div>
-            {recommendedColor ? <div role="img" aria-label={`현재 추천 색상 ${recommendedColor}`} title={recommendedColor} className="ml-10"><ColorSwatch value={recommendedColor} className="size-7 rounded-md" /></div> : <p className="pl-10 text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>}
+            {!isAutoColor && (recommendedColor ? <div className="ml-10 flex items-center gap-2"><ColorSwatch value={recommendedColor} className="size-7 rounded-md" /><span className="text-xs">{recommendedColor.toUpperCase()}</span></div> : <p className="pl-10 text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">{imageColorPaletteError ?? (slot.role === "main_background_color" ? "배경 이미지를 사용하지 않을 때는 원하는 배경색을 직접 입력하세요." : "추천 색상을 계산할 기준 색상이 필요합니다.")}</p>)}
             <div className="flex flex-wrap items-start gap-tt-2 pl-10">
               <div className="inline-flex items-center gap-1">
-                <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={!canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />현재 슬롯 색상 적용</button>
-                <InfoTooltip label="추천 색 다시 적용 안내" content="현재 슬롯만 자동 맞춤 상태로 다시 연결합니다. 이후 배경 이미지나 기준 배경색이 바뀌면 이 슬롯의 추천 색도 함께 갱신되며, 다른 수동 설정값은 변경하지 않습니다." triggerClassName="tt-editor-icon tt-press" />
+                <button type="button" className="tt-editor-button tt-press inline-flex items-center gap-1.5" disabled={isAutoColor || !canApplyAutoColor} onClick={onApplyAutoColor}><RefreshCw size={13} aria-hidden="true" />{autoColorSingleLabel(isAutoColor)}</button>
+                <InfoTooltip label="이 색 자동 맞춤 안내" content={autoColorCopy.singleTooltip} triggerClassName="tt-editor-icon tt-press" />
               </div>
-              <div className="inline-flex items-center gap-1">
-                <button type="button" className="tt-editor-button-secondary tt-press" disabled={!canApplyAutoColorToAll || !hasUnlinkedAutoColorSlots(autoColorSummary)} onClick={onApplyAutoColorToAll}>{getAutoColorAllLabel(autoColorSummary)}</button>
-                <InfoTooltip label="메인 색상 자동 연동 관리 안내" content="친구·채팅 목록·더보기·하단 탭에 더해 채팅방·잠금화면 배경까지, 자동 맞춤 대상 색상 중 끊긴 연동만 다시 잇습니다. 이미 연동 중인 슬롯은 그대로 두고, 앞으로도 배경이 바뀔 때마다 계속 따라갑니다. 배경 이미지가 없으면 현재 배경색을 기준으로 계산합니다." triggerClassName="tt-editor-icon tt-press" />
-              </div>
+              {countUnlinked(autoColorSummary) > 0 ? <div className="inline-flex items-center gap-1">
+                <button type="button" className="tt-editor-button-secondary tt-press" disabled={!canApplyAutoColorToAll} onClick={onApplyAutoColorToAll}>{autoColorAllLabel(autoColorSummary)}</button>
+                <InfoTooltip label="전체 자동 맞춤 안내" content={autoColorCopy.allTooltip} triggerClassName="tt-editor-icon tt-press" />
+              </div> : null}
             </div>
-            {autoColorSummary.total > 0 ? (
               <p className="pl-10 text-[11px] font-semibold text-[var(--tt-ink-muted)]">
-                배경 자동 연동 <span className="font-bold text-[var(--tt-link)]">{autoColorSummary.linked}/{autoColorSummary.total}</span>개
-                {autoColorSummary.linked < autoColorSummary.total ? " · 나머지는 직접 설정한 색상입니다." : " · 모두 연동 중입니다."}
+                {autoColorSummaryText(autoColorSummary)}
               </p>
-            ) : null}
           </div>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-end">
@@ -868,75 +866,6 @@ function InfoTooltip({ label, content, triggerClassName }: { label: string; cont
       </Tooltip.Portal>
     </Tooltip.Root>
   );
-}
-
-function getAutoColorReason(slot: ThemeAssetSlot) {
-  if (slot.autoColorRecipe === "background-average") return "배경 이미지 평균색 기준으로";
-  if (slot.autoColorRecipe === "chat-background-average") return "채팅방 배경 이미지 평균색 기준으로";
-  if (slot.autoColorRecipe === "chat-background-bottom") return "채팅방 배경 이미지 하단색 또는 채팅방 배경색 기준으로";
-  if (slot.autoColorRecipe === "passcode-background-average") return "잠금화면 배경 이미지 평균색(없으면 메인 배경) 기준으로";
-  if (slot.autoColorRecipe === "bubble-me-text") return "내 말풍선 표면과 읽기 쉬운 대비로";
-  if (slot.autoColorRecipe === "bubble-you-text") return "상대 말풍선 표면과 읽기 쉬운 대비로";
-  if (slot.autoColorRecipe === "surface-background") return "메인 배경색 기준으로";
-  if (slot.autoColorRecipe === "header-top") return "배경 이미지 상단색 또는 기본 배경색 기준으로";
-  if (slot.autoColorRecipe === "tab-bottom") return "배경 이미지 하단색 또는 기본 배경색 기준으로";
-  if (slot.autoColorRecipe?.startsWith("foreground")) return "적용 배경과 읽기 쉬운 대비로";
-  if (slot.autoColorRecipe?.startsWith("cell")) return "기본 배경과 전경색 기준으로";
-  if (slot.autoColorRecipe?.startsWith("accent")) return "배경 이미지 강조색 기준으로";
-  return "현재 메인 팔레트 기준으로";
-}
-
-// 벌크 버튼 문구. 끊긴 연동이 없으면 "다시 맞출" 일도 없다는 걸 라벨에서부터 보여 준다.
-function getAutoColorAllLabel(summary: AutoColorLinkSummary) {
-  return hasUnlinkedAutoColorSlots(summary) ? "끊긴 연동 모두 다시 잇기" : "모두 연동됨";
-}
-
-function getAutoColorExplanation(slot: ThemeAssetSlot) {
-  switch (slot.autoColorRecipe) {
-    case "background-average":
-      return "배경 이미지가 있으면 투명 픽셀을 제외한 전체 평균색을 사용합니다. 이미지가 없으면 사용자가 입력한 배경색을 유지합니다."
-    case "chat-background-average":
-      return "채팅방 배경 이미지가 있으면 투명 픽셀을 제외한 전체 평균색을 사용합니다. 메인 배경과 다른 이미지를 쓰므로 기준도 채팅방 이미지입니다. 이미지가 없으면 현재 채팅방 배경색을 유지합니다.";
-    case "chat-background-bottom":
-      return "입력바는 채팅방 화면 하단에 붙어 있어, 배경 이미지가 있으면 하단 15% 영역의 대표색을 사용합니다. 위아래 색이 다른 이미지에서 평균을 쓰면 입력바만 배경과 어긋나기 때문입니다. 이미지가 없으면 현재 채팅방 배경색을 유지합니다. 입력 글자·메뉴 아이콘·전송 버튼은 이 색을 기준으로 함께 조정됩니다.";
-    case "passcode-background-average":
-      return "잠금화면 배경 이미지가 있으면 그 평균색을 사용합니다. 잠금화면 이미지를 따로 준비하지 않는 경우가 많아, 이미지가 없으면 메인 배경(이미지 또는 직접 지정한 색)을 그대로 따라갑니다.";
-    case "bubble-me-text":
-      return "내 말풍선 이미지를 분석해 메시지 글자색을 정합니다. 투명한 부분은 실제 채팅방 배경 위에 합성해 판단하고, 4.5:1 이상의 대비를 목표로 합니다. 직접 색을 바꾸면 자동 연결이 해제됩니다.";
-    case "bubble-you-text":
-      return "상대 말풍선 이미지를 분석해 메시지 글자색을 정합니다. 투명한 부분은 실제 채팅방 배경 위에 합성해 판단하고, 4.5:1 이상의 대비를 목표로 합니다. 직접 색을 바꾸면 자동 연결이 해제됩니다.";
-    case "header-top":
-      return "배경 이미지가 있으면 상단 15% 영역의 대표색을 사용하고, 이미지가 없으면 현재 기본 배경색을 사용합니다.";
-    case "tab-bottom":
-      return "배경 이미지가 있으면 하단 15% 영역의 대표색을 사용하고, 이미지가 없으면 현재 기본 배경색을 사용합니다.";
-    case "surface-background":
-      return "현재 기본 배경색을 더보기·보조 콘텐츠 영역의 배경색으로 연결합니다.";
-    case "foreground-header":
-      return "헤더 배경에서 일반 텍스트가 읽기 쉽도록 4.5:1 이상의 명암 대비를 목표로 전경색을 정합니다.";
-    case "foreground-background":
-      return "기본 배경에서 일반 텍스트가 읽기 쉽도록 4.5:1 이상의 명암 대비를 목표로 전경색을 정합니다.";
-    case "foreground-muted":
-      return "기본 배경에서 3:1 이상의 명암 대비를 유지하면서, 주요 텍스트보다 시각적 위계가 낮은 색을 정합니다.";
-    case "foreground-pressed":
-    case "muted-pressed":
-      return "대응하는 일반 상태 색상의 명도만 조정해 눌림 상태가 구분되도록 정합니다.";
-    case "cell-transparent":
-      return "기본 배경과 같은 RGB를 사용하되 알파를 0%로 설정해 완전히 투명한 셀 배경을 만듭니다.";
-    case "cell-pressed":
-      return "읽기 쉬운 전경색을 18% 투명도로 기본 배경 위에 겹쳐 눌림 상태를 만듭니다.";
-    case "cell-border":
-      return "읽기 쉬운 전경색을 15% 투명도로 사용해 배경과 자연스럽게 구분되는 경계색을 만듭니다.";
-    case "accent":
-      return "배경 이미지의 강조색을 추출하고 가독성이 부족하면 대비를 보정합니다. 추출할 수 없으면 템플릿 강조색을 사용합니다.";
-    case "accent-pressed":
-      return "자동 추출한 강조색의 명도를 조정해 눌림 상태가 구분되도록 정합니다.";
-    case "accent-surface":
-      return "기본 배경색에 강조색을 13% 섞어 은은한 강조 영역 배경을 만듭니다.";
-    case "accent-surface-pressed":
-      return "기본 배경색에 강조색을 22% 섞어 눌림 상태가 더 분명한 강조 영역 배경을 만듭니다.";
-    default:
-      return "현재 메인 팔레트와 이 슬롯의 화면 역할을 기준으로 추천 색을 계산합니다.";
-  }
 }
 
 function BellPreviewIcon() {
