@@ -14,6 +14,7 @@ import {
 } from "@/lib/theme/project/state";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { themeColorRgbHex } from "@/lib/theme/color";
 import { describeAdminAssetAnalysis, getAdminAssetKindLabel, inferAdminAssetKind, type AdminAssetCandidate, type AdminAssetKind } from "@/lib/theme/adminAssets";
 import { getAdminAssetRecommendationPool } from "@/lib/theme/adminAssetWorkspace";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
@@ -432,20 +433,20 @@ function buildPaletteCandidates(
     ? allSlots.find((slot) => slot.role === surfaceRule.baseRole && slot.platform === activeSlot.platform)
     : undefined;
   const surfaceColor = surfaceSlot ? getResolvedColor(surfaceSlot, colors, selections, templateId, template, allSlots) : undefined;
-  const excluded = surfaceColor ? normalizeColor(surfaceColor) : undefined;
+  const excluded = surfaceColor ? themeColorRgbHex(surfaceColor, "") : undefined;
 
   for (const slot of allSlots) {
     if (slot.kind !== "color") continue;
     const color = getResolvedColor(slot, colors, selections, templateId, template, allSlots);
     if (!color) continue;
-    if (excluded && normalizeColor(color) === excluded) continue;
+    const key = themeColorRgbHex(color, "");
+    if (!key || key === excluded) continue;
 
-    const key = normalizeColor(color);
     const item = map.get(key);
     if (item) {
       item.count += 1;
     } else {
-      map.set(key, { color, count: 1 });
+      map.set(key, { color: key, count: 1 });
     }
   }
 
@@ -453,7 +454,7 @@ function buildPaletteCandidates(
     .sort((a, b) => b.count - a.count || a.color.localeCompare(b.color))
     .map((item) => {
       // 지금 이 슬롯의 색과 같은 스와치가 선택 상태다. 기본값 카드와 마찬가지로 색으로 판정한다.
-      const matchesCurrent = normalizeColor(currentColor) === normalizeColor(item.color);
+      const matchesCurrent = Boolean(currentColor && themeColorRgbHex(currentColor, "") === item.color);
       return {
         id: ownedId(activeSlot, "palette", item.color),
         title: item.color.toUpperCase(),
