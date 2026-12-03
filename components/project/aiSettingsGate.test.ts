@@ -32,3 +32,12 @@ describe("AI settings gate", () => {
     expect(isAiSettingsFlagEnabled()).toBe(true);
   });
 });
+
+it("allows only non-production admin preview to bypass the session", () => {
+  const gate = { flagEnabled: true, isAdminSession: false, isAdminMode: false, devPreview: true };
+  vi.stubEnv("NODE_ENV", "development");
+  expect(shouldShowAiSettings(gate)).toBe(true);
+  expect(shouldShowAiSettings({ ...gate, flagEnabled: false })).toBe(false);
+  vi.stubEnv("NODE_ENV", "production");
+  expect(shouldShowAiSettings(gate)).toBe(false);
+});
