@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { motion, useReducedMotion } from "motion/react";
 import { spring } from "@/lib/motion";
-import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis, PanelLeftOpen, PanelLeftClose, Settings, X } from "lucide-react";
+import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis, PanelLeftOpen, PanelLeftClose, Settings } from "lucide-react";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { isSlotVisibleInSection, sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
@@ -83,9 +83,39 @@ export function ProjectSectionRail({
   }
 
   const hasSettingsButton = onOpenSettings != null;
+  const toggleButton = panelContent != null && (
+    <Tooltip.Provider delayDuration={260}>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <button
+            ref={triggerRef}
+            type="button"
+            style={drawerOpen ? { left: 116 + effectiveWidth - 56 } : undefined}
+            className={
+              drawerOpen
+                ? "tt-press absolute top-1 z-30 grid size-10 place-items-center rounded-[14px] border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                : "tt-press mb-2 ml-auto grid size-10 place-items-center rounded-[14px] border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+            }
+            aria-label={drawerOpen ? "사이드 패널 닫기" : "사이드 패널 열기"}
+            aria-expanded={drawerOpen}
+            aria-controls="project-side-panel"
+            onClick={() => saveDrawer(drawerWidth, !drawerOpen)}
+          >
+            {drawerOpen ? <PanelLeftClose size={17} aria-hidden="true" /> : <PanelLeftOpen size={17} aria-hidden="true" />}
+          </button>
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content side="right" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">
+            AI 요청·에셋 열기/닫기
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </Tooltip.Provider>
+  );
   const rail = (
     <aside className={hasSettingsButton ? "relative flex h-full w-[116px] shrink-0 flex-col border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]" : "relative h-full w-[116px] shrink-0 border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]"}>
-      {panelContent != null && <Tooltip.Provider delayDuration={260}><Tooltip.Root><Tooltip.Trigger asChild><button ref={triggerRef} type="button" className="tt-press mb-2 ml-auto grid size-10 place-items-center rounded-[14px] border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" aria-label={drawerOpen ? "사이드 패널 닫기" : "사이드 패널 열기"} aria-expanded={drawerOpen} aria-controls="project-side-panel" onClick={() => saveDrawer(drawerWidth, !drawerOpen)}>{drawerOpen ? <PanelLeftClose size={17} aria-hidden="true" /> : <PanelLeftOpen size={17} aria-hidden="true" />}</button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="right" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">AI 요청·에셋 열기/닫기</Tooltip.Content></Tooltip.Portal></Tooltip.Root></Tooltip.Provider>}
+      {panelContent != null && drawerOpen && <div className="mb-2 h-10 shrink-0" aria-hidden="true" />}
+      {toggleButton}
       <nav className={hasSettingsButton ? "relative grid flex-1 content-start gap-1" : "relative grid gap-1"} aria-label="화면 선택">
         <SelectionIndicator activeKey={activeSection} className="tt-section-indicator rounded-xl" />
         {visibleSections.map((section) => <button key={section} type="button" data-indicator-active={activeSection === section ? "" : undefined} aria-current={activeSection === section ? "page" : undefined} onClick={() => onSelectSection(section)} className={`tt-editor-choice tt-press relative flex min-h-10 min-w-0 items-center overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${activeSection === section ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}>
@@ -119,7 +149,7 @@ export function ProjectSectionRail({
   return <div ref={railRef} className="relative h-full w-[116px]" onKeyDown={(event) => { if (drawerOpen && event.key === "Escape") { event.stopPropagation(); closeDrawer(); } }}>
     {rail}
     <motion.div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" initial={false} animate={{ width: drawerOpen ? effectiveWidth : 0 }} transition={drawerDragging || reducedMotion ? spring.immediate : spring.drawer}>
-      <div className="tt-side-panel-inner relative h-full overflow-auto" style={{ width: effectiveWidth }}><div className="flex items-center justify-between border-b border-tt-line px-4 py-1"><h2 className="text-sm font-bold text-tt-ink">AI 요청·에셋</h2><button type="button" aria-label="AI 요청·에셋 닫기" onClick={closeDrawer} className="grid size-10 place-items-center rounded-lg text-tt-ink-soft hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring"><X size={18} aria-hidden="true" /></button></div>{panelContent}</div>
+      <div className="tt-side-panel-inner relative flex h-full flex-col overflow-hidden" style={{ width: effectiveWidth }}><div className="flex min-h-12 shrink-0 items-center justify-between border-b border-tt-line px-4 py-1 pr-14"><h2 className="text-sm font-bold text-tt-ink">AI 요청·에셋</h2></div><div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{panelContent}</div></div>
       {drawerOpen && <div role="separator" aria-label="사이드 패널 너비" aria-orientation="vertical" aria-valuemin={280} aria-valuemax={drawerMax} aria-valuenow={effectiveWidth} aria-valuetext={`${effectiveWidth}픽셀`} tabIndex={0} className="tt-side-panel-resize" title="드래그하거나 방향키로 폭 조절" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); saveDrawer(Math.max(280, Math.min(drawerMax, effectiveWidth + (event.key === "ArrowRight" ? 10 : -10))), true); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDrawerDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; saveDrawer(Math.max(280, Math.min(drawerMax, Math.round(event.clientX - left))), true); } }} onPointerUp={() => setDrawerDragging(false)} onPointerCancel={() => setDrawerDragging(false)}><span aria-hidden="true" className="tt-side-panel-resize-grip" /></div>}
     </motion.div>
     </div>;
