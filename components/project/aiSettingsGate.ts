@@ -16,8 +16,9 @@ export type AiSettingsGate = {
   flagEnabled: boolean;
   isAdminSession: boolean;
   isAdminMode: boolean;
+  devPreview?: boolean;
 };
 
-export function shouldShowAiSettings({ flagEnabled, isAdminSession, isAdminMode }: AiSettingsGate): boolean {
-  return flagEnabled && isAdminSession && !isAdminMode;
+export function shouldShowAiSettings({ flagEnabled, isAdminSession, isAdminMode, devPreview = false }: AiSettingsGate): boolean {
+  return flagEnabled && (isAdminSession || (process.env.NODE_ENV !== "production" && devPreview)) && !isAdminMode;
 }

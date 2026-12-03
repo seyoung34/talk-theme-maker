@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
+
 import { useEffect, useId, useState, type DragEvent, type MutableRefObject } from "react";
 import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -214,7 +216,7 @@ export function ProjectQuickEditPanel({
   };
 
   return (
-    <div key={slot.id} className="tt-slot-enter grid min-h-0 content-start gap-tt-6">
+    <div key={slot.id} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-4" : "gap-tt-6"}`}>
       <CandidatePicker
         slot={slot}
         candidates={candidates}
@@ -241,7 +243,7 @@ export function ProjectQuickEditPanel({
         onRemoveUpload={(uploadId) => onRemoveUpload(slot, uploadId)}
       />
 
-      <section className="grid min-h-0 content-start gap-tt-4 rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+      <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "border-t border-[var(--tt-line)] pt-4" : "rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
         {slot.kind === "color" ? (
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} imageColorPalette={imageColorPalette} imageColorPaletteError={imageColorPaletteError} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} />
         ) : (
@@ -486,13 +488,15 @@ function CandidatePicker({
   return (
     <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
+          {slot.kind === "color" && groups.length > 1 ? <SelectionIndicator activeKey={activeGroup.key} className="rounded-xl bg-white shadow-sm" /> : null}
           {groups.length > 1 && groups.map((group) => (
             <button
               key={group.key}
               type="button"
-              className="tt-editor-choice tt-press inline-flex h-10 items-center rounded-xl px-3.5 text-[12px] font-semibold text-[var(--tt-ink)]"
+              data-indicator-active={activeGroup.key === group.key ? "" : undefined}
+              className="tt-editor-choice tt-press relative z-10 inline-flex h-10 items-center rounded-xl px-3.5 text-[12px] font-semibold text-[var(--tt-ink)]"
               aria-pressed={activeGroup.key === group.key}
               onClick={() => setActiveTab(group.key)}
             >
@@ -577,13 +581,13 @@ function CandidateCard({
 }) {
   return (
     <div className={`relative min-w-0 ${layoutKind === "color" ? "w-11" : getCandidateCardWidthClass(layoutKind)}`}>
-      <button
+      <Tooltip.Provider delayDuration={0}><Tooltip.Root><Tooltip.Trigger asChild><button
         type="button"
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
-        title={getCandidateAccessibleName(candidate)}
-        className={`tt-editor-choice tt-press tt-candidate grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-11 place-items-center p-1" : "bg-white p-2"}`}
+        title={layoutKind === "color" ? undefined : getCandidateAccessibleName(candidate)}
+        className={`tt-editor-choice tt-press tt-candidate group grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-11 place-items-center p-1" : "bg-white p-2"}`}
         onClick={() => {
           if (candidate.inherited) return;
           onApply(candidate);
@@ -593,11 +597,11 @@ function CandidateCard({
         {candidate.selected ? <span className={`tt-candidate-check absolute grid place-items-center rounded-full bg-tt-ink text-white ${layoutKind === "color" ? "right-0 top-0 size-4" : "right-2 top-2 size-6"}`} aria-hidden="true"><Check size={layoutKind === "color" ? 10 : 14} /></span> : null}
         <span
           className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "sr-only" : "px-1 text-[12px]"}`}
-          title={getCandidateAccessibleName(candidate)}
+          title={layoutKind === "color" ? undefined : getCandidateAccessibleName(candidate)}
         >
           {candidate.title}
         </span>
-      </button>
+      </button></Tooltip.Trigger>{layoutKind === "color" && candidate.colorValue ? <Tooltip.Portal><Tooltip.Content side="top" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue).toUpperCase()}<Tooltip.Arrow className="fill-white" width={10} height={5} /></Tooltip.Content></Tooltip.Portal> : null}</Tooltip.Root></Tooltip.Provider>
       {onRemove ? (
         <button
           type="button"
@@ -735,7 +739,7 @@ function ColorEditor({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-      <div className="grid gap-tt-4 border-t border-[var(--tt-line)] pt-tt-4">
+      <div className="grid gap-tt-4">
         {/*
           기준 슬롯 연동. 배경에서 파생되는 슬롯의 "역할별 자동 맞춤"과 개념이 같으므로
           카드도 같은 것을 쓴다. 다른 점은 두 가지뿐이다 — 기준이 배경이 아니라 다른 슬롯이고,
@@ -743,7 +747,7 @@ function ColorEditor({
           `autoColorRecipe`와 파생 규칙을 동시에 갖는 슬롯은 없다.
         */}
         {derivedLink ? (
-          <div className="grid gap-3 rounded-xl bg-[var(--tt-surface-faint)] p-3">
+          <div className="grid gap-3 border-b border-[var(--tt-line)] pb-4">
             <div className="flex items-start gap-2">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
@@ -764,7 +768,7 @@ function ColorEditor({
           </div>
         ) : null}
         {slot.autoColorRecipe ? (
-          <div className="grid gap-3 rounded-xl bg-[var(--tt-surface-faint)] p-3">
+          <div className="grid gap-3 border-b border-[var(--tt-line)] pb-4">
             <div className="flex items-start gap-2">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[var(--tt-link)]"><Link2 size={16} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
@@ -844,7 +848,7 @@ function ColorContextPreview({ slot, value }: { slot: ThemeAssetSlot; value: str
 }
 
 function ColorSwatch({ value, className }: { value: string; className: string }) {
-  return <span className={`relative block overflow-hidden border border-black/10 bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:8px_8px] bg-[position:0_0,0_4px,4px_-4px,-4px_0px] shadow-sm ${className}`} aria-hidden="true"><span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value) }} /></span>;
+  return <span className={`relative block overflow-hidden bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:8px_8px] bg-[position:0_0,0_4px,4px_-4px,-4px_0px] ${className}`} aria-hidden="true"><span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value), boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.08)" }} /></span>;
 }
 
 function InfoTooltip({ label, content, triggerClassName }: { label: string; content: string; triggerClassName?: string }) {
