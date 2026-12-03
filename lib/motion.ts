@@ -3,9 +3,12 @@
 // `mass` is left at the default (1), except drawer. CSS press uses quick easing
 // with --tt-press-scale and the durations in tool-ui.css; sampled CSS mappings
 // and their source parameters are recorded alongside the curves in tokens.css.
+const pressSpring = { type: "spring", stiffness: 520, damping: 18 } as const;
 export const spring = {
   /** Icons, pills, small controls. Fast, clearly bouncy. */
-  quick: { type: "spring", stiffness: 520, damping: 18 },
+  quick: pressSpring,
+  /** CSS tt-press return curve; see --tt-ease-quick in tokens.css. */
+  press: pressSpring,
   /** Indicators and highlights that travel. Fast, little overshoot. */
   snappy: { type: "spring", stiffness: 640, damping: 32 },
   /** Windows, toasts, popovers. */

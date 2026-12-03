@@ -45,6 +45,29 @@ describe("SelectionIndicator", () => {
     expect(isLeadingEdge("left", false, false)).toBe(true);
   });
 
+  it("retargets interrupted vertical moves between differently sized rows", () => {
+    const cancel = vi.fn();
+    const animate = vi.fn(() => ({ cancel }));
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+    vi.stubGlobal("ResizeObserver", undefined);
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const y = this.dataset.item === "b" ? 50 : this.dataset.item === "c" ? 130 : 0;
+      const height = this.dataset.item === "b" ? 60 : this.dataset.item ? 40 : 200;
+      return { x: 0, y, left: 0, right: 100, top: y, bottom: y + height, width: 100, height, toJSON: () => ({}) };
+    });
+    const view = (active: string) => <div><SelectionIndicator activeKey={active} />{["a", "b", "c"].map(id => <button key={id} data-item={id} data-indicator-active={active === id ? "" : undefined}>{id}</button>)}</div>;
+    const { container, rerender } = render(view("a"));
+    rerender(view("c"));
+    rerender(view("b"));
+    expect(cancel).toHaveBeenCalled();
+    expect(container.querySelector("span")?.style.top).toBe("50px");
+    expect(container.querySelector("span")?.style.bottom).toBe("90px");
+    if (original) Object.defineProperty(HTMLElement.prototype, "animate", original);
+    else Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  });
+
   it("measures the selected item before showing the indicator and follows selection", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const x = this.dataset.item === "b" ? 60 : 0;
