@@ -258,9 +258,9 @@ function ColorControls({
   // iOS CSS는 색상 코드에 알파를 담지 못한다. 표현할 자리가 없는 슬롯에 슬라이더를 보여 주면
   // 사용자가 조작한 투명도가 내보내기에서 조용히 사라진다.
   const alphaSupported = supportsColorAlpha(slot.role, platform);
-  const swatchCandidates = candidates
-    .filter((candidate) => candidate.colorValue)
-    .sort((left, right) => Number(right.source === "default") - Number(left.source === "default"));
+  const [paletteGroup, setPaletteGroup] = useState<"current" | "neutral" | "matching">("current");
+  useEffect(() => setPaletteGroup("current"), [slot.id]);
+  const swatchCandidates = candidates.filter((candidate) => candidate.source === "palette" && candidate.paletteGroup === paletteGroup);
   // 기준 슬롯 연동. 배경 파생 슬롯의 자동 맞춤 버튼과 같은 개념이라 같은 UI로 그린다.
   const derivedLink = getDerivedColorLink(slot, colors, selections, templateId, template, slots);
   const colorInputId = useId();
@@ -305,6 +305,9 @@ function ColorControls({
         <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#334155]">{Math.round(alpha)}%</span>
       </div> : null}
 
+      <div className="flex gap-1" role="group" aria-label="색상 팔레트">
+        {([ ["current", "현재 테마"], ["neutral", "뉴트럴"], ["matching", "어울리는 색"] ] as const).map(([group, label]) => <button key={group} type="button" aria-pressed={paletteGroup === group} onClick={() => setPaletteGroup(group)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${paletteGroup === group ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft"}`}>{label}</button>)}
+      </div>
       {swatchCandidates.length > 0 ? (
         <div className={candidateGridExpanded ? "grid grid-cols-6 gap-2 min-[430px]:grid-cols-8" : "flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}>
           {swatchCandidates.map((candidate) => (

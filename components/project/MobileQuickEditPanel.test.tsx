@@ -115,6 +115,20 @@ it("팔레트 선택은 슬롯의 알파를 유지하고 RGB만 바꾼다", () =
   cleanup();
 });
 
+it("뉴트럴과 어울리는 색 탭에서 선택해도 알파를 보존한다", () => {
+  const slot = slots.find((item) => item.role === "chat_background_color")!;
+  const onColorChange = vi.fn();
+  renderPanel({ slot, colors: { [slot.id]: "#80123456" }, onColorChange });
+  for (const tab of ["뉴트럴", "어울리는 색"]) {
+    fireEvent.click(screen.getByRole("button", { name: tab }));
+    const swatch = screen.getAllByRole("button").find((button) => /^#[0-9A-F]{6}$/.test(button.getAttribute("aria-label") ?? ""))!;
+    const color = swatch.getAttribute("aria-label")!;
+    fireEvent.click(swatch);
+    expect(onColorChange).toHaveBeenLastCalledWith(slot, `#80${color.slice(1)}`);
+  }
+  cleanup();
+});
+
 /** happy-dom은 레이아웃이 없어 clientWidth가 0이다. 페이저의 스크롤 핸들러가 폭으로 나눈다. */
 function swipeToPage(page: number, pageWidth = 320) {
   const pager = screen.getByLabelText("말풍선 후보 페이지");
