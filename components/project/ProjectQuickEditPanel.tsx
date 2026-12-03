@@ -603,7 +603,7 @@ function CandidateCard({
         >
           {candidate.title}
         </span>
-      </button></Tooltip.Trigger>{layoutKind === "color" && candidate.colorValue ? <Tooltip.Portal><Tooltip.Content side="top" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue).toUpperCase()}<Tooltip.Arrow className="fill-white" width={10} height={5} /></Tooltip.Content></Tooltip.Portal> : null}</Tooltip.Root></Tooltip.Provider>
+      </button></Tooltip.Trigger>{layoutKind === "color" && candidate.colorValue ? <Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue).toUpperCase()}<Tooltip.Arrow className="fill-white" width={10} height={5} /></Tooltip.Content></Tooltip.Portal> : null}</Tooltip.Root></Tooltip.Provider>
       {onRemove ? (
         <button
           type="button"

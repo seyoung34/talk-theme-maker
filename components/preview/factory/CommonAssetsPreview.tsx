@@ -44,9 +44,9 @@ export function CommonAssetsPreview({
   const contentClassName = activeSlot.role === "splash_landscape" ? "max-w-[560px]" : "max-w-[320px]";
 
   return (
-    <section className="grid h-full w-full max-w-[920px] min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4 rounded-[28px] border border-[#d7ddd8] bg-white/96 p-5 shadow-[0_22px_48px_rgba(15,23,42,0.12)]">
+    <section className="grid h-full w-full max-w-[920px] min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4 rounded-[28px] border border-tt-line bg-tt-surface p-5 shadow-[0_22px_48px_rgba(15,23,42,0.12)]">
       <header className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold text-[#0f172a]">{groupLabels[activeGroup]}</h2>
+        <h2 className="text-lg font-semibold text-tt-ink">{groupLabels[activeGroup]}</h2>
       </header>
 
       <div className="grid min-h-0 place-items-center overflow-auto p-4">
@@ -59,7 +59,7 @@ export function CommonAssetsPreview({
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-[#0f172a]">{activeSlot.label}</span>
+            <span className="text-sm font-semibold text-tt-ink">{activeSlot.label}</span>
             {activeSlot.required ? <span className="shrink-0 rounded-full bg-[#dbeafe] px-2 py-0.5 text-[11px] font-semibold text-[#1d4ed8]">필수</span> : null}
           </div>
         </div>

@@ -105,7 +105,7 @@ export function ProjectGroupRail({
               type="button"
               aria-pressed={group === activeGroup}
               data-indicator-active={group === activeGroup ? "" : undefined}
-              className={`tt-editor-choice tt-press relative min-h-10 min-w-[104px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm lg:min-w-0 ${group === activeGroup ? "font-bold text-[#171717]" : "font-medium text-[#737373]"}`}
+              className={`tt-editor-choice tt-press relative min-h-10 min-w-[104px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm lg:min-w-0 ${group === activeGroup ? "font-bold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
               onClick={() => onSelectGroup(group)}
             >
               {groupLabels[group]}
