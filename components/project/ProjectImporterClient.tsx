@@ -148,8 +148,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const showLocalReview = process.env.NODE_ENV !== "production" && isLocalReviewEnabled();
   const [localReviewOpen, setLocalReviewOpen] = useState(false);
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
-  const aiJob = useAiJob({ panelOpen: sidePanelOpen });
-  const lastAiJobId = aiJob.lastJobId;
   const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
   const [selectionPulseKey, setSelectionPulseKey] = useState(0);
@@ -304,6 +302,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags);
   const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
   const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isAdminSession, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
+  const aiJob = useAiJob({ enabled: showAiSettings && roleDraftEnabled, panelOpen: sidePanelOpen });
+  const lastAiJobId = aiJob.lastJobId;
   const showBubbleStructureOption = process.env.NODE_ENV !== "production" || isAdminMode || isAdminSession;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {

@@ -58,6 +58,7 @@ export type AiJobProgressSnapshot = {
 };
 
 export type UseAiJobOptions = {
+  enabled?: boolean;
   panelOpen?: boolean;
 };
 
@@ -114,6 +115,7 @@ export function deriveAiJobProgress(input: {
  * the side panel is closed or unmounted.
  */
 export function useAiJob(options: UseAiJobOptions = {}) {
+  const enabled = options.enabled ?? true;
   const panelOpen = options.panelOpen ?? false;
   const panelOpenRef = useRef(panelOpen);
   panelOpenRef.current = panelOpen;
@@ -144,6 +146,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, [panelOpen]);
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     fetchAiEngineConfig()
       .then((value) => {
@@ -161,7 +164,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [enabled]);
 
   const stopPolling = useCallback(() => {
     cancelledRef.current = true;
