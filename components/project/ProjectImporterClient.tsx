@@ -59,6 +59,8 @@ import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/compone
 import { AiSettingsModal } from "@/components/project/AiSettingsModal";
 import { AiSidePanel } from "@/components/project/AiSidePanel";
 import { isAiSettingsFlagEnabled, shouldShowAiSettings } from "@/components/project/aiSettingsGate";
+import { buildLocalReviewReport, isLocalReviewEnabled } from "@/components/project/localReview";
+import { LocalReviewPanel } from "@/components/project/LocalReviewPanel";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
 import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
@@ -142,6 +144,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [activeSection, setActiveSection] = useState<ThemeSection>("main");
   const [previewSection, setPreviewSection] = useState<ThemeSection>("main");
   useEffect(() => setPreviewSection(activeSection), [activeSection]);
+  const showLocalReview = process.env.NODE_ENV !== "production" && isLocalReviewEnabled();
+  const [localReviewOpen, setLocalReviewOpen] = useState(false);
+  const [lastAiJobId, setLastAiJobId] = useState<string | null>(null);
   const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
   const [selectionPulseKey, setSelectionPulseKey] = useState(0);
@@ -767,6 +772,22 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     skipDefaultSelectionReset,
   });
 
+  const localReviewReport = useMemo(
+    () =>
+      showLocalReview && localReviewOpen
+        ? buildLocalReviewReport({
+            platform,
+            slots: authoringSlots,
+            uploads,
+            colors,
+            selections: candidateSelections,
+            contrastWarnings,
+            aiSummary: aiResultApply.lastSummary,
+          })
+        : null,
+    [aiResultApply.lastSummary, authoringSlots, candidateSelections, colors, contrastWarnings, localReviewOpen, platform, showLocalReview, uploads],
+  );
+
   const exportExitGuardActive = isExporting && !isExportQueued;
   // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
   // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
@@ -1021,6 +1042,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const selectSection = (section: ThemeSection) => {
+    setLocalReviewOpen(false);
     setActiveSection(section);
     setPreviewSection(section);
     const nextGroups = getSectionGroups(section, authoringSlots);
@@ -1066,6 +1088,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const focusSlot = (slotId: string | undefined) => {
+    setLocalReviewOpen(false);
     setSelectedSlotId(slotId);
     if (slotId) setSelectionPulseKey((current) => current + 1);
   };
@@ -1960,10 +1983,35 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 ariaLabel={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
               >
                 <div className="shrink-0">
-                  <MobileSectionNav activeSection={activeSection} slots={authoringSlots} onSelectSection={selectSection} />
+                  <MobileSectionNav
+                    activeSection={activeSection}
+                    slots={authoringSlots}
+                    onSelectSection={selectSection}
+                    localReview={
+                      showLocalReview
+                        ? {
+                            active: localReviewOpen,
+                            onSelect: () => {
+                              setLocalReviewOpen(true);
+                              setMobileSheetSnap((current) => (current === "collapsed" ? "half" : current));
+                            },
+                          }
+                        : undefined
+                    }
+                  />
                 </div>
                 {mobileSheetSnap !== "collapsed" ? (
                   <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
+                    {showLocalReview && localReviewOpen && localReviewReport ? (
+                      <LocalReviewPanel
+                        report={localReviewReport}
+                        aiSummary={aiResultApply.lastSummary}
+                        lastAiJobId={lastAiJobId}
+                        previewSection={previewSection}
+                        onPreviewSection={setPreviewSection}
+                        onGoToSlot={selectPreviewSlot}
+                      />
+                    ) : (
                     <div className="grid gap-3 pb-2">
                       <MobileGroupSlotList
                         groups={groups}
@@ -1987,6 +2035,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                         <div className="rounded-xl border border-[#e5e7eb] bg-white p-3">{mobileEditPanel}</div>
                       ) : null}
                     </div>
+                    )}
                   </div>
                 ) : (
                   <div className="sr-only" aria-live="polite">
@@ -2005,6 +2054,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   activeSection={activeSection}
                   slots={authoringSlots}
                   onSelectSection={selectSection}
+                  localReview={showLocalReview ? { active: localReviewOpen, onSelect: () => setLocalReviewOpen(true) } : undefined}
                   drawerContent={
                     drawerContent ??
                     (showAiSettings && roleDraftEnabled ? (
@@ -2016,6 +2066,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                         onApplyEngineResult={aiResultApply.applyEngineResult}
                         onRetryBubbleCompose={aiResultApply.retryBubbleCompose}
                         onUndoAiApply={aiResultApply.undoAiApply}
+                        onLastJobIdChange={setLastAiJobId}
                       />
                     ) : undefined)
                   }
@@ -2024,6 +2075,18 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 />
               </div>
 
+              {showLocalReview && localReviewOpen && localReviewReport ? (
+                <section className="order-3 grid min-h-0 min-w-0 overflow-hidden lg:order-none">
+                  <LocalReviewPanel
+                    report={localReviewReport}
+                    aiSummary={aiResultApply.lastSummary}
+                    lastAiJobId={lastAiJobId}
+                    previewSection={previewSection}
+                    onPreviewSection={setPreviewSection}
+                    onGoToSlot={selectPreviewSlot}
+                  />
+                </section>
+              ) : (
               <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-tt-3 overflow-hidden md:grid-cols-[minmax(150px,224px)_minmax(0,1fr)] md:gap-tt-3 lg:order-none xl:grid-cols-[minmax(150px,224px)_minmax(0,1fr)]">
                 <ProjectGroupRail
                   groups={groups}
@@ -2100,6 +2163,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   </div>
                 </div>
               </section>
+              )}
 
               {/* 프리뷰섹션 */}
               <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">

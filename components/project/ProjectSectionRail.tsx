@@ -18,6 +18,7 @@ export function ProjectSectionRail({
   drawerContent,
   devPreview = false,
   onOpenSettings,
+  localReview,
 }: {
   activeSection: ThemeSection;
   slots: ThemeAssetSlot[];
@@ -26,6 +27,7 @@ export function ProjectSectionRail({
   drawerContent?: ReactNode;
   devPreview?: boolean;
   onOpenSettings?: () => void;
+  localReview?: { active: boolean; onSelect: () => void };
 }) {
   const [drawerWidth, setDrawerWidth] = useState(360);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -117,10 +119,39 @@ export function ProjectSectionRail({
       {panelContent != null && drawerOpen && <div className="mb-2 h-10 shrink-0" aria-hidden="true" />}
       {toggleButton}
       <nav className={hasSettingsButton ? "relative grid flex-1 content-start gap-1" : "relative grid gap-1"} aria-label="화면 선택">
-        <SelectionIndicator activeKey={activeSection} className="tt-section-indicator rounded-xl" />
-        {visibleSections.map((section) => <button key={section} type="button" data-indicator-active={activeSection === section ? "" : undefined} aria-current={activeSection === section ? "page" : undefined} onClick={() => onSelectSection(section)} className={`tt-editor-choice tt-press relative flex min-h-10 min-w-0 items-center overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${activeSection === section ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}>
-          <span className="whitespace-nowrap">{sectionLabels[section]}</span>
-        </button>)}
+        <SelectionIndicator activeKey={localReview?.active ? "review" : activeSection} className="tt-section-indicator rounded-xl" />
+        {visibleSections.map((section) => {
+          const sectionActive = !localReview?.active && activeSection === section;
+          return (
+            <button
+              key={section}
+              type="button"
+              data-indicator-active={sectionActive ? "" : undefined}
+              aria-current={sectionActive ? "page" : undefined}
+              onClick={() => onSelectSection(section)}
+              className={`tt-editor-choice tt-press relative flex min-h-10 min-w-0 items-center overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${sectionActive ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}
+            >
+              <span className="whitespace-nowrap">{sectionLabels[section]}</span>
+            </button>
+          );
+        })}
+        {localReview ? (
+          <button
+            type="button"
+            data-indicator-active={localReview.active ? "" : undefined}
+            aria-current={localReview.active ? "page" : undefined}
+            onClick={localReview.onSelect}
+            className={`tt-editor-choice tt-press relative flex min-h-10 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${localReview.active ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}
+          >
+            <span className="whitespace-nowrap">검토</span>
+            <span
+              aria-hidden="true"
+              className="rounded border border-tt-line bg-tt-surface-faint px-1 py-0.5 text-[10px] font-bold leading-none tracking-tight text-tt-ink-soft"
+            >
+              LOCAL
+            </span>
+          </button>
+        ) : null}
       </nav>
       {onOpenSettings && (
         <Tooltip.Provider delayDuration={260}>

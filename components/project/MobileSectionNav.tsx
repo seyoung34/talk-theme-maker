@@ -1,6 +1,6 @@
 "use client";
 
-import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis } from "lucide-react";
+import { AppWindow, ClipboardCheck, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis } from "lucide-react";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { isSlotVisibleInSection, sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
@@ -24,10 +24,12 @@ export function MobileSectionNav({
   activeSection,
   slots,
   onSelectSection,
+  localReview,
 }: {
   activeSection: ThemeSection;
   slots: ThemeAssetSlot[];
   onSelectSection: (section: ThemeSection) => void;
+  localReview?: { active: boolean; onSelect: () => void };
 }) {
   const visibleSections = sectionOrder.filter((section) => slots.some((slot) => isSlotVisibleInSection(slot, section)));
 
@@ -36,9 +38,9 @@ export function MobileSectionNav({
       className="relative flex w-full min-w-0 touch-pan-x snap-x snap-mandatory gap-0.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       aria-label="화면 선택"
     >
-      <SelectionIndicator activeKey={activeSection} className="rounded-xl bg-tt-surface-quiet" />
+      <SelectionIndicator activeKey={localReview?.active ? "review" : activeSection} className="rounded-xl bg-tt-surface-quiet" />
       {visibleSections.map((section) => {
-        const active = activeSection === section;
+        const active = !localReview?.active && activeSection === section;
         return (
           <button
             key={section}
@@ -55,6 +57,22 @@ export function MobileSectionNav({
           </button>
         );
       })}
+      {localReview ? (
+        <button
+          type="button"
+          data-indicator-active={localReview.active ? "" : undefined}
+          className={`tt-press relative z-10 grid min-h-[52px] min-w-[47px] flex-1 shrink-0 snap-start place-items-center gap-0.5 rounded-xl px-0.5 py-1.5 transition focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${localReview.active ? "text-tt-ink" : "text-tt-ink-muted hover:bg-tt-surface-faint hover:text-tt-ink"}`}
+          onClick={localReview.onSelect}
+          aria-label="검토"
+          aria-current={localReview.active ? "page" : undefined}
+          title="검토"
+        >
+          <span className="grid size-5 place-items-center" aria-hidden="true">
+            <ClipboardCheck className="h-[18px] w-[18px]" strokeWidth={2.1} />
+          </span>
+          <span aria-hidden="true" className="max-w-full truncate text-[10.5px] font-bold tracking-[-0.01em]">검토</span>
+        </button>
+      ) : null}
     </nav>
   );
 }

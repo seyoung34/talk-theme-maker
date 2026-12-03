@@ -32,4 +32,31 @@ describe("MobileSectionNav", () => {
 
     expect(onSelectSection).toHaveBeenCalledWith("chatroom");
   });
+
+  it("renders review chip at the end only when localReview prop is passed", () => {
+    const { rerender } = render(
+      <MobileSectionNav activeSection="main" slots={androidThemeSlots} onSelectSection={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: "검토" })).toBeNull();
+
+    const onSelect = vi.fn();
+    rerender(
+      <MobileSectionNav
+        activeSection="main"
+        slots={androidThemeSlots}
+        onSelectSection={vi.fn()}
+        localReview={{ active: true, onSelect }}
+      />,
+    );
+
+    const nav = screen.getByRole("navigation", { name: "화면 선택" });
+    const buttons = Array.from(nav.querySelectorAll("button"));
+    const reviewButton = screen.getByRole("button", { name: "검토" });
+    expect(buttons[buttons.length - 1]).toBe(reviewButton);
+    expect(reviewButton).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: sectionLabels.main })).not.toHaveAttribute("aria-current");
+
+    fireEvent.click(reviewButton);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
 });
