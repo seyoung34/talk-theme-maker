@@ -53,6 +53,7 @@ import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorStat
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
+import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
@@ -118,6 +119,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [templateId, setTemplateId] = useState<ThemeTemplateId>("basic");
   const [initialLoadState, setInitialLoadState] = useState<InitialLoadState>({ status: "idle" });
   const [platform, setPlatform] = useState<ThemePlatform>("android");
+  const [passcodeMode, setPasscodeMode] = useState<"number" | "pattern">("number");
   const [activeSection, setActiveSection] = useState<ThemeSection>("main");
   const [previewSection, setPreviewSection] = useState<ThemeSection>("main");
   useEffect(() => setPreviewSection(activeSection), [activeSection]);
@@ -1407,6 +1409,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   );
 
   const previewProps = {
+    passcodeMode: platform === "android" ? passcodeMode : "number" as const,
+    onPasscodeModeChange: setPasscodeMode,
     analysis,
     activeSection: previewSection,
     template: activeTemplate,
@@ -1584,7 +1588,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // #eef1f5는 휘도 241로 패널과 14단계를 벌리면서 채도는 2.7%다 — 위에서 경계한 #e8f1ff의
   // 1/3이라 색상 밀림은 일어나지 않는다. 면끼리의 차이라 축소에도 그대로 남는다.
   return (
-    <main className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden">
+    <main className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden lg:pl-0">
       {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign?.design.variants ? undefined : selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
       {notice ? <HeaderNotice notice={notice} onDismiss={dismissNotice} /> : null}
       {pendingAutosave ? (
@@ -1745,7 +1749,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       {initialLoadState.status === "ready" ? (
         <div className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
           {viewportMode === "desktop" ? (
-            <header className="flex min-w-0 w-full items-center justify-between gap-tt-4 py-tt-1">
+            <header className="flex min-w-0 w-full items-center justify-between gap-tt-4 py-tt-1 lg:pl-3">
               <div className="flex items-center min-w-0 gap-2 justify-self-start md:gap-4">
                 <button
                   type="button"
@@ -1765,7 +1769,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               </div>
 
               <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
-                {showPlatformToggle ? <div className="absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2">{platformToggle("default")}</div> : null}
+                <div className="absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2"><PasscodeModeControls visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} platformControl={showPlatformToggle ? platformToggle("default") : undefined} /></div>
                 <Tooltip.Provider delayDuration={260}>
                   {isAdminMode ? (
                     <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
@@ -1796,6 +1800,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
                 onExport={() => requestExport()}
               />
+              {activeSection === "passcode" && platform === "android" ? <div className="relative flex h-12 shrink-0 items-center justify-center"><PasscodeModeControls visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
               <div
                 className="relative flex-1 min-h-0 overflow-hidden"
                 style={{
@@ -1959,21 +1964,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
                 <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
               <ProjectPreviewPanel
-                analysis={analysis}
-                activeSection={previewSection}
-                template={activeTemplate}
-                templateId={templateId}
-                slots={slots}
-                editorSlots={previewEditorSlots}
-                colors={colors}
-                selections={candidateSelections}
-                bubbleEdits={renderedPreviewBubbleEdits}
-                selectedSlotId={selectedSlot?.id}
-                selectionPulseKey={selectionPulseKey}
+                {...previewProps}
                 deviceFrame
                 className="aspect-[1080/2340] w-full"
-                onSelectSlot={selectPreviewSlot}
-                onNavigate={setPreviewSection}
               />
                 </div>
               </div>

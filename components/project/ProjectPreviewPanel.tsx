@@ -25,7 +25,11 @@ export function ProjectPreviewPanel({
   deviceFrame = false,
   onSelectSlot,
   onNavigate,
+  passcodeMode = "number",
+  onPasscodeModeChange = () => {},
 }: {
+  passcodeMode?: "number" | "pattern";
+  onPasscodeModeChange?: (mode: "number" | "pattern") => void;
   analysis: ThemeProjectAnalysis;
   activeSection: ThemeSection;
   template: ThemeTemplate;
@@ -79,7 +83,7 @@ export function ProjectPreviewPanel({
               onSelectSlot={onSelectSlot}
             />
           ) : activeSection === "passcode" ? (
-            <PasscodePreview analysis={analysis} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} deviceFrame={deviceFrame} />
+            <PasscodePreview mode={passcodeMode} onModeChange={onPasscodeModeChange} analysis={analysis} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} deviceFrame={deviceFrame} />
           ) : (
             frame(<ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} />)
           )}

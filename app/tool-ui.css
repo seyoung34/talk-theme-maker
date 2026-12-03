@@ -205,13 +205,11 @@
 
 /* Shared editor selection and scroll affordances. */
 .tt-editor-choice {
-  border: 1px solid transparent;
-  transition: background-color var(--tt-duration-panel), border-color var(--tt-duration-panel);
+  transition: background-color var(--tt-duration-panel), box-shadow var(--tt-duration-panel);
 }
 .tt-editor-choice:hover { background-color: var(--tt-choice-hover); }
 .tt-editor-choice[aria-pressed="true"], .tt-editor-choice[aria-current="page"] {
   background-color: var(--tt-choice-selected);
-  border-color: var(--tt-choice-border);
 }
 /* Let the animated rail indicator remain visible once it has measured its target. */
 [data-indicator-ready] > .tt-editor-choice[aria-current="page"] { background-color: transparent; }
