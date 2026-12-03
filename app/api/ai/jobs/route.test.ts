@@ -11,6 +11,7 @@ vi.mock("@/lib/supabase/auth", () => ({
 import { GET as getConfig } from "@/app/api/ai/config/route";
 import { POST as createJob } from "@/app/api/ai/jobs/route";
 import { GET as getJob } from "@/app/api/ai/jobs/[id]/route";
+import { GET as getManifest } from "@/app/api/ai/jobs/[id]/manifest/route";
 import { GET as getJobFile } from "@/app/api/ai/jobs/[id]/files/[...path]/route";
 
 describe("AI engine proxy routes", () => {
@@ -120,7 +121,19 @@ describe("AI engine proxy routes", () => {
       params: Promise.resolve({ id: "job-1", path: ["kit", "icon.png"] }),
     });
     expect(fileRes.status).toBe(200);
-    expect(fetchSpy.mock.calls[2]![0]).toBe("http://127.0.0.1:3210/api/jobs/job-1/files/kit/icon.png");
+    expect(fetchSpy.mock.calls[2]![0]).toBe("http://127.0.0.1:3210/api/engine/jobs/job-1/assets/kit/icon.png");
+  });
+
+  it("proxies manifests with access headers and rejects invalid IDs", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: { user_id: "admin-1", role: "admin" }, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";
+    process.env.ENGINE_API_TOKEN = "test-token";
+    fetchSpy.mockResolvedValueOnce(Response.json({ jobId: "job-1" }));
+    const res = await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) });
+    expect(await res.json()).toEqual({ jobId: "job-1" });
+    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:3210/api/engine/jobs/job-1/manifest", expect.objectContaining({ headers: expect.objectContaining({ "X-Owner-Ref": "admin-1", Authorization: "Bearer test-token" }) }));
+    expect((await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "../bad" }) })).status).toBe(400);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it("rejects path traversal in file proxy", async () => {

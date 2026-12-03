@@ -33,7 +33,7 @@ export async function GET(
   const encodedPath = segments.map((segment) => encodeURIComponent(segment)).join("/");
 
   try {
-    const upstream = await fetch(`${baseUrl}/api/jobs/${encodeURIComponent(id)}/files/${encodedPath}`, {
+    const upstream = await fetch(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/assets/${encodedPath}`, {
       method: "GET",
       headers: buildEngineHeaders(access.ownerRef, token),
       cache: "no-store",
