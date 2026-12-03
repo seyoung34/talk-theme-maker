@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { prefersReducedMotion, spring } from "@/lib/motion";
+import { prefersReducedMotion, selectionMotion, spring } from "@/lib/motion";
 
 type Edge = "left" | "right" | "top" | "bottom";
 const edges: Edge[] = ["left", "right", "top", "bottom"];
@@ -19,7 +19,7 @@ function springEasing(stiffness: number, damping: number, duration: number) {
   return `linear(${samples.join(", ")})`;
 }
 
-const duration = 460;
+const duration = selectionMotion.duration;
 const lead = { duration, easing: springEasing(spring.selectionLead.stiffness, spring.selectionLead.damping, duration) };
 // Blend the slower edge towards the leading edge for long jumps, limiting stretching to 12px.
 function trailEasing(distance: number) {
@@ -28,7 +28,7 @@ function trailEasing(distance: number) {
     const frequency = Math.sqrt(stiffness - half ** 2);
     return 1 - Math.exp(-half * time) * (Math.cos(frequency * time) + half / frequency * Math.sin(frequency * time));
   };
-  const limit = 12 / Math.max(distance, 1);
+  const limit = selectionMotion.maxStretchPx / Math.max(distance, 1);
   const samples = Array.from({ length: 25 }, (_, index) => {
     if (index === 24) return 1;
     const time = index / 24 * duration / 1000;

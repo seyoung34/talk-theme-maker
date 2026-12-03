@@ -28,6 +28,9 @@ export const spring = {
   instant: { duration: 0.01 },
 } as const;
 
+/** WAAPI selection-indicator timing and maximum lag between edges, in ms and px. */
+export const selectionMotion = { duration: 460, maxStretchPx: 12 } as const;
+
 /**
  * Reduced-motion preference for JS-driven motion. The global CSS rule in app/tool-ui.css only
  * covers CSS animations and transitions, so anything that animates from script (smooth scrolling,
