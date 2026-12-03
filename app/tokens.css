@@ -1,6 +1,7 @@
 :root {
   /* text */
   --tt-ink: #1a1a1a;
+  --tt-on-ink: #ffffff;
   --tt-ink-soft: #444444;
   --tt-ink-muted: #666666;
   /* lines */
@@ -26,6 +27,9 @@
   --tt-canvas: #f7f7f7;
   --tt-field: #f5f5f5;
   --tt-stage: #efefef;
+  --tt-scrim: rgb(0 0 0 / 0.45);
+  --tt-header-glass: color-mix(in srgb, var(--tt-canvas) 92%, transparent);
+  --tt-decor: rgb(0 0 0 / 0.06);
   --tt-radius-control: 12px;
   --tt-radius-panel: 18px;
   --tt-radius-pill: 9999px;
@@ -39,6 +43,9 @@
   --tt-space-10: 40px;
   /* Editor: outer/column 16, panel 16, controls 8–12, sections 24, title/body 8. */
   --tt-shadow-panel: 0 8px 24px rgb(0 0 0 / 0.08);
+  --tt-shadow-card: 0 8px 28px rgb(0 0 0 / 0.10);
+  --tt-shadow-card-hover: 0 22px 46px rgb(0 0 0 / 0.12);
+  --tt-shadow-dialog: 0 24px 72px rgb(0 0 0 / 0.20);
   --tt-duration-quick: 100ms;
   --tt-duration-panel: 200ms;
   --tt-duration-reduced: 100ms;
@@ -83,6 +90,7 @@
 
 @theme inline {
   --color-tt-ink: var(--tt-ink);
+  --color-tt-on-ink: var(--tt-on-ink);
   --color-tt-ink-soft: var(--tt-ink-soft);
   --color-tt-ink-muted: var(--tt-ink-muted);
   --color-tt-line: var(--tt-line);
@@ -103,6 +111,8 @@
   --radius-tt-panel: var(--tt-radius-panel);
   --radius-tt-pill: var(--tt-radius-pill);
   --shadow-tt-panel: var(--tt-shadow-panel);
+  --shadow-tt-card: var(--tt-shadow-card);
+  --shadow-tt-dialog: var(--tt-shadow-dialog);
   --spacing-tt-1: var(--tt-space-1);
   --spacing-tt-2: var(--tt-space-2);
   --spacing-tt-3: var(--tt-space-3);
@@ -115,7 +125,9 @@
 
 [data-theme="dark"] {
   --tt-canvas: #171717; --tt-surface: #242424; --tt-surface-quiet: #303030; --tt-surface-faint: #292929;
-  --tt-ink: #f2f2f2; --tt-ink-soft: #cccccc; --tt-ink-muted: #aaaaaa; --tt-line: #444444; --tt-line-strong: #606060;
+  --tt-ink: #f2f2f2; --tt-on-ink: #171717; --tt-ink-soft: #cccccc; --tt-ink-muted: #aaaaaa; --tt-line: #444444; --tt-line-strong: #606060;
   --tt-line-dashed: #777777; --tt-field: #303030; --tt-stage: #1f1f1f; --tt-link: #eeeeee; --tt-focus-ring: #dddddd;
   --tt-choice-slot-selected: #3c3c3c; --tt-note-bg: #333333; --tt-note-ink: #eeeeee;
+  --tt-scrim: rgb(0 0 0 / 0.6); --tt-decor: rgb(255 255 255 / 0.04);
+  --tt-shadow-card: 0 8px 28px rgb(0 0 0 / 0.40); --tt-shadow-card-hover: 0 22px 46px rgb(0 0 0 / 0.50); --tt-shadow-dialog: 0 24px 72px rgb(0 0 0 / 0.60);
 }

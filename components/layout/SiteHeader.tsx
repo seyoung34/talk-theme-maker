@@ -93,7 +93,7 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[var(--tt-line)]/80 bg-[color:rgba(248,248,248,0.92)] backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-[var(--tt-line)]/80 bg-[var(--tt-header-glass)] backdrop-blur">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-1 px-3 py-2 sm:gap-3 sm:px-5 sm:py-3.5 md:px-8">
           {/* 좁은 화면에서도 상호명은 줄이지 않는다. 대신 자간을 좁혀 폭을 확보한다 */}
           <Link href="/" className="min-w-0 shrink rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
@@ -120,18 +120,18 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 
             <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
               <Popover.Trigger asChild>
-                <button type="button" className={`flex size-10 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:size-11 ${isOpen || isAccountArea ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-white" : "border-[var(--tt-line)] bg-white text-[var(--tt-link)] hover:border-[var(--tt-line-strong)]"}`} aria-label={session?.user ? "계정 메뉴 열기" : "로그인 메뉴 열기"} aria-expanded={isOpen}>
+                <button type="button" className={`flex size-10 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:size-11 ${isOpen || isAccountArea ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-[var(--tt-on-ink)]" : "border-[var(--tt-line)] bg-[var(--tt-surface)] text-[var(--tt-link)] hover:border-[var(--tt-line-strong)]"}`} aria-label={session?.user ? "계정 메뉴 열기" : "로그인 메뉴 열기"} aria-expanded={isOpen}>
                   <CircleUserRound className="size-5 sm:size-[22px]" strokeWidth={2} aria-hidden="true" />
                 </button>
               </Popover.Trigger>
               <Popover.Portal>
-                <Popover.Content align="end" sideOffset={10} collisionPadding={16} className="radix-popover-content z-50 w-[min(260px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-[var(--tt-line)] bg-white shadow-[0_20px_50px_rgba(0,0,0,0.12)] outline-none sm:w-[min(300px,calc(100vw-40px))]" aria-label="계정 메뉴">
+                <Popover.Content align="end" sideOffset={10} collisionPadding={16} className="radix-popover-content z-50 w-[min(260px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface)] shadow-tt-dialog outline-none sm:w-[min(300px,calc(100vw-40px))]" aria-label="계정 메뉴">
                   {session === null ? (
                     <div className="flex items-center gap-2 px-4 py-5 text-sm font-semibold text-[var(--tt-ink-muted)]" role="status"><LoaderCircle className="animate-spin text-[var(--tt-link)]" size={17} aria-hidden="true" />계정 확인 중</div>
                   ) : session.user ? (
                     <>
                       <div className="flex items-center gap-3 border-b border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-3.5">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--tt-ink)] text-white shadow-[0_6px_14px_rgba(0,0,0,0.12)]">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--tt-ink)] text-[var(--tt-on-ink)] shadow-[0_6px_14px_rgba(0,0,0,0.12)]">
                           <UserRound size={18} aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
@@ -151,12 +151,12 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
                   ) : (
                     <div className="p-3">
                       <div className="px-1 pb-3 pt-1"><p className="text-sm font-extrabold text-[var(--tt-ink)]">로그인이 필요해요</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--tt-ink-muted)]">크레딧과 Export 이력을 계정에서 관리하세요.</p></div>
-                      <Link href="/login" aria-current={currentPath === "/login" ? "page" : undefined} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tt-ink)] px-3 text-sm font-extrabold text-white shadow-[0_10px_22px_rgba(0,0,0,0.12)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => setIsOpen(false)}>
+                      <Link href="/login" aria-current={currentPath === "/login" ? "page" : undefined} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tt-ink)] px-3 text-sm font-extrabold text-[var(--tt-on-ink)] shadow-[0_10px_22px_rgba(0,0,0,0.12)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => setIsOpen(false)}>
                         <LogIn size={18} aria-hidden="true" />로그인 / 회원가입
                       </Link>
                     </div>
                   )}
-                  <Popover.Arrow className="fill-white" width={14} height={7} />
+                  <Popover.Arrow className="fill-[var(--tt-surface)]" width={14} height={7} />
                 </Popover.Content>
               </Popover.Portal>
             </Popover.Root>
@@ -166,8 +166,8 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 
       <Dialog.Root open={showSignOutConfirm} onOpenChange={(open) => { if (!isSigningOut) setShowSignOutConfirm(open); }}>
         <Dialog.Portal>
-          <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[60] bg-black/45" />
-          <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-[var(--color-outline-variant)] bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.24)] outline-none" onOpenAutoFocus={(event) => { if (isSigningOut) event.preventDefault(); }} onEscapeKeyDown={(event) => { if (isSigningOut) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSigningOut) event.preventDefault(); }}>
+          <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[60] bg-[var(--tt-scrim)]" />
+          <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog outline-none" onOpenAutoFocus={(event) => { if (isSigningOut) event.preventDefault(); }} onEscapeKeyDown={(event) => { if (isSigningOut) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSigningOut) event.preventDefault(); }}>
             <span className="mb-4 grid size-10 place-items-center rounded-xl bg-[var(--color-surface-low)]"><LogOut size={20} aria-hidden="true" /></span>
             <Dialog.Title className="text-xl font-extrabold">로그아웃할까요?</Dialog.Title>
             <Dialog.Description className="mt-2 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">이 기기에서 로그아웃합니다. 크레딧과 Export 이력은 계정에 보관됩니다.</Dialog.Description>
