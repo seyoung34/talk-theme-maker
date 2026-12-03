@@ -25,8 +25,8 @@ import {
   summarizeJobProgress,
   type AiBubbleStructureOption,
 } from "@/lib/theme/engineResult/client";
+import { MAX_REFERENCES } from "@/lib/theme/engineResult/referenceLimits";
 
-const MAX_REFERENCES = 4;
 const SCROLLBAR_IDLE_MS = 850;
 
 const QUALITY_OPTIONS: ReadonlyArray<{ value: number; label: string; description: string }> = [

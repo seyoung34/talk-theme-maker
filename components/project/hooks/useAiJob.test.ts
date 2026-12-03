@@ -119,6 +119,7 @@ describe("useAiJob", () => {
   });
 
   afterEach(() => {
+    window.sessionStorage.clear();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
@@ -240,5 +241,104 @@ describe("useAiJob", () => {
       result.current.cancel();
     });
     expect(result.current.progress.state).toBe("cancelled");
+  });
+
+  it("supports resume(), idempotency for same jobId, idempotencyKey forwarding, and active job restore", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    vi.mocked(client.downloadAiJobResult).mockResolvedValue({
+      manifest: {
+        jobId: "job-resume",
+        plan: { titleKo: "이어받기" },
+        slots: { ios: [], android: [] },
+        bubbles: {},
+      } as never,
+      files: new Map(),
+    });
+
+    let jobStatusCalls = 0;
+    let capturedIdempotencyKey: string | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs") {
+          const formData = init?.body instanceof FormData ? init.body : null;
+          capturedIdempotencyKey = formData ? String(formData.get("idempotencyKey") ?? "") : null;
+          return new Response(JSON.stringify({ jobId: "job-key", created: true }), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs/job-resume") {
+          jobStatusCalls += 1;
+          return new Response(
+            JSON.stringify({
+              id: "job-resume",
+              status: "running",
+              done: false,
+              steps: [],
+              issues: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url === "/api/ai/jobs/job-key") {
+          return new Response(
+            JSON.stringify({
+              id: "job-key",
+              status: "succeeded",
+              done: true,
+              steps: [],
+              issues: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+
+    const { result, unmount } = renderHook(() => useAiJob({ enabled: true, panelOpen: true }));
+
+    act(() => {
+      result.current.resume({ jobId: "job-resume", concept: "이어받은 컨셉" });
+      result.current.resume({ jobId: "job-resume", concept: "이어받은 컨셉" });
+    });
+
+    expect(result.current.submittedRequest?.concept).toBe("이어받은 컨셉");
+    expect(result.current.canRetry).toBe(false);
+    await waitFor(() => {
+      expect(jobStatusCalls).toBe(1);
+    });
+    expect(window.sessionStorage.getItem("kakaotalk-theme-maker:ai-active-job:v1")).toContain("job-resume");
+
+    unmount();
+
+    const restored = renderHook(() => useAiJob({ enabled: true, panelOpen: true }));
+    await waitFor(() => {
+      expect(restored.result.current.submittedRequest?.concept).toBe("이어받은 컨셉");
+    });
+
+    await act(async () => {
+      await restored.result.current.submit({
+        concept: "새 요청",
+        quality: 2,
+        bubbleStructure: "auto",
+        files: [],
+        idempotencyKey: "tpl-abc-123",
+      });
+    });
+
+    expect(capturedIdempotencyKey).toBe("tpl-abc-123");
+    await waitFor(() => {
+      expect(restored.result.current.progress.state).toBe("ready");
+    });
+    expect(window.sessionStorage.getItem("kakaotalk-theme-maker:ai-active-job:v1")).toBeNull();
   });
 });

@@ -21,6 +21,7 @@ export function ProjectSectionRail({
   localReview,
   drawerBadge,
   onDrawerOpenChange,
+  openRequest,
 }: {
   activeSection: ThemeSection;
   slots: ThemeAssetSlot[];
@@ -32,6 +33,7 @@ export function ProjectSectionRail({
   localReview?: { active: boolean; onSelect: () => void };
   drawerBadge?: { busy?: boolean; ready?: boolean };
   onDrawerOpenChange?: (open: boolean) => void;
+  openRequest?: number;
 }) {
   const [drawerWidth, setDrawerWidth] = useState(360);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -40,6 +42,9 @@ export function ProjectSectionRail({
   const railRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const drawerWidthRef = useRef(drawerWidth);
+  drawerWidthRef.current = drawerWidth;
+  const lastOpenRequestRef = useRef(0);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("tt-side-panel") ?? "null");
@@ -47,6 +52,12 @@ export function ProjectSectionRail({
       if (typeof saved?.open === "boolean") setDrawerOpen(saved.open);
     } catch { /* Storage can be unavailable. */ }
   }, []);
+  useEffect(() => {
+    if (!openRequest || openRequest <= 0 || openRequest === lastOpenRequestRef.current) return;
+    lastOpenRequestRef.current = openRequest;
+    setDrawerOpen(true);
+    try { localStorage.setItem("tt-side-panel", JSON.stringify({ width: drawerWidthRef.current, open: true })); } catch { /* Keep the controls usable. */ }
+  }, [openRequest]);
   useEffect(() => {
     onDrawerOpenChange?.(drawerOpen);
   }, [drawerOpen, onDrawerOpenChange]);

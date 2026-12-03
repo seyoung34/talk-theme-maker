@@ -121,6 +121,10 @@ type AnalyticsEventMap = {
   begin_checkout: { currency: string; value: number; provider: string; items: AnalyticsItem[] };
   purchase: { transaction_id: string; currency: string; value: number; items: AnalyticsItem[] };
   credit_redeem_completed: { credits_granted: number; source: string };
+  ai_prompt_suggestions_shown: { count: number };
+  ai_prompt_suggestion_opened: { template_key: string };
+  ai_prompt_submitted: { has_references: boolean; reference_count: number; platform: string };
+  ai_prompt_failed: { code: string };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEventMap;

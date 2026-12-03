@@ -2,7 +2,7 @@
 
 import { showLocalTemplate } from "./localTemplate";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Clock3, Eye, Gift, Hash, Info, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
 import SiteHeader from "@/components/layout/SiteHeader";
@@ -31,6 +31,12 @@ import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/compone
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
 import { rememberSystemStartPlatform, selectStartVariant } from "@/components/template/galleryStart";
+import TemplateAiPromptBar, { type TemplateAiSuggestion } from "@/components/template/TemplateAiPromptBar";
+import { shouldShowTemplateAiPrompt } from "@/components/template/templateAiPromptGate";
+import { matchTemplatesByConcept } from "@/components/template/conceptTemplateMatch";
+import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
+import { writeAiStartHandoff } from "@/components/project/aiStartHandoff";
+import { AiEngineClientError, createAiJob } from "@/lib/theme/engineResult/client";
 
 type GalleryTemplateItem =
   | {
@@ -75,16 +81,25 @@ type TemplatePreviewModel = {
 
 type PendingTemplateStart = {
   payload: ThemeStartPayload;
-  analytics: { templateKey: string; templateSource: "base" | "system" | "user"; platform: ThemePlatform };
+  analytics: { templateKey: string; templateSource: "base" | "system" | "user" | "ai"; platform: ThemePlatform };
   preferredSystemPlatform?: ThemePlatform;
 };
 
 export default function TemplateGalleryClient() {
   const router = useRouter();
   const toggleFlag = isPlatformToggleFlagEnabled();
+  const aiFlag = isAiSettingsFlagEnabled();
   const roleDraftRead = isRoleDraftReadEnabled();
-  const isAdminSession = useAdminSession(toggleFlag && roleDraftRead);
+  const isAdminSession = useAdminSession((toggleFlag || aiFlag) && roleDraftRead);
   const roleStart = shouldShowPlatformToggle({ toggleFlag, roleDraftRead, isAdminSession, isAdminMode: false });
+  const [isDesktopViewport, setIsDesktopViewport] = useState(false);
+  const showAiPromptBar = shouldShowTemplateAiPrompt({
+    flagEnabled: aiFlag,
+    roleDraftRead,
+    isAdminSession,
+    devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1",
+    isDesktop: isDesktopViewport,
+  });
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
@@ -106,6 +121,17 @@ export default function TemplateGalleryClient() {
   const [isUserTemplatesResolved, setIsUserTemplatesResolved] = useState(false);
   const [recentWorkVisual, setRecentWorkVisual] = useState<TemplatePreviewVisual | null>(null);
   const [pendingTemplateStart, setPendingTemplateStart] = useState<PendingTemplateStart | null>(null);
+  const [aiPromptConcept, setAiPromptConcept] = useState("");
+  const [debouncedAiConcept, setDebouncedAiConcept] = useState("");
+  const [isSubmittingAiPrompt, setIsSubmittingAiPrompt] = useState(false);
+  const [aiPromptError, setAiPromptError] = useState<string | null>(null);
+  const [pendingAiSubmission, setPendingAiSubmission] = useState<{
+    concept: string;
+    files: File[];
+    resolve: (ok: boolean) => void;
+  } | null>(null);
+  const aiIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
+  const lastShownSuggestionKeyRef = useRef<string>("");
   const userTemplateCardPreviewUrlsRef = useRef<Record<string, Record<string, string>>>({});
   /*
    * 구운 합성 썸네일의 blob URL. **목록 effect 전용**이고 키는 템플릿 id다.
@@ -370,6 +396,128 @@ export default function TemplateGalleryClient() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktopViewport(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedAiConcept(aiPromptConcept), 200);
+    return () => window.clearTimeout(timer);
+  }, [aiPromptConcept]);
+
+  const aiSuggestions = useMemo<TemplateAiSuggestion[]>(() => {
+    if (!showAiPromptBar || !debouncedAiConcept.trim()) return [];
+    const systemItems = galleryTemplates.filter(
+      (item): item is (typeof galleryTemplates)[number] & { kind: "system" } => item.kind === "system",
+    );
+    const matched = matchTemplatesByConcept(
+      debouncedAiConcept,
+      systemItems.map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        tags: item.previewTemplate.tags ?? [],
+        bundleId: item.bundleId,
+      })),
+      3,
+    );
+    const byId = new Map(systemItems.map((item) => [item.id, item]));
+    return matched
+      .map((entry) => {
+        const found = byId.get(entry.id);
+        return found ? { id: found.id, title: found.title, visual: found.visual } : null;
+      })
+      .filter((item): item is TemplateAiSuggestion => item !== null);
+  }, [debouncedAiConcept, galleryTemplates, showAiPromptBar]);
+
+  useEffect(() => {
+    if (!showAiPromptBar || aiSuggestions.length === 0) return;
+    const trackingKey = `${debouncedAiConcept.trim()}::${aiSuggestions.map((item) => item.id).join(",")}`;
+    if (lastShownSuggestionKeyRef.current === trackingKey) return;
+    lastShownSuggestionKeyRef.current = trackingKey;
+    trackAnalyticsEvent("ai_prompt_suggestions_shown", { count: aiSuggestions.length });
+  }, [aiSuggestions, debouncedAiConcept, showAiPromptBar]);
+
+  const getAiIdempotencyKey = (concept: string, files: File[]): string => {
+    const signature = `${concept}::${files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|")}`;
+    if (aiIdempotencyRef.current?.signature === signature) {
+      return aiIdempotencyRef.current.key;
+    }
+    const suffix =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const key = `tpl-${suffix}`;
+    aiIdempotencyRef.current = { signature, key };
+    return key;
+  };
+
+  const runAiPromptSubmission = async (
+    input: { concept: string; files: File[] },
+    autosaveAction?: ThemeStartPayload["autosaveAction"],
+  ): Promise<boolean> => {
+    const platform = readLastPlatform();
+    const idempotencyKey = getAiIdempotencyKey(input.concept, input.files);
+    setIsSubmittingAiPrompt(true);
+    setAiPromptError(null);
+
+    try {
+      const { jobId } = await createAiJob({
+        concept: input.concept,
+        quality: 2,
+        bubbleStructure: "auto",
+        references: input.files,
+        idempotencyKey,
+      });
+      trackAnalyticsEvent("ai_prompt_submitted", {
+        has_references: input.files.length > 0,
+        reference_count: input.files.length,
+        platform,
+      });
+      writeAiStartHandoff({ jobId, concept: input.concept, platform });
+      launchTemplateStart(
+        {
+          payload: { templateId: "basic", platform, editMode: "user" },
+          analytics: { templateKey: "basic", templateSource: "ai", platform },
+        },
+        autosaveAction,
+      );
+      return true;
+    } catch (cause) {
+      const code = (cause instanceof AiEngineClientError ? cause.code : undefined) ?? "AI_PROMPT_FAILED";
+      trackAnalyticsEvent("ai_prompt_failed", { code });
+      if (cause instanceof AiEngineClientError && (cause.code === "ENGINE_NOT_CONFIGURED" || cause.status === 403)) {
+        setAiPromptError("지금은 사용할 수 없어요.");
+      } else {
+        setAiPromptError(cause instanceof Error ? cause.message : "AI 테마 생성 요청에 실패했습니다.");
+      }
+      return false;
+    } finally {
+      setIsSubmittingAiPrompt(false);
+    }
+  };
+
+  const handleAiPromptSubmit = (input: { concept: string; files: File[] }): Promise<boolean> => {
+    if (recentWork) {
+      return new Promise<boolean>((resolve) => {
+        setPendingAiSubmission({ concept: input.concept, files: input.files, resolve });
+      });
+    }
+    return runAiPromptSubmission(input);
+  };
+
+  const handleOpenAiSuggestion = (id: string) => {
+    const target = galleryTemplates.find((item) => item.id === id);
+    const templateKey = target?.kind === "system" ? `system:${target.bundleId}` : id;
+    trackAnalyticsEvent("ai_prompt_suggestion_opened", { template_key: templateKey });
+    setSelectedGalleryTemplateId(id);
+  };
+
   const launchTemplateStart = (startRequest: PendingTemplateStart, autosaveAction?: ThemeStartPayload["autosaveAction"]) => {
     const { analytics, payload } = startRequest;
     trackAnalyticsEvent("template_started", {
@@ -539,6 +687,21 @@ export default function TemplateGalleryClient() {
           </div>
         ) : null}
 
+        {showAiPromptBar ? (
+          <TemplateAiPromptBar
+            platform={readLastPlatform()}
+            busy={isSubmittingAiPrompt}
+            error={aiPromptError}
+            suggestions={aiSuggestions}
+            onConceptChange={(next) => {
+              setAiPromptConcept(next);
+              if (aiPromptError) setAiPromptError(null);
+            }}
+            onSubmit={handleAiPromptSubmit}
+            onOpenSuggestion={handleOpenAiSuggestion}
+          />
+        ) : null}
+
         {/*
           저장한 템플릿이 없으면 갤러리를 먼저 보여 준다(order). 저장 목록이 읽히기 전에는 이 구역을 그리지 않아
           처음 온 사용자의 갤러리가 "비어 있는 내 템플릿" 안내 뒤로 밀렸다가 돌아오는 흔들림이 없다.
@@ -700,6 +863,26 @@ export default function TemplateGalleryClient() {
           onContinueRecent={continueRecentWork}
           onStartSelected={startSelectedTemplate}
           onCancel={cancelTemplateStart}
+        />
+      ) : null}
+      {pendingAiSubmission && recentWork ? (
+        <RecentWorkConflictDialog
+          record={recentWork}
+          startSelectedLabel="새 AI 테마로 시작"
+          onContinueRecent={() => {
+            pendingAiSubmission.resolve(false);
+            setPendingAiSubmission(null);
+            continueRecentWork();
+          }}
+          onStartSelected={() => {
+            const sub = pendingAiSubmission;
+            setPendingAiSubmission(null);
+            void runAiPromptSubmission({ concept: sub.concept, files: sub.files }, "replace").then(sub.resolve);
+          }}
+          onCancel={() => {
+            pendingAiSubmission.resolve(false);
+            setPendingAiSubmission(null);
+          }}
         />
       ) : null}
     </main>
@@ -1517,11 +1700,13 @@ function ProfileScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
 
 function RecentWorkConflictDialog({
   record,
+  startSelectedLabel = "선택한 템플릿으로 시작",
   onContinueRecent,
   onStartSelected,
   onCancel,
 }: {
   record: EditorAutosaveDraft;
+  startSelectedLabel?: string;
   onContinueRecent: () => void;
   onStartSelected: () => void;
   onCancel: () => void;
@@ -1547,7 +1732,7 @@ function RecentWorkConflictDialog({
             최근 작업 계속하기
           </button>
           <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onStartSelected}>
-            선택한 템플릿으로 시작
+            {startSelectedLabel}
           </button>
         </div>
       </section>

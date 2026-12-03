@@ -1,5 +1,6 @@
 import { openThemeDatabase, themeDatabaseStores } from "@/lib/theme/localDatabase";
 import { templateStartStorageKey } from "@/lib/theme/templates";
+import { aiActiveJobStorageKey, aiStartHandoffKey } from "@/components/project/aiStartHandoff";
 
 const userEditorSessionStorageKey = "kakaotalk-theme-maker:editor-session:user:v1";
 const userEditorLockStorageKey = "kakaotalk-theme-maker:editor-lock:user:v1";
@@ -35,4 +36,12 @@ export async function deleteLocalUserThemeData() {
   localStorage.removeItem(userEditorSessionStorageKey);
   localStorage.removeItem(userEditorLockStorageKey);
   localStorage.removeItem(legacyProjectStorageKey);
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.removeItem(aiStartHandoffKey);
+      window.sessionStorage.removeItem(aiActiveJobStorageKey);
+    } catch {
+      // sessionStorage가 차단된 환경에서도 나머지 정리는 유지한다.
+    }
+  }
 }
