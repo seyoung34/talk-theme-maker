@@ -1,0 +1,107 @@
+import { useState } from "react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AI_PROVIDER_PROFILE_KEY, AiSettingsModal } from "./AiSettingsModal";
+
+describe("AiSettingsModal", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("does not render a dialog when closed", () => {
+    render(<AiSettingsModal open={false} onClose={vi.fn()} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows local dev badge, persists provider profile to localStorage, and displays feature status", () => {
+    render(<AiSettingsModal open onClose={vi.fn()} isProduction={false} />);
+    expect(screen.getByRole("dialog", { name: "설정" })).toBeTruthy();
+    expect(screen.getByTestId("ai-settings-env-badge").textContent).toBe("로컬 개발");
+
+    const apiRadio = screen.getByRole("radio", { name: /서비스\(API\)/ });
+    const codexRadio = screen.getByRole("radio", { name: /로컬 시험\(codex\)/ });
+    const agyRadio = screen.getByRole("radio", { name: /로컬 시험\(agy\)/ });
+
+    expect(apiRadio.getAttribute("aria-checked")).toBe("true");
+    expect((codexRadio as HTMLButtonElement).disabled).toBe(false);
+    expect((agyRadio as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(codexRadio);
+    expect(codexRadio.getAttribute("aria-checked")).toBe("true");
+    expect(localStorage.getItem(AI_PROVIDER_PROFILE_KEY)).toBe("codex");
+    expect(screen.getAllByText(/로컬 시험\(codex\) · 읽기 전용/).length).toBe(3);
+
+    fireEvent.click(agyRadio);
+    expect(agyRadio.getAttribute("aria-checked")).toBe("true");
+    expect(localStorage.getItem(AI_PROVIDER_PROFILE_KEY)).toBe("agy");
+    expect(screen.getAllByText(/로컬 시험\(agy\) · 연결 예정/).length).toBe(3);
+  });
+
+  it("disables local provider options in production builds and falls back to api", () => {
+    localStorage.setItem(AI_PROVIDER_PROFILE_KEY, "codex");
+    render(<AiSettingsModal open onClose={vi.fn()} isProduction />);
+
+    expect(screen.getByTestId("ai-settings-env-badge").textContent).toBe("서비스(API)");
+    const apiRadio = screen.getByRole("radio", { name: /서비스\(API\)/ });
+    const codexRadio = screen.getByRole("radio", { name: /로컬 시험\(codex\)/ }) as HTMLButtonElement;
+    const agyRadio = screen.getByRole("radio", { name: /로컬 시험\(agy\)/ }) as HTMLButtonElement;
+
+    expect(apiRadio.getAttribute("aria-checked")).toBe("true");
+    expect(codexRadio.disabled).toBe(true);
+    expect(agyRadio.disabled).toBe(true);
+
+    fireEvent.click(codexRadio);
+    expect(apiRadio.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("closes on Escape, backdrop mousedown, and close button while restoring focus to trigger", async () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>설정 열기</button>
+          <AiSettingsModal open={open} onClose={() => setOpen(false)} isProduction={false} />
+        </div>
+      );
+    }
+
+    render(<Harness />);
+    const trigger = screen.getByRole("button", { name: "설정 열기" });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "설정" });
+    expect(document.activeElement).toBe(dialog);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+
+    fireEvent.click(trigger);
+    const backdrop = screen.getByRole("dialog", { name: "설정" }).parentElement!;
+    fireEvent.mouseDown(backdrop);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "설정 닫기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("traps Tab and Shift+Tab focus within enabled buttons", () => {
+    render(<AiSettingsModal open onClose={vi.fn()} isProduction={false} />);
+    const closeBtn = screen.getByRole("button", { name: "설정 닫기" });
+    const agyRadio = screen.getByRole("radio", { name: /로컬 시험\(agy\)/ });
+
+    agyRadio.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(closeBtn);
+
+    closeBtn.focus();
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(agyRadio);
+  });
+});

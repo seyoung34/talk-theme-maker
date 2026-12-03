@@ -94,4 +94,27 @@ describe("section rail side panel", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "사이드 패널 열기" }));
     style.remove();
   });
+
+  it("omits the settings button and keeps baseline rail classes when onOpenSettings is not passed", () => {
+    const { container } = render(<ProjectSectionRail {...props} slots={getThemeSlots("android")} />);
+    expect(screen.queryByRole("button", { name: "설정" })).toBeNull();
+    const aside = container.querySelector("aside")!;
+    const nav = container.querySelector("nav")!;
+    expect(aside.className).not.toContain("flex-col");
+    expect(nav.className).toBe("relative grid gap-1");
+  });
+
+  it("renders the settings button at the bottom of the full rail when onOpenSettings is passed", () => {
+    const onOpenSettings = vi.fn();
+    render(<ProjectSectionRail {...props} slots={getThemeSlots("android")} onOpenSettings={onOpenSettings} />);
+    const settingsButton = screen.getByRole("button", { name: "설정" });
+    fireEvent.click(settingsButton);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not render the settings button in chips variant even when onOpenSettings is passed", () => {
+    const onOpenSettings = vi.fn();
+    render(<ProjectSectionRail {...props} variant="chips" slots={getThemeSlots("android")} onOpenSettings={onOpenSettings} />);
+    expect(screen.queryByRole("button", { name: "설정" })).toBeNull();
+  });
 });

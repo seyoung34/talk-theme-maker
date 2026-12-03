@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { motion, useReducedMotion } from "motion/react";
 import { spring } from "@/lib/motion";
-import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis, PanelLeftOpen, PanelLeftClose, X } from "lucide-react";
+import { AppWindow, Dock, House, LockKeyhole, MessageSquare, CircleEllipsis, PanelLeftOpen, PanelLeftClose, Settings, X } from "lucide-react";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { isSlotVisibleInSection, sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
@@ -17,6 +17,7 @@ export function ProjectSectionRail({
   variant = "full",
   drawerContent,
   devPreview = false,
+  onOpenSettings,
 }: {
   activeSection: ThemeSection;
   slots: ThemeAssetSlot[];
@@ -24,6 +25,7 @@ export function ProjectSectionRail({
   variant?: "full" | "chips";
   drawerContent?: ReactNode;
   devPreview?: boolean;
+  onOpenSettings?: () => void;
 }) {
   const [drawerWidth, setDrawerWidth] = useState(360);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -80,15 +82,37 @@ export function ProjectSectionRail({
     );
   }
 
+  const hasSettingsButton = onOpenSettings != null;
   const rail = (
-    <aside className="relative h-full w-[116px] shrink-0 border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]">
+    <aside className={hasSettingsButton ? "relative flex h-full w-[116px] shrink-0 flex-col border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]" : "relative h-full w-[116px] shrink-0 border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]"}>
       {panelContent != null && <Tooltip.Provider delayDuration={260}><Tooltip.Root><Tooltip.Trigger asChild><button ref={triggerRef} type="button" className="tt-press mb-2 ml-auto grid size-10 place-items-center rounded-[14px] border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" aria-label={drawerOpen ? "사이드 패널 닫기" : "사이드 패널 열기"} aria-expanded={drawerOpen} aria-controls="project-side-panel" onClick={() => saveDrawer(drawerWidth, !drawerOpen)}>{drawerOpen ? <PanelLeftClose size={17} aria-hidden="true" /> : <PanelLeftOpen size={17} aria-hidden="true" />}</button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="right" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">AI 요청·에셋 열기/닫기</Tooltip.Content></Tooltip.Portal></Tooltip.Root></Tooltip.Provider>}
-      <nav className="relative grid gap-1" aria-label="화면 선택">
+      <nav className={hasSettingsButton ? "relative grid flex-1 content-start gap-1" : "relative grid gap-1"} aria-label="화면 선택">
         <SelectionIndicator activeKey={activeSection} className="tt-section-indicator rounded-xl" />
         {visibleSections.map((section) => <button key={section} type="button" data-indicator-active={activeSection === section ? "" : undefined} aria-current={activeSection === section ? "page" : undefined} onClick={() => onSelectSection(section)} className={`tt-editor-choice tt-press relative flex min-h-10 min-w-0 items-center overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${activeSection === section ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}>
           <span className="whitespace-nowrap">{sectionLabels[section]}</span>
         </button>)}
       </nav>
+      {onOpenSettings && (
+        <Tooltip.Provider delayDuration={260}>
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <button
+                type="button"
+                className="tt-press mt-auto ml-auto grid size-10 place-items-center rounded-[14px] border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                aria-label="설정"
+                onClick={onOpenSettings}
+              >
+                <Settings size={17} aria-hidden="true" />
+              </button>
+            </Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Content side="right" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">
+                설정
+              </Tooltip.Content>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </Tooltip.Provider>
+      )}
     </aside>
   );
   if (panelContent == null) return rail;
