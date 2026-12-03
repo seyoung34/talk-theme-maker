@@ -47,7 +47,6 @@ export function CommonAssetsPreview({
     <section className="grid h-full w-full max-w-[920px] min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4 rounded-[28px] border border-[#d7ddd8] bg-white/96 p-5 shadow-[0_22px_48px_rgba(15,23,42,0.12)]">
       <header className="flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold text-[#0f172a]">{groupLabels[activeGroup]}</h2>
-        <span className="rounded-full border border-[#e5e7eb] bg-[#f8fafc] px-3 py-1 text-xs font-semibold text-[#475569]">{activeSlot.label}</span>
       </header>
 
       <div className="grid min-h-0 place-items-center overflow-auto p-4">
