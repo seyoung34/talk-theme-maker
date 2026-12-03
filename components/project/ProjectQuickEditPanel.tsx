@@ -222,7 +222,8 @@ export function ProjectQuickEditPanel({
         onToggle={onToggleCandidates}
         onApplyCandidate={(candidate) => {
           if (slot.kind === "color" && candidate.source === "palette" && candidate.colorValue) {
-            onColorChange(slot, candidate.colorValue);
+            const current = getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
+            onColorChange(slot, setThemeColorRgb(current, candidate.colorValue));
             return;
           }
           if (candidate.source === "admin" && candidate.adminAsset) {
@@ -479,8 +480,8 @@ function CandidatePicker({
   const compactCapacity = layoutKind === "wallpaper" ? 6 : layoutKind === "color" ? 8 : 4;
   const canToggle = isOpen || activeGroup.items.length > compactCapacity || (activeGroup.key === "admin" && hasMoreAdminAssets);
   const collectionClassName = isOpen
-    ? "flex flex-wrap gap-tt-2"
-    : "flex max-h-60 flex-wrap gap-2 overflow-y-auto pb-1 pr-1 [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet";
+    ? `flex flex-wrap gap-tt-2 ${layoutKind === "color" ? "p-1" : ""}`
+    : `flex max-h-60 flex-wrap gap-2 overflow-y-auto ${layoutKind === "color" ? "p-1 pb-2" : "pb-1 pr-1"} [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet`;
 
   return (
     <section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
@@ -517,7 +518,7 @@ function CandidatePicker({
       </div>
 
       {activeGroup ? (
-        <div className={`relative mt-4 grid gap-3 ${!isOpen && canToggle ? "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-2 after:bg-gradient-to-t after:from-black/[0.03] after:to-transparent" : ""}`}>
+        <div className={`relative mt-4 grid gap-3 ${layoutKind !== "color" && !isOpen && canToggle ? "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-2 after:bg-gradient-to-t after:from-black/[0.03] after:to-transparent" : ""}`}>
           <div
             className={collectionClassName}
             aria-busy={activeGroup.key === "admin" && isLoadingAdminAssets}
@@ -575,14 +576,14 @@ function CandidateCard({
   onRemove?: (uploadId: string) => void;
 }) {
   return (
-    <div className={`relative min-w-0 ${layoutKind === "color" ? "w-10" : getCandidateCardWidthClass(layoutKind)}`}>
+    <div className={`relative min-w-0 ${layoutKind === "color" ? "w-11" : getCandidateCardWidthClass(layoutKind)}`}>
       <button
         type="button"
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
         title={getCandidateAccessibleName(candidate)}
-        className={`tt-editor-choice tt-press tt-candidate grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-10 place-items-center p-1" : "bg-white p-2"}`}
+        className={`tt-editor-choice tt-press tt-candidate grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-11 place-items-center p-1" : "bg-white p-2"}`}
         onClick={() => {
           if (candidate.inherited) return;
           onApply(candidate);
@@ -644,7 +645,7 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
     return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-muted)] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
   }
   if (candidate.colorValue) {
-    return <ColorSwatch value={candidate.colorValue} className={layoutKind === "color" ? "size-7 rounded-md" : `w-full rounded-xl ${aspectClassName}`} />;
+    return <ColorSwatch value={candidate.colorValue} className={layoutKind === "color" ? "size-8 rounded-md" : `w-full rounded-xl ${aspectClassName}`} />;
   }
   // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`getEditableSourceUrl`).
   const tileUrl = candidate.thumbnailUrl ?? candidate.previewUrl;

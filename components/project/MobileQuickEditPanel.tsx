@@ -102,7 +102,8 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
   const applyCandidate = (candidate: SlotCandidate) => {
     // "기본 색상 따라가기"는 색을 정하는 게 아니라 직접 지정을 해제하는 동작이다.
     if (slot.kind === "color" && candidate.source === "palette" && candidate.colorValue) {
-      props.onColorChange(slot, candidate.colorValue);
+      const current = getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
+      props.onColorChange(slot, setThemeColorRgb(current, candidate.colorValue));
       return;
     }
     if (candidate.source === "admin" && candidate.adminAsset) {
@@ -314,7 +315,7 @@ function ColorControls({
               aria-pressed={candidate.selected}
               className={`size-10 shrink-0 rounded-lg border shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${candidate.selected ? "border-tt-ink ring-2 ring-tt-focus-ring" : "border-black/10"}`}
               style={{ backgroundColor: themeColorToCss(candidate.colorValue ?? "#ffffff") }}
-              onClick={() => (candidate.colorValue ? onColorChange(slot, candidate.colorValue) : undefined)}
+              onClick={() => (candidate.colorValue ? onColorChange(slot, candidate.source === "palette" ? setThemeColorRgb(value, candidate.colorValue) : candidate.colorValue) : undefined)}
             />
           ))}
         </div>

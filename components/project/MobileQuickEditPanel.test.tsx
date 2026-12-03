@@ -44,6 +44,8 @@ type Overrides = {
   candidateGridExpanded?: boolean;
   onLoadMoreAdminAssets?: () => void;
   adminAssets?: Array<AdminAssetCandidate & { previewUrl?: string }>;
+  colors?: Record<string, string>;
+  onColorChange?: (slot: typeof tabIconSlot, value: string) => void;
 };
 
 function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
@@ -52,7 +54,7 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       slot={overrides.slot ?? tabIconSlot}
       slots={slots}
       uploads={{}}
-      colors={{}}
+      colors={overrides.colors ?? {}}
       selections={selections}
       adminAssets={overrides.adminAssets ?? []}
       hasMoreAdminAssets={overrides.hasMoreAdminAssets ?? true}
@@ -71,7 +73,7 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       onUpload={vi.fn()}
       onEditedUpload={vi.fn()}
       onRemoveUpload={vi.fn()}
-      onColorChange={vi.fn()}
+      onColorChange={overrides.onColorChange ?? vi.fn()}
       onUnlinkColor={vi.fn()}
       onSelectCandidate={vi.fn()}
       onSelectAdminAsset={vi.fn()}
@@ -101,6 +103,17 @@ function renderPanel(overrides: Overrides = {}) {
 
 const loadMoreTile = () => screen.queryByRole("button", { name: "추천 에셋 더 보기" });
 const currentPagerLabel = () => screen.getByText(/^후보 \d+\/\d+ 페이지$/).textContent;
+
+it("팔레트 선택은 슬롯의 알파를 유지하고 RGB만 바꾼다", () => {
+  const slot = slots.find((item) => item.role === "chat_background_color")!;
+  const title = slots.find((item) => item.role === "main_title_color")!;
+  const onColorChange = vi.fn();
+  renderPanel({ slot, colors: { [slot.id]: "#80111111", [title.id]: "#40123456" }, onColorChange });
+
+  fireEvent.click(screen.getByRole("button", { name: "#123456" }));
+  expect(onColorChange).toHaveBeenCalledWith(slot, "#80123456");
+  cleanup();
+});
 
 /** happy-dom은 레이아웃이 없어 clientWidth가 0이다. 페이저의 스크롤 핸들러가 폭으로 나눈다. */
 function swipeToPage(page: number, pageWidth = 320) {

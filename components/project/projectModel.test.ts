@@ -95,6 +95,16 @@ describe("색상 후보 선택 표시", () => {
     expect(palette.filter((candidate) => candidate.selected)).toHaveLength(1);
   });
 
+  it("알파만 다른 색은 불투명 RGB 스와치 하나로 합치고 현재 색을 표시한다", () => {
+    const title = slots.find((slot) => slot.role === "main_title_color")!;
+    const palette = build({ [chatBackground.id]: "#80123456", [title.id]: "#00123456" })
+      .filter((candidate) => candidate.source === "palette" && candidate.colorValue === "#123456");
+
+    expect(palette).toHaveLength(1);
+    expect(palette[0].selected).toBe(true);
+    expect(Number.parseInt(palette[0].status, 10)).toBeGreaterThanOrEqual(2);
+  });
+
   it("이미지 슬롯은 그대로 선택 id로 판정한다", () => {
     // 이미지 슬롯은 후보마다 실제 파일이 달라서 id 비교가 맞다. 색상 규칙이 새면 안 된다.
     const bubble = slots.find((slot) => slot.role === "bubble_me_1")!;
