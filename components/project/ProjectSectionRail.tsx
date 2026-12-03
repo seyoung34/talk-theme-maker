@@ -93,8 +93,8 @@ export function ProjectSectionRail({
             style={drawerOpen ? { left: 116 + effectiveWidth - 56 } : undefined}
             className={
               drawerOpen
-                ? "tt-press absolute top-1 z-30 grid size-10 place-items-center rounded-[14px] border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
-                : "tt-press mb-2 ml-auto grid size-10 place-items-center rounded-[14px] border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                ? "tt-press absolute top-1 z-30 grid size-10 place-items-center rounded-[14px] text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                : "tt-press mb-2 ml-auto grid size-10 place-items-center rounded-[14px] text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
             }
             aria-label={drawerOpen ? "사이드 패널 닫기" : "사이드 패널 열기"}
             aria-expanded={drawerOpen}
