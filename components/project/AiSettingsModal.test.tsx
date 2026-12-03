@@ -63,11 +63,35 @@ describe("AiSettingsModal", () => {
 
   it("persists the selected theme", () => {
     render(<AiSettingsModal open onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole("radio", { name: /다크/ }));
+    const modeGroup = screen.getByRole("radiogroup", { name: "화면 모드" });
+    expect(modeGroup.className).toContain("tt-selection-group");
+    const lightRadio = screen.getByRole("radio", { name: /라이트/ });
+    const darkRadio = screen.getByRole("radio", { name: /다크/ });
+    expect(lightRadio.hasAttribute("data-indicator-active")).toBe(true);
+    expect(darkRadio.hasAttribute("data-indicator-active")).toBe(false);
+
+    fireEvent.click(darkRadio);
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("tt-theme")).toBe("dark");
-    fireEvent.click(screen.getByRole("radio", { name: /라이트/ }));
+    expect(darkRadio.hasAttribute("data-indicator-active")).toBe(true);
+    expect(lightRadio.hasAttribute("data-indicator-active")).toBe(false);
+
+    fireEvent.click(lightRadio);
     expect(document.documentElement.dataset.theme).toBe("light");
+    expect(lightRadio.hasAttribute("data-indicator-active")).toBe(true);
+  });
+
+  it("uses fixed modal sizing with scrollable content and displays color theme section", () => {
+    render(<AiSettingsModal open onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog", { name: "설정" });
+    expect(dialog.className).toContain("w-[min(640px,calc(100vw-32px))]");
+    expect(dialog.className).toContain("h-[min(520px,calc(100dvh-48px))]");
+    const scrollArea = dialog.querySelector(".tt-thin-scroll");
+    expect(scrollArea).toBeTruthy();
+    expect(scrollArea?.className).toContain("overflow-y-auto");
+    expect(screen.getByText("색상 테마")).toBeTruthy();
+    expect(screen.getByText("기본")).toBeTruthy();
+    expect(screen.getByText("적용 중")).toBeTruthy();
   });
 
   it("closes on Escape, backdrop mousedown, and close button while restoring focus to trigger", async () => {

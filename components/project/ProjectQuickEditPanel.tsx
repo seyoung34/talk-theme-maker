@@ -242,7 +242,7 @@ export function ProjectQuickEditPanel({
   );
 
   return (
-    <div key={slot.id} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-4" : "gap-tt-6"}`}>
+    <div key={slot.id} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0" : "gap-tt-6"}`}>
       {slot.kind !== "color" ? candidatePicker : null}
 
       <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "" : "rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
@@ -492,7 +492,7 @@ function CandidatePicker({
       <div className="flex items-start justify-between gap-3">
         <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
           {slot.kind !== "color" ? <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2> : null}
-          {slot.kind === "color" && groups.length > 1 ? <SelectionIndicator activeKey={activeGroup.key} className="rounded-xl bg-white shadow-sm" /> : null}
+          {slot.kind === "color" && groups.length > 1 ? <SelectionIndicator activeKey={activeGroup.key} className="rounded-xl bg-tt-surface-quiet" /> : null}
           {groups.length > 1 && groups.map((group) => (
             <button
               key={group.key}
@@ -589,7 +589,7 @@ function CandidateCard({
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
         title={layoutKind === "color" ? undefined : getCandidateAccessibleName(candidate)}
-        className={`tt-editor-choice tt-press tt-candidate group grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-11 place-items-center p-1" : "bg-white p-2"}`}
+        className={`tt-editor-choice tt-press tt-candidate group grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-11 place-items-center p-1.5" : "bg-white p-2"}`}
         onClick={() => {
           if (candidate.inherited) return;
           onApply(candidate);
@@ -651,7 +651,7 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
     return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-muted)] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
   }
   if (candidate.colorValue) {
-    return <ColorSwatch value={candidate.colorValue} className={layoutKind === "color" ? "size-8 rounded-md" : `w-full rounded-xl ${aspectClassName}`} />;
+    return <ColorSwatch value={candidate.colorValue} className={layoutKind === "color" ? "size-8 rounded-lg" : `w-full rounded-xl ${aspectClassName}`} />;
   }
   // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`getEditableSourceUrl`).
   const tileUrl = candidate.thumbnailUrl ?? candidate.previewUrl;
@@ -747,34 +747,59 @@ function ColorEditor({
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
       <div className="grid gap-tt-4">
         <h2 className="text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
-        <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-end">
-          <label className="grid gap-1.5 text-[11px] font-bold text-[var(--tt-ink-soft)]" htmlFor={colorId}>현재 색
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-2.5">
             <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker}>
               <button
                 id={colorId}
                 type="button"
                 onClick={makeDirect}
                 aria-label={`${slot.label} 색상 선택 열기`}
-                className="tt-editor-icon tt-press group relative block size-10 overflow-hidden"
+                className="tt-press group relative block size-10 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
               >
-                <ColorSwatch value={effectiveColor} className="size-full rounded-xl" />
-                <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[9px] font-black tracking-wide text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">선택</span>
+                <ColorSwatch value={effectiveColor} checkerboard={alphaSupported} className="size-full rounded-lg" />
+                <span className="absolute inset-x-0 bottom-0 rounded-b-lg bg-black/45 py-0.5 text-center text-[9px] font-black tracking-wide text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">선택</span>
               </button>
             </ThemeColorPicker>
-          </label>
-          <input
-            type="text"
-            aria-label={`${slot.label} 색상 코드`}
-            value={draft}
-            aria-invalid={!normalizedDraftRgb}
-            aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
-            className={`tt-editor-input w-full max-w-56 min-w-0 px-3 font-mono text-sm font-semibold text-[var(--tt-ink)] ${normalizedDraftRgb ? "" : "border-[#ef4444]"}`}
-            onChange={(event) => commitRgb(event.currentTarget.value)}
-            onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
-          />
+            <input
+              type="text"
+              aria-label={`${slot.label} 색상 코드`}
+              value={draft}
+              aria-invalid={!normalizedDraftRgb}
+              aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
+              className={`tt-editor-input w-28 min-w-0 px-3 font-mono text-sm font-semibold text-[var(--tt-ink)] ${normalizedDraftRgb ? "" : "border-[#ef4444]"}`}
+              onChange={(event) => commitRgb(event.currentTarget.value)}
+              onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
+            />
+          </div>
+          {alphaSupported ? (
+            <div className="flex min-w-[200px] flex-1 items-center gap-2.5">
+              <input
+                id={alphaId}
+                type="range"
+                aria-label={`${slot.label} 투명도`}
+                min="0"
+                max="100"
+                value={themeColorAlphaPercent(value)}
+                className="tt-editor-range min-w-0 flex-1 accent-[var(--tt-link)]"
+                onChange={(event) => commitAlpha(Number(event.currentTarget.value))}
+              />
+              <div className="relative w-20 shrink-0">
+                <input
+                  aria-label={`${slot.label} 투명도 퍼센트`}
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={themeColorAlphaPercent(value)}
+                  className="tt-editor-input w-full pl-2.5 pr-7 text-right text-sm font-bold text-[var(--tt-ink)]"
+                  onChange={(event) => commitAlpha(Number(event.currentTarget.value))}
+                />
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span>
+              </div>
+            </div>
+          ) : null}
         </div>
         {!normalizedDraftRgb ? <p id={`${colorId}-error`} className="text-[11px] font-semibold text-[#b91c1c]" role="alert">#RRGGBB 형식으로 입력해 주세요.</p> : null}
-        {alphaSupported ? <p className="text-xs font-semibold text-[var(--tt-ink-soft)]">투명도 {themeColorAlphaPercent(value)}%</p> : null}
         {hasAuto ? <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label={`${slot.label} 색상 모드`} className="inline-flex rounded-xl bg-tt-surface-quiet p-1" onKeyDown={(event) => {
             if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
@@ -786,18 +811,10 @@ function ColorEditor({
             <button type="button" role="radio" aria-checked={automatic} tabIndex={automatic ? 0 : -1} disabled={!automatic && !derivedLink && !canApplyAutoColor} onClick={selectAuto} className={`rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50 ${automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>자동</button>
             <button type="button" role="radio" aria-checked={!automatic} tabIndex={!automatic ? 0 : -1} onClick={makeDirect} className={`rounded-lg px-3 py-2 text-xs font-bold ${!automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>직접</button>
           </div>
-          {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춰 조정 중` : "배경에 맞춰 조정 중"}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
+          {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춰 조정 중` : "배경에 맞춰 조정 중"}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded-md" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
           <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
         </div> : null}
         <div className={automatic ? "opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""}>{palette}</div>
-        {automatic ? <button type="button" aria-expanded={false} onClick={makeDirect} className="justify-self-start text-xs font-semibold text-tt-ink-soft">고급 ▾</button> : null}
-        {!automatic ? <div className="grid gap-3">
-          <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker}><button type="button" onClick={makeDirect} className="tt-editor-button justify-self-start">색상 피커</button></ThemeColorPicker>
-        {alphaSupported ? <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_96px] sm:items-end">
-          <label htmlFor={alphaId} className="grid gap-2 text-[11px] font-bold text-[var(--tt-ink-soft)]"><span className="flex items-center justify-between"><span>투명도</span><span>{themeColorAlphaPercent(value)}%</span></span><input id={alphaId} type="range" min="0" max="100" value={themeColorAlphaPercent(value)} className="tt-editor-range w-full accent-[var(--tt-link)]" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /></label>
-          <div className="relative"><input aria-label={`${slot.label} 투명도 퍼센트`} type="number" min="0" max="100" value={themeColorAlphaPercent(value)} className="tt-editor-input w-full pl-3 pr-8 text-right text-sm font-bold" onChange={(event) => commitAlpha(Number(event.currentTarget.value))} /><span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span></div>
-        </div> : null}
-        </div> : null}
         <ColorContextPreview slot={slot} value={effectiveColor} />
         {contrastWarning ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
@@ -821,8 +838,24 @@ function ColorContextPreview({ slot, value }: { slot: ThemeAssetSlot; value: str
   return null;
 }
 
-function ColorSwatch({ value, className }: { value: string; className: string }) {
-  return <span className={`relative block overflow-hidden bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:8px_8px] bg-[position:0_0,0_4px,4px_-4px,-4px_0px] ${className}`} aria-hidden="true"><span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value), boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.16)" }} /></span>;
+function ColorSwatch({ value, className, checkerboard = false }: { value: string; className: string; checkerboard?: boolean }) {
+  if (!checkerboard) {
+    return (
+      <span
+        className={`box-border block border border-black/15 ${className}`}
+        style={{ backgroundColor: themeColorToCss(value) }}
+        aria-hidden="true"
+      />
+    );
+  }
+  return (
+    <span
+      className={`relative box-border block overflow-hidden border border-black/15 bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:8px_8px] bg-[position:0_0,0_4px,4px_-4px,-4px_0px] ${className}`}
+      aria-hidden="true"
+    >
+      <span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value) }} />
+    </span>
+  );
 }
 
 function InfoTooltip({ label, content, triggerClassName }: { label: string; content: string; triggerClassName?: string }) {
