@@ -9,6 +9,10 @@ import {
   getAiJobStatus,
   loadFixtureEngineResult,
   summarizeJobProgress,
+  requestAiRevision,
+  type EditableKind,
+  type EngineRevisionSummary,
+  type EngineRevisionResponse,
   type AiBubbleStructureOption,
   type AiEngineConfig,
   type EngineJobStatus,
@@ -17,6 +21,16 @@ import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
 
 export type AiJobRequestMode = "create" | "followup";
+export type AiRevisionInput = { jobId: string; instruction: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[] };
+export type AiRevisionStaged = { jobId: string; revision: EngineRevisionSummary; manifest: EngineResultManifest; files: Map<string, Blob>; changedSlotIds: string[]; since: number };
+export type AiRevisionPhase =
+  | { phase: "idle" | "asking" }
+  | { phase: "confirm"; input: AiRevisionInput; response: Extract<EngineRevisionResponse, { status: "confirm" }> }
+  | { phase: "answered"; response: Extract<EngineRevisionResponse, { status: "unsupported" | "nothing" | "busy" }> }
+  | { phase: "running" | "downloading"; revision: EngineRevisionSummary }
+  | { phase: "staged"; staged: AiRevisionStaged }
+  | { phase: "failed"; message: string; revision?: EngineRevisionSummary };
+type RevisionOptions = { appliedRevision: number; reuse?: ReadonlyMap<string, Blob> };
 
 export type AiJobSubmitPayload = {
   concept: string;
@@ -77,7 +91,15 @@ export function deriveAiJobProgress(input: {
   staged: AiStagedResult | null;
   applied: boolean;
   hasUnreadReady: boolean;
+  revisionPhase?: AiRevisionPhase;
 }): AiJobProgressSnapshot {
+  const revision = input.revisionPhase;
+  if (revision?.phase === "running" || revision?.phase === "downloading" || revision?.phase === "asking") {
+    const labels = { character: "캐릭터", partner: "상대", background: "채팅 배경" };
+    return { state: "running", text: revision.phase === "running" ? `수정 중 · ${revision.revision.targets.map((k) => labels[k]).join(", ")}` : "수정 결과 준비 중", busy: true, hasUnreadReady: false };
+  }
+  if (revision?.phase === "staged") return { state: "ready", text: "수정 결과 준비됨", busy: false, hasUnreadReady: input.hasUnreadReady };
+  if (revision?.phase === "failed") return { state: "failed", text: revision.message, busy: false, hasUnreadReady: false };
   if (input.submitting) {
     return { state: "submitting", text: "요청 보내는 중", busy: true, hasUnreadReady: false };
   }
@@ -186,6 +208,88 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const [applied, setApplied] = useState(false);
   const [unreadReady, setUnreadReady] = useState(false);
   const [canRetry, setCanRetry] = useState(false);
+  const [revisionPhase, setRevisionPhase] = useState<AiRevisionPhase>({ phase: "idle" });
+  const revisionEpoch = useRef(0);
+  const revisionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastRevisionRef = useRef<{ input: AiRevisionInput; key: string; opts: RevisionOptions } | null>(null);
+  const cancelRevisionPolling = useCallback(() => {
+    revisionEpoch.current += 1;
+    if (revisionTimer.current !== null) clearTimeout(revisionTimer.current);
+    revisionTimer.current = null;
+  }, []);
+  useEffect(() => cancelRevisionPolling, [cancelRevisionPolling]);
+  const clearRevision = useCallback(() => {
+    cancelRevisionPolling(); lastRevisionRef.current = null;
+    setRevisionPhase({ phase: "idle" });
+  }, [cancelRevisionPolling]);
+  const pollRevision = useCallback((jobId: string, revisionId: string, opts: RevisionOptions) => {
+    const epoch = revisionEpoch.current;
+    let attempt = 0;
+    const poll = async () => {
+      try {
+        const status = await getAiJobStatus(jobId);
+        if (epoch !== revisionEpoch.current) return;
+        const revision = status.revisions?.find((r) => r.id === revisionId);
+        if (!revision) throw new Error("수정 기록을 찾지 못했어요.");
+        if (revision.state === "failed") {
+          setRevisionPhase({ phase: "failed", message: revision.failures[0]?.whatKo ?? "수정에 실패했어요.", revision }); return;
+        }
+        if ((revision.state === "succeeded" || revision.state === "partial") && revision.links?.manifest) {
+          setRevisionPhase({ phase: "downloading", revision });
+          const result = await downloadAiJobResult(jobId, { since: opts.appliedRevision, reuse: opts.reuse });
+          if (epoch !== revisionEpoch.current) return;
+          if (!result.changes || result.changes.since !== opts.appliedRevision) throw new Error("변경된 슬롯 정보를 확인하지 못했어요.");
+          setRevisionPhase({ phase: "staged", staged: { jobId, revision, manifest: result.manifest, files: result.files, changedSlotIds: result.changes.slotIds, since: result.changes.since } });
+          setUnreadReady(!panelOpenRef.current); return;
+        }
+        setRevisionPhase({ phase: "running", revision });
+        const delay = Math.min(5000, 3000 + Math.floor(++attempt / 3) * 1000) * (document.hidden ? 2 : 1);
+        revisionTimer.current = setTimeout(() => { void poll(); }, delay);
+      } catch (cause) {
+        if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", message: cause instanceof Error ? cause.message : "수정 상태를 확인하지 못했어요." });
+      }
+    };
+    void poll();
+  }, []);
+  const sendRevision = useCallback(async (input: AiRevisionInput, opts: RevisionOptions, key: string): Promise<boolean> => {
+    cancelRevisionPolling();
+    const epoch = revisionEpoch.current;
+    lastRevisionRef.current = { input, opts, key };
+    setRevisionPhase({ phase: "asking" });
+    setSubmittedRequest({ concept: input.instruction, mode: "followup", createdAt: new Date().toISOString() });
+    try {
+      const { jobId, ...body } = input;
+      const { response } = await requestAiRevision(jobId, { ...body, idempotencyKey: key });
+      if (epoch !== revisionEpoch.current) return false;
+      if (response.status === "confirm") setRevisionPhase({ phase: "confirm", input, response });
+      else if (response.status === "queued") {
+        setRevisionPhase({ phase: "running", revision: response.revision });
+        pollRevision(jobId, response.revision.id, opts);
+      } else if (response.status !== "ready") setRevisionPhase({ phase: "answered", response });
+      else throw new Error("수정 요청이 실행되지 않았어요.");
+      return true;
+    } catch (cause) {
+      if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", message: cause instanceof Error ? cause.message : "수정 요청에 실패했어요." });
+      return false;
+    }
+  }, [cancelRevisionPolling, pollRevision]);
+  const submitRevision = useCallback((input: AiRevisionInput, opts: RevisionOptions) => sendRevision(input, opts, `rev-${crypto.randomUUID()}`), [sendRevision]);
+  const confirmRevision = useCallback((kinds: EditableKind[]) => {
+    const last = lastRevisionRef.current;
+    return last ? submitRevision({ ...last.input, confirmedKinds: kinds }, last.opts) : Promise.resolve(false);
+  }, [submitRevision]);
+  const retryRevision = useCallback(() => {
+    const last = lastRevisionRef.current;
+    return last ? sendRevision(last.input, last.opts, last.key) : Promise.resolve(false);
+  }, [sendRevision]);
+  const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number) => {
+    cancelRevisionPolling(); pollRevision(jobId, revisionId, { appliedRevision });
+  }, [cancelRevisionPolling, pollRevision]);
+  const pauseRevisionPolling = useCallback(() => {
+    cancelRevisionPolling();
+    setRevisionPhase({ phase: "idle" });
+    setNotice("상태 확인만 멈췄어요. 수정은 엔진에서 계속돼요.");
+  }, [cancelRevisionPolling]);
 
   const pollTimerRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
@@ -432,11 +536,13 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         staged,
         applied,
         hasUnreadReady: unreadReady,
+        revisionPhase,
       }),
-    [applied, cancelled, downloading, error, jobStatus, pollingJobId, staged, submitting, unreadReady],
+    [applied, cancelled, downloading, error, jobStatus, pollingJobId, staged, submitting, unreadReady, revisionPhase],
   );
 
   return {
+    revisionPhase, submitRevision, confirmRevision, retryRevision, cancelRevisionPolling: pauseRevisionPolling, clearRevision, resumeRevision,
     config,
     configError,
     submittedRequest,

@@ -3,6 +3,7 @@ import {
   listBubbleMaterialPaths,
   listSlotAssetPaths,
   parseEngineResultManifest,
+  readManifestChanges,
   type EngineResultManifest,
 } from "@/lib/theme/engineResult/manifest";
 
@@ -11,6 +12,37 @@ export type EngineJobStep = {
   status: string;
 };
 
+export type EditableKind = "character" | "partner" | "background";
+export type UnsupportedTarget = "tab-icon" | "profile-icon" | "lock-screen" | "main-background" | "bubble" | "size";
+export type EngineRevisionState = "queued" | "running" | "succeeded" | "partial" | "failed";
+export type EngineRevisionSummary = {
+  id: string; state: EngineRevisionState; targets: EditableKind[]; preserved: EditableKind[];
+  instruction?: string; createdAt: string; endedAt?: string; imageCalls: number;
+  failures: { kind: EditableKind; whatKo: string }[]; noticesKo: string[];
+  baseManifestRevision: number; resultManifestRevision?: number; links?: { manifest: string };
+};
+export type EngineRevisionResponse =
+  | { status: "ready"; targets: EditableKind[]; preserved: EditableKind[]; wording: Partial<Record<EditableKind, string>> }
+  | { status: "confirm"; reason: string; options: EditableKind[]; suggested: EditableKind[]; preserved: EditableKind[]; unsupported: UnsupportedTarget[]; wording: Partial<Record<EditableKind, string>> }
+  | { status: "unsupported"; unsupported: UnsupportedTarget[] }
+  | { status: "nothing"; preserved: EditableKind[] }
+  | { status: "busy"; kinds: EditableKind[] }
+  | { status: "queued"; targets: EditableKind[]; preserved: EditableKind[]; notQueued?: EditableKind[]; revision: EngineRevisionSummary };
+
+export async function requestAiRevision(jobId: string, body: {
+  instruction?: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[]; dryRun?: boolean; idempotencyKey?: string;
+}): Promise<{ httpStatus: number; response: EngineRevisionResponse }> {
+  const res = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/revisions`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (res.status !== 200 && res.status !== 202) throw await readErrorPayload(res, "수정 요청을 보내지 못했습니다.");
+  const raw = await res.json().catch(() => null);
+  if (!raw || !["ready", "confirm", "unsupported", "nothing", "busy", "queued"].includes(raw.status)) {
+    throw new AiEngineClientError("수정 응답 형식이 올바르지 않습니다.", 502);
+  }
+  return { httpStatus: res.status, response: raw as EngineRevisionResponse };
+}
+
 export type EngineJobIssue = {
   image: string;
   kind: string;
@@ -18,6 +50,8 @@ export type EngineJobIssue = {
 };
 
 export type EngineJobStatus = {
+  revisions?: EngineRevisionSummary[];
+  activeRevisionId?: string;
   id: string;
   status: string;
   done: boolean;
@@ -176,8 +210,10 @@ function jobFileUrl(jobId: string, assetPath: string): string {
 
 export async function downloadAiJobResult(
   jobId: string,
-): Promise<{ manifest: EngineResultManifest; files: Map<string, Blob> }> {
-  const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest`, { cache: "no-store" });
+  options?: { since?: number; reuse?: ReadonlyMap<string, Blob> },
+): Promise<{ manifest: EngineResultManifest; files: Map<string, Blob>; changes: { since: number; slotIds: string[] } | null }> {
+  const query = options?.since === undefined ? "" : `?since=${options.since}`;
+  const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest${query}`, { cache: "no-store" });
   if (!manifestRes.ok) {
     throw await readErrorPayload(manifestRes, "결과 매니페스트를 가져오지 못했습니다.");
   }
@@ -196,6 +232,9 @@ export async function downloadAiJobResult(
   const files = new Map<string, Blob>();
   await Promise.all(
     [...assetPaths].map(async (assetPath) => {
+      const asset = parsed.manifest.assets.find((item) => item.path === assetPath);
+      const reused = asset && options?.reuse?.get(asset.sha256);
+      if (reused) { files.set(assetPath, reused); return; }
       const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store" });
       if (!fileRes.ok) {
         throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
@@ -204,7 +243,7 @@ export async function downloadAiJobResult(
     }),
   );
 
-  return { manifest: parsed.manifest, files };
+  return { manifest: parsed.manifest, files, changes: readManifestChanges(rawManifest) };
 }
 
 export function loadFixtureEngineResult(): { manifest: EngineResultManifest; files: Map<string, Blob> } {

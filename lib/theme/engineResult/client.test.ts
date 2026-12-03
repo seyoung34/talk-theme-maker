@@ -6,9 +6,29 @@ import {
   mapStepNameToKoreanLabel,
   mapStepNameToPhase,
   summarizeJobProgress,
+  requestAiRevision,
 } from "./client";
 
 describe("engineResult client", () => {
+  it("reuses SHA blobs and parses changed slots", async () => {
+    const raw = structuredClone(fixture);
+    const blob = new Blob(["cached"]);
+    const reuse = new Map(raw.assets.map((asset) => [asset.sha256, blob]));
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ...raw, changedSince: 1, changedSlotIds: [] }));
+    vi.stubGlobal("fetch", fetcher);
+    const result = await downloadAiJobResult("job", { since: 1, reuse });
+    expect(result.changes).toEqual({ since: 1, slotIds: [] });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect([...result.files.values()].every((file) => file === blob)).toBe(true);
+  });
+  it.each([200, 202])("accepts revision response %i", async (status) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ status: "nothing", preserved: [] }, { status })));
+    expect((await requestAiRevision("job", { idempotencyKey: "rev-test-key" })).response.status).toBe("nothing");
+  });
+  it("rejects unknown revision statuses", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ status: "other" })));
+    await expect(requestAiRevision("job", {})).rejects.toThrow("형식");
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
   });

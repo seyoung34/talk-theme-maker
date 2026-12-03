@@ -9,7 +9,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
 
@@ -21,8 +21,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "올바르지 않은 작업 ID입니다." }, { status: 400 });
   }
 
+  const since = new URL(request.url).searchParams.get("since");
+  const query = since && /^[1-9]\d{0,5}$/.test(since) ? `?since=${since}` : "";
   try {
-    const upstream = await fetch(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/manifest`, {
+    const upstream = await fetch(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/manifest${query}`, {
       method: "GET",
       headers: buildEngineHeaders(access.ownerRef, token),
       cache: "no-store",
