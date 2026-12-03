@@ -318,6 +318,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [aiScope, initialLoadState.status, changeAiProject]);
   const aiJob = useAiJob({ enabled: showAiSettings && roleDraftEnabled, panelOpen: sidePanelOpen });
   const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
+  useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
     if (revisionPhase.phase === "failed" && revisionPhase.status === 404) {
       changeAiProject(undefined); setAiPreview(null);
