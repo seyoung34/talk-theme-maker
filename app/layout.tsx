@@ -43,12 +43,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   const measurementId = getAnalyticsMeasurementId();
   return (
     <html lang="ko" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("tt-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}` }} /></head>
-      {measurementId ? (
-        <head>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("tt-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}` }} />
+        {measurementId ? (
           <script dangerouslySetInnerHTML={{ __html: getAnalyticsBootstrapScript(measurementId) }} />
-        </head>
-      ) : null}
+        ) : null}
+      </head>
       <body>
         {children}
         <SiteFooter />
