@@ -259,6 +259,16 @@
   .tt-edit-scroll, .tt-edit-scroll * { scrollbar-width: thin !important; scrollbar-color: transparent transparent !important; }
   .tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active { scrollbar-color: var(--tt-ink-muted) transparent !important; }
 }
+.tt-thin-scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--tt-line-strong) transparent !important;
+}
+.tt-thin-scroll::-webkit-scrollbar { width: 7px !important; height: 7px !important; }
+.tt-thin-scroll::-webkit-scrollbar-track { background: transparent !important; }
+.tt-thin-scroll::-webkit-scrollbar-thumb { background-color: var(--tt-line-strong) !important; border-radius: 999px; }
+.tt-thin-scroll:hover::-webkit-scrollbar-thumb,
+.tt-thin-scroll:active::-webkit-scrollbar-thumb { background-color: var(--tt-ink-muted) !important; }
 .preview-phone-shell {
   border: 2px solid #818a95;
   border-radius: 42px;

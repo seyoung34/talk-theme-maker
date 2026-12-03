@@ -4,18 +4,18 @@ import { ProjectQuickEditPanel } from "./ProjectQuickEditPanel";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 
-const slots = getThemeSlots("android");
 const template = getThemeTemplate("basic");
-const slot = slots.find((item) => item.autoColorRecipe)!;
 
-function renderPanel(isAutoColor: boolean) {
+function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "android") {
+  const platformSlots = getThemeSlots(platform);
+  const platformSlot = platformSlots.find((item) => item.autoColorRecipe)!;
   const onColorChange = vi.fn();
   const onApplyAutoColor = vi.fn();
   const onApplyAutoColorToAll = vi.fn();
   const view = render(<ProjectQuickEditPanel
-    slot={slot} slots={slots} uploads={{}} colors={{}} selections={getInitialSlotCandidateSelections(slots, "basic", template)}
+    slot={platformSlot} slots={platformSlots} uploads={{}} colors={{}} selections={getInitialSlotCandidateSelections(platformSlots, "basic", template)}
     adminAssets={[]} hasMoreAdminAssets={false} isLoadingAdminAssets={false} allowTemplateAssetRemoval={false}
-    templateId="basic" template={template} platform="android" selectedBubbleSlot={null}
+    templateId="basic" template={template} platform={platform} selectedBubbleSlot={null}
     fileInputRefs={{ current: {} }} onUpload={vi.fn()} onRemoveUpload={vi.fn()} onEditedUpload={vi.fn()}
     onColorChange={onColorChange} onUnlinkColor={vi.fn()} imageColorPalette={null} imageColorPaletteError={null}
     recommendedColor="#123456" isAutoColor={isAutoColor} canApplyAutoColor canApplyAutoColorToAll
@@ -24,19 +24,30 @@ function renderPanel(isAutoColor: boolean) {
     onGeometryChange={vi.fn()} onMarkersChange={vi.fn()} onInsetsChange={vi.fn()} onStretchChange={vi.fn()}
     onFlipXChange={vi.fn()} candidateOpen={false} onToggleCandidates={vi.fn()} onOpenBubbleBuilder={vi.fn()} onCopyBubbleToPair={vi.fn()}
   />);
-  return { ...view, onColorChange, onApplyAutoColor, onApplyAutoColorToAll };
+  return { ...view, slot: platformSlot, onColorChange, onApplyAutoColor, onApplyAutoColorToAll };
 }
 
 afterEach(cleanup);
 
-it("자동 상태에서 팔레트와 고급 조작은 현재 색을 직접 지정한다", () => {
-  const { onColorChange } = renderPanel(true);
+it("자동 상태에서도 모든 색상 컨트롤이 바로 보이며 조작 시 현재 색을 직접 지정한다", () => {
+  const { slot: targetSlot, onColorChange } = renderPanel(true);
   expect(screen.getByRole("radio", { name: "자동" })).toHaveAttribute("aria-checked", "true");
   expect(screen.queryByRole("button", { name: "색상 피커" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "고급 ▾" }));
-  expect(onColorChange).toHaveBeenCalledWith(slot, expect.any(String));
+  expect(screen.queryByRole("button", { name: "고급 ▾" })).toBeNull();
+
+  expect(screen.getByRole("textbox", { name: `${targetSlot.label} 색상 코드` })).toBeTruthy();
+  expect(screen.getByRole("slider", { name: `${targetSlot.label} 투명도` })).toBeTruthy();
+  expect(screen.getByRole("spinbutton", { name: `${targetSlot.label} 투명도 퍼센트` })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: `${targetSlot.label} 색상 선택 열기` }));
+  expect(onColorChange).toHaveBeenCalledWith(targetSlot, expect.any(String));
+
   const swatch = screen.getAllByRole("button").find((button) => /^#[0-9A-F]{6}$/.test(button.getAttribute("aria-label") ?? ""));
   expect(swatch).toBeTruthy();
+  const swatchSpan = swatch!.querySelector("span");
+  expect(swatchSpan?.className).toContain("border-black/15");
+  expect(swatchSpan?.className).not.toContain("linear-gradient");
+
   fireEvent.click(swatch!);
   expect(onColorChange).toHaveBeenCalledTimes(2);
 });
@@ -49,4 +60,11 @@ it("직접 상태에서 자동 복귀와 전체 맞춤을 실행한다", () => {
   fireEvent.click(screen.getByRole("button", { name: "자동 해제된 2곳 모두 맞추기 →" }));
   expect(onApplyAutoColor).toHaveBeenCalledOnce();
   expect(onApplyAutoColorToAll).toHaveBeenCalledOnce();
+});
+
+it("투명도 미지원 플랫폼에서는 투명도 슬라이더를 숨긴다", () => {
+  const { slot: iosSlot } = renderPanel(false, "ios");
+  expect(screen.getByRole("textbox", { name: `${iosSlot.label} 색상 코드` })).toBeTruthy();
+  expect(screen.queryByRole("slider", { name: `${iosSlot.label} 투명도` })).toBeNull();
+  expect(screen.queryByRole("spinbutton", { name: `${iosSlot.label} 투명도 퍼센트` })).toBeNull();
 });

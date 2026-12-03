@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, X } from "lucide-react";
+import { Check, Moon, Sun, X } from "lucide-react";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
 export const AI_PROVIDER_PROFILE_KEY = "tt-ai-provider-profile";
 
@@ -42,6 +43,29 @@ const FEATURE_CAPABILITIES = [
   { id: "judge", label: "심사" },
 ] as const;
 
+const THEME_MODES = [
+  { id: "light", label: "라이트" },
+  { id: "dark", label: "다크" },
+] as const;
+
+type ColorThemeId = "default";
+
+type ColorThemeOption = {
+  id: ColorThemeId;
+  label: string;
+  description: string;
+  swatches: readonly [string, string, string];
+};
+
+const COLOR_THEME_OPTIONS: readonly ColorThemeOption[] = [
+  {
+    id: "default",
+    label: "기본",
+    description: "TalkTheme 기본 중립 팔레트",
+    swatches: ["#ffffff", "#f5f5f5", "#171717"],
+  },
+];
+
 function parseProviderProfile(raw: string | null): AiProviderProfile {
   if (raw === "api" || raw === "codex" || raw === "agy") return raw;
   return "api";
@@ -67,6 +91,7 @@ export function AiSettingsModal({
   const [storedProfile, setStoredProfile] = useState<AiProviderProfile>("api");
   const [section, setSection] = useState<"theme" | "ai">("theme");
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [colorTheme] = useState<ColorThemeId>("default");
   const reduced = useReducedMotion();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -131,6 +156,16 @@ export function AiSettingsModal({
     }
   };
 
+  const selectThemeMode = (next: "light" | "dark") => {
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem("tt-theme", next);
+    } catch {
+      /* Keep UI usable even if localStorage is unavailable. */
+    }
+  };
+
   const panelTransition = reduced
     ? { duration: 0.1 }
     : { type: "spring" as const, stiffness: 420, damping: 26 };
@@ -139,7 +174,7 @@ export function AiSettingsModal({
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-[100] grid place-items-center overflow-clip bg-black/30 p-5 backdrop-blur-[6px]"
+          className="fixed inset-0 z-[100] grid place-items-center overflow-clip bg-black/30 p-4 backdrop-blur-[6px]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -154,13 +189,13 @@ export function AiSettingsModal({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className="max-h-[calc(100dvh-40px)] w-full max-w-[640px] overflow-x-hidden overflow-y-auto rounded-[26px] border border-tt-line bg-tt-surface p-[22px] text-tt-ink shadow-[0_18px_40px_rgba(0,0,0,0.14)] focus:outline-none"
+            className="flex h-[min(520px,calc(100dvh-48px))] w-[min(640px,calc(100vw-32px))] flex-col overflow-hidden rounded-[26px] border border-tt-line bg-tt-surface p-[22px] text-tt-ink shadow-[0_18px_40px_rgba(0,0,0,0.14)] focus:outline-none"
             initial={{ opacity: 0, scale: 0.9, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8, transition: { duration: 0.12 } }}
             transition={panelTransition}
           >
-            <div className="mb-[18px] flex items-center justify-between">
+            <div className="mb-[18px] flex shrink-0 items-center justify-between">
               <h2 id={titleId} className="m-0 text-[19px] font-extrabold tracking-[-0.03em] text-tt-ink">
                 설정
               </h2>
@@ -174,14 +209,86 @@ export function AiSettingsModal({
               </button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
-              <nav aria-label="설정 항목" className="flex gap-2 sm:flex-col">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
+              <nav aria-label="설정 항목" className="flex shrink-0 gap-2 sm:w-[140px] sm:flex-col">
                 {([ ["theme", "테마"], ["ai", "AI 엔진"] ] as const).map(([id, label]) => (
-                  <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)} className={`rounded-xl px-3 py-2 text-left text-sm font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${section === id ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft"}`}>{label}</button>
+                  <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)} className={`rounded-xl px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${section === id ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"}`}>{label}</button>
                 ))}
               </nav>
-              <div>
-              {section === "theme" ? <fieldset className="border-0 p-0"><legend className="mb-2 text-xs font-bold text-tt-ink-muted">테마</legend><div role="radiogroup" aria-label="테마" className="grid gap-2">{([ ["light", "라이트"], ["dark", "다크"] ] as const).map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={theme === value} onClick={() => { setTheme(value); document.documentElement.dataset.theme = value; try { localStorage.setItem("tt-theme", value); } catch {} }} className="rounded-xl border border-tt-line bg-tt-surface-quiet px-4 py-3 text-left text-sm text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring">{label}{theme === value ? " ✓" : ""}</button>)}</div></fieldset> : <>
+              <div className="tt-thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
+              {section === "theme" ? (
+                <div className="grid gap-5">
+                  <fieldset className="border-0 p-0">
+                    <legend className="mb-2 p-0 text-xs font-bold text-tt-ink-muted">화면 모드</legend>
+                    <div
+                      role="radiogroup"
+                      aria-label="화면 모드"
+                      className="tt-selection-group relative inline-flex rounded-xl border border-tt-line bg-tt-surface-quiet p-1"
+                    >
+                      <SelectionIndicator activeKey={theme} className="rounded-lg border border-tt-line bg-tt-surface shadow-sm" />
+                      {THEME_MODES.map((mode) => {
+                        const selected = theme === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            data-indicator-active={selected ? "" : undefined}
+                            onClick={() => selectThemeMode(mode.id)}
+                            className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${
+                              selected ? "text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"
+                            }`}
+                          >
+                            {mode.id === "light" ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
+                            <span>{mode.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  <fieldset className="border-0 p-0">
+                    <legend className="mb-2 p-0 text-xs font-bold text-tt-ink-muted">색상 테마</legend>
+                    <div className="grid gap-2">
+                      {COLOR_THEME_OPTIONS.map((option) => {
+                        const selected = colorTheme === option.id;
+                        return (
+                          <div
+                            key={option.id}
+                            data-selected={selected ? "true" : undefined}
+                            className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 ${
+                              selected ? "border-tt-line-strong bg-tt-surface-quiet text-tt-ink" : "border-tt-line bg-tt-surface text-tt-ink-soft"
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="flex shrink-0 -space-x-1" aria-hidden="true">
+                                {option.swatches.map((hex, index) => (
+                                  <span
+                                    key={`${option.id}-${index}`}
+                                    className="size-4 rounded-full border border-black/15"
+                                    style={{ backgroundColor: hex }}
+                                  />
+                                ))}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-[13px] font-bold text-tt-ink">{option.label}</span>
+                                <span className="block text-[11px] text-tt-ink-muted">{option.description}</span>
+                              </span>
+                            </div>
+                            {selected ? (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-tt-line bg-tt-surface px-2.5 py-0.5 text-[11px] font-bold text-tt-ink">
+                                <Check size={12} aria-hidden="true" />
+                                적용 중
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+              ) : <>
             <fieldset className="mb-[18px] border-0 p-0">
               <legend className="mb-2 p-0 text-xs font-bold text-tt-ink-muted">실행 환경</legend>
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-tt-line bg-tt-surface-faint px-3.5 py-2.5">
