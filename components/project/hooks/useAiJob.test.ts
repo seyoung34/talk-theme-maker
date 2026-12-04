@@ -32,6 +32,10 @@ describe("deriveAiJobProgress", () => {
     hasUnreadReady: false,
   };
 
+  it.each(["awaiting-approval", "approved", "succeeded", "running"])("uses shared summary for %s", (status) => {
+    expect(deriveAiJobProgress({ ...base, pollingJobId: "j", jobStatus: { id: "j", status, done: status !== "running", steps: [], issues: [] } }))
+      .toMatchObject({ state: "running", busy: true, text: status === "running" ? "다음 작업을 준비하고 있어요" : "생성 완료 · 결과 불러오는 중" });
+  });
   it("maps submitting, queued, running, downloading, ready, failed, cancelled, idle", () => {
     expect(deriveAiJobProgress({ ...base, submitting: true })).toEqual({
       state: "submitting",

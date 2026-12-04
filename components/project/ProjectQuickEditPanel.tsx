@@ -426,14 +426,14 @@ function CandidatePicker({
   const layoutKind = getCandidateLayoutKind(slot);
   const compactCapacity = layoutKind === "wallpaper" ? 6 : layoutKind === "color" ? 8 : 4;
   const canToggle = isOpen || activeGroup.items.length > compactCapacity || (activeGroup.key === "admin" && hasMoreAdminAssets);
-  const collectionClassName = layoutKind === "color" ? "grid grid-cols-5 justify-items-start gap-3 p-1 min-[430px]:grid-cols-6" : isOpen
+  const collectionClassName = layoutKind === "color" ? "grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-3 p-1 lg:grid-cols-[repeat(auto-fill,minmax(48px,1fr))]" : isOpen
     ? "flex flex-wrap gap-tt-2"
     : "flex max-h-60 flex-wrap gap-2 overflow-y-auto pb-1 pr-1 [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet";
 
   return (
-    <section className={slot.kind === "color" ? "overflow-hidden" : "overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none"}>
+    <Tooltip.Provider delayDuration={0}><section className={slot.kind === "color" ? "overflow-hidden" : "overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none"}>
       <div className="flex items-start justify-between gap-3">
-        <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className={`relative flex min-w-0 flex-1 items-center gap-1 ${layoutKind === "color" ? "overflow-x-auto [&>button]:shrink-0" : "flex-wrap"}`}>
           {slot.kind !== "color" ? <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2> : null}
           {slot.kind === "color" && groups.length > 1 ? <SelectionIndicator activeKey={activeGroup.key} className="rounded-xl bg-tt-surface-quiet" /> : null}
           {groups.length > 1 && groups.map((group) => (
@@ -441,7 +441,7 @@ function CandidatePicker({
               key={group.key}
               type="button"
               data-indicator-active={activeGroup.key === group.key ? "" : undefined}
-              className="tt-editor-choice tt-press relative z-10 inline-flex h-10 items-center rounded-xl px-3.5 text-[12px] font-semibold text-[var(--tt-ink)]"
+              className="tt-editor-choice tt-press relative z-10 inline-flex h-10 items-center rounded-xl px-2 text-[12px] font-semibold text-[var(--tt-ink)]"
               aria-pressed={activeGroup.key === group.key}
               onClick={() => setActiveTab(group.key)}
             >
@@ -509,7 +509,7 @@ function CandidatePicker({
           ) : null}
         </div>
       ) : null}
-    </section>
+    </section></Tooltip.Provider>
   );
 }
 
@@ -527,14 +527,14 @@ function CandidateCard({
   onRemove?: (uploadId: string) => void;
 }) {
   return (
-    <div className={`relative min-w-0 ${layoutKind === "color" ? "w-11" : getCandidateCardWidthClass(layoutKind, hideTitle)}`}>
-      <Tooltip.Provider delayDuration={0}><Tooltip.Root><Tooltip.Trigger asChild><button
+    <div className={`relative min-w-0 ${layoutKind === "color" ? "w-full" : getCandidateCardWidthClass(layoutKind, hideTitle)}`}>
+      <Tooltip.Root><Tooltip.Trigger asChild><button
         type="button"
         aria-pressed={candidate.selected}
         aria-disabled={candidate.inherited}
         aria-label={getCandidateAccessibleName(candidate)}
         title={layoutKind === "color" ? undefined : getCandidateAccessibleName(candidate)}
-        className={`tt-editor-choice tt-press tt-candidate group grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? "size-11 place-items-center p-1.5" : "bg-white p-2"}`}
+        className={`tt-editor-choice tt-press tt-candidate group grid w-full gap-2 rounded-xl text-left ${layoutKind === "color" ? `h-11 place-items-center border border-black/10 p-0 lg:h-12 ${candidate.selected ? "ring-2 ring-tt-focus-ring" : ""}` : "bg-white p-2"}`}
         onClick={() => {
           if (candidate.inherited) return;
           onApply(candidate);
@@ -548,7 +548,7 @@ function CandidateCard({
         >
           {candidate.title}
         </span>
-      </button></Tooltip.Trigger>{layoutKind === "color" && candidate.colorValue ? <Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue).toUpperCase()}<Tooltip.Arrow className="fill-white" width={10} height={5} /></Tooltip.Content></Tooltip.Portal> : null}</Tooltip.Root></Tooltip.Provider>
+      </button></Tooltip.Trigger>{layoutKind === "color" && candidate.colorValue ? <Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue).toUpperCase()}<Tooltip.Arrow className="fill-white" width={10} height={5} /></Tooltip.Content></Tooltip.Portal> : null}</Tooltip.Root>
       {onRemove ? (
         <button
           type="button"
@@ -596,7 +596,7 @@ function CandidatePreview({ candidate, layoutKind }: { candidate: SlotCandidate;
     return <span className={`grid w-full place-items-center overflow-hidden rounded-xl bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-muted)] ${aspectClassName}`}><ImageOff size={24} aria-hidden="true" /></span>;
   }
   if (candidate.colorValue) {
-    return <ColorSwatch value={candidate.colorValue} className={layoutKind === "color" ? "size-8 rounded-lg" : `w-full rounded-xl ${aspectClassName}`} />;
+    return <ColorSwatch value={themeColorRgbHex(candidate.colorValue)} className={layoutKind === "color" ? "size-full rounded-lg" : `w-full rounded-xl ${aspectClassName}`} />;
   }
   // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`getEditableSourceUrl`).
   const tileUrl = candidate.thumbnailUrl ?? candidate.previewUrl;
@@ -690,16 +690,10 @@ function ColorEditor({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-      <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-5 py-2 lg:gap-7 lg:px-4 lg:py-4">
+      <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-4 py-2 lg:gap-4 lg:px-4 lg:py-4">
         <h2 className="text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
-        <div className="grid gap-3">
-          <span className="text-xs font-semibold text-tt-ink-soft">현재 색상</span>
-          <ColorSwatch value={effectiveColor} checkerboard={alphaSupported} className="h-24 w-full rounded-xl lg:h-32" />
-        </div>
-        <div className="grid gap-4">
-        <span className="text-xs font-semibold text-tt-ink-soft">직접 선택</span>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker}>
               <button
                 id={colorId}
@@ -718,13 +712,13 @@ function ColorEditor({
               value={draft}
               aria-invalid={!normalizedDraftRgb}
               aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
-              className={`tt-editor-input w-28 min-w-0 px-3 font-mono text-sm font-semibold text-[var(--tt-ink)] ${normalizedDraftRgb ? "" : "border-[#ef4444]"}`}
+              className={`tt-editor-input w-20 min-w-0 px-2 font-mono text-sm font-semibold text-[var(--tt-ink)] ${normalizedDraftRgb ? "" : "border-[#ef4444]"}`}
               onChange={(event) => commitRgb(event.currentTarget.value)}
               onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
             />
           </div>
           {alphaSupported ? (
-            <div className="flex min-w-[200px] flex-1 items-center gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <input
                 id={alphaId}
                 type="range"
@@ -732,24 +726,24 @@ function ColorEditor({
                 min="0"
                 max="100"
                 value={themeColorAlphaPercent(value)}
-                className="tt-editor-range min-w-0 flex-1 accent-[var(--tt-link)]"
+                className="tt-editor-range w-0 min-w-8 flex-1 accent-[var(--tt-link)]"
                 onChange={(event) => commitAlpha(Number(event.currentTarget.value))}
               />
-              <div className="relative w-20 shrink-0">
+              <div className="relative w-12 shrink-0">
                 <input
                   aria-label={`${slot.label} 투명도 퍼센트`}
                   type="number"
                   min="0"
                   max="100"
+                  style={{ appearance: "textfield" }}
                   value={themeColorAlphaPercent(value)}
-                  className="tt-editor-input w-full pl-2.5 pr-7 text-right text-sm font-bold text-[var(--tt-ink)]"
+                  className="tt-editor-input w-full pl-1 pr-4 text-right text-xs font-bold text-[var(--tt-ink)] [&::-webkit-inner-spin-button]:appearance-none"
                   onChange={(event) => commitAlpha(Number(event.currentTarget.value))}
                 />
-                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span>
+                <span className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--tt-ink-muted)]">%</span>
               </div>
             </div>
           ) : null}
-        </div>
         </div>
         {!normalizedDraftRgb ? <p id={`${colorId}-error`} className="text-[11px] font-semibold text-[#b91c1c]" role="alert">#RRGGBB 형식으로 입력해 주세요.</p> : null}
         {hasAuto ? <div className="flex flex-wrap items-center gap-2">
@@ -766,9 +760,8 @@ function ColorEditor({
           {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춰 조정 중` : "배경에 맞춰 조정 중"}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded-md" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
           <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
         </div> : null}
-        <div className="grid gap-3">
-          <span className="text-xs font-semibold text-tt-ink-soft">추천 색상</span>
-          <div className={automatic ? "opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""}>{palette}</div>
+        <div className="grid min-w-0 gap-3">
+          <div className="min-w-0">{palette}</div>
         </div>
         <ColorContextPreview slot={slot} value={effectiveColor} />
         {contrastWarning ? (

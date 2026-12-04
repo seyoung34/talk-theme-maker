@@ -131,19 +131,19 @@ export function summarizeJobProgress(job: EngineJobStatus): { phase: AiPipelineP
   if (job.status === "failed") {
     return { phase: "plan", text: "생성 실패" };
   }
+  if (job.done && ["awaiting-approval", "approved", "succeeded"].includes(job.status)) {
+    return { phase: "compose", text: "생성 완료 · 결과 불러오는 중" };
+  }
   const runningStep = [...job.steps].reverse().find((step) => step.status === "running");
   if (runningStep) {
     const phase = mapStepNameToPhase(runningStep.name);
     const label = mapStepNameToKoreanLabel(runningStep.name);
     return { phase, text: `${label} 진행 중` };
   }
-  if (job.done && job.status === "succeeded") {
-    return { phase: "compose", text: "생성 완료 · 결과 불러오는 중" };
-  }
   if (job.status === "created") {
     return { phase: "plan", text: "생성 대기 중" };
   }
-  return { phase: "plan", text: "다음 단계 준비 중" };
+  return { phase: "plan", text: job.status === "running" ? "다음 작업을 준비하고 있어요" : "다음 단계 준비 중" };
 }
 
 async function readErrorPayload(response: Response, fallback: string): Promise<AiEngineClientError> {
