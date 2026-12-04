@@ -24,6 +24,7 @@ import {
 } from "@/lib/theme/engineResult/referenceLimits";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import type { ThemePlatform } from "@/lib/theme/types";
+import type { AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
 
 export type TemplateAiSuggestion = {
   id: string;
@@ -32,6 +33,7 @@ export type TemplateAiSuggestion = {
 };
 
 export type TemplateAiPromptBarProps = {
+  templateSelection?: { template: AiPromptTemplate; revision: number };
   initialConcept?: string;
   platform: ThemePlatform;
   busy: boolean;
@@ -56,6 +58,7 @@ function isAllowedReferenceType(type: string): boolean {
 }
 
 export default function TemplateAiPromptBar({
+  templateSelection,
   initialConcept = "",
   busy,
   error,
@@ -69,6 +72,11 @@ export default function TemplateAiPromptBar({
   const [example, setExample] = useState(0);
   useEffect(() => { setExample(Math.floor(Math.random() * CONCEPT_EXAMPLES.length)); }, []);
   const [concept, setConcept] = useState(initialConcept);
+  const conceptRef = useRef(concept);
+  conceptRef.current = concept;
+  const changeCallback = useRef(onConceptChange);
+  changeCallback.current = onConceptChange;
+  const [previousConcept, setPreviousConcept] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<AttachedReference[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isMultiline, setIsMultiline] = useState(false);
@@ -102,6 +110,31 @@ export default function TemplateAiPromptBar({
   }, []);
 
   const initialReported = useRef(false);
+  useEffect(() => {
+    if (!templateSelection) return;
+    const { promptKo } = templateSelection.template;
+    if (conceptRef.current !== promptKo) {
+      setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
+    }
+    setConcept(promptKo);
+    changeCallback.current(promptKo);
+    setValidationError(null);
+  }, [templateSelection]);
+
+  useEffect(() => {
+    if (!templateSelection || concept !== templateSelection.template.promptKo) return;
+    const { promptKo, subjectHighlight } = templateSelection.template;
+    const frame = requestAnimationFrame(() => {
+      const input = textareaRef.current;
+      if (!input) return;
+      syncTextareaHeight(input);
+      input.scrollIntoView?.({ behavior: reducedMotion ? "instant" : "smooth", block: "center" });
+      input.focus({ preventScroll: true });
+      const start = promptKo.indexOf(subjectHighlight);
+      if (start >= 0) input.setSelectionRange(start, start + subjectHighlight.length);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [concept, templateSelection, reducedMotion, syncTextareaHeight]);
   useEffect(() => {
     if (!initialConcept || initialReported.current) return;
     initialReported.current = true;
@@ -159,6 +192,7 @@ export default function TemplateAiPromptBar({
   }, []);
 
   const clearAllInputs = useCallback(() => {
+    setPreviousConcept(null);
     setConcept("");
     onConceptChange("");
     setAttachments((prev) => {
@@ -356,6 +390,19 @@ export default function TemplateAiPromptBar({
           >
             {displayError}<button type="button" aria-label="오류 알림 닫기" className="ml-3 size-10" onClick={() => setDismissedError(displayError)}>×</button>
           </p>
+        ) : null}
+
+        {previousConcept !== null ? (
+          <div role="status" className="fixed inset-x-4 bottom-6 z-[100] mx-auto flex max-w-xl items-center gap-3 rounded-[18px] bg-[var(--tt-surface)] px-4 py-3 text-sm font-bold text-[var(--tt-ink)] shadow-tt-card">
+            <span className="flex-1">프롬프트를 바꿨어요</span>
+            <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => {
+              setConcept(previousConcept);
+              changeCallback.current(previousConcept);
+              setPreviousConcept(null);
+              requestAnimationFrame(() => { syncTextareaHeight(textareaRef.current); textareaRef.current?.focus({ preventScroll: true }); });
+            }}>되돌리기</button>
+            <button type="button" aria-label="프롬프트 알림 닫기" className="size-11" onClick={() => setPreviousConcept(null)}>×</button>
+          </div>
         ) : null}
 
         {suggestions.length > 0 ? (
