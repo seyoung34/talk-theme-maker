@@ -426,9 +426,9 @@ function CandidatePicker({
   const layoutKind = getCandidateLayoutKind(slot);
   const compactCapacity = layoutKind === "wallpaper" ? 6 : layoutKind === "color" ? 8 : 4;
   const canToggle = isOpen || activeGroup.items.length > compactCapacity || (activeGroup.key === "admin" && hasMoreAdminAssets);
-  const collectionClassName = isOpen
-    ? `flex flex-wrap gap-tt-2 ${layoutKind === "color" ? "p-1" : ""}`
-    : `flex max-h-60 flex-wrap gap-2 overflow-y-auto ${layoutKind === "color" ? "p-1 pb-2" : "pb-1 pr-1"} [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet`;
+  const collectionClassName = layoutKind === "color" ? "grid grid-cols-5 justify-items-start gap-3 p-1 min-[430px]:grid-cols-6" : isOpen
+    ? "flex flex-wrap gap-tt-2"
+    : "flex max-h-60 flex-wrap gap-2 overflow-y-auto pb-1 pr-1 [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet";
 
   return (
     <section className={slot.kind === "color" ? "overflow-hidden" : "overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none"}>
@@ -690,9 +690,15 @@ function ColorEditor({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-      <div className="grid gap-tt-4">
+      <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-5 py-2 lg:gap-7 lg:px-4 lg:py-4">
         <h2 className="text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="grid gap-3">
+          <span className="text-xs font-semibold text-tt-ink-soft">현재 색상</span>
+          <ColorSwatch value={effectiveColor} checkerboard={alphaSupported} className="h-24 w-full rounded-xl lg:h-32" />
+        </div>
+        <div className="grid gap-4">
+        <span className="text-xs font-semibold text-tt-ink-soft">직접 선택</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-4">
           <div className="flex items-center gap-2.5">
             <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker}>
               <button
@@ -744,6 +750,7 @@ function ColorEditor({
             </div>
           ) : null}
         </div>
+        </div>
         {!normalizedDraftRgb ? <p id={`${colorId}-error`} className="text-[11px] font-semibold text-[#b91c1c]" role="alert">#RRGGBB 형식으로 입력해 주세요.</p> : null}
         {hasAuto ? <div className="flex flex-wrap items-center gap-2">
           <div role="radiogroup" aria-label={`${slot.label} 색상 모드`} className="inline-flex rounded-xl bg-tt-surface-quiet p-1" onKeyDown={(event) => {
@@ -759,7 +766,10 @@ function ColorEditor({
           {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춰 조정 중` : "배경에 맞춰 조정 중"}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded-md" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
           <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
         </div> : null}
-        <div className={automatic ? "opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""}>{palette}</div>
+        <div className="grid gap-3">
+          <span className="text-xs font-semibold text-tt-ink-soft">추천 색상</span>
+          <div className={automatic ? "opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""}>{palette}</div>
+        </div>
         <ColorContextPreview slot={slot} value={effectiveColor} />
         {contrastWarning ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">

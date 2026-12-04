@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { ImageOff, LoaderCircle, Maximize2, Minimize2, Plus, Sliders, X } from "lucide-react";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { getCandidateLayoutKind, getMobileCandidatePageCount, getMobileCandidatePageIndex, mobileCandidatePageSize } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
@@ -206,7 +207,7 @@ export function BackgroundSourceControls({
   };
 
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-6 lg:gap-8">
       <div className="relative grid grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1" role="group" aria-label="배경 설정 방식">
         <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-white shadow-sm" />
         <button
@@ -276,7 +277,15 @@ function ColorControls({
   const colorInputId = useId();
 
   return (
-    <div className="grid gap-3">
+    <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-5 py-2 lg:gap-7 lg:px-4 lg:py-4">
+      <div className="grid gap-3">
+        <span className="text-xs font-semibold text-tt-ink-soft">현재 색상</span>
+        <div className="relative h-24 overflow-hidden rounded-xl border border-black/10 lg:h-32" style={{ backgroundImage: "conic-gradient(#eee 25%, white 0 50%, #eee 0 75%, white 0)", backgroundSize: "16px 16px" }}>
+          <span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value) }} />
+        </div>
+      </div>
+      <div className="grid gap-4">
+      <span className="text-xs font-semibold text-tt-ink-soft">직접 선택</span>
       <div className="flex items-center gap-2">
         <ThemeColorPicker value={value} label={slot.label} onChange={(nextValue) => onColorChange(slot, nextValue)}>
           <button
@@ -314,25 +323,31 @@ function ColorControls({
         />
         <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#334155]">{Math.round(alpha)}%</span>
       </div> : null}
+      </div>
 
+      <div className="grid gap-3">
+      <span className="text-xs font-semibold text-tt-ink-soft">추천 색상</span>
       <div className="flex gap-1" role="group" aria-label="색상 팔레트">
         {([ ["current", "현재 테마"], ["neutral", "뉴트럴"], ["matching", "어울리는 색"] ] as const).map(([group, label]) => <button key={group} type="button" aria-pressed={paletteGroup === group} onClick={() => setPaletteGroup(group)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${paletteGroup === group ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft"}`}>{label}</button>)}
       </div>
       {swatchCandidates.length > 0 ? (
-        <div className={candidateGridExpanded ? "grid grid-cols-6 gap-2 min-[430px]:grid-cols-8" : "flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}>
+        <div className={candidateGridExpanded ? "grid grid-cols-6 gap-3 min-[430px]:grid-cols-8" : "grid grid-cols-5 justify-items-start gap-3 min-[430px]:grid-cols-6"}>
           {swatchCandidates.map((candidate) => (
+            <Tooltip.Provider key={candidate.id} delayDuration={0}><Tooltip.Root><Tooltip.Trigger asChild>
             <button
               key={candidate.id}
               type="button"
               aria-label={candidate.title}
               aria-pressed={candidate.selected}
               className={`size-10 shrink-0 rounded-lg border shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${candidate.selected ? "border-tt-ink ring-2 ring-tt-focus-ring" : "border-black/10"}`}
-              style={{ backgroundColor: themeColorToCss(candidate.colorValue ?? "#ffffff") }}
+              style={{ backgroundColor: themeColorRgbHex(candidate.colorValue ?? "#ffffff") }}
               onClick={() => (candidate.colorValue ? onColorChange(slot, candidate.source === "palette" ? setThemeColorRgb(value, candidate.colorValue) : candidate.colorValue) : undefined)}
             />
+            </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue ?? "#ffffff").toUpperCase()}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root></Tooltip.Provider>
           ))}
         </div>
       ) : null}
+      </div>
 
       {imageColorPaletteError && !recommendedColor ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-5 text-amber-900" role="status">{imageColorPaletteError}</p> : null}
 
