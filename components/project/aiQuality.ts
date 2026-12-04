@@ -1,7 +1,7 @@
 export const QUALITY_OPTIONS: ReadonlyArray<{ value: number; label: string; description: string }> = [
-  { value: 1, label: "1 · 빠름", description: "빠른 시안 확인용" },
-  { value: 2, label: "2 · 표준", description: "균형 잡힌 기본 품질" },
-  { value: 3, label: "3 · 정밀", description: "디테일과 완성도 강화" },
-  { value: 4, label: "4 · 최고", description: "가장 정교한 결과물" },
+  { value: 1, label: "빠름", description: "캐릭터·탭 아이콘 생성, 나머지는 코드로 구성" },
+  { value: 2, label: "표준", description: "캐릭터·탭 아이콘 생성 (추가 장식은 코드 구성)" },
+  { value: 3, label: "정밀", description: "현재 생성 범위는 표준과 동일, 잠금 배경은 코드 구성" },
+  { value: 4, label: "최고", description: "프로필·잠금 배경·표시 아이콘까지 이미지 생성" },
 ];
 

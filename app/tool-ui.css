@@ -77,7 +77,7 @@
 
 .tt-ai-composer { display: grid; gap: 8px; margin: 8px 0 0; padding: 10px 12px; border-radius: 18px; background: var(--tt-field); box-shadow: 0 0 0 1px var(--tt-line); transition: box-shadow 220ms ease; }
 .tt-ai-composer:focus-within { box-shadow: 0 0 0 2px var(--tt-ink); }
-.tt-ai-composer textarea { width: 100%; min-height: 52px; max-height: 180px; resize: none; border: 0; outline: 0; background: transparent; color: var(--tt-ink); font-size: 13px; line-height: 1.5; }
+.tt-ai-composer textarea { width: 100%; min-height: 40px; padding: 8px 0; max-height: 180px; resize: none; border: 0; outline: 0; background: transparent; color: var(--tt-ink); font-size: 13px; line-height: 1.5; }
 .tt-ai-composer textarea::placeholder { color: var(--tt-ink-muted); opacity: .7; }
 .tt-ai-composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; }
 .tt-ai-composer-select { height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--tt-ink); padding: 0 8px; font-size: 11px; font-weight: 600; }
@@ -328,8 +328,8 @@
 [data-indicator-ready] > .tt-editor-choice[aria-current="page"] { background-color: transparent; }
 [data-indicator-ready] > .tt-editor-choice[aria-pressed="true"][data-indicator-active] { background-color: transparent; }
 .tt-section-indicator { background: var(--tt-choice-selected); box-shadow: var(--tt-shadow-selection); }
-.tt-group-indicator { background: #d4d4d4; box-shadow: inset 0 0 0 1px #b8b8b8; }
-[data-theme="dark"] .tt-group-indicator { background: #3a3a3a; box-shadow: inset 0 0 0 1px #525252; }
+.tt-group-indicator { background: #d4d4d4; box-shadow: none; }
+[data-theme="dark"] .tt-group-indicator { background: #3a3a3a; box-shadow: none; }
 .tt-slot-choice[aria-pressed="true"] { background: var(--tt-choice-slot-selected); animation: tt-slot-selected var(--tt-time-small-enter) var(--tt-ease-snappy); }
 @keyframes tt-slot-selected { from { transform: scale(.98); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tt-slot-choice[aria-pressed="true"] { animation: none; } }

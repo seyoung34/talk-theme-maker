@@ -60,7 +60,6 @@ export function CommonAssetsPreview({
           </div>
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-tt-ink">{activeSlot.label}</span>
-            {activeSlot.required ? <span className="shrink-0 rounded-full bg-[#dbeafe] px-2 py-0.5 text-[11px] font-semibold text-[#1d4ed8]">필수</span> : null}
           </div>
         </div>
       </div>

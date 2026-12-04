@@ -678,8 +678,8 @@ export default function TemplateGalleryClient() {
 
 
         {notice ? (
-          <div className="rounded-[18px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-4 py-3 text-sm font-bold text-[var(--color-on-surface-variant)] shadow-tt-card">
-            {notice}
+          <div role="status" className="fixed inset-x-4 top-20 z-[100] mx-auto flex max-w-xl items-center gap-3 rounded-[18px] bg-[var(--tt-surface)] px-4 py-3 text-sm font-bold text-[var(--color-on-surface-variant)] shadow-tt-card">
+            <span className="flex-1">{notice}</span><button type="button" aria-label="알림 닫기" className="size-10 shrink-0" onClick={() => setNotice(null)}>×</button>
           </div>
         ) : null}
 

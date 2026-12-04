@@ -104,8 +104,10 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽기 플래그 켬)", () => {
   it("Android variant를 열면 같은 bundle의 iOS variant를 읽어 합치고, iOS 전용 값은 숨겨진 채 보존된다", async () => {
-    const options = createOptions();
+    const onProjectNameRestore = vi.fn();
+    const options = createOptions({ onProjectNameRestore });
     await open("android", options);
+    expect(onProjectNameRestore).toHaveBeenCalledWith(null);
 
     expect(getVariantMetadataByBundle).toHaveBeenCalledWith("bundle-1", "ios");
     const roleDraft = seeded(options)!;
@@ -286,4 +288,18 @@ describe("useEditorBootstrap: 합쳐 연 시스템 템플릿의 자동 저장 �
     expect(persistEditorSession).toHaveBeenCalledWith("user", expect.objectContaining({ platform: "ios", systemTemplateId: "v-ios" }));
     expect(getVariantMetadataByBundle).not.toHaveBeenCalled();
   });
+});
+
+it("resets an inline name override when restoring a recovery template", async () => {
+  const onProjectNameRestore = vi.fn();
+  const options = createOptions({ resumeToken: "recovery", onProjectNameRestore });
+  readRecoveryDraft.mockResolvedValue({
+    editor: { templateId: "basic", platform: "android", activeSection: "main", activeGroup: "background", activeUserTemplate: { id: "saved", name: "복구 이름", createdAt: 1 } },
+    draft: createInitialThemeDraft("android", "basic"),
+    exportOptions: { exportMode: "project", name: "복구 이름" },
+  });
+  renderHook(() => useEditorBootstrap(options as never));
+  await waitFor(() => expect(options.onRecoveryRestored).toHaveBeenCalled());
+  expect(onProjectNameRestore).toHaveBeenCalledWith(null);
+  expect(options.setActiveUserTemplate).toHaveBeenCalledWith(expect.objectContaining({ name: "복구 이름" }));
 });

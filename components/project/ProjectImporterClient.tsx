@@ -48,6 +48,7 @@ import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { buildCandidateSelectedParams } from "@/lib/analytics/assetKey";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
+import { InlineProjectName } from "./InlineProjectName";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
@@ -490,7 +491,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [mobileEditSheetOpen]);
 
   const activeTemplate = getThemeTemplate(templateId);
-  const displayTemplateName = activeUserTemplate?.name ?? activeSystemTemplate?.title ?? activeTemplate.name;
+  const [projectName, setProjectName] = useState<string | null>(null);
+  const renameProject = (name: string) => {
+    setProjectName(name);
+    setActiveUserTemplate(current => current ? { ...current, name } : current);
+    if (isAdminMode) setSystemTitle(name);
+  };
+  const displayTemplateName = projectName ?? activeUserTemplate?.name ?? activeSystemTemplate?.title ?? activeTemplate.name;
   const slots = useMemo(() => getThemeSlots(platform), [platform]);
   // 기본 편집 surface는 일반·관리자 모드가 같다. 관리자는 필요한 경우에만 원본 호환 슬롯을
   // 별도 접기 영역에서 연다.
@@ -520,7 +527,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave } = useEditorAutosave({
     arm: autosaveArm,
     mode,
-    draftSignature: `${autosaveSignature}|${JSON.stringify(aiProject)}`,
+    draftSignature: `${autosaveSignature}|${displayTemplateName}|${JSON.stringify(aiProject)}`,
     getSnapshot: () => ({
       aiProject: aiProjectRef.current,
       mode,
@@ -743,7 +750,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     getRoleDraft,
     isAdminMode,
     mode,
-    onTemplateSaved: markDraftSaved,
+    onTemplateSaved: () => { setProjectName(null); markDraftSaved(); },
     platform,
     saveMode,
     saveName,
@@ -962,6 +969,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
   useEditorBootstrap({
     onAiProjectRestore: changeAiProject,
+    onProjectNameRestore: setProjectName,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
     mode,
@@ -1570,7 +1578,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const openSaveDialog = () => {
     if (blockWhileMaterializationPending()) return;
     setSaveMode(activeUserTemplate ? "overwrite" : "saveAs");
-    setSaveName(activeUserTemplate?.name ?? `${displayTemplateName} 복사본`);
+    setSaveName(projectName ?? activeUserTemplate?.name ?? `${displayTemplateName} 복사본`);
     setSaveDialogOpen(true);
   };
 
@@ -1972,7 +1980,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 >
                   &larr;
                 </button>
-                <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-tt-ink md:text-[22px]">{displayTemplateName}</h1>
+                <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-tt-ink md:text-[22px]"><InlineProjectName value={displayTemplateName} onSave={renameProject} /></h1>
                 {!showPlatformToggle ? (
                   <div className="hidden shrink-0 rounded-full border border-tt-line bg-tt-surface-faint px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft md:block">
                     {platform === "android" ? "Android" : "iOS"}
@@ -2019,6 +2027,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 isExporting={isExporting}
                 isPreparingExport={isPreparingExport}
                 templateName={displayTemplateName}
+                onNameChange={renameProject}
                 autosaveStatus={autosaveStatus}
                 autosaveSavedAt={autosaveSavedAt}
                 aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}

@@ -23,6 +23,15 @@ const dummyVisual: TemplatePreviewVisual = {
 };
 
 describe("TemplateAiPromptBar", () => {
+  it("shows the same error again after a dismissed error is retried", async () => {
+    const submit = vi.fn(async () => false);
+    render(<TemplateAiPromptBar platform="ios" initialConcept="고양이" busy={false} error="생성 실패" suggestions={[]} onConceptChange={vi.fn()} onSubmit={submit} onOpenSuggestion={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "오류 알림 닫기" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    expect(screen.getByRole("alert")).toHaveTextContent("생성 실패");
+  });
   it("initializes the input and suggestions callback from the concept handoff once", () => {
     const onConceptChange = vi.fn();
     const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange, onSubmit: vi.fn(async () => true), onOpenSuggestion: vi.fn() };
@@ -46,8 +55,8 @@ describe("TemplateAiPromptBar", () => {
     fireEvent.pointerDown(document.body);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("button", { name: /3 · 정밀/ }));
-    expect(trigger).toHaveTextContent("3 · 정밀");
+    fireEvent.click(screen.getByRole("button", { name: /정밀/ }));
+    expect(trigger).toHaveTextContent("정밀");
     expect(trigger).toHaveFocus();
   });
   beforeEach(() => {
@@ -88,7 +97,7 @@ describe("TemplateAiPromptBar", () => {
     expect(submitBtn).not.toBeDisabled();
 
     fireEvent.click(screen.getByLabelText("생성 품질"));
-    fireEvent.click(screen.getByRole("button", { name: /4 · 최고/ }));
+    fireEvent.click(screen.getByRole("button", { name: /최고/ }));
     fireEvent.click(submitBtn);
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith({ concept: "치즈 고양이", files: [], quality: 4 });
