@@ -34,7 +34,6 @@
     "defaultColor": {
       "basic": "#f5f6f7"
     },
-    "autoColorRecipe": "background-average",
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "background-color"
   },
@@ -55,7 +54,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "foreground-header",
     "cssSelector": "HeaderStyle-Main",
     "cssProperty": "-ios-text-color"
   },
@@ -73,7 +71,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "foreground-background",
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "-ios-text-color"
   },
@@ -109,7 +106,6 @@
     "defaultColor": {
       "basic": "#5c6066"
     },
-    "autoColorRecipe": "foreground-muted",
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "-ios-description-text-color"
   },
@@ -127,7 +123,6 @@
     "defaultColor": {
       "basic": "#5c6066"
     },
-    "autoColorRecipe": "foreground-muted",
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "-ios-paragraph-text-color"
   },
@@ -200,7 +195,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "cell-border",
     "cssSelector": "SectionTitleStyle-Main",
     "cssProperty": "border-color"
   },
@@ -257,7 +251,6 @@
     "defaultColor": {
       "basic": "#FFFFFF"
     },
-    "autoColorRecipe": "surface-background",
     "cssSelector": "MainViewStyle-Secondary",
     "cssProperty": "background-color"
   },
@@ -276,7 +269,6 @@
     "defaultColor": {
       "basic": "#3A3E44"
     },
-    "autoColorRecipe": "accent",
     "cssSelector": "FeatureStyle-Primary",
     "cssProperty": "-ios-text-color"
   },
@@ -294,7 +286,6 @@
     "defaultColor": {
       "basic": "#ffffff"
     },
-    "autoColorRecipe": "surface-background",
     "cssSelector": "TabBarStyle-Main",
     "cssProperty": "background-color"
   },
@@ -312,7 +303,6 @@
     "defaultColor": {
       "basic": "#5c6066"
     },
-    "autoColorRecipe": "foreground-header",
     "cssSelector": "HeaderStyle-Main",
     "cssProperty": "-ios-tab-text-color"
   },
@@ -613,7 +603,6 @@
     "label": "채팅방 배경색",
     "required": true,
     "note": "채팅방 배경 이미지가 없거나 투명한 영역에 표시되는 색상입니다. 말풍선과 충분히 구분되는 색을 선택하세요.",
-    "autoColorRecipe": "chat-background-average",
     "defaultColor": {
       "basic": "#ecedef"
     },
@@ -782,7 +771,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "bubble-me-text",
     "cssSelector": "MessageCellStyle-Send",
     "cssProperty": "-ios-text-color"
   },
@@ -818,7 +806,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "bubble-you-text",
     "cssSelector": "MessageCellStyle-Receive",
     "cssProperty": "-ios-text-color"
   },
@@ -871,7 +858,6 @@
     "label": "입력바 배경",
     "required": true,
     "note": "채팅방 하단 입력 영역의 배경색입니다. 입력 버튼과 전송 버튼이 또렷하게 보여야 합니다.",
-    "autoColorRecipe": "chat-background-bottom",
     "defaultColor": {
       "basic": "#ffffff"
     },
@@ -1170,7 +1156,6 @@
     "label": "잠금화면 배경색",
     "required": true,
     "note": "암호 입력 화면에서 이미지가 없거나 투명한 영역에 표시되는 색상입니다. 제목과 암호 표시가 잘 보이는지 확인하세요.",
-    "autoColorRecipe": "passcode-background-average",
     "defaultColor": {
       "basic": "#ECEDEF"
     },

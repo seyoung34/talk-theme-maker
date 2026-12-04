@@ -95,11 +95,10 @@ describe("useEditorBootstrap: 정본(RoleDraft) 불러오기 (읽기 플래그 �
     expect(Object.keys(view.candidateSelections).every((id) => iosSlotIds.has(id))).toBe(true);
     expect(options.setPlatform).toHaveBeenCalledWith("ios");
 
-    // seed는 `replaceDraft`로 넣은 iOS 뷰에서 iOS 기준으로 만든 것과 같아야 한다. Android 기준으로 만들면 이 role들의 기본 선택이
-    // Android 값(자동 팔레트)이 된다. 편집기가 드는 정본은 활성 플랫폼 role을 뷰에서 다시 읽으므로 seed 자체를 직접 본다.
+    // Seed selections match the iOS view, including shared automatic roles.
     const expected = createRoleDraftFromView(createInitialThemeDraft("ios", "basic"), "ios", "basic");
     const seeded = seededRoleDraft(options)!;
-    expect(expected.selections.notification_background_color).toBe("notification_background_color:base");
+    expect(expected.selections.notification_background_color).toBe("auto-color:main-palette-v2");
     expect(seeded.selections).toEqual(expected.selections);
     expect(seeded).toEqual(expected);
   });

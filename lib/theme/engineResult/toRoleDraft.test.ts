@@ -76,10 +76,8 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
         expect(result.report.needsResize.map((entry) => entry.role).sort()).toEqual(resizeRoles);
         expect(result.report.conflicts).toEqual([]);
         expect(result.report.shared).toEqual([]);
-        // 남는 합치기 충돌은 색이 아니라 시작 후보 선택뿐이다: 알림·직접 공유 색 4개는 Android만 "자동 색" 시작 선택을 가진다. 활성 값이 이긴다.
-        expect(result.report.mergeConflicts.map((entry) => `${entry.bucket}:${entry.role}`).sort()).toEqual([
-          "selections:direct_share_background_color", "selections:direct_share_text_color", "selections:notification_background_color", "selections:notification_text_color",
-        ]);
+        // Shared role recipes no longer create platform-dependent selection conflicts.
+        expect(result.report.mergeConflicts).toEqual([]);
         expect(result.report.shadowedColors).toBe(0);
         expect(result.draft.shadow).toBeUndefined();
         expect(result.unmapped).toEqual([]);
@@ -132,10 +130,9 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
           });
 
           it("후보 선택은 업로드 role만 정본 업로드 id를 가리키고 나머지는 동일", () => {
-            const startSelections = new Set(["notification_background_color", "notification_text_color", "direct_share_background_color", "direct_share_text_color"]);
             const differing = Object.keys(legacy.candidateSelections).filter((slotId) => legacy.candidateSelections[slotId] !== projected.candidateSelections[slotId]);
-            // 업로드가 없는 슬롯에서 다른 것은 위 4개 시작 선택(활성 플랫폼 값이 이김)뿐이다.
-            for (const slotId of differing) if (!projected.uploads[slotId]) expect(startSelections.has(roles.get(slotId) ?? "")).toBe(true);
+            // Only uploaded image selections differ; shared color selections are identical.
+            for (const slotId of differing) expect(projected.uploads[slotId]).toBeDefined();
             for (const slotId of differing) if (projected.uploads[slotId]) expect(projected.candidateSelections[slotId]).toBe(projected.uploads[slotId]![0]!.id);
             // 선택은 항상 자기 슬롯의 업로드 항목을 가리킨다(미리보기·내보내기가 같은 읽기 경로로 읽는다).
             for (const slotId of Object.keys(projected.uploads)) expect(projected.candidateSelections[slotId]).toBe(projected.uploads[slotId]![0]!.id);

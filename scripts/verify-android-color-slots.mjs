@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { roleAutoColorRecipes } from "../lib/theme/role/autoColorRecipes.ts";
 
 const root = process.cwd();
 const samplePath = path.join(root, "android-sample-theme", "apeach-26.1.0-source", "src", "main", "theme", "values", "colors.xml");
@@ -7,7 +8,10 @@ const manifestPath = path.join(root, "lib", "theme", "manifest", "android.slots.
 const exportPath = path.join(root, "lib", "theme", "android", "export.ts");
 
 const sample = fs.readFileSync(samplePath, "utf8");
-const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")).map((slot) => ({
+  ...slot,
+  autoColorRecipe: slot.kind === "color" ? roleAutoColorRecipes[slot.role] : undefined,
+}));
 const exporter = fs.readFileSync(exportPath, "utf8");
 
 const sampleKeys = [...sample.matchAll(/<color name="([^"]+)">/g)].map((match) => match[1]);
