@@ -27,12 +27,11 @@ export function shouldUseDerivedAssetSource(
   if (slot.kind === "color" || getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots)) return false;
 
   const sourceRole = getDerivedAssetSourceRole(slot.role, slot.platform);
-  if (!sourceRole) return false;
+  if (!sourceRole || hasExplicitImageSource(slot, uploads, selections, templateId, template, allSlots)) return false;
 
   const sourceSlot = allSlots.find((candidate) => candidate.role === sourceRole && candidate.platform === slot.platform);
   if (!sourceSlot) return false;
   if (hasExplicitImageSource(sourceSlot, uploads, selections, templateId, template, allSlots)) return true;
-  if (hasExplicitImageSource(slot, uploads, selections, templateId, template, allSlots)) return false;
   return Boolean(getInheritedSourceSlot(sourceSlot, uploads, selections, templateId, template, allSlots));
 }
 

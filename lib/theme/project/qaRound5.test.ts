@@ -12,7 +12,8 @@ describe("QA round 5 shared sources", () => {
     for (const role of ["main_background", "chat_background"]) {
       const image = slots.find(s => s.role === role)!;
       const color = slots.find(s => s.role === `${role}_color`)!;
-      expect(getDesktopBackgroundSourcePair(color, slots)?.imageSlot).toBe(image);
+      if (platform === "ios" && role === "main_background") expect(getDesktopBackgroundSourcePair(color, slots)).toBeNull();
+      else expect(getDesktopBackgroundSourcePair(color, slots)?.imageSlot).toBe(image);
       expect(getDesktopBackgroundSourcePair(image, slots)?.colorSlot).toBe(color);
     }
     expect(getDesktopBackgroundSourcePair(slots.find(s => s.role === "passcode_background")!, slots)).toBeNull();

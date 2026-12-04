@@ -107,8 +107,10 @@ export function getImageEditTarget(candidate: ReturnType<typeof getSelectedCandi
   return { width, height, label: "선택 후보 기준" };
 }
 
-/** 배경 이미지 슬롯과 그 이미지가 비었을 때 쓰이는 색상 슬롯의 짝. 어느 쪽 슬롯에서 시작해도 같은 짝을 돌려준다. */
+/** 배경 이미지와 대체 색상의 짝. 헤더를 겸하는 iOS 메인 배경색은 독립 편집한다. */
 export function getBackgroundSourcePair(slot: ThemeAssetSlot, slots: ThemeAssetSlot[]) {
+  // iOS also uses this color for the header, independently of the background image.
+  if (slot.platform === "ios" && slot.role === "main_background_color") return null;
   const imageSlot =
     slot.kind === "color"
       ? slots.find((candidate) => candidate.kind !== "color" && getImageColorFallbackRole(candidate.role) === slot.role)

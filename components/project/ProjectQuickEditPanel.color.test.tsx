@@ -65,7 +65,7 @@ it("직접 상태에서 자동 복귀와 전체 맞춤을 실행한다", () => {
 
 it("투명도 미지원 플랫폼에서는 투명도 슬라이더를 숨긴다", () => {
   const { slot: iosSlot } = renderPanel(false, "ios");
-  expect(screen.getByRole("textbox", { name: "색상 코드" })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: `${iosSlot.label} 색상 코드` })).toBeTruthy();
   expect(screen.queryByRole("slider", { name: `${iosSlot.label} 투명도` })).toBeNull();
   expect(screen.queryByRole("spinbutton", { name: `${iosSlot.label} 투명도 퍼센트` })).toBeNull();
 });
@@ -74,4 +74,12 @@ it.each(["android", "ios"] as const)("desktop background toggle disables the ima
   const { onSelectCandidate, slot } = renderPanel(false, platform, "chat_background");
   fireEvent.click(screen.getByRole("button", { name: "색상으로 설정" }));
   expect(onSelectCandidate).toHaveBeenCalledWith(slot, disabledImageCandidateId);
+});
+
+it("keeps iOS header color editing independent from the main background image", () => {
+  const { onSelectCandidate, onColorChange, slot } = renderPanel(false, "ios", "main_background_color");
+  expect(screen.queryByRole("button", { name: "색상으로 설정" })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: `${slot.label} 색상 코드` }), { target: { value: "#112233" } });
+  expect(onColorChange).toHaveBeenCalledWith(slot, expect.any(String));
+  expect(onSelectCandidate).not.toHaveBeenCalled();
 });
