@@ -689,7 +689,7 @@ export function AiSidePanel({
           value={concept}
           onChange={(event) => setConcept(event.target.value)}
           onKeyDown={handleTextareaKeyDown}
-          rows={2}
+          rows={1}
           maxLength={500}
           placeholder="예: 비 오는 날 창가에서 졸고 있는 치즈 고양이, 포근한 파스텔 톤"
         />

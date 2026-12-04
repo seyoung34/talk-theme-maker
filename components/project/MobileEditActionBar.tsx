@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineProjectName } from "./InlineProjectName";
 import { AiReadyCallout } from "./AiReadyCallout";
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, Download, Save, ShieldCheck, Sparkles } from "lucide-react";
@@ -18,6 +19,7 @@ export function MobileEditActionBar({
   isExporting,
   isPreparingExport,
   templateName,
+  onNameChange,
   autosaveStatus,
   autosaveSavedAt,
   platformControl,
@@ -32,6 +34,7 @@ export function MobileEditActionBar({
   readonly isExporting: boolean;
   readonly isPreparingExport: boolean;
   readonly templateName?: string;
+  readonly onNameChange?: (name: string) => void;
   readonly autosaveStatus: AutosaveStatus;
   readonly autosaveSavedAt: number | null;
   /** 플랫폼 토글처럼 헤더 밴드 아래 줄에 얹는 컨트롤. 없으면 아무것도 그리지 않는다(기존 마크업 그대로). */
@@ -64,7 +67,7 @@ export function MobileEditActionBar({
 
           <div className="min-w-0 flex-1 px-1">
             {templateName ? (
-              <p className="truncate text-sm font-semibold leading-5 text-tt-ink">{templateName}</p>
+              <p className="truncate text-sm font-semibold leading-5 text-tt-ink">{onNameChange ? <InlineProjectName value={templateName} onSave={onNameChange} tabIndex={hiddenTabIndex} /> : templateName}</p>
             ) : null}
             <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="sr-only" />
           </div>

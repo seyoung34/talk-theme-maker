@@ -16,6 +16,20 @@ import { templateCard } from "./fixtures/gallery";
  * 실제로 돌아오는지**는 실제 브라우저에서만 확인할 수 있다. 자동 저장에서 가장 중요한 부분이 그것이다.
  */
 test.describe("편집기 자동 저장", () => {
+  test("인라인 이름이 자동 저장 후 복원된다", async ({ page }) => {
+    await page.goto("/edit");
+    await waitForEditorReady(page);
+    await page.getByTitle("이름 수정", { exact: true }).filter({ visible: true }).click();
+    const input = page.getByRole("textbox", { name: "템플릿 이름", exact: true });
+    await input.fill("이름 자동 저장");
+    await input.press("Enter");
+    await expectAutosaveSaved(page);
+    await page.reload();
+    await page.getByRole("button", { name: "이어서 편집", exact: true }).click();
+    await waitForEditorReady(page);
+    await expect(page.getByRole("button", { name: "이름 자동 저장", exact: true }).filter({ visible: true })).toBeVisible();
+  });
+
   test("업로드한 이미지가 새로고침 뒤 바이트까지 그대로 복원된다", async ({ page }) => {
     const uploaded = { name: "e2e-autosave.png", rgb: [220, 30, 90] as const, size: 24 };
 

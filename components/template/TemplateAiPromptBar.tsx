@@ -252,6 +252,8 @@ export default function TemplateAiPromptBar({
 
   const expanded = isMultiline || attachments.length > 0;
   const displayError = validationError ?? error;
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
+  useEffect(() => { setDismissedError(null); }, [displayError]);
   const canSubmit = concept.trim().length > 0 && !busy;
 
   return (
@@ -320,8 +322,8 @@ export default function TemplateAiPromptBar({
               <Plus className="size-4" aria-hidden="true" />
             </button>
 
-            <div className="relative order-first w-full min-w-0 flex-none sm:order-none sm:w-auto sm:flex-1">
-            {!concept && <motion.span key={example} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.8 }} className="pointer-events-none absolute inset-0 overflow-hidden py-1.5 text-base sm:text-sm font-medium leading-6 text-tt-ink-muted">{CONCEPT_EXAMPLES[example]}</motion.span>}
+            <div className="relative flex items-center order-first w-full min-w-0 flex-none sm:order-none sm:w-auto sm:flex-1">
+            {!concept && <motion.span key={example} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.8 }} className="pointer-events-none absolute inset-0 flex items-center whitespace-nowrap overflow-hidden py-1.5 text-base sm:text-sm font-medium leading-6 text-tt-ink-muted">{CONCEPT_EXAMPLES[example]}</motion.span>}
             <textarea
               ref={textareaRef}
               rows={1}
@@ -379,12 +381,12 @@ export default function TemplateAiPromptBar({
 
 
 
-        {displayError ? (
+        {displayError && dismissedError !== displayError ? (
           <p
             role="alert"
-            className="mt-2 rounded-[var(--tt-radius-control)] bg-[var(--color-error-container)] px-3 py-2 text-center text-xs font-bold text-[var(--color-on-error-container)]"
+            className="fixed inset-x-4 top-36 z-[101] mx-auto max-w-xl rounded-[var(--tt-radius-control)] bg-[var(--color-error-container)] px-3 py-2 text-center text-xs font-bold text-[var(--color-on-error-container)]"
           >
-            {displayError}
+            {displayError}<button type="button" aria-label="오류 알림 닫기" className="ml-3 size-10" onClick={() => setDismissedError(displayError)}>×</button>
           </p>
         ) : null}
 

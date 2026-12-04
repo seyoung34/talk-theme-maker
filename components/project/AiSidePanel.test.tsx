@@ -225,13 +225,13 @@ describe("AiSidePanel", () => {
     expect(screen.queryByLabelText("말풍선 구조")).toBeNull();
 
     const qualityTrigger = screen.getByRole("button", { name: "품질" });
-    expect(qualityTrigger.textContent).toContain("2 · 표준");
+    expect(qualityTrigger.textContent).toContain("표준");
     fireEvent.click(qualityTrigger);
 
     const listbox = screen.getByRole("listbox", { name: "품질 선택" });
     expect(listbox).toBeTruthy();
-    fireEvent.click(screen.getByRole("option", { name: /4 · 최고/ }));
-    expect(qualityTrigger.textContent).toContain("4 · 최고");
+    fireEvent.click(screen.getByRole("option", { name: /최고/ }));
+    expect(qualityTrigger.textContent).toContain("최고");
 
     rerender(<AiSidePanelHarness {...props} showBubbleStructureOption />);
     expect(screen.getByLabelText("말풍선 구조")).toBeTruthy();

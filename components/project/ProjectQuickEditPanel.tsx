@@ -3,7 +3,7 @@
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
 import { useEffect, useId, useState, type DragEvent, type MutableRefObject, type ReactNode } from "react";
-import { Check, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
+import { Check, ImagePlus, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { ImageEditDialog } from "@/components/image-editor/ImageEditDialog";
@@ -264,7 +264,7 @@ export function ProjectQuickEditPanel({
               role="button"
               tabIndex={0}
               aria-label="이미지 추가"
-              className={`grid cursor-pointer gap-tt-3 rounded-xl border-2 border-dashed p-tt-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${dragActive || pasteFeedback ? "border-[var(--tt-focus-ring)] bg-[var(--tt-surface-quiet)]" : "border-[var(--tt-line-dashed)] bg-[var(--tt-surface-faint)] hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)]"}`}
+              className={`group grid min-h-[200px] cursor-pointer content-center gap-tt-3 rounded-xl border-2 border-dashed p-tt-4 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${dragActive || pasteFeedback ? "border-[var(--tt-focus-ring)] bg-[var(--tt-surface-quiet)]" : "border-[var(--tt-line-dashed)] bg-[var(--tt-surface-faint)] hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)]"}`}
               onClick={() => fileInputRefs.current[slot.id]?.click()}
               onKeyDown={(event) => {
                 if (event.target !== event.currentTarget) return;
@@ -287,18 +287,16 @@ export function ProjectQuickEditPanel({
               }}
               onDrop={handleDrop}
             >
-              <div>
-                <p className="text-sm font-semibold text-[var(--tt-ink)]">내 이미지로 바꾸기</p>
-                <p className="mt-1 text-[12px] font-medium text-[var(--tt-ink-muted)]">이미지를 끌어다 놓거나 이 영역을 클릭해 선택하세요. 붙여넣기도 할 수 있어요.</p>
-                <p className="mt-2 rounded-xl border border-[var(--tt-line)] bg-white/80 px-3 py-2 text-[11px] font-bold leading-5 text-[var(--tt-ink-soft)]">
-                  올린 이미지는 이 브라우저의 내 템플릿에 저장돼요.
-                </p>
-                <p className="sr-only" role="status" aria-live="polite">{pasteFeedback ? "클립보드 이미지를 추가했습니다." : ""}</p>
+              <div className="grid justify-items-center gap-3 text-center">
+                <ImagePlus size={32} aria-hidden="true" className="text-tt-ink-muted motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:scale-105" />
+                <p className="text-xs font-medium text-tt-ink-soft">끌어다 놓기 또는 붙여넣기</p>
+                <p className="sr-only" role="status">{pasteFeedback ? "클립보드 이미지를 추가했습니다." : ""}</p>
               </div>
+            </div>
 
-              {/* 드롭존 전체가 파일 선택 버튼이므로, 안쪽 버튼은 클릭 전파를 막아야 선택창이 같이 열리지 않는다. */}
+              {/* 편집은 업로드 영역 밖에서 현재 이미지에 적용한다. */}
               <div className="flex flex-wrap gap-3">
-                <button
+                {slot.editableInBubbleEditor || canOpenImageEditor ? <button
                   type="button"
                   className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
                   disabled={!slot.editableInBubbleEditor && (!canOpenImageEditor || isPreparingEditSource)}
@@ -310,8 +308,8 @@ export function ProjectQuickEditPanel({
                   title={slot.editableInBubbleEditor ? "모양과 색을 골라 말풍선 한 세트를 만듭니다." : canOpenImageEditor ? "현재 이미지를 복사해 비파괴 편집합니다." : "이미지가 있는 슬롯에서 사용할 수 있습니다."}
                 >
                   {isPreparingEditSource && !slot.editableInBubbleEditor ? <RefreshCw className="animate-spin" size={16} aria-hidden="true" /> : <Edit3 size={16} aria-hidden="true" />}
-                  {slot.editableInBubbleEditor ? "나만의 말풍선 만들기" : isPreparingEditSource ? "편집 준비 중" : "이미지 편집"}
-                </button>
+                  {slot.editableInBubbleEditor ? "나만의 말풍선 만들기" : <span className="sr-only">{isPreparingEditSource ? "편집 준비 중" : "이미지 편집"}</span>}
+                </button> : null}
                 {slot.editableInBubbleEditor && pairedBubbleSlot ? (
                   <button
                     type="button"
@@ -326,7 +324,6 @@ export function ProjectQuickEditPanel({
                 ) : null}
               </div>
               {editSourceError ? <p className="rounded-xl border border-[#fecaca] bg-[#fff1f2] px-3 py-2 text-xs font-bold leading-5 text-[#be123c]" role="alert">{editSourceError}</p> : null}
-            </div>
 
             {slot.editableInBubbleEditor && selectedBubbleSlot ? (
               <MobileBubbleEditor

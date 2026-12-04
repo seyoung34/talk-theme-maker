@@ -46,8 +46,8 @@ describe("TemplateAiPromptBar", () => {
     fireEvent.pointerDown(document.body);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("button", { name: /3 · 정밀/ }));
-    expect(trigger).toHaveTextContent("3 · 정밀");
+    fireEvent.click(screen.getByRole("button", { name: /정밀/ }));
+    expect(trigger).toHaveTextContent("정밀");
     expect(trigger).toHaveFocus();
   });
   beforeEach(() => {
@@ -88,7 +88,7 @@ describe("TemplateAiPromptBar", () => {
     expect(submitBtn).not.toBeDisabled();
 
     fireEvent.click(screen.getByLabelText("생성 품질"));
-    fireEvent.click(screen.getByRole("button", { name: /4 · 최고/ }));
+    fireEvent.click(screen.getByRole("button", { name: /최고/ }));
     fireEvent.click(submitBtn);
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith({ concept: "치즈 고양이", files: [], quality: 4 });

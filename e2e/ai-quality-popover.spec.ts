@@ -20,13 +20,13 @@ for (const width of [320, 390, 1280]) {
     const quality = await trigger.boundingBox();
     expect(quality!.x + quality!.width).toBeLessThanOrEqual(submit!.x);
     await trigger.press("Tab");
-    await expect(page.getByRole("button", { name: /1 · 빠름/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /빠름/ })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await expect(popup).not.toBeVisible();
     await trigger.click();
-    await page.getByRole("button", { name: /4 · 최고/ }).click();
-    await expect(trigger).toContainText("4 · 최고");
+    await page.getByRole("button", { name: /최고/ }).click();
+    await expect(trigger).toContainText("최고");
     await trigger.click();
     await page.getByRole("textbox", { name: "테마 컨셉" }).click();
     await expect(popup).not.toBeVisible();

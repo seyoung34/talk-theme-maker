@@ -26,6 +26,7 @@ import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigi
 import type { ThemePlatform, ThemeResourceRole, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
 type UseEditorBootstrapOptions = {
+  onProjectNameRestore?: (name: string) => void;
   onAiProjectRestore?: (ai: AiProjectState | undefined) => void;
   enabled?: boolean;
   hydratePreviewUploads: (uploadRefs: RemoteSlotUploads, slotIds: string[], onProgress: (completed: number, total: number) => void) => Promise<SlotUploads>;
@@ -73,6 +74,7 @@ export const defaultSystemVariantTimeoutMs = 8000;
 
 export function useEditorBootstrap({
   onAiProjectRestore,
+  onProjectNameRestore,
   enabled = true,
   hydratePreviewUploads,
   mode,
@@ -137,6 +139,7 @@ export function useEditorBootstrap({
       setSelectedSlotId(record.editor.selectedSlotId);
       replaceDraft(normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, prepared.draft));
       seedRoleDraft?.(prepared.roleDraft);
+      onProjectNameRestore?.(record.source.templateName);
       setActiveUserTemplate(record.source.activeUserTemplate ?? null);
       // 복구 초안에는 서버 기준선이 없으므로 기존 저장 경로만 사용한다.
       setActiveSystemTemplate(withoutEditorBaseline(record.source.activeSystemTemplate));
@@ -462,7 +465,7 @@ export function useEditorBootstrap({
         if (active) onAutosaveArmed(autosaveExpectedUpdatedAt);
       });
     return () => { active = false; };
-  }, [onAiProjectRestore,
+  }, [onAiProjectRestore, onProjectNameRestore,
     enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored,
     requestAutosaveDecision, resumeToken, setActiveGroup, setActiveSection,
     setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform,
