@@ -40,19 +40,18 @@ export function useUploadPreviewUrls(uploads: SlotUploads) {
       // 그릴 것이 없는 항목은 URL을 만들지 않는다. 화면은 후보/템플릿 기본값으로 떨어진다.
       if (!source) continue;
 
-      const current = entriesRef.current[entry.id];
+      const current = Object.values(nextEntries).find((item) => item.source === source) ?? Object.values(entriesRef.current).find((item) => item.source === source);
       if (current && current.source === source) {
         nextEntries[entry.id] = current;
         continue;
       }
-      if (current?.owned) retiredUrlsRef.current.push(current.url);
       nextEntries[entry.id] = typeof source === "string"
         ? { source, url: source, owned: false }
         : { source, url: URL.createObjectURL(source), owned: true };
     }
 
-    for (const [id, entry] of Object.entries(entriesRef.current)) {
-      if (!nextEntries[id] && entry.owned) retiredUrlsRef.current.push(entry.url);
+    for (const entry of new Set(Object.values(entriesRef.current))) {
+      if (!Object.values(nextEntries).some((next) => next.url === entry.url) && entry.owned) retiredUrlsRef.current.push(entry.url);
     }
 
     entriesRef.current = nextEntries;

@@ -9,5 +9,5 @@ export const metadata: Metadata = createPrivatePageMetadata(
 );
 
 export default function EditPage() {
-  return <Suspense fallback={null}><TemplateEditorClient /></Suspense>;
+  return <Suspense fallback={<div className="min-h-dvh bg-tt-stage" />}><TemplateEditorClient /></Suspense>;
 }

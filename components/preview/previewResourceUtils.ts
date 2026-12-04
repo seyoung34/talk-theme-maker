@@ -6,7 +6,7 @@ import type { ThemeResourceRole } from "@/lib/theme/types";
 export function previewRoleFilesSignature(files: Partial<Record<ThemeResourceRole, ThemeProjectFile>>) {
   return Object.entries(files)
     .sort(([leftRole], [rightRole]) => leftRole.localeCompare(rightRole))
-    .map(([role, file]) => [role, file?.path, file?.sourceUrl, file?.previewUrl, file?.previewName, file?.file?.name, file?.file?.size, file?.file?.lastModified].join(":"))
+    .map(([role, file]) => [role, file?.sourceUrl, file?.previewUrl, file?.previewName, file?.file?.name, file?.file?.size, file?.file?.lastModified].join(":"))
     .join("|");
 }
 

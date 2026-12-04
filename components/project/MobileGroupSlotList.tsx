@@ -67,7 +67,7 @@ export function MobileGroupSlotList({
           <button
             key={group}
             type="button"
-            className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${group === activeGroup ? "border-tt-ink bg-tt-ink text-white" : "border-[#e5e7eb] bg-white text-[#64748b]"}`}
+            className={`min-h-11 shrink-0 whitespace-nowrap px-3 text-[12.5px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${group === activeGroup ? "text-tt-ink underline underline-offset-8" : "text-tt-ink-muted"}`}
             onClick={() => {
               onSelectGroup(group);
               setPickerOpen(false);
@@ -84,7 +84,7 @@ export function MobileGroupSlotList({
         <div className="grid gap-1.5">
           <button
             type="button"
-            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[#e5e7eb] bg-white px-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+            className="flex min-h-11 w-full items-center gap-2.5 border-b border-tt-line px-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
             aria-expanded={pickerOpen}
             onClick={() => setPickerOpen((current) => !current)}
           >
@@ -103,7 +103,7 @@ export function MobileGroupSlotList({
           </button>
 
           {pickerOpen ? (
-            <div className="grid gap-1 rounded-xl border border-[#e5e7eb] bg-[#f8fafc] p-1.5">
+            <div className="grid divide-y divide-tt-line">
               {basicSlots.map((slot) => (
                 <MobileSlotOption
                   key={slot.id}
@@ -225,7 +225,8 @@ function MobileSlotOption({ slot, selected, status, appliedTitle, warning, linke
     <div ref={containerRef} className="relative flex items-center">
       <button
         type="button"
-        className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "bg-white text-tt-link shadow-sm" : "text-[#334155] hover:bg-white/70"}`}
+        className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "bg-tt-surface-quiet text-tt-link font-bold" : "text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
+        aria-pressed={selected}
         onClick={onSelect}
       >
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{slot.label}</span>

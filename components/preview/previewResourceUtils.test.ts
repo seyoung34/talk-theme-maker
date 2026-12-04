@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { findBestFile, getThemeFileSourceName, loadCrossOriginImage, themeFileCacheKey } from "@/components/preview/previewResourceUtils";
+import { previewRoleFilesSignature, findBestFile, getThemeFileSourceName, loadCrossOriginImage, themeFileCacheKey } from "@/components/preview/previewResourceUtils";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 
 function projectFile(overrides: Partial<ThemeProjectFile> = {}): ThemeProjectFile {
@@ -149,4 +149,9 @@ describe("loadCrossOriginImage", () => {
     expect(crossOrigin).toBe("anonymous");
     expect(order).toEqual(["crossOrigin", "src"]);
   });
+});
+
+it("preview identity ignores platform output paths", () => {
+ const file = new File(["x"], "shared.png");
+ expect(previewRoleFilesSignature({ chat_background: projectFile({ file, path: "android.png" }) })).toBe(previewRoleFilesSignature({ chat_background: projectFile({ file, path: "ios.png" }) }));
 });

@@ -1,6 +1,6 @@
 import { ownedId } from "@/lib/theme/role/ownedId";
 import { withThemeColorAlpha } from "@/lib/theme/color";
-import { getInitialSlotCandidateSelections, getSelectedCandidate, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
+import { getInitialSlotCandidateSelections, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -69,11 +69,6 @@ export function importEnginePlatform(manifest: EngineResultManifest, platform: T
       case "color": {
         if (appSlot.kind !== "color") { issues.push(`${slot.slotId}: 이미지 슬롯에 색이 지정되었습니다`); break; }
         colors[slot.slotId] = slot.alpha !== undefined && slot.alpha < 1 ? withThemeColorAlpha(slot.hex, slot.alpha) : slot.hex;
-        // 자동 맞춤 슬롯은 시작 선택이 "자동"이라 편집기가 이미지에서 추천색을 다시 써 버린다. 사용자가 색을 직접 고를 때(changeColor)와
-        // 같이 기본 후보로 내려, 엔진이 정한 값이 유지되게 한다.
-        const resolved = getSelectedCandidate(appSlot, {}, "basic", template)?.id;
-        if (resolved === undefined) delete candidateSelections[slot.slotId];
-        else candidateSelections[slot.slotId] = resolved;
         report.colors += 1;
         break;
       }
