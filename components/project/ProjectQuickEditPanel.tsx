@@ -27,7 +27,7 @@ import { readableThemeForeground, setThemeColorAlpha, setThemeColorRgb, themeCol
 export function ProjectQuickEditPanel(props: ProjectQuickEditPanelProps) {
   const pair = props.slot && getDesktopBackgroundSourcePair(props.slot, props.slots);
   const uploadPreviewUrls = useUploadPreviewUrls(props.uploads);
-  if (pair) return <BackgroundSourceControls key={pair.imageSlot.id} {...props} imageSlot={pair.imageSlot} colorSlot={pair.colorSlot} uploadPreviewUrls={uploadPreviewUrls} />;
+  if (pair) return <BackgroundSourceControls key={pair.imageSlot.id} {...props} imageSlot={pair.imageSlot} colorSlot={pair.colorSlot} uploadPreviewUrls={uploadPreviewUrls} imageContent={<StandaloneQuickEditPanel {...props} slot={pair.imageSlot} />} />;
   return <StandaloneQuickEditPanel {...props} />;
 }
 
@@ -166,7 +166,7 @@ function StandaloneQuickEditPanel({
 
   if (!slot) return null;
 
-  const candidates = buildSlotCandidates(slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls);
+  const candidates = buildSlotCandidates(slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls).filter((candidate) => !getDesktopBackgroundSourcePair(slot, slots) || candidate.id !== disabledImageCandidateId);
   /**
    * 이 슬롯에서 실제로 지울 수 있는 업로드 id.
    *

@@ -7,16 +7,20 @@ import { getCandidateCardWidthClass } from "@/components/project/candidateLayout
 
 const template = getThemeTemplate("basic");
 describe("QA round 5 shared sources", () => {
-  it.each(["android", "ios"] as const)("normalizes only the two pilot backgrounds on %s", platform => {
+  it.each(["android", "ios"] as const)("normalizes all four background pairs while preserving independent iOS header color on %s", platform => {
     const slots = getThemeSlots(platform);
-    for (const role of ["main_background", "chat_background"]) {
+    for (const [role, colorRole] of [
+      ["main_background", "main_background_color"],
+      ["chat_background", "chat_background_color"],
+      ["passcode_background", "passcode_background_color"],
+      ["tab_background_image", "tab_background"],
+    ]) {
       const image = slots.find(s => s.role === role)!;
-      const color = slots.find(s => s.role === `${role}_color`)!;
+      const color = slots.find(s => s.role === colorRole)!;
       if (platform === "ios" && role === "main_background") expect(getDesktopBackgroundSourcePair(color, slots)).toBeNull();
       else expect(getDesktopBackgroundSourcePair(color, slots)?.imageSlot).toBe(image);
       expect(getDesktopBackgroundSourcePair(image, slots)?.colorSlot).toBe(color);
     }
-    expect(getDesktopBackgroundSourcePair(slots.find(s => s.role === "passcode_background")!, slots)).toBeNull();
   });
   it.each(["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"])("inherits %s until explicitly selected", role => {
     const slots = getThemeSlots("ios");

@@ -123,10 +123,10 @@ export function getBackgroundSourcePair(slot: ThemeAssetSlot, slots: ThemeAssetS
   return colorSlot ? { imageSlot, colorSlot } : null;
 }
 
-/** Desktop pilot: keep the other background pairs independently editable. */
+/** Desktop and mobile share the same safe background pairs. */
 export function getDesktopBackgroundSourcePair(slot: ThemeAssetSlot, slots: ThemeAssetSlot[]) {
   const pair = getBackgroundSourcePair(slot, slots);
-  return pair && ["main_background", "chat_background"].includes(pair.imageSlot.role) ? pair : null;
+  return pair;
 }
 
 /** 슬롯 상태 문구에 색상 코드가 들어 있으면 칩으로 보여줄 CSS 색상을 뽑는다. */

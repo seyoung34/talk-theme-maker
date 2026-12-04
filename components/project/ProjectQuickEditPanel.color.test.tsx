@@ -70,10 +70,16 @@ it("투명도 미지원 플랫폼에서는 투명도 슬라이더를 숨긴다",
   expect(screen.queryByRole("spinbutton", { name: `${iosSlot.label} 투명도 퍼센트` })).toBeNull();
 });
 
-it.each(["android", "ios"] as const)("desktop background toggle disables the image on %s", platform => {
-  const { onSelectCandidate, slot } = renderPanel(false, platform, "chat_background");
+it.each(["android", "ios"] as const)("desktop background toggle disables all four images on %s", platform => {
+ for (const role of ["main_background", "chat_background", "passcode_background", "tab_background_image"]) {
+  const { onSelectCandidate, slot } = renderPanel(false, platform, role);
+  expect(screen.queryByRole("button", { name: /이미지 사용 안 함/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "색상으로 설정" }));
   expect(onSelectCandidate).toHaveBeenCalledWith(slot, disabledImageCandidateId);
+  fireEvent.click(screen.getByRole("button", { name: "이미지로 설정" }));
+  expect(screen.getByRole("button", { name: "이미지로 설정" })).toHaveAttribute("aria-pressed", "true");
+  cleanup();
+ }
 });
 
 it("keeps iOS header color editing independent from the main background image", () => {
