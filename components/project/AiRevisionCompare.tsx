@@ -15,14 +15,15 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
 }) {
   const [overwrite, setOverwrite] = useState<CanonicalRole[]>([]);
   const [showNew, setShowNew] = useState(false);
-  const [result, setResult] = useState<Awaited<ReturnType<typeof assembleEngineRevisionForEditor>> | null>(null);
+  const [assembled, setAssembled] = useState<{ result: Awaited<ReturnType<typeof assembleEngineRevisionForEditor>>; staged: typeof staged; current: typeof current; ai: typeof ai; platform: typeof platform; templateId: typeof templateId; overwrite: typeof overwrite } | null>(null);
+  const result = assembled && assembled.staged === staged && assembled.current === current && assembled.ai === ai && assembled.platform === platform && assembled.templateId === templateId && assembled.overwrite === overwrite ? assembled.result : null;
   useEffect(() => {
     let active = true;
-    void assembleEngineRevisionForEditor(staged.manifest, staged.files, { current, ai, activePlatform: platform, templateId, changedSlotIds: staged.changedSlotIds, overwriteRoles: overwrite }).then(r => { if (active) setResult(r); });
+    void assembleEngineRevisionForEditor(staged.manifest, staged.files, { current, ai, activePlatform: platform, templateId, changedSlotIds: staged.changedSlotIds, overwriteRoles: overwrite }).then(r => { if (active) setAssembled({ result: r, staged, current, ai, platform, templateId, overwrite }); });
     return () => { active = false; };
   }, [staged, current, ai, platform, templateId, overwrite]);
   useEffect(() => { onPreview(showNew && result?.ok ? result.platformView : null); return () => onPreview(null); }, [showNew, result, onPreview]);
-  return <section aria-label="AI 수정 비교" className="grid gap-3 p-4">
+  return <section aria-label="AI 수정 비교" className="grid min-w-0 gap-3 break-words p-4 [&_button]:min-h-11 [&_label]:min-h-11">
     <div><button type="button" aria-pressed={!showNew} onClick={() => setShowNew(false)}>지금</button> / <button type="button" aria-pressed={showNew} onClick={() => setShowNew(true)}>새 버전</button></div>
     {!result ? <p>비교 준비 중</p> : !result.ok ? <p role="alert">{result.issues.join(" ")}</p> : <>
       <p>바뀐 요소</p>{result.changedRoles.map(role => <div key={role}>{role}<RoleThumbnail draft={current} role={role} label="이전" /><RoleThumbnail draft={result.incomingRoleDraft} role={role} label="새 버전" /></div>)}

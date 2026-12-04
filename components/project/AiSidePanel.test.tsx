@@ -319,3 +319,15 @@ it("compares a staged revision, applies it and offers one-step undo", async () =
   await waitFor(() => expect(props.onUndoAiApply).toHaveBeenCalled());
   cleanup(); vi.unstubAllGlobals();
 });
+
+it("does not resume an already running revision", () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false }))));
+  const hook = renderHook(() => useAiJob({ enabled: false }));
+  const resumeRevision = vi.fn();
+  const props = createProps({ aiProject: { schema: 1, jobId: "job", appliedRevision: 1, pendingRevisionId: "rev", baseline: {}, appliedAt: "" }, currentRoleDraft: createEmptyRoleDraft(), platform: "android", templateId: "basic", onPreviewRevision: vi.fn(), onApplyEngineRevision: vi.fn() });
+  const aiJob = { ...hook.result.current, resumeRevision, revisionPhase: { phase: "downloading" as const } } as unknown as typeof hook.result.current;
+  const view = render(<AiSidePanel {...props} presentation="mobile" aiJob={aiJob} />);
+  expect(resumeRevision).not.toHaveBeenCalled();
+  expect(view.container.firstElementChild).toHaveClass("tt-ai-drawer-mobile");
+  cleanup(); vi.unstubAllGlobals();
+});

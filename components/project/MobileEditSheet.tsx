@@ -36,12 +36,14 @@ function getHandleLabel(snap: MobileSheetSnap): string {
 
 export function MobileEditSheet({
   snap,
+  aiMode = false,
   onSnapChange,
   onLiveHeightChange,
   ariaLabel,
   children,
 }: {
   snap: MobileSheetSnap;
+  aiMode?: boolean;
   onSnapChange: (snap: MobileSheetSnap) => void;
   onLiveHeightChange?: (height: number | null) => void;
   ariaLabel?: string;
@@ -52,6 +54,17 @@ export function MobileEditSheet({
   const contentId = useId();
   const [liveHeight, setLiveHeight] = useState<number | null>(null);
   const [isInteracting, setIsInteracting] = useState(false);
+
+  const [viewport, setViewport] = useState<{ height: number; bottom: number } | null>(null);
+  useEffect(() => {
+    const visual = window.visualViewport;
+    if (!aiMode || !visual) { setViewport(null); return; }
+    const update = () => setViewport({ height: visual.height, bottom: Math.max(0, window.innerHeight - visual.height - visual.offsetTop) });
+    update();
+    visual.addEventListener("resize", update);
+    visual.addEventListener("scroll", update);
+    return () => { visual.removeEventListener("resize", update); visual.removeEventListener("scroll", update); };
+  }, [aiMode]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -65,7 +78,7 @@ export function MobileEditSheet({
   }, [snap, onSnapChange]);
 
   const nearestSnap = (heightPx: number): MobileSheetSnap => {
-    const viewport = window.innerHeight || 1;
+    const viewport = (aiMode && window.visualViewport?.height) || window.innerHeight || 1;
     const ratio = heightPx / viewport;
     return snapOrder.reduce((closest, candidate) =>
       Math.abs(snapRatio[candidate] - ratio) < Math.abs(snapRatio[closest] - ratio) ? candidate : closest,
@@ -85,7 +98,7 @@ export function MobileEditSheet({
     if (!state) return;
     const delta = state.startY - event.clientY;
     if (Math.abs(delta) > tapThreshold) state.moved = true;
-    const viewport = window.innerHeight || 1;
+    const viewport = (aiMode && window.visualViewport?.height) || window.innerHeight || 1;
     const min = Math.max(collapsedHeightPx, snapRatio.collapsed * viewport);
     const max = snapRatio.full * viewport;
     const nextHeight = Math.min(max, Math.max(min, state.startHeight + delta));
@@ -131,11 +144,11 @@ export function MobileEditSheet({
       role="region"
       aria-label={ariaLabel ?? "편집 패널"}
       className="!duration-[var(--tt-time-settle)] !ease-[var(--tt-ease-settle)] motion-reduce:!duration-[var(--tt-time-reduced)] fixed inset-x-0 bottom-0 z-40 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-t-tt-panel border-t border-tt-line bg-tt-surface shadow-[0_-16px_48px_rgb(0_0_0_/_0.18)]"
-      style={{ height: heightStyle, transition: liveHeight != null ? "none" : "height var(--tt-time-control) var(--tt-ease-layout)" }}
+      style={{ height: heightStyle, ...(aiMode && viewport ? { bottom: viewport.bottom, maxHeight: viewport.height * 0.88 } : {}), transition: liveHeight != null ? "none" : "height var(--tt-time-control) var(--tt-ease-layout)" }}
     >
       <button
         type="button"
-        className={`grid min-h-10 touch-none place-items-center gap-1 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${isInteracting ? "bg-tt-surface-quiet" : "bg-transparent"}`}
+        className={`grid ${aiMode ? "min-h-11" : "min-h-10"} touch-none place-items-center gap-1 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${isInteracting ? "bg-tt-surface-quiet" : "bg-transparent"}`}
         aria-label={getHandleLabel(snap)}
         aria-controls={contentId}
         aria-expanded={snap !== "collapsed"}

@@ -6,7 +6,7 @@ import { aiStartHandoffKey, writeAiStartHandoff } from "@/components/project/aiS
 const harness = vi.hoisted(() => ({
   bootstrap: undefined as undefined | Record<string, (...args: never[]) => unknown>,
   isAdminSession: true,
-  viewport: "desktop" as "desktop" | "mobile",
+  viewport: "desktop" as "desktop" | "mobile" | "pending",
   resume: vi.fn(),
   railOpenRequests: [] as number[],
 }));
@@ -133,7 +133,7 @@ vi.mock("@/components/project/ProjectSectionRail", () => ({
   },
 }));
 vi.mock("@/components/project/MobileEditSheet", () => ({
-  MobileEditSheet: () => null,
+  MobileEditSheet: ({ snap, children }: { snap: string; children: ReactNode }) => <div data-testid="sheet" data-snap={snap}>{children}</div>,
   mobileSheetHeight: { collapsed: "0px", half: "0px", full: "0px" },
 }));
 vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
@@ -144,9 +144,10 @@ import { clearAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { clearRecoveryDraft } from "@/lib/theme/project/recoveryDraft";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 
+let renderResult: ReturnType<typeof render>;
 async function renderReadyEditor() {
   const view = createInitialThemeDraft("ios", "basic");
-  render(<ProjectImporterClient mode="user" />);
+  renderResult = render(<ProjectImporterClient mode="user" />);
   await act(async () => {
     harness.bootstrap!.setTemplateId("basic" as never);
     harness.bootstrap!.setPlatform("ios" as never);
@@ -204,4 +205,21 @@ describe("ProjectImporterClient AI handoff", () => {
     expect(harness.resume).not.toHaveBeenCalled();
     expect(window.sessionStorage.getItem(aiStartHandoffKey)).not.toBeNull();
   });
+  it("preserves pending handoff then opens mobile AI once", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AI_SETTINGS_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    harness.viewport = "pending";
+    writeAiStartHandoff({ jobId: "job-mobile", concept: "봄", platform: "ios" });
+    await renderReadyEditor();
+    expect(harness.resume).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(aiStartHandoffKey)).not.toBeNull();
+    harness.viewport = "mobile";
+    renderResult.rerender(<ProjectImporterClient mode="user" />);
+    await waitFor(() => expect(harness.resume).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-snap", "half");
+    expect(screen.getByText("직접 편집")).toBeInTheDocument();
+    renderResult.rerender(<ProjectImporterClient mode="user" />);
+    expect(harness.resume).toHaveBeenCalledTimes(1);
+  });
+
 });

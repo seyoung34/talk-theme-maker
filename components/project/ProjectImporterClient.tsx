@@ -26,6 +26,7 @@ import { SystemTemplateSaveDialog } from "@/components/project/dialogs/SystemTem
 import { HeaderNotice } from "@/components/project/HeaderNotice";
 import { getBackgroundSourcePair, getDefaultSlotCandidateId, getSlotPaletteError } from "@/components/project/projectImporterHelpers";
 import { ProjectGroupRail } from "@/components/project/ProjectGroupRail";
+import { MobileAiSheetContent } from "@/components/project/MobileAiSheetContent";
 import { MobileEditActionBar } from "@/components/project/MobileEditActionBar";
 import { MobileEditActionRail } from "@/components/project/MobileEditActionRail";
 import { ProjectPreviewPanel } from "@/components/project/ProjectPreviewPanel";
@@ -180,6 +181,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [inAppExportGateOpen, setInAppExportGateOpen] = useState(false);
   const inAppExportAcknowledgedRef = useRef(false);
   const [mobileEditSheetOpen, setMobileEditSheetOpen] = useState(false);
+  const [mobileSheetMode, setMobileSheetMode] = useState<"edit" | "ai">("edit");
   const [mobileSheetSnap, setMobileSheetSnap] = useState<MobileSheetSnap>("collapsed");
   const [mobileCandidateGridExpanded, setMobileCandidateGridExpanded] = useState(false);
   const [mobileSheetLiveHeight, setMobileSheetLiveHeight] = useState<number | null>(null);
@@ -319,7 +321,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (aiProjectScopeRef.current !== aiProjectScope) { aiProjectScopeRef.current = aiProjectScope; if (aiReadyRef.current) changeAiProject(undefined); }
     aiReadyRef.current = initialLoadState.status === "ready";
   }, [aiScope, aiProjectScope, initialLoadState.status, changeAiProject]);
-  const aiJob = useAiJob({ enabled: showAiSettings && roleDraftEnabled, panelOpen: sidePanelOpen, platform });
+  const viewportMode = useViewportMode();
+  const aiJob = useAiJob({ enabled: showAiSettings && roleDraftEnabled, panelOpen: viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed", platform });
   const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
   useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
@@ -614,17 +617,18 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setCandidateSelections(initialSelections);
   }, [activeTemplate, invalidatePendingSlotUpload, setCandidateSelections, slots, templateId]);
 
-  const viewportMode = useViewportMode();
-
   useEffect(() => {
-    if (initialLoadState.status !== "ready" || !showAiSettings || !roleDraftEnabled || viewportMode !== "desktop") {
+    if (initialLoadState.status !== "ready" || !showAiSettings || !roleDraftEnabled || viewportMode === "pending") {
       return;
     }
     const handoff = takeAiStartHandoff();
     if (!handoff) return;
     aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, startedAt: handoff.createdAt, entry: "template_prompt" });
-    setDrawerOpenRequest((count) => count + 1);
+    if (viewportMode === "mobile") { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }
+    else setDrawerOpenRequest((count) => count + 1);
   }, [aiJob, initialLoadState.status, roleDraftEnabled, showAiSettings, viewportMode]);
+
+  useEffect(() => { if (viewportMode !== "mobile" || mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed") setAiPreview(null); }, [viewportMode, mobileSheetMode, mobileSheetSnap]);
   const groups = useMemo(() => getSectionGroups(activeSection, authoringSlots), [activeSection, authoringSlots]);
   const analysis = useMemo(
     () => createThemeProjectAnalysis(activeTemplate, platform, slots, uploads, colors, candidateSelections),
@@ -2012,6 +2016,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 templateName={displayTemplateName}
                 autosaveStatus={autosaveStatus}
                 autosaveSavedAt={autosaveSavedAt}
+                aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady } : undefined}
                 platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
                 onBack={requestExit}
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
@@ -2025,12 +2030,14 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   transition: mobileSheetLiveHeight != null ? "none" : "padding-bottom var(--tt-time-panel-enter) var(--tt-ease-layout)",
                 }}
               >
+                {showAiSettings && roleDraftEnabled && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? <div className="pointer-events-none absolute inset-x-16 top-1 z-10 text-center" aria-live="polite"><span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>{aiJob.progress.busy ? <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text} /> : null}</div> : null}
                 <MobileScaledPreview section={activeSection} framed={showPlatformToggle} placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
                   <ProjectPreviewPanel {...previewProps} className="w-full h-full" />
                 </MobileScaledPreview>
                 {mobileActionRailVisible ? (
                   <MobileEditActionRail
                     snap={mobileSheetSnap}
+                    aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady } : undefined}
                     isAdminMode={isAdminMode}
                     isSaving={isAdminMode ? isSavingSystemTemplate : isSavingTemplate}
                     isExporting={isExporting}
@@ -2045,10 +2052,17 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               </div>
               <MobileEditSheet
                 snap={mobileSheetSnap}
+                aiMode={mobileSheetMode === "ai"}
                 onSnapChange={setMobileSheetSnap}
                 onLiveHeightChange={setMobileSheetLiveHeight}
                 ariaLabel={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
               >
+                {showAiSettings && roleDraftEnabled ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
+                  <MobileAiSheetContent onEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }}>
+                    <AiSidePanel presentation="mobile" onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
+                  </MobileAiSheetContent>
+                </div> : null}
+                {mobileSheetMode === "edit" ? <>
                 <div className="shrink-0">
                   <MobileSectionNav
                     activeSection={activeSection}
@@ -2109,6 +2123,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                     편집 패널이 섹션 선택 상태로 접혔습니다.
                   </div>
                 )}
+                </> : null}
               </MobileEditSheet>
             </div>
           ) : viewportMode === "pending" ? (
