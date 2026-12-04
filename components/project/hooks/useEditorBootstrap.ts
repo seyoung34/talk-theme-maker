@@ -26,7 +26,7 @@ import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigi
 import type { ThemePlatform, ThemeResourceRole, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
 type UseEditorBootstrapOptions = {
-  onProjectNameRestore?: (name: string) => void;
+  onProjectNameRestore?: (name: string | null) => void;
   onAiProjectRestore?: (ai: AiProjectState | undefined) => void;
   enabled?: boolean;
   hydratePreviewUploads: (uploadRefs: RemoteSlotUploads, slotIds: string[], onProgress: (completed: number, total: number) => void) => Promise<SlotUploads>;
@@ -206,6 +206,7 @@ export function useEditorBootstrap({
             setSelectedSlotId(recovery.editor.selectedSlotId);
             replaceDraft(normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, prepared.draft));
             seedRoleDraft?.(prepared.roleDraft);
+            onProjectNameRestore?.(null);
             setActiveUserTemplate(recovery.editor.activeUserTemplate ?? null);
             setActiveSystemTemplate(withoutEditorBaseline(recovery.editor.activeSystemTemplate));
             setSystemTemplateBundleId(recovery.editor.systemTemplateBundleId ?? recovery.editor.activeSystemTemplate?.bundleId ?? null);
@@ -288,6 +289,7 @@ export function useEditorBootstrap({
       replaceDraft(initialDraft);
       // 새 작업은 이전 작업의 숨겨진 role을 이어받지 않는다. 읽기 플래그가 켜져 있으면 정본도 이 초안에서 새로 만든다.
       seedRoleDraft?.(createRoleDraftFromView(initialDraft, payload.platform, payload.templateId));
+      onProjectNameRestore?.(null);
       setActiveUserTemplate(null);
       setActiveSystemTemplate(null);
       setSystemTemplateBundleId(payload.systemTemplateBundleId ?? null);
@@ -446,6 +448,7 @@ export function useEditorBootstrap({
           bubbleDecorationSources: restoredDraft.bubbleDecorationSources,
         });
         seedRoleDraft?.(prepared.roleDraft);
+        onProjectNameRestore?.(null);
         setActiveUserTemplate({ id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt });
         setSourceSystemTemplateBundleId(normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId));
         setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 불러왔습니다.` });

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -264,4 +265,15 @@ describe("useTemplatePersistence 시스템 템플릿 출처", () => {
     expect(saveUserTemplate.mock.calls[0][0].id).toBeUndefined();
     expect(lastSavedOrigin()).toBe(bundleA);
   });
+});
+
+it("clears an inline name override when saving under another name", async () => {
+  const { result } = renderHook(() => {
+    const [projectName, setProjectName] = useState<string | null>("이전 이름");
+    const [activeUserTemplate, setActiveUserTemplate] = useState<{ id: string; name: string; createdAt: number } | null>(null);
+    const persistence = useTemplatePersistence(createOptions({ activeUserTemplate, setActiveUserTemplate, onTemplateSaved: () => setProjectName(null) }) as never);
+    return { ...persistence, displayName: projectName ?? activeUserTemplate?.name };
+  });
+  await act(async () => { await result.current.saveCurrentTemplate(); });
+  expect(result.current.displayName).toBe("내 템플릿");
 });

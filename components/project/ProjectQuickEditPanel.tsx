@@ -3,10 +3,9 @@
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
 import { useEffect, useId, useState, type DragEvent, type MutableRefObject, type ReactNode } from "react";
-import { Check, ImagePlus, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
+import { Check, ImagePlus, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
-import { ImageEditDialog } from "@/components/image-editor/ImageEditDialog";
 import { getCandidateCardWidthClass, getCandidateLayoutKind, type CandidateLayoutKind } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
@@ -125,10 +124,6 @@ export function ProjectQuickEditPanel({
   const [dragActive, setDragActive] = useState(false);
   const [pasteFeedback, setPasteFeedback] = useState(false);
   const uploadPreviewUrls = useUploadPreviewUrls(uploads);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [preparedEditSourceFile, setPreparedEditSourceFile] = useState<File | null>(null);
-  const [isPreparingEditSource, setIsPreparingEditSource] = useState(false);
-  const [editSourceError, setEditSourceError] = useState<string | null>(null);
 
 
   useEffect(() => {
@@ -176,34 +171,6 @@ export function ProjectQuickEditPanel({
   const selectedPickerCandidate = candidates.find((candidate) => candidate.selected);
   const directEditableSourceFile = selectedUploadEntry?.imageEdit?.originalFile ?? selectedUploadEntry?.file ?? file?.file ?? null;
   const editableSourceUrl = !directEditableSourceFile ? getEditableSourceUrl(file, selectedPickerCandidate, selectedCandidate) : undefined;
-  const editableSourceFile = preparedEditSourceFile ?? directEditableSourceFile;
-  const canOpenImageEditor = Boolean(directEditableSourceFile || editableSourceUrl);
-
-  const openImageEditor = async () => {
-    if (!slot || slot.kind === "color" || !canOpenImageEditor) return;
-
-    setEditSourceError(null);
-    if (directEditableSourceFile) {
-      setPreparedEditSourceFile(null);
-      setEditDialogOpen(true);
-      return;
-    }
-
-    if (!editableSourceUrl) return;
-
-    try {
-      setIsPreparingEditSource(true);
-      const preparedFile = await imageUrlToEditableFile(editableSourceUrl, slot.fileName ?? `${slot.id}.png`);
-      setPreparedEditSourceFile(preparedFile);
-      setEditDialogOpen(true);
-    } catch (error) {
-      console.error(error);
-      setEditSourceError("현재 이미지를 편집용으로 불러오지 못했습니다. 직접 업로드한 뒤 다시 편집해 주세요.");
-    } finally {
-      setIsPreparingEditSource(false);
-    }
-  };
-
   const handleDrop = (event: DragEvent<HTMLButtonElement | HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -296,19 +263,16 @@ export function ProjectQuickEditPanel({
 
               {/* 편집은 업로드 영역 밖에서 현재 이미지에 적용한다. */}
               <div className="flex flex-wrap gap-3">
-                {slot.editableInBubbleEditor || canOpenImageEditor ? <button
+                {slot.editableInBubbleEditor ? <button
                   type="button"
                   className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
-                  disabled={!slot.editableInBubbleEditor && (!canOpenImageEditor || isPreparingEditSource)}
                   onClick={(event) => {
                     event.stopPropagation();
-                    if (slot.editableInBubbleEditor) onOpenBubbleBuilder();
-                    else void openImageEditor();
+                    onOpenBubbleBuilder();
                   }}
-                  title={slot.editableInBubbleEditor ? "모양과 색을 골라 말풍선 한 세트를 만듭니다." : canOpenImageEditor ? "현재 이미지를 복사해 비파괴 편집합니다." : "이미지가 있는 슬롯에서 사용할 수 있습니다."}
+                  title="모양과 색을 골라 말풍선 한 세트를 만듭니다."
                 >
-                  {isPreparingEditSource && !slot.editableInBubbleEditor ? <RefreshCw className="animate-spin" size={16} aria-hidden="true" /> : <Edit3 size={16} aria-hidden="true" />}
-                  {slot.editableInBubbleEditor ? "나만의 말풍선 만들기" : <span className="sr-only">{isPreparingEditSource ? "편집 준비 중" : "이미지 편집"}</span>}
+                  <Edit3 size={16} aria-hidden="true" />나만의 말풍선 만들기
                 </button> : null}
                 {slot.editableInBubbleEditor && pairedBubbleSlot ? (
                   <button
@@ -323,7 +287,6 @@ export function ProjectQuickEditPanel({
                   </button>
                 ) : null}
               </div>
-              {editSourceError ? <p className="rounded-xl border border-[#fecaca] bg-[#fff1f2] px-3 py-2 text-xs font-bold leading-5 text-[#be123c]" role="alert">{editSourceError}</p> : null}
 
             {slot.editableInBubbleEditor && selectedBubbleSlot ? (
               <MobileBubbleEditor
@@ -351,25 +314,7 @@ export function ProjectQuickEditPanel({
               />
             ) : null}
 
-            {!slot.editableInBubbleEditor ? <ImageEditDialog
-              open={editDialogOpen}
-              sourceFile={editableSourceFile}
-              slotLabel={slot.label}
-              initialState={selectedUploadEntry?.imageEdit?.state}
-              target={imageEditTarget}
-              preserveNinePatchBorder={platform === "android"}
-              onOpenChange={(open) => {
-                setEditDialogOpen(open);
-                if (!open) {
-                  setPreparedEditSourceFile(null);
-                  setEditSourceError(null);
-                }
-              }}
-              onApply={(editedFile, editState) => {
-                if (!editableSourceFile) return;
-                onEditedUpload(slot, editedFile, editState, editableSourceFile, imageEditTarget);
-              }}
-            /> : null}
+
           </>
         )}
       </section>
@@ -381,17 +326,7 @@ function getEditableSourceUrl(file: ThemeProjectFile | undefined, selectedPicker
   return file?.sourceUrl ?? selectedCandidate?.assetUrl ?? selectedPickerCandidate?.previewUrl ?? selectedCandidate?.previewUrl;
 }
 
-async function imageUrlToEditableFile(url: string, fallbackName: string) {
-  // 추천 타일은 CSS background-image(no-cors)로 먼저 캐시될 수 있다. 그 항목을 재사용하면
-  // CORS 헤더가 없어 편집용 fetch가 실패한다. `reload`는 캐시를 읽지 않고 받아 오되 받은
-  // 응답으로 캐시를 덮어써, 오염된 항목을 CORS 응답으로 교체한다.
-  const response = await fetch(url, { cache: "reload", mode: "cors" });
-  if (!response.ok) throw new Error(`Image source could not be loaded: ${response.status}`);
 
-  const blob = await response.blob();
-  const mimeType = blob.type || inferImageMimeType(fallbackName) || "image/png";
-  return new File([blob], ensureImageFileExtension(fallbackName, mimeType), { type: mimeType });
-}
 
 function inferImageMimeType(fileName: string) {
   const lower = fileName.toLowerCase();

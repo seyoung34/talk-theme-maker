@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { validateTemplateName } from "@/lib/theme/templateName";
+import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 
 export function InlineProjectName({ value, onSave, tabIndex }: { value: string; onSave: (name: string) => void; tabIndex?: number }) {
   const [editing, setEditing] = useState(false);
@@ -13,7 +13,7 @@ export function InlineProjectName({ value, onSave, tabIndex }: { value: string; 
     }
     setEditing(false);
   };
-  return editing ? <input autoFocus aria-label="템플릿 이름" value={draft} maxLength={50} className="w-full min-w-0 bg-transparent font-inherit outline-none focus-visible:shadow-[0_1px_0_var(--tt-focus-ring)]" onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => {
+  return editing ? <input autoFocus aria-label="템플릿 이름" value={draft} maxLength={templateNameMaxLength} className="w-full min-w-0 bg-transparent font-inherit outline-none focus-visible:shadow-[0_1px_0_var(--tt-focus-ring)]" onChange={event => setDraft(event.target.value)} onBlur={commit} onKeyDown={event => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") event.currentTarget.blur();
     if (event.key === "Escape") { cancelled.current = true; setEditing(false); }

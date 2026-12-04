@@ -226,6 +226,7 @@ export default function TemplateAiPromptBar({
   const submitPrompt = async () => {
     const trimmed = concept.trim();
     if (!trimmed || busy) return;
+    setDismissedError(null);
     setValidationError(null);
     const ok = await onSubmit({
       concept: trimmed,
@@ -253,7 +254,6 @@ export default function TemplateAiPromptBar({
   const expanded = isMultiline || attachments.length > 0;
   const displayError = validationError ?? error;
   const [dismissedError, setDismissedError] = useState<string | null>(null);
-  useEffect(() => { setDismissedError(null); }, [displayError]);
   const canSubmit = concept.trim().length > 0 && !busy;
 
   return (

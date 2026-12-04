@@ -750,7 +750,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     getRoleDraft,
     isAdminMode,
     mode,
-    onTemplateSaved: markDraftSaved,
+    onTemplateSaved: () => { setProjectName(null); markDraftSaved(); },
     platform,
     saveMode,
     saveName,
