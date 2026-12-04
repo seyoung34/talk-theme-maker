@@ -259,7 +259,6 @@ function ColorControls({
   onUnlinkColor,
   onApplyAutoColor,
   onApplyAutoColorToAll,
-  candidateGridExpanded = false,
 }: MobileQuickEditPanelProps & { slot: ThemeAssetSlot; candidates: SlotCandidate[] }) {
   // 연동 중이면 기준 색에서 파생된 실제 값이 나와야 한다. 파생 슬롯 자기 기본값을 보여 주면
   // 프리뷰·내보내기와 어긋나고, 그 값에서 편집을 시작하는 순간 연동이 끊긴다.
@@ -278,20 +277,13 @@ function ColorControls({
 
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-5 py-2 lg:gap-7 lg:px-4 lg:py-4">
-      <div className="grid gap-3">
-        <span className="text-xs font-semibold text-tt-ink-soft">현재 색상</span>
-        <div className="relative h-24 overflow-hidden rounded-xl border border-black/10 lg:h-32" style={{ backgroundImage: "conic-gradient(#eee 25%, white 0 50%, #eee 0 75%, white 0)", backgroundSize: "16px 16px" }}>
-          <span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value) }} />
-        </div>
-      </div>
-      <div className="grid gap-4">
-      <span className="text-xs font-semibold text-tt-ink-soft">직접 선택</span>
       <div className="flex items-center gap-2">
         <ThemeColorPicker value={value} label={slot.label} onChange={(nextValue) => onColorChange(slot, nextValue)}>
           <button
             id={colorInputId}
             type="button"
             aria-label={`${slot.label} 색상 선택 열기`}
+            style={alphaSupported ? { backgroundImage: "conic-gradient(#eee 25%, white 0 50%, #eee 0 75%, white 0)", backgroundSize: "12px 12px" } : undefined}
             className="relative size-11 shrink-0 overflow-hidden rounded-xl border border-black/10 shadow-sm ring-offset-2 transition hover:ring-2 hover:ring-tt-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring active:scale-95"
           >
             <span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value) }} aria-hidden="true" />
@@ -304,20 +296,18 @@ function ColorControls({
           value={hex}
           inputMode="text"
           spellCheck={false}
-          className="min-w-0 flex-1 rounded-xl border border-[#d1d5db] bg-white px-3 py-2.5 font-mono text-sm font-semibold text-[#0f172a] focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
+          className="w-24 min-w-0 shrink-0 rounded-xl border border-[#d1d5db] bg-white px-3 py-2.5 font-mono text-sm font-semibold text-[#0f172a] focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
           onChange={(event) => onColorChange(slot, setThemeColorRgb(value, event.currentTarget.value))}
         />
-      </div>
 
-      {alphaSupported ? <div className="flex items-center gap-2">
-        <span className="w-12 shrink-0 text-[11px] font-bold text-[#64748b]">투명도</span>
+      {alphaSupported ? <div className="flex min-w-0 flex-1 items-center gap-2">
         <input
           type="range"
           min={0}
           max={100}
           step={1}
           value={alpha}
-          className="min-w-0 flex-1 accent-tt-ink"
+          className="w-0 min-w-0 flex-1 accent-tt-ink"
           onChange={(event) => onColorChange(slot, setThemeColorAlpha(value, Number(event.currentTarget.value)))}
           aria-label="투명도"
         />
@@ -326,26 +316,24 @@ function ColorControls({
       </div>
 
       <div className="grid gap-3">
-      <span className="text-xs font-semibold text-tt-ink-soft">추천 색상</span>
-      <div className="flex gap-1" role="group" aria-label="색상 팔레트">
+      <div className="flex min-w-0 gap-1 overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap" role="group" aria-label="색상 팔레트">
         {([ ["current", "현재 테마"], ["neutral", "뉴트럴"], ["matching", "어울리는 색"] ] as const).map(([group, label]) => <button key={group} type="button" aria-pressed={paletteGroup === group} onClick={() => setPaletteGroup(group)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${paletteGroup === group ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft"}`}>{label}</button>)}
       </div>
       {swatchCandidates.length > 0 ? (
-        <div className={candidateGridExpanded ? "grid grid-cols-6 gap-3 min-[430px]:grid-cols-8" : "grid grid-cols-5 justify-items-start gap-3 min-[430px]:grid-cols-6"}>
+        <Tooltip.Provider delayDuration={0}><div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-3 p-1 lg:grid-cols-[repeat(auto-fill,minmax(48px,1fr))]">
           {swatchCandidates.map((candidate) => (
-            <Tooltip.Provider key={candidate.id} delayDuration={0}><Tooltip.Root><Tooltip.Trigger asChild>
+            <Tooltip.Root key={candidate.id}><Tooltip.Trigger asChild>
             <button
-              key={candidate.id}
               type="button"
               aria-label={candidate.title}
               aria-pressed={candidate.selected}
-              className={`size-10 shrink-0 rounded-lg border shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${candidate.selected ? "border-tt-ink ring-2 ring-tt-focus-ring" : "border-black/10"}`}
+              className={`h-11 w-full rounded-lg border lg:h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${candidate.selected ? "border-tt-ink ring-2 ring-tt-focus-ring" : "border-black/10"}`}
               style={{ backgroundColor: themeColorRgbHex(candidate.colorValue ?? "#ffffff") }}
               onClick={() => (candidate.colorValue ? onColorChange(slot, candidate.source === "palette" ? setThemeColorRgb(value, candidate.colorValue) : candidate.colorValue) : undefined)}
             />
-            </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue ?? "#ffffff").toUpperCase()}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root></Tooltip.Provider>
+            </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue ?? "#ffffff").toUpperCase()}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root>
           ))}
-        </div>
+        </div></Tooltip.Provider>
       ) : null}
       </div>
 

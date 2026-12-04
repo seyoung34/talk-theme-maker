@@ -119,6 +119,7 @@ export function deriveAiJobProgress(input: {
     if (input.jobStatus.status === "failed") {
       return { state: "failed", text: "생성 실패", busy: false, hasUnreadReady: false };
     }
+    // 완료 상태와 단계 사이 공백 문구는 패널과 같은 규칙을 사용한다.
     const summary = summarizeJobProgress(input.jobStatus);
     return { state: "running", text: summary.text, busy: true, hasUnreadReady: false };
   }

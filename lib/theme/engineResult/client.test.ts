@@ -10,6 +10,14 @@ import {
 } from "./client";
 
 describe("engineResult client", () => {
+  it.each(["awaiting-approval", "approved", "succeeded"])("summarizes completed %s jobs", (status) => {
+    expect(summarizeJobProgress({ id: "j", status, done: true, steps: [{ name: "composition", status: "running" }], issues: [] }))
+      .toEqual({ phase: "compose", text: "생성 완료 · 결과 불러오는 중" });
+  });
+  it("summarizes gaps between running steps", () => {
+    expect(summarizeJobProgress({ id: "j", status: "running", done: false, steps: [{ name: "planning", status: "succeeded" }], issues: [] }))
+      .toEqual({ phase: "plan", text: "다음 작업을 준비하고 있어요" });
+  });
   it("reuses SHA blobs and parses changed slots", async () => {
     const raw = structuredClone(fixture);
     const blob = new Blob(["cached"]);
