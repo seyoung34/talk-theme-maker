@@ -75,7 +75,7 @@ it.each(["half", "full"] as const)("shows AI beside exit in %s", (snap) => {
   const onOpen = vi.fn();
   renderRail({ snap, aiControl: { onOpen, busy: false, ready: true } });
   const button = screen.getByRole("button", { name: "AI 결과 준비됨" });
-  expect(button.parentElement).toBe(screen.getByRole("button", { name: "편집 종료" }).parentElement);
+  expect(button.parentElement?.parentElement).toBe(screen.getByRole("button", { name: "편집 종료" }).parentElement);
   expect(button).toHaveClass("size-11");
   expect(button.querySelector("span")).not.toHaveClass("motion-safe:animate-pulse");
   fireEvent.click(button);

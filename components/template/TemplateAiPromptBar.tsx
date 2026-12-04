@@ -13,6 +13,7 @@ import {
 } from "react";
 import { ArrowUp, LoaderCircle, Plus, X } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
+import { QUALITY_OPTIONS } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { spring } from "@/lib/motion";
 import {
@@ -37,7 +38,7 @@ export type TemplateAiPromptBarProps = {
   error: string | null;
   suggestions: TemplateAiSuggestion[];
   onConceptChange: (concept: string) => void;
-  onSubmit: (input: { concept: string; files: File[] }) => Promise<boolean> | boolean;
+  onSubmit: (input: { concept: string; files: File[]; quality: number }) => Promise<boolean> | boolean;
   onOpenSuggestion: (id: string) => void;
 };
 
@@ -63,6 +64,7 @@ export default function TemplateAiPromptBar({
   onSubmit,
   onOpenSuggestion,
 }: TemplateAiPromptBarProps) {
+  const [quality, setQuality] = useState(2);
   const [concept, setConcept] = useState(initialConcept);
   const [attachments, setAttachments] = useState<AttachedReference[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -205,6 +207,7 @@ export default function TemplateAiPromptBar({
     setValidationError(null);
     const ok = await onSubmit({
       concept: trimmed,
+      quality,
       files: attachments.map((item) => item.file),
     });
     if (ok) {
@@ -327,6 +330,7 @@ export default function TemplateAiPromptBar({
               )}
             </button>
           </div>
+          <select aria-label="생성 품질" value={quality} disabled={busy} onChange={e => setQuality(Number(e.target.value))} className="ml-12 max-w-full bg-transparent py-1 text-xs text-[var(--tt-ink-soft)]">{QUALITY_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
         </form>
 
 

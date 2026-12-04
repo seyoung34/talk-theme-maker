@@ -237,7 +237,7 @@ describe("AiSidePanel", () => {
     expect(screen.getByLabelText("말풍선 구조")).toBeTruthy();
   });
 
-  it("renders undo button, bubble retry button, and missing/conflict report", async () => {
+  it("keeps undo and retry without an apply report", async () => {
     const summary: EngineApplySummary = {
       name: "고양이 테마",
       bubbleFallback: { issues: ["bubble edge failed"], canRetry: true },
@@ -262,8 +262,8 @@ describe("AiSidePanel", () => {
 
     render(<AiSidePanelHarness {...props} />);
 
-    expect(await screen.findByText(/누락 슬롯 1건/)).toBeTruthy();
-    expect(screen.getByText(/플랫폼 충돌 1건/)).toBeTruthy();
+    expect(screen.queryByText(/누락 슬롯 1건/)).toBeNull();
+    expect(screen.queryByText(/플랫폼 충돌 1건/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "말풍선 다시 합성" }));
     await waitFor(() => expect(props.onRetryBubbleCompose).toHaveBeenCalledTimes(1));
@@ -280,8 +280,11 @@ describe("AI followup controls", () => {
   it("shows unsupported/direct guidance and allows removing the chip", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
     render(<AiSidePanelHarness {...props({ id: "tab", role: "tab_icon_friends", kind: "image" })} />);
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(screen.queryByLabelText("테마 컨셉")).toBeNull();
     expect(screen.getByText(/탭 아이콘은 아직/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("AI 수정 요청"), { target: { value: "더 둥글게" } });
     fireEvent.click(screen.getByRole("button", { name: "칩 빼기" }));
     expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(false);
   });

@@ -71,9 +71,10 @@ describe("TemplateAiPromptBar", () => {
     expect(onConceptChange).toHaveBeenCalledWith("치즈 고양이");
     expect(submitBtn).not.toBeDisabled();
 
+    fireEvent.change(screen.getByLabelText("생성 품질"), { target: { value: "4" } });
     fireEvent.click(submitBtn);
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith({ concept: "치즈 고양이", files: [] });
+      expect(onSubmit).toHaveBeenCalledWith({ concept: "치즈 고양이", files: [], quality: 4 });
     });
     expect(textarea).toHaveValue("");
   });
@@ -98,7 +99,7 @@ describe("TemplateAiPromptBar", () => {
     expect(onSubmit).not.toHaveBeenCalled();
 
     fireEvent.keyDown(textarea, { key: "Enter", isComposing: false });
-    expect(onSubmit).toHaveBeenCalledWith({ concept: "고양이", files: [] });
+    expect(onSubmit).toHaveBeenCalledWith({ concept: "고양이", files: [], quality: 2 });
   });
 
   it("rejects 5th file, >10MB file, and invalid file types with alert", () => {

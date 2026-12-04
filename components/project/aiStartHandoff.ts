@@ -8,6 +8,7 @@ export type AiStartHandoff = {
   jobId: string;
   concept: string;
   platform: ThemePlatform;
+  quality?: number;
   createdAt: number;
   nonce: string;
 };
@@ -30,6 +31,7 @@ export function writeAiStartHandoff(
       jobId: value.jobId,
       concept: value.concept,
       platform: value.platform,
+      quality: value.quality,
       createdAt: now,
       nonce: createNonce(),
     };
@@ -68,6 +70,7 @@ export function takeAiStartHandoff(now = Date.now(), ttlMs = 30 * 60_000): AiSta
       jobId: parsed.jobId,
       concept: parsed.concept,
       platform: parsed.platform,
+      quality: [1, 2, 3, 4].includes(parsed.quality ?? 0) ? parsed.quality : undefined,
       createdAt: parsed.createdAt,
       nonce: parsed.nonce,
     };
