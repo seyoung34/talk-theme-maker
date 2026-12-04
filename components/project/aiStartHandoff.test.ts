@@ -8,7 +8,7 @@ describe("aiStartHandoff", () => {
   });
 
   it("writes and takes handoff once, then returns null", () => {
-    writeAiStartHandoff({ jobId: "job-123", concept: "치즈 고양이", platform: "ios" }, 1000);
+    writeAiStartHandoff({ jobId: "job-123", concept: "치즈 고양이", platform: "ios", quality: 4 }, 1000);
 
     const first = takeAiStartHandoff(2000);
     expect(first).toMatchObject({
@@ -17,6 +17,7 @@ describe("aiStartHandoff", () => {
       concept: "치즈 고양이",
       platform: "ios",
       createdAt: 1000,
+      quality: 4,
     });
     expect(first?.nonce).toBeTruthy();
 

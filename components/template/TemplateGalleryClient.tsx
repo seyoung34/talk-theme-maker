@@ -130,6 +130,7 @@ export default function TemplateGalleryClient() {
   const [pendingAiSubmission, setPendingAiSubmission] = useState<{
     concept: string;
     files: File[];
+    quality?: number;
     resolve: (ok: boolean) => void;
   } | null>(null);
   const aiIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
@@ -436,8 +437,8 @@ export default function TemplateGalleryClient() {
     trackAnalyticsEvent("ai_prompt_suggestions_shown", { count: aiSuggestions.length });
   }, [aiSuggestions, debouncedAiConcept, showAiPromptBar]);
 
-  const getAiIdempotencyKey = (concept: string, files: File[]): string => {
-    const signature = `${concept}::${files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|")}`;
+  const getAiIdempotencyKey = (concept: string, files: File[], quality: number): string => {
+    const signature = `${quality}::${concept}::${files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|")}`;
     if (aiIdempotencyRef.current?.signature === signature) {
       return aiIdempotencyRef.current.key;
     }
@@ -451,19 +452,19 @@ export default function TemplateGalleryClient() {
   };
 
   const runAiPromptSubmission = async (
-    input: { concept: string; files: File[] },
+    input: { concept: string; files: File[]; quality?: number },
     autosaveAction?: ThemeStartPayload["autosaveAction"],
   ): Promise<boolean> => {
     const clickedAt = Date.now();
     const platform = readLastPlatform();
-    const idempotencyKey = getAiIdempotencyKey(input.concept, input.files);
+    const idempotencyKey = getAiIdempotencyKey(input.concept, input.files, input.quality ?? 2);
     setIsSubmittingAiPrompt(true);
     setAiPromptError(null);
 
     try {
       const { jobId } = await createAiJob({
         concept: input.concept,
-        quality: 2,
+        quality: input.quality ?? 2,
         bubbleStructure: "auto",
         references: input.files,
         idempotencyKey,
@@ -474,7 +475,7 @@ export default function TemplateGalleryClient() {
         platform,
       });
       trackAiGenerationStarted({ entry: "template_prompt", platform, has_references: input.files.length > 0, reference_count: input.files.length });
-      writeAiStartHandoff({ jobId, concept: input.concept, platform }, clickedAt);
+      writeAiStartHandoff({ jobId, concept: input.concept, platform, quality: input.quality }, clickedAt);
       launchTemplateStart(
         {
           payload: { templateId: "basic", platform, editMode: "user" },
@@ -497,10 +498,10 @@ export default function TemplateGalleryClient() {
     }
   };
 
-  const handleAiPromptSubmit = (input: { concept: string; files: File[] }): Promise<boolean> => {
+  const handleAiPromptSubmit = (input: { concept: string; files: File[]; quality?: number }): Promise<boolean> => {
     if (recentWork) {
       return new Promise<boolean>((resolve) => {
-        setPendingAiSubmission({ concept: input.concept, files: input.files, resolve });
+        setPendingAiSubmission({ concept: input.concept, files: input.files, quality: input.quality, resolve });
       });
     }
     return runAiPromptSubmission(input);
@@ -861,7 +862,7 @@ export default function TemplateGalleryClient() {
           onStartSelected={() => {
             const sub = pendingAiSubmission;
             setPendingAiSubmission(null);
-            void runAiPromptSubmission({ concept: sub.concept, files: sub.files }, "replace").then(sub.resolve);
+            void runAiPromptSubmission({ concept: sub.concept, files: sub.files, quality: sub.quality }, "replace").then(sub.resolve);
           }}
           onCancel={() => {
             pendingAiSubmission.resolve(false);

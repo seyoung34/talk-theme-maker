@@ -339,6 +339,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [aiJob.revisionPhase, changeAiProject]);
   const lastAiJobId = aiJob.lastJobId;
   const showBubbleStructureOption = process.env.NODE_ENV !== "production" || isAdminMode || isAdminSession;
+  const readyResultKey = aiJob.revisionPhase.phase === "staged"
+    ? `${aiJob.revisionPhase.staged.jobId}:${aiJob.revisionPhase.staged.manifest.revision}`
+    : aiJob.staged && aiJob.progress.hasUnreadReady ? `${aiJob.staged.jobId}:${aiJob.staged.manifest.revision}` : undefined;
+  const [initialAiQuality, setInitialAiQuality] = useState(2);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
     if (showPlatformToggle) saveLastPlatform(next);
@@ -623,6 +627,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     }
     const handoff = takeAiStartHandoff();
     if (!handoff) return;
+    setInitialAiQuality(handoff.quality ?? 2);
     aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, startedAt: handoff.createdAt, entry: "template_prompt" });
     if (viewportMode === "mobile") { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }
     else setDrawerOpenRequest((count) => count + 1);
@@ -2016,7 +2021,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 templateName={displayTemplateName}
                 autosaveStatus={autosaveStatus}
                 autosaveSavedAt={autosaveSavedAt}
-                aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady } : undefined}
+                aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
                 platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
                 onBack={requestExit}
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
@@ -2037,7 +2042,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 {mobileActionRailVisible ? (
                   <MobileEditActionRail
                     snap={mobileSheetSnap}
-                    aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady } : undefined}
+                    aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
                     isAdminMode={isAdminMode}
                     isSaving={isAdminMode ? isSavingSystemTemplate : isSavingTemplate}
                     isExporting={isExporting}
@@ -2059,7 +2064,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               >
                 {showAiSettings && roleDraftEnabled ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
                   <MobileAiSheetContent onEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }}>
-                    <AiSidePanel presentation="mobile" onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
+                    <AiSidePanel initialQuality={initialAiQuality} presentation="mobile" onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
                   </MobileAiSheetContent>
                 </div> : null}
                 {mobileSheetMode === "edit" ? <>
@@ -2137,13 +2142,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   slots={authoringSlots}
                   onSelectSection={selectSection}
                   localReview={showLocalReview ? { active: localReviewOpen, onSelect: () => setLocalReviewOpen(true) } : undefined}
-                  drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady }}
+                  drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey }}
                   onDrawerOpenChange={setSidePanelOpen}
                   openRequest={drawerOpenRequest}
                   drawerContent={
                     drawerContent ??
                     (showAiSettings && roleDraftEnabled ? (
-                      <AiSidePanel
+                      <AiSidePanel initialQuality={initialAiQuality}
                         aiProject={aiProject}
                         currentRoleDraft={roleDraft}
                         selectedSlot={selectedSlotId ? selectedSlot : undefined}

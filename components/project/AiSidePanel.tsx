@@ -44,12 +44,8 @@ import { AiRevisionCompare } from "./AiRevisionCompare";
 
 const SCROLLBAR_IDLE_MS = 850;
 
-const QUALITY_OPTIONS: ReadonlyArray<{ value: number; label: string; description: string }> = [
-  { value: 1, label: "1 · 빠름", description: "빠른 시안 확인용" },
-  { value: 2, label: "2 · 표준", description: "균형 잡힌 기본 품질" },
-  { value: 3, label: "3 · 정밀", description: "디테일과 완성도 강화" },
-  { value: 4, label: "4 · 최고", description: "가장 정교한 결과물" },
-];
+import { aiGalleryImages } from "./aiGalleryImages";
+import { QUALITY_OPTIONS } from "./aiQuality";
 
 const BUBBLE_OPTIONS: ReadonlyArray<{ value: AiBubbleStructureOption; label: string }> = [
   { value: "auto", label: "자동" },
@@ -302,6 +298,7 @@ export type AiSidePanelProps = {
   templateId?: ThemeTemplateId;
   onPreviewRevision?: (view: ThemeDraft | null) => void;
   onApplyEngineRevision?: (staged: AiRevisionStaged, options: { overwriteRoles: readonly CanonicalRole[] }) => Promise<ApplyEngineResultOutcome>;
+  initialQuality?: number;
   aiJob: UseAiJobReturn;
   applying: boolean;
   canUndoAiApply: boolean;
@@ -319,12 +316,11 @@ export type AiSidePanelProps = {
 
 export function AiSidePanel({
   aiProject, currentRoleDraft, selectedSlot, platform, templateId, onPreviewRevision, onApplyEngineRevision,
-  presentation = "desktop", onDirectEdit,
+  presentation = "desktop", onDirectEdit, initialQuality = 2,
   aiJob,
   applying,
   canUndoAiApply,
   bubbleFallback,
-  lastSummary,
   showBubbleStructureOption = false,
   onApplyEngineResult,
   onRetryBubbleCompose,
@@ -333,7 +329,9 @@ export function AiSidePanel({
   const conceptId = useId();
   const stepsDetailsId = useId();
   const [concept, setConcept] = useState("");
-  const [quality, setQuality] = useState<number>(2);
+  const [newGeneration, setNewGeneration] = useState(false);
+  const [quality, setQuality] = useState<number>(initialQuality);
+  useEffect(() => { setQuality(initialQuality); }, [initialQuality]);
   const [bubbleStructure, setBubbleStructure] = useState<AiBubbleStructureOption>("auto");
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -482,33 +480,8 @@ export function AiSidePanel({
   };
 
   const generatedImages = useMemo(() => {
-    const images: Record<string, string> = {};
-    if (!staged) return images;
-    for (const slot of [...staged.manifest.slots.ios, ...staged.manifest.slots.android]) {
-      if (slot.status === "generated" || slot.status === "kit" || slot.status === "code-background") {
-        const url = stagedFileUrls.get(slot.assetPath);
-        if (url && !images[slot.role]) images[slot.role] = url;
-      }
-    }
-    const bubbles = staged.manifest.bubbles;
-    if (bubbles.integrated?.bubbles) {
-      for (const item of bubbles.integrated.bubbles) {
-        const url = stagedFileUrls.get(item.path);
-        if (url) images[item.role] ??= url;
-      }
-    }
-    const mePath = bubbles.characterPath ?? bubbles.integrated?.assetPath;
-    const youPath = bubbles.partnerPath ?? bubbles.characterPath ?? bubbles.integrated?.assetPath;
-    if (mePath && stagedFileUrls.get(mePath)) {
-      images.bubble_me_1 ??= stagedFileUrls.get(mePath)!;
-      images.bubble_me_2 ??= stagedFileUrls.get(mePath)!;
-    }
-    if (youPath && stagedFileUrls.get(youPath)) {
-      images.bubble_you_1 ??= stagedFileUrls.get(youPath)!;
-      images.bubble_you_2 ??= stagedFileUrls.get(youPath)!;
-    }
-    return images;
-  }, [staged, stagedFileUrls]);
+    return aiGalleryImages(staged?.manifest, stagedFileUrls, platform ?? "ios");
+  }, [staged, stagedFileUrls, platform]);
 
   const visibleBubbles = BUBBLE_ROLES.filter((role) => generatedImages[role]);
   const hasTabs = TAB_NAMES.some((name) => generatedImages[`tab_icon_${name}`]);
@@ -537,7 +510,7 @@ export function AiSidePanel({
       className={`tt-ai-drawer tt-auto-scrollbar min-h-0 flex-1 overflow-y-auto ${presentation === "mobile" ? "tt-ai-drawer-mobile" : ""}`}
       onScroll={onScrollActivity}
     >
-      {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupPanel ai={aiProject} current={currentRoleDraft} slot={selectedSlot} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} />}
+
       {submittedRequest && (
         <div className="tt-ai-request">
           <div className="tt-ai-request-bubble" tabIndex={0}>
@@ -651,6 +624,8 @@ export function AiSidePanel({
       )}
 
 
+      {aiProject && <button type="button" className="self-start text-xs text-tt-ink-soft" disabled={applying || isGenerating || ["asking", "running", "downloading", "confirm", "staged"].includes(aiJob.revisionPhase.phase)} onClick={() => setNewGeneration(v => !v)}>{newGeneration ? "기존 테마 수정" : "새 테마 만들기"}</button>}
+      {!newGeneration && aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision ? <AiFollowupPanel ai={aiProject} current={currentRoleDraft} slot={selectedSlot} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} /> : (
       <form onSubmit={handleSubmit} className="tt-ai-composer">
         {previews.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -733,6 +708,7 @@ export function AiSidePanel({
           </button>
         </div>
       </form>
+      )}
 
       {config && !config.engineConfigured && (
         <button
@@ -843,30 +819,8 @@ export function AiSidePanel({
         )}
       </section>
 
-      {(canUndoAiApply || bubbleFallback || lastSummary) && (
+      {(canUndoAiApply || bubbleFallback) && (
         <section aria-label="적용 결과 및 복구" className="tt-ai-reply mt-3 grid gap-2">
-          {lastSummary && (
-            <div className="grid gap-1 text-[11px] text-tt-ink-soft">
-              <strong className="text-tt-ink">적용 리포트 · {lastSummary.name}</strong>
-              <p className="m-0">
-                누락 슬롯 {lastSummary.report.missing.length}건 · 플랫폼 충돌 {lastSummary.report.conflicts.length}건 · 리사이즈 필요{" "}
-                {lastSummary.report.needsResize.length}건
-                {lastSummary.unmapped.length > 0 ? ` · 미매핑 ${lastSummary.unmapped.length}건` : ""}
-              </p>
-              {lastSummary.report.missing.length > 0 && (
-                <p className="m-0 text-tt-ink">
-                  누락: {lastSummary.report.missing.slice(0, 3).map((item) => item.slotId).join(", ")}
-                  {lastSummary.report.missing.length > 3 ? ` 외 ${lastSummary.report.missing.length - 3}건` : ""}
-                </p>
-              )}
-              {lastSummary.report.conflicts.length > 0 && (
-                <p className="m-0 text-tt-ink">
-                  충돌({lastSummary.report.conflicts.length}건)은 활성 플랫폼 값 기준으로 반영했습니다.
-                </p>
-              )}
-            </div>
-          )}
-
           {bubbleFallback && (
             <div className="rounded-xl border border-tt-line-strong bg-tt-surface p-2.5 text-[11px] text-tt-ink">
               <p className="m-0 font-semibold">말풍선 합성에 실패해 기본 말풍선을 유지했습니다.</p>
@@ -915,12 +869,12 @@ function AiFollowupPanel({ ai, current, slot, platform, templateId, aiJob, apply
   const chip = slot && removed !== slot.id ? chipForSlot(slot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
   useEffect(() => { if (phase.phase === "confirm") setConfirmed(phase.response.suggested); }, [phase]);
   useEffect(() => { if (ai.pendingRevisionId && phase.phase === "idle") resumeRevision(ai.jobId, ai.pendingRevisionId, ai.appliedRevision); }, [ai.pendingRevisionId, ai.jobId, ai.appliedRevision, resumeRevision, phase.phase]);
-  return <section aria-label="AI 수정" className="grid gap-3 p-4"><h2>AI 수정</h2>
+  return <section aria-label="AI 수정" className="tt-ai-composer grid gap-3">
     {chip && <div>{chip.labelKo} <button type="button" onClick={() => setRemoved(slot?.id)}>칩 빼기</button>{chip.kind !== "editable" && <p>{chip.guideKo}</p>}</div>}
-    <form className="tt-ai-followup-form" onSubmit={e => { e.preventDefault(); if (!instruction.trim() || (chip && chip.kind !== "editable")) return; void aiJob.submitRevision({ jobId: ai.jobId, instruction: instruction.trim(), selectedKind: chip?.kind === "editable" ? chip.target : undefined }, { appliedRevision: ai.appliedRevision }); }}>
-      <input aria-label="AI 수정 요청" value={instruction} maxLength={500} onChange={e => setInstruction(e.target.value)} placeholder="더 통통하게, 볼터치 넣어줘" />
-      <button disabled={applying || ["asking","running","downloading"].includes(phase.phase) || Boolean(chip && chip.kind !== "editable")}>수정 요청</button>
-    </form><p>색·크기·말풍선 늘림은 AI 없이 바로 고칠 수 있어요.</p>
+    <form className="grid gap-2" onSubmit={e => { e.preventDefault(); if (!instruction.trim() || (chip && chip.kind !== "editable")) return; void aiJob.submitRevision({ jobId: ai.jobId, instruction: instruction.trim(), selectedKind: chip?.kind === "editable" ? chip.target : undefined }, { appliedRevision: ai.appliedRevision }); }}>
+      <textarea rows={2} aria-label="AI 수정 요청" value={instruction} maxLength={500} onChange={e => setInstruction(e.target.value)} placeholder="더 통통하게, 볼터치 넣어줘" />
+      <button className="tt-ai-composer-go tt-press self-end" aria-label="수정 요청" disabled={!instruction.trim() || applying || ["confirm","staged","asking","running","downloading"].includes(phase.phase) || Boolean(chip && chip.kind !== "editable")}><ArrowUp size={16} aria-hidden="true" /></button>
+    </form>
     {phase.phase === "confirm" && <div><p>이 이미지들을 바꿀까요?</p>{phase.response.options.map(k => <label key={k} className="block"><input type="checkbox" checked={confirmed.includes(k)} onChange={e => setConfirmed(prev => e.target.checked ? [...prev,k] : prev.filter(x => x !== k))} />{targetLabels[k]} {phase.response.wording[k]}</label>)}<p>그대로 둘 것: {phase.response.preserved.map(k => targetLabels[k]).join(", ")}</p>{phase.response.unsupported.map(k => <p key={k}>{unsupportedTargetGuide(k)}</p>)}<button disabled={!confirmed.length} onClick={() => void aiJob.confirmRevision(confirmed)}>바꾸기</button><button onClick={aiJob.clearRevision}>취소</button></div>}
     {phase.phase === "answered" && <p>{phase.response.status === "unsupported" ? phase.response.unsupported.map(unsupportedTargetGuide).join(" ") : phase.response.status === "nothing" ? "바꿀 대상을 찾지 못했어요. 바꿀 요소를 미리보기에서 눌러 주세요." : "캐릭터를 바꾸는 중이에요. 끝난 뒤 다시 요청해 주세요."}</p>}
     {(phase.phase === "asking" || phase.phase === "running" || phase.phase === "downloading") && <p role="status">{phase.phase === "running" ? phase.revision.targets.map(k => targetLabels[k]).join(", ") + " 다시 그리는 중" : "수정 결과 준비 중"}</p>}

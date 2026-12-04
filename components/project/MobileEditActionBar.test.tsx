@@ -88,6 +88,28 @@ describe("MobileEditActionBar", () => {
       rerender(<MobileEditActionBar visible={false} {...base} platformControl={control} />);
       expect(screen.getByRole("button", { name: "토글", hidden: true }).closest("[inert]")).not.toBeNull();
     });
+
+    it("allows overflow only while the ready callout is displayed", () => {
+      const aiControl = { onOpen: vi.fn(), busy: false, ready: true, resultKey: "action-bar-overflow:1" };
+      const { container, rerender } = render(<MobileEditActionBar visible {...base} aiControl={aiControl} />);
+      const inner = () => container.firstElementChild?.firstElementChild;
+      expect(screen.getByText("AI 에셋이 준비됐어요")).toBeInTheDocument();
+      expect(inner()).not.toHaveClass("overflow-hidden");
+
+      fireEvent.click(screen.getByLabelText("AI 준비 알림 닫기"));
+      expect(screen.queryByText("AI 에셋이 준비됐어요")).toBeNull();
+      expect(inner()).toHaveClass("overflow-hidden");
+
+      const next = { ...aiControl, resultKey: "action-bar-overflow:2" };
+      rerender(<MobileEditActionBar visible={false} {...base} aiControl={next} />);
+      expect(inner()).toHaveClass("overflow-hidden");
+      rerender(<MobileEditActionBar visible {...base} aiControl={next} />);
+      expect(inner()).not.toHaveClass("overflow-hidden");
+      rerender(<MobileEditActionBar visible {...base} aiControl={{ ...next, open: true }} />);
+      expect(inner()).toHaveClass("overflow-hidden");
+      rerender(<MobileEditActionBar visible {...base} aiControl={{ ...next, resultKey: undefined }} />);
+      expect(inner()).toHaveClass("overflow-hidden");
+    });
   });
 });
 

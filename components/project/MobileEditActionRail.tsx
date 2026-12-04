@@ -1,5 +1,6 @@
 "use client";
 
+import { AiReadyCallout } from "./AiReadyCallout";
 import { ArrowLeft, Download, Save, ShieldCheck, Sparkles } from "lucide-react";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
@@ -35,7 +36,7 @@ export function MobileEditActionRail({
   readonly isPreparingExport: boolean;
   readonly autosaveStatus: AutosaveStatus;
   readonly autosaveSavedAt: number | null;
-  readonly aiControl?: { onOpen: () => void; busy: boolean; ready: boolean };
+  readonly aiControl?: { onOpen: () => void; busy: boolean; ready: boolean; resultKey?: string; open?: boolean };
   readonly onBack: () => void;
   readonly onSave: () => void;
   readonly onExport: () => void;
@@ -56,7 +57,7 @@ export function MobileEditActionRail({
         >
           <ArrowLeft size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
-        {aiControl ? <button type="button" onClick={aiControl.onOpen} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} className="relative grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button> : null}
+        {aiControl ? <div className="relative"><AiReadyCallout resultKey={aiControl.resultKey} open={Boolean(aiControl.open)} onOpen={aiControl.onOpen} /><button type="button" onClick={aiControl.onOpen} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} className="relative grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button></div> : null}
         {/*
           시트가 올라온 동안에는 저장 배지를 보여 주지 않는다. 프리뷰를 넓히려고 헤더 밴드를 접은
           자리에 다시 칩을 띄우면 목적이 상쇄되고, 저장 상태는 시트를 접으면 밴드에서 바로 보인다.
