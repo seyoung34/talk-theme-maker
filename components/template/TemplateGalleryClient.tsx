@@ -104,6 +104,7 @@ export default function TemplateGalleryClient() {
   });
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
   const [galleryTab, setGalleryTab] = useState<"theme" | "ai">("theme");
+  const activeGalleryTab = showAiPromptBar ? galleryTab : "theme";
   const [templateSelection, setTemplateSelection] = useState<{ template: AiPromptTemplate; revision: number }>();
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
@@ -694,7 +695,7 @@ export default function TemplateGalleryClient() {
             platform={readLastPlatform()}
             busy={isSubmittingAiPrompt}
             error={aiPromptError}
-            suggestions={galleryTab === "theme" ? aiSuggestions : []}
+            suggestions={activeGalleryTab === "theme" ? aiSuggestions : []}
             onConceptChange={(next) => {
               setAiPromptConcept(next);
               if (aiPromptError) setAiPromptError(null);
@@ -709,7 +710,7 @@ export default function TemplateGalleryClient() {
           처음 온 사용자의 갤러리가 "비어 있는 내 템플릿" 안내 뒤로 밀렸다가 돌아오는 흔들림이 없다.
           테두리·배경 박스는 두지 않는다 — 안쪽 카드와 겹쳐 선과 층이 늘어나기 때문이다.
         */}
-        {isPersonalResolved && galleryTab === "theme" ? (
+        {isPersonalResolved && activeGalleryTab === "theme" ? (
         <section className={`order-2 grid ${hasPersonalItems ? "gap-5 p-0 md:p-0" : "gap-3"}`}>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -799,15 +800,21 @@ export default function TemplateGalleryClient() {
             <div>
               {/* 상단 소개 문구를 없앴으므로 갤러리 제목이 페이지의 h1이다 */}
               <h1 className="sr-only">템플릿 갤러리</h1>
-              <div className="flex gap-1 rounded-full bg-[var(--tt-surface-quiet)] p-1" aria-label="템플릿 종류">
+              <div role="tablist" className="flex gap-1 rounded-full bg-[var(--tt-surface-quiet)] p-1" aria-label="템플릿 종류">
                 {([ ["theme", "테마 템플릿"], ["ai", "AI 테마 생성 템플릿"] ] as const).filter(([id]) => id === "theme" || showAiPromptBar).map(([id, label]) => (
-                  <button key={id} type="button" aria-pressed={galleryTab === id} onClick={() => setGalleryTab(id)} className={`min-h-11 rounded-full px-4 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] ${galleryTab === id ? "bg-[var(--tt-surface)] text-[var(--tt-ink)] shadow-tt-card" : "text-[var(--tt-ink-muted)]"}`}>{label}</button>
+                  <button key={id} id={`template-tab-${id}`} type="button" role="tab" aria-selected={activeGalleryTab === id} aria-controls={`template-panel-${id}`} tabIndex={activeGalleryTab === id ? 0 : -1} onClick={() => setGalleryTab(id)} onKeyDown={(event) => {
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                    event.preventDefault();
+                    const next = !showAiPromptBar || event.key === "Home" ? "theme" : event.key === "End" ? "ai" : id === "theme" ? "ai" : "theme";
+                    setGalleryTab(next);
+                    document.getElementById(`template-tab-${next}`)?.focus();
+                  }} className={`min-h-11 rounded-full px-4 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] ${activeGalleryTab === id ? "bg-[var(--tt-surface)] text-[var(--tt-ink)] shadow-tt-card" : "text-[var(--tt-ink-muted)]"}`}>{label}</button>
                 ))}
               </div>
             </div>
           </div>
 
-          {galleryTab === "ai" ? (
+          {showAiPromptBar ? <div id="template-panel-ai" role="tabpanel" aria-labelledby="template-tab-ai" hidden={activeGalleryTab !== "ai"}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {aiPromptTemplates.map((template) => (
                 <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => setTemplateSelection((previous) => ({ template, revision: (previous?.revision ?? 0) + 1 }))} className="group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
@@ -820,7 +827,9 @@ export default function TemplateGalleryClient() {
                 </button>
               ))}
             </div>
-          ) : <>
+          </div> : null}
+          <div id="template-panel-theme" role="tabpanel" aria-labelledby="template-tab-theme" hidden={activeGalleryTab !== "theme"}>
+          <div className="grid gap-5">
           <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
             {showLocalTemplate(process.env.NODE_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL, isSystemTemplatesLoading, systemTemplates.length) ? (
               <button type="button" onClick={() => router.push("/edit")} className="rounded-2xl border border-tt-line p-5 text-left hover:bg-tt-surface-quiet">
@@ -852,7 +861,8 @@ export default function TemplateGalleryClient() {
               {isLoadingMoreTemplates ? "불러오는 중" : "템플릿 더 보기"}
             </button>
           ) : null}
-          </>}
+          </div>
+          </div>
         </section>
       </div>
 

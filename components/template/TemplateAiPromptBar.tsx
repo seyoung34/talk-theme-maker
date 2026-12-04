@@ -113,7 +113,9 @@ export default function TemplateAiPromptBar({
   useEffect(() => {
     if (!templateSelection) return;
     const { promptKo } = templateSelection.template;
-    setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
+    if (conceptRef.current !== promptKo) {
+      setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
+    }
     setConcept(promptKo);
     changeCallback.current(promptKo);
     setValidationError(null);

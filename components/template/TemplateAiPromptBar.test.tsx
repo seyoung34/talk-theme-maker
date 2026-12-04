@@ -36,12 +36,14 @@ describe("TemplateAiPromptBar", () => {
     expect(input.value).toBe(template.promptKo);
     expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe(template.subjectHighlight);
     expect(screen.queryByText("프롬프트를 바꿨어요")).not.toBeInTheDocument();
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template, revision: 2 }} />);
+    expect(screen.queryByText("프롬프트를 바꿨어요")).not.toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ concept: template.promptKo, files: [], quality: 4 });
   });
 
-  it("restores the immediately previous input after repeated card replacements", async () => {
+  it("preserves the original input when the same card is selected repeatedly", async () => {
     const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit: vi.fn(async () => false), onOpenSuggestion: vi.fn() };
     const view = render(<TemplateAiPromptBar {...props} initialConcept="내가 쓰던 문장" />);
     view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 1 }} />);
@@ -52,7 +54,7 @@ describe("TemplateAiPromptBar", () => {
     view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[2], revision: 2 }} />);
     view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[2], revision: 3 }} />);
     fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
-    expect(screen.getByRole("textbox")).toHaveValue(aiPromptTemplates[2].promptKo);
+    expect(screen.getByRole("textbox")).toHaveValue("내가 쓰던 문장");
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveFocus());
   });
   it("shows the same error again after a dismissed error is retried", async () => {
