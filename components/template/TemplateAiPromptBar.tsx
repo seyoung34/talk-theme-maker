@@ -31,6 +31,7 @@ export type TemplateAiSuggestion = {
 };
 
 export type TemplateAiPromptBarProps = {
+  initialConcept?: string;
   platform: ThemePlatform;
   busy: boolean;
   error: string | null;
@@ -54,6 +55,7 @@ function isAllowedReferenceType(type: string): boolean {
 }
 
 export default function TemplateAiPromptBar({
+  initialConcept = "",
   platform,
   busy,
   error,
@@ -62,7 +64,7 @@ export default function TemplateAiPromptBar({
   onSubmit,
   onOpenSuggestion,
 }: TemplateAiPromptBarProps) {
-  const [concept, setConcept] = useState("");
+  const [concept, setConcept] = useState(initialConcept);
   const [attachments, setAttachments] = useState<AttachedReference[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isMultiline, setIsMultiline] = useState(false);
@@ -89,6 +91,14 @@ export default function TemplateAiPromptBar({
     setIsMultiline(el.value.includes("\n") || el.scrollHeight > 44);
   }, []);
 
+  const initialReported = useRef(false);
+  useEffect(() => {
+    if (!initialConcept || initialReported.current) return;
+    initialReported.current = true;
+    setConcept(initialConcept);
+    onConceptChange(initialConcept);
+    syncTextareaHeight(textareaRef.current);
+  }, [initialConcept, onConceptChange, syncTextareaHeight]);
   const addFiles = useCallback((incoming: File[]) => {
     if (incoming.length === 0) return;
 

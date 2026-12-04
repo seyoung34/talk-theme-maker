@@ -185,6 +185,8 @@ describe("ProjectImporterClient AI handoff", () => {
     await waitFor(() => {
       expect(harness.resume).toHaveBeenCalledWith({
         jobId: "job-handoff-1",
+        startedAt: expect.any(Number),
+        entry: "template_prompt",
         concept: "비 오는 날 고양이",
       });
     });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiSidePanel, type AiSidePanelProps } from "./AiSidePanel";
 import { useAiJob } from "@/components/project/hooks/useAiJob";
 import type { EngineApplySummary } from "@/lib/theme/engineResult/applyToEditor";
+import * as analytics from "@/lib/analytics/ga4";
 
 function emptyReport(): EngineApplySummary["report"] {
   const emptyImport = {
@@ -52,6 +53,33 @@ function AiSidePanelHarness(props: Omit<AiSidePanelProps, "aiJob">) {
 }
 
 describe("AiSidePanel", () => {
+  it.each([true, false])("reports the first successful engine application with bubble fallback %s", async fallback => {
+    const track = vi.spyOn(analytics, "trackAnalyticsEvent").mockImplementation(() => {});
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const fixture = loadFixtureEngineResult();
+    const aiJob = { ...result.current, staged: { source: "engine" as const, jobId: `apply-${fallback}`, title: "test", ...fixture } };
+    const props = createProps({ lastSummary: null });
+    vi.mocked(props.onApplyEngineResult).mockResolvedValue({ ok: true, summary: { name: "test", report: emptyReport(), unmapped: [], bubbleFallback: fallback ? { issues: ["stub"], canRetry: true } : null } });
+    render(<AiSidePanel {...props} aiJob={aiJob} platform="ios" />);
+    fireEvent.click(screen.getByRole("button", { name: "/edit에 적용" }));
+    await waitFor(() => expect(track).toHaveBeenCalledWith("ai_result_applied", { platform: "ios", applied_revision: fixture.manifest.revision, has_bubble_fallback: fallback }));
+    fireEvent.click(screen.getByRole("button", { name: "/edit에 적용" }));
+    await waitFor(() => expect(props.onApplyEngineResult).toHaveBeenCalledTimes(2));
+    expect(track.mock.calls.filter(([name]) => name === "ai_result_applied")).toHaveLength(1);
+    track.mockRestore();
+  });
+  it.each(["safety", "engine", null] as const)("shows a concept-safe fallback only for generation failure %s", async kind => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const aiJob = { ...result.current, error: "failed", generationFailure: kind ? { kind } : null, submittedRequest: { concept: "봄 고양이", createdAt: new Date().toISOString(), mode: "create" as const } };
+    const view = render(<AiSidePanel {...createProps()} aiJob={aiJob} />);
+    const link = screen.queryByRole("link", { name: "템플릿 둘러보기" });
+    if (kind === null) expect(link).toBeNull();
+    else {
+      expect(link?.getAttribute("href")).toBe(kind === "safety" ? "/template" : "/template?concept=%EB%B4%84+%EA%B3%A0%EC%96%91%EC%9D%B4&from=ai_failure");
+      view.rerender(<AiSidePanel {...createProps()} aiJob={{ ...aiJob, isGenerating: true }} />);
+      expect(screen.queryByRole("link", { name: "템플릿 둘러보기" })).toBeNull();
+    }
+  });
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",

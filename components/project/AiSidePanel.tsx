@@ -1,4 +1,8 @@
 "use client";
+import Link from "next/link";
+import { buildTemplateHref } from "@/components/template/conceptHandoff";
+import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+import { trackAiResultAppliedOnce } from "@/lib/analytics/aiFunnel";
 
 import {
   useCallback,
@@ -444,6 +448,7 @@ export function AiSidePanel({
       setError(detail ? `적용하지 못했습니다: ${detail}` : `적용하지 못했습니다 (${outcome.reason}).`);
       return;
     }
+    if (staged.source === "engine") trackAiResultAppliedOnce(staged.jobId, { platform: platform ?? "unknown", applied_revision: staged.manifest.revision, has_bubble_fallback: Boolean(outcome.summary.bubbleFallback) });
     markApplied();
     setNotice(
       outcome.summary.bubbleFallback
@@ -617,6 +622,10 @@ export function AiSidePanel({
             <div className="min-w-0 flex-1">
               <strong>✳ 요청을 완료하지 못했어요</strong>
               <p>{error}</p>
+              {aiJob.generationFailure && !isGenerating && <div>
+                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
+                <Link href={buildTemplateHref(aiJob.submittedRequest?.concept, { safety: aiJob.generationFailure.kind === "safety" })} onClick={() => trackAnalyticsEvent("ai_failure_template_clicked", { failure_kind: aiJob.generationFailure!.kind })}>템플릿 둘러보기</Link>
+              </div>}
               {(canRetry || concept.trim()) && !isGenerating && (
                 <button
                   type="button"

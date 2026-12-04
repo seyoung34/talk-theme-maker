@@ -20,6 +20,9 @@ import {
 import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
 
+import { classifyAiFailure, type AiFailureKind } from "@/lib/theme/engineResult/failureKind";
+import { createFirstPreviewReporter, trackAiGenerationStarted, type AiEntry } from "@/lib/analytics/aiFunnel";
+import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 export type AiJobRequestMode = "create" | "followup";
 export type AiRevisionInput = { jobId: string; instruction: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[] };
 export type AiRevisionStaged = { jobId: string; revision: EngineRevisionSummary; manifest: EngineResultManifest; files: Map<string, Blob>; changedSlotIds: string[]; since: number };
@@ -74,6 +77,7 @@ export type AiJobProgressSnapshot = {
 };
 
 export type UseAiJobOptions = {
+  platform?: import("@/lib/theme/types").ThemePlatform;
   enabled?: boolean;
   panelOpen?: boolean;
 };
@@ -189,6 +193,15 @@ function readActiveJob(now = Date.now()): ActiveJobRecord | null {
  * the side panel is closed or unmounted.
  */
 export function useAiJob(options: UseAiJobOptions = {}) {
+  const platformRef = useRef(options.platform ?? "unknown");
+  platformRef.current = options.platform ?? "unknown";
+  const metricRef = useRef<ReturnType<typeof createFirstPreviewReporter> | null>(null);
+  const [generationFailure, setGenerationFailure] = useState<{ kind: AiFailureKind } | null>(null);
+  const failGeneration = useCallback((cause: unknown, issueKind?: string) => {
+    const kind = classifyAiFailure({ code: cause instanceof AiEngineClientError ? cause.code : undefined, status: cause instanceof AiEngineClientError ? cause.status : undefined, kind: issueKind, network: cause instanceof TypeError });
+    setGenerationFailure({ kind });
+    metricRef.current?.report("failed", kind);
+  }, []);
   const enabled = options.enabled ?? true;
   const panelOpen = options.panelOpen ?? false;
   const panelOpenRef = useRef(panelOpen);
@@ -337,14 +350,15 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   useEffect(() => stopPolling, [stopPolling]);
 
-  const startPolling = useCallback((jobId: string, title: string, concept = title) => {
+  const startPolling = useCallback((jobId: string, title: string, concept = title, startedAt = Date.now()) => {
+    setGenerationFailure(null);
     cancelledRef.current = false;
     setCancelled(false);
     pollingJobIdRef.current = jobId;
     setPollingJobId(jobId);
     setError(null);
     setNotice(null);
-    writeActiveJob({ jobId, concept, startedAt: Date.now() });
+    writeActiveJob({ jobId, concept, startedAt });
 
     let attempt = 0;
 
@@ -360,6 +374,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           setPollingJobId(null);
           clearActiveJob();
           if (status.status === "failed") {
+            failGeneration(undefined, status.issues[0]?.kind);
             const firstIssue = status.issues[0]?.whatKo;
             setError(firstIssue || "AI 테마 생성이 실패했습니다.");
             return;
@@ -375,11 +390,13 @@ export function useAiJob(options: UseAiJobOptions = {}) {
               manifest: result.manifest,
               files: result.files,
             });
+            metricRef.current?.report("ready");
             setApplied(false);
             setUnreadReady(!panelOpenRef.current);
             setNotice("결과를 불러왔습니다. 확인 후 /edit에 적용할 수 있습니다.");
           } catch (downloadCause) {
             if (!cancelledRef.current) {
+              failGeneration(downloadCause);
               setError(downloadCause instanceof Error ? downloadCause.message : "결과를 가져오지 못했습니다.");
             }
           } finally {
@@ -399,20 +416,22 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         pollingJobIdRef.current = null;
         setPollingJobId(null);
         clearActiveJob();
+        failGeneration(cause);
         setError(cause instanceof Error ? cause.message : "작업 상태를 조회하지 못했습니다.");
       }
     };
 
     void pollOnce();
-  }, []);
+  }, [failGeneration]);
 
   const resume = useCallback(
-    (input: { jobId: string; concept: string }) => {
+    (input: { jobId: string; concept: string; startedAt?: number; entry?: AiEntry; automatic?: boolean }) => {
       const normalizedJobId = input.jobId.trim();
       if (!normalizedJobId) return;
       if (pollingJobIdRef.current === normalizedJobId || stagedJobIdRef.current === normalizedJobId) {
         return;
       }
+      metricRef.current = input.automatic ? null : createFirstPreviewReporter({ entry: input.entry ?? "edit_panel", platform: platformRef.current, startedAt: input.startedAt ?? Date.now() });
       stopPolling();
       setApplied(false);
       setUnreadReady(false);
@@ -424,7 +443,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         mode: "create",
       });
       setCanRetry(false);
-      startPolling(normalizedJobId, input.concept.trim().slice(0, 24) || "AI 테마", input.concept);
+      startPolling(normalizedJobId, input.concept.trim().slice(0, 24) || "AI 테마", input.concept, input.startedAt);
     },
     [startPolling, stopPolling],
   );
@@ -434,12 +453,15 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     if (pollingJobIdRef.current || stagedJobIdRef.current) return;
     const activeJob = readActiveJob();
     if (activeJob) {
-      resume({ jobId: activeJob.jobId, concept: activeJob.concept });
+      resume({ jobId: activeJob.jobId, concept: activeJob.concept, startedAt: activeJob.startedAt, automatic: true });
     }
   }, [enabled, resume]);
 
   const submit = useCallback(
     async (payload: AiJobSubmitPayload): Promise<boolean> => {
+      const startedAt = Date.now();
+      metricRef.current = null;
+      setGenerationFailure(null);
       stopPolling();
       cancelRevisionPolling();
       setRevisionPhase({ phase: "idle" });
@@ -464,12 +486,16 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           references: payload.files,
           idempotencyKey: payload.idempotencyKey,
         });
-        startPolling(jobId, payload.concept.trim().slice(0, 24) || "AI 테마", payload.concept);
+        trackAiGenerationStarted({ entry: "edit_panel", platform: platformRef.current, has_references: payload.files.length > 0, reference_count: payload.files.length });
+        metricRef.current = createFirstPreviewReporter({ entry: "edit_panel", platform: platformRef.current, startedAt });
+        startPolling(jobId, payload.concept.trim().slice(0, 24) || "AI 테마", payload.concept, startedAt);
         return true;
       } catch (cause) {
         if (cause instanceof AiEngineClientError && cause.code === "ENGINE_NOT_CONFIGURED") {
           setConfig({ engineConfigured: false, engineHost: null });
         }
+        failGeneration(cause);
+        trackAnalyticsEvent("ai_prompt_failed", { code: cause instanceof AiEngineClientError ? cause.code ?? "AI_PROMPT_FAILED" : "AI_PROMPT_FAILED" });
         clearActiveJob();
         setError(cause instanceof Error ? cause.message : "AI 테마 생성 요청에 실패했습니다.");
         return false;
@@ -477,7 +503,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         setSubmitting(false);
       }
     },
-    [startPolling, stopPolling, cancelRevisionPolling],
+    [startPolling, stopPolling, cancelRevisionPolling, failGeneration],
   );
 
   const retry = useCallback(async (): Promise<boolean> => {
@@ -486,6 +512,8 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, [submit]);
 
   const cancel = useCallback(() => {
+    metricRef.current?.report("cancelled");
+    setGenerationFailure(null);
     stopPolling();
     clearActiveJob();
     setError(null);
@@ -494,6 +522,9 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, [stopPolling]);
 
   const loadFixture = useCallback(() => {
+    stopPolling();
+    metricRef.current = null;
+    setGenerationFailure(null);
     setError(null);
     setCancelled(false);
     try {
@@ -511,7 +542,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "픽스처를 불러오지 못했습니다.");
     }
-  }, []);
+  }, [stopPolling]);
 
   const markReadySeen = useCallback(() => {
     setUnreadReady(false);
@@ -545,6 +576,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   return {
     revisionPhase, submitRevision, confirmRevision, retryRevision, cancelRevisionPolling: pauseRevisionPolling, clearRevision, resumeRevision,
+    generationFailure,
     config,
     configError,
     submittedRequest,

@@ -28,10 +28,11 @@ const platform = "android" as const;
 const template = getThemeTemplate("basic");
 const slots = getThemeSlots(platform);
 
-function renderExport() {
+function renderExport(aiProvenance?: { appliedRevision: number }) {
   const setNotice = vi.fn();
   const view = renderHook(() =>
     useProjectExport({
+      aiProvenance,
       activeTemplate: template,
       bubbleGeometry: {},
       bubbleInsets: {},
@@ -84,6 +85,23 @@ afterEach(() => {
 });
 
 describe("useProjectExport - 용량 초과 표시", () => {
+  it("reports AI provenance immediately after export start even when payload validation fails", async () => {
+    createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("too large"));
+    mockExportResponse(200, {});
+    const view = renderExport({ appliedRevision: 3 });
+    await submitWithOpenDialog(view);
+    const calls = trackAnalyticsEvent.mock.calls;
+    const index = calls.findIndex(([name]) => name === "export_started");
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(calls[index + 1]).toEqual(["ai_export_started", { platform: "android", export_mode: "apk", applied_revision: 3 }]);
+    expect(calls.filter(([name]) => name === "ai_export_started")).toHaveLength(1);
+  });
+  it("does not report AI export without provenance", async () => {
+    createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("too large"));
+    mockExportResponse(200, {});
+    await submitWithOpenDialog(renderExport());
+    expect(trackAnalyticsEvent.mock.calls.some(([name]) => name === "ai_export_started")).toBe(false);
+  });
   const persistentError = expect.objectContaining({ tone: "error", persistent: true });
 
   it("업로드 전 사전 검사가 막으면 알림을 남기고 대화상자를 닫으며 서버로 보내지 않는다", async () => {

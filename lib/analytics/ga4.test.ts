@@ -17,6 +17,23 @@ import {
 
 describe("GA4 analytics", () => {
   const gtag = vi.fn();
+  it("requires consent for AI funnel events and preserves explicit platform", () => {
+    const events = [
+      ["ai_generation_started", { entry: "edit_panel", platform: "ios", has_references: false, reference_count: 0 }],
+      ["ai_first_preview_ready", { entry: "template_prompt", platform: "ios", ttfp_ms: 123, outcome: "failed", failure_kind: "safety" }],
+      ["ai_result_applied", { platform: "ios", applied_revision: 2, has_bubble_fallback: true }],
+      ["ai_export_started", { platform: "ios", export_mode: "ktheme", applied_revision: 2 }],
+      ["ai_failure_template_clicked", { failure_kind: "safety" }],
+    ] as const;
+    for (const [name, params] of events) trackAnalyticsEvent(name, params);
+    expect(gtag).not.toHaveBeenCalled();
+    saveAnalyticsConsent("granted");
+    trackAnalyticsEvent("template_started", { template_key: "basic", template_source: "base", platform: "android" });
+    for (const [name, params] of events) {
+      trackAnalyticsEvent(name, params);
+      expect(gtag).toHaveBeenLastCalledWith("event", name, expect.objectContaining(params));
+    }
+  });
 
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_GA_MEASUREMENT_ID", "G-TEST123");
