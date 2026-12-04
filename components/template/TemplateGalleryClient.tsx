@@ -6,7 +6,7 @@ import { showLocalTemplate } from "./localTemplate";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Clock3, Eye, Gift, Hash, Info, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Info, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
 import SiteHeader from "@/components/layout/SiteHeader";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import BubbleCanvasPreview from "@/components/preview/BubbleCanvasPreview";
@@ -22,7 +22,7 @@ import { previewUrlOf } from "@/lib/theme/assetCatalog/previewUrl";
 import { systemTemplateRepository, type SystemTemplateSummary } from "@/lib/theme/systemTemplates";
 import { isDefaultSystemTemplate } from "@/lib/theme/systemTemplates/types";
 import { getThemeSlots, templateStartStorageKey, themeTemplates, type ThemeAssetSlot, type ThemeTemplate } from "@/lib/theme/templates";
-import { describeAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
+import { readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { deleteUserTemplate, getUserTemplate, listUserTemplateRecords, toUserTemplateSummary, type UserTemplateRecord, type UserTemplateSummary } from "@/lib/theme/userTemplates";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
@@ -718,16 +718,9 @@ export default function TemplateGalleryClient() {
                   <Info className="size-3.5" aria-hidden="true" />
                 </button>
               </div>
-              <p className="mt-2 hidden max-w-2xl text-sm font-medium leading-6 text-[var(--color-on-surface-variant)] sm:block">
-                편집 상태와 직접 올린 이미지는 이 브라우저에 저장됩니다. 내보내기를 시작하면 파일 생성에 필요한 데이터가 서버로 일시 전송됩니다.
-              </p>
+
             </div>
-            {hasPersonalItems ? (
-              <div className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface-low)] px-3 py-2 text-xs font-bold text-[var(--color-on-surface-variant)]">
-                <Clock3 className="w-4 h-4" />
-                최근 수정순
-              </div>
-            ) : null}
+
           </div>
 
           {hasPersonalItems ? (
@@ -756,12 +749,7 @@ export default function TemplateGalleryClient() {
                   mobileVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="thumb" /> : <div className="aspect-[16/15] rounded-[12px] bg-[var(--tt-surface-quiet)]" />}
                   desktopVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="card" /> : <div className="aspect-[16/15] rounded-[20px] bg-[var(--tt-surface-quiet)]" />}
                   desktopContent={<RecentWorkDesktopContent record={recentWork} />}
-                  desktopFooter={
-                    <span className="mt-4 inline-flex w-fit items-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-2.5 text-sm font-black text-[var(--tt-on-ink)]">
-                      계속 편집
-                      <ArrowRight className="w-4 h-4" />
-                    </span>
-                  }
+
                 />
               ) : null}
               {userTemplates.map((template) => (
@@ -1190,7 +1178,6 @@ function UserTemplateDesktopContent({ template }: { template: UserTemplateSummar
 }
 
 function RecentWorkDesktopContent({ record }: { record: EditorAutosaveDraft }) {
-  const summary = describeAutosaveDraft(record);
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-2">
@@ -1199,7 +1186,7 @@ function RecentWorkDesktopContent({ record }: { record: EditorAutosaveDraft }) {
       </div>
       <p className="mt-1 truncate text-sm font-semibold text-[var(--color-on-surface-variant)]">{record.source.templateName}</p>
       <p className="mt-1 text-xs leading-5 text-[var(--color-on-surface-variant)]">
-        최근 수정 {formatDate(record.updatedAt)} · 이미지 {summary.uploadCount} · 색상 {summary.colorCount}
+        최근 수정 {formatDate(record.updatedAt)}
       </p>
     </div>
   );

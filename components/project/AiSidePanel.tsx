@@ -650,7 +650,7 @@ export function AiSidePanel({
         </p>
       )}
 
-      <details open={aiProject ? undefined : true}><summary>{aiProject ? "처음부터 다시 만들기" : "AI 테마 만들기"}</summary>
+
       <form onSubmit={handleSubmit} className="tt-ai-composer">
         {previews.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -732,7 +732,7 @@ export function AiSidePanel({
             )}
           </button>
         </div>
-      </form></details>
+      </form>
 
       {config && !config.engineConfigured && (
         <button
