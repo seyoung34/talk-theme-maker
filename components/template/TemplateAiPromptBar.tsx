@@ -69,6 +69,8 @@ export default function TemplateAiPromptBar({
 }: TemplateAiPromptBarProps) {
   const reducedMotion = useReducedMotion();
   const [focused, setFocused] = useState(false);
+  const [subjectHint, setSubjectHint] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [example, setExample] = useState(0);
   useEffect(() => { setExample(Math.floor(Math.random() * CONCEPT_EXAMPLES.length)); }, []);
   const [concept, setConcept] = useState(initialConcept);
@@ -112,6 +114,12 @@ export default function TemplateAiPromptBar({
   const initialReported = useRef(false);
   useEffect(() => {
     if (!templateSelection) return;
+    try {
+      if (!localStorage.getItem("tt:subject-hint:v1")) {
+        localStorage.setItem("tt:subject-hint:v1", "seen");
+        setSubjectHint(true);
+      }
+    } catch { /* Storage may be unavailable. */ }
     const { promptKo } = templateSelection.template;
     if (conceptRef.current !== promptKo) {
       setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
@@ -124,16 +132,32 @@ export default function TemplateAiPromptBar({
   useEffect(() => {
     if (!templateSelection || concept !== templateSelection.template.promptKo) return;
     const { promptKo, subjectHighlight } = templateSelection.template;
+    let timer: ReturnType<typeof setTimeout>;
+    let done = false;
+    const arrive = () => {
+      if (done) return;
+      done = true;
+      const input = textareaRef.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      const start = promptKo.indexOf(subjectHighlight);
+      if (start >= 0) input.setSelectionRange(start, start + subjectHighlight.length);
+      if (!reducedMotion) {
+        formRef.current?.animate?.([{ boxShadow: "0 0 0 0 var(--tt-focus-ring)" }, { boxShadow: "0 0 0 6px transparent" }], { duration: 400 });
+        input.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 400 });
+      }
+    };
+    const scrolling = () => { clearTimeout(timer); timer = setTimeout(arrive, 100); };
     const frame = requestAnimationFrame(() => {
       const input = textareaRef.current;
       if (!input) return;
       syncTextareaHeight(input);
+      window.addEventListener("scroll", scrolling, { passive: true });
       input.scrollIntoView?.({ behavior: reducedMotion ? "instant" : "smooth", block: "center" });
-      input.focus({ preventScroll: true });
-      const start = promptKo.indexOf(subjectHighlight);
-      if (start >= 0) input.setSelectionRange(start, start + subjectHighlight.length);
+      if (reducedMotion) arrive();
+      else timer = setTimeout(arrive, 100);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); window.removeEventListener("scroll", scrolling); };
   }, [concept, templateSelection, reducedMotion, syncTextareaHeight]);
   useEffect(() => {
     if (!initialConcept || initialReported.current) return;
@@ -207,6 +231,7 @@ export default function TemplateAiPromptBar({
   }, [onConceptChange]);
 
   const handleConceptChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    setSubjectHint(false);
     const next = event.target.value;
     setConcept(next);
     onConceptChange(next);
@@ -245,6 +270,7 @@ export default function TemplateAiPromptBar({
   };
 
   const submitPrompt = async () => {
+    setSubjectHint(false);
     const trimmed = concept.trim();
     if (!trimmed || busy) return;
     setDismissedError(null);
@@ -265,6 +291,7 @@ export default function TemplateAiPromptBar({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete") setSubjectHint(false);
     if (event.key !== "Enter" || event.shiftKey) return;
     if (window.matchMedia?.("(max-width: 639px), (pointer: coarse)").matches) return;
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
@@ -288,6 +315,7 @@ export default function TemplateAiPromptBar({
       >
 
         <form
+          ref={formRef}
           onSubmit={handleFormSubmit}
           onDragOver={(event) => {
             event.preventDefault();
@@ -357,7 +385,7 @@ export default function TemplateAiPromptBar({
               onChange={handleConceptChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              className="w-full max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
+              className="selection:bg-[var(--tt-focus-ring)] selection:text-[var(--tt-surface)] w-full max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
             />
             </div>
 
@@ -380,6 +408,7 @@ export default function TemplateAiPromptBar({
             </button>
           </div>
         </form>
+        {subjectHint ? <div role="status" className="flex items-center justify-center gap-2 text-xs font-medium text-tt-ink-muted"><span>주제만 바꿔 보세요</span><button type="button" aria-label="주제 힌트 닫기" className="grid size-11 place-items-center" onClick={() => setSubjectHint(false)}><X size={14} /></button></div> : null}
 
 
 

@@ -66,6 +66,7 @@ test.describe("편집기 자동 저장", () => {
     await page.getByRole("button", { name: "편집 종료하기" }).click();
     await expect(page).toHaveURL(/\/template$/);
 
+    await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
     const recentWorkCard = templateCard(page, "최근 작업");
     await expect(recentWorkCard).toBeVisible();
     await recentWorkCard.click();
@@ -157,6 +158,7 @@ test.describe("편집기 자동 저장", () => {
     await page.getByRole("button", { name: "편집 종료하기" }).click();
     await expect(page).toHaveURL(/\/template$/);
 
+    await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
     const recentWorkCard = templateCard(page, "최근 작업");
     await expect(recentWorkCard).toBeVisible();
     await expect(recentWorkCard.getByText("자동 저장", { exact: true })).toBeVisible();
@@ -184,6 +186,7 @@ test.describe("편집기 자동 저장", () => {
     await page.getByRole("button", { name: "편집 종료" }).click();
     await page.getByRole("button", { name: "편집 종료하기" }).click();
 
+    await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
     await templateCard(page, "저장본 미리보기").click();
     await page.getByRole("button", { name: "Android 편집 계속하기" }).click();
     await expect(page.getByRole("heading", { name: "최근 작업이 남아 있습니다" })).toBeVisible();
@@ -193,6 +196,7 @@ test.describe("편집기 자동 저장", () => {
     // 아무것도 바꾸지 않고 나왔으므로 replace 의도는 아직 실행되지 않아야 한다.
     await page.getByRole("button", { name: "편집 종료" }).click();
     await page.getByRole("button", { name: "편집 종료하기" }).click();
+    await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
     await expect(templateCard(page, "최근 작업")).toBeVisible();
   });
 });
