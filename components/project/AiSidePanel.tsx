@@ -25,6 +25,7 @@ import type {
 } from "@/components/project/hooks/useAiResultApply";
 import type { BubbleComposeFallback, EngineApplySummary } from "@/lib/theme/engineResult/applyToEditor";
 import {
+  requestAiRevision,
   mapStepNameToKoreanLabel,
   summarizeJobProgress,
   type AiBubbleStructureOption,
@@ -330,6 +331,11 @@ export function AiSidePanel({
   const stepsDetailsId = useId();
   const [concept, setConcept] = useState("");
   const [newGeneration, setNewGeneration] = useState(false);
+  const [chooseIntent, setChooseIntent] = useState(false);
+  const submitting = useRef(false);
+  const [routing, setRouting] = useState(false);
+  const [removedChip, setRemovedChip] = useState<string>();
+  const chip = selectedSlot && selectedSlot.id !== removedChip ? chipForSlot(selectedSlot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
   const [quality, setQuality] = useState<number>(initialQuality);
   useEffect(() => { setQuality(initialQuality); }, [initialQuality]);
   const [bubbleStructure, setBubbleStructure] = useState<AiBubbleStructureOption>("auto");
@@ -396,17 +402,40 @@ export function AiSidePanel({
 
   const submitConcept = async () => {
     const pendingConcept = concept.trim();
-    if (!pendingConcept || isGenerating || applying) return;
-    const effectiveBubble = showBubbleStructureOption ? bubbleStructure : "auto";
-    const ok = await submit({
-      concept: pendingConcept,
-      quality,
-      bubbleStructure: effectiveBubble,
-      files,
-      mode: "create",
-    });
-    if (ok) {
-      setConcept((current) => (current.trim() === pendingConcept ? "" : current));
+    if (!pendingConcept || isGenerating || applying || submitting.current || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)) return;
+    submitting.current = true;
+    setRouting(true);
+    try {
+      if (aiProject && !newGeneration) {
+        const input = { jobId: aiProject.jobId, instruction: pendingConcept, selectedKind: chip?.kind === "editable" ? chip.target : undefined };
+        if (input.selectedKind) {
+          setChooseIntent(false);
+          await aiJob.submitRevision(input, { appliedRevision: aiProject.appliedRevision });
+        } else {
+          const { response } = await requestAiRevision(aiProject.jobId, { instruction: pendingConcept, dryRun: true });
+          if (response.status === "ready" && !/새로|처음부터|다른 컨셉/.test(pendingConcept)) {
+            await aiJob.submitRevision(input, { appliedRevision: aiProject.appliedRevision });
+          } else {
+            setChooseIntent(true);
+          }
+        }
+        return;
+      }
+      const ok = await submit({
+        concept: pendingConcept, quality,
+        bubbleStructure: showBubbleStructureOption ? bubbleStructure : "auto",
+        files, mode: "create",
+      });
+      if (ok) {
+        setConcept(current => current.trim() === pendingConcept ? "" : current);
+        setNewGeneration(false);
+        setChooseIntent(false);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "요청을 처리하지 못했습니다.");
+    } finally {
+      submitting.current = false;
+      setRouting(false);
     }
   };
 
@@ -624,8 +653,13 @@ export function AiSidePanel({
       )}
 
 
-      {aiProject && <button type="button" className="self-start text-xs text-tt-ink-soft" disabled={applying || isGenerating || ["asking", "running", "downloading", "confirm", "staged"].includes(aiJob.revisionPhase.phase)} onClick={() => setNewGeneration(v => !v)}>{newGeneration ? "기존 테마 수정" : "새 테마 만들기"}</button>}
-      {!newGeneration && aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision ? <AiFollowupPanel ai={aiProject} current={currentRoleDraft} slot={selectedSlot} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} /> : (
+      {chip && aiProject && !newGeneration && <p className="text-xs">{chip.labelKo} <button type="button" onClick={() => setRemovedChip(selectedSlot?.id)}>칩 빼기</button>{chip.kind !== "editable" && <span>{chip.guideKo}</span>}</p>}
+      {chooseIntent && !newGeneration && <div role="group" aria-label="요청 방식 선택" className="grid gap-2">
+        <button type="button" disabled={routing} onClick={() => { setChooseIntent(false); if (aiProject) void aiJob.submitRevision({ jobId: aiProject.jobId, instruction: concept.trim() }, { appliedRevision: aiProject.appliedRevision }); }}>수정할 요소 고르기 / 부분 수정</button>
+        <button type="button" onClick={() => { setNewGeneration(true); document.getElementById(conceptId)?.focus(); }}>새 테마로 만들기</button>
+      </div>}
+      {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
+      {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupPanel ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} />}
       <form onSubmit={handleSubmit} className="tt-ai-composer">
         {previews.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -697,7 +731,7 @@ export function AiSidePanel({
             aria-label="생성 요청"
             title="생성 요청"
             aria-busy={isGenerating}
-            disabled={!concept.trim() || isGenerating || applying}
+            disabled={!concept.trim() || isGenerating || applying || routing || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)}
             className="tt-ai-composer-go tt-press"
           >
             {isGenerating ? (
@@ -708,7 +742,6 @@ export function AiSidePanel({
           </button>
         </div>
       </form>
-      )}
 
       {config && !config.engineConfigured && (
         <button
@@ -860,25 +893,17 @@ export function AiSidePanel({
   );
 }
 
-function AiFollowupPanel({ ai, current, slot, platform, templateId, aiJob, applying, onPreview, onApply, onDirectEdit }: {
-  ai: AiProjectState; current: RoleDraft; slot?: { id: string; role: string; kind: string }; platform: ThemePlatform; templateId: ThemeTemplateId; aiJob: UseAiJobReturn; applying: boolean;
+function AiFollowupPanel({ ai, current, platform, templateId, aiJob, applying, onPreview, onApply, onDirectEdit }: {
+  ai: AiProjectState; current: RoleDraft; platform: ThemePlatform; templateId: ThemeTemplateId; aiJob: UseAiJobReturn; applying: boolean;
   onDirectEdit?: () => void; onPreview: (view: ThemeDraft | null) => void; onApply: NonNullable<AiSidePanelProps["onApplyEngineRevision"]>;
 }) {
-  const [instruction,setInstruction] = useState("");
-  const [removed,setRemoved] = useState<string>();
   const [confirmed,setConfirmed] = useState<EditableKind[]>([]);
   const targetLabels = { character: "캐릭터", partner: "상대", background: "채팅 배경" };
   const phase = aiJob.revisionPhase;
   const resumeRevision = aiJob.resumeRevision;
-  const chip = slot && removed !== slot.id ? chipForSlot(slot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
   useEffect(() => { if (phase.phase === "confirm") setConfirmed(phase.response.suggested); }, [phase]);
   useEffect(() => { if (ai.pendingRevisionId && phase.phase === "idle") resumeRevision(ai.jobId, ai.pendingRevisionId, ai.appliedRevision); }, [ai.pendingRevisionId, ai.jobId, ai.appliedRevision, resumeRevision, phase.phase]);
-  return <section aria-label="AI 수정" className="tt-ai-composer grid gap-3">
-    {chip && <div>{chip.labelKo} <button type="button" onClick={() => setRemoved(slot?.id)}>칩 빼기</button>{chip.kind !== "editable" && <p>{chip.guideKo}</p>}</div>}
-    <form className="grid gap-2" onSubmit={e => { e.preventDefault(); if (!instruction.trim() || (chip && chip.kind !== "editable")) return; void aiJob.submitRevision({ jobId: ai.jobId, instruction: instruction.trim(), selectedKind: chip?.kind === "editable" ? chip.target : undefined }, { appliedRevision: ai.appliedRevision }); }}>
-      <textarea rows={2} aria-label="AI 수정 요청" value={instruction} maxLength={500} onChange={e => setInstruction(e.target.value)} placeholder="더 통통하게, 볼터치 넣어줘" />
-      <button className="tt-ai-composer-go tt-press self-end" aria-label="수정 요청" disabled={!instruction.trim() || applying || ["confirm","staged","asking","running","downloading"].includes(phase.phase) || Boolean(chip && chip.kind !== "editable")}><ArrowUp size={16} aria-hidden="true" /></button>
-    </form>
+  return <section aria-label="AI 수정" className="grid gap-3">
     {phase.phase === "confirm" && <div><p>이 이미지들을 바꿀까요?</p>{phase.response.options.map(k => <label key={k} className="block"><input type="checkbox" checked={confirmed.includes(k)} onChange={e => setConfirmed(prev => e.target.checked ? [...prev,k] : prev.filter(x => x !== k))} />{targetLabels[k]} {phase.response.wording[k]}</label>)}<p>그대로 둘 것: {phase.response.preserved.map(k => targetLabels[k]).join(", ")}</p>{phase.response.unsupported.map(k => <p key={k}>{unsupportedTargetGuide(k)}</p>)}<button disabled={!confirmed.length} onClick={() => void aiJob.confirmRevision(confirmed)}>바꾸기</button><button onClick={aiJob.clearRevision}>취소</button></div>}
     {phase.phase === "answered" && <p>{phase.response.status === "unsupported" ? phase.response.unsupported.map(unsupportedTargetGuide).join(" ") : phase.response.status === "nothing" ? "바꿀 대상을 찾지 못했어요. 바꿀 요소를 미리보기에서 눌러 주세요." : "캐릭터를 바꾸는 중이에요. 끝난 뒤 다시 요청해 주세요."}</p>}
     {(phase.phase === "asking" || phase.phase === "running" || phase.phase === "downloading") && <p role="status">{phase.phase === "running" ? phase.revision.targets.map(k => targetLabels[k]).join(", ") + " 다시 그리는 중" : "수정 결과 준비 중"}</p>}

@@ -20,6 +20,12 @@ export async function assembleEngineRevisionForEditor(rawManifest: unknown, file
   const assembled = await assembleEngineResultForEditor(rawManifest, files, options);
   if (!assembled.ok) return assembled;
   const changedRoles = changedRolesFromSlots(assembled.manifest, options.changedSlotIds);
+  if (changedRoles.includes("profile_image_1") && assembled.roleDraft.uploads.theme_icon) changedRoles.push("theme_icon");
+  if (changedRoles.some(role => role === "passcode_background" || role === "main_background" || role.startsWith("tab_icon_"))) {
+    for (const role of ["splash", "splash_landscape"] as const) {
+      if (assembled.roleDraft.uploads[role] && !changedRoles.includes(role)) changedRoles.push(role);
+    }
+  }
   const modified = userModifiedRoles(options.current, options.ai);
   const keptUserRoles = changedRoles.filter(r => modified.includes(r) && !options.overwriteRoles.includes(r));
   const appliedRoles = changedRoles.filter(r => !keptUserRoles.includes(r) && !(assembled.summary.bubbleFallback && isBubbleRole(r)));
@@ -97,6 +103,8 @@ export async function assembleEngineResultForEditor(
     }
   }
 
+  const { composeAndroidArtwork } = await import("./compose/dom/composeAndroidArtwork");
+  nextRoleDraft = await composeAndroidArtwork(nextRoleDraft);
   const projected = projectDraftToPlatform(nextRoleDraft, options.activePlatform);
   return {
     ok: true,

@@ -281,18 +281,44 @@ describe("AI followup controls", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
     render(<AiSidePanelHarness {...props({ id: "tab", role: "tab_icon_friends", kind: "image" })} />);
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
-    expect(screen.queryByLabelText("테마 컨셉")).toBeNull();
+    expect(screen.getByLabelText("테마 컨셉")).toBeTruthy();
     expect(screen.getByText(/탭 아이콘은 아직/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("AI 수정 요청"), { target: { value: "더 둥글게" } });
+    expect((screen.getByRole("button", { name: "생성 요청" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "더 둥글게" } });
     fireEvent.click(screen.getByRole("button", { name: "칩 빼기" }));
-    expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "생성 요청" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it.each(["ready", "nothing", "confirm"])("routes unselected requests through free dryRun: %s", async status => {
+    const fetcher = vi.fn(async (input: unknown, init?: RequestInit) => {
+      if (String(input).endsWith("/revisions")) {
+        const body = JSON.parse(String(init?.body));
+        return new Response(JSON.stringify(body.dryRun ? { status, targets: ["background"], preserved: [] } : { status: "nothing", preserved: [] }));
+      }
+      return new Response(JSON.stringify({ engineConfigured: true }));
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const original = props(undefined);
+    render(<AiSidePanelHarness {...original} />);
+    fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "파란 배경" } });
+    fireEvent.keyDown(screen.getByLabelText("테마 컨셉"), { key: "Enter" });
+    await waitFor(() => expect(fetcher.mock.calls.some(call => String(call[0]).endsWith("/revisions"))).toBe(true));
+    const revisionCalls = () => fetcher.mock.calls.filter(call => String(call[0]).endsWith("/revisions"));
+    expect(JSON.parse(String(revisionCalls()[0][1]?.body)).dryRun).toBe(true);
+    if (status === "ready") {
+      await waitFor(() => expect(revisionCalls()).toHaveLength(2));
+    } else {
+      await screen.findByRole("group", { name: "요청 방식 선택" });
+      fireEvent.click(screen.getByRole("button", { name: "새 테마로 만들기" }));
+      expect(screen.getAllByRole("textbox")).toHaveLength(1);
+      expect(original.onApplyEngineResult).not.toHaveBeenCalled();
+      expect(original.aiProject?.jobId).toBe(ai.jobId);
+    }
   });
   it("renders confirm options with suggested targets checked", async () => {
     vi.stubGlobal("fetch", vi.fn(async input => new Response(JSON.stringify(String(input).endsWith("/revisions") ? { status: "confirm", reason: "ambiguous", options: ["character", "background"], suggested: ["character"], preserved: ["partner"], unsupported: [], wording: { character: "캐릭터 수정" } } : { engineConfigured: true, engineHost: null }))));
     render(<AiSidePanelHarness {...props({ id: "bg", role: "chat_background", kind: "image" })} />);
-    fireEvent.change(screen.getByLabelText("AI 수정 요청"), { target: { value: "더 둥글게" } });
-    fireEvent.click(screen.getByRole("button", { name: "수정 요청" }));
+    fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "더 둥글게" } });
+    fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
     await screen.findByText("이 이미지들을 바꿀까요?");
     await waitFor(() => expect((screen.getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true));
     expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(false);
