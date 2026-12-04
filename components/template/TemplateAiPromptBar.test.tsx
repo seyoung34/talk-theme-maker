@@ -34,6 +34,22 @@ describe("TemplateAiPromptBar", () => {
     view.rerender(<TemplateAiPromptBar {...props} initialConcept="봄 고양이" />);
     expect(onConceptChange).toHaveBeenCalledExactlyOnceWith("봄 고양이");
   });
+  it("closes the quality popover with Escape, outside click and selection", () => {
+    render(<TemplateAiPromptBar platform="ios" busy={false} error={null} suggestions={[]} onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()} />);
+    const trigger = screen.getByLabelText("생성 품질");
+    fireEvent.click(trigger);
+    expect(screen.getByRole("group", { name: "작업수준" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(document.body);
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: /3 · 정밀/ }));
+    expect(trigger).toHaveTextContent("3 · 정밀");
+    expect(trigger).toHaveFocus();
+  });
   beforeEach(() => {
     vi.stubGlobal("URL", {
       ...URL,
@@ -71,7 +87,8 @@ describe("TemplateAiPromptBar", () => {
     expect(onConceptChange).toHaveBeenCalledWith("치즈 고양이");
     expect(submitBtn).not.toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("생성 품질"), { target: { value: "4" } });
+    fireEvent.click(screen.getByLabelText("생성 품질"));
+    fireEvent.click(screen.getByRole("button", { name: /4 · 최고/ }));
     fireEvent.click(submitBtn);
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith({ concept: "치즈 고양이", files: [], quality: 4 });

@@ -104,7 +104,7 @@ export function useAiResultApply({
     async (
       rawManifest: unknown,
       files: ReadonlyMap<string, Blob>,
-      options?: { name?: string },
+      options?: { name?: string; prompt?: string; quality?: number },
     ): Promise<ApplyEngineResultOutcome> => {
       if (!roleDraftEnabled) return { ok: false, reason: "disabled" };
       if (isBusy() || applyingRef.current) return { ok: false, reason: "busy" };
@@ -132,7 +132,7 @@ export function useAiResultApply({
         skipDefaultSelectionReset?.();
         seedRoleDraft(assembled.roleDraft);
         replaceDraft(assembled.platformView);
-        onAiProjectChange?.({ schema: 1, jobId: assembled.manifest.jobId, appliedRevision: assembled.manifest.revision, baseline: captureBaseline(assembled.roleDraft), appliedAt: new Date().toISOString() });
+        onAiProjectChange?.({ schema: 1, prompt: options?.prompt, quality: options?.quality, jobId: assembled.manifest.jobId, appliedRevision: assembled.manifest.revision, baseline: captureBaseline(assembled.roleDraft), appliedAt: new Date().toISOString() });
 
         setBubbleFallback(assembled.summary.bubbleFallback);
         setLastSummary(assembled.summary);
@@ -187,7 +187,7 @@ export function useAiResultApply({
       skipDefaultSelectionReset?.(); seedRoleDraft(assembled.roleDraft); replaceDraft(assembled.platformView);
       const baseline = { ...aiProject.baseline };
       for (const role of assembled.appliedRoles) baseline[role] = roleFingerprint(assembled.roleDraft, role);
-      onAiProjectChange?.({ schema: 1, jobId: aiProject.jobId, appliedRevision: assembled.manifest.revision, baseline, appliedAt: new Date().toISOString() });
+      onAiProjectChange?.({ ...aiProject, prompt: staged.revision.instruction ?? aiProject.prompt, schema: 1, jobId: aiProject.jobId, appliedRevision: assembled.manifest.revision, baseline, appliedAt: new Date().toISOString() });
       retryContextRef.current = assembled.summary.bubbleFallback ? { manifest: assembled.manifest, files: staged.files, roles: assembled.changedRoles.filter(r => isBubbleRole(r) && !assembled.keptUserRoles.includes(r)) } : null;
       setBubbleFallback(assembled.summary.bubbleFallback); setLastSummary(assembled.summary);
       await flushAutosave();

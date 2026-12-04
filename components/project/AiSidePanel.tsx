@@ -308,7 +308,7 @@ export type AiSidePanelProps = {
   onApplyEngineResult: (
     rawManifest: unknown,
     files: ReadonlyMap<string, Blob>,
-    options?: { name?: string },
+    options?: { name?: string; prompt?: string; quality?: number },
   ) => Promise<ApplyEngineResultOutcome>;
   onRetryBubbleCompose: () => Promise<RetryBubbleComposeOutcome>;
   onUndoAiApply: () => Promise<UndoAiApplyOutcome>;
@@ -443,7 +443,7 @@ export function AiSidePanel({
     if (!staged) return;
     setError(null);
     setNotice(null);
-    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { name: staged.title });
+    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? quality });
     if (!outcome.ok) {
       const detail = outcome.issues?.[0];
       setError(detail ? `적용하지 못했습니다: ${detail}` : `적용하지 못했습니다 (${outcome.reason}).`);
