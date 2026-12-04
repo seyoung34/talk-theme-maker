@@ -56,7 +56,6 @@ function isAllowedReferenceType(type: string): boolean {
 
 export default function TemplateAiPromptBar({
   initialConcept = "",
-  platform,
   busy,
   error,
   suggestions,
@@ -239,7 +238,6 @@ export default function TemplateAiPromptBar({
         transition={spring.panel}
         className="order-0 mx-auto w-full max-w-[760px]"
       >
-        <p className="mb-2.5 text-center text-sm font-bold text-[var(--tt-ink-soft)]">한 줄로 만들기</p>
 
         <form
           onSubmit={handleFormSubmit}
@@ -292,7 +290,7 @@ export default function TemplateAiPromptBar({
               aria-label="참고 사진 첨부"
               disabled={busy}
               onClick={() => fileInputRef.current?.click()}
-              className="tt-press grid size-11 sm:size-9 shrink-0 place-items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
+              className="tt-press grid size-11 sm:size-9 shrink-0 place-items-center rounded-full bg-[var(--tt-surface-faint)] text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
             >
               <Plus className="size-4" aria-hidden="true" />
             </button>
@@ -331,9 +329,7 @@ export default function TemplateAiPromptBar({
           </div>
         </form>
 
-        <p className="mt-2 text-center text-xs font-medium text-[var(--tt-ink-muted)]">
-          {platform === "android" ? "Android" : "iOS"}로 시작 · 약 2분 걸리고, 결과는 편집기에서 확인한 뒤 적용해요
-        </p>
+
 
         {displayError ? (
           <p

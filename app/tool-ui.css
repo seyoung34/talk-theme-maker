@@ -21,9 +21,9 @@
 .tt-side-panel-resize:hover .tt-side-panel-resize-grip, .tt-side-panel-resize:focus-visible .tt-side-panel-resize-grip { opacity: 1; background: radial-gradient(circle at center, var(--tt-ink) 1.25px, transparent 1.5px) center top / 4px 7px repeat-y; }
 
 /* Header AI generation progress + rail badge */
-.tt-header-generation { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; color: var(--tt-ink); font-size: 11px; font-weight: 650; line-height: 1.2; pointer-events: none; }
+.tt-header-generation { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; color: var(--tt-ink); font-size: 12px; font-weight: 600; line-height: 1.2; pointer-events: none; }
 .tt-header-generation-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-header-generation-track { width: min(110px, 100%); height: 3px; border-radius: 999px; overflow: hidden; background: var(--tt-line); }
+.tt-header-generation-track { width: min(clamp(160px, 18vw, 240px), 100%); height: 4px; border-radius: 999px; overflow: hidden; background: var(--tt-line); }
 .tt-header-generation-bar { display: block; width: 38%; height: 100%; background: currentColor; animation: tt-header-generation-slide 1.3s ease-in-out infinite; }
 @keyframes tt-header-generation-slide { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
 .tt-rail-badge-ping { animation: tt-rail-ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite; }
