@@ -35,8 +35,8 @@ const commonManualColor = [...rolesVisibleOn("ios")].find((role) => {
   const android = roleToSlot(role, "android");
   return ios.kind === "color" && android?.kind === "color" && !ios.autoColorRecipe && !android.autoColorRecipe;
 }) as CanonicalRole;
-/** 기본 선택이 플랫폼마다 다른 role(iOS는 `:base`, Android는 자동 팔레트). seed 플랫폼을 가르는 표지다. */
-const platformDependentDefaultRole = "notification_background_color" as CanonicalRole;
+/** Shared role whose automatic start selection must survive persistence and switching. */
+const sharedAutoColorRole = "notification_background_color" as CanonicalRole;
 
 function setupEditor() {
   const spies = {
@@ -102,17 +102,17 @@ describe("iOS로 새 프로젝트 시작 (payload.platform = ios)", () => {
     expect(Object.keys(draft.candidateSelections).length).toBeGreaterThan(0);
     expect(Object.keys(draft.candidateSelections).every((id) => iosSlotIds.has(id))).toBe(true);
 
-    // seed가 다른 플랫폼(android)으로 만들어졌다면 이 role의 기본 선택이 Android 기본(자동 팔레트)이 된다.
+    // Shared automatic selections are independent of the start platform.
     const expected = createRoleDraftFromView(createInitialThemeDraft("ios", "basic"), "ios", "basic");
-    expect(expected.selections[platformDependentDefaultRole]).toBe(`${platformDependentDefaultRole}:base`);
+    expect(expected.selections[sharedAutoColorRole]).toBe("auto-color:main-palette-v2");
     // 편집기가 들고 있는 정본의 선택은 모두 iOS 기준 값과 같다. (활성 플랫폼에서 보이는 role은 뷰에서 오므로, 기본 후보가 없는 role은 빠져 있을 수 있다.)
     const held = view.result.current.role.roleDraft!.selections as Record<string, string | undefined>;
     expect(Object.keys(held).length).toBeGreaterThan(0);
     for (const [role, value] of Object.entries(held)) expect(value, role).toBe((expected.selections as Record<string, string | undefined>)[role]);
-    expect(held[platformDependentDefaultRole]).toBe(`${platformDependentDefaultRole}:base`);
+    expect(held[sharedAutoColorRole]).toBe("auto-color:main-palette-v2");
     // 반대 플랫폼(Android) 전용 role의 시작 선택도 정본에 채워져 있다(전환해도 값이 생기지 않게).
     expect(held.main_header_color).toBe(expected.selections.main_header_color);
-    expect(view.result.current.role.getRoleDraft()?.selections[platformDependentDefaultRole]).toBe(`${platformDependentDefaultRole}:base`);
+    expect(view.result.current.role.getRoleDraft()?.selections[sharedAutoColorRole]).toBe("auto-color:main-palette-v2");
   });
 
   it("편집 → Android 전환 → iOS 복귀에서 값이 보존된다", async () => {
@@ -164,7 +164,7 @@ describe("iOS로 새 프로젝트 시작 (payload.platform = ios)", () => {
     expect(resolved).toMatchObject({ ok: true, via: "roleDraft" });
     if (resolved.ok) {
       expect(resolved.roleDraft?.colors[iosOnlyManualColor]).toBe("#FF0A0B0C");
-      expect(resolved.roleDraft?.selections[platformDependentDefaultRole]).toBe(`${platformDependentDefaultRole}:base`);
+      expect(resolved.roleDraft?.selections[sharedAutoColorRole]).toBe("auto-color:main-palette-v2");
     }
 
     const written = await writeAutosaveDraft({

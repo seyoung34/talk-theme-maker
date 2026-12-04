@@ -162,6 +162,16 @@ describe("normalizeLegacyColorOverrides - 파생 색 연동 복원", () => {
  * 전송·메뉴 색까지 함께 굳었다.
  */
 describe("normalizeLegacyColorOverrides - 레시피가 나중에 붙은 슬롯", () => {
+  it.each(["notification_background_color", "notification_text_color", "direct_share_background_color", "direct_share_text_color"] as const)("iOS shared recipe migration preserves manual %s", (role) => {
+    const id = slotId("ios", role);
+    const selections = { [id]: `${id}:base` };
+    const automatic = normalizeLegacyColorOverrides("ios", {}, selections, context("ios"));
+    expect(automatic.candidateSelections[id]).toBe(autoMainPaletteCandidateId);
+    const manual = normalizeLegacyColorOverrides("ios", { [id]: "#123456" }, selections, context("ios"));
+    expect(manual.colors[id]).toBe("#123456");
+    expect(manual.candidateSelections[id]).toBe(`${id}:base`);
+  });
+
   const inputBackground = slotId("android", "chat_input_background_color");
 
   const normalize = (colors: Record<string, string | undefined>, selections: Record<string, string | undefined>) =>
