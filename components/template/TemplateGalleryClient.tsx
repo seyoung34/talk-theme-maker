@@ -1,4 +1,6 @@
 "use client";
+import { readTemplateConceptParam } from "./conceptHandoff";
+import { trackAiGenerationStarted } from "@/lib/analytics/aiFunnel";
 
 import { showLocalTemplate } from "./localTemplate";
 
@@ -122,6 +124,8 @@ export default function TemplateGalleryClient() {
   const [recentWorkVisual, setRecentWorkVisual] = useState<TemplatePreviewVisual | null>(null);
   const [pendingTemplateStart, setPendingTemplateStart] = useState<PendingTemplateStart | null>(null);
   const [aiPromptConcept, setAiPromptConcept] = useState("");
+  const [initialAiConcept, setInitialAiConcept] = useState("");
+  useEffect(() => { setInitialAiConcept(readTemplateConceptParam(window.location.search)); }, []);
   const [debouncedAiConcept, setDebouncedAiConcept] = useState("");
   const [isSubmittingAiPrompt, setIsSubmittingAiPrompt] = useState(false);
   const [aiPromptError, setAiPromptError] = useState<string | null>(null);
@@ -461,6 +465,7 @@ export default function TemplateGalleryClient() {
     input: { concept: string; files: File[] },
     autosaveAction?: ThemeStartPayload["autosaveAction"],
   ): Promise<boolean> => {
+    const clickedAt = Date.now();
     const platform = readLastPlatform();
     const idempotencyKey = getAiIdempotencyKey(input.concept, input.files);
     setIsSubmittingAiPrompt(true);
@@ -479,7 +484,8 @@ export default function TemplateGalleryClient() {
         reference_count: input.files.length,
         platform,
       });
-      writeAiStartHandoff({ jobId, concept: input.concept, platform });
+      trackAiGenerationStarted({ entry: "template_prompt", platform, has_references: input.files.length > 0, reference_count: input.files.length });
+      writeAiStartHandoff({ jobId, concept: input.concept, platform }, clickedAt);
       launchTemplateStart(
         {
           payload: { templateId: "basic", platform, editMode: "user" },
@@ -689,6 +695,7 @@ export default function TemplateGalleryClient() {
 
         {showAiPromptBar ? (
           <TemplateAiPromptBar
+            initialConcept={initialAiConcept}
             platform={readLastPlatform()}
             busy={isSubmittingAiPrompt}
             error={aiPromptError}

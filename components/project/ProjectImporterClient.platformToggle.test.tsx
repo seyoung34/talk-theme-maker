@@ -178,6 +178,17 @@ afterEach(() => {
 });
 
 describe("플랫폼 토글 노출 조건", () => {
+  it("keeps restored AI provenance across platform toggles and clears it on template changes", async () => {
+    await renderEditor();
+    const provenance = { schema: 1, jobId: "restored", appliedRevision: 2, baseline: {}, appliedAt: new Date().toISOString() };
+    act(() => harness.bootstrap!.onAiProjectRestore(provenance as never));
+    const aiExport = () => harness.exportOptions as { aiProvenance?: { appliedRevision: number } | null };
+    expect(aiExport().aiProvenance?.appliedRevision).toBe(2);
+    await userEvent.click(screen.getByRole("button", { name: "iOS" }));
+    expect(aiExport().aiProvenance?.appliedRevision).toBe(2);
+    act(() => harness.bootstrap!.setActiveSystemTemplate({ id: "system-template:changed", title: "changed", tags: [], status: "published", visibility: "public", pricingType: "free" } as never));
+    expect(aiExport().aiProvenance).toBeNull();
+  });
   it("Android 패턴 선택 뒤 iOS 미리보기는 숫자 모드를 받는다", async () => {
     await renderEditor();
     act(() => previewProps().onPasscodeModeChange("pattern"));

@@ -23,6 +23,14 @@ const dummyVisual: TemplatePreviewVisual = {
 };
 
 describe("TemplateAiPromptBar", () => {
+  it("initializes the input and suggestions callback from the concept handoff once", () => {
+    const onConceptChange = vi.fn();
+    const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange, onSubmit: vi.fn(async () => true), onOpenSuggestion: vi.fn() };
+    const view = render(<TemplateAiPromptBar {...props} initialConcept="봄 고양이" />);
+    expect(screen.getByRole("textbox", { name: "테마 컨셉" })).toHaveValue("봄 고양이");
+    view.rerender(<TemplateAiPromptBar {...props} initialConcept="봄 고양이" />);
+    expect(onConceptChange).toHaveBeenCalledExactlyOnceWith("봄 고양이");
+  });
   beforeEach(() => {
     vi.stubGlobal("URL", {
       ...URL,

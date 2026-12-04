@@ -309,14 +309,17 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const aiProjectRef = useRef(aiProject);
   const changeAiProject = useCallback((next: AiProjectState | undefined) => { aiProjectRef.current = next; setAiProject(next); }, []);
   const [aiPreview, setAiPreview] = useState<ReturnType<typeof getDraft> | null>(null);
-  const aiScope = `${platform}|${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`;
+  const aiProjectScope = `${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`;
+  const aiScope = `${platform}|${aiProjectScope}`;
+  const aiProjectScopeRef = useRef(aiProjectScope);
   const aiScopeRef = useRef(aiScope);
   const aiReadyRef = useRef(false);
   useEffect(() => {
-    if (aiScopeRef.current !== aiScope) { aiScopeRef.current = aiScope; if (aiReadyRef.current) changeAiProject(undefined); setAiPreview(null); }
+    if (aiScopeRef.current !== aiScope) { aiScopeRef.current = aiScope; setAiPreview(null); }
+    if (aiProjectScopeRef.current !== aiProjectScope) { aiProjectScopeRef.current = aiProjectScope; if (aiReadyRef.current) changeAiProject(undefined); }
     aiReadyRef.current = initialLoadState.status === "ready";
-  }, [aiScope, initialLoadState.status, changeAiProject]);
-  const aiJob = useAiJob({ enabled: showAiSettings && roleDraftEnabled, panelOpen: sidePanelOpen });
+  }, [aiScope, aiProjectScope, initialLoadState.status, changeAiProject]);
+  const aiJob = useAiJob({ enabled: showAiSettings && roleDraftEnabled, panelOpen: sidePanelOpen, platform });
   const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
   useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
@@ -619,7 +622,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     }
     const handoff = takeAiStartHandoff();
     if (!handoff) return;
-    aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept });
+    aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, startedAt: handoff.createdAt, entry: "template_prompt" });
     setDrawerOpenRequest((count) => count + 1);
   }, [aiJob, initialLoadState.status, roleDraftEnabled, showAiSettings, viewportMode]);
   const groups = useMemo(() => getSectionGroups(activeSection, authoringSlots), [activeSection, authoringSlots]);
@@ -776,6 +779,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     submitExport,
     cancelExport,
   } = useProjectExport({
+    aiProvenance: aiProject ? { appliedRevision: aiProject.appliedRevision } : null,
     systemTemplateBundleId: activeSystemTemplate && !activeUserTemplate ? (systemTemplateBundleId ?? activeSystemTemplate.bundleId) : null,
     // 합쳐 연 시스템 템플릿은 활성 플랫폼의 variant를 출처로 기록한다(분석용). 합치지 않았으면 연 variant 그대로다.
     systemTemplateVariantId: activeUserTemplate ? null : getSystemVariantIdForPlatform(activeSystemTemplate, platform),

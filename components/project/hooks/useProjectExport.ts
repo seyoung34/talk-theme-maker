@@ -16,7 +16,9 @@ import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
 import type { RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 
+import { trackAiExportStarted } from "@/lib/analytics/aiFunnel";
 type UseProjectExportOptions = {
+  aiProvenance?: { appliedRevision: number } | null;
   activeTemplate: ThemeTemplate;
   bubbleGeometry: Partial<Record<string, BubbleGeometry>>;
   bubbleInsets: Partial<Record<string, Insets>>;
@@ -39,6 +41,7 @@ type UseProjectExportOptions = {
 };
 
 export function useProjectExport({
+  aiProvenance,
   activeTemplate,
   bubbleGeometry,
   bubbleInsets,
@@ -59,6 +62,8 @@ export function useProjectExport({
   systemTemplateVariantId,
   sourceSystemTemplateBundleId,
 }: UseProjectExportOptions) {
+  const aiProvenanceRef = useRef(aiProvenance);
+  aiProvenanceRef.current = aiProvenance;
   const exportPreparingRef = useRef(false);
   const exportSubmittingRef = useRef(false);
   const exportCancellingRef = useRef(false);
@@ -174,6 +179,7 @@ export function useProjectExport({
       setExportElapsedSeconds(0);
       setNotice({ tone: "info", message: getExportNotice(exportMode) });
       trackAnalyticsEvent("export_started", { platform, export_mode: exportMode });
+      if (aiProvenanceRef.current) trackAiExportStarted({ platform, export_mode: exportMode, applied_revision: aiProvenanceRef.current.appliedRevision });
       progressTimer = window.setInterval(() => {
         setExportElapsedSeconds((current) => current + 1);
       }, 1000);
