@@ -27,10 +27,13 @@ export function shouldUseDerivedAssetSource(
   if (slot.kind === "color" || getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots)) return false;
 
   const sourceRole = getDerivedAssetSourceRole(slot.role, slot.platform);
-  if (!sourceRole || hasExplicitImageSource(slot, uploads, selections, templateId, template, allSlots)) return false;
+  if (!sourceRole) return false;
 
   const sourceSlot = allSlots.find((candidate) => candidate.role === sourceRole && candidate.platform === slot.platform);
-  return Boolean(sourceSlot && hasExplicitImageSource(sourceSlot, uploads, selections, templateId, template, allSlots));
+  if (!sourceSlot) return false;
+  if (hasExplicitImageSource(sourceSlot, uploads, selections, templateId, template, allSlots)) return true;
+  if (hasExplicitImageSource(slot, uploads, selections, templateId, template, allSlots)) return false;
+  return Boolean(getInheritedSourceSlot(sourceSlot, uploads, selections, templateId, template, allSlots));
 }
 
 /**
@@ -59,7 +62,7 @@ export function resolveProjectImageSource(
   const derivedSource = !inheritedSource && shouldUseDerivedAssetSource(slot, uploads, selections, templateId, template, allSlots)
     ? allSlots.find((candidate) => candidate.role === getDerivedAssetSourceRole(slot.role, slot.platform) && candidate.platform === slot.platform)
     : undefined;
-  const sourceSlot = inheritedSource ?? derivedSource ?? slot;
+  const sourceSlot = inheritedSource ?? (derivedSource && getInheritedSourceSlot(derivedSource, uploads, selections, templateId, template, allSlots)) ?? derivedSource ?? slot;
   const selectedUpload = getSelectedUpload(sourceSlot, uploads, selections, allSlots);
   const upload = selectedUpload?.file;
   const sourceUrl = getResolvedAssetUrl(sourceSlot, uploads, selections, templateId, template, allSlots);

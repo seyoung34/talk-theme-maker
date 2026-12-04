@@ -209,6 +209,8 @@ export function getImageColorFallbackRole(role: ThemeResourceRole): ThemeResourc
 }
 
 export function getImageAssetFallbackRole(role: ThemeResourceRole): ThemeResourceRole | undefined {
+  if (role === "launcher_background") return "theme_icon";
+  if (/^bubble_(me|you)_[12]_selected$/.test(role)) return role.replace(/_selected$/, "") as ThemeResourceRole;
   if (role === "profile_image_full_1") return "profile_image_1";
   if (role === "profile_image_full_2") return "profile_image_2";
   if (role === "profile_image_full_3") return "profile_image_3";
@@ -697,6 +699,10 @@ export function getInheritedSourceSlot(
   if (!slot) return undefined;
   const fallbackRole = getImageAssetFallbackRole(slot.role);
   if (!fallbackRole) return undefined;
+  if (slot.role === "launcher_background") {
+    const icon = allSlots.find(candidate => candidate.role === "theme_icon" && candidate.platform === slot.platform);
+    if (!icon || !getSelectedUpload(icon, uploads, selections, allSlots)) return undefined;
+  }
   if (getSelectedUpload(slot, uploads, selections, allSlots)) return undefined;
   const selectedId = selections[slot.id];
   const defaultCandidate = getDefaultSelectedCandidate(slot, templateId, template);
@@ -792,7 +798,9 @@ export function slotStatusLabel(slot: ThemeAssetSlot, uploads: SlotUploads, colo
   }
   if (isImageSlotDisabled(slot, selections)) return getImageColorFallbackRole(slot.role) ? "색상 사용 중" : "이미지 사용 안 함";
   // 파생 슬롯(탭 선택 아이콘 등)이 연동 중이면 기본 슬롯의 선택 상태를 그대로 표시한다.
-  const sourceSlot = getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots) ?? slot;
+  const inheritedSlot = getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots);
+  if (inheritedSlot && /^bubble_(me|you)_[12]_selected$/.test(slot.role)) return "기본 말풍선과 동일(연동)";
+  const sourceSlot = inheritedSlot ?? slot;
   const selectedUpload = getSelectedUpload(sourceSlot, uploads, selections, allSlots);
   if (selectedUpload) return uploadEntryFileName(selectedUpload) ?? "업로드 이미지";
   const selected = getSelectedCandidate(sourceSlot, selections, templateId, template);

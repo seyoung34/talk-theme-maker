@@ -2,13 +2,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectQuickEditPanel } from "./ProjectQuickEditPanel";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
-import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
+import { disabledImageCandidateId, getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 
 const template = getThemeTemplate("basic");
 
-function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "android") {
+function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "android", role?: string) {
   const platformSlots = getThemeSlots(platform);
-  const platformSlot = platformSlots.find((item) => item.autoColorRecipe)!;
+  const platformSlot = platformSlots.find((item) => role ? item.role === role : item.autoColorRecipe)!;
+  const onSelectCandidate = vi.fn();
   const onColorChange = vi.fn();
   const onApplyAutoColor = vi.fn();
   const onApplyAutoColorToAll = vi.fn();
@@ -20,11 +21,11 @@ function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "androi
     onColorChange={onColorChange} onUnlinkColor={vi.fn()} imageColorPalette={null} imageColorPaletteError={null}
     recommendedColor="#123456" isAutoColor={isAutoColor} canApplyAutoColor canApplyAutoColorToAll
     autoColorSummary={{ linked: 1, total: 3 }} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll}
-    onSelectCandidate={vi.fn()} onSelectAdminAsset={vi.fn()} onLoadMoreAdminAssets={vi.fn()}
+    onSelectCandidate={onSelectCandidate} onSelectAdminAsset={vi.fn()} onLoadMoreAdminAssets={vi.fn()}
     onGeometryChange={vi.fn()} onMarkersChange={vi.fn()} onInsetsChange={vi.fn()} onStretchChange={vi.fn()}
     onFlipXChange={vi.fn()} candidateOpen={false} onToggleCandidates={vi.fn()} onOpenBubbleBuilder={vi.fn()} onCopyBubbleToPair={vi.fn()}
   />);
-  return { ...view, slot: platformSlot, onColorChange, onApplyAutoColor, onApplyAutoColorToAll };
+  return { onSelectCandidate, ...view, slot: platformSlot, onColorChange, onApplyAutoColor, onApplyAutoColorToAll };
 }
 
 afterEach(cleanup);
@@ -64,7 +65,13 @@ it("직접 상태에서 자동 복귀와 전체 맞춤을 실행한다", () => {
 
 it("투명도 미지원 플랫폼에서는 투명도 슬라이더를 숨긴다", () => {
   const { slot: iosSlot } = renderPanel(false, "ios");
-  expect(screen.getByRole("textbox", { name: `${iosSlot.label} 색상 코드` })).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "색상 코드" })).toBeTruthy();
   expect(screen.queryByRole("slider", { name: `${iosSlot.label} 투명도` })).toBeNull();
   expect(screen.queryByRole("spinbutton", { name: `${iosSlot.label} 투명도 퍼센트` })).toBeNull();
+});
+
+it.each(["android", "ios"] as const)("desktop background toggle disables the image on %s", platform => {
+  const { onSelectCandidate, slot } = renderPanel(false, platform, "chat_background");
+  fireEvent.click(screen.getByRole("button", { name: "색상으로 설정" }));
+  expect(onSelectCandidate).toHaveBeenCalledWith(slot, disabledImageCandidateId);
 });

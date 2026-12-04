@@ -272,7 +272,7 @@ export default function AdminAssetsClient({ initialData }: {
    * 말풍선 편집기의 미리보기 기준 슬롯.
    *
    * **저장 값의 근거가 아니다.** 어느 슬롯에 적용될지는 target이 정하고(`selectedSaveTargets`),
-   * `slot_role`은 아래 `saveSlotRole` 하나로 고정한다. 여기 남은 쓰임은 "내 말풍선 1"처럼
+   * `slot_role`은 아래 `saveSlotRole` 하나로 고정한다. 여기 남은 쓰임은 "나의 첫 말풍선"처럼
    * 편집기가 무엇을 그려 보일지 정하는 것뿐이다.
    */
   const bubbleAnchorSlot = activeKindSlots[0];

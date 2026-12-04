@@ -58,14 +58,14 @@
 
 | 슬롯 이름 | 종류 | role | Android | iOS |
 |---|---|---|---|---|
-| 내 말풍선 1 | 9-patch | `bubble_me_1` | `src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_me_01_image.9.png` | `Images/chatroomBubbleSend01.png`<br>`MessageCellStyle-Send` › `-ios-background-image` |
-| 내 말풍선 1 선택 | 이미지 | `bubble_me_1_selected` | — | `Images/chatroomBubbleSend01Selected.png`<br>`MessageCellStyle-Send` › `-ios-selected-background-image` |
-| 내 말풍선 2 | 9-patch | `bubble_me_2` | `src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_me_02_image.9.png` | `Images/chatroomBubbleSend02.png`<br>`MessageCellStyle-Send` › `-ios-group-background-image` |
-| 내 말풍선 2 선택 | 이미지 | `bubble_me_2_selected` | — | `Images/chatroomBubbleSend02Selected.png`<br>`MessageCellStyle-Send` › `-ios-group-selected-background-image` |
-| 상대 말풍선 1 | 9-patch | `bubble_you_1` | `src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_you_01_image.9.png` | `Images/chatroomBubbleReceive01.png`<br>`MessageCellStyle-Receive` › `-ios-background-image` |
-| 상대 말풍선 1 선택 | 이미지 | `bubble_you_1_selected` | — | `Images/chatroomBubbleReceive01Selected.png`<br>`MessageCellStyle-Receive` › `-ios-selected-background-image` |
-| 상대 말풍선 2 | 9-patch | `bubble_you_2` | `src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_you_02_image.9.png` | `Images/chatroomBubbleReceive02.png`<br>`MessageCellStyle-Receive` › `-ios-group-background-image` |
-| 상대 말풍선 2 선택 | 이미지 | `bubble_you_2_selected` | — | `Images/chatroomBubbleReceive02Selected.png`<br>`MessageCellStyle-Receive` › `-ios-group-selected-background-image` |
+| 나의 첫 말풍선 | 9-patch | `bubble_me_1` | `src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_me_01_image.9.png` | `Images/chatroomBubbleSend01.png`<br>`MessageCellStyle-Send` › `-ios-background-image` |
+| 나의 첫 말풍선 선택 | 이미지 | `bubble_me_1_selected` | — | `Images/chatroomBubbleSend01Selected.png`<br>`MessageCellStyle-Send` › `-ios-selected-background-image` |
+| 나의 이어진 말풍선 | 9-patch | `bubble_me_2` | `src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_me_02_image.9.png` | `Images/chatroomBubbleSend02.png`<br>`MessageCellStyle-Send` › `-ios-group-background-image` |
+| 나의 이어진 말풍선 선택 | 이미지 | `bubble_me_2_selected` | — | `Images/chatroomBubbleSend02Selected.png`<br>`MessageCellStyle-Send` › `-ios-group-selected-background-image` |
+| 상대 첫 말풍선 | 9-patch | `bubble_you_1` | `src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_you_01_image.9.png` | `Images/chatroomBubbleReceive01.png`<br>`MessageCellStyle-Receive` › `-ios-background-image` |
+| 상대 첫 말풍선 선택 | 이미지 | `bubble_you_1_selected` | — | `Images/chatroomBubbleReceive01Selected.png`<br>`MessageCellStyle-Receive` › `-ios-selected-background-image` |
+| 상대 이어진 말풍선 | 9-patch | `bubble_you_2` | `src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_you_02_image.9.png` | `Images/chatroomBubbleReceive02.png`<br>`MessageCellStyle-Receive` › `-ios-group-background-image` |
+| 상대 이어진 말풍선 선택 | 이미지 | `bubble_you_2_selected` | — | `Images/chatroomBubbleReceive02Selected.png`<br>`MessageCellStyle-Receive` › `-ios-group-selected-background-image` |
 | 채팅방 배경 이미지 | 이미지 | `chat_background` | `src/main/theme/drawable-xxhdpi/theme_chatroom_background_image.png` | `Images/chatroomBgImage.png`<br>`BackgroundStyle-ChatRoom` › `-ios-background-image` |
 | 채팅방 배경색 | 색상 | `chat_background_color` | `theme_chatroom_background_color` | `BackgroundStyle-ChatRoom` › `background-color` |
 | 내 말풍선 텍스트 색상 | 색상 | `chat_bubble_me_color` | `theme_chatroom_bubble_me_color` | `MessageCellStyle-Send` › `-ios-text-color` |

@@ -121,6 +121,12 @@ export function getBackgroundSourcePair(slot: ThemeAssetSlot, slots: ThemeAssetS
   return colorSlot ? { imageSlot, colorSlot } : null;
 }
 
+/** Desktop pilot: keep the other background pairs independently editable. */
+export function getDesktopBackgroundSourcePair(slot: ThemeAssetSlot, slots: ThemeAssetSlot[]) {
+  const pair = getBackgroundSourcePair(slot, slots);
+  return pair && ["main_background", "chat_background"].includes(pair.imageSlot.role) ? pair : null;
+}
+
 /** 슬롯 상태 문구에 색상 코드가 들어 있으면 칩으로 보여줄 CSS 색상을 뽑는다. */
 export function getStatusColorPreview(status: string) {
   const color = status.match(/#[0-9a-f]{8}|#[0-9a-f]{6}/i)?.[0];

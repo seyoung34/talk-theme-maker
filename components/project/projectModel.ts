@@ -271,7 +271,7 @@ export function buildSlotCandidates(
 
   const allItems = [...templateItems, ...uploadItems, ...adminItems, ...paletteItems, ...baseItems];
   // 연동(기본 슬롯 상속) 중이면 선택 표시된 항목은 읽기 전용 상속 항목으로 표시한다.
-  if (inheritedSource) return allItems.map((item) => (item.selected ? { ...item, inherited: true } : item));
+  if (inheritedSource) return allItems.map((item) => (item.selected ? { ...item, inherited: true, ...(slot.role.startsWith("bubble_") ? { title: "기본 말풍선과 동일(연동)" } : {}) } : item));
   return allItems;
 }
 

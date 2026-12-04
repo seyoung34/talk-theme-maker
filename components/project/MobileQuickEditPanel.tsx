@@ -156,7 +156,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
   );
 }
 
-function BackgroundSourceControls({
+export function BackgroundSourceControls({
   imageSlot,
   colorSlot,
   file,
@@ -545,12 +545,12 @@ function ImageControls({
     </button>
   );
 
-  const renderCandidateTile = (candidate: SlotCandidate, expanded: boolean) => {
+  const renderCandidateTile = (candidate: SlotCandidate, expanded: boolean, hideTitle = candidate.source === "upload") => {
     // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`editableSourceUrl`).
     const preview = candidate.thumbnailUrl ?? candidate.previewUrl ?? (candidate.id.startsWith(slot.id) ? uploadPreviewUrls[candidate.id] : undefined);
     const removable = isRemovableUploadCandidate(candidate, { allowTemplateAssetRemoval }) && removableUploadIds.has(candidate.id);
     return (
-      <div key={candidate.id} className={`relative min-w-0 ${expanded ? "h-full" : compactCardClassName}`}>
+      <div key={candidate.id} className={`relative min-w-0 ${expanded ? "h-full" : hideTitle ? "w-[104px] shrink-0" : compactCardClassName}`}>
         <button
           type="button"
           aria-pressed={candidate.selected}
@@ -570,7 +570,7 @@ function ImageControls({
               <ImageOff size={16} className="text-[#94a3b8]" aria-hidden="true" />
             )}
           </span>
-          <span className="truncate text-center text-[10px] font-semibold text-[#334155]">{candidate.title}</span>
+          <span className={hideTitle ? "hidden" : "truncate text-center text-[10px] font-semibold text-[#334155]"}>{candidate.title}</span>
         </button>
         {removable ? (
           <button
