@@ -1,5 +1,7 @@
 "use client";
 
+import { BackgroundSourceControls } from "@/components/project/MobileQuickEditPanel";
+import { getDesktopBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
 import { useEffect, useId, useState, type DragEvent, type MutableRefObject, type ReactNode } from "react";
@@ -22,7 +24,16 @@ import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme
 import type { BubbleGeometry, BubbleSlot, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
 import { readableThemeForeground, setThemeColorAlpha, setThemeColorRgb, themeColorAlphaPercent, themeColorRgbHex, themeColorToCss } from "@/lib/theme/color";
 
-export function ProjectQuickEditPanel({
+export function ProjectQuickEditPanel(props: ProjectQuickEditPanelProps) {
+  const pair = props.slot && getDesktopBackgroundSourcePair(props.slot, props.slots);
+  const uploadPreviewUrls = useUploadPreviewUrls(props.uploads);
+  if (pair) return <BackgroundSourceControls key={pair.imageSlot.id} {...props} imageSlot={pair.imageSlot} colorSlot={pair.colorSlot} uploadPreviewUrls={uploadPreviewUrls} />;
+  return <StandaloneQuickEditPanel {...props} />;
+}
+
+type ProjectQuickEditPanelProps = Parameters<typeof StandaloneQuickEditPanel>[0];
+
+function StandaloneQuickEditPanel({
   slot,
   slots,
   file,
@@ -505,16 +516,18 @@ function CandidatePicker({
 function CandidateCard({
   candidate,
   layoutKind,
+  hideTitle = candidate.source === "upload",
   onApply,
   onRemove,
 }: {
   candidate: SlotCandidate;
   layoutKind: CandidateLayoutKind;
+  hideTitle?: boolean;
   onApply: (candidate: SlotCandidate) => void;
   onRemove?: (uploadId: string) => void;
 }) {
   return (
-    <div className={`relative min-w-0 ${layoutKind === "color" ? "w-11" : getCandidateCardWidthClass(layoutKind)}`}>
+    <div className={`relative min-w-0 ${layoutKind === "color" ? "w-11" : getCandidateCardWidthClass(layoutKind, hideTitle)}`}>
       <Tooltip.Provider delayDuration={0}><Tooltip.Root><Tooltip.Trigger asChild><button
         type="button"
         aria-pressed={candidate.selected}
@@ -530,7 +543,7 @@ function CandidateCard({
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
         {candidate.selected ? <span className={`tt-candidate-check absolute grid place-items-center rounded-full bg-tt-ink text-white ${layoutKind === "color" ? "right-0 top-0 size-4" : "right-2 top-2 size-6"}`} aria-hidden="true"><Check size={layoutKind === "color" ? 10 : 14} /></span> : null}
         <span
-          className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" ? "sr-only" : "px-1 text-[12px]"}`}
+          className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" || hideTitle ? "hidden" : "px-1 text-[12px]"}`}
           title={layoutKind === "color" ? undefined : getCandidateAccessibleName(candidate)}
         >
           {candidate.title}

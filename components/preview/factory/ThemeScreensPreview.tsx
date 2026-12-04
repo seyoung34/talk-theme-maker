@@ -353,7 +353,7 @@ function ChatsScreen({
       </button>
 
       <div className="grid min-w-0 content-start min-h-0 gap-3 pb-1 overflow-hidden">
-        <div className={`min-w-0 px-4 pt-2 ${selectedSlotId === (platform === "ios" ? slotByRole.main_background_color?.id : slotByRole.main_header_color?.id) ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`} style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }} onClick={(event) => { event.stopPropagation(); const target = platform === "ios" ? slotByRole.main_background_color : slotByRole.main_header_color; if (target) onSelectSlot?.(target.id); }}>
+        <div className={`min-w-0 px-4 pt-2 ${(platform === "ios" ? selectedSlotId === slotByRole.main_background_color?.id || selectedSlotId === slotByRole.main_background?.id : selectedSlotId === slotByRole.main_header_color?.id) ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`} style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }} onClick={(event) => { event.stopPropagation(); const target = platform === "ios" ? slotByRole.main_background_color : slotByRole.main_header_color; if (target) onSelectSlot?.(target.id); }}>
           <div className="flex items-center gap-2 overflow-hidden">
             <FilterPill compact active color={preview.titleColor} backgroundColor={preview.mainBackgroundColor}>전체</FilterPill>
             <FilterPill compact color={preview.titleColor}>

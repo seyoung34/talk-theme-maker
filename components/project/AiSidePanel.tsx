@@ -55,10 +55,10 @@ const BUBBLE_OPTIONS: ReadonlyArray<{ value: AiBubbleStructureOption; label: str
 ];
 
 const ROLE_LABELS: Record<string, string> = {
-  bubble_me_1: "나 · 첫 말풍선",
-  bubble_me_2: "나 · 이어진 말풍선",
-  bubble_you_1: "상대 · 첫 말풍선",
-  bubble_you_2: "상대 · 이어진 말풍선",
+  bubble_me_1: "나의 첫 말풍선",
+  bubble_me_2: "나의 이어진 말풍선",
+  bubble_you_1: "상대 첫 말풍선",
+  bubble_you_2: "상대 이어진 말풍선",
   tab_icon_friends: "친구",
   tab_icon_friends_focused: "친구",
   tab_icon_chats: "채팅",

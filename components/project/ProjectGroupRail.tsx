@@ -192,7 +192,7 @@ function getSlotDisplayStatus(
   if (slot.kind === "color") return slotStatusLabel(slot, uploads, colors, selections, templateId, template, allSlots);
   if (isImageSlotDisabled(slot, selections)) return "이미지 사용 안 함";
   const inheritedSource = getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots);
-  if (inheritedSource) return "기본 이미지와 연결됨";
+  if (inheritedSource) return slot.role.startsWith("bubble_") ? "기본 말풍선과 동일(연동)" : "기본 이미지와 연결됨";
   return getSelectedUpload(slot, uploads, selections, allSlots) ? "내 업로드" : "기본 이미지";
 }
 

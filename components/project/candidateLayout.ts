@@ -19,7 +19,8 @@ export function getCandidateLayoutKind(slot: ThemeAssetSlot): CandidateLayoutKin
   return "image";
 }
 
-export function getCandidateCardWidthClass(layoutKind: CandidateLayoutKind) {
+export function getCandidateCardWidthClass(layoutKind: CandidateLayoutKind, hideTitle = false) {
+  if (hideTitle && layoutKind !== "color") return layoutKind === "wallpaper" ? "w-[112px] shrink-0" : "w-[120px] shrink-0";
   if (layoutKind === "wallpaper") return "w-[88px] shrink-0";
   if (layoutKind === "color") return "w-[92px] shrink-0";
   return "w-[96px] shrink-0";

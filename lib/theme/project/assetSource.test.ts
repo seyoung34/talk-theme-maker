@@ -34,3 +34,19 @@ describe("project image source resolution", () => {
     expect(resolved.sourceUrl).toBe("/template-assets/basic/android/launcher/ic_launcher.png");
   });
 });
+
+describe("explicit launcher compatibility artwork", () => {
+  it.each(["theme_icon", "launcher_icon", "launcher_round", "launcher_foreground"])("preserves explicit %s over an uploaded launcher background", role => {
+    const template = getThemeTemplate("basic");
+    const slots = getThemeSlots("android");
+    const background = slots.find(slot => slot.role === "launcher_background")!;
+    const target = slots.find(slot => slot.role === role)!;
+    const own = new File(["own"], "own.png", { type: "image/png" });
+    const uploads = { [background.id]: [{ id: "background", file: new File(["bg"], "bg.png") }], [target.id]: [{ id: "own", file: own }] };
+    const selections = { ...getInitialSlotCandidateSelections(slots, "basic", template), [background.id]: "background", [target.id]: "own" };
+    expect(shouldUseDerivedAssetSource(target, uploads, selections, "basic", template, slots)).toBe(false);
+    expect(resolveProjectImageSource(target, uploads, selections, "basic", template, slots).upload).toBe(own);
+    const withoutOwnSelection = { ...selections, [target.id]: `${target.id}:base` };
+    expect(shouldUseDerivedAssetSource(target, uploads, withoutOwnSelection, "basic", template, slots)).toBe(true);
+  });
+});

@@ -115,7 +115,7 @@ describe("admin asset workspace slots", () => {
   });
 
   it("does not expose a bubble candidate targeted to another exact bubble role", () => {
-    const bubble = { ...androidIcon, id: "android-bubble-me-1", role: "bubble_me_1", group: "bubbles", section: "chatroom", label: "내 말풍선 1", kind: "ninepatch" } as const satisfies ThemeAssetSlot;
+    const bubble = { ...androidIcon, id: "android-bubble-me-1", role: "bubble_me_1", group: "bubbles", section: "chatroom", label: "나의 첫 말풍선", kind: "ninepatch" } as const satisfies ThemeAssetSlot;
     const [slot] = createAdminAssetWorkspaceSlots({ android: [bubble], ios: [] });
     const candidate = asset({ assetKind: "bubble", slotRole: "bubble_you_1", targets: [{ platform: "all", slotRole: "bubble_you_1", targetKind: "exact_role", priority: 0, enabled: true }] });
 
