@@ -6,26 +6,24 @@ describe("shouldShowTemplateAiPrompt", () => {
     vi.unstubAllEnvs();
   });
 
-  it("returns true for admin session on desktop when flags are enabled", () => {
+  it("returns true for admin session when flags are enabled", () => {
     expect(
       shouldShowTemplateAiPrompt({
         flagEnabled: true,
         roleDraftRead: true,
         isAdminSession: true,
         devPreview: false,
-        isDesktop: true,
       }),
     ).toBe(true);
   });
 
-  it("returns false when flagEnabled, roleDraftRead, or isDesktop is false", () => {
+  it("returns false when flagEnabled or roleDraftRead is false", () => {
     expect(
       shouldShowTemplateAiPrompt({
         flagEnabled: false,
         roleDraftRead: true,
         isAdminSession: true,
         devPreview: false,
-        isDesktop: true,
       }),
     ).toBe(false);
 
@@ -35,19 +33,9 @@ describe("shouldShowTemplateAiPrompt", () => {
         roleDraftRead: false,
         isAdminSession: true,
         devPreview: false,
-        isDesktop: true,
       }),
     ).toBe(false);
 
-    expect(
-      shouldShowTemplateAiPrompt({
-        flagEnabled: true,
-        roleDraftRead: true,
-        isAdminSession: true,
-        devPreview: false,
-        isDesktop: false,
-      }),
-    ).toBe(false);
   });
 
   it("returns false for non-admin without devPreview", () => {
@@ -57,7 +45,6 @@ describe("shouldShowTemplateAiPrompt", () => {
         roleDraftRead: true,
         isAdminSession: false,
         devPreview: false,
-        isDesktop: true,
       }),
     ).toBe(false);
   });
@@ -70,7 +57,6 @@ describe("shouldShowTemplateAiPrompt", () => {
         roleDraftRead: true,
         isAdminSession: false,
         devPreview: true,
-        isDesktop: true,
       }),
     ).toBe(true);
 
@@ -81,7 +67,6 @@ describe("shouldShowTemplateAiPrompt", () => {
         roleDraftRead: true,
         isAdminSession: false,
         devPreview: true,
-        isDesktop: true,
       }),
     ).toBe(false);
   });

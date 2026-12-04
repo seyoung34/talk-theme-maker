@@ -229,6 +229,10 @@ describe("useAiJob", () => {
     await waitFor(() => {
       expect(result.current.progress.hasUnreadReady).toBe(false);
     });
+    rerender({ panelOpen: false });
+    rerender({ panelOpen: true });
+    expect(result.current.lastJobId).toBe("job-1");
+    expect(result.current.progress.state).toBe("ready");
 
     act(() => {
       result.current.markApplied();

@@ -220,6 +220,7 @@ export default function TemplateAiPromptBar({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey) return;
+    if (window.matchMedia?.("(max-width: 639px), (pointer: coarse)").matches) return;
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     event.preventDefault();
     void submitPrompt();
@@ -249,7 +250,7 @@ export default function TemplateAiPromptBar({
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
           data-expanded={expanded ? "true" : "false"}
-          className={`border bg-[var(--tt-surface)] px-3 py-2.5 shadow-tt-card transition-[border-radius,border-color,box-shadow] duration-[var(--tt-time-control)] ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/25 ${
+          className={`border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 shadow-tt-card transition-[border-radius,border-color,box-shadow] duration-[var(--tt-time-control)] ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/25 ${
             expanded ? "rounded-[var(--tt-radius-panel)]" : "rounded-[var(--tt-radius-pill)]"
           } ${isDragOver ? "border-[var(--tt-ink)] ring-2 ring-[var(--tt-focus-ring)]/35" : "border-[var(--tt-line)]"}`}
         >
@@ -267,7 +268,7 @@ export default function TemplateAiPromptBar({
                     aria-label={`${item.file.name} 제거`}
                     onClick={() => removeAttachment(item.id)}
                     disabled={busy}
-                    className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-[var(--tt-ink)] text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-50"
+                    className="absolute right-1 top-1 grid size-11 sm:size-5 place-items-center rounded-full bg-[var(--tt-ink)] text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-50"
                   >
                     <X className="size-3" aria-hidden="true" />
                   </button>
@@ -291,7 +292,7 @@ export default function TemplateAiPromptBar({
               aria-label="참고 사진 첨부"
               disabled={busy}
               onClick={() => fileInputRef.current?.click()}
-              className="tt-press grid size-9 shrink-0 place-items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
+              className="tt-press grid size-11 sm:size-9 shrink-0 place-items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
             >
               <Plus className="size-4" aria-hidden="true" />
             </button>
@@ -307,7 +308,7 @@ export default function TemplateAiPromptBar({
               onChange={handleConceptChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              className="max-h-[160px] min-h-9 flex-1 resize-none bg-transparent py-1.5 text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
+              className="max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
             />
 
             <button
@@ -315,7 +316,7 @@ export default function TemplateAiPromptBar({
               aria-label="AI로 테마 만들기"
               aria-busy={busy}
               disabled={!canSubmit}
-              className={`tt-press grid size-9 shrink-0 place-items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${
+              className={`tt-press grid size-11 sm:size-9 shrink-0 place-items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${
                 canSubmit
                   ? "bg-[var(--tt-ink)] text-[var(--tt-on-ink)] hover:bg-[var(--tt-ink-soft)]"
                   : "bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-muted)]"
@@ -348,7 +349,7 @@ export default function TemplateAiPromptBar({
             <p className="mb-2 text-center text-xs font-bold text-[var(--tt-ink-muted)]">
               바로 시작할 수 있는 비슷한 템플릿
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-nowrap overflow-x-auto overscroll-x-contain sm:flex-wrap items-center sm:justify-center gap-2">
               {suggestions.slice(0, 3).map((item, index) => (
                 <motion.button
                   key={item.id}
@@ -357,7 +358,7 @@ export default function TemplateAiPromptBar({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ ...spring.quick, delay: index * 0.04 }}
                   onClick={() => onOpenSuggestion(item.id)}
-                  className="tt-press flex items-center gap-2.5 rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-1.5 pr-3 text-left shadow-tt-card transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+                  className="tt-press flex shrink-0 items-center gap-2.5 rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-1.5 pr-3 text-left shadow-tt-card transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
                 >
                   <span className="size-12 shrink-0 overflow-hidden rounded-[8px] border border-[var(--tt-line)]">
                     <TemplateVisualPreview visual={item.visual} size="thumb" />

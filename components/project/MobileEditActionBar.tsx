@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowLeft, Download, Save, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Download, Save, ShieldCheck, Sparkles } from "lucide-react";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
 
@@ -20,6 +20,7 @@ export function MobileEditActionBar({
   autosaveStatus,
   autosaveSavedAt,
   platformControl,
+  aiControl,
   onBack,
   onSave,
   onExport,
@@ -34,6 +35,7 @@ export function MobileEditActionBar({
   readonly autosaveSavedAt: number | null;
   /** 플랫폼 토글처럼 헤더 밴드 아래 줄에 얹는 컨트롤. 없으면 아무것도 그리지 않는다(기존 마크업 그대로). */
   readonly platformControl?: ReactNode;
+  readonly aiControl?: { onOpen: () => void; busy: boolean; ready: boolean };
   readonly onBack: () => void;
   readonly onSave: () => void;
   readonly onExport: () => void;
@@ -65,6 +67,7 @@ export function MobileEditActionBar({
           </div>
 
           <div className="flex min-w-0 shrink-0 justify-end gap-1.5">
+            {aiControl ? <button type="button" onClick={aiControl.onOpen} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} tabIndex={hiddenTabIndex} className="relative grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button> : null}
             <button
               type="button"
               className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-tt-surface px-3 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-faint disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"

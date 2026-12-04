@@ -90,3 +90,11 @@ describe("MobileEditActionBar", () => {
     });
   });
 });
+
+it("adds a hidden AI action outside the tab order", () => {
+  render(<MobileEditActionBar visible={false} isAdminMode={false} isSaving={false} isExporting={false} isPreparingExport={false} autosaveStatus="saved" autosaveSavedAt={null} onBack={vi.fn()} onSave={vi.fn()} onExport={vi.fn()} aiControl={{ onOpen: vi.fn(), busy: true, ready: false }} />);
+  const button = screen.getByLabelText("AI 생성 중");
+  expect(button).toHaveAttribute("tabindex", "-1");
+  expect(button).toHaveClass("size-11");
+  expect(button.querySelector("span")).toHaveClass("motion-safe:animate-pulse");
+});

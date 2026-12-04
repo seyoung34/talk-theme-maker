@@ -72,3 +72,16 @@ describe("MobileEditSheet", () => {
     expect(screen.getByRole("button", { name: "편집 패널 펼치기" })).toHaveAttribute("aria-expanded", "false");
   });
 });
+
+it("uses the visual viewport only in AI mode and cleans up listeners", () => {
+  const viewport = new EventTarget() as EventTarget & { height: number; offsetTop: number };
+  viewport.height = 500; viewport.offsetTop = 10;
+  vi.stubGlobal("visualViewport", viewport);
+  const remove = vi.spyOn(viewport, "removeEventListener");
+  const { unmount } = render(<MobileEditSheet snap="half" aiMode onSnapChange={vi.fn()}><div /></MobileEditSheet>);
+  expect(screen.getByRole("button", { name: "편집 패널 접기" })).toHaveClass("min-h-11");
+  expect(screen.getByRole("region")).toHaveStyle({ maxHeight: "440px" });
+  unmount();
+  expect(remove).toHaveBeenCalledTimes(2);
+  vi.unstubAllGlobals();
+});

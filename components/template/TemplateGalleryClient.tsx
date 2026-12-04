@@ -94,13 +94,11 @@ export default function TemplateGalleryClient() {
   const roleDraftRead = isRoleDraftReadEnabled();
   const isAdminSession = useAdminSession((toggleFlag || aiFlag) && roleDraftRead);
   const roleStart = shouldShowPlatformToggle({ toggleFlag, roleDraftRead, isAdminSession, isAdminMode: false });
-  const [isDesktopViewport, setIsDesktopViewport] = useState(false);
   const showAiPromptBar = shouldShowTemplateAiPrompt({
     flagEnabled: aiFlag,
     roleDraftRead,
     isAdminSession,
     devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1",
-    isDesktop: isDesktopViewport,
   });
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
@@ -399,15 +397,6 @@ export default function TemplateGalleryClient() {
     const timer = window.setTimeout(() => setNotice(null), 2800);
     return () => window.clearTimeout(timer);
   }, [notice]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia("(min-width: 1024px)");
-    const update = () => setIsDesktopViewport(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedAiConcept(aiPromptConcept), 200);
