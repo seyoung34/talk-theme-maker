@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import TemplateAiPromptBar from "@/components/template/TemplateAiPromptBar";
+import { aiPromptTemplates } from "@/lib/theme/aiPromptTemplates";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 
 const dummyVisual: TemplatePreviewVisual = {
@@ -23,6 +24,37 @@ const dummyVisual: TemplatePreviewVisual = {
 };
 
 describe("TemplateAiPromptBar", () => {
+  it("fills a selected card, selects its subject and only submits plain input explicitly", async () => {
+    const onSubmit = vi.fn(async () => false);
+    const onConceptChange = vi.fn();
+    const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange, onSubmit, onOpenSuggestion: vi.fn() };
+    const view = render(<TemplateAiPromptBar {...props} />);
+    const template = aiPromptTemplates[0];
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template, revision: 1 }} />);
+    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input.value).toBe(template.promptKo);
+    expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe(template.subjectHighlight);
+    expect(screen.queryByText("프롬프트를 바꿨어요")).not.toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ concept: template.promptKo, files: [], quality: 4 });
+  });
+
+  it("restores the immediately previous input after repeated card replacements", async () => {
+    const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit: vi.fn(async () => false), onOpenSuggestion: vi.fn() };
+    const view = render(<TemplateAiPromptBar {...props} initialConcept="내가 쓰던 문장" />);
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 1 }} />);
+    expect(screen.getByText("프롬프트를 바꿨어요")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
+    expect(screen.getByRole("textbox")).toHaveValue("내가 쓰던 문장");
+    expect(props.onConceptChange).toHaveBeenLastCalledWith("내가 쓰던 문장");
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[2], revision: 2 }} />);
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[2], revision: 3 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
+    expect(screen.getByRole("textbox")).toHaveValue(aiPromptTemplates[2].promptKo);
+    await waitFor(() => expect(screen.getByRole("textbox")).toHaveFocus());
+  });
   it("shows the same error again after a dismissed error is retried", async () => {
     const submit = vi.fn(async () => false);
     render(<TemplateAiPromptBar platform="ios" initialConcept="고양이" busy={false} error="생성 실패" suggestions={[]} onConceptChange={vi.fn()} onSubmit={submit} onOpenSuggestion={vi.fn()} />);
