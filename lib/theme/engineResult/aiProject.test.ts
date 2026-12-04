@@ -38,3 +38,10 @@ describe("AI role provenance", () => {
     expect(readAiProject(ai)).toEqual(ai);
   });
 });
+
+it("preserves optional prompt and quality in the autosave contract", () => {
+  const saved = { schema: 1, jobId: "job", appliedRevision: 2, baseline: {}, appliedAt: "2026-12-01T00:00:00Z", prompt: "저장된 고양이", quality: 4 };
+  expect(readAiProject(saved)).toEqual(saved);
+  expect(readAiProject({ ...saved, quality: 99, prompt: 42 })).not.toHaveProperty("prompt");
+  expect(readAiProject({ ...saved, quality: 99 })).not.toHaveProperty("quality");
+});

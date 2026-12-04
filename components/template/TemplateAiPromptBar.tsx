@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { ArrowUp, LoaderCircle, Plus, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, LoaderCircle, Plus, X } from "lucide-react";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import { QUALITY_OPTIONS } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
@@ -69,6 +69,18 @@ export default function TemplateAiPromptBar({
   const [example, setExample] = useState(0);
   useEffect(() => { setExample(Math.floor(Math.random() * CONCEPT_EXAMPLES.length)); }, []);
   const [quality, setQuality] = useState(2);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const qualityRef = useRef<HTMLDivElement>(null);
+  const qualityButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!qualityOpen) return;
+    const close = (event: PointerEvent) => { if (!qualityRef.current?.contains(event.target as Node)) setQualityOpen(false); };
+    const escape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") { setQualityOpen(false); qualityButtonRef.current?.focus(); } };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
+  }, [qualityOpen]);
+  useEffect(() => { if (busy) setQualityOpen(false); }, [busy]);
   const [concept, setConcept] = useState(initialConcept);
   const [attachments, setAttachments] = useState<AttachedReference[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -262,7 +274,7 @@ export default function TemplateAiPromptBar({
           onDrop={handleDrop}
           data-expanded={expanded ? "true" : "false"}
           className={`border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 shadow-tt-card transition-[border-radius,border-color,box-shadow] duration-[var(--tt-time-control)] ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/25 ${
-            expanded ? "rounded-[var(--tt-radius-panel)]" : "rounded-[var(--tt-radius-pill)]"
+            expanded ? "rounded-[var(--tt-radius-panel)]" : "rounded-[24px] sm:rounded-[var(--tt-radius-pill)]"
           } ${isDragOver ? "border-[var(--tt-ink)] ring-2 ring-[var(--tt-focus-ring)]/35" : "border-[var(--tt-line)]"}`}
         >
           {attachments.length > 0 ? (
@@ -288,7 +300,7 @@ export default function TemplateAiPromptBar({
             </div>
           ) : null}
 
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
             <input
               ref={fileInputRef}
               type="file"
@@ -308,7 +320,7 @@ export default function TemplateAiPromptBar({
               <Plus className="size-4" aria-hidden="true" />
             </button>
 
-            <div className="relative min-w-0 flex-1">
+            <div className="relative order-first w-full min-w-0 flex-none sm:order-none sm:w-auto sm:flex-1">
             {!concept && <motion.span key={example} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.8 }} className="pointer-events-none absolute inset-0 overflow-hidden py-1.5 text-base sm:text-sm font-medium leading-6 text-tt-ink-muted">{CONCEPT_EXAMPLES[example]}</motion.span>}
             <textarea
               ref={textareaRef}
@@ -324,6 +336,25 @@ export default function TemplateAiPromptBar({
               onPaste={handlePaste}
               className="w-full max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
             />
+            </div>
+
+            <div ref={qualityRef} className="relative ml-auto shrink-0 self-end sm:ml-0">
+              <button ref={qualityButtonRef} type="button" aria-label="생성 품질" aria-expanded={qualityOpen} aria-controls="template-quality-options" disabled={busy}
+                onClick={() => setQualityOpen(value => !value)}
+                className="flex min-h-11 sm:min-h-9 items-center gap-1 rounded-full bg-tt-surface-faint px-2.5 text-xs font-semibold text-tt-ink transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring">
+                {QUALITY_OPTIONS.find(option => option.value === quality)?.label}
+                <ChevronDown size={12} aria-hidden="true" />
+              </button>
+              {qualityOpen && <motion.div id="template-quality-options" role="group" aria-label="작업수준" initial={{ opacity: 0, y: 6, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: reducedMotion ? 0 : .16 }}
+                onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget as Node)) setQualityOpen(false); }}
+                className="absolute top-full -right-11 z-40 mt-3 w-[min(280px,calc(100vw-40px))] origin-top-right rounded-2xl bg-tt-surface p-2 shadow-[0_12px_40px_#0002] ring-1 ring-tt-line">
+                {QUALITY_OPTIONS.map(option => <button key={option.value} type="button" aria-pressed={quality === option.value}
+                  onClick={() => { setQuality(option.value); setQualityOpen(false); qualityButtonRef.current?.focus(); }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-tt-surface-faint focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${quality === option.value ? "bg-tt-surface-quiet" : ""}`}>
+                  <span><span className="block text-sm font-semibold">{option.label}</span><span className="block text-xs text-tt-ink-muted">{option.description}</span></span>
+                  {quality === option.value && <Check size={16} aria-hidden="true" />}
+                </button>)}
+              </motion.div>}
             </div>
 
             <button
@@ -344,7 +375,6 @@ export default function TemplateAiPromptBar({
               )}
             </button>
           </div>
-          <select aria-label="생성 품질" value={quality} disabled={busy} onChange={e => setQuality(Number(e.target.value))} className="ml-12 max-w-full bg-transparent py-1 text-xs text-[var(--tt-ink-soft)]">{QUALITY_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
         </form>
 
 

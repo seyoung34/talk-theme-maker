@@ -364,7 +364,8 @@ describe("useAiResultApply (S2 + S3)", () => {
 it("first apply records provenance and undo restores it with the draft", async () => {
   const { result } = renderApplyHarness();
   const manifest = loadFixtureManifest();
-  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest)); });
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest), { prompt: "저장된 프롬프트", quality: 3 }); });
+  expect(result.current.aiProject).toMatchObject({ prompt: "저장된 프롬프트", quality: 3 });
   expect(result.current.aiProject?.jobId).toBe(manifest.jobId);
   await act(async () => { await result.current.aiApply.undoAiApply(); });
   expect(result.current.aiProject).toBeUndefined();

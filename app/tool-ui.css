@@ -21,9 +21,9 @@
 .tt-side-panel-resize:hover .tt-side-panel-resize-grip, .tt-side-panel-resize:focus-visible .tt-side-panel-resize-grip { opacity: 1; background: radial-gradient(circle at center, var(--tt-ink) 1.25px, transparent 1.5px) center top / 4px 7px repeat-y; }
 
 /* Header AI generation progress + rail badge */
-.tt-header-generation { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; max-width: 100%; color: var(--tt-ink); font-size: 12px; font-weight: 600; line-height: 1.2; pointer-events: none; }
-.tt-header-generation-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-header-generation-track { width: min(clamp(160px, 18vw, 240px), 100%); height: 4px; border-radius: 999px; overflow: hidden; background: var(--tt-line); }
+.tt-header-generation { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; width: 180px; min-width: 0; max-width: 100%; color: var(--tt-ink); font-size: 14px; font-weight: 600; line-height: 1.2; pointer-events: none; }
+.tt-header-generation-text { font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-header-generation-track { display: block; width: min(180px, 100%); height: 6px; margin-inline: auto; border-radius: 999px; overflow: hidden; background: var(--tt-line); }
 .tt-header-generation-bar { display: block; width: 38%; height: 100%; background: currentColor; animation: tt-header-generation-slide 1.3s ease-in-out infinite; }
 @keyframes tt-header-generation-slide { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
 .tt-rail-badge-ping { animation: tt-rail-ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite; }
@@ -417,3 +417,8 @@
 
 @keyframes tt-editor-arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) { [data-editor-entry] { animation: tt-editor-arrive 550ms var(--tt-ease-layout) backwards; } }
+
+.tt-ai-ready-callout { transform-origin: left 18px; animation: tt-ai-ready-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.tt-ai-ready-callout[data-placement="below"] { transform-origin: right top; }
+@keyframes tt-ai-ready-pop { from { opacity: 0; transform: translate(-4px, -2px) scale(.72); } to { opacity: 1; transform: translate(0, 0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tt-ai-ready-callout { animation: none; } }

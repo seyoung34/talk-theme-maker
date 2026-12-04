@@ -158,6 +158,21 @@ describe("useAiJob", () => {
     vi.clearAllMocks();
   });
 
+  it.each([false, true])("restores an applied autosave safely (offline: %s)", async offline => {
+    const client = await import("@/lib/theme/engineResult/client");
+    const saved = { schema: 1 as const, jobId: "saved-job", prompt: "저장된 고양이", quality: 4, appliedRevision: 2, baseline: {}, appliedAt: "2026-12-01T00:00:00Z" };
+    if (offline) vi.mocked(client.downloadAiJobResult).mockRejectedValue(new Error("offline"));
+    else vi.mocked(client.downloadAiJobResult).mockResolvedValue({ manifest: { jobId: saved.jobId, plan: { titleKo: "고양이" } }, files: new Map(), changes: null } as never);
+    const { result } = renderHook(() => useAiJob({ restoredProject: saved }));
+    await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("saved-job"));
+    expect(result.current.submittedRequest).toMatchObject({ concept: saved.prompt, quality: 4 });
+    expect(result.current.lastJobId).toBe("saved-job");
+    if (!offline) await waitFor(() => expect(result.current.staged?.jobId).toBe("saved-job"));
+    expect(result.current.error).toBeNull();
+    expect(result.current.progress.state).toBe("idle");
+    expect(result.current.progress.hasUnreadReady).toBe(false);
+  });
+
   it("tracks unread ready state when panel is closed and clears it on panel open or markApplied", async () => {
     const client = await import("@/lib/theme/engineResult/client");
     vi.mocked(client.downloadAiJobResult).mockResolvedValue({

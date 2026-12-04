@@ -322,7 +322,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     aiReadyRef.current = initialLoadState.status === "ready";
   }, [aiScope, aiProjectScope, initialLoadState.status, changeAiProject]);
   const viewportMode = useViewportMode();
-  const aiJob = useAiJob({ enabled: showAiSettings && roleDraftEnabled, panelOpen: viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed", platform });
+  const aiJob = useAiJob({ restoredProject: aiProject, enabled: showAiSettings && roleDraftEnabled, panelOpen: viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed", platform });
   const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
   useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
@@ -628,7 +628,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     const handoff = takeAiStartHandoff();
     if (!handoff) return;
     setInitialAiQuality(handoff.quality ?? 2);
-    aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, startedAt: handoff.createdAt, entry: "template_prompt" });
+    aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, quality: handoff.quality, startedAt: handoff.createdAt, entry: "template_prompt" });
     if (viewportMode === "mobile") { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }
     else setDrawerOpenRequest((count) => count + 1);
   }, [aiJob, initialLoadState.status, roleDraftEnabled, showAiSettings, viewportMode]);
@@ -2035,7 +2035,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   transition: mobileSheetLiveHeight != null ? "none" : "padding-bottom var(--tt-time-panel-enter) var(--tt-ease-layout)",
                 }}
               >
-                {showAiSettings && roleDraftEnabled && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? <div className="pointer-events-none absolute inset-x-16 top-1 z-10 text-center" aria-live="polite"><span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>{aiJob.progress.busy ? <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text} /> : null}</div> : null}
+                {showAiSettings && roleDraftEnabled && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? <div className="pointer-events-none absolute inset-x-16 top-1 z-10 text-center" aria-live="polite"><span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>{aiJob.progress.busy ? <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text}><span className="tt-header-generation-bar" /></span> : null}</div> : null}
                 <MobileScaledPreview section={activeSection} framed={showPlatformToggle} placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
                   <ProjectPreviewPanel {...previewProps} className="w-full h-full" />
                 </MobileScaledPreview>

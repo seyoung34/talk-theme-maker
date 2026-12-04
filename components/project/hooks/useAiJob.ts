@@ -54,6 +54,7 @@ export type AiStagedResult = {
 };
 
 export type AiSubmittedRequest = {
+  quality?: number;
   concept: string;
   createdAt: string;
   mode: AiJobRequestMode;
@@ -77,6 +78,7 @@ export type AiJobProgressSnapshot = {
 };
 
 export type UseAiJobOptions = {
+  restoredProject?: import("@/lib/theme/engineResult/aiProject").AiProjectState;
   platform?: import("@/lib/theme/types").ThemePlatform;
   enabled?: boolean;
   panelOpen?: boolean;
@@ -202,6 +204,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     setGenerationFailure({ kind });
     metricRef.current?.report("failed", kind);
   }, []);
+  const hydrationEpoch = useRef(0);
   const enabled = options.enabled ?? true;
   const panelOpen = options.panelOpen ?? false;
   const panelOpenRef = useRef(panelOpen);
@@ -425,7 +428,8 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, [failGeneration]);
 
   const resume = useCallback(
-    (input: { jobId: string; concept: string; startedAt?: number; entry?: AiEntry; automatic?: boolean }) => {
+    (input: { jobId: string; concept: string; quality?: number; startedAt?: number; entry?: AiEntry; automatic?: boolean }) => {
+      hydrationEpoch.current += 1;
       const normalizedJobId = input.jobId.trim();
       if (!normalizedJobId) return;
       if (pollingJobIdRef.current === normalizedJobId || stagedJobIdRef.current === normalizedJobId) {
@@ -439,6 +443,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       setStaged(null);
       setSubmittedRequest({
         concept: input.concept,
+        quality: input.quality,
         createdAt: new Date().toISOString(),
         mode: "create",
       });
@@ -457,8 +462,27 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     }
   }, [enabled, resume]);
 
+  const restoredProject = options.restoredProject;
+  const restoredJobId = restoredProject?.jobId;
+  const restoredPrompt = restoredProject?.prompt;
+  const restoredQuality = restoredProject?.quality;
+  const restoredAt = restoredProject?.appliedAt;
+  useEffect(() => {
+    if (!enabled || !restoredJobId || pollingJobIdRef.current || stagedJobIdRef.current) return;
+    let active = true;
+    const epoch = hydrationEpoch.current;
+    setSubmittedRequest({ concept: restoredPrompt ?? "", quality: restoredQuality, createdAt: restoredAt ?? new Date().toISOString(), mode: "create" });
+    setApplied(true);
+    void downloadAiJobResult(restoredJobId).then(result => {
+      if (!active || epoch !== hydrationEpoch.current) return;
+      setStaged({ source: "engine", jobId: restoredJobId, title: result.manifest.plan.titleKo ?? "AI 테마", manifest: result.manifest, files: result.files });
+    }).catch(() => { /* Saved metadata remains usable when the local engine is offline. */ });
+    return () => { active = false; };
+  }, [enabled, restoredJobId, restoredPrompt, restoredQuality, restoredAt]);
+
   const submit = useCallback(
     async (payload: AiJobSubmitPayload): Promise<boolean> => {
+      hydrationEpoch.current += 1;
       const startedAt = Date.now();
       metricRef.current = null;
       setGenerationFailure(null);
@@ -474,7 +498,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       setJobStatus(null);
       setStaged(null);
       const mode = payload.mode ?? "create";
-      setSubmittedRequest({ concept: payload.concept, createdAt: new Date().toISOString(), mode });
+      setSubmittedRequest({ concept: payload.concept, quality: payload.quality, createdAt: new Date().toISOString(), mode });
       lastInputRef.current = { ...payload, mode };
       setCanRetry(true);
 
@@ -554,7 +578,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     setApplied(true);
   }, []);
 
-  const lastJobId = pollingJobId ?? jobStatus?.id ?? (staged?.source === "engine" ? staged.jobId : null);
+  const lastJobId = pollingJobId ?? jobStatus?.id ?? (staged?.source === "engine" ? staged.jobId : null) ?? options.restoredProject?.jobId ?? null;
   const isGenerating = submitting || pollingJobId !== null || downloading;
 
   const progress = useMemo(
