@@ -467,11 +467,22 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const restoredPrompt = restoredProject?.prompt;
   const restoredQuality = restoredProject?.quality;
   const restoredAt = restoredProject?.appliedAt;
+  const restoredScopeRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!enabled || !restoredJobId || pollingJobIdRef.current || stagedJobIdRef.current) return;
+    if (pollingJobIdRef.current) return;
+    if (restoredScopeRef.current !== restoredJobId) {
+      restoredScopeRef.current = restoredJobId;
+      if (stagedJobIdRef.current !== restoredJobId) {
+        setStaged(null);
+        stagedJobIdRef.current = null;
+        setSubmittedRequest(null);
+        setApplied(false);
+      }
+    }
+    if (!enabled || !restoredJobId || stagedJobIdRef.current === restoredJobId) return;
     let active = true;
     const epoch = hydrationEpoch.current;
-    setSubmittedRequest({ concept: restoredPrompt ?? "", quality: restoredQuality, createdAt: restoredAt ?? new Date().toISOString(), mode: "create" });
+    setSubmittedRequest(restoredPrompt?.trim() ? { concept: restoredPrompt, quality: restoredQuality, createdAt: restoredAt ?? new Date().toISOString(), mode: "create" } : null);
     setApplied(true);
     void downloadAiJobResult(restoredJobId).then(result => {
       if (!active || epoch !== hydrationEpoch.current) return;
