@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { ImageOff, LoaderCircle, Maximize2, Minimize2, Plus, Sliders, X } from "lucide-react";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { getCandidateLayoutKind, getMobileCandidatePageCount, getMobileCandidatePageIndex, mobileCandidatePageSize } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import {
   buildSlotCandidates,
@@ -161,14 +162,17 @@ export function BackgroundSourceControls({
   colorSlot,
   file,
   uploadPreviewUrls,
+  imageContent,
   ...props
 }: MobileQuickEditPanelProps & {
   imageSlot: ThemeAssetSlot;
   colorSlot: ThemeAssetSlot;
   file?: ThemeProjectFile;
   uploadPreviewUrls: Record<string, string>;
+  imageContent?: ReactNode;
 }) {
   const [modeOverride, setModeOverride] = useState<"image" | "color" | null>(null);
+  const previousImage = useRef<string | null>(null);
   const imageDisabled = props.selections[imageSlot.id] === disabledImageCandidateId;
   const mode = modeOverride ?? (imageDisabled ? "color" : "image");
   const imageCandidates = buildSlotCandidates(imageSlot, props.uploads, props.colors, props.selections, props.templateId, props.template, props.slots, props.adminAssets, uploadPreviewUrls).filter((candidate) => candidate.id !== disabledImageCandidateId);
@@ -176,6 +180,7 @@ export function BackgroundSourceControls({
 
   useEffect(() => {
     setModeOverride(null);
+    previousImage.current = null;
   }, [imageSlot.id, colorSlot.id]);
 
   const applyImageCandidate = (candidate: SlotCandidate) => {
@@ -190,20 +195,24 @@ export function BackgroundSourceControls({
   const selectImageMode = () => {
     setModeOverride("image");
     const selectedCandidate = imageCandidates.find((candidate) => candidate.selected);
-    if (selectedCandidate) applyImageCandidate(selectedCandidate);
+    const restored = selectedCandidate ?? imageCandidates.find((candidate) => candidate.id === previousImage.current) ?? imageCandidates[0];
+    if (restored) applyImageCandidate(restored);
   };
 
   const selectColorMode = () => {
+    if (!imageDisabled) previousImage.current = props.selections[imageSlot.id] ?? null;
     setModeOverride(null);
     props.onSelectCandidate(imageSlot, disabledImageCandidateId);
   };
 
   return (
     <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-1 border-b border-tt-line py-1">
+      <div className="relative grid grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1" role="group" aria-label="배경 설정 방식">
+        <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-white shadow-sm" />
         <button
           type="button"
-          className={`min-h-11 rounded-xl px-3 text-[13px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "bg-white text-tt-link shadow-sm ring-1 ring-tt-line-strong" : "text-[#64748b] hover:bg-white/80 hover:text-[#0f172a]"}`}
+          data-indicator-active={mode === "image" ? "" : undefined}
+          className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "text-tt-ink" : "text-tt-ink-soft"}`}
           aria-pressed={mode === "image"}
           onClick={selectImageMode}
         >
@@ -211,7 +220,8 @@ export function BackgroundSourceControls({
         </button>
         <button
           type="button"
-          className={`min-h-11 rounded-xl px-3 text-[13px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${mode === "color" ? "bg-white text-tt-link shadow-sm ring-1 ring-tt-line-strong" : "text-[#64748b] hover:bg-white/80 hover:text-[#0f172a]"}`}
+          data-indicator-active={mode === "color" ? "" : undefined}
+          className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "color" ? "text-tt-ink" : "text-tt-ink-soft"}`}
           aria-pressed={mode === "color"}
           onClick={selectColorMode}
         >
@@ -220,7 +230,7 @@ export function BackgroundSourceControls({
       </div>
 
       {mode === "image" ? (
-        <ImageControls {...props} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
+        imageContent ?? <ImageControls {...props} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
       ) : (
         <ColorControls {...props} slot={colorSlot} candidates={colorCandidates} />
       )}

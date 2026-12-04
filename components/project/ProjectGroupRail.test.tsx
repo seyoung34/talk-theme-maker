@@ -21,6 +21,14 @@ const bubbleSlots = slots.filter((slot) => slot.section === "chatroom" && slot.g
 
 const compatibilitySlot = { ...bubbleSlots[0], id: "compatibility-slot", label: "호환 테스트 에셋" };
 
+it("merges background color into one selected image row", () => {
+  const image = slots.find((slot) => slot.role === "chat_background")!;
+  const color = slots.find((slot) => slot.role === "chat_background_color")!;
+  render(<ProjectGroupRail groups={[image.group]} activeGroup={image.group} onSelectGroup={vi.fn()} slots={[image, color]} allSlots={slots} selectedSlotId={color.id} uploads={{}} colors={{ [color.id]: "#123456" }} selections={{ ...selections, [image.id]: "__none__" }} templateId="basic" template={template} onSelectSlot={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: new RegExp(color.label) })).toBeNull();
+  expect(screen.getByRole("button", { name: /채팅방 배경.*색상.*#123456/ })).toHaveAttribute("aria-pressed", "true");
+});
+
 function renderRail(allSlots: typeof slots, compatibilitySlots = [] as typeof slots) {
   return render(
     <ProjectGroupRail
