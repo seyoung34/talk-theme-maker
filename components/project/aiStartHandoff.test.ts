@@ -1,3 +1,4 @@
+import { AI_GENERATION_QUALITY } from "./aiQuality";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aiStartHandoffKey, takeAiStartHandoff, writeAiStartHandoff } from "@/components/project/aiStartHandoff";
 
@@ -8,7 +9,7 @@ describe("aiStartHandoff", () => {
   });
 
   it("writes and takes handoff once, then returns null", () => {
-    writeAiStartHandoff({ jobId: "job-123", concept: "치즈 고양이", platform: "ios", quality: 4 }, 1000);
+    writeAiStartHandoff({ jobId: "job-123", concept: "치즈 고양이", platform: "ios", quality: AI_GENERATION_QUALITY }, 1000);
 
     const first = takeAiStartHandoff(2000);
     expect(first).toMatchObject({

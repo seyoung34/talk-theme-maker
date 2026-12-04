@@ -75,13 +75,14 @@
 .tt-ai-agent-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tt-ai-agent-status { flex: none; font-size: 11px; }
 
-.tt-ai-composer { display: grid; gap: 8px; margin: 8px 0 0; padding: 10px 12px; border-radius: 18px; background: var(--tt-field); box-shadow: 0 0 0 1px var(--tt-line); transition: box-shadow 220ms ease; }
+.tt-ai-composer { display: grid; gap: 8px; margin: 8px 0 0; padding: 10px 12px; border-radius: 18px; background: var(--tt-field); transition: box-shadow 220ms ease; }
 .tt-ai-composer:focus-within { box-shadow: 0 0 0 2px var(--tt-ink); }
-.tt-ai-composer textarea { width: 100%; min-height: 40px; padding: 8px 0; max-height: 180px; resize: none; border: 0; outline: 0; background: transparent; color: var(--tt-ink); font-size: 13px; line-height: 1.5; }
+.tt-ai-composer textarea { width: 100%; min-width: 0; flex: 1; min-height: 36px; padding: 8px 0; max-height: 180px; resize: none; border: 0; outline: 0; background: transparent; color: var(--tt-ink); font-size: 13px; line-height: 1.5; }
 .tt-ai-composer textarea::placeholder { color: var(--tt-ink-muted); opacity: .7; }
-.tt-ai-composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; }
+.tt-ai-composer-bar { display: flex; align-items: center; gap: 8px; }
 .tt-ai-composer-select { height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--tt-ink); padding: 0 8px; font-size: 11px; font-weight: 600; }
-.tt-ai-composer-attach { display: inline-flex; height: 28px; align-items: center; gap: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--tt-ink-soft); padding: 0 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.tt-ai-composer-attach { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--tt-ink-soft); padding: 0 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.tt-ai-composer-attach:focus-within { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-ai-composer-attach:hover { background: var(--tt-surface-quiet); color: var(--tt-ink); }
 .tt-ai-composer-go { display: grid; width: 30px; height: 30px; flex: none; place-items: center; margin-left: auto; padding: 0; border: 0; border-radius: 50%; color: var(--tt-surface); background: var(--tt-ink); cursor: pointer; }
 .tt-ai-composer-go:disabled { opacity: .35; cursor: default; }
@@ -422,3 +423,5 @@
 .tt-ai-ready-callout[data-placement="below"] { transform-origin: right top; }
 @keyframes tt-ai-ready-pop { from { opacity: 0; transform: translate(-4px, -2px) scale(.72); } to { opacity: 1; transform: translate(0, 0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tt-ai-ready-callout { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) { .tt-ai-composer { transition: none; } }

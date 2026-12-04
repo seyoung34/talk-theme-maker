@@ -80,6 +80,19 @@ describe("AiSidePanel", () => {
       expect(screen.queryByRole("link", { name: "템플릿 둘러보기" })).toBeNull();
     }
   });
+  it("uses maximum quality for a new request even after restoring lower quality", async () => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const submit = vi.fn(async () => true);
+    render(<AiSidePanel {...createProps()} initialQuality={1} aiJob={{ ...result.current, submit, notice: "결과를 불러왔습니다. 확인해 주세요." }} />);
+    expect(screen.queryByText(/결과를 불러왔습니다/)).toBeNull();
+    const textarea = screen.getByRole("textbox", { name: "테마 컨셉" });
+    expect(textarea.parentElement).toHaveClass("tt-ai-composer-bar");
+    expect(screen.getByLabelText("참고 사진 첨부").parentElement?.parentElement).toBe(textarea.parentElement);
+    fireEvent.change(textarea, { target: { value: "고양이" } });
+    fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith(expect.objectContaining({ concept: "고양이", quality: 4, mode: "create" })));
+  });
+
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
@@ -172,6 +185,9 @@ describe("AiSidePanel", () => {
       expect(textarea.value).toBe("");
     });
 
+    const createCall = vi.mocked(fetch).mock.calls.find(([url]) => String(url) === "/api/ai/jobs");
+    const body = createCall?.[1]?.body as FormData;
+    expect(body.get("quality")).toBe("4");
     expect(await screen.findByText("캐릭터 v1 진행 중")).toBeTruthy();
     expect(screen.getByText("캐릭터 v1")).toBeTruthy();
     expect(screen.getByText("건너뜀")).toBeTruthy();
@@ -218,20 +234,13 @@ describe("AiSidePanel", () => {
     expect(textarea.value).toBe("지워지면 안 됨");
   });
 
-  it("supports custom quality dropdown and gates bubble structure select", () => {
+  it("hides quality selection and gates bubble structure select", () => {
     const props = createProps();
     const { rerender } = render(<AiSidePanelHarness {...props} showBubbleStructureOption={false} />);
 
     expect(screen.queryByLabelText("말풍선 구조")).toBeNull();
 
-    const qualityTrigger = screen.getByRole("button", { name: "품질" });
-    expect(qualityTrigger.textContent).toContain("표준");
-    fireEvent.click(qualityTrigger);
-
-    const listbox = screen.getByRole("listbox", { name: "품질 선택" });
-    expect(listbox).toBeTruthy();
-    fireEvent.click(screen.getByRole("option", { name: /최고/ }));
-    expect(qualityTrigger.textContent).toContain("최고");
+    expect(screen.queryByRole("button", { name: "품질" })).toBeNull();
 
     rerender(<AiSidePanelHarness {...props} showBubbleStructureOption />);
     expect(screen.getByLabelText("말풍선 구조")).toBeTruthy();
