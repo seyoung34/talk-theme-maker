@@ -1,4 +1,5 @@
 "use client";
+import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import { readTemplateConceptParam } from "./conceptHandoff";
 import { trackAiGenerationStarted } from "@/lib/analytics/aiFunnel";
 
@@ -457,14 +458,14 @@ export default function TemplateGalleryClient() {
   ): Promise<boolean> => {
     const clickedAt = Date.now();
     const platform = readLastPlatform();
-    const idempotencyKey = getAiIdempotencyKey(input.concept, input.files, input.quality ?? 2);
+    const idempotencyKey = getAiIdempotencyKey(input.concept, input.files, AI_GENERATION_QUALITY);
     setIsSubmittingAiPrompt(true);
     setAiPromptError(null);
 
     try {
       const { jobId } = await createAiJob({
         concept: input.concept,
-        quality: input.quality ?? 2,
+        quality: AI_GENERATION_QUALITY,
         bubbleStructure: "auto",
         references: input.files,
         idempotencyKey,
@@ -475,7 +476,7 @@ export default function TemplateGalleryClient() {
         platform,
       });
       trackAiGenerationStarted({ entry: "template_prompt", platform, has_references: input.files.length > 0, reference_count: input.files.length });
-      writeAiStartHandoff({ jobId, concept: input.concept, platform, quality: input.quality }, clickedAt);
+      writeAiStartHandoff({ jobId, concept: input.concept, platform, quality: AI_GENERATION_QUALITY }, clickedAt);
       launchTemplateStart(
         {
           payload: { templateId: "basic", platform, editMode: "user" },

@@ -16,7 +16,7 @@ import {
   type KeyboardEvent,
   type UIEvent,
 } from "react";
-import { AlertTriangle, ArrowUp, Check, ChevronDown, Circle, ImagePlus, Loader2, Minus, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, ArrowUp, Check, ChevronDown, Circle, Plus, Loader2, Minus, RotateCcw, X } from "lucide-react";
 import type { UseAiJobReturn } from "@/components/project/hooks/useAiJob";
 import type {
   ApplyEngineResultOutcome,
@@ -46,7 +46,7 @@ import { AiRevisionCompare } from "./AiRevisionCompare";
 const SCROLLBAR_IDLE_MS = 850;
 
 import { aiGalleryImages } from "./aiGalleryImages";
-import { QUALITY_OPTIONS } from "./aiQuality";
+import { AI_GENERATION_QUALITY } from "./aiQuality";
 
 const BUBBLE_OPTIONS: ReadonlyArray<{ value: AiBubbleStructureOption; label: string }> = [
   { value: "auto", label: "자동" },
@@ -187,91 +187,6 @@ function AssetThumbnail({
   );
 }
 
-function QualityDropdown({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (next: number) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const selected = QUALITY_OPTIONS.find((option) => option.value === value) ?? QUALITY_OPTIONS[1];
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label="품질"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className="tt-press inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-tt-ink hover:bg-tt-surface-quiet"
-      >
-        <span>{selected.label}</span>
-        <ChevronDown size={12} aria-hidden="true" className={open ? "rotate-180 transition-transform" : "transition-transform"} />
-      </button>
-
-      {open && (
-        <div
-          role="listbox"
-          aria-label="품질 선택"
-          className="absolute bottom-full left-0 z-30 mb-1.5 min-w-[196px] rounded-2xl bg-tt-surface p-1.5 shadow-tt-panel"
-        >
-          {QUALITY_OPTIONS.map((option) => {
-            const isSelected = option.value === value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                }}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors ${
-                  isSelected ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft hover:bg-tt-surface-faint hover:text-tt-ink"
-                }`}
-              >
-                <span className="grid gap-0.5">
-                  <span className="text-[11px] font-semibold text-tt-ink">{option.label}</span>
-                  <span className="text-[10px] text-tt-ink-muted">{option.description}</span>
-                </span>
-                {isSelected && <Check size={13} aria-hidden="true" className="shrink-0 text-tt-ink" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function renderStepIcon(status: string) {
   if (status === "running") return <Loader2 />;
   if (status === "succeeded") return <Check />;
@@ -317,7 +232,7 @@ export type AiSidePanelProps = {
 
 export function AiSidePanel({
   aiProject, currentRoleDraft, selectedSlot, platform, templateId, onPreviewRevision, onApplyEngineRevision,
-  presentation = "desktop", onDirectEdit, initialQuality = 2,
+  presentation = "desktop", onDirectEdit, initialQuality = AI_GENERATION_QUALITY,
   aiJob,
   applying,
   canUndoAiApply,
@@ -336,8 +251,7 @@ export function AiSidePanel({
   const [routing, setRouting] = useState(false);
   const [removedChip, setRemovedChip] = useState<string>();
   const chip = selectedSlot && selectedSlot.id !== removedChip ? chipForSlot(selectedSlot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
-  const [quality, setQuality] = useState<number>(initialQuality);
-  useEffect(() => { setQuality(initialQuality); }, [initialQuality]);
+
   const [bubbleStructure, setBubbleStructure] = useState<AiBubbleStructureOption>("auto");
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -358,7 +272,6 @@ export function AiSidePanel({
     downloading,
     isGenerating,
     error,
-    notice,
     staged,
     canRetry,
     submit,
@@ -422,7 +335,7 @@ export function AiSidePanel({
         return;
       }
       const ok = await submit({
-        concept: pendingConcept, quality,
+        concept: pendingConcept, quality: AI_GENERATION_QUALITY,
         bubbleStructure: showBubbleStructureOption ? bubbleStructure : "auto",
         files, mode: "create",
       });
@@ -472,7 +385,7 @@ export function AiSidePanel({
     if (!staged) return;
     setError(null);
     setNotice(null);
-    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? quality });
+    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality });
     if (!outcome.ok) {
       const detail = outcome.issues?.[0];
       setError(detail ? `적용하지 못했습니다: ${detail}` : `적용하지 못했습니다 (${outcome.reason}).`);
@@ -646,13 +559,6 @@ export function AiSidePanel({
         </div>
       )}
 
-      {notice && (
-        <p role="status" className="tt-ai-hint">
-          {notice}
-        </p>
-      )}
-
-
       {chip && aiProject && !newGeneration && <p className="text-xs">{chip.labelKo} <button type="button" onClick={() => setRemovedChip(selectedSlot?.id)}>칩 빼기</button>{chip.kind !== "editable" && <span>{chip.guideKo}</span>}</p>}
       {chooseIntent && !newGeneration && <div role="group" aria-label="요청 방식 선택" className="grid gap-2">
         <button type="button" disabled={routing} onClick={() => { setChooseIntent(false); if (aiProject) void aiJob.submitRevision({ jobId: aiProject.jobId, instruction: concept.trim() }, { appliedRevision: aiProject.appliedRevision }); }}>수정할 요소 고르기 / 부분 수정</button>
@@ -683,49 +589,27 @@ export function AiSidePanel({
           </div>
         )}
 
-        <textarea
-          id={conceptId}
-          aria-label="테마 컨셉"
-          value={concept}
-          onChange={(event) => setConcept(event.target.value)}
-          onKeyDown={handleTextareaKeyDown}
-          rows={1}
-          maxLength={500}
-          placeholder="예: 비 오는 날 창가에서 졸고 있는 치즈 고양이, 포근한 파스텔 톤"
-        />
-
         <div className="tt-ai-composer-bar">
-          {files.length < MAX_REFERENCES && (
-            <label className="tt-ai-composer-attach tt-press" title="참조 사진 추가 (최대 4장)">
-              <ImagePlus size={13} aria-hidden="true" />
-              <span>사진</span>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                multiple
-                onChange={handlePickFiles}
-                className="sr-only"
-              />
-            </label>
-          )}
-
-          <QualityDropdown value={quality} onChange={setQuality} />
-
-          {showBubbleStructureOption && (
-            <select
-              aria-label="말풍선 구조"
-              value={bubbleStructure}
-              onChange={(event) => setBubbleStructure(event.target.value as AiBubbleStructureOption)}
-              className="tt-ai-composer-select"
-            >
-              {BUBBLE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          )}
-
+          <label className="tt-ai-composer-attach tt-press" title="참고 사진 첨부">
+            <Plus size={16} aria-hidden="true" />
+            <input type="file" aria-label="참고 사진 첨부" accept="image/png,image/jpeg,image/webp" multiple
+              disabled={files.length >= MAX_REFERENCES} onChange={handlePickFiles} className="sr-only" />
+          </label>
+          <textarea
+            id={conceptId}
+            aria-label="테마 컨셉"
+            value={concept}
+            ref={(element) => { if (element && !concept) element.style.height = "auto"; }}
+            onChange={(event) => {
+              setConcept(event.target.value);
+              event.target.style.height = "auto";
+              event.target.style.height = `${Math.min(event.target.scrollHeight, 180)}px`;
+            }}
+            onKeyDown={handleTextareaKeyDown}
+            rows={1}
+            maxLength={500}
+            placeholder="어떤 테마를 만들까요?"
+          />
           <button
             type="submit"
             aria-label="생성 요청"
@@ -741,6 +625,21 @@ export function AiSidePanel({
             )}
           </button>
         </div>
+          {showBubbleStructureOption && (
+            <select
+              aria-label="말풍선 구조"
+              value={bubbleStructure}
+              onChange={(event) => setBubbleStructure(event.target.value as AiBubbleStructureOption)}
+              className="tt-ai-composer-select"
+            >
+              {BUBBLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
+
       </form>
 
       {config && !config.engineConfigured && (
