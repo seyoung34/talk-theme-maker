@@ -51,11 +51,11 @@ export function MobileEditActionBar({
       aria-hidden={!visible}
     >
       <div className={allowCalloutOverflow ? "min-h-0 px-1 pb-2 pt-[max(0.25rem,env(safe-area-inset-top))]" : "min-h-0 overflow-hidden px-1 pb-2 pt-[max(0.25rem,env(safe-area-inset-top))]"}>
-        <div className="flex min-h-12 items-center justify-between gap-2 rounded-2xl border border-tt-line bg-tt-surface/95 px-2 py-1.5 backdrop-blur-md">
+        <div className="flex min-h-12 items-center justify-between gap-2  px-2 py-1.5">
           <button
             type="button"
             onClick={onBack}
-            className="grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface-faint text-tt-ink transition hover:bg-tt-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-tt-ink transition hover:bg-tt-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
             aria-label="편집 종료"
             tabIndex={hiddenTabIndex}
           >
@@ -66,32 +66,32 @@ export function MobileEditActionBar({
             {templateName ? (
               <p className="truncate text-sm font-semibold leading-5 text-tt-ink">{templateName}</p>
             ) : null}
-            <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="flex text-[11px] leading-4" />
+            <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="sr-only" />
           </div>
 
           <div className="flex min-w-0 shrink-0 justify-end gap-1.5">
-            {aiControl ? <div className="relative"><AiReadyCallout onVisibilityChange={setCalloutVisible} placement="below" resultKey={visible ? aiControl.resultKey : undefined} open={Boolean(aiControl.open)} onOpen={aiControl.onOpen} /><button type="button" onClick={aiControl.onOpen} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} tabIndex={hiddenTabIndex} className="relative grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button></div> : null}
+            {aiControl ? <div className="relative"><AiReadyCallout onVisibilityChange={setCalloutVisible} placement="below" resultKey={visible ? aiControl.resultKey : undefined} open={Boolean(aiControl.open)} onOpen={aiControl.onOpen} /><button type="button" onClick={aiControl.onOpen} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} tabIndex={hiddenTabIndex} className="relative grid size-11 shrink-0 place-items-center rounded-xl text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button></div> : null}
             <button
               type="button"
-              className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-tt-surface px-3 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-faint disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+              className="tt-press inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-faint disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
               onClick={onSave}
               disabled={isSaving}
               tabIndex={hiddenTabIndex}
               aria-label={isSaving ? "저장 중" : isAdminMode ? "시스템 템플릿 저장" : "템플릿 저장"}
             >
               {isAdminMode ? <ShieldCheck size={15} strokeWidth={2.2} aria-hidden="true" /> : <Save size={15} strokeWidth={2.2} aria-hidden="true" />}
-              <span>{isSaving ? "저장 중" : "저장"}</span>
+
             </button>
             <button
               type="button"
-              className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-tt-ink px-3 text-xs font-bold text-tt-surface transition hover:bg-tt-ink-soft disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+              className="tt-press inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-tt-ink transition hover:bg-tt-ink-soft disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
               onClick={onExport}
               disabled={isPreparingExport || isExporting}
               tabIndex={hiddenTabIndex}
               aria-label={isExporting ? "다운로드 준비 중" : isPreparingExport ? "다운로드 준비 중" : "테마 다운로드"}
             >
               <Download size={15} strokeWidth={2.2} aria-hidden="true" />
-              <span>{isExporting ? "다운로드 준비 중" : isPreparingExport ? "준비 중" : "다운로드"}</span>
+
             </button>
           </div>
         </div>

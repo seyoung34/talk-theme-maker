@@ -89,3 +89,15 @@ describe("useUploadPreviewUrls", () => {
     expect(revokeObjectURL).not.toHaveBeenCalled();
   });
 });
+
+it("reuses a File URL when platform projection changes entry ids", () => {
+ const file = new File(["x"], "shared.png");
+ const { result, rerender, unmount } = renderHook(({ uploads }) => useUploadPreviewUrls(uploads), { initialProps: { uploads: { a: [{ id: "android", file }] } as SlotUploads } });
+ const url = result.current.android;
+ rerender({ uploads: { b: [{ id: "ios", file }] } });
+ expect(result.current.ios).toBe(url);
+ expect(createObjectURL).toHaveBeenCalledTimes(1);
+ expect(revokeObjectURL).not.toHaveBeenCalled();
+ unmount();
+ expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+});

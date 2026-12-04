@@ -228,7 +228,7 @@ function QualityDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="tt-press inline-flex h-7 items-center gap-1 rounded-full border border-tt-line bg-tt-surface px-2.5 text-[11px] font-semibold text-tt-ink hover:bg-tt-surface-quiet"
+        className="tt-press inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold text-tt-ink hover:bg-tt-surface-quiet"
       >
         <span>{selected.label}</span>
         <ChevronDown size={12} aria-hidden="true" className={open ? "rotate-180 transition-transform" : "transition-transform"} />
@@ -238,7 +238,7 @@ function QualityDropdown({
         <div
           role="listbox"
           aria-label="품질 선택"
-          className="absolute bottom-full left-0 z-30 mb-1.5 min-w-[196px] rounded-2xl border border-tt-line bg-tt-surface p-1.5 shadow-tt-panel"
+          className="absolute bottom-full left-0 z-30 mb-1.5 min-w-[196px] rounded-2xl bg-tt-surface p-1.5 shadow-tt-panel"
         >
           {QUALITY_OPTIONS.map((option) => {
             const isSelected = option.value === value;
@@ -507,7 +507,7 @@ export function AiSidePanel({
 
   return (
     <div
-      className={`tt-ai-drawer tt-auto-scrollbar min-h-0 flex-1 overflow-y-auto ${presentation === "mobile" ? "tt-ai-drawer-mobile" : ""}`}
+      className={`tt-ai-drawer tt-auto-scrollbar min-h-0 flex flex-col flex-1 overflow-y-auto [&>*]:shrink-0 ${presentation === "mobile" ? "tt-ai-drawer-mobile" : ""}`}
       onScroll={onScrollActivity}
     >
 
@@ -580,7 +580,7 @@ export function AiSidePanel({
                   <button
                     type="button"
                     onClick={cancel}
-                    className="rounded-full border border-tt-line bg-tt-surface px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft hover:text-tt-ink"
+                    className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft hover:text-tt-ink"
                   >
                     취소
                   </button>
@@ -803,14 +803,7 @@ export function AiSidePanel({
               </p>
             )}
 
-            <button
-              type="button"
-              onClick={() => void handleApplyToEditor()}
-              disabled={applying || isGenerating}
-              className="tt-press inline-flex min-h-9 w-full items-center justify-center rounded-full border border-tt-line-strong bg-tt-ink px-3 py-2 text-xs font-bold text-tt-surface transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-45"
-            >
-              {applying ? "적용 중..." : "/edit에 적용"}
-            </button>
+
           </>
         ) : (
           <p className="tt-ai-hint" role="status">
@@ -851,6 +844,17 @@ export function AiSidePanel({
         </section>
       )}
 
+      <footer className="sticky bottom-0 z-10 mt-auto bg-tt-surface py-3">
+            <button
+              type="button"
+              onClick={() => void handleApplyToEditor()}
+              disabled={!staged || applying || isGenerating}
+              className="tt-press inline-flex min-h-9 w-full items-center justify-center rounded-full border border-tt-line-strong bg-tt-ink px-3 py-2 text-xs font-bold text-tt-surface transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-45"
+            >
+              {applying ? "적용 중..." : "테마에 적용하기"}
+            </button>
+{isGenerating && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">생성이 끝나면 적용할 수 있어요</p>}
+</footer>
       {previewImage && <AssetPreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />}
     </div>
   );

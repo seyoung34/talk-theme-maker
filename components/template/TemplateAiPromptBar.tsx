@@ -12,7 +12,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { ArrowUp, LoaderCircle, Plus, X } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
+import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import { QUALITY_OPTIONS } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { spring } from "@/lib/motion";
@@ -49,7 +49,7 @@ type AttachedReference = {
 };
 
 const MAX_TEXTAREA_HEIGHT_PX = 160;
-const CONCEPT_PLACEHOLDER = "예: 비 오는 날 창가에서 졸고 있는 치즈 고양이, 포근한 파스텔 톤";
+const CONCEPT_EXAMPLES = ["비 오는 날 창가에서 졸고 있는 치즈 고양이, 포근한 파스텔 톤", "달빛 아래 작은 토끼와 보랏빛 밤하늘", "푸른 바다를 헤엄치는 고래, 시원한 여름", "크림색 바탕에 손으로 그린 작은 꽃", "따뜻한 카페의 곰 인형과 커피 한 잔"];
 
 function isAllowedReferenceType(type: string): boolean {
   return (REFERENCE_TYPES as readonly string[]).includes(type);
@@ -64,12 +64,22 @@ export default function TemplateAiPromptBar({
   onSubmit,
   onOpenSuggestion,
 }: TemplateAiPromptBarProps) {
+  const reducedMotion = useReducedMotion();
+  const [focused, setFocused] = useState(false);
+  const [example, setExample] = useState(0);
+  useEffect(() => { setExample(Math.floor(Math.random() * CONCEPT_EXAMPLES.length)); }, []);
   const [quality, setQuality] = useState(2);
   const [concept, setConcept] = useState(initialConcept);
   const [attachments, setAttachments] = useState<AttachedReference[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isMultiline, setIsMultiline] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+
+  useEffect(() => {
+    if (focused || concept || busy || reducedMotion) return;
+    const timer = window.setInterval(() => setExample((index) => (index + 1) % CONCEPT_EXAMPLES.length), 6000);
+    return () => window.clearInterval(timer);
+  }, [focused, concept, busy, reducedMotion]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -298,6 +308,8 @@ export default function TemplateAiPromptBar({
               <Plus className="size-4" aria-hidden="true" />
             </button>
 
+            <div className="relative min-w-0 flex-1">
+            {!concept && <motion.span key={example} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.8 }} className="pointer-events-none absolute inset-0 overflow-hidden py-1.5 text-base sm:text-sm font-medium leading-6 text-tt-ink-muted">{CONCEPT_EXAMPLES[example]}</motion.span>}
             <textarea
               ref={textareaRef}
               rows={1}
@@ -305,12 +317,14 @@ export default function TemplateAiPromptBar({
               value={concept}
               disabled={busy}
               aria-label="테마 컨셉"
-              placeholder={CONCEPT_PLACEHOLDER}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
               onChange={handleConceptChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              className="max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
+              className="w-full max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
             />
+            </div>
 
             <button
               type="submit"

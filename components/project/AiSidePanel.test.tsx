@@ -61,9 +61,9 @@ describe("AiSidePanel", () => {
     const props = createProps({ lastSummary: null });
     vi.mocked(props.onApplyEngineResult).mockResolvedValue({ ok: true, summary: { name: "test", report: emptyReport(), unmapped: [], bubbleFallback: fallback ? { issues: ["stub"], canRetry: true } : null } });
     render(<AiSidePanel {...props} aiJob={aiJob} platform="ios" />);
-    fireEvent.click(screen.getByRole("button", { name: "/edit에 적용" }));
+    fireEvent.click(screen.getByRole("button", { name: "테마에 적용하기" }));
     await waitFor(() => expect(track).toHaveBeenCalledWith("ai_result_applied", { platform: "ios", applied_revision: fixture.manifest.revision, has_bubble_fallback: fallback }));
-    fireEvent.click(screen.getByRole("button", { name: "/edit에 적용" }));
+    fireEvent.click(screen.getByRole("button", { name: "테마에 적용하기" }));
     await waitFor(() => expect(props.onApplyEngineResult).toHaveBeenCalledTimes(2));
     expect(track.mock.calls.filter(([name]) => name === "ai_result_applied")).toHaveLength(1);
     track.mockRestore();
@@ -113,7 +113,7 @@ describe("AiSidePanel", () => {
 
     expect(screen.getByRole("heading", { name: "나만의 테마 에셋" })).toBeTruthy();
 
-    const applyButton = await screen.findByRole("button", { name: "/edit에 적용" });
+    const applyButton = await screen.findByRole("button", { name: "테마에 적용하기" });
     fireEvent.click(applyButton);
 
     await waitFor(() => {

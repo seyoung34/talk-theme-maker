@@ -85,10 +85,10 @@ describe("importEnginePlatform", () => {
         }
       });
 
-      it("keeps engine colors out of the auto-color link so the editor does not recompute them", () => {
+      it("preserves automatic color recipes after engine import", () => {
         const autoSlots = manifest.slots[platform].filter((slot) => slot.status === "color" && slots.find((candidate) => candidate.id === slot.slotId)?.autoColorRecipe);
         expect(autoSlots.length).toBeGreaterThan(0);
-        for (const slot of autoSlots) expect(result.draft.candidateSelections[slot.slotId]).not.toBe(autoMainPaletteCandidateId);
+        for (const slot of autoSlots) expect(result.draft.candidateSelections[slot.slotId]).toBe(autoMainPaletteCandidateId);
       });
 
       it("leaves app-default and bubble slots alone and counts them", () => {

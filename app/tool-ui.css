@@ -79,9 +79,9 @@
 .tt-ai-composer:focus-within { box-shadow: 0 0 0 2px var(--tt-ink); }
 .tt-ai-composer textarea { width: 100%; min-height: 52px; max-height: 180px; resize: none; border: 0; outline: 0; background: transparent; color: var(--tt-ink); font-size: 13px; line-height: 1.5; }
 .tt-ai-composer textarea::placeholder { color: var(--tt-ink-muted); opacity: .7; }
-.tt-ai-composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; border-top: 1px solid var(--tt-line); }
-.tt-ai-composer-select { height: 28px; border: 1px solid var(--tt-line); border-radius: 99px; background: var(--tt-surface); color: var(--tt-ink); padding: 0 8px; font-size: 11px; font-weight: 600; }
-.tt-ai-composer-attach { display: inline-flex; height: 28px; align-items: center; gap: 4px; border: 1px solid var(--tt-line); border-radius: 99px; background: var(--tt-surface); color: var(--tt-ink-soft); padding: 0 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.tt-ai-composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; }
+.tt-ai-composer-select { height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--tt-ink); padding: 0 8px; font-size: 11px; font-weight: 600; }
+.tt-ai-composer-attach { display: inline-flex; height: 28px; align-items: center; gap: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--tt-ink-soft); padding: 0 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
 .tt-ai-composer-attach:hover { background: var(--tt-surface-quiet); color: var(--tt-ink); }
 .tt-ai-composer-go { display: grid; width: 30px; height: 30px; flex: none; place-items: center; margin-left: auto; padding: 0; border: 0; border-radius: 50%; color: var(--tt-surface); background: var(--tt-ink); cursor: pointer; }
 .tt-ai-composer-go:disabled { opacity: .35; cursor: default; }
@@ -414,3 +414,6 @@
 
 .tt-ai-drawer-mobile .tt-ai-followup-form { position: sticky; bottom: 0; z-index: 1; display: flex; gap: 8px; background: var(--tt-surface); padding: 8px 0 max(8px, env(safe-area-inset-bottom)); }
 .tt-ai-drawer-mobile .tt-ai-followup-form input { flex: 1; }
+
+@keyframes tt-editor-arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: no-preference) { [data-editor-entry] { animation: tt-editor-arrive 550ms var(--tt-ease-layout) both; } }

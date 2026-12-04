@@ -27,7 +27,7 @@ import {
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
-import { autoColorAllLabel, autoColorCopy, autoColorDescription, autoColorSingleLabel, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
+import { autoColorAllLabel, autoColorCopy, autoColorSingleLabel, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
 import { getBackgroundSourcePair, getImageEditTarget } from "@/components/project/projectImporterHelpers";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
@@ -200,7 +200,7 @@ function BackgroundSourceControls({
 
   return (
     <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-[#dbe3ed] bg-[#f8fafc] p-1">
+      <div className="grid grid-cols-2 gap-1 border-b border-tt-line py-1">
         <button
           type="button"
           className={`min-h-11 rounded-xl px-3 text-[13px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "bg-white text-tt-link shadow-sm ring-1 ring-tt-line-strong" : "text-[#64748b] hover:bg-white/80 hover:text-[#0f172a]"}`}
@@ -331,11 +331,10 @@ function ColorControls({
         // 무엇을 기준으로 맞추는지 알 수 없어 같은 설명을 캡션으로 붙인다.
         <div className="grid gap-1">
           <p className="text-xs font-bold">{autoColorTitle(derivedLink.baseLabel)} · {derivedLink.linked ? autoColorCopy.on : autoColorCopy.off}</p>
-          <p className="text-[11px] text-tt-ink-soft">{autoColorDescription(derivedLink.linked, slot, derivedLink.baseLabel)}</p>
           {!derivedLink.linked && derivedLink.color ? <div className="flex items-center gap-2 text-xs"><span className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(derivedLink.color) }} />{derivedLink.color.toUpperCase()}</div> : null}
           <button
             type="button"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-tt-surface-quiet px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-45"
             disabled={derivedLink.linked}
             onClick={() => onUnlinkColor(slot)}
           >
@@ -348,11 +347,10 @@ function ColorControls({
       {slot.autoColorRecipe ? (
         <div className="grid gap-1">
         <p className="text-xs font-bold">{autoColorTitle()} · {isAutoColor ? autoColorCopy.on : autoColorCopy.off}</p>
-        <p className="text-[11px] text-tt-ink-soft">{autoColorDescription(isAutoColor, slot)}</p>
         {!isAutoColor && recommendedColor ? <div className="flex items-center gap-2 text-xs"><span className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(recommendedColor) }} />{recommendedColor.toUpperCase()}</div> : null}
         <button
           type="button"
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-tt-surface-quiet px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
           onClick={onApplyAutoColor}
           disabled={isAutoColor || !canApplyAutoColor}
         >
@@ -367,7 +365,7 @@ function ColorControls({
           {countUnlinked(autoColorSummary) > 0 ? (
           <button
             type="button"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-tt-line-strong bg-white px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-45"
             disabled={!canApplyAutoColorToAll}
             onClick={onApplyAutoColorToAll}
           >
@@ -517,7 +515,7 @@ function ImageControls({
     <button
       key="candidate-upload"
       type="button"
-      className={`grid min-w-0 place-items-center gap-1 rounded-xl border border-dashed border-tt-line-strong bg-tt-surface-quiet p-1.5 text-center text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
+      className={`grid min-w-0 place-items-center gap-1 rounded-xl p-1.5 text-center text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
       onClick={() => fileInputRefs.current[slot.id]?.click()}
     >
       <span className={`grid w-full place-items-center rounded-lg bg-white/80 ${previewAspectClassName}`}>
@@ -531,7 +529,7 @@ function ImageControls({
     <button
       key="candidate-load-more"
       type="button"
-      className={`grid min-w-0 place-items-center gap-1 rounded-xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] p-1.5 text-center text-[#475569] transition hover:border-tt-line-strong hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50 ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
+      className={`grid min-w-0 place-items-center gap-1 rounded-xl p-1.5 text-center text-[#475569] transition hover:border-tt-line-strong hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50 ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
       onClick={onLoadMoreAdminAssets}
       disabled={isLoadingAdminAssets}
       aria-label="추천 에셋 더 보기"
@@ -559,7 +557,7 @@ function ImageControls({
           aria-disabled={candidate.inherited}
           aria-label={getCandidateAccessibleName(candidate)}
           title={getCandidateAccessibleName(candidate)}
-          className={`grid w-full gap-1 rounded-xl border p-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : ""} ${candidate.selected ? "border-tt-ink bg-tt-surface-quiet" : "border-[#e5e7eb] bg-white"}`}
+          className={`grid w-full gap-1 rounded-xl p-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : ""} ${candidate.selected ? "ring-2 ring-tt-ink bg-tt-surface-quiet" : "bg-transparent"}`}
           onClick={() => {
             if (candidate.inherited) return;
             requestCandidate(candidate);
@@ -645,10 +643,10 @@ function ImageControls({
 
       {slot.editableInBubbleEditor ? (
         <>
-        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-tt-line-strong bg-tt-surface-quiet px-4 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onOpenBubbleBuilder}>
+        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onOpenBubbleBuilder}>
           <Sliders size={17} aria-hidden="true" />나만의 말풍선 만들기
         </button>
-        {pairedBubbleSlot ? <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-tt-line-strong bg-tt-surface-quiet px-4 text-[13px] font-black text-tt-link transition hover:bg-tt-stage" onClick={() => onCopyBubbleToPair(slot)}>
+        {pairedBubbleSlot ? <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-black text-tt-link transition hover:bg-tt-stage" onClick={() => onCopyBubbleToPair(slot)}>
           같은 말풍선 적용
         </button> : null}
         {selectedBubbleSlot ? <MobileBubbleEditor
