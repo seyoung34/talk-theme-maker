@@ -153,3 +153,17 @@ describe("TemplateAiPromptBar", () => {
     expect(onOpenSuggestion).toHaveBeenCalledWith("tpl-1");
   });
 });
+
+it("keeps mobile Enter for a newline and submits with the button", () => {
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+  const onSubmit = vi.fn(async () => true);
+  render(<TemplateAiPromptBar platform="ios" busy={false} error={null} suggestions={[]} onConceptChange={vi.fn()} onSubmit={onSubmit} onOpenSuggestion={vi.fn()} />);
+  const input = screen.getByRole("textbox", { name: "테마 컨셉" });
+  fireEvent.change(input, { target: { value: "봄" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(onSubmit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
+  expect(onSubmit).toHaveBeenCalledOnce();
+  cleanup();
+  vi.unstubAllGlobals();
+});

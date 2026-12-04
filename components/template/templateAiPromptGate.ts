@@ -5,7 +5,6 @@ export type TemplateAiPromptGateInput = {
   roleDraftRead: boolean;
   isAdminSession: boolean;
   devPreview: boolean;
-  isDesktop: boolean;
 };
 
 /**
@@ -20,7 +19,6 @@ export function shouldShowTemplateAiPrompt(input: TemplateAiPromptGateInput): bo
       isAdminMode: false,
       devPreview: input.devPreview,
     }) &&
-    input.roleDraftRead &&
-    input.isDesktop
+    input.roleDraftRead
   );
 }
