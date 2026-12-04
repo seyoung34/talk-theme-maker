@@ -7,7 +7,8 @@ import { showLocalTemplate } from "./localTemplate";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Info, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
+import { GalleryTabs } from "./GalleryTabs";
 import SiteHeader from "@/components/layout/SiteHeader";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import BubbleCanvasPreview from "@/components/preview/BubbleCanvasPreview";
@@ -103,8 +104,8 @@ export default function TemplateGalleryClient() {
     devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1",
   });
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
-  const [galleryTab, setGalleryTab] = useState<"theme" | "ai">("theme");
-  const activeGalleryTab = showAiPromptBar ? galleryTab : "theme";
+  const [galleryTab, setGalleryTab] = useState<"theme" | "ai" | "personal">("ai");
+  const activeGalleryTab = !showAiPromptBar && galleryTab === "ai" ? "theme" : galleryTab;
   const [templateSelection, setTemplateSelection] = useState<{ template: AiPromptTemplate; revision: number }>();
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
@@ -120,7 +121,6 @@ export default function TemplateGalleryClient() {
   const [userTemplateCardPreviewUrls, setUserTemplateCardPreviewUrls] = useState<Record<string, Record<string, string>>>({});
   const [userTemplateCardVisuals, setUserTemplateCardVisuals] = useState<Record<string, TemplatePreviewVisual>>({});
   const [isUserTemplatePreviewLoading, setIsUserTemplatePreviewLoading] = useState(false);
-  const [isUserTemplateInfoOpen, setIsUserTemplateInfoOpen] = useState(false);
   const [recentWork, setRecentWork] = useState<EditorAutosaveDraft | null>(null);
   const [isRecentWorkResolved, setIsRecentWorkResolved] = useState(false);
   const [isUserTemplatesResolved, setIsUserTemplatesResolved] = useState(false);
@@ -705,31 +705,8 @@ export default function TemplateGalleryClient() {
           />
         ) : null}
 
-        {/*
-          저장한 템플릿이 없으면 갤러리를 먼저 보여 준다(order). 저장 목록이 읽히기 전에는 이 구역을 그리지 않아
-          처음 온 사용자의 갤러리가 "비어 있는 내 템플릿" 안내 뒤로 밀렸다가 돌아오는 흔들림이 없다.
-          테두리·배경 박스는 두지 않는다 — 안쪽 카드와 겹쳐 선과 층이 늘어나기 때문이다.
-        */}
-        {isPersonalResolved && activeGalleryTab === "theme" ? (
-        <section className={`order-2 grid ${hasPersonalItems ? "gap-5 p-0 md:p-0" : "gap-3"}`}>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h2 className="font-[var(--font-display)] text-2xl font-black text-[var(--color-on-surface)] md:text-3xl">내 템플릿</h2>
-                <button
-                  type="button"
-                  aria-label="내 템플릿 안내"
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-low)] text-[var(--color-on-surface-variant)] sm:hidden"
-                  onClick={() => setIsUserTemplateInfoOpen(true)}
-                >
-                  <Info className="size-3.5" aria-hidden="true" />
-                </button>
-              </div>
-
-            </div>
-
-          </div>
-
+        {isPersonalResolved && activeGalleryTab === "personal" ? (
+        <section id="template-panel-personal" role="tabpanel" aria-labelledby="template-tab-personal" className="order-2 grid gap-5">
           {hasPersonalItems ? (
             /*
               가로 스크롤이 카드 장식을 잘라내지 않게 여백을 준다.
@@ -780,11 +757,11 @@ export default function TemplateGalleryClient() {
             </div>
           ) : (
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-semibold text-[var(--color-on-surface-variant)]">
-              아직 저장된 템플릿이 없어요.
+              아직 저장된 템플릿이 없어요 ·
               <button
                 type="button"
                 className="inline-flex items-center gap-1 font-black text-[var(--color-on-surface)] underline-offset-4 hover:underline"
-                onClick={() => setSelectedGalleryTemplateId((galleryTemplates.find(isDefaultGalleryItem) ?? galleryTemplates[0])?.id ?? null)}
+                onClick={() => setGalleryTab("theme")}
               >
                 템플릿 보기
                 <ArrowRight className="size-4" />
@@ -800,24 +777,14 @@ export default function TemplateGalleryClient() {
             <div>
               {/* 상단 소개 문구를 없앴으므로 갤러리 제목이 페이지의 h1이다 */}
               <h1 className="sr-only">템플릿 갤러리</h1>
-              <div role="tablist" className="flex gap-1 rounded-full bg-[var(--tt-surface-quiet)] p-1" aria-label="템플릿 종류">
-                {([ ["theme", "테마 템플릿"], ["ai", "AI 테마 생성 템플릿"] ] as const).filter(([id]) => id === "theme" || showAiPromptBar).map(([id, label]) => (
-                  <button key={id} id={`template-tab-${id}`} type="button" role="tab" aria-selected={activeGalleryTab === id} aria-controls={`template-panel-${id}`} tabIndex={activeGalleryTab === id ? 0 : -1} onClick={() => setGalleryTab(id)} onKeyDown={(event) => {
-                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-                    event.preventDefault();
-                    const next = !showAiPromptBar || event.key === "Home" ? "theme" : event.key === "End" ? "ai" : id === "theme" ? "ai" : "theme";
-                    setGalleryTab(next);
-                    document.getElementById(`template-tab-${next}`)?.focus();
-                  }} className={`min-h-11 rounded-full px-4 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] ${activeGalleryTab === id ? "bg-[var(--tt-surface)] text-[var(--tt-ink)] shadow-tt-card" : "text-[var(--tt-ink-muted)]"}`}>{label}</button>
-                ))}
-              </div>
+              <GalleryTabs active={activeGalleryTab} ai={showAiPromptBar} onChange={setGalleryTab} />
             </div>
           </div>
 
           {showAiPromptBar ? <div id="template-panel-ai" role="tabpanel" aria-labelledby="template-tab-ai" hidden={activeGalleryTab !== "ai"}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {aiPromptTemplates.map((template) => (
-                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => setTemplateSelection((previous) => ({ template, revision: (previous?.revision ?? 0) + 1 }))} className="group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
+                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => setTemplateSelection((previous) => ({ template, revision: (previous?.revision ?? 0) + 1 }))} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
                   <div className="relative aspect-square overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface-quiet)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={template.thumbnail} alt="" className="size-full object-cover transition-transform motion-safe:group-hover:scale-105" />
@@ -876,7 +843,6 @@ export default function TemplateGalleryClient() {
         />
       ) : null}
       {isUserTemplatePreviewLoading ? <TemplatePreviewLoadingOverlay /> : null}
-      {isUserTemplateInfoOpen ? <UserTemplateInfoModal onClose={() => setIsUserTemplateInfoOpen(false)} /> : null}
       {pendingTemplateStart && recentWork ? (
         <RecentWorkConflictDialog
           record={recentWork}
@@ -1755,26 +1721,6 @@ function RecentWorkConflictDialog({
           </button>
         </div>
       </section>
-    </div>
-  );
-}
-
-function UserTemplateInfoModal({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--tt-scrim)] p-4" role="dialog" aria-modal="true" aria-label="내 템플릿 안내" onClick={onClose}>
-      <div className="max-w-sm rounded-[24px] bg-[var(--tt-surface)] p-5 shadow-tt-dialog" onClick={(event) => event.stopPropagation()}>
-        <strong className="block text-lg font-black text-[var(--color-on-surface)]">내 템플릿 안내</strong>
-        <p className="mt-2 text-sm leading-6 text-[var(--color-on-surface-variant)]">
-          편집 상태와 직접 올린 이미지는 이 브라우저에 저장됩니다. 내보내기를 시작하면 파일 생성에 필요한 데이터가 서버로 일시 전송됩니다.
-        </p>
-        <button
-          type="button"
-          className="mt-4 w-full rounded-full bg-[var(--color-inverse-surface)] px-4 py-2.5 text-sm font-black text-[var(--color-inverse-on-surface)]"
-          onClick={onClose}
-        >
-          확인
-        </button>
-      </div>
     </div>
   );
 }

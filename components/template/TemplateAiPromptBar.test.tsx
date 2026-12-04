@@ -24,6 +24,17 @@ const dummyVisual: TemplatePreviewVisual = {
 };
 
 describe("TemplateAiPromptBar", () => {
+  it("shows the subject hint once and dismisses it on typing", () => {
+    localStorage.removeItem("tt:subject-hint:v1");
+    const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit: vi.fn(), onOpenSuggestion: vi.fn() };
+    const view = render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1 }} />);
+    expect(screen.getByText("주제만 바꿔 보세요")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "a" });
+    expect(screen.queryByText("주제만 바꿔 보세요")).toBeNull();
+    view.unmount();
+    render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 2 }} />);
+    expect(screen.queryByText("주제만 바꿔 보세요")).toBeNull();
+  });
   it("fills a selected card, selects its subject and only submits plain input explicitly", async () => {
     const onSubmit = vi.fn(async () => false);
     const onConceptChange = vi.fn();

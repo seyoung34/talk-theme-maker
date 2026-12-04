@@ -2047,7 +2047,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               >
                 {showAiSettings && roleDraftEnabled && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? <div className="pointer-events-none absolute inset-x-16 top-1 z-10 text-center" aria-live="polite"><span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>{aiJob.progress.busy ? <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text}><span className="tt-header-generation-bar" /></span> : null}</div> : null}
                 <MobileScaledPreview section={activeSection} framed={showPlatformToggle} placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
-                  <ProjectPreviewPanel {...previewProps} className="w-full h-full" />
+                  <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} className="w-full h-full" />
                 </MobileScaledPreview>
                 {mobileActionRailVisible ? (
                   <MobileEditActionRail
@@ -2276,7 +2276,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               {/* 프리뷰섹션 */}
               <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
                 <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
-              <ProjectPreviewPanel
+              <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)}
                 {...previewProps}
                 deviceFrame
                 className="aspect-[1080/2340] w-full"
