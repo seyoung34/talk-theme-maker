@@ -164,6 +164,22 @@ describe("AI engine proxy routes", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("rejects invalid job IDs and traversal on every applicable route", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const id = { params: Promise.resolve({ id: "../bad" }) };
+    const path = { params: Promise.resolve({ id: "../bad", path: ["image.png"] }) };
+    const request = () => new Request("http://localhost");
+    const responses = await Promise.all([
+      getJob(request(), id), getManifest(request(), id), getReview(request(), id),
+      getJobFile(request(), path), getReviewFile(request(), path),
+      revise(new Request("http://localhost", { method: "POST", body: "{}" }), id),
+      getReviewFile(request(), { params: Promise.resolve({ id: "job-1", path: ["%2e%2e"] }) }),
+    ]);
+    expect(responses.map((response) => response.status)).toEqual(Array(responses.length).fill(400));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("rejects excessive or unsupported reference images before contacting the engine", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
