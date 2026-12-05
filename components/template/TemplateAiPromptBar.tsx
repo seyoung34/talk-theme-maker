@@ -95,6 +95,12 @@ export default function TemplateAiPromptBar({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const syncMirrorScroll = useCallback(() => {
+    if (!textareaRef.current || !mirrorRef.current) return;
+    mirrorRef.current.scrollTop = textareaRef.current.scrollTop;
+    mirrorRef.current.scrollLeft = textareaRef.current.scrollLeft;
+  }, []);
   const attachmentsRef = useRef<AttachedReference[]>([]);
   attachmentsRef.current = attachments;
 
@@ -117,6 +123,7 @@ export default function TemplateAiPromptBar({
   const [selectionRequest, setSelectionRequest] = useState<{ text: string; subject: string } | null>(null);
   const [arrivalText, setArrivalText] = useState<string | null>(null);
   const [subjectMark, setSubjectMark] = useState<{ text: string; subject: string } | null>(null);
+  useLayoutEffect(syncMirrorScroll, [subjectMark, syncMirrorScroll]);
   useEffect(() => {
     if (!subjectMark) return;
     const hide = () => setSubjectMark(null);
@@ -467,7 +474,7 @@ export default function TemplateAiPromptBar({
 
             <div className="relative flex min-w-0 flex-1 items-center">
             <AnimatePresence>{!concept && <motion.span key={example} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reducedMotion ? 0 : 0.12 }} className="pointer-events-none absolute inset-0 flex items-center whitespace-nowrap overflow-hidden py-1.5 text-base sm:text-sm font-medium leading-6 text-tt-ink-muted">{CONCEPT_EXAMPLES[example]}</motion.span>}</AnimatePresence>
-            {subjectMark && <div aria-hidden="true" className="tt-subject-mirror pointer-events-none absolute inset-0 whitespace-pre-wrap break-words py-1.5 text-base sm:text-sm font-medium leading-6">
+            {subjectMark && <div ref={mirrorRef} aria-hidden="true" className="tt-subject-mirror pointer-events-none absolute inset-0 whitespace-pre-wrap break-words py-1.5 text-base sm:text-sm font-medium leading-6">
               {subjectMark.text.slice(0, subjectMark.text.indexOf(subjectMark.subject))}<mark>{subjectMark.subject}</mark>{subjectMark.text.slice(subjectMark.text.indexOf(subjectMark.subject) + subjectMark.subject.length)}
             </div>}
             <textarea
@@ -479,7 +486,7 @@ export default function TemplateAiPromptBar({
               aria-label="테마 컨셉"
               onFocus={() => setFocused(true)}
               onBlur={() => { setFocused(false); setSubjectMark(null); }}
-              onScroll={() => setSubjectMark(null)}
+              onScroll={syncMirrorScroll}
               onCompositionStart={() => { const visible = textareaRef.current?.value ?? conceptRef.current; cancelArrival(); arrivalInProgress.current = false; setConcept(visible); changeCallback.current(visible); }}
               onChange={handleConceptChange}
               onKeyDown={handleKeyDown}

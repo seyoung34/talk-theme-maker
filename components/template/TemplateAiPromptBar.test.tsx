@@ -52,6 +52,13 @@ describe("TemplateAiPromptBar", () => {
     await waitFor(() => expect(input).toHaveFocus());
     expect(input.value).toBe(template.promptKo);
     expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe(template.subjectHighlight);
+    const mirror = view.container.querySelector(".tt-subject-mirror") as HTMLDivElement;
+    expect(mirror.querySelector("mark")).toHaveTextContent(template.subjectHighlight);
+    input.scrollTop = 24;
+    input.scrollLeft = 8;
+    fireEvent.scroll(input);
+    expect(mirror.scrollTop).toBe(24);
+    expect(mirror.scrollLeft).toBe(8);
     expect(screen.queryByText("프롬프트를 바꿨어요")).not.toBeInTheDocument();
     view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template, revision: 2 }} />);
     expect(screen.queryByText("프롬프트를 바꿨어요")).not.toBeInTheDocument();
