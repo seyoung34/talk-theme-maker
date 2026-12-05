@@ -183,7 +183,7 @@ function EasyStepVideo({ media, label, onFail }: { media: Extract<EasyStepMedia,
         type="button"
         onClick={togglePlayback}
         aria-label={`${label} ${playing ? "일시정지" : "재생"}`}
-        className="absolute bottom-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-[#ffffff]/70 text-white backdrop-blur transition hover:bg-[#ffffff]/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        className="absolute bottom-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-black/65 text-white backdrop-blur transition hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
       </button>

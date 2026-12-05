@@ -31,16 +31,16 @@ export default async function NoticePage() {
       ) : (
         <ul className="mt-7 overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-white/92 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
           {notices.map((notice) => (
-            <li key={notice.id} className="border-b border-[#e8eff8] last:border-b-0">
+            <li key={notice.id} className="border-b border-[var(--tt-line)] last:border-b-0">
               <Link
                 href={`/notice/${notice.id}`}
                 className="flex items-center gap-4 px-5 py-5 transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:px-8"
               >
                 <span className="min-w-0 flex-1">
                   <NoticeMeta notice={notice} />
-                  <strong className="mt-2 block truncate text-[15px] font-extrabold text-[var(--color-on-surface)] sm:text-base">{notice.title}</strong>
+                  <strong className="mt-2 block truncate text-[15px] font-extrabold text-[var(--tt-ink)] sm:text-base">{notice.title}</strong>
                 </span>
-                <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-[#9fb4d0]" />
+                <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-[var(--tt-ink-muted)]" />
               </Link>
             </li>
           ))}

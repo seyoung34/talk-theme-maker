@@ -77,7 +77,7 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
       // 쿠키 동의 배너와 같은 하단 고정 슬롯 언어를 쓴다. 동의가 아직 미결정이면
       // hasResolvedAnalyticsConsent가 이 컴포넌트를 먼저 숨기므로 동의 배너와는 겹치지 않고,
       // 동의 후 남는 작은 쿠키 설정 버튼(bottom-3 left-3)과는 z-index를 낮춰 겹쳐도 그 버튼이 위에 오게 한다.
-      className="fixed inset-x-4 bottom-4 z-[150] mx-auto max-w-xl rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-4 shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:px-5"
+      className="fixed inset-x-4 bottom-4 z-[90] mx-auto max-w-xl rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-4 shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:px-5"
     >
       <button type="button" onClick={dismiss} className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full text-[var(--tt-ink-muted)] transition hover:bg-white hover:text-[var(--tt-link)]" aria-label="외부 브라우저 안내 닫기">
         <X size={16} aria-hidden="true" />

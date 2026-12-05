@@ -225,11 +225,11 @@ export default function LandingClient() {
             </div>
           </div>
 
-          <div className="hero-anim hero-anim-mockup">
+          <div className="hero-anim hero-anim-mockup order-3 lg:order-none">
             <HeroMockup active={active} />
           </div>
 
-          <div className="hero-anim hero-anim-cta w-full max-w-xl mx-auto lg:hidden">
+          <div className="hero-anim hero-anim-cta order-2 w-full max-w-xl mx-auto lg:hidden">
             <HeroActions viewportGroup="mobile" />
           </div>
         </div>
@@ -824,14 +824,14 @@ function SignupOfferSection() {
 
 function HeroMockup({ active }: { active: Subject }) {
   return (
-    <div className="relative flex min-h-[340px] items-center justify-center md:min-h-[640px]">
+    <div className="relative flex min-h-[300px] items-center justify-center md:min-h-[640px]">
       <div className="pointer-events-none absolute left-1/2 top-1/2 h-[620px] w-[620px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_62%)] blur-2xl" />
       <div
         className="pointer-events-none absolute left-1/2 top-1/2 h-[86%] w-[88%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_64%)] blur-3xl"
       />
 
       <div
-        className="relative w-[min(56vw,232px)] pt-2 md:w-[356px] md:pt-10 motion-safe:animate-[float-soft_8s_ease-in-out_infinite]"
+        className="relative w-[min(48vw,200px)] pt-2 md:w-[356px] md:pt-10 motion-safe:animate-[float-soft_8s_ease-in-out_infinite]"
         style={{ ["--float-base" as string]: "rotate(0deg)" }}
       >
         <img
@@ -839,8 +839,8 @@ function HeroMockup({ active }: { active: Subject }) {
           key={active.image}
           src={active.image}
           srcSet={`${active.image.replace(".webp", "@464.webp")} 464w, ${active.image} 712w`}
-          // 표시 폭은 모바일 min(56vw, 232px), md 이상 356px이다.
-          sizes="(min-width: 768px) 356px, 56vw"
+          // 표시 폭은 모바일 min(48vw, 200px), md 이상 356px이다.
+          sizes="(min-width: 768px) 356px, 48vw"
           alt={`${active.keyword} 테마 적용 예시`}
           width={712}
           height={1412}

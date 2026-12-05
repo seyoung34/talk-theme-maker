@@ -642,7 +642,7 @@ export function AiSidePanel({
 
       </form>
 
-      {config && !config.engineConfigured && (
+      {process.env.NODE_ENV !== "production" && config && !config.engineConfigured && (
         <button
           type="button"
           onClick={loadFixture}

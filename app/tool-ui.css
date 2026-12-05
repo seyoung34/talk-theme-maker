@@ -9,7 +9,7 @@
  * override (default focus ring, save badge) sit in @layer.
  */
 
-.tt-side-panel { position: absolute; inset: 0 auto 0 100%; z-index: 20; overflow: hidden; border-radius: 0; border-right: 1px solid var(--tt-line); background: var(--tt-surface); box-shadow: 12px 0 28px rgb(0 0 0 / 0.12); }
+.tt-side-panel { position: absolute; inset: 0 auto 0 100%; z-index: 20; overflow: hidden; border-radius: 0; border-right: 1px solid var(--tt-line); background: var(--tt-surface); box-shadow: 16px 0 36px rgb(0 0 0 / 0.22); }
 [data-theme="dark"] .tt-side-panel { box-shadow: 12px 0 28px #00000040; }
 .tt-side-panel-inner { transition: opacity var(--tt-time-panel-enter) var(--tt-ease-standard), transform var(--tt-time-press-return) var(--tt-ease-drawer-inner); }
 .tt-side-panel[data-open="false"] .tt-side-panel-inner { opacity: 0; transform: translateX(-18px); pointer-events: none; transition-duration: var(--tt-time-drawer-exit); }
@@ -453,3 +453,7 @@
 .tt-subject-mirror mark { color: transparent; border-radius: .45em; background: color-mix(in srgb, var(--tt-focus-ring) 15%, transparent); animation: tt-subject-fill 200ms ease-out; }
 @keyframes tt-subject-fill { from { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .tt-prompt-particles { display: none; } .tt-prompt-catch, .tt-subject-mirror mark { animation: none; } }
+
+/* Keep the drawer above the dimmed editor, below dialogs. */
+.tt-side-panel-dim { position: absolute; inset: 0 auto 0 100%; width: calc(100vw - 140px); z-index: 19; border: 0; background: rgb(0 0 0 / 0.10); }
+@media (max-width: 639px) { .tt-ai-composer-select { font-size: 16px; min-height: 44px; } }
