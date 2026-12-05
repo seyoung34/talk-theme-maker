@@ -10,9 +10,10 @@ export async function installMockRoutes(context, baseURL) {
     if (url.pathname === "/api/theme-assets/recommended") {
       const role = url.searchParams.get("slotRole");
       const icon = url.searchParams.get("assetKind") === "icon";
-      const file = icon ? "theme_maintab_ico_more_image.png" : "theme_splash_image.png";
+      const bubble = url.searchParams.get("assetKind") === "bubble";
+      const file = icon ? "theme_maintab_ico_more_image.png" : bubble ? "theme_chatroom_bubble_me_01_image.png" : "theme_splash_image.png";
       return json({ items: [{ id: `capture-${role}`, slotRole: role, platform: "android",
-        assetKind: url.searchParams.get("assetKind"), title: icon ? "기본 아이콘" : "파스텔 글라스",
+        assetKind: url.searchParams.get("assetKind"), title: icon ? "기본 아이콘" : bubble ? "기본 말풍선" : "파스텔 글라스",
         tags: [], fileName: file, mimeType: "image/png", storagePath: file,
         previewUrl: `${baseURL}/template-assets/basic/android/${file}`, enabled: true, createdAt: 1, updatedAt: 1 }] });
     }
