@@ -15,7 +15,7 @@ export function NoticeShell({ title, description, backHref, backLabel, children 
   children: ReactNode;
 }) {
   return (
-    <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
+    <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--tt-ink)]">
       <SiteHeader currentPath="/notice" />
       <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-8 md:py-12">
         <Link
@@ -27,7 +27,7 @@ export function NoticeShell({ title, description, backHref, backLabel, children 
         </Link>
 
         <header className="mt-6">
-          <h1 className="flex items-start gap-1.5 font-[var(--font-display)] text-[26px] font-semibold tracking-[-0.04em] text-[var(--color-on-surface)] sm:text-[32px]">
+          <h1 className="flex items-start gap-1.5 font-[var(--font-display)] text-[26px] font-semibold tracking-[-0.04em] text-[var(--tt-ink)] sm:text-[32px]">
             {title}
             {description ? <InfoTip label={`${title} 안내`}>{description}</InfoTip> : null}
           </h1>
@@ -43,7 +43,7 @@ export function NoticeMeta({ notice }: { notice: Notice }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
       {notice.pinned ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#fff2bd] px-2.5 py-1 text-[#665300]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tt-surface-quiet)] px-2.5 py-1 text-[var(--tt-ink-soft)]">
           <Pin size={12} aria-hidden="true" />
           고정
         </span>

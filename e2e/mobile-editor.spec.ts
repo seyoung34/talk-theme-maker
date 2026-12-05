@@ -296,7 +296,10 @@ test.describe("모바일 편집기", () => {
     expect(mockupBox).not.toBeNull();
     expect(ctaBox).not.toBeNull();
     expect(mockupBox!.y).toBeGreaterThan(titleBox!.y);
-    expect(ctaBox!.y).toBeGreaterThanOrEqual(mockupBox!.y + mockupBox!.height);
+    // The primary action now precedes the mockup so short in-app viewports can reach it.
+    expect(ctaBox!.y).toBeGreaterThan(titleBox!.y);
+    expect(ctaBox!.y + ctaBox!.height).toBeLessThanOrEqual(mockupBox!.y);
+    expect(ctaBox!.y + ctaBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   });
 
   test("모션 감소 설정에서는 랜딩 최종 상태를 바로 보여 준다", async ({ page }) => {

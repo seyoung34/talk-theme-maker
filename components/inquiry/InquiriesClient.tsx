@@ -119,7 +119,7 @@ export default function InquiriesClient() {
         </Link>
 
         <header className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="flex items-center gap-1.5 text-[26px] font-semibold tracking-[-0.04em] text-[var(--color-on-surface)]">
+          <h1 className="flex items-center gap-1.5 text-[26px] font-semibold tracking-[-0.04em] text-[var(--tt-ink)]">
             문의 내역
             <InfoTip label="문의 안내">
               실시간 상담이 아닙니다. 담당자가 확인한 뒤 답변을 남기며, 답변 알림은 이메일로 보내지 않으니 이 화면에서 확인해 주세요. 종료된 문의에는 답신할 수 없으며 새로 접수하시면 됩니다.
@@ -139,7 +139,7 @@ export default function InquiriesClient() {
 
         {needsLogin ? (
           <section className="mt-6 rounded-[18px] border border-[var(--tt-line)] bg-white/92 px-6 py-10 text-center shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
-            <p className="text-sm font-bold text-[var(--color-on-surface)]">문의 접수와 답변 확인은 로그인이 필요합니다.</p>
+            <p className="text-sm font-bold text-[var(--tt-ink)]">문의 접수와 답변 확인은 로그인이 필요합니다.</p>
             <p className="mt-2 text-xs font-semibold text-[var(--tt-ink-muted)]">
               로그인할 수 없거나 이미 탈퇴하셨다면 <Link href="/support" className="font-bold text-[var(--tt-link)] underline underline-offset-2">고객지원</Link>의 연락처로 보내 주세요.
             </p>
@@ -162,7 +162,7 @@ export default function InquiriesClient() {
         {composing ? (
           <section className="mt-6 rounded-[18px] border border-[var(--tt-line)] bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-extrabold text-[var(--color-on-surface)]">새 문의</h2>
+              <h2 className="text-lg font-extrabold text-[var(--tt-ink)]">새 문의</h2>
               <button type="button" onClick={() => setComposing(false)} className="inline-flex items-center gap-1 rounded-full border border-[var(--tt-line)] px-3 py-1.5 text-xs font-bold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)]">
                 <X size={13} aria-hidden="true" />
                 취소
@@ -204,14 +204,14 @@ export default function InquiriesClient() {
             </button>
             <div className="mt-4">
               <InquiryHeader inquiry={selected} />
-              <h2 className="mt-2 text-xl font-extrabold text-[var(--color-on-surface)]">{selected.title}</h2>
+              <h2 className="mt-2 text-xl font-extrabold text-[var(--tt-ink)]">{selected.title}</h2>
             </div>
             <div className="mt-5">
               <InquiryMessageList messages={selected.messages ?? []} />
             </div>
             {canReplyToInquiry(selected.status) ? (
               <div className="mt-5 grid gap-2">
-                <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-[#8a99ad]">
+                <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-[var(--tt-ink-muted)]">
                   <Clock size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
                   담당자가 확인한 뒤 답변합니다. 답변이 등록되면 이 화면에 표시됩니다.
                 </p>
@@ -238,16 +238,16 @@ export default function InquiriesClient() {
             ) : (
               <ul>
                 {inquiries.map((inquiry) => (
-                  <li key={inquiry.id} className="border-b border-[#e8eff8] last:border-b-0">
+                  <li key={inquiry.id} className="border-b border-[var(--tt-line)] last:border-b-0">
                     <button type="button" onClick={() => void open(inquiry.id)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-[var(--tt-surface-faint)] sm:px-7">
                       <span className="min-w-0 flex-1">
                         <InquiryHeader inquiry={inquiry} />
-                        <strong className="mt-1.5 block truncate text-sm font-extrabold text-[var(--color-on-surface)]">
+                        <strong className="mt-1.5 block truncate text-sm font-extrabold text-[var(--tt-ink)]">
                           {inquiry.title}
-                          {hasUnreadAnswer(inquiry) ? <span className="ml-2 rounded-full bg-[#ff6b37] px-1.5 py-0.5 text-[10px] font-bold text-white">새 답변</span> : null}
+                          {hasUnreadAnswer(inquiry) ? <span className="ml-2 rounded-full bg-[var(--tt-ink)] px-1.5 py-0.5 text-[10px] font-bold text-white">새 답변</span> : null}
                         </strong>
                       </span>
-                      <span className="shrink-0 text-[11px] font-bold text-[#8a99ad]">{formatInquiryDate(inquiry.updatedAt)}</span>
+                      <span className="shrink-0 text-[11px] font-bold text-[var(--tt-ink-muted)]">{formatInquiryDate(inquiry.updatedAt)}</span>
                     </button>
                   </li>
                 ))}

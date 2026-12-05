@@ -114,6 +114,15 @@ describe("AiSidePanel", () => {
     vi.unstubAllGlobals();
   });
 
+  it("hides the local fixture action in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      render(<AiSidePanelHarness {...createProps()} />);
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      expect(screen.queryByRole("button", { name: "테스트 픽스처 불러오기" })).toBeNull();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("does not render old header copy and applies local fixture to /edit", async () => {
     const props = createProps();
     render(<AiSidePanelHarness {...props} />);
