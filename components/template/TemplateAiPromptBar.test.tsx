@@ -1,8 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import TemplateAiPromptBar from "@/components/template/TemplateAiPromptBar";
 import { aiPromptTemplates } from "@/lib/theme/aiPromptTemplates";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
+
+const motionPreference = vi.hoisted(() => ({ reduced: false }));
+vi.mock("motion/react", async (original) => ({
+  ...await original<typeof import("motion/react")>(),
+  useReducedMotion: () => motionPreference.reduced,
+}));
 
 const dummyVisual: TemplatePreviewVisual = {
   platform: "ios",
@@ -224,4 +230,87 @@ it("keeps mobile Enter for a newline and submits with the button", () => {
   expect(onSubmit).toHaveBeenCalledOnce();
   cleanup();
   vi.unstubAllGlobals();
+});
+
+
+describe("prompt arrival cancellation", () => {
+  const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit: vi.fn(), onOpenSuggestion: vi.fn() };
+  beforeEach(() => { motionPreference.reduced = false; vi.useFakeTimers(); });
+  afterEach(() => { cleanup(); motionPreference.reduced = false; vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+
+  it("removes an in-flight orb and keeps direct input after all old frames expire", async () => {
+    const view = render(<TemplateAiPromptBar {...props} initialConcept="원문" />);
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1, origin: { x: 300, y: 500 } }} />);
+    await advance(150);
+    expect(document.querySelector(".tt-prompt-orb")).not.toBeNull();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "직접 입력" } });
+    await advance(1000);
+    expect(screen.getByRole("textbox")).toHaveValue("직접 입력");
+    expect(document.querySelector(".tt-prompt-orb")).toBeNull();
+  });
+
+  it("retargets rapidly, preserves the original undo value, and cancels on undo", async () => {
+    const view = render(<TemplateAiPromptBar {...props} initialConcept="원문" />);
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1 }} />);
+    await advance(140);
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 2 }} />);
+    await advance(140);
+    fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
+    await advance(1000);
+    expect(screen.getByRole("textbox")).toHaveValue("원문");
+    expect(props.onConceptChange).toHaveBeenLastCalledWith("원문");
+  });
+
+  it("fills immediately without flight or streaming and selects after commit for reduced motion", async () => {
+    motionPreference.reduced = true;
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 1, origin: { x: 50, y: 50 } }} />);
+    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(input.value).toBe(aiPromptTemplates[1].promptKo);
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ behavior: "instant", block: "center" });
+    await advance(32);
+    expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe("고양이");
+    expect(document.querySelector(".tt-prompt-orb")).toBeNull();
+    expect(document.querySelector(".tt-prompt-catch")).toBeNull();
+  });
+
+  it("keeps direct input when the OS motion preference changes after selection", async () => {
+    const selection = { template: aiPromptTemplates[0], revision: 1 };
+    const view = render(<TemplateAiPromptBar {...props} templateSelection={selection} />);
+    await advance(1000);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "사용자 수정" } });
+    motionPreference.reduced = true;
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={selection} />);
+    await advance(1000);
+    expect(screen.getByRole("textbox")).toHaveValue("사용자 수정");
+    expect(props.onConceptChange).toHaveBeenLastCalledWith("사용자 수정");
+    motionPreference.reduced = false;
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={selection} />);
+    await advance(1000);
+    expect(screen.getByRole("textbox")).toHaveValue("사용자 수정");
+  });
+
+  it.each([
+    { key: "c", ctrlKey: true },
+    { key: "a", ctrlKey: true },
+    { key: "c", metaKey: true },
+    { key: "a", altKey: true },
+  ])("keeps arrival running for modifier shortcut $key ($ctrlKey/$metaKey/$altKey)", async (shortcut) => {
+    render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1, origin: { x: 50, y: 50 } }} />);
+    await advance(150);
+    fireEvent.keyDown(screen.getByRole("textbox"), shortcut);
+    expect(document.querySelector(".tt-prompt-orb")).not.toBeNull();
+    await advance(1000);
+    expect(screen.getByRole("textbox")).toHaveValue(aiPromptTemplates[0].promptKo);
+  });
+
+  it("cleans an orb and pending frames when unmounted", async () => {
+    const view = render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1, origin: { x: 50, y: 50 } }} />);
+    await advance(150);
+    expect(document.querySelector(".tt-prompt-orb")).not.toBeNull();
+    view.unmount();
+    await advance(1000);
+    expect(document.querySelector(".tt-prompt-orb")).toBeNull();
+  });
 });

@@ -1,14 +1,21 @@
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { animate, type MotionValue } from "motion";
+import { selectionPresets } from "@/lib/motion";
+vi.mock("motion", async (original) => {
+ const actual = await original<typeof import("motion")>();
+ return { ...actual, animate: vi.fn((value, target) => { value.jump(target); return { stop: vi.fn() }; }) };
+});
 import { isLeadingEdge, SelectionIndicator } from "./SelectionIndicator";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("SelectionIndicator", () => {
   it("animates the leading and trailing edges separately and jumps for reduced motion", () => {
-    const animate = vi.fn().mockImplementation(() => ({ cancel: vi.fn() }));
+    const animateMock = vi.mocked(animate);
+    animateMock.mockClear();
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
-    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: vi.fn() });
     try {
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
         const x = this.dataset.item === "b" ? 60 : 0;
@@ -17,22 +24,26 @@ describe("SelectionIndicator", () => {
       });
       const view = (active: string) => <div><SelectionIndicator activeKey={active} /><button data-item="a" data-indicator-active={active === "a" ? "" : undefined}>A</button><button data-item="b" data-indicator-active={active === "b" ? "" : undefined}>B</button></div>;
       const { container, rerender } = render(view("a"));
-      expect(animate).not.toHaveBeenCalled();
+      expect(animateMock).not.toHaveBeenCalled();
       rerender(view("b"));
-      expect(animate).toHaveBeenCalledTimes(2);
-      expect(animate.mock.calls[0][0]).toEqual([{ left: "0px" }, { left: "60px" }]);
-      expect(animate.mock.calls[0][1]).toMatchObject({ duration: 460, easing: expect.stringMatching(/^linear\(/) });
-      expect(animate.mock.calls[1][0]).toEqual([{ right: "60px" }, { right: "0px" }]);
-      expect(animate.mock.calls[1][1]).toMatchObject({ duration: 460, easing: expect.stringMatching(/^linear\(/) });
-      animate.mockClear();
+      expect(animateMock).toHaveBeenCalledTimes(2);
+      expect(animateMock.mock.calls[0][2]).toMatchObject(selectionPresets.segmented.lead);
+      animateMock.mockClear();
       vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
       rerender(view("a"));
       expect(container.querySelector("span")?.style.left).toBe("0px");
-      expect(animate).not.toHaveBeenCalled();
+      expect(animateMock).not.toHaveBeenCalled();
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, "animate", original);
       else Reflect.deleteProperty(HTMLElement.prototype, "animate");
     }
+  });
+
+  it("defines synchronized segmented springs and distinct tab edges", () => {
+    expect(selectionPresets.segmented.lead).toEqual(selectionPresets.segmented.trail);
+    expect(selectionPresets.calm.lead).toMatchObject({ stiffness: 340, damping: 32 });
+    expect(selectionPresets.tab.lead).toMatchObject({ stiffness: 620, damping: 40 });
+    expect(selectionPresets.tab.trail).toMatchObject({ stiffness: 170, damping: 19 });
   });
 
   it("assigns the forward edge for both vertical and horizontal directions", () => {
@@ -46,12 +57,11 @@ describe("SelectionIndicator", () => {
   });
 
   it("retargets interrupted vertical moves between differently sized rows", () => {
-    const cancel = vi.fn();
-    const animate = vi.fn(() => ({ cancel }));
+
     vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
     vi.stubGlobal("ResizeObserver", undefined);
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
-    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+    Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: vi.fn() });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const y = this.dataset.item === "b" ? 50 : this.dataset.item === "c" ? 130 : 0;
       const height = this.dataset.item === "b" ? 60 : this.dataset.item ? 40 : 200;
@@ -59,9 +69,14 @@ describe("SelectionIndicator", () => {
     });
     const view = (active: string) => <div><SelectionIndicator activeKey={active} />{["a", "b", "c"].map(id => <button key={id} data-item={id} data-indicator-active={active === id ? "" : undefined}>{id}</button>)}</div>;
     const { container, rerender } = render(view("a"));
+    vi.mocked(animate).mockClear();
     rerender(view("c"));
+    const top = vi.mocked(animate).mock.calls[0][0] as MotionValue<number>;
+    vi.spyOn(top, "getVelocity").mockReturnValue(125);
     rerender(view("b"));
-    expect(cancel).toHaveBeenCalled();
+    expect(vi.mocked(animate).mock.calls[2][0]).toBe(top);
+    expect(vi.mocked(animate).mock.calls[2][2]).toMatchObject({ velocity: 125 });
+    expect(vi.mocked(animate).mock.calls.length).toBeGreaterThan(0);
     expect(container.querySelector("span")?.style.top).toBe("50px");
     expect(container.querySelector("span")?.style.bottom).toBe("90px");
     if (original) Object.defineProperty(HTMLElement.prototype, "animate", original);

@@ -37,7 +37,7 @@ tokens:
 | 상황 | 사용할 토큰·클래스 |
 |---|---|
 | 버튼·선택 항목 누름 | `tt-press`, CSS `--tt-press-scale`, `--tt-time-press`, `--tt-time-press-return`과 `--tt-ease-quick`; JS spring은 `spring.press` |
-| 섹션·그룹·플랫폼 선택 이동 | 항목들을 감싸는 컨테이너에 `SelectionIndicator` 하나와 `data-indicator-active`; `spring.selectionLead`, `spring.selectionTrail`, `selectionMotion` |
+| 섹션·그룹·플랫폼 선택 이동 | 항목들을 감싸는 컨테이너에 `SelectionIndicator` 하나와 `data-indicator-active`; `selectionPresets.segmented` (토글), `selectionPresets.calm` (레일), `selectionPresets.tab` (갤러리) |
 | 패널·대화상자 등장 | `spring.panel` 또는 `--tt-ease-panel`, `--tt-time-panel-enter`; Radix에는 기존 `radix-dialog-*`, `radix-popover-content` 클래스 |
 | 서랍 | 너비는 `spring.drawer`, 내부 전환은 `--tt-ease-drawer-inner`와 시간 토큰; 직접 드래그 중에는 `spring.immediate` |
 | 퇴장 | CSS `--tt-ease-exit`과 `--tt-time-dialog-exit` / `--tt-time-popover-exit` / `--tt-time-tooltip-exit` |

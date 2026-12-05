@@ -38,7 +38,7 @@ export function MobileSectionNav({
       className="relative flex w-full min-w-0 touch-pan-x snap-x snap-mandatory gap-0.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       aria-label="화면 선택"
     >
-      <SelectionIndicator activeKey={localReview?.active ? "review" : activeSection} className="rounded-xl bg-tt-surface-quiet" />
+      <SelectionIndicator preset="calm" activeKey={localReview?.active ? "review" : activeSection} className="rounded-xl bg-tt-surface-quiet" />
       {visibleSections.map((section) => {
         const active = !localReview?.active && activeSection === section;
         return (

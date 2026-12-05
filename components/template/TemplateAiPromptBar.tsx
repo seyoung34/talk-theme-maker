@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -12,7 +13,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { ArrowUp, LoaderCircle, Plus, X } from "lucide-react";
-import { MotionConfig, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { spring } from "@/lib/motion";
@@ -33,7 +34,7 @@ export type TemplateAiSuggestion = {
 };
 
 export type TemplateAiPromptBarProps = {
-  templateSelection?: { template: AiPromptTemplate; revision: number };
+  templateSelection?: { template: AiPromptTemplate; revision: number; origin?: { x: number; y: number } };
   initialConcept?: string;
   platform: ThemePlatform;
   busy: boolean;
@@ -68,6 +69,8 @@ export default function TemplateAiPromptBar({
   onOpenSuggestion,
 }: TemplateAiPromptBarProps) {
   const reducedMotion = useReducedMotion();
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const [focused, setFocused] = useState(false);
   const [subjectHint, setSubjectHint] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -111,6 +114,38 @@ export default function TemplateAiPromptBar({
     setIsMultiline(el.value.includes("\n") || el.scrollHeight > 44);
   }, []);
 
+  const [selectionRequest, setSelectionRequest] = useState<{ text: string; subject: string } | null>(null);
+  const [arrivalText, setArrivalText] = useState<string | null>(null);
+  const [subjectMark, setSubjectMark] = useState<{ text: string; subject: string } | null>(null);
+  useEffect(() => {
+    if (!subjectMark) return;
+    const hide = () => setSubjectMark(null);
+    window.addEventListener("scroll", hide, true);
+    return () => window.removeEventListener("scroll", hide, true);
+  }, [subjectMark]);
+
+  const arrivalFrame = useRef<number | null>(null);
+  const arrivalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const orbRef = useRef<HTMLDivElement | null>(null);
+  const arrivalVersion = useRef(0);
+  const arrivalInProgress = useRef(false);
+  const stopArrivalScroll = useRef<(() => void) | null>(null);
+  const cancelArrival = useCallback(() => {
+    arrivalVersion.current += 1;
+    stopArrivalScroll.current?.();
+    stopArrivalScroll.current = null;
+    if (arrivalFrame.current !== null) cancelAnimationFrame(arrivalFrame.current);
+    if (arrivalTimer.current !== null) clearTimeout(arrivalTimer.current);
+    arrivalFrame.current = null;
+    arrivalTimer.current = null;
+    orbRef.current?.remove();
+    orbRef.current = null;
+    setArrivalText(null);
+    setSelectionRequest(null);
+    setSubjectMark(null);
+    formRef.current?.classList.remove("tt-prompt-arrival", "tt-prompt-catch");
+  }, []);
+  useEffect(() => cancelArrival, [cancelArrival]);
   const initialReported = useRef(false);
   useEffect(() => {
     if (!templateSelection) return;
@@ -120,45 +155,92 @@ export default function TemplateAiPromptBar({
         setSubjectHint(true);
       }
     } catch { /* Storage may be unavailable. */ }
-    const { promptKo } = templateSelection.template;
-    if (conceptRef.current !== promptKo) {
+    const { promptKo, subjectHighlight } = templateSelection.template;
+    const wasStreaming = arrivalInProgress.current;
+    cancelArrival();
+    const version = arrivalVersion.current;
+    arrivalInProgress.current = true;
+    if (!wasStreaming && conceptRef.current !== promptKo) {
       setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
     }
     setConcept(promptKo);
     changeCallback.current(promptKo);
     setValidationError(null);
-  }, [templateSelection]);
-
-  useEffect(() => {
-    if (!templateSelection || concept !== templateSelection.template.promptKo) return;
-    const { promptKo, subjectHighlight } = templateSelection.template;
-    let timer: ReturnType<typeof setTimeout>;
-    let done = false;
-    const arrive = () => {
-      if (done) return;
-      done = true;
-      const input = textareaRef.current;
-      if (!input) return;
-      input.focus({ preventScroll: true });
-      const start = promptKo.indexOf(subjectHighlight);
-      if (start >= 0) input.setSelectionRange(start, start + subjectHighlight.length);
-      if (!reducedMotion) {
-        formRef.current?.animate?.([{ boxShadow: "0 0 0 0 var(--tt-focus-ring)" }, { boxShadow: "0 0 0 6px transparent" }], { duration: 400 });
-        input.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 400 });
-      }
+    const finish = () => {
+      if (version !== arrivalVersion.current) return;
+      arrivalFrame.current = null;
+      arrivalInProgress.current = false;
+      setArrivalText(null);
+      setSelectionRequest({ text: promptKo, subject: subjectHighlight });
     };
-    const scrolling = () => { clearTimeout(timer); timer = setTimeout(arrive, 100); };
-    const frame = requestAnimationFrame(() => {
-      const input = textareaRef.current;
-      if (!input) return;
-      syncTextareaHeight(input);
-      window.addEventListener("scroll", scrolling, { passive: true });
-      input.scrollIntoView?.({ behavior: reducedMotion ? "instant" : "smooth", block: "center" });
-      if (reducedMotion) arrive();
-      else timer = setTimeout(arrive, 100);
-    });
-    return () => { cancelAnimationFrame(frame); clearTimeout(timer); window.removeEventListener("scroll", scrolling); };
-  }, [concept, templateSelection, reducedMotion, syncTextareaHeight]);
+    if (reducedMotionRef.current) {
+      textareaRef.current?.scrollIntoView?.({ behavior: "instant", block: "center" });
+      // React commits the final controlled value before selecting its subject.
+      arrivalFrame.current = requestAnimationFrame(finish);
+      return cancelArrival;
+    }
+    setArrivalText(conceptRef.current);
+    const catchAndStream = () => {
+      if (version !== arrivalVersion.current) return;
+      orbRef.current?.remove(); orbRef.current = null;
+      const form = formRef.current;
+      if (form) { form.classList.remove("tt-prompt-arrival", "tt-prompt-catch"); void form.offsetWidth; form.classList.add("tt-prompt-arrival", "tt-prompt-catch"); }
+      const start = performance.now();
+      const stream = (now: number) => {
+        if (version !== arrivalVersion.current) return;
+        const progress = Math.min(1, (now - start) / 220);
+        setArrivalText(promptKo.slice(0, Math.max(1, Math.round(promptKo.length * progress))));
+        if (progress < 1) arrivalFrame.current = requestAnimationFrame(stream);
+        else arrivalFrame.current = requestAnimationFrame(finish);
+      };
+      arrivalFrame.current = requestAnimationFrame(stream);
+    };
+    const fly = () => {
+      arrivalTimer.current = null;
+      window.removeEventListener("scroll", scrolling);
+      if (version !== arrivalVersion.current) return;
+      if (!templateSelection.origin || !formRef.current) { catchAndStream(); return; }
+      const orb = document.createElement("div");
+      orb.className = "tt-prompt-orb";
+      orb.setAttribute("aria-hidden", "true");
+      document.body.appendChild(orb);
+      orbRef.current = orb;
+      const origin = templateSelection.origin;
+      const started = performance.now();
+      const frame = (now: number) => {
+        if (version !== arrivalVersion.current) return;
+        const rect = formRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const t = Math.min(1, (now - started) / 280);
+        const eased = 1 - (1 - t) ** 3;
+        orb.style.left = `${origin.x + (rect.left + Math.min(84, rect.width / 4) - origin.x) * eased - 5}px`;
+        orb.style.top = `${origin.y + (rect.top + rect.height / 2 - origin.y) * eased - Math.sin(Math.PI * t) * 32 - 5}px`;
+        if (t < 1) arrivalFrame.current = requestAnimationFrame(frame);
+        else catchAndStream();
+      };
+      arrivalFrame.current = requestAnimationFrame(frame);
+    };
+    const scrolling = () => { if (arrivalTimer.current !== null) clearTimeout(arrivalTimer.current); arrivalTimer.current = setTimeout(fly, 100); };
+    textareaRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    window.addEventListener("scroll", scrolling, { passive: true });
+    stopArrivalScroll.current = () => window.removeEventListener("scroll", scrolling);
+    arrivalTimer.current = setTimeout(fly, 100);
+    // Stop listening when flight starts; its destination is measured every frame.
+
+    return () => { window.removeEventListener("scroll", scrolling); cancelArrival(); };
+  }, [templateSelection, cancelArrival]);
+  useLayoutEffect(() => {
+    const input = textareaRef.current;
+    if (!selectionRequest || !input || input.value !== selectionRequest.text) return;
+    setSelectionRequest(null);
+    input.focus({ preventScroll: true });
+    const start = selectionRequest.text.indexOf(selectionRequest.subject);
+    if (start >= 0) {
+      input.setSelectionRange(start, start + selectionRequest.subject.length);
+      if (!reducedMotion) setSubjectMark(selectionRequest);
+    }
+  }, [selectionRequest, arrivalText, concept, reducedMotion]);
+  useEffect(() => { syncTextareaHeight(textareaRef.current); }, [arrivalText, concept, syncTextareaHeight]);
   useEffect(() => {
     if (!initialConcept || initialReported.current) return;
     initialReported.current = true;
@@ -216,6 +298,8 @@ export default function TemplateAiPromptBar({
   }, []);
 
   const clearAllInputs = useCallback(() => {
+    cancelArrival();
+    arrivalInProgress.current = false;
     setPreviousConcept(null);
     setConcept("");
     onConceptChange("");
@@ -228,9 +312,11 @@ export default function TemplateAiPromptBar({
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
-  }, [onConceptChange]);
+  }, [onConceptChange, cancelArrival]);
 
   const handleConceptChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    cancelArrival();
+    arrivalInProgress.current = false;
     setSubjectHint(false);
     const next = event.target.value;
     setConcept(next);
@@ -291,7 +377,15 @@ export default function TemplateAiPromptBar({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete") setSubjectHint(false);
+    const editsText = (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) || event.key === "Backspace" || event.key === "Delete";
+    if (editsText) {
+      const visible = textareaRef.current?.value ?? conceptRef.current;
+      cancelArrival();
+      arrivalInProgress.current = false;
+      setConcept(visible);
+      changeCallback.current(visible);
+    }
+    if (editsText) setSubjectHint(false);
     if (event.key !== "Enter" || event.shiftKey) return;
     if (window.matchMedia?.("(max-width: 639px), (pointer: coarse)").matches) return;
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
@@ -324,7 +418,7 @@ export default function TemplateAiPromptBar({
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
           data-expanded={expanded ? "true" : "false"}
-          className={`border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 shadow-tt-card transition-[border-radius,border-color,box-shadow] duration-[var(--tt-time-control)] ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/25 ${
+          className={`tt-prompt-form relative border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 shadow-tt-card transition-[border-radius,border-color,box-shadow] duration-[var(--tt-time-control)] ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/25 ${
             expanded ? "rounded-[var(--tt-radius-panel)]" : "rounded-[24px] sm:rounded-[var(--tt-radius-pill)]"
           } ${isDragOver ? "border-[var(--tt-ink)] ring-2 ring-[var(--tt-focus-ring)]/35" : "border-[var(--tt-line)]"}`}
         >
@@ -372,20 +466,25 @@ export default function TemplateAiPromptBar({
             </button>
 
             <div className="relative flex min-w-0 flex-1 items-center">
-            {!concept && <motion.span key={example} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.8 }} className="pointer-events-none absolute inset-0 flex items-center whitespace-nowrap overflow-hidden py-1.5 text-base sm:text-sm font-medium leading-6 text-tt-ink-muted">{CONCEPT_EXAMPLES[example]}</motion.span>}
+            <AnimatePresence>{!concept && <motion.span key={example} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reducedMotion ? 0 : 0.12 }} className="pointer-events-none absolute inset-0 flex items-center whitespace-nowrap overflow-hidden py-1.5 text-base sm:text-sm font-medium leading-6 text-tt-ink-muted">{CONCEPT_EXAMPLES[example]}</motion.span>}</AnimatePresence>
+            {subjectMark && <div aria-hidden="true" className="tt-subject-mirror pointer-events-none absolute inset-0 whitespace-pre-wrap break-words py-1.5 text-base sm:text-sm font-medium leading-6">
+              {subjectMark.text.slice(0, subjectMark.text.indexOf(subjectMark.subject))}<mark>{subjectMark.subject}</mark>{subjectMark.text.slice(subjectMark.text.indexOf(subjectMark.subject) + subjectMark.subject.length)}
+            </div>}
             <textarea
               ref={textareaRef}
               rows={1}
               maxLength={500}
-              value={concept}
+              value={arrivalText ?? concept}
               disabled={busy}
               aria-label="테마 컨셉"
               onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
+              onBlur={() => { setFocused(false); setSubjectMark(null); }}
+              onScroll={() => setSubjectMark(null)}
+              onCompositionStart={() => { const visible = textareaRef.current?.value ?? conceptRef.current; cancelArrival(); arrivalInProgress.current = false; setConcept(visible); changeCallback.current(visible); }}
               onChange={handleConceptChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              className="selection:bg-[var(--tt-focus-ring)] selection:text-[var(--tt-surface)] w-full max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
+              className="tt-prompt-input w-full max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
             />
             </div>
 
@@ -425,6 +524,8 @@ export default function TemplateAiPromptBar({
           <div role="status" className="fixed inset-x-4 bottom-6 z-[100] mx-auto flex max-w-xl items-center gap-3 rounded-[18px] bg-[var(--tt-surface)] px-4 py-3 text-sm font-bold text-[var(--tt-ink)] shadow-tt-card">
             <span className="flex-1">프롬프트를 바꿨어요</span>
             <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => {
+              cancelArrival();
+              arrivalInProgress.current = false;
               setConcept(previousConcept);
               changeCallback.current(previousConcept);
               setPreviousConcept(null);
