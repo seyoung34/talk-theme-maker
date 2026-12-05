@@ -8,7 +8,7 @@
 일반 빌드는 이 저장소를 사용하지 않는다. AI 설정은 빌드 시 `0`으로 고정한다.
 일곱 씬 전체를 찍으려면 `--scenes=template-gallery,choose-screen,change-color,pick-background,pick-icons,edit-bubble,export-dialog`를 지정한다.
 `CAPTURE_PORT=3224` 등 격리 포트를 사용하고 두 번째 프로필은 같은 오프라인 빌드에만
-`--no-build`를 사용한다. 구버전의 아래 표에서 mock의 ‘안 보임’은 fixture 도입 전 동작이다.
+`--no-build`를 사용한다.
 
 ```powershell
 # 기본: Supabase를 비운 채로 빌드하고 기동해서 찍는다 (몇 분 걸린다)
@@ -41,9 +41,9 @@ npm run capture -- --profile=guide --env=local    # 로컬 Supabase
 | | `mock` | `local` |
 |---|---|---|
 | Supabase | 비움 | 로컬 스택 |
-| 시스템 템플릿·추천 에셋 | **안 보임** | 보임 |
+| 시스템 템플릿·추천 에셋 | 촬영 전용 고정 카드·로컬 이미지 | 보임 |
 | 결정론 | 완전 | fixture에 의존 |
-| 쓰는 씬 | 편집기만 보여 주는 씬 | 갤러리·추천 에셋·말풍선 |
+| 쓰는 씬 | 가이드 7개 전체 | 실제 로컬 데이터 확인 |
 
 `local`은 `npm run dev:local`과 **같은 `.env.supabase-local`을 읽습니다.** 두 곳이 다른 값을 쓰면
 "개발에서는 보이는데 촬영에는 안 나오는" 차이가 생깁니다.
