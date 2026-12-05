@@ -43,7 +43,7 @@ export const templateGallery = {
     // **`ctx.click`으로 누른다.** 이 씬은 커서를 들이기 전에 쓰여서 원시 클릭을 쓰고 있었다.
     // 그러면 카드가 저절로 열리는 것처럼 보여, 어디를 눌러야 하는지 알려주지 못한다.
     await hold(0.7);
-    await click(cards.first());
+    await click(cards.first().getByRole("button", { name: /열기$/ }));
 
     // 상세 모달. 여기서 한 번 더 눌러야 편집기로 간다.
     const start = page.getByRole("button", { name: startLabel });
@@ -83,7 +83,7 @@ export const templateGalleryMobile = {
     }
 
     await hold(0.5);
-    await click(cards.first());
+    await click(cards.first().getByRole("button", { name: /열기$/ }));
 
     const start = page.getByRole("button", { name: startLabel });
     await start.waitFor({ state: "visible", timeout: 15_000 });

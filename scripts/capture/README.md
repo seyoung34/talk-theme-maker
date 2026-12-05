@@ -2,6 +2,19 @@
 
 웹 편집기 화면을 영상으로 찍는 러너. 가이드 영상과 홍보 릴스가 같은 골격을 쓴다.
 
+2026-12 갱신: `mock` 빌드는 `TALKTHEME_CAPTURE_FIXTURES=1`로 촬영 전용 저장소를
+연결한다. 기본 템플릿과 로컬 PNG를 사용한 카드·추천 에셋, 고정 계정/크레딧 응답을
+사용하며 외부 요청과 실제 내보내기/AI 요청은 브라우저 라우트에서 차단한다.
+일반 빌드는 이 저장소를 사용하지 않는다. AI 설정은 빌드 시 `0`으로 고정한다.
+일곱 씬 전체를 찍으려면 `--scenes=template-gallery,choose-screen,change-color,pick-background,pick-icons,edit-bubble,export-dialog`를 지정한다.
+`CAPTURE_PORT=3224` 등 격리 포트를 사용하고 두 번째 프로필은 같은 오프라인 빌드에만
+`--no-build`를 사용한다.
+
+두 결과를 QA 폴더의 `desktop` / `mobile`에 모은 다음
+`node scripts/capture/publishGuide.mjs <QA 폴더>`로 28파일만 반영한다.
+파일별 해상도·길이·바이트와 포스터 몽타주는 QA 폴더에 남긴다. 12초를 넘는 루프는
+동작을 생략하지 않고 배속하고, 1,500,000바이트를 초과하면 압축 후 다시 검사한다.
+
 ```powershell
 # 기본: Supabase를 비운 채로 빌드하고 기동해서 찍는다 (몇 분 걸린다)
 node scripts/capture/run.mjs --profile=guide
@@ -33,9 +46,9 @@ npm run capture -- --profile=guide --env=local    # 로컬 Supabase
 | | `mock` | `local` |
 |---|---|---|
 | Supabase | 비움 | 로컬 스택 |
-| 시스템 템플릿·추천 에셋 | **안 보임** | 보임 |
+| 시스템 템플릿·추천 에셋 | 촬영 전용 고정 카드·로컬 이미지 | 보임 |
 | 결정론 | 완전 | fixture에 의존 |
-| 쓰는 씬 | 편집기만 보여 주는 씬 | 갤러리·추천 에셋·말풍선 |
+| 쓰는 씬 | 가이드 7개 전체 | 실제 로컬 데이터 확인 |
 
 `local`은 `npm run dev:local`과 **같은 `.env.supabase-local`을 읽습니다.** 두 곳이 다른 값을 쓰면
 "개발에서는 보이는데 촬영에는 안 나오는" 차이가 생깁니다.

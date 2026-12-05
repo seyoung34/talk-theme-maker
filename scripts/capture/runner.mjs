@@ -11,6 +11,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { analyticsConsentDenied, assertCleanChrome, hideCaptureChromeCss } from "./pageSetup.mjs";
 import { signInLocalUser } from "./scenes/shared.mjs";
+import { installMockRoutes } from "./mockRoutes.mjs";
 import { applyToneDown, buildToneDownTokens, installCaptureOverlay, safeArea } from "./overlays.mjs";
 import { framesToVideo, posterWebp, probeVideo, toMp4, trimVideo } from "./encode.mjs";
 import { assertSceneExpectation } from "./verify.mjs";
@@ -76,6 +77,7 @@ export async function runCapture({
   }
 
   const page = await context.newPage();
+  if (captureEnv === "mock") await installMockRoutes(context, baseURL);
   const backend = createBackend({ profile, page, outDir });
 
   // 이동할 때마다 DOM이 새로 그려진다. 가늠자는 그때마다 다시 켠다.

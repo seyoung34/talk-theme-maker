@@ -6,6 +6,7 @@ export const captureChromeSelectors = {
   consentBanner: '[aria-label="분석 쿠키 동의"]',
   consentSettings: '[aria-label="분석 쿠키 설정"]',
   devIndicator: "nextjs-portal",
+  editorToast: ".tt-toast",
 };
 
 /**
@@ -48,7 +49,7 @@ export function hideCaptureChromeCss() {
     style.textContent = `
       [aria-label="분석 쿠키 동의"],
       [aria-label="분석 쿠키 설정"],
-      nextjs-portal { display: none !important; }
+      nextjs-portal, .tt-toast { display: none !important; }
       ::-webkit-scrollbar { width: 0 !important; height: 0 !important; }
       html { scrollbar-width: none !important; }
     `;

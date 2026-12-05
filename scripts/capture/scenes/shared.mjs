@@ -190,7 +190,8 @@ async function startFreshIfResumeDialog(page) {
 export async function waitForEditorReady(page) {
   await startFreshIfResumeDialog(page);
   await page.getByRole("button", { name: "편집 종료" }).waitFor({ state: "visible", timeout: 60_000 });
-  await page.locator('input[type="file"]').first().waitFor({ state: "attached", timeout: 60_000 });
+  // Unified backgrounds start in color mode; upload inputs mount only in image mode.
+  await page.getByRole("button", { name: "배경", exact: true }).first().waitFor({ state: "visible", timeout: 60_000 });
 }
 
 /**
