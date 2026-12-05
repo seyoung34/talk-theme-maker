@@ -81,6 +81,9 @@ export default function BubbleCanvasPreview({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    let active = true;
+    const render = () => {
+    if (!active) return;
     const { width, height } = getAutoBubbleSize(ctx, asset, platform, edit, text);
     canvas.width = width;
     canvas.height = height;
@@ -88,6 +91,10 @@ export default function BubbleCanvasPreview({
     drawBubble(ctx, { asset, edit, platform, x: 0, y: 0, width, height, text, fill: fillColor, textColor });
     canvas.style.width = `${Math.round(width * scale)}px`;
     canvas.style.height = `${Math.round(height * scale)}px`;
+    };
+    render();
+    void document.fonts?.ready.then(render);
+    return () => { active = false; };
   }, [asset, platform, edit, text, textColor, fillColor, scale]);
 
   return <canvas ref={canvasRef} className={className} />;

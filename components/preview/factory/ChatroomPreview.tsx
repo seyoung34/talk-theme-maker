@@ -316,6 +316,9 @@ export function ChatroomPreview({
     if (!ctx) return;
     if (expectedBubbleAssetSlotIds.some((slotId) => !bubbleAssets[slotId])) return;
 
+    let active = true;
+    const render = () => {
+    if (!active) return;
     drawChatPreview(ctx, {
       defaults: analysis.previewDefaults,
       platform,
@@ -333,6 +336,10 @@ export function ChatroomPreview({
       onHotspotsChange: setHotspots,
       onCanvasHeightChange: setContentCanvasHeight,
     });
+    };
+    render();
+    void document.fonts?.ready.then(render);
+    return () => { active = false; };
   }, [analysis.previewDefaults, bubbleAssets, bubbleEdits, compactScrollEnd, contentCanvasHeight, expectedBubbleAssetSlotIds, friendBubbleTextColor, headerForeground, myBubbleTextColor, platform, profileImage, selectedSlotId, slotByRole, unreadCountColor]);
 
   const backgroundSlot = slotByRole.chat_background;

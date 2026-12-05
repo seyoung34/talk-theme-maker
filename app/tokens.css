@@ -131,3 +131,6 @@
   --tt-scrim: rgb(0 0 0 / 0.6); --tt-decor: rgb(255 255 255 / 0.04);
   --tt-shadow-card: 0 8px 28px rgb(0 0 0 / 0.40); --tt-shadow-card-hover: 0 22px 46px rgb(0 0 0 / 0.50); --tt-shadow-dialog: 0 24px 72px rgb(0 0 0 / 0.60);
 }
+
+/* Numeric metadata keeps stable column widths as counts update. */
+@utility tt-numeric { font-variant-numeric: tabular-nums; }

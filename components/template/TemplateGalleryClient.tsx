@@ -106,7 +106,7 @@ export default function TemplateGalleryClient() {
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
   const [galleryTab, setGalleryTab] = useState<"theme" | "ai" | "personal">("ai");
   const activeGalleryTab = !showAiPromptBar && galleryTab === "ai" ? "theme" : galleryTab;
-  const [templateSelection, setTemplateSelection] = useState<{ template: AiPromptTemplate; revision: number }>();
+  const [templateSelection, setTemplateSelection] = useState<{ template: AiPromptTemplate; revision: number; origin?: { x: number; y: number } }>();
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
   const [systemUploadPreviewUrls, setSystemUploadPreviewUrls] = useState<SignedUrlCache>({});
@@ -784,11 +784,10 @@ export default function TemplateGalleryClient() {
           {showAiPromptBar ? <div id="template-panel-ai" role="tabpanel" aria-labelledby="template-tab-ai" hidden={activeGalleryTab !== "ai"}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {aiPromptTemplates.map((template) => (
-                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => setTemplateSelection((previous) => ({ template, revision: (previous?.revision ?? 0) + 1 }))} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
+                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setTemplateSelection((previous) => ({ template, revision: (previous?.revision ?? 0) + 1, origin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } })); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
                   <div className="relative aspect-square overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface-quiet)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={template.thumbnail} alt="" className="size-full object-cover transition-transform motion-safe:group-hover:scale-105" />
-                    <span className="absolute left-3 top-3 rounded-full bg-[var(--tt-surface)] px-2.5 py-1 text-xs font-bold text-[var(--tt-ink)]">AI</span>
                   </div>
                   <span className="mt-3 block px-1 text-sm font-bold text-[var(--tt-ink)] sm:text-base">{template.title}</span>
                 </button>
@@ -1183,7 +1182,7 @@ function RecentWorkDesktopContent({ record }: { record: EditorAutosaveDraft }) {
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-2">
-        <strong className="truncate text-lg font-black text-[var(--color-on-surface)]">최근 작업</strong>
+        <strong className="truncate text-lg font-bold text-[var(--color-on-surface)]">최근 작업</strong>
         <span className="shrink-0 rounded-full bg-[var(--tt-surface-quiet)] px-2.5 py-1 text-[11px] font-black text-[var(--tt-link)]">자동 저장</span>
       </div>
       <p className="mt-1 truncate text-sm font-semibold text-[var(--color-on-surface-variant)]">{record.source.templateName}</p>
@@ -1707,8 +1706,8 @@ function RecentWorkConflictDialog({
         >
           <X size={20} aria-hidden="true" />
         </button>
-        <span className="inline-flex rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1.5 text-xs font-black text-[var(--tt-link)]">자동 저장 · {formatDate(record.updatedAt)}</span>
-        <h2 id="recent-work-conflict-title" className="mt-4 pr-10 text-xl font-black text-[var(--color-on-surface)]">최근 작업이 남아 있습니다</h2>
+        <span className="inline-flex rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1.5 text-xs font-bold tt-numeric text-[var(--tt-link)]">자동 저장 · {formatDate(record.updatedAt)}</span>
+        <h2 id="recent-work-conflict-title" className="mt-4 pr-10 text-xl font-bold text-[var(--color-on-surface)]">최근 작업이 남아 있습니다</h2>
         <p className="mt-2 pr-4 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">
           선택한 템플릿으로 시작하면, 새 편집기에서 내용을 처음 바꿀 때 최근 작업이 교체됩니다.
         </p>

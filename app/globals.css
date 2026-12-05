@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./tool-ui.css";
-@import "pretendard/dist/web/static/pretendard.css";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 
 /* 사이트 전역 색상은 편집기와 같은 무채색 토큰을 공유한다. */
 :root {
@@ -48,8 +48,8 @@
   --color-on-info-container: var(--tt-ink);
   --color-on-info-container-variant: var(--tt-ink-soft);
 
-  --font-display: Pretendard, "Malgun Gothic", sans-serif;
-  --font-body: Pretendard, "Malgun Gothic", sans-serif;
+  --font-display: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
+  --font-body: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
 
   --radius-sm: 0.25rem;
   --radius-default: 0.5rem;
@@ -84,6 +84,8 @@ body {
   background: var(--color-background);
   color: var(--color-on-background);
   font-family: var(--font-body);
+  word-break: keep-all;
+  letter-spacing: -0.01em;
 }
 
 button,
@@ -206,3 +208,5 @@ select {
   /* 띠를 멈추기만 하면 밝은 부분이 그 자리에 굳는다. gradient 자체를 걷어 내 평평한 블록으로 남긴다. */
   .skeleton-shimmer { animation: none !important; background-image: none !important; }
 }
+
+h1, h2, h3 { letter-spacing: -0.02em; }
