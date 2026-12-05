@@ -13,6 +13,9 @@ import { POST as createJob } from "@/app/api/ai/jobs/route";
 import { GET as getJob } from "@/app/api/ai/jobs/[id]/route";
 import { GET as getManifest } from "@/app/api/ai/jobs/[id]/manifest/route";
 import { GET as getJobFile } from "@/app/api/ai/jobs/[id]/files/[...path]/route";
+import { GET as getReview } from "@/app/api/ai/jobs/[id]/review/route";
+import { GET as getReviewFile } from "@/app/api/ai/jobs/[id]/review-files/[...path]/route";
+import { POST as revise } from "@/app/api/ai/jobs/[id]/revisions/route";
 
 describe("AI engine proxy routes", () => {
   const originalEnv = { ...process.env };
@@ -43,6 +46,15 @@ describe("AI engine proxy routes", () => {
     expect(
       (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
     ).toBe(403);
+  });
+
+  it("blocks production when the pilot flag is disabled", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    delete process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED;
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    expect((await getConfig()).status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 
   it("reports engineConfigured=false when TALKTHEME_ENGINE_URL is empty without leaking secrets", async () => {
@@ -186,5 +198,27 @@ describe("AI engine proxy routes", () => {
     expect(timedOut.status).toBe(504);
     expect(await timedOut.text()).not.toContain("secret");
     vi.useRealTimers();
+  });
+
+  it("masks upstream failures across all proxy endpoints", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const id = { params: Promise.resolve({ id: "job-1" }) };
+    const path = { params: Promise.resolve({ id: "job-1", path: ["image.png"] }) };
+    const request = () => new Request("http://localhost");
+    const form = new FormData(); form.set("concept", "test");
+    const calls = [
+      () => createJob(new Request("http://localhost", { method: "POST", body: form })),
+      () => getJob(request(), id), () => getManifest(request(), id), () => getReview(request(), id),
+      () => getJobFile(request(), path), () => getReviewFile(request(), path),
+      () => revise(new Request("http://localhost", { method: "POST", body: JSON.stringify({ idempotencyKey: "revision-key" }) }), id),
+    ];
+    for (const call of calls) {
+      fetchSpy.mockResolvedValueOnce(Response.json({ error: "secret internal stack" }, { status: 502 }));
+      const response = await call();
+      expect(response.status).toBe(502);
+      expect(await response.text()).not.toContain("secret");
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(calls.length);
   });
 });

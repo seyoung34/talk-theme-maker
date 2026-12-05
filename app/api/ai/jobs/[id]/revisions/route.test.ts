@@ -2,7 +2,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { NextResponse } from "next/server";
 import * as proxy from "@/lib/theme/server/aiEngineProxy";
 import * as route from "./route";
-vi.mock("@/lib/theme/server/aiEngineProxy", () => ({ requireAiPilotAccess: vi.fn(), getEngineConfig: vi.fn(), isValidJobId: (id: string) => /^[\w-]+$/.test(id), buildEngineHeaders: () => ({}), engineNotConfiguredResponse: () => NextResponse.json({}, { status: 503 }) }));
+vi.mock("@/lib/theme/server/aiEngineProxy", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/theme/server/aiEngineProxy")>(), requireAiPilotAccess: vi.fn(), getEngineConfig: vi.fn() }));
 const fetchMock = vi.fn();
 beforeEach(() => {
   vi.mocked(proxy.requireAiPilotAccess).mockResolvedValue({ ok: true, ownerRef: "test" });
