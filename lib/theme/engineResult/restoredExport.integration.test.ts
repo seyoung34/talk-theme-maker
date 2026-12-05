@@ -20,6 +20,7 @@ import { composeAndroidArtwork } from "./compose/dom/composeAndroidArtwork";
 import { composedBubblesToRoleDraft } from "./compose/roleDraftPatch";
 import { defaultSideConfig, toDesignSpec } from "./compose/config";
 import { bubbleRole, type GeneratedBubbleSet } from "./compose/dom/generate";
+import { autoMainPaletteCandidateId, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
 import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
 
 // Raster encoding is a deterministic boundary here; real pixel QA lives in browser/device checks.
@@ -204,7 +205,14 @@ it("preserves hidden AI artwork through revision, autosave refresh and both real
   expect(await artwork.uploads.splash_landscape?.[0].file?.text()).toBe("canvas:2560x1440");
   const revision = liftDraftFromPlatform(createEmptyThemeDraft(), "ios").draft;
   revision.colors.main_title_color = "#FF654321";
-  const revised = mergeRevisionIntoDraft(artwork, revision, ["main_title_color"]);
+  const autoView = projectDraftToPlatform(artwork, "ios").draft;
+  const palette = { representative: "#334455", average: "#334455", top: "#223344", bottom: "#556677", accent: "#7799bb" };
+  const recommendations = buildMainPaletteRecommendations(getThemeSlots("ios"), { imageActive: true, palette, currentBackground: "#ffffff", backgroundIsAuto: true, templateAccent: "#7799bb", chatImageActive: true, chatPalette: palette, currentChatBackground: "#ffffff", passcodeImageActive: true, passcodePalette: palette });
+  for (const [slotId, value] of Object.entries(recommendations)) {
+    if (autoView.candidateSelections[slotId] === autoMainPaletteCandidateId) autoView.colors[slotId] = value;
+  }
+  const autoDraft = liftDraftFromPlatform(autoView, "ios", artwork).draft;
+  const revised = mergeRevisionIntoDraft(autoDraft, revision, ["main_title_color"]);
   const iosView = projectDraftToPlatform(revised, "ios").draft;
   await withThemeDatabaseStore(themeDatabaseStores.editorAutosaveDrafts, "readwrite", s => s.delete("editor-autosave:user"));
   await writeAutosaveDraft({ mode: "user", source: { templateId: "basic", platform: "ios", templateName: "AI" }, editor: { activeSection: "main", activeGroup: "background" }, draft: iosView, roleDraft: revised }, null);
@@ -213,6 +221,7 @@ it("preserves hidden AI artwork through revision, autosave refresh and both real
   if (!restored.ok || !restored.roleDraft) throw new Error("role restore failed");
   expect(restored.roleDraft.selections).toMatchObject(revised.selections);
   expect(restored.roleDraft.colors.main_title_color).toBe("#FF654321");
+  expect(restored.roleDraft.colors.tab_background).toBe("#556677");
   expect(Object.values(restored.roleDraft.selections)).toContain("auto-color:main-palette-v2");
   for (const platform of ["android", "ios"] as const) {
     const view = projectDraftToPlatform(restored.roleDraft, platform).draft;
