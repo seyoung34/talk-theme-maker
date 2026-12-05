@@ -435,8 +435,12 @@
 /* Unlayered globals reset textarea fonts; keep both text planes in this layer. */
 .tt-prompt-input, .tt-subject-mirror {
  box-sizing: border-box; margin: 0; border: 0; padding: 6px 0;
- font: inherit; line-height: 24px; letter-spacing: inherit; word-spacing: normal;
+ font-family: inherit; font-size: 1rem; font-weight: 500;
+ line-height: 24px; letter-spacing: inherit; word-spacing: normal;
  text-indent: 0; white-space: pre-wrap; overflow-wrap: break-word; word-break: keep-all;
+}
+@media (min-width: 640px) {
+ .tt-prompt-input, .tt-subject-mirror { font-size: 0.875rem; }
 }
 .tt-subject-mirror ~ .tt-prompt-input::selection { background: transparent; }
 @keyframes tt-prompt-arrival { 0%, 100% { opacity: 0; } 25% { opacity: 1; } }
