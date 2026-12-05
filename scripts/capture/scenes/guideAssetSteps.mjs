@@ -55,7 +55,7 @@ export const guidePickBackground = {
     await hold(0.6);
 
     // 배경 이미지 슬롯 카드. 누르면 가운데 패널에 추천 에셋 목록이 열린다.
-    await click(page.getByRole("button", { name: /배경 이미지/ }).first());
+    await click(page.getByRole("button", { name: "이미지로 설정", exact: true }).first());
     await hold(0.8);
 
     await pickFirstRecommendedAsset(ctx);
@@ -253,7 +253,7 @@ export const guideEditBubbleMobile = {
  *
  * 배경뿐 아니라 탭 아이콘에도 같은 이름들이 있어 그대로 쓴다 — 대비가 필요한 이유가 같다.
  */
-const preferredAssetTitles = ["메론소다", "딸기우유"];
+const preferredAssetTitles = ["메론소다", "딸기우유", "파스텔 글라스", "기본 아이콘"];
 
 /** 우선 후보가 보이면 그것을 누르고 true를 돌려준다. */
 async function clickPreferredCandidate({ page, click, hold }, titles) {
@@ -279,7 +279,7 @@ async function clickPreferredCandidate({ page, click, hold }, titles) {
  */
 async function pickFirstRecommendedAsset(ctx) {
   const { page, click, hold } = ctx;
-  await page.getByRole("button", { name: "추천 에셋" }).first().waitFor({ state: "visible", timeout: 20_000 });
+  await page.locator('button[aria-pressed][aria-label]').filter({ has: page.locator('img, [style*="background-image"]') }).first().waitFor({ state: "visible", timeout: 20_000 });
 
   if (await clickPreferredCandidate(ctx, preferredAssetTitles)) return;
 

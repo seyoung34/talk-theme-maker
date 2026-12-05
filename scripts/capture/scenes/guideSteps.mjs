@@ -80,7 +80,7 @@ export const guideChangeColor = {
     // 배경 그룹 안의 색상 슬롯. 카드를 눌러야 가운데 패널에 팔레트가 열린다.
     await click(page.getByRole("button", { name: "배경", exact: true }).first());
     await hold(0.5);
-    await click(page.getByRole("button", { name: /메인 배경색/ }).first());
+    await click(page.getByRole("button", { name: "색상으로 설정", exact: true }).first());
     await hold(0.7);
 
     // 팔레트 스와치는 색상 코드가 그대로 접근성 이름이다. 직접 고르는 편이 색상 코드를

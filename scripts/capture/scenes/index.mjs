@@ -79,6 +79,10 @@ const sharedScenes = [templateGallery, editorTour];
  * 갤러리를 지나는 씬은 로컬 스택 + 촬영용 seed가 있어야 한다(계획서 §2.8).
  */
 export function defaultSceneIds(profileId, environment = "mock") {
+  // The offline fixture build now supports the complete guide flow.
+  if (environment === "mock" && ["guide", "guide-mobile"].includes(profileId)) {
+    return scenesByProfile[profileId].map(scene => scene.id);
+  }
   return (scenesByProfile[profileId] ?? sharedScenes)
     .filter((scene) => environment !== "mock" || !scene.requiresLocal)
     .map((scene) => scene.id);

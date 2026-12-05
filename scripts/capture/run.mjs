@@ -32,6 +32,8 @@ const captureEnvs = {
    * 시스템 템플릿과 추천 에셋은 **보이지 않는다.**
    */
   mock: () => ({
+    TALKTHEME_CAPTURE_FIXTURES: "1",
+    NEXT_PUBLIC_AI_SETTINGS_ENABLED: "0",
     NEXT_PUBLIC_SUPABASE_URL: "",
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
     SUPABASE_SECRET_KEY: "",
