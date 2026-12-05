@@ -220,5 +220,17 @@ describe("AI engine proxy routes", () => {
       expect(await response.text()).not.toContain("secret");
     }
     expect(fetchSpy).toHaveBeenCalledTimes(calls.length);
+    vi.useFakeTimers();
+    for (const call of calls) {
+      fetchSpy.mockImplementationOnce((_url, init: RequestInit) => new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new Error("secret")));
+      }));
+      const pending = call();
+      await vi.advanceTimersByTimeAsync(30_001);
+      const response = await pending;
+      expect(response.status).toBe(504);
+      expect(await response.text()).not.toContain("secret");
+    }
+    vi.useRealTimers();
   });
 });
