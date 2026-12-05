@@ -5,6 +5,7 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 it("dismisses permanently on close and preview interaction", () => {
   const view = render(<PreviewHint />);
+  expect(screen.getByRole("status")).toHaveClass("bottom-16");
   fireEvent.click(screen.getByRole("button", { name: "미리보기 힌트 닫기" }));
   expect(screen.queryByRole("status")).toBeNull();
   view.unmount();

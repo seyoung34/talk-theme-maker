@@ -455,5 +455,5 @@
 @media (prefers-reduced-motion: reduce) { .tt-prompt-particles { display: none; } .tt-prompt-catch, .tt-subject-mirror mark { animation: none; } }
 
 /* Keep the drawer above the dimmed editor, below dialogs. */
-.tt-side-panel-dim { position: absolute; inset: 0 auto 0 100%; width: calc(100vw - 140px); z-index: 19; border: 0; background: rgb(0 0 0 / 0.10); }
+.tt-side-panel-dim { position: absolute; inset: 0 auto 0 100%; width: calc(100vw - 116px); z-index: 19; border: 0; background: rgb(0 0 0 / 0.22); backdrop-filter: blur(1.5px); }
 @media (max-width: 639px) { .tt-mobile-input { font-size: 16px; } .tt-ai-composer-select { font-size: 16px; min-height: 44px; } }

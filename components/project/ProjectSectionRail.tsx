@@ -204,6 +204,7 @@ export function ProjectSectionRail({
   if (panelContent == null) return rail;
   return <div ref={railRef} className="relative h-full w-[116px]" onKeyDown={(event) => { if (drawerOpen && event.key === "Escape") { event.stopPropagation(); closeDrawer(); } }}>
     {rail}
+    {/* Match the remaining viewport width from the 116px rail to avoid an uncovered right edge. */}
     {drawerOpen && <button type="button" className="tt-side-panel-dim" aria-label="편집 영역으로 돌아가기" onClick={closeDrawer} />}
     <motion.div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" initial={false} animate={{ width: drawerOpen ? effectiveWidth : 0 }} transition={drawerDragging || reducedMotion ? spring.immediate : spring.drawer}>
       <div className="tt-side-panel-inner relative flex h-full flex-col overflow-hidden" style={{ width: effectiveWidth }}><div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{panelContent}</div></div>
