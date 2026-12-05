@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import {
   buildEngineHeaders,
+  fetchEngine,
+  readEngineJson,
+  engineStatus,
+  engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
   requireAiPilotAccess,
@@ -22,6 +26,10 @@ export async function POST(request: Request) {
   const { baseUrl, token } = getEngineConfig();
   if (!baseUrl) return engineNotConfiguredResponse();
 
+  const contentLength = request.headers.get("content-length");
+  if (contentLength && (!/^\d+$/.test(contentLength) || Number(contentLength) > 41 * 1024 * 1024)) {
+    return NextResponse.json({ error: "요청 크기가 너무 큽니다." }, { status: 413 });
+  }
   const incoming = await request.formData().catch(() => null);
   if (!incoming) {
     return NextResponse.json({ error: "요청 형식을 읽을 수 없습니다." }, { status: 400 });
@@ -57,30 +65,42 @@ export async function POST(request: Request) {
   }
 
   const references = incoming.getAll("references");
+  const maxSize = 10 * 1024 * 1024;
+  if (references.length > 4 || references.some((item) => typeof item === "string" || item.size === 0 || item.size > maxSize) ||
+      references.reduce((total, item) => total + (typeof item === "string" ? 0 : item.size), 0) > 4 * maxSize) {
+    return NextResponse.json({ error: "참고 사진의 개수 또는 크기가 허용 범위를 초과했습니다." }, { status: 400 });
+  }
   for (const item of references) {
-    if (typeof item !== "string" && item.size > 0) {
-      outbound.append("references", item, item.name || "reference.png");
+    if (typeof item === "string" || !["image/png", "image/jpeg", "image/webp"].includes(item.type)) {
+      return NextResponse.json({ error: "지원하지 않는 참고 사진 형식입니다." }, { status: 400 });
     }
+    const bytes = new Uint8Array(await item.slice(0, 12).arrayBuffer());
+    const png = bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value);
+    const jpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+    const webp = bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+    if ((item.type === "image/png" && !png) || (item.type === "image/jpeg" && !jpeg) || (item.type === "image/webp" && !webp)) {
+      return NextResponse.json({ error: "올바르지 않은 참고 사진입니다." }, { status: 400 });
+    }
+    outbound.append("references", item, item.name || "reference.png");
   }
 
   try {
-    const upstream = await fetch(`${baseUrl}/api/engine/jobs`, {
+    const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs`, {
+      signal: request.signal,
       method: "POST",
       headers: buildEngineHeaders(access.ownerRef, token),
       body: outbound,
     });
-    const payload = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
     if (!upstream.ok) {
+      await upstream.body?.cancel();
       return NextResponse.json(
-        { error: typeof payload.error === "string" ? payload.error : "엔진 작업 생성에 실패했습니다." },
-        { status: upstream.status, headers: { "Cache-Control": "no-store" } },
+        { error: "엔진 작업 생성에 실패했습니다." },
+        { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } },
       );
     }
-    return NextResponse.json(payload, { status: upstream.status, headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json(
-      { error: "엔진 서버에 연결하지 못했습니다." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
+    const payload = (await readEngineJson(upstream)) as Record<string, unknown>;
+    return NextResponse.json(payload, { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return engineFetchError(error);
   }
 }

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import {
   buildEngineHeaders,
+  fetchEngine,
+  engineStatus,
+  safeEngineFile,
+  engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
   isValidJobId,
@@ -11,7 +15,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string; path: string[] }> },
 ) {
   if (process.env.NODE_ENV === "production") {
@@ -37,33 +41,22 @@ export async function GET(
   const encodedPath = segments.map((segment) => encodeURIComponent(segment)).join("/");
 
   try {
-    const upstream = await fetch(`${baseUrl}/api/jobs/${encodeURIComponent(id)}/files/${encodedPath}`, {
+    const upstream = await fetchEngine(`${baseUrl}/api/jobs/${encodeURIComponent(id)}/files/${encodedPath}`, {
+      signal: request.signal,
       method: "GET",
       headers: buildEngineHeaders(access.ownerRef, token),
       cache: "no-store",
     });
     if (!upstream.ok) {
-      const payload = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
+      await upstream.body?.cancel();
       return NextResponse.json(
-        { error: typeof payload.error === "string" ? payload.error : "검토 파일을 가져오지 못했습니다." },
-        { status: upstream.status, headers: { "Cache-Control": "no-store" } },
+        { error: "검토 파일을 가져오지 못했습니다." },
+        { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } },
       );
     }
 
-    const contentType = upstream.headers.get("content-type") ?? "application/octet-stream";
-    const buffer = await upstream.arrayBuffer();
-    return new NextResponse(buffer, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch {
-    return NextResponse.json(
-      { error: "엔진 서버에 연결하지 못했습니다." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
+    return safeEngineFile(upstream);
+  } catch (error) {
+    return engineFetchError(error);
   }
 }

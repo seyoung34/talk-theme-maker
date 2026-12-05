@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import {
   buildEngineHeaders,
+  fetchEngine,
+  readEngineJson,
+  engineStatus,
+  engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
   isValidJobId,
@@ -24,23 +28,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const since = new URL(request.url).searchParams.get("since");
   const query = since && /^[1-9]\d{0,5}$/.test(since) ? `?since=${since}` : "";
   try {
-    const upstream = await fetch(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/manifest${query}`, {
+    const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/manifest${query}`, {
+      signal: request.signal,
       method: "GET",
       headers: buildEngineHeaders(access.ownerRef, token),
       cache: "no-store",
     });
-    const payload = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
     if (!upstream.ok) {
+      await upstream.body?.cancel();
       return NextResponse.json(
-        { error: typeof payload.error === "string" ? payload.error : "결과 매니페스트를 가져오지 못했습니다." },
-        { status: upstream.status, headers: { "Cache-Control": "no-store" } },
+        { error: "결과 매니페스트를 가져오지 못했습니다." },
+        { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } },
       );
     }
+    const payload = (await readEngineJson(upstream)) as Record<string, unknown>;
     return NextResponse.json(payload, { status: 200, headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json(
-      { error: "엔진 서버에 연결하지 못했습니다." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
+  } catch (error) {
+    return engineFetchError(error);
   }
 }
