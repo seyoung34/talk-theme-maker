@@ -40,6 +40,9 @@ for (const activePlatform of ["android", "ios"] as const) for (const composed of
       expect(upload.file!.name).toBe(slot.fileName);
       expect(upload.file!.size).toBe(asset.bytes);
       expect(upload.file!.type).toBe(asset.mediaType);
+      expect(new Uint8Array(await upload.file!.arrayBuffer())).toEqual(
+        new Uint8Array(await fixture.files.get(slot.assetPath)!.arrayBuffer()),
+      );
     }
     const result = await assembleEngineResultForEditor(fixture.manifest, fixture.files, { activePlatform, templateId: "basic", composeBubbles: composed ? compose : async () => ({ ok: false, issues: ["stub failure"] }) });
     if (!result.ok) throw new Error(result.issues.join());
@@ -67,6 +70,7 @@ for (const activePlatform of ["android", "ios"] as const) for (const composed of
       expect(upload.file.type).toMatch(/^image\/(png|jpeg|webp)$/);
       const source = result.roleDraft.uploads[role]?.[0]?.file;
       expect(upload.file.size).toBe(source?.size);
+      expect(new Uint8Array(await upload.file.arrayBuffer())).toEqual(new Uint8Array(await source!.arrayBuffer()));
       for (const path of targets) androidFiles.push({ path, blob: upload.file });
     }
     expect(new Set(paths).size).toBe(paths.length);
