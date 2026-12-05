@@ -106,7 +106,7 @@ export default function TemplateGalleryClient() {
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
   const [galleryTab, setGalleryTab] = useState<"theme" | "ai" | "personal">("ai");
   const activeGalleryTab = !showAiPromptBar && galleryTab === "ai" ? "theme" : galleryTab;
-  const [templateSelection, setTemplateSelection] = useState<{ template: AiPromptTemplate; revision: number; origin?: { x: number; y: number } }>();
+  const [templateSelection, setTemplateSelection] = useState<{ template: AiPromptTemplate; revision: number; origin?: { x: number; y: number }; source?: { image: HTMLImageElement | null; rect: DOMRect } }>();
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
   const [systemUploadPreviewUrls, setSystemUploadPreviewUrls] = useState<SignedUrlCache>({});
@@ -784,7 +784,7 @@ export default function TemplateGalleryClient() {
           {showAiPromptBar ? <div id="template-panel-ai" role="tabpanel" aria-labelledby="template-tab-ai" hidden={activeGalleryTab !== "ai"}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {aiPromptTemplates.map((template) => (
-                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setTemplateSelection((previous) => ({ template, revision: (previous?.revision ?? 0) + 1, origin: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } })); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
+                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={(event) => { const image = event.currentTarget.querySelector("img"); const rect = (image ?? event.currentTarget).getBoundingClientRect(); setTemplateSelection((previous) => ({ template, revision: (previous?.revision ?? 0) + 1, source: { image, rect } })); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
                   <div className="relative aspect-square overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface-quiet)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={template.thumbnail} alt="" className="size-full object-cover transition-transform motion-safe:group-hover:scale-105" />

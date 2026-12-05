@@ -246,15 +246,15 @@ describe("prompt arrival cancellation", () => {
   afterEach(() => { cleanup(); motionPreference.reduced = false; vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
   const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 
-  it("removes an in-flight orb and keeps direct input after all old frames expire", async () => {
+  it("removes an in-flight particle overlay and keeps direct input after all old frames expire", async () => {
     const view = render(<TemplateAiPromptBar {...props} initialConcept="원문" />);
     view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1, origin: { x: 300, y: 500 } }} />);
     await advance(150);
-    expect(document.querySelector(".tt-prompt-orb")).not.toBeNull();
+    expect(document.querySelector(".tt-prompt-particles")).not.toBeNull();
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "직접 입력" } });
     await advance(1000);
     expect(screen.getByRole("textbox")).toHaveValue("직접 입력");
-    expect(document.querySelector(".tt-prompt-orb")).toBeNull();
+    expect(document.querySelector(".tt-prompt-particles")).toBeNull();
   });
 
   it("retargets rapidly, preserves the original undo value, and cancels on undo", async () => {
@@ -278,7 +278,7 @@ describe("prompt arrival cancellation", () => {
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ behavior: "instant", block: "center" });
     await advance(32);
     expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe("고양이");
-    expect(document.querySelector(".tt-prompt-orb")).toBeNull();
+    expect(document.querySelector(".tt-prompt-particles")).toBeNull();
     expect(document.querySelector(".tt-prompt-catch")).toBeNull();
   });
 
@@ -307,17 +307,17 @@ describe("prompt arrival cancellation", () => {
     render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1, origin: { x: 50, y: 50 } }} />);
     await advance(150);
     fireEvent.keyDown(screen.getByRole("textbox"), shortcut);
-    expect(document.querySelector(".tt-prompt-orb")).not.toBeNull();
+    expect(document.querySelector(".tt-prompt-particles")).not.toBeNull();
     await advance(1000);
     expect(screen.getByRole("textbox")).toHaveValue(aiPromptTemplates[0].promptKo);
   });
 
-  it("cleans an orb and pending frames when unmounted", async () => {
+  it("cleans an particle overlay and pending frames when unmounted", async () => {
     const view = render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1, origin: { x: 50, y: 50 } }} />);
     await advance(150);
-    expect(document.querySelector(".tt-prompt-orb")).not.toBeNull();
+    expect(document.querySelector(".tt-prompt-particles")).not.toBeNull();
     view.unmount();
     await advance(1000);
-    expect(document.querySelector(".tt-prompt-orb")).toBeNull();
+    expect(document.querySelector(".tt-prompt-particles")).toBeNull();
   });
 });

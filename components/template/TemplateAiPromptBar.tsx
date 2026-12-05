@@ -27,6 +27,8 @@ import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview"
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
 
+import { startPromptParticles, type ParticleSource } from "./promptParticles";
+
 export type TemplateAiSuggestion = {
   id: string;
   title: string;
@@ -34,7 +36,7 @@ export type TemplateAiSuggestion = {
 };
 
 export type TemplateAiPromptBarProps = {
-  templateSelection?: { template: AiPromptTemplate; revision: number; origin?: { x: number; y: number } };
+  templateSelection?: { template: AiPromptTemplate; revision: number; origin?: { x: number; y: number }; source?: ParticleSource };
   initialConcept?: string;
   platform: ThemePlatform;
   busy: boolean;
@@ -124,29 +126,22 @@ export default function TemplateAiPromptBar({
   const [arrivalText, setArrivalText] = useState<string | null>(null);
   const [subjectMark, setSubjectMark] = useState<{ text: string; subject: string } | null>(null);
   useLayoutEffect(syncMirrorScroll, [subjectMark, syncMirrorScroll]);
-  useEffect(() => {
-    if (!subjectMark) return;
-    const hide = () => setSubjectMark(null);
-    window.addEventListener("scroll", hide, true);
-    return () => window.removeEventListener("scroll", hide, true);
-  }, [subjectMark]);
+  // The mirror shares the textarea's scroll and layout. Keep its fill during
+  // the tail of scrollIntoView as the final particles and text arrive.
 
   const arrivalFrame = useRef<number | null>(null);
   const arrivalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const orbRef = useRef<HTMLDivElement | null>(null);
+  const stopParticles = useRef<(() => void) | null>(null);
   const arrivalVersion = useRef(0);
   const arrivalInProgress = useRef(false);
-  const stopArrivalScroll = useRef<(() => void) | null>(null);
   const cancelArrival = useCallback(() => {
     arrivalVersion.current += 1;
-    stopArrivalScroll.current?.();
-    stopArrivalScroll.current = null;
     if (arrivalFrame.current !== null) cancelAnimationFrame(arrivalFrame.current);
     if (arrivalTimer.current !== null) clearTimeout(arrivalTimer.current);
     arrivalFrame.current = null;
     arrivalTimer.current = null;
-    orbRef.current?.remove();
-    orbRef.current = null;
+    stopParticles.current?.();
+    stopParticles.current = null;
     setArrivalText(null);
     setSelectionRequest(null);
     setSubjectMark(null);
@@ -180,7 +175,7 @@ export default function TemplateAiPromptBar({
       setArrivalText(null);
       setSelectionRequest({ text: promptKo, subject: subjectHighlight });
     };
-    if (reducedMotionRef.current) {
+    if (reducedMotionRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       textareaRef.current?.scrollIntoView?.({ behavior: "instant", block: "center" });
       // React commits the final controlled value before selecting its subject.
       arrivalFrame.current = requestAnimationFrame(finish);
@@ -189,7 +184,6 @@ export default function TemplateAiPromptBar({
     setArrivalText(conceptRef.current);
     const catchAndStream = () => {
       if (version !== arrivalVersion.current) return;
-      orbRef.current?.remove(); orbRef.current = null;
       const form = formRef.current;
       if (form) { form.classList.remove("tt-prompt-arrival", "tt-prompt-catch"); void form.offsetWidth; form.classList.add("tt-prompt-arrival", "tt-prompt-catch"); }
       const start = performance.now();
@@ -202,39 +196,14 @@ export default function TemplateAiPromptBar({
       };
       arrivalFrame.current = requestAnimationFrame(stream);
     };
-    const fly = () => {
-      arrivalTimer.current = null;
-      window.removeEventListener("scroll", scrolling);
-      if (version !== arrivalVersion.current) return;
-      if (!templateSelection.origin || !formRef.current) { catchAndStream(); return; }
-      const orb = document.createElement("div");
-      orb.className = "tt-prompt-orb";
-      orb.setAttribute("aria-hidden", "true");
-      document.body.appendChild(orb);
-      orbRef.current = orb;
-      const origin = templateSelection.origin;
-      const started = performance.now();
-      const frame = (now: number) => {
-        if (version !== arrivalVersion.current) return;
-        const rect = formRef.current?.getBoundingClientRect();
-        if (!rect) return;
-        const t = Math.min(1, (now - started) / 280);
-        const eased = 1 - (1 - t) ** 3;
-        orb.style.left = `${origin.x + (rect.left + Math.min(84, rect.width / 4) - origin.x) * eased - 5}px`;
-        orb.style.top = `${origin.y + (rect.top + rect.height / 2 - origin.y) * eased - Math.sin(Math.PI * t) * 32 - 5}px`;
-        if (t < 1) arrivalFrame.current = requestAnimationFrame(frame);
-        else catchAndStream();
-      };
-      arrivalFrame.current = requestAnimationFrame(frame);
-    };
-    const scrolling = () => { if (arrivalTimer.current !== null) clearTimeout(arrivalTimer.current); arrivalTimer.current = setTimeout(fly, 100); };
+    const source = templateSelection.source ?? (templateSelection.origin ? {
+      rect: { left: templateSelection.origin.x, top: templateSelection.origin.y, width: 1, height: 1 },
+    } : undefined);
+    if (source) stopParticles.current = startPromptParticles(source, templateSelection.template.id, () => formRef.current?.getBoundingClientRect());
     textareaRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-    window.addEventListener("scroll", scrolling, { passive: true });
-    stopArrivalScroll.current = () => window.removeEventListener("scroll", scrolling);
-    arrivalTimer.current = setTimeout(fly, 100);
-    // Stop listening when flight starts; its destination is measured every frame.
+    arrivalTimer.current = setTimeout(catchAndStream, 200);
 
-    return () => { window.removeEventListener("scroll", scrolling); cancelArrival(); };
+    return cancelArrival;
   }, [templateSelection, cancelArrival]);
   useLayoutEffect(() => {
     const input = textareaRef.current;
