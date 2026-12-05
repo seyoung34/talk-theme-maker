@@ -109,3 +109,26 @@ export function sanitizeFileSegments(segments: string[]): string[] | null {
   }
   return decoded;
 }
+
+export async function fetchEngine(input: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) throw new EngineTimeoutError();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+class EngineTimeoutError extends Error {}
+
+export function engineFetchError(error: unknown): NextResponse {
+  const timeout = error instanceof EngineTimeoutError;
+  return NextResponse.json(
+    { error: timeout ? "엔진 서버 응답 시간이 초과되었습니다." : "엔진 서버에 연결하지 못했습니다." },
+    { status: timeout ? 504 : 502, headers: { "Cache-Control": "no-store" } },
+  );
+}

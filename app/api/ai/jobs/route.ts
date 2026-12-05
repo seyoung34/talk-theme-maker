@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   buildEngineHeaders,
+  fetchEngine,
+  engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
   requireAiPilotAccess,
@@ -57,14 +59,20 @@ export async function POST(request: Request) {
   }
 
   const references = incoming.getAll("references");
+  const maxSize = 10 * 1024 * 1024;
+  if (references.length > 4 || references.some((item) => typeof item === "string" || item.size > maxSize) ||
+      references.reduce((total, item) => total + (typeof item === "string" ? 0 : item.size), 0) > 4 * maxSize) {
+    return NextResponse.json({ error: "참고 사진의 개수 또는 크기가 허용 범위를 초과했습니다." }, { status: 400 });
+  }
   for (const item of references) {
-    if (typeof item !== "string" && item.size > 0) {
-      outbound.append("references", item, item.name || "reference.png");
+    if (typeof item === "string" || !["image/png", "image/jpeg", "image/webp"].includes(item.type)) {
+      return NextResponse.json({ error: "지원하지 않는 참고 사진 형식입니다." }, { status: 400 });
     }
+    outbound.append("references", item, item.name || "reference.png");
   }
 
   try {
-    const upstream = await fetch(`${baseUrl}/api/engine/jobs`, {
+    const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs`, {
       method: "POST",
       headers: buildEngineHeaders(access.ownerRef, token),
       body: outbound,
@@ -72,15 +80,12 @@ export async function POST(request: Request) {
     const payload = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
     if (!upstream.ok) {
       return NextResponse.json(
-        { error: typeof payload.error === "string" ? payload.error : "엔진 작업 생성에 실패했습니다." },
+        { error: "엔진 작업 생성에 실패했습니다." },
         { status: upstream.status, headers: { "Cache-Control": "no-store" } },
       );
     }
     return NextResponse.json(payload, { status: upstream.status, headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json(
-      { error: "엔진 서버에 연결하지 못했습니다." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
+  } catch (error) {
+    return engineFetchError(error);
   }
 }

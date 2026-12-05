@@ -105,6 +105,7 @@ describe("AI engine proxy routes", () => {
     expect(await created.json()).toEqual({ jobId: "job-1", created: true });
 
     const firstCall = fetchSpy.mock.calls[0]!;
+    expect(((firstCall[1] as RequestInit).body as FormData).get("idempotencyKey")).toMatch(/^edit-/);
     expect(firstCall[0]).toBe("http://127.0.0.1:3210/api/engine/jobs");
     expect((firstCall[1] as RequestInit).headers).toMatchObject({
       "X-Owner-Ref": "admin-1",
@@ -149,5 +150,41 @@ describe("AI engine proxy routes", () => {
     });
     expect(res.status).toBe(400);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects excessive or unsupported reference images before contacting the engine", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    for (const files of [
+      Array.from({ length: 5 }, () => new File(["x"], "a.png", { type: "image/png" })),
+      [new File([new Uint8Array(10 * 1024 * 1024 + 1)], "a.png", { type: "image/png" })],
+      [new File(["x"], "a.svg", { type: "image/svg+xml" })],
+    ]) {
+      const form = new FormData();
+      form.set("concept", "test");
+      files.forEach((file) => form.append("references", file));
+      expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(400);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("masks upstream errors and maps timeout to 504", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    fetchSpy.mockResolvedValueOnce(Response.json({ error: "secret internal stack" }, { status: 502 }));
+    const context = { params: Promise.resolve({ id: "job-1" }) };
+    const response = await getJob(new Request("http://localhost"), context);
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("secret internal stack");
+    vi.useFakeTimers();
+    fetchSpy.mockImplementationOnce((_url, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new Error("secret")));
+    }));
+    const pending = getJob(new Request("http://localhost"), context);
+    await vi.advanceTimersByTimeAsync(30_001);
+    const timedOut = await pending;
+    expect(timedOut.status).toBe(504);
+    expect(await timedOut.text()).not.toContain("secret");
+    vi.useRealTimers();
   });
 });

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   buildEngineHeaders,
+  fetchEngine,
+  engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
   isValidJobId,
@@ -26,7 +28,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
-    const upstream = await fetch(`${baseUrl}/api/jobs/${encodeURIComponent(id)}/review`, {
+    const upstream = await fetchEngine(`${baseUrl}/api/jobs/${encodeURIComponent(id)}/review`, {
       method: "GET",
       headers: buildEngineHeaders(access.ownerRef, token),
       cache: "no-store",
@@ -34,15 +36,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const payload = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
     if (!upstream.ok) {
       return NextResponse.json(
-        { error: typeof payload.error === "string" ? payload.error : "검토 정보를 조회하지 못했습니다." },
+        { error: "검토 정보를 조회하지 못했습니다." },
         { status: upstream.status, headers: { "Cache-Control": "no-store" } },
       );
     }
     return NextResponse.json(payload, { status: 200, headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json(
-      { error: "엔진 서버에 연결하지 못했습니다." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
+  } catch (error) {
+    return engineFetchError(error);
   }
 }

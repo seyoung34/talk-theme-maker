@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   buildEngineHeaders,
+  fetchEngine,
+  engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
   isValidJobId,
@@ -33,22 +35,20 @@ export async function GET(
   const encodedPath = segments.map((segment) => encodeURIComponent(segment)).join("/");
 
   try {
-    const upstream = await fetch(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/assets/${encodedPath}`, {
+    const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/assets/${encodedPath}`, {
       method: "GET",
       headers: buildEngineHeaders(access.ownerRef, token),
       cache: "no-store",
     });
     if (!upstream.ok) {
-      const payload = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
       return NextResponse.json(
-        { error: typeof payload.error === "string" ? payload.error : "결과 파일을 가져오지 못했습니다." },
+        { error: "결과 파일을 가져오지 못했습니다." },
         { status: upstream.status, headers: { "Cache-Control": "no-store" } },
       );
     }
 
     const contentType = upstream.headers.get("content-type") ?? "application/octet-stream";
-    const buffer = await upstream.arrayBuffer();
-    return new NextResponse(buffer, {
+    return new NextResponse(upstream.body, {
       status: 200,
       headers: {
         "Content-Type": contentType,
@@ -56,10 +56,7 @@ export async function GET(
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
-    return NextResponse.json(
-      { error: "엔진 서버에 연결하지 못했습니다." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
+  } catch (error) {
+    return engineFetchError(error);
   }
 }
