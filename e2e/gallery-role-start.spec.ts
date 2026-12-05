@@ -21,6 +21,7 @@ for (const admin of [false, true]) {
         localStorage.removeItem("kakaotalk-theme-maker:last-platform:v1");
       }, { roleRecord });
       await page.goto("/template");
+      await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
       await templateCard(page, "S4 test").click();
       const dialog = page.getByRole("dialog");
       if (flagsOn && admin) {
