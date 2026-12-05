@@ -69,6 +69,8 @@ export default function TemplateAiPromptBar({
   onOpenSuggestion,
 }: TemplateAiPromptBarProps) {
   const reducedMotion = useReducedMotion();
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const [focused, setFocused] = useState(false);
   const [subjectHint, setSubjectHint] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -171,7 +173,8 @@ export default function TemplateAiPromptBar({
       setArrivalText(null);
       setSelectionRequest({ text: promptKo, subject: subjectHighlight });
     };
-    if (reducedMotion) {
+    if (reducedMotionRef.current) {
+      textareaRef.current?.scrollIntoView?.({ behavior: "instant", block: "center" });
       // React commits the final controlled value before selecting its subject.
       arrivalFrame.current = requestAnimationFrame(finish);
       return cancelArrival;
@@ -225,7 +228,7 @@ export default function TemplateAiPromptBar({
     // Stop listening when flight starts; its destination is measured every frame.
 
     return () => { window.removeEventListener("scroll", scrolling); cancelArrival(); };
-  }, [templateSelection, reducedMotion, cancelArrival]);
+  }, [templateSelection, cancelArrival]);
   useLayoutEffect(() => {
     const input = textareaRef.current;
     if (!selectionRequest || !input || input.value !== selectionRequest.text) return;
@@ -374,14 +377,15 @@ export default function TemplateAiPromptBar({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete") {
+    const editsText = (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) || event.key === "Backspace" || event.key === "Delete";
+    if (editsText) {
       const visible = textareaRef.current?.value ?? conceptRef.current;
       cancelArrival();
       arrivalInProgress.current = false;
       setConcept(visible);
       changeCallback.current(visible);
     }
-    if (event.key.length === 1 || event.key === "Backspace" || event.key === "Delete") setSubjectHint(false);
+    if (editsText) setSubjectHint(false);
     if (event.key !== "Enter" || event.shiftKey) return;
     if (window.matchMedia?.("(max-width: 639px), (pointer: coarse)").matches) return;
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
