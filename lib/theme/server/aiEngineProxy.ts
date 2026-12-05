@@ -112,15 +112,83 @@ export function sanitizeFileSegments(segments: string[]): string[] | null {
 
 export async function fetchEngine(input: string, init: RequestInit): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
+  let timedOut = false;
+  const abort = () => controller.abort();
+  const cleanup = () => { clearTimeout(timer); init.signal?.removeEventListener("abort", abort); };
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 30_000);
+  if (init.signal?.aborted) abort();
+  else init.signal?.addEventListener("abort", abort, { once: true });
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    const response = await fetch(input, { ...init, signal: controller.signal });
+    if (!response.body) { cleanup(); return response; }
+    const reader = response.body.getReader();
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(target) {
+        let onAbort: (() => void) | undefined;
+        try {
+          const aborted = new Promise<never>((_, reject) => {
+            onAbort = () => reject(timedOut ? new EngineTimeoutError() : new Error("Request aborted"));
+            if (controller.signal.aborted) onAbort();
+            else controller.signal.addEventListener("abort", onAbort, { once: true });
+          });
+          const result = await Promise.race([reader.read(), aborted]);
+          if (result.done) { cleanup(); target.close(); }
+          else target.enqueue(result.value);
+        } catch (error) {
+          cleanup();
+          void reader.cancel().catch(() => {});
+          target.error(timedOut ? new EngineTimeoutError() : error);
+        } finally {
+          if (onAbort) controller.signal.removeEventListener("abort", onAbort);
+        }
+      },
+      async cancel(reason) { cleanup(); controller.abort(); await reader.cancel(reason); },
+    });
+    return new Response(stream, { status: response.status, statusText: response.statusText, headers: response.headers });
   } catch (error) {
-    if (controller.signal.aborted) throw new EngineTimeoutError();
+    cleanup();
+    if (timedOut) throw new EngineTimeoutError();
     throw error;
-  } finally {
-    clearTimeout(timer);
   }
+}
+
+export async function readEngineJson(response: Response): Promise<unknown> {
+  if (!response.body) return {};
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let data = "";
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    data += decoder.decode(chunk.value, { stream: true });
+  }
+  return JSON.parse(data + decoder.decode());
+}
+
+export function engineStatus(status: number): number {
+  return status === 401 || status === 403 ? 502 : status;
+}
+
+export function safeEngineFile(response: Response): Response {
+  const maxBytes = 32 * 1024 * 1024;
+  const length = Number(response.headers.get("content-length"));
+  if (length > maxBytes) {
+    void response.body?.cancel();
+    return NextResponse.json({ error: "결과 파일이 너무 큽니다." }, { status: 502 });
+  }
+  const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  const safe = ["image/png", "image/jpeg", "image/webp", "application/json"].includes(type);
+  let total = 0;
+  const stream = response.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > maxBytes) throw new Error("File size limit exceeded");
+      controller.enqueue(chunk);
+    },
+  })) ?? null;
+  const headers = new Headers({ "Content-Type": safe ? type : "application/octet-stream", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+  if (!safe) headers.set("Content-Disposition", "attachment");
+  return new Response(stream, { status: 200, headers });
 }
 
 class EngineTimeoutError extends Error {}

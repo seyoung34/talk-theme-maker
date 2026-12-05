@@ -33,6 +33,7 @@ describe("AI engine proxy routes", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     process.env = originalEnv;
     vi.unstubAllGlobals();
   });
@@ -196,6 +197,35 @@ describe("AI engine proxy routes", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("validates image signatures and size boundaries and forwards idempotency keys", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const jpeg = new Uint8Array([255, 216, 255]);
+    const webp = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80]);
+    const big = new Uint8Array(10 * 1024 * 1024); big.set(png);
+    const form = new FormData(); form.set("concept", "test"); form.set("idempotencyKey", "client-key-123");
+    form.append("references", new File([big], "a.png", { type: "image/png" }));
+    form.append("references", new File([jpeg], "b.jpg", { type: "image/jpeg" }));
+    form.append("references", new File([webp], "c.webp", { type: "image/webp" }));
+    form.append("references", new File([png], "d.png", { type: "image/png" }));
+    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ ok: true })));
+    expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
+    expect((fetchSpy.mock.calls[0][1].body as FormData).get("idempotencyKey")).toBe("client-key-123");
+    form.set("idempotencyKey", "short");
+    expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
+    expect((fetchSpy.mock.calls[1][1].body as FormData).get("idempotencyKey")).toMatch(/^edit-/);
+    for (const data of [new Uint8Array(), jpeg]) {
+      const bad = new FormData(); bad.set("concept", "test"); bad.append("references", new File([data], "x.png", { type: "image/png" }));
+      const request = new Request("http://localhost", { method: "POST" });
+      vi.spyOn(request, "formData").mockResolvedValue(bad);
+      expect((await createJob(request)).status).toBe(400);
+    }
+    const oversized = new Request("http://localhost", { method: "POST" });
+    vi.spyOn(oversized.headers, "get").mockReturnValue(String(42 * 1024 * 1024));
+    expect((await createJob(oversized)).status).toBe(413);
+  });
+
   it("masks upstream errors and maps timeout to 504", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
@@ -248,5 +278,56 @@ describe("AI engine proxy routes", () => {
       expect(await response.text()).not.toContain("secret");
     }
     vi.useRealTimers();
+  });
+
+  it("protects streamed files and masks authentication and connection failures", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const path = { params: Promise.resolve({ id: "job-1", path: ["file"] }) };
+    fetchSpy.mockResolvedValueOnce(new Response("<script>", { headers: { "content-type": "text/html" } }));
+    const file = await getJobFile(new Request("http://localhost"), path);
+    expect(await file.text()).toBe("<script>");
+    expect(file.headers.get("content-type")).toBe("application/octet-stream");
+    expect(file.headers.get("content-disposition")).toBe("attachment");
+    expect(file.headers.get("x-content-type-options")).toBe("nosniff");
+    fetchSpy.mockResolvedValueOnce(new Response(new Uint8Array([0, 1, 2, 255]), { headers: { "content-type": "image/png" } }));
+    const image = await getJobFile(new Request("http://localhost"), path);
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(new Uint8Array([0, 1, 2, 255]));
+    fetchSpy.mockResolvedValueOnce(new Response("large", { headers: { "content-length": String(33 * 1024 * 1024) } }));
+    expect((await getJobFile(new Request("http://localhost"), path)).status).toBe(502);
+    const cancel = vi.fn();
+    fetchSpy.mockResolvedValueOnce(new Response(new ReadableStream({ cancel }), { status: 404 }));
+    expect((await getReviewFile(new Request("http://localhost"), path)).status).toBe(404);
+    expect(cancel).toHaveBeenCalled();
+    for (const status of [401, 403]) {
+      fetchSpy.mockResolvedValueOnce(Response.json({ error: "secret" }, { status }));
+      const form = new FormData(); form.set("concept", "test");
+      expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(502);
+    }
+    fetchSpy.mockRejectedValueOnce(new TypeError("secret"));
+    const response = await getJob(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) });
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("secret");
+  });
+
+  it("times out while reading JSON and aborts upstream when the client disconnects", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    vi.useFakeTimers();
+    fetchSpy.mockResolvedValueOnce(new Response(new ReadableStream({ pull() {} })));
+    const pending = getJob(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) });
+    await vi.advanceTimersByTimeAsync(30_001);
+    expect((await pending).status).toBe(504);
+    const controller = new AbortController();
+    let upstreamSignal: AbortSignal | null | undefined;
+    fetchSpy.mockImplementationOnce((_url, init: RequestInit) => {
+      upstreamSignal = init.signal;
+      return new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+    });
+    const disconnected = getJob(new Request("http://localhost", { signal: controller.signal }), { params: Promise.resolve({ id: "job-1" }) });
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    expect((await disconnected).status).toBe(502);
+    expect(upstreamSignal?.aborted).toBe(true);
   });
 });

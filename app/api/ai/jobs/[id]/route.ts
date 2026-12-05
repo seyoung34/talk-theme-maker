@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import {
   buildEngineHeaders,
   fetchEngine,
+  readEngineJson,
+  engineStatus,
   engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
@@ -11,7 +13,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
 
@@ -25,17 +27,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   try {
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}`, {
+      signal: request.signal,
       method: "GET",
       headers: buildEngineHeaders(access.ownerRef, token),
       cache: "no-store",
     });
-    const payload = (await upstream.json().catch(() => ({}))) as Record<string, unknown>;
     if (!upstream.ok) {
+      await upstream.body?.cancel();
       return NextResponse.json(
         { error: "작업 상태를 조회하지 못했습니다." },
-        { status: upstream.status, headers: { "Cache-Control": "no-store" } },
+        { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } },
       );
     }
+    const payload = (await readEngineJson(upstream)) as Record<string, unknown>;
     return NextResponse.json(payload, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return engineFetchError(error);

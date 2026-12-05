@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import {
   buildEngineHeaders,
   fetchEngine,
+  engineStatus,
+  safeEngineFile,
   engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
@@ -13,7 +15,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string; path: string[] }> },
 ) {
   const access = await requireAiPilotAccess();
@@ -36,26 +38,20 @@ export async function GET(
 
   try {
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/assets/${encodedPath}`, {
+      signal: request.signal,
       method: "GET",
       headers: buildEngineHeaders(access.ownerRef, token),
       cache: "no-store",
     });
     if (!upstream.ok) {
+      await upstream.body?.cancel();
       return NextResponse.json(
         { error: "결과 파일을 가져오지 못했습니다." },
-        { status: upstream.status, headers: { "Cache-Control": "no-store" } },
+        { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } },
       );
     }
 
-    const contentType = upstream.headers.get("content-type") ?? "application/octet-stream";
-    return new NextResponse(upstream.body, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
+    return safeEngineFile(upstream);
   } catch (error) {
     return engineFetchError(error);
   }
