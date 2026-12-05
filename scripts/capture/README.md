@@ -10,6 +10,11 @@
 `CAPTURE_PORT=3224` 등 격리 포트를 사용하고 두 번째 프로필은 같은 오프라인 빌드에만
 `--no-build`를 사용한다.
 
+두 결과를 QA 폴더의 `desktop` / `mobile`에 모은 다음
+`node scripts/capture/publishGuide.mjs <QA 폴더>`로 28파일만 반영한다.
+파일별 해상도·길이·바이트와 포스터 몽타주는 QA 폴더에 남긴다. 12초를 넘는 루프는
+동작을 생략하지 않고 배속하고, 1,500,000바이트를 초과하면 압축 후 다시 검사한다.
+
 ```powershell
 # 기본: Supabase를 비운 채로 빌드하고 기동해서 찍는다 (몇 분 걸린다)
 node scripts/capture/run.mjs --profile=guide
