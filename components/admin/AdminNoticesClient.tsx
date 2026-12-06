@@ -105,18 +105,18 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
             </InfoTip>
           )}
         >
-          <div className="flex flex-wrap gap-2 text-xs font-bold text-[#5b6b82]">
-            <span className="rounded-full border border-[#dbe8fb] bg-[#f7fbff] px-3 py-2">전체 {summary.total}</span>
-            <span className="rounded-full border border-[#dbe8fb] bg-[#f7fbff] px-3 py-2">노출 중 {summary.published}</span>
-            <span className="rounded-full border border-[#dbe8fb] bg-[#f7fbff] px-3 py-2">초안 {summary.draft}</span>
+          <div className="flex flex-wrap gap-2 text-xs font-bold text-tt-ink-soft">
+            <span className="rounded-full border border-tt-line bg-tt-surface-faint px-3 py-2">전체 {summary.total}</span>
+            <span className="rounded-full border border-tt-line bg-tt-surface-faint px-3 py-2">노출 중 {summary.published}</span>
+            <span className="rounded-full border border-tt-line bg-tt-surface-faint px-3 py-2">초안 {summary.draft}</span>
           </div>
         </AdminPageHeader>
 
-        <section className="mt-6 rounded-[28px] border border-[#dbe8fb] bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
+        <section className="mt-6 rounded-[28px] border border-tt-line bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-extrabold text-[var(--color-on-surface)]">{form.id ? "공지 수정" : "새 공지"}</h2>
             {form.id ? (
-              <button type="button" onClick={() => setForm(emptyForm)} className="inline-flex items-center gap-1 rounded-full border border-[#dbe8fb] px-3 py-1.5 text-xs font-bold text-[#5b6b82] transition hover:bg-[#f4f9ff]">
+              <button type="button" onClick={() => setForm(emptyForm)} className="inline-flex items-center gap-1 rounded-full border border-tt-line px-3 py-1.5 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
                 <X size={13} aria-hidden="true" />
                 새로 작성
               </button>
@@ -125,51 +125,51 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
 
           <div className="mt-4 grid gap-3">
             <label className="grid gap-1.5">
-              <span className="text-xs font-black text-[#3d7bd6]">제목</span>
+              <span className="text-xs font-black text-tt-ink-soft">제목</span>
               <input
                 value={form.title}
                 onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
                 maxLength={200}
-                className="h-11 rounded-xl border border-[#dbe8fb] bg-white px-3 text-sm font-semibold outline-none focus-visible:border-[#2f6bbf]"
+                className="h-11 rounded-xl border border-tt-line bg-white px-3 text-sm font-semibold outline-none focus-visible:border-tt-focus-ring"
                 placeholder="공지 제목"
               />
             </label>
 
             <label className="grid gap-1.5">
-              <span className="text-xs font-black text-[#3d7bd6]">내용</span>
+              <span className="text-xs font-black text-tt-ink-soft">내용</span>
               <textarea
                 value={form.body}
                 onChange={(event) => setForm((current) => ({ ...current, body: event.target.value }))}
                 maxLength={20000}
                 rows={8}
-                className="rounded-xl border border-[#dbe8fb] bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-[#2f6bbf]"
+                className="rounded-xl border border-tt-line bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-tt-focus-ring"
                 placeholder={"빈 줄로 문단을 나눕니다.\n\n서식 문법은 지원하지 않습니다."}
               />
             </label>
 
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="grid gap-1.5">
-                <span className="text-xs font-black text-[#3d7bd6]">분류</span>
+                <span className="text-xs font-black text-tt-ink-soft">분류</span>
                 <select
                   value={form.category}
                   onChange={(event) => setForm((current) => ({ ...current, category: event.target.value as NoticeCategory }))}
-                  className="h-11 rounded-xl border border-[#dbe8fb] bg-white px-3 text-sm font-semibold outline-none focus-visible:border-[#2f6bbf]"
+                  className="h-11 rounded-xl border border-tt-line bg-white px-3 text-sm font-semibold outline-none focus-visible:border-tt-focus-ring"
                 >
                   {noticeCategories.map((category) => <option key={category} value={category}>{noticeCategoryLabels[category]}</option>)}
                 </select>
               </label>
 
               <label className="grid gap-1.5">
-                <span className="text-xs font-black text-[#3d7bd6]">발행 시각 (비우면 초안)</span>
+                <span className="text-xs font-black text-tt-ink-soft">발행 시각 (비우면 초안)</span>
                 <input
                   type="datetime-local"
                   value={form.publishedAt}
                   onChange={(event) => setForm((current) => ({ ...current, publishedAt: event.target.value }))}
-                  className="h-11 rounded-xl border border-[#dbe8fb] bg-white px-3 text-sm font-semibold outline-none focus-visible:border-[#2f6bbf]"
+                  className="h-11 rounded-xl border border-tt-line bg-white px-3 text-sm font-semibold outline-none focus-visible:border-tt-focus-ring"
                 />
               </label>
 
-              <label className="flex items-end gap-2 pb-2 text-sm font-bold text-[#5b6b82]">
+              <label className="flex items-end gap-2 pb-2 text-sm font-bold text-tt-ink-soft">
                 <input
                   type="checkbox"
                   checked={form.pinned}
@@ -192,7 +192,7 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
                 type="button"
                 onClick={() => void submit()}
                 disabled={isSaving}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#2f6bbf] px-4 text-sm font-extrabold text-white transition hover:bg-[#2a60ac] disabled:opacity-60"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-tt-ink px-4 text-sm font-extrabold text-white transition hover:bg-tt-ink-soft disabled:opacity-60"
               >
                 {isSaving ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
                 {form.id ? "수정 저장" : "공지 등록"}
@@ -200,7 +200,7 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
               <button
                 type="button"
                 onClick={() => void loadNotices()}
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#dbe8fb] px-4 text-sm font-bold text-[#5b6b82] transition hover:bg-[#f4f9ff]"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-tt-line px-4 text-sm font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet"
               >
                 <RefreshCw size={15} aria-hidden="true" />
                 새로고침
@@ -209,28 +209,28 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
           </div>
         </section>
 
-        <section className="mt-6 overflow-hidden rounded-[28px] border border-[#dbe8fb] bg-white/92 shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
+        <section className="mt-6 overflow-hidden rounded-[28px] border border-tt-line bg-white/92 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
           {loadError ? (
-            <p className="flex items-center gap-2 border-b border-[#e8eff8] bg-[#fff1f0] px-5 py-3 text-xs font-bold text-[#c0392b]">
+            <p className="flex items-center gap-2 border-b border-tt-line bg-[#fff1f0] px-5 py-3 text-xs font-bold text-[#c0392b]">
               <AlertCircle size={14} aria-hidden="true" />
               {loadError}
             </p>
           ) : null}
 
           {isLoading ? (
-            <p className="px-5 py-12 text-center text-sm font-bold text-[#5b6b82]">불러오는 중입니다.</p>
+            <p className="px-5 py-12 text-center text-sm font-bold text-tt-ink-soft">불러오는 중입니다.</p>
           ) : notices.length < 1 ? (
-            <p className="px-5 py-12 text-center text-sm font-bold text-[#5b6b82]">등록된 공지가 없습니다.</p>
+            <p className="px-5 py-12 text-center text-sm font-bold text-tt-ink-soft">등록된 공지가 없습니다.</p>
           ) : (
             <ul>
               {notices.map((notice) => (
-                <li key={notice.id} className="flex flex-wrap items-center gap-3 border-b border-[#e8eff8] px-5 py-4 last:border-b-0 sm:px-7">
+                <li key={notice.id} className="flex flex-wrap items-center gap-3 border-b border-tt-line px-5 py-4 last:border-b-0 sm:px-7">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                      <span className={`rounded-full px-2 py-0.5 ${isLive(notice) ? "bg-[#e6f7ec] text-[#1f7a43]" : notice.publishedAt ? "bg-[#fff2bd] text-[#665300]" : "bg-[#eef2f7] text-[#5b6b82]"}`}>
+                      <span className={`rounded-full px-2 py-0.5 ${isLive(notice) ? "bg-[#e6f7ec] text-[#1f7a43]" : notice.publishedAt ? "bg-[#fff2bd] text-[#665300]" : "bg-tt-surface-quiet text-tt-ink-soft"}`}>
                         {isLive(notice) ? "노출 중" : notice.publishedAt ? "예약" : "초안"}
                       </span>
-                      <span className="rounded-full border border-[#dbe8fb] bg-[#f7fbff] px-2 py-0.5 text-[#3d7bd6]">{noticeCategoryLabels[notice.category]}</span>
+                      <span className="rounded-full border border-tt-line bg-tt-surface-faint px-2 py-0.5 text-tt-ink-soft">{noticeCategoryLabels[notice.category]}</span>
                       {notice.pinned ? <Pin size={12} aria-hidden="true" className="text-[#665300]" /> : null}
                     </span>
                     <strong className="mt-1.5 block truncate text-sm font-extrabold text-[var(--color-on-surface)]">{notice.title}</strong>
@@ -239,7 +239,7 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
                     <button
                       type="button"
                       onClick={() => setForm(toFormState(notice))}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dbe8fb] px-3 text-xs font-bold text-[#2f6bbf] transition hover:bg-[#f4f9ff]"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-tt-line px-3 text-xs font-bold text-tt-link transition hover:bg-tt-surface-quiet"
                     >
                       <Pencil size={13} aria-hidden="true" />
                       수정

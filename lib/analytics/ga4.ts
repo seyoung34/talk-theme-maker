@@ -85,6 +85,11 @@ type AcquisitionContext = Partial<Record<"landing_page" | "referrer_host" | "utm
 type FunnelContext = Partial<Record<"template_key" | "template_source" | "platform", string>>;
 
 type AnalyticsEventMap = {
+  ai_generation_started: { entry: import("./aiFunnel").AiEntry; platform: string; has_references: boolean; reference_count: number };
+  ai_first_preview_ready: { entry: import("./aiFunnel").AiEntry; platform: string; ttfp_ms: number; outcome: "ready" | "failed" | "cancelled"; failure_kind?: import("@/lib/theme/engineResult/failureKind").AiFailureKind };
+  ai_result_applied: { platform: string; applied_revision: number; has_bubble_fallback: boolean; ready_to_apply_ms?: number };
+  ai_export_started: { platform: string; export_mode: string; applied_revision: number };
+  ai_failure_template_clicked: { failure_kind: import("@/lib/theme/engineResult/failureKind").AiFailureKind };
   page_view: { page_path: string } & AcquisitionContext;
   landing_primary_cta_clicked: { viewport_group: "mobile" | "desktop"; destination: "template" };
   landing_signup_cta_clicked: { destination: "login" };
@@ -121,6 +126,10 @@ type AnalyticsEventMap = {
   begin_checkout: { currency: string; value: number; provider: string; items: AnalyticsItem[] };
   purchase: { transaction_id: string; currency: string; value: number; items: AnalyticsItem[] };
   credit_redeem_completed: { credits_granted: number; source: string };
+  ai_prompt_suggestions_shown: { count: number };
+  ai_prompt_suggestion_opened: { template_key: string };
+  ai_prompt_submitted: { has_references: boolean; reference_count: number; platform: string };
+  ai_prompt_failed: { code: string };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEventMap;

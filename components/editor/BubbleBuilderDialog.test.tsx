@@ -363,7 +363,7 @@ function renderDialog(overrides: { onOpenChange?: () => void; onDecorationReadPe
       open
       side="me"
       variant="first"
-      slotLabel="내 말풍선 1"
+      slotLabel="나의 첫 말풍선"
       platform="android"
       initialSpec={overrides.spec ?? spec}
       onOpenChange={overrides.onOpenChange ?? vi.fn()}

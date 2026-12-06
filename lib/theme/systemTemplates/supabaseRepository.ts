@@ -7,17 +7,26 @@ import { getResolvedColor, requireUploadFile } from "@/lib/theme/project/state";
 import type { SlotCandidateSelections, SlotUploadEntry, SlotUploads } from "@/lib/theme/project/state";
 import { getPreviewColorRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import type { SystemTemplateDeleteResult, SystemTemplateRepository } from "@/lib/theme/systemTemplates/repository";
+import { RoleAuthorityUnavailableError, isRoleAuthorityUnavailableError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
+import type { VariantStorageSession } from "@/lib/theme/systemTemplates/saveRoleAuthority";
 import { generateSystemTemplateThumbnail, thumbnailTabIconRoles } from "@/lib/theme/systemTemplates/thumbnail";
 import { shadowPublishThemeAsset } from "@/lib/theme/assetCatalog/shadowPublishClient";
 import { templateLogicalAssetId } from "@/lib/theme/assetCatalog/logicalAssetId";
 import { createSystemTemplatePreviewVisual, previewRoles, resolvePreviewUploadPath, tabIconPreviewRoles } from "@/lib/theme/systemTemplates/preview";
 import { findUnsignedPreviewAssets, generatePreviewScreens } from "@/lib/theme/systemTemplates/screenPreview";
 import { previewScreenIds, type PreviewScreenId } from "@/lib/theme/systemTemplates/previewScreenData";
-import { normalizeSystemTemplateVisibility, type BubblePreviewShape, type RemoteSlotUploads, type RemoteUploadEntry, type SystemTemplateMetadataRecord, type SystemTemplatePage, type SystemTemplatePreviewMetadata, type SystemTemplateRecord, type SystemTemplateSaveInput, type SystemTemplateSummary, type ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
+import { normalizeSystemTemplateVisibility, type SystemRoleSaveOutput, type BubblePreviewShape, type RemoteSlotUploads, type RemoteUploadEntry, type SystemTemplateMetadataRecord, type SystemTemplatePage, type SystemTemplatePreviewMetadata, type SystemTemplateRecord, type SystemTemplateSaveInput, type SystemTemplateSummary, type ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
 import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { parseBubbleGeometryMap } from "@/lib/theme/bubbleGeometry";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
+import { computeVariantSig, isRoleDraftFresh } from "@/lib/theme/role/systemStore/signature";
+import { buildSystemRoleDraft } from "@/lib/theme/role/systemStore/draft";
+import { composeRoleDraft, type SystemVariantRow } from "@/lib/theme/role/systemStore/classify";
+import { isRoleDraftShape } from "@/lib/theme/role/persistence";
+import { projectSystemStoreDraft, type SystemStoreIds } from "@/lib/theme/role/systemStore/projection";
+import type { RoleDraft } from "@/lib/theme/role/projection";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
 
 type BundleRow = {
   id: string;
@@ -61,6 +70,26 @@ type PreviousVariantStorage = {
 type VariantStorageRow = Pick<VariantRow, "id" | "bundle_id" | "upload_refs" | "preview_metadata">;
 
 export const systemTemplateRepository: SystemTemplateRepository = {
+  async getFreshRoleViews(bundleId) {
+    try {
+      const client = createClient();
+      const bundleResult = await client.from("system_template_bundles").select("id,role_draft,role_draft_schema,role_draft_sigs").eq("id", bundleId).maybeSingle();
+      if (bundleResult.error || !bundleResult.data) return null;
+      const variantsResult = await client.from("system_template_variants").select("id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs").eq("bundle_id", bundleId);
+      if (variantsResult.error || !variantsResult.data) return null;
+      const bundle = bundleResult.data as unknown as { id: string; role_draft: unknown; role_draft_schema: number | null; role_draft_sigs: unknown };
+      const variants = variantsResult.data as unknown as SystemVariantRow[];
+      if (!await isRoleDraftFresh(bundle, variants)) return null;
+      const stored = bundle.role_draft as { schema: number; base: RoleDraft; overrides: Record<ThemePlatform, RoleDraft>; ids: Record<ThemePlatform, SystemStoreIds> };
+      if (!stored || stored.schema !== 1 || !isRoleDraftShape(stored.base) || !stored.overrides || !stored.ids || variants.some((row) => !isRoleDraftShape(stored.overrides[row.platform as ThemePlatform]) || !stored.ids[row.platform as ThemePlatform])) return null;
+      const views: Partial<Record<ThemePlatform, ThemeDraft>> = {};
+      for (const row of variants) {
+        const platform = row.platform as ThemePlatform;
+        views[platform] = projectSystemStoreDraft(composeRoleDraft(stored.base, stored.overrides[platform]), platform, stored.ids[platform]);
+      }
+      return views;
+    } catch { return null; }
+  },
   async list() {
     const supabase = createClient();
     const { data, error } = await supabase
@@ -116,6 +145,20 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     return data ? toMetadataRecord(data as unknown as VariantRow) : null;
   },
 
+  async getVariantMetadataByBundle(bundleId, platform) {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("system_template_variants")
+      .select(
+        "id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs,preview_metadata,created_at,updated_at,system_template_bundles!inner(id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,created_at,updated_at)",
+      )
+      .eq("bundle_id", bundleId)
+      .eq("platform", platform)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? toMetadataRecord(data as unknown as VariantRow) : null;
+  },
+
   async get(id) {
     const supabase = createClient();
     const { data, error } = await supabase
@@ -138,6 +181,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
   },
 
   async save(input) {
+    if (process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && input.editorRoleDraft && input.editorBaseline) { const record = await saveViaRoleAuthority(input); if (record) return record; }
     const supabase = createClient();
     const now = Date.now();
     const title = assertValidTemplateName(input.title, input.legacyTitle);
@@ -253,6 +297,29 @@ export const systemTemplateRepository: SystemTemplateRepository = {
       if (!variant) throw new Error("System template variant was not saved.");
       persisted = true;
 
+      if (process.env.NEXT_PUBLIC_SYSTEM_ROLE_WRITE_ENABLED?.trim() === "1") {
+        try {
+          const result = await supabase.from("system_template_variants")
+            .select("id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs")
+            .eq("bundle_id", bundle.id);
+          if (result.error) throw result.error;
+          const rows = (result.data ?? []) as unknown as SystemVariantRow[];
+          const android = rows.find((row) => row.platform === "android");
+          const ios = rows.find((row) => row.platform === "ios");
+          if (rows.length === 2 && android && ios) {
+            const { draft } = buildSystemRoleDraft({ id: bundle.id }, rows);
+            const sigs = { android: await computeVariantSig(android), ios: await computeVariantSig(ios) };
+            const update = await supabase.from("system_template_bundles").update({
+              role_draft: draft, role_draft_schema: 1, role_draft_sigs: sigs,
+              role_draft_built_by: "admin-save@1", role_draft_updated_at: new Date().toISOString(),
+            }).eq("id", bundle.id);
+            if (update.error) throw update.error;
+          }
+        } catch (error) {
+          console.warn("System role draft refresh failed; saved variant remains authoritative.", error);
+        }
+      }
+
       await removeObsoleteSystemTemplateStorage(supabase, resolvedVariantId, previousStorage, uploadRefs, previewMetadata);
 
       return {
@@ -287,6 +354,68 @@ export const systemTemplateRepository: SystemTemplateRepository = {
       }
       throw error;
     }
+  },
+
+  async saveWithRoleAuthority(input): Promise<SystemRoleSaveOutput> {
+    const { editorRoleDraft, editorBaseline } = input;
+    const bundleId = input.bundleId && isUuid(input.bundleId) ? input.bundleId : undefined;
+    const variantId = input.id && isUuid(input.id) ? input.id : undefined;
+    // 새 bundle·새 variant는 이번 범위가 아니다(반대 variant 생성은 별도 승인). 쓰기 전이라 호출부가 기존 저장으로 폴백한다.
+    if (!editorRoleDraft || !editorBaseline || !bundleId || !variantId) throw new RoleAuthorityUnavailableError("기존 bundle의 variant 저장만 지원합니다.");
+    const supabase = createClient();
+    const title = assertValidTemplateName(input.title, input.legacyTitle);
+    const { data: userData } = await supabase.auth.getUser();
+    const bundlePayload = {
+      title,
+      description: input.description ?? null,
+      status: input.status,
+      visibility: input.visibility,
+      pricing_type: input.pricingType,
+      price_amount: input.priceAmount ?? null,
+      credit_cost: input.creditCost ?? null,
+      tags: input.tags,
+      created_by: userData.user?.id ?? null,
+    };
+    const { runRoleAuthoritySave } = await import("@/lib/theme/systemTemplates/saveRoleAuthority");
+    const { result, bundle, activeRow } = await runRoleAuthoritySave(
+      { supabase, bundleId, variantId, platform: input.platform, bundlePayload, editorRoleDraft, editorBaseline, propagateRoles: input.propagateRoles, confirmRoleChanges: input.confirmRoleChanges },
+      {
+        openStorageSession: (id, revisionId) => createRoleAuthorityStorageSession(supabase, id, revisionId),
+        cleanupVariantStorage: (id, previous, next) => removeObsoleteSystemTemplateStorage(
+          supabase,
+          id,
+          { uploadRefs: (previous.uploadRefs ?? {}) as RemoteSlotUploads, previewMetadata: normalizePreviewMetadata(previous.previewMetadata as SystemTemplatePreviewMetadata | null | undefined) },
+          (next.uploadRefs ?? {}) as RemoteSlotUploads,
+          normalizePreviewMetadata(next.previewMetadata as SystemTemplatePreviewMetadata | null | undefined),
+        ),
+      },
+    );
+    const row = activeRow as unknown as VariantRow;
+    return {
+      ...result,
+      record: {
+        id: row.id,
+        bundleId: bundle.id,
+        title: bundle.title,
+        description: bundle.description ?? undefined,
+        baseTemplateId: row.base_template_id,
+        platform: row.platform,
+        status: bundle.status as SystemTemplateRecord["status"],
+        visibility: normalizeSystemTemplateVisibility(bundle.visibility),
+        pricingType: bundle.pricing_type as SystemTemplateRecord["pricingType"],
+        priceAmount: bundle.price_amount ?? undefined,
+        creditCost: bundle.credit_cost ?? undefined,
+        overrides: {
+          colors: row.colors ?? {},
+          uploads: input.overrides.uploads,
+          candidateSelections: row.candidate_selections ?? {},
+          bubbleEdits: normalizeBubbleEdits(row.bubble_edits),
+        },
+        tags: bundle.tags ?? [],
+        createdAt: input.createdAt ?? dateToMs(bundle.created_at) ?? Date.now(),
+        updatedAt: dateToMs(row.updated_at) ?? Date.now(),
+      },
+    };
   },
 
   async updatePublication(bundleId, input) {
@@ -339,43 +468,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     let persisted = false;
 
     try {
-      let cardPreviewPath = row.preview_metadata?.cardPreviewPath;
-      const slots = getThemeSlots(row.platform);
-      // 카드 썸네일과 4화면이 필요한 role의 합집합을 한 번에 서명한다. 따로 부르면 같은 경로를
-      // 두 번 서명하게 되고, 굽는 도중 URL이 갈라진다.
-      const pathByRole = collectPreviewPathsByRole(slots, uploadRefs, candidateSelections);
-      // 관리자 브라우저 → Supabase Storage 직접 서명. Next.js 라우트를 거치지 않는다.
-      const signedUrlByPath = pathByRole.size > 0 ? await createAdminThemeAssetSignedUrls(supabase, Array.from(new Set(pathByRole.values()))) : {};
-      const imageUrlByRole: Partial<Record<ThemeResourceRole, string>> = {};
-      for (const [role, storagePath] of pathByRole) {
-        if (signedUrlByPath[storagePath]) imageUrlByRole[role] = signedUrlByPath[storagePath];
-      }
-
-      let thumbnail: Blob | null = null;
-      try {
-        thumbnail = await generateSystemTemplateThumbnail(
-          { baseTemplateId: row.base_template_id, platform: row.platform, overrides: { colors, uploads: {}, candidateSelections, bubbleEdits } },
-          imageUrlByRole,
-        );
-      } catch (thumbnailError) {
-        console.warn("Card thumbnail could not be rendered; keeping previous.", thumbnailError);
-      }
-
-      if (thumbnail) {
-        const storagePath = `${storagePrefix}/preview/card.webp`;
-        // 공개 버킷. 갤러리에 그대로 노출되는 이미지라 서명할 이유가 없고, 서명하면 10분 뒤
-        // 깨진다. 원본 에셋은 계속 비공개 버킷에 둔다.
-        const { error: uploadError } = await supabase.storage.from(themePublicBucketName).upload(storagePath, thumbnail, {
-          contentType: "image/webp",
-          cacheControl: "3600",
-          upsert: false,
-        });
-        if (uploadError) throw uploadError;
-        trackUploadedPath(storageTracker, themePublicBucketName, storagePath);
-        cardPreviewPath = storagePath;
-      }
-
-      const screenPreviews = await renderAndUploadScreenPreviews({
+      const { metadata: previewMetadata } = await bakeVariantPreview({
         supabase,
         variantId: id,
         storagePrefix,
@@ -386,21 +479,8 @@ export const systemTemplateRepository: SystemTemplateRepository = {
         candidateSelections,
         bubbleEdits,
         uploadRefs,
-        cardPreviewPath,
-        signedUrlByPath,
-        expectedPaths: Array.from(new Set(pathByRole.values())),
-        previous: row.preview_metadata?.screenPreviews,
-      });
-
-      const previewMetadata = buildPreviewMetadata({
-        baseTemplateId: row.base_template_id,
-        platform: row.platform,
-        colors,
-        candidateSelections,
-        bubbleEdits,
-        uploadRefs,
-        cardPreviewPath,
-        screenPreviews,
+        previous: row.preview_metadata,
+        onSigningFailure: "throw",
       });
       const { error: updateError } = await supabase
         .from("system_template_variants")
@@ -476,6 +556,20 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     return { deleted: true, storageCleanupFailed: listingFailed || !cleanupResult, bundleCleanupFailed: false };
   },
 };
+
+/** `save()` 플래그 분기용. 새 경로를 쓸 수 없으면(새 bundle, 정본 재분류 실패) undefined를 돌려 기존 저장으로 폴백한다. */
+async function saveViaRoleAuthority(input: SystemTemplateSaveInput): Promise<SystemTemplateRecord | undefined> {
+  try {
+    const { record, ...result } = await systemTemplateRepository.saveWithRoleAuthority!(input);
+    input.onSaveResult?.({ ...result });
+    return record;
+  } catch (error) {
+    if (!isRoleAuthorityUnavailableError(error)) throw error;
+    if (input.confirmRoleChanges) throw error;
+    console.warn("Role authority save is unavailable for this template; falling back to the variant save.", error);
+    return undefined;
+  }
+}
 
 function createStorageUploadTracker(): StorageUploadTracker {
   return { privatePaths: new Set(), publicPaths: new Set() };
@@ -589,7 +683,7 @@ function previewStoragePaths(previewMetadata: SystemTemplatePreviewMetadata | nu
   ].filter((path): path is string => Boolean(path));
 }
 
-async function removeObsoleteSystemTemplateStorage(
+export async function removeObsoleteSystemTemplateStorage(
   supabase: ReturnType<typeof createClient>,
   variantId: string,
   previous: PreviousVariantStorage | undefined,
@@ -1225,6 +1319,162 @@ async function renderAndUploadScreenPreviews({
     console.warn("Screen previews could not be generated; the modal falls back to live rendering.", screenError);
     return previous;
   }
+}
+
+/**
+ * 저장된 variant 값(서명 가능한 Storage 경로 기준)으로 카드 썸네일과 4화면을 굽고 preview metadata를 만든다.
+ * 일괄 재생성과 관리자 양쪽 저장이 같은 입력·같은 코드로 굽는다.
+ *
+ * 서명 실패 처리만 다르다. `throw`는 재생성용(인프라 실패는 호출자에게 전달), `keep-previous`는 저장용
+ * (굽기를 건너뛰고 이전 카드·화면 경로를 유지한다 — 미리보기를 못 구운 것은 모달 폴백으로 감당한다).
+ */
+async function bakeVariantPreview({
+  supabase,
+  variantId,
+  storagePrefix,
+  storageTracker,
+  baseTemplateId,
+  platform,
+  colors,
+  candidateSelections,
+  bubbleEdits,
+  uploadRefs,
+  previous,
+  onSigningFailure,
+}: {
+  supabase: ReturnType<typeof createClient>;
+  variantId: string;
+  storagePrefix: string;
+  storageTracker: StorageUploadTracker;
+  baseTemplateId: ThemeTemplateId;
+  platform: ThemePlatform;
+  colors: ThemeEditOverrides["colors"];
+  candidateSelections: SlotCandidateSelections;
+  bubbleEdits: ThemeEditOverrides["bubbleEdits"];
+  uploadRefs: RemoteSlotUploads;
+  previous: SystemTemplatePreviewMetadata | null | undefined;
+  onSigningFailure: "throw" | "keep-previous";
+}): Promise<{ metadata: SystemTemplatePreviewMetadata; stale: boolean }> {
+  let cardPreviewPath = previous?.cardPreviewPath;
+  const slots = getThemeSlots(platform);
+  // 카드 썸네일과 4화면이 필요한 role의 합집합을 한 번에 서명한다. 따로 부르면 같은 경로를
+  // 두 번 서명하게 되고, 굽는 도중 URL이 갈라진다.
+  const pathByRole = collectPreviewPathsByRole(slots, uploadRefs, candidateSelections);
+  // 관리자 브라우저 → Supabase Storage 직접 서명. Next.js 라우트를 거치지 않는다.
+  let signedUrlByPath: Record<string, string> = {};
+  if (pathByRole.size > 0) {
+    try {
+      signedUrlByPath = await createAdminThemeAssetSignedUrls(supabase, Array.from(new Set(pathByRole.values())));
+    } catch (signingError) {
+      if (onSigningFailure === "throw") throw signingError;
+      console.warn("Preview asset signing failed; keeping the previous previews for this save.", signingError);
+      return { metadata: buildPreviewMetadata({ baseTemplateId, platform, colors, candidateSelections, bubbleEdits, uploadRefs, cardPreviewPath, screenPreviews: previous?.screenPreviews }), stale: true };
+    }
+  }
+  const imageUrlByRole: Partial<Record<ThemeResourceRole, string>> = {};
+  for (const [role, storagePath] of pathByRole) {
+    if (signedUrlByPath[storagePath]) imageUrlByRole[role] = signedUrlByPath[storagePath];
+  }
+
+  // 실패 처리를 두 갈래로 나눈다. 서명·업로드 같은 인프라 실패는 다음 템플릿에서도 똑같이
+  // 실패하므로 삼키지 않고 던진다. 이미지 로드/디코딩·canvas 실패는 그 템플릿 하나의 문제라
+  // 기존 webp를 유지하고 previewMetadata 갱신은 그대로 진행한다.
+  let thumbnail: Blob | null = null;
+  try {
+    thumbnail = await generateSystemTemplateThumbnail(
+      { baseTemplateId, platform, overrides: { colors, uploads: {}, candidateSelections, bubbleEdits } },
+      imageUrlByRole,
+    );
+  } catch (thumbnailError) {
+    console.warn("Card thumbnail could not be rendered; keeping previous.", thumbnailError);
+  }
+
+  if (thumbnail) {
+    const storagePath = `${storagePrefix}/preview/card.webp`;
+    // 공개 버킷. 갤러리에 그대로 노출되는 이미지라 서명할 이유가 없고, 서명하면 10분 뒤
+    // 깨진다. 원본 에셋은 계속 비공개 버킷에 둔다.
+    const { error: uploadError } = await supabase.storage.from(themePublicBucketName).upload(storagePath, thumbnail, {
+      contentType: "image/webp",
+      cacheControl: "3600",
+      upsert: false,
+    });
+    if (uploadError) throw uploadError;
+    trackUploadedPath(storageTracker, themePublicBucketName, storagePath);
+    cardPreviewPath = storagePath;
+  }
+
+  const screenPreviews = await renderAndUploadScreenPreviews({
+    supabase,
+    variantId,
+    storagePrefix,
+    storageTracker,
+    baseTemplateId,
+    platform,
+    colors,
+    candidateSelections,
+    bubbleEdits,
+    uploadRefs,
+    cardPreviewPath,
+    signedUrlByPath,
+    expectedPaths: Array.from(new Set(pathByRole.values())),
+    previous: previous?.screenPreviews,
+  });
+
+  return { metadata: buildPreviewMetadata({ baseTemplateId, platform, colors, candidateSelections, bubbleEdits, uploadRefs, cardPreviewPath, screenPreviews }), stale: !thumbnail };
+}
+
+/**
+ * 관리자 양쪽 저장의 variant별 Storage 작업(업로드·굽기·실패 시 삭제). 접두는 그 variant의
+ * `revisions/<revisionId>/` 하나뿐이고, 이번 시도에서 성공한 경로만 tracker에 남아 `discard`가 지운다.
+ * 업로드·catalog 게시·굽기는 활성 저장 경로의 검증된 함수를 그대로 쓴다.
+ */
+export function createRoleAuthorityStorageSession(supabase: ReturnType<typeof createClient>, variantId: string, revisionId: string): VariantStorageSession {
+  const storagePrefix = `system-templates/${sanitizeStoragePathPart(variantId)}/revisions/${sanitizeStoragePathPart(revisionId)}`;
+  const storageTracker = createStorageUploadTracker();
+  return {
+    async uploadPlanned(uploads) {
+      const published: Awaited<ReturnType<VariantStorageSession["uploadPlanned"]>> = {};
+      for (const planned of uploads) {
+        const isOriginal = planned.refDraft.imageEdit?.originalStoragePath === planned.toPath;
+        // 문자열 소스는 이미 올라간 객체다(반대 플랫폼이 공유 값을 이어받는 경우). 바이트 공유 없이 이 variant 접두로 복사한다.
+        const file = typeof planned.from === "string"
+          ? await storagePathToFile(planned.from, isOriginal ? planned.refDraft.imageEdit?.originalName ?? planned.refDraft.fileName : planned.refDraft.fileName, isOriginal ? "" : planned.refDraft.mimeType)
+          : planned.from;
+        const { error } = await supabase.storage.from(themeAssetsBucketName).upload(planned.toPath, file, {
+          contentType: file.type || "application/octet-stream",
+          cacheControl: themeAssetCacheControl,
+          upsert: false,
+        });
+        if (error) throw error;
+        trackUploadedPath(storageTracker, themeAssetsBucketName, planned.toPath);
+        // 활성 경로와 같다: 변환본(imageEdit)은 원본과 바이트가 달라 게시하지 않고, 게시 실패는 저장 실패가 아니다.
+        if (planned.publishCatalog && !planned.refDraft.imageEdit) {
+          const extra = await publishTemplateUploadToCatalog(planned.id, file, planned.toPath);
+          if (extra) published[planned.toPath] = extra;
+        }
+      }
+      return published;
+    },
+    async bake(input) {
+      return bakeVariantPreview({
+        supabase,
+        variantId,
+        storagePrefix,
+        storageTracker,
+        baseTemplateId: input.baseTemplateId as ThemeTemplateId,
+        platform: input.platform,
+        colors: (input.colors ?? {}) as ThemeEditOverrides["colors"],
+        candidateSelections: (input.candidateSelections ?? {}) as SlotCandidateSelections,
+        bubbleEdits: normalizeBubbleEdits(input.bubbleEdits as Partial<ThemeEditOverrides["bubbleEdits"]> | null | undefined),
+        uploadRefs: (input.uploadRefs ?? {}) as RemoteSlotUploads,
+        previous: input.previous as SystemTemplatePreviewMetadata | null | undefined,
+        onSigningFailure: "keep-previous",
+      });
+    },
+    async discard() {
+      await removeTrackedSystemTemplateStorage(supabase, storageTracker);
+    },
+  };
 }
 
 /**

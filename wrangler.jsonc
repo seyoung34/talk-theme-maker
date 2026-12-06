@@ -3,7 +3,8 @@
   "main": "worker.ts",
   "name": "talk-theme-maker",
   "workers_dev": false,
-  "preview_urls": false,
+  // 1단계 실기기 내보내기 프리뷰 검수용(main 병합 전 false로 복원)
+  "preview_urls": true,
   "compatibility_date": "2026-07-07",
   "compatibility_flags": [
     "nodejs_compat",
@@ -14,6 +15,12 @@
     "binding": "ASSETS"
   },
   "vars": {
+    // Stage 1에서 역할 초안 읽기와 플랫폼 전환을 활성화하고, 이후 기능은 기본 비활성화한다.
+    "NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED": "1",
+    "NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED": "1",
+    "NEXT_PUBLIC_AI_SETTINGS_ENABLED": "0",
+    "NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED": "0",
+    "NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED": "0",
     // 그로블 결제창과 서명 웹훅 검증을 완료한 뒤 canary 결제를 위해 활성화한다.
     // `0`이면 /api/billing/checkout/prepare가 503으로 막힌다.
     // 대시보드 var로 두면 안 된다 — Workers Builds는 `--keep-vars` 없이 배포하므로 wrangler가

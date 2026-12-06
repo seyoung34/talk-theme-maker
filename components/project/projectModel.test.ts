@@ -95,6 +95,27 @@ describe("색상 후보 선택 표시", () => {
     expect(palette.filter((candidate) => candidate.selected)).toHaveLength(1);
   });
 
+  it("알파만 다른 색은 불투명 RGB 스와치 하나로 합치고 현재 색을 표시한다", () => {
+    const title = slots.find((slot) => slot.role === "main_title_color")!;
+    const palette = build({ [chatBackground.id]: "#80123456", [title.id]: "#00123456" })
+      .filter((candidate) => candidate.source === "palette" && candidate.colorValue === "#123456");
+
+    expect(palette).toHaveLength(1);
+    expect(palette[0].selected).toBe(true);
+    expect(Number.parseInt(palette[0].status, 10)).toBeGreaterThanOrEqual(2);
+  });
+
+  it("세 팔레트는 불투명 RGB를 중복 없이 제공하고 추천색은 현재 색을 제외한다", () => {
+    const candidates = build({ [chatBackground.id]: "#80123456" });
+    for (const group of ["current", "neutral", "matching"] as const) {
+      const values = candidates.filter((item) => item.paletteGroup === group).map((item) => item.colorValue!);
+      expect(values.length).toBeGreaterThanOrEqual(group === "current" ? 1 : 6);
+      expect(new Set(values).size).toBe(values.length);
+      expect(values.every((value) => /^#[0-9A-F]{6}$/.test(value))).toBe(true);
+      if (group === "matching") expect(values).not.toContain("#123456");
+    }
+  });
+
   it("이미지 슬롯은 그대로 선택 id로 판정한다", () => {
     // 이미지 슬롯은 후보마다 실제 파일이 달라서 id 비교가 맞다. 색상 규칙이 새면 안 된다.
     const bubble = slots.find((slot) => slot.role === "bubble_me_1")!;
@@ -304,6 +325,19 @@ describe("대비 보정 슬롯의 팔레트", () => {
 
   it("자기가 깔고 앉은 배경색은 후보에 넣지 않는다", () => {
     expect(paletteColors(unread, { [chatBackground.id]: "#1F2937" })).not.toContain("#1F2937");
+  });
+
+  it("뉴트럴과 추천색에서도 같은 RGB 배경을 제외한다", () => {
+    for (const background of ["#80FFFFFF", "#40123456"]) {
+      const candidates = buildSlotCandidates(unread, {}, { [chatBackground.id]: background, [unread.id]: "#802468AC" }, selections, "basic", template, slots);
+      for (const group of ["current", "neutral", "matching"] as const) {
+        expect(candidates.filter((item) => item.paletteGroup === group).map((item) => item.colorValue)).not.toContain(`#${background.slice(3)}`);
+      }
+    }
+    const initial = buildSlotCandidates(unread, {}, { [chatBackground.id]: "#FFFFFF", [unread.id]: "#802468AC" }, selections, "basic", template, slots);
+    const matchingColor = initial.find((item) => item.paletteGroup === "matching")!.colorValue!;
+    const updated = buildSlotCandidates(unread, {}, { [chatBackground.id]: matchingColor, [unread.id]: "#802468AC" }, selections, "basic", template, slots);
+    expect(updated.filter((item) => item.paletteGroup === "matching").map((item) => item.colorValue)).not.toContain(matchingColor);
   });
 
   it("다른 색은 그대로 고를 수 있다", () => {

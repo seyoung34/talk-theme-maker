@@ -42,12 +42,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const measurementId = getAnalyticsMeasurementId();
   return (
-    <html lang="ko">
-      {measurementId ? (
-        <head>
+    <html lang="ko" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("tt-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}` }} />
+        {measurementId ? (
           <script dangerouslySetInnerHTML={{ __html: getAnalyticsBootstrapScript(measurementId) }} />
-        </head>
-      ) : null}
+        ) : null}
+      </head>
       <body>
         {children}
         <SiteFooter />

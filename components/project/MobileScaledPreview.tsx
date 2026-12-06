@@ -2,25 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-// PasscodePreview는 chatroom/common과 달리 디바이스 프레임 바깥에 모드 전환 툴바와
-// 카드 패딩, 대비 경고 문구(warnings)가 함께 있다. 디바이스 크기만 기준 삼으면 실제
-// 콘텐츠보다 박스가 작아져 (모바일에서) 하단에 빈 공간이 생기거나, 반대로 경고 문구가
-// 나타날 때는 그만큼 더 필요한 높이를 반영하지 못해 잘리므로, 경고 문구가 항상 떠 있다고
-// 가정한 최대 높이를 기준으로 삼는다(경고가 없을 때는 여유 공간으로만 보인다).
-const passcodeDeviceWidth = 268;
-const passcodeChrome = { sectionPadding: 24, toolbarHeight: 40, rowGaps: 24, devicePadding: 32, warningsHeight: 32 };
-
 const referenceSizeBySection: Record<string, { width: number; height: number }> = {
   chatroom: { width: 310, height: Math.round((310 * 2123) / 1080) },
   passcode: {
-    width: passcodeDeviceWidth + passcodeChrome.sectionPadding,
-    height:
-      Math.round((passcodeDeviceWidth * 2340) / 1080) +
-      passcodeChrome.toolbarHeight +
-      passcodeChrome.rowGaps +
-      passcodeChrome.devicePadding +
-      passcodeChrome.sectionPadding +
-      passcodeChrome.warningsHeight,
+    width: 366,
+    height: Math.round((310 * 2340) / 1080) + 40,
   },
   // ProjectPreviewPanel은 섹션 전환 깜빡임을 막으려고 채팅방 프리뷰를 항상 invisible로
   // 함께 렌더한다. 그 세로로 긴 채팅방 폰이 공유 grid 행 높이를 chatroom 높이(~610)로
@@ -36,11 +22,14 @@ export function MobileScaledPreview({
   section,
   placement = "center",
   isResizing = false,
+  framed = true,
   children,
 }: {
   section: string;
   placement?: MobileScaledPreviewPlacement;
   isResizing?: boolean;
+  /** 채팅방·메인·탭·더보기가 기기 프레임 안에 그려질 때: 프레임 비율(1080×2340)로 기준 크기를 잡는다. 잠금·공통은 그대로다. */
+  framed?: boolean;
   children: ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -52,7 +41,8 @@ export function MobileScaledPreview({
     setPrevSection(section);
     setSectionSwitching(true);
   }
-  const reference = referenceSizeBySection[section] ?? defaultReferenceSize;
+  const framedSection = framed && section !== "common" && section !== "passcode";
+  const reference = framedSection ? defaultReferenceSize : (referenceSizeBySection[section] ?? defaultReferenceSize);
   const scaledSize = useMemo(
     () => ({
       width: reference.width * scale,
@@ -100,7 +90,7 @@ export function MobileScaledPreview({
         style={{
           width: scaledSize.width,
           height: scaledSize.height,
-          transition: noTransition ? "none" : "width 360ms cubic-bezier(0.22,1,0.36,1), height 360ms cubic-bezier(0.22,1,0.36,1)",
+          transition: noTransition ? "none" : "width var(--tt-time-panel-enter) var(--tt-ease-layout), height var(--tt-time-panel-enter) var(--tt-ease-layout)",
         }}
       >
         <div
@@ -110,7 +100,7 @@ export function MobileScaledPreview({
             height: reference.height,
             transform: `translateX(-50%) scale(${scale})`,
             transformOrigin: "top center",
-            transition: noTransition ? "none" : "transform 360ms cubic-bezier(0.22,1,0.36,1)",
+            transition: noTransition ? "none" : "transform var(--tt-time-panel-enter) var(--tt-ease-layout)",
           }}
         >
           {children}

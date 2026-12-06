@@ -55,7 +55,7 @@ export const guidePickBackground = {
     await hold(0.6);
 
     // 배경 이미지 슬롯 카드. 누르면 가운데 패널에 추천 에셋 목록이 열린다.
-    await click(page.getByRole("button", { name: /배경 이미지/ }).first());
+    await click(page.getByRole("button", { name: "이미지로 설정", exact: true }).first());
     await hold(0.8);
 
     await pickFirstRecommendedAsset(ctx);
@@ -141,12 +141,12 @@ export const guideEditBubble = {
      * 네 종류가 있다는 사실은 **그룹을 연 순간 목록에 이미 다 나온다.** 옆의 순서 목록도 넷을
      * 그대로 적는다. 그래서 짚어 가며 세지 않아도 개수는 전달된다.
      *
-     * 남길 둘로 내 말풍선 1·2를 고른다. 내 것과 상대 것이 다르다는 건 미리보기만 봐도 알지만,
+     * 남길 둘로 나의 첫·이어진 말풍선를 고른다. 내 것과 상대 것이 다르다는 건 미리보기만 봐도 알지만,
      * **첫 말풍선과 이어지는 말풍선이 따로라는 것은 눌러 봐야 안다.** 모르고 하나만 바꾸면
      * 연속으로 보낸 말풍선이 예전 모양으로 남는, 이 스텝이 막으려는 바로 그 실수가 난다.
      * 모바일 판도 같은 이유로 둘만 짚는다.
      */
-    for (const slot of [/내 말풍선 1/, /내 말풍선 2/]) {
+    for (const slot of [/나의 첫 말풍선/, /나의 이어진 말풍선/]) {
       await click(page.getByRole("button", { name: slot }).first());
       await hold(1.1);
     }
@@ -229,11 +229,11 @@ export const guideEditBubbleMobile = {
      * 넷이 있다는 사실은 **목록을 편 순간 화면에 이미 다 나온다.** 네 이름이 한 프레임에 같이
      * 보이므로, 짚어 가며 세지 않아도 종류의 개수는 전달된다. 옆의 순서 목록도 넷을 그대로 적는다.
      *
-     * 남길 둘로 내 말풍선 1·2를 고른다. 내 것과 상대 것이 다르다는 건 미리보기만 봐도 알지만,
+     * 남길 둘로 나의 첫·이어진 말풍선를 고른다. 내 것과 상대 것이 다르다는 건 미리보기만 봐도 알지만,
      * **첫 말풍선과 이어지는 말풍선이 따로라는 것은 눌러 봐야 안다.** 모르고 하나만 바꾸면
      * 연속으로 보낸 말풍선이 예전 모양으로 남는, 이 스텝이 막으려는 바로 그 실수가 난다.
      */
-    for (const slot of [/내 말풍선 1/, /내 말풍선 2/]) {
+    for (const slot of [/나의 첫 말풍선/, /나의 이어진 말풍선/]) {
       await expandMobileSlotList(ctx);
       await click(page.getByRole("button", { name: slot }).first());
       await hold(1.1);
@@ -253,7 +253,7 @@ export const guideEditBubbleMobile = {
  *
  * 배경뿐 아니라 탭 아이콘에도 같은 이름들이 있어 그대로 쓴다 — 대비가 필요한 이유가 같다.
  */
-const preferredAssetTitles = ["메론소다", "딸기우유"];
+const preferredAssetTitles = ["메론소다", "딸기우유", "파스텔 글라스", "기본 아이콘"];
 
 /** 우선 후보가 보이면 그것을 누르고 true를 돌려준다. */
 async function clickPreferredCandidate({ page, click, hold }, titles) {
@@ -279,7 +279,7 @@ async function clickPreferredCandidate({ page, click, hold }, titles) {
  */
 async function pickFirstRecommendedAsset(ctx) {
   const { page, click, hold } = ctx;
-  await page.getByRole("button", { name: "추천 에셋" }).first().waitFor({ state: "visible", timeout: 20_000 });
+  await page.locator('button[aria-pressed][aria-label]').filter({ has: page.locator('img, [style*="background-image"]') }).first().waitFor({ state: "visible", timeout: 20_000 });
 
   if (await clickPreferredCandidate(ctx, preferredAssetTitles)) return;
 

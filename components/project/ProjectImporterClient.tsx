@@ -1,15 +1,20 @@
 "use client";
+import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { saveLastPlatform } from "@/components/project/lastPlatform";
+
+import { isOwnCandidate, ownedId } from "@/lib/theme/role/ownedId";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { Download, LoaderCircle, Save, X } from "lucide-react";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowser";
 import { BubbleBuilderDialog } from "@/components/editor/BubbleBuilderDialog";
 import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResumeDialog";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
-import { createEditorSignature } from "@/components/project/draftSignature";
+import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
 import { persistEditorSession } from "@/components/project/editorSession";
 import type { ActiveSystemTemplate, ActiveUserTemplate, InitialLoadState, ProjectNotice as Notice } from "@/components/project/editorTypes";
 import { ExitConfirmDialog } from "@/components/project/dialogs/ExitConfirmDialog";
@@ -19,8 +24,9 @@ import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/compon
 import { SaveTemplateDialog } from "@/components/project/dialogs/SaveTemplateDialog";
 import { SystemTemplateSaveDialog } from "@/components/project/dialogs/SystemTemplateSaveDialog";
 import { HeaderNotice } from "@/components/project/HeaderNotice";
-import { getBackgroundSourcePair, getDefaultSlotCandidateId, getSlotPaletteError } from "@/components/project/projectImporterHelpers";
+import { getDesktopBackgroundSourcePair, getBackgroundSourcePair, getDefaultSlotCandidateId, getSlotPaletteError } from "@/components/project/projectImporterHelpers";
 import { ProjectGroupRail } from "@/components/project/ProjectGroupRail";
+import { MobileAiSheetContent } from "@/components/project/MobileAiSheetContent";
 import { MobileEditActionBar } from "@/components/project/MobileEditActionBar";
 import { MobileEditActionRail } from "@/components/project/MobileEditActionRail";
 import { ProjectPreviewPanel } from "@/components/project/ProjectPreviewPanel";
@@ -41,9 +47,27 @@ import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAss
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { buildCandidateSelectedParams } from "@/lib/analytics/assetKey";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
+import { InlineProjectName } from "./InlineProjectName";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
+import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
+import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
+import { useAdminSession } from "@/components/project/hooks/useAdminSession";
+import { useAiJob } from "@/components/project/hooks/useAiJob";
+import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
+import { PlatformToggle } from "@/components/project/PlatformToggle";
+import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
+import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
+import { AiSettingsModal } from "@/components/project/AiSettingsModal";
+import { AiSidePanel } from "@/components/project/AiSidePanel";
+import { isAiSettingsFlagEnabled, shouldShowAiSettings } from "@/components/project/aiSettingsGate";
+import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
+import { buildLocalReviewReport, isLocalReviewEnabled } from "@/components/project/localReview";
+import { LocalReviewPanel } from "@/components/project/LocalReviewPanel";
+import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
+import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
 import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
 import { useSingleEditorTab } from "@/components/project/hooks/useSingleEditorTab";
 import { useUnsavedChangesWarning } from "@/components/project/hooks/useUnsavedChangesWarning";
@@ -51,6 +75,8 @@ import {
   bubbleSlotFromRole,
   getCompletion,
   getInitialSlotCandidateSelections,
+  isSlotColorLinked,
+  getDerivedColorLink,
   getSectionGroups,
   getSelectedCandidate,
   getSharedUploadPeers,
@@ -71,9 +97,10 @@ import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { getBubblePairRole, getSlotCandidates } from "@/lib/theme/project/state";
 import { getAdminCompatibilitySlots, getAuthoringSlots } from "@/lib/theme/project/authoringPolicy";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { captureAutoColorSnapshot, restoreAutoColorSnapshot, type AutoColorSnapshot } from "@/lib/theme/project/autoColorUndo";
 import { clearRecoveryDraft, saveRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import type { EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
-import { getBubbleDecorationLayers, getBubbleVariantGeometry, getIosBubbleGeometry } from "@/lib/theme/bubbleBuilder";
+import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
 import { createLatestRequestTracker, materializeFile } from "@/lib/theme/project/materializeFile";
 import type { BubbleBuilderSide, BubbleBuilderVariant, BubbleDesigns, BubbleFamilyDesignSpec, GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
@@ -88,6 +115,7 @@ import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, Them
 
 type ProjectImporterClientProps = {
   mode?: "user" | "admin";
+  drawerContent?: ReactNode;
 };
 
 type PendingBubbleCopy = {
@@ -95,7 +123,19 @@ type PendingBubbleCopy = {
   targetSlot: ThemeAssetSlot;
 };
 
-export default function ProjectImporterClient({ mode = "user" }: ProjectImporterClientProps) {
+const shownAutoColorNotices = new Set<string>();
+function markAutoColorNoticeSeen(kind: "background" | "manual") {
+  const key = `talktheme:auto-color-notice:${kind}`;
+  if (shownAutoColorNotices.has(key)) return false;
+  try {
+    if (window.localStorage.getItem(key)) return false;
+    window.localStorage.setItem(key, "1");
+  } catch { /* 저장이 불가능한 브라우저에서는 현재 탭에서만 중복을 막는다. */ }
+  shownAutoColorNotices.add(key);
+  return true;
+}
+
+export default function ProjectImporterClient({ mode = "user", drawerContent }: ProjectImporterClientProps) {
   const isAdminMode = mode === "admin";
   const exitDestination = isAdminMode ? "/admin/templates" : "/template";
   const router = useRouter();
@@ -105,7 +145,14 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const [templateId, setTemplateId] = useState<ThemeTemplateId>("basic");
   const [initialLoadState, setInitialLoadState] = useState<InitialLoadState>({ status: "idle" });
   const [platform, setPlatform] = useState<ThemePlatform>("android");
+  const [passcodeMode, setPasscodeMode] = useState<"number" | "pattern">("number");
   const [activeSection, setActiveSection] = useState<ThemeSection>("main");
+  const [previewSection, setPreviewSection] = useState<ThemeSection>("main");
+  useEffect(() => setPreviewSection(activeSection), [activeSection]);
+  const showLocalReview = process.env.NODE_ENV !== "production" && isLocalReviewEnabled();
+  const [localReviewOpen, setLocalReviewOpen] = useState(false);
+  const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  const [drawerOpenRequest, setDrawerOpenRequest] = useState(0);
   const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
   const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
   const [selectionPulseKey, setSelectionPulseKey] = useState(0);
@@ -113,6 +160,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     clearBubbleEdits,
     draft,
     ensureSystemTemplateUploadsHydrated,
+    getDraft,
     hydratePreviewUploads,
     hydrateSystemTemplateUploads,
     removeUploadCandidate,
@@ -128,12 +176,36 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setUploads,
   } = useThemeDraft();
   const { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources } = draft;
+  useEffect(() => {
+    if (isAdminMode) return;
+    const items = Object.entries(uploads).flatMap(([slotId, entries]) => (entries ?? []).flatMap((entry) => entry.catalog ? [{ slotId, assetId: entry.catalog.selection.assetId }] : []));
+    if (!items.length) return;
+    let cancelled = false;
+    void fetch("/api/theme-assets/validate-selections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform, items }) }).then(async (response) => {
+      if (!response.ok) return;
+      const { denied } = await response.json() as { denied: { slotId: string; assetId: string }[] };
+      if (cancelled || !denied.length) return;
+      setRemoteUploadRefs((current) => Object.fromEntries(Object.entries(current).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !denied.some((item) => item.slotId === slotId && item.assetId === entry.catalog?.assetId))])));
+      setUploads((current) => Object.fromEntries(Object.entries(current).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !denied.some((item) => item.slotId === slotId && item.assetId === entry.catalog?.selection.assetId))])));
+      setCandidateSelections((current) => Object.fromEntries(Object.entries(current).filter(([slotId, id]) => !denied.some((item) => item.slotId === slotId && uploads[slotId]?.some((entry) => entry.id === id && entry.catalog?.selection.assetId === item.assetId)))));
+      setNotice({ tone: "info", message: "현재 대상에 사용할 수 없는 추천 에셋을 해제했어요." });
+    }).catch(() => { /* 일시적 통신 실패는 저장된 선택을 지우지 않는다. */ });
+    return () => { cancelled = true; };
+  }, [isAdminMode, platform, uploads, setUploads, setCandidateSelections, setRemoteUploadRefs]);
   const [candidateOpen, setCandidateOpen] = useState(false);
+  const sectionMemory = useRef<Partial<Record<ThemeSection, ThemeSlotGroup>>>({});
+  const slotMemory = useRef<Record<string, string | undefined>>({});
+  const resetSelectionMemory = useCallback(() => {
+    sectionMemory.current = {};
+    slotMemory.current = {};
+  }, []);
+  const projectLocationKey = searchParams.toString();
   // 인앱 브라우저에서 다운로드를 누르면 빌드 전에 한 번 안내한다. 계속을 고르면 이 세션에서는 다시 묻지 않는다.
   const [inAppBrowser, setInAppBrowser] = useState<InAppBrowser | null>(null);
   const [inAppExportGateOpen, setInAppExportGateOpen] = useState(false);
   const inAppExportAcknowledgedRef = useRef(false);
   const [mobileEditSheetOpen, setMobileEditSheetOpen] = useState(false);
+  const [mobileSheetMode, setMobileSheetMode] = useState<"edit" | "ai">("edit");
   const [mobileSheetSnap, setMobileSheetSnap] = useState<MobileSheetSnap>("collapsed");
   const [mobileCandidateGridExpanded, setMobileCandidateGridExpanded] = useState(false);
   const [mobileSheetLiveHeight, setMobileSheetLiveHeight] = useState<number | null>(null);
@@ -141,6 +213,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const [pendingBubbleCopy, setPendingBubbleCopy] = useState<PendingBubbleCopy | null>(null);
   const [activeUserTemplate, setActiveUserTemplate] = useState<ActiveUserTemplate | null>(null);
   const [activeSystemTemplate, setActiveSystemTemplate] = useState<ActiveSystemTemplate | null>(null);
+  useEffect(() => {
+    resetSelectionMemory();
+  }, [projectLocationKey, templateId, mode, initialLoadState.status, activeUserTemplate?.id, activeSystemTemplate?.id, resetSelectionMemory]);
   const [systemTemplateBundleId, setSystemTemplateBundleId] = useState<string | null>(null);
   // 내 템플릿 작업이 시작된 시스템 템플릿(집계용 출처). systemTemplateBundleId와 섞지 않는다 — 그쪽은
   // 편집 중인 시스템 템플릿의 저장·직접 사용 export가 읽는다.
@@ -161,7 +236,23 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const [exitSaveState, setExitSaveState] = useState<"idle" | "saving" | "error">("idle");
   const [bubbleBuilderOpen, setBubbleBuilderOpen] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const dismissNotice = useCallback(() => setNotice(null), []);
+  const [backgroundNoticePending, setBackgroundNoticePending] = useState(false);
+  const backgroundNoticeRef = useRef<() => void>(() => {});
+  const applyAutoColorRef = useRef<(slot: ThemeAssetSlot) => void>(() => {});
+  const applyAutoColorToAllRef = useRef<() => void>(() => {});
+  const undoRef = useRef<{ snapshot: AutoColorSnapshot; notice: Notice } | null>(null);
+  const clearAutoColorUndo = useCallback((slotId?: string) => {
+    const undo = undoRef.current;
+    if (!undo || (slotId && !(slotId in undo.snapshot))) return;
+    undoRef.current = null;
+    setNotice((current) => current === undo.notice ? null : current);
+  }, []);
+  const dismissNotice = useCallback(() => {
+    if (undoRef.current?.notice === notice) undoRef.current = null;
+    setNotice((current) => current === notice ? null : current);
+  }, [notice]);
+  useEffect(() => { clearAutoColorUndo(); }, [platform, templateId, activeSystemTemplate?.id, activeUserTemplate?.id, clearAutoColorUndo]);
+  useEffect(() => { if (undoRef.current && notice !== undoRef.current.notice) undoRef.current = null; }, [notice]);
   const autosaveNoticeRef = useRef<Notice | null>(null);
   const shouldConfirmExitRef = useRef(false);
   // leaveEditor()가 history.back()으로 유발한 popstate인지, 사용자가 실제로 누른 뒤로가기인지 구분한다.
@@ -210,6 +301,103 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setNotice({ tone: "warning", message: "선택한 이미지를 준비 중입니다. 완료된 뒤 다시 시도해 주세요." });
     return true;
   }, []);
+  const skipDefaultSelectionReset = useCallback(() => {
+    skipDefaultSelectionResetRef.current = true;
+  }, []);
+
+  // 편집기 상태의 정본(RoleDraft)과 플랫폼 전환. 읽기 플래그(NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED)가 꺼져 있으면 정본은 만들지 않고 전환은 거부한다.
+  // 저장·내보내기 훅은 이 아래에 선언되어(서로 순환 의존) 진행 여부를 ref로 넘긴다.
+  const roleDraftEnabled = isRoleDraftReadEnabled();
+  const platformSwitchBusyRef = useRef(false);
+  const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
+  // 슬롯 키로 결과를 쓰는데 await가 끼는 작업(말풍선 짝 복사의 fetch, 추천 에셋 파일 변환). 끝나기 전에 플랫폼이 바뀌면 이전 플랫폼의
+  // 슬롯 키가 새 뷰에 써진다. 저장·내보내기 차단(`blockWhileMaterializationPending`)과는 따로 세어, 그쪽 동작은 바꾸지 않고 전환만 막는다.
+  const platformBoundInflightRef = useRef(0);
+  const runPlatformBound = useCallback(async <T,>(task: () => Promise<T>): Promise<T> => {
+    platformBoundInflightRef.current += 1;
+    try {
+      return await task();
+    } finally {
+      platformBoundInflightRef.current -= 1;
+    }
+  }, []);
+  const isMaterializationPending = useCallback(
+    () => pendingSlotReadCountRef.current > 0 || pendingBubbleDecorationReadsRef.current || platformBoundInflightRef.current > 0,
+    [],
+  );
+  const handlePlatformSwitchBlocked = useCallback((reason: string) => {
+    if (reason === "materialization-pending") blockWhileMaterializationPending();
+  }, [blockWhileMaterializationPending]);
+  const systemAuthorityReady = process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge?.editorBaseline && activeSystemTemplate.bundleId && activeSystemTemplate.roleMerge.variantIds.android && activeSystemTemplate.roleMerge.variantIds.ios);
+  const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && (!isAdminMode || systemAuthorityReady);
+  const aiSettingsFlags = isAiSettingsFlagEnabled() && !isAdminMode;
+  const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags);
+  const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
+  const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isAdminSession, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
+  const [aiProject, setAiProject] = useState<AiProjectState>();
+  const aiProjectRef = useRef(aiProject);
+  const changeAiProject = useCallback((next: AiProjectState | undefined) => { aiProjectRef.current = next; setAiProject(next); }, []);
+  const [aiPreview, setAiPreview] = useState<ReturnType<typeof getDraft> | null>(null);
+  const aiProjectScope = `${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`;
+  const aiScope = `${platform}|${aiProjectScope}`;
+  const aiProjectScopeRef = useRef(aiProjectScope);
+  const aiScopeRef = useRef(aiScope);
+  const aiReadyRef = useRef(false);
+  useEffect(() => {
+    if (aiScopeRef.current !== aiScope) { aiScopeRef.current = aiScope; setAiPreview(null); }
+    if (aiProjectScopeRef.current !== aiProjectScope) { aiProjectScopeRef.current = aiProjectScope; if (aiReadyRef.current) changeAiProject(undefined); }
+    aiReadyRef.current = initialLoadState.status === "ready";
+  }, [aiScope, aiProjectScope, initialLoadState.status, changeAiProject]);
+  const viewportMode = useViewportMode();
+  const aiJob = useAiJob({ restoredProject: aiProject, enabled: showAiSettings && roleDraftEnabled, panelOpen: viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed", platform });
+  const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
+  useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
+  useEffect(() => {
+    if (revisionPhase.phase === "failed" && revisionPhase.status === 404) {
+      changeAiProject(undefined); setAiPreview(null);
+      setAiNotice("이 AI 작업을 더 이상 찾을 수 없어요. 직접 편집은 그대로 할 수 있어요.");
+      clearRevision();
+    }
+  }, [revisionPhase, setAiNotice, clearRevision, changeAiProject]);
+  useEffect(() => {
+    const phase = aiJob.revisionPhase;
+    if (phase.phase === "staged" && aiProjectRef.current?.pendingRevisionId) { const { pendingRevisionId: _pending, ...rest } = aiProjectRef.current; void _pending; changeAiProject(rest); }
+    if (aiProjectRef.current && (phase.phase === "running" || phase.phase === "downloading") && aiProjectRef.current.pendingRevisionId !== phase.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: phase.revision.id });
+  }, [aiJob.revisionPhase, changeAiProject]);
+  const lastAiJobId = aiJob.lastJobId;
+  const showBubbleStructureOption = process.env.NODE_ENV !== "production" || isAdminMode || isAdminSession;
+  const readyResultKey = aiJob.revisionPhase.phase === "staged"
+    ? `${aiJob.revisionPhase.staged.jobId}:${aiJob.revisionPhase.staged.manifest.revision}`
+    : aiJob.staged && aiJob.progress.hasUnreadReady ? `${aiJob.staged.jobId}:${aiJob.staged.manifest.revision}` : undefined;
+  const [initialAiQuality, setInitialAiQuality] = useState(2);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
+    if (showPlatformToggle) saveLastPlatform(next);
+    // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
+    setSelectedSlotId(undefined);
+    setLiveBubblePreview(null);
+    setPendingBubbleCopy(null);
+    setBubbleBuilderOpen(false);
+    setMobileEditSheetOpen(false);
+    setCandidateOpen(false);
+  }, [showPlatformToggle]);
+  const { roleDraft, seedRoleDraft, getRoleDraft, getSwitchBlock, switchPlatform } = useRoleEditorState({
+    enabled: roleDraftEnabled,
+    platform,
+    setPlatform,
+    draft,
+    getDraft,
+    replaceDraft,
+    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate), roleMerged: isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge) },
+    isBusy: isPlatformSwitchBusy,
+    isMaterializationPending,
+    onSwitchBlocked: handlePlatformSwitchBlocked,
+    onPlatformSwitched: handlePlatformSwitched,
+    skipDefaultSelectionReset,
+  });
+  useEditorDebugHandle({ platform, roleDraft, getRoleDraft, getSwitchBlock, switchPlatform, setColors });
+  // 플랫폼 토글·기기 프레임은 기능 플래그 + 읽기 플래그 + 관리자 세션 + 일반 사용자 편집기에서만 보인다(`platformToggleGate.ts`). 아니면 기존 화면 그대로다.
+
   const mobileEditSheetRef = useRef<HTMLDivElement | null>(null);
   const mobileEditTriggerButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobileEditCloseButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -239,7 +427,11 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   // 저장하지 않은 변경 추적. 부트스트랩이 끝난 시점을 기준선으로 잡고, 이후 내용이 달라지면
   // 이탈 경고를 켠다. 내 템플릿으로 저장하면 그 시점을 새 기준선으로 삼는다.
-  const draftSignature = useMemo(() => createEditorSignature(draft, systemTemplateMetadata), [draft, systemTemplateMetadata]);
+  // 정본이 있으면(읽기 플래그 켬) role 키로 계산해 플랫폼을 바꿔도 서명이 바뀌지 않는다. 없으면 지금과 같은 슬롯 키 서명이다.
+  const draftSignature = useMemo(
+    () => (roleDraft ? createRoleEditorSignature(roleDraft, systemTemplateMetadata) : createEditorSignature(draft, systemTemplateMetadata)),
+    [draft, roleDraft, systemTemplateMetadata],
+  );
   const draftSignatureRef = useRef(draftSignature);
   draftSignatureRef.current = draftSignature;
   const savedSignatureRef = useRef<string | null>(null);
@@ -325,7 +517,13 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   }, [mobileEditSheetOpen]);
 
   const activeTemplate = getThemeTemplate(templateId);
-  const displayTemplateName = activeUserTemplate?.name ?? activeSystemTemplate?.title ?? activeTemplate.name;
+  const [projectName, setProjectName] = useState<string | null>(null);
+  const renameProject = (name: string) => {
+    setProjectName(name);
+    setActiveUserTemplate(current => current ? { ...current, name } : current);
+    if (isAdminMode) setSystemTitle(name);
+  };
+  const displayTemplateName = projectName ?? activeUserTemplate?.name ?? activeSystemTemplate?.title ?? activeTemplate.name;
   const slots = useMemo(() => getThemeSlots(platform), [platform]);
   // 기본 편집 surface는 일반·관리자 모드가 같다. 관리자는 필요한 경우에만 원본 호환 슬롯을
   // 별도 접기 영역에서 연다.
@@ -344,17 +542,20 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       templateId,
       platform,
       userTemplateId: activeUserTemplate?.id,
-      systemTemplateId: activeSystemTemplate?.id,
+      systemTemplateId: getSystemVariantIdForPlatform(activeSystemTemplate, platform),
       systemTemplateBundleId: systemTemplateBundleId ?? activeSystemTemplate?.bundleId,
       editMode: mode,
     });
   }, [activeSystemTemplate, activeUserTemplate, mode, platform, systemTemplateBundleId, templateId]);
 
+  // 활성 플랫폼은 변경 감지(draftSignature)에는 넣지 않지만, 새로고침 뒤에 같은 플랫폼으로 돌아오도록 자동 저장 시점에는 반영한다.
+  const autosaveSignature = roleDraft ? `${draftSignature}|${platform}` : draftSignature;
   const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave } = useEditorAutosave({
     arm: autosaveArm,
     mode,
-    draftSignature,
+    draftSignature: `${autosaveSignature}|${displayTemplateName}|${JSON.stringify(aiProject)}`,
     getSnapshot: () => ({
+      aiProject: aiProjectRef.current,
       mode,
       source: {
         templateId,
@@ -370,6 +571,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       },
       editor: { activeSection, activeGroup, selectedSlotId, systemTemplateMetadata: systemTemplateMetadata ?? undefined },
       draft,
+      roleDraft,
     }),
     onSaved: handleAutosaveSaved,
   });
@@ -410,6 +612,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     if (blockWhileMaterializationPending()) return;
     try {
       const recovery = await saveRecoveryDraft({
+        aiProject: aiProjectRef.current,
         resume: { reason },
         editor: {
           mode,
@@ -424,6 +627,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
           selectedSlotId,
         },
         draft: { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources },
+        roleDraft,
         exportOptions,
       });
       const returnTo = `/edit?resume=${encodeURIComponent(recovery.resume.token)}`;
@@ -436,7 +640,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       if (!continueWithoutRecovery) return;
       router.push(destination === "login" ? "/login?returnTo=%2Fedit&reason=export" : "/credits?entry=export_block&returnTo=%2Fedit");
     }
-  }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, blockWhileMaterializationPending, bubbleDecorationSources, bubbleDesigns, bubbleFlipX, bubbleGeometry, bubbleInsets, bubbleMarkers, bubbleStretch, candidateSelections, colors, mode, platform, remoteUploadRefs, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId, uploads]);
+  }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, blockWhileMaterializationPending, bubbleDecorationSources, bubbleDesigns, bubbleFlipX, bubbleGeometry, bubbleInsets, bubbleMarkers, bubbleStretch, candidateSelections, colors, mode, platform, remoteUploadRefs, roleDraft, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId, uploads]);
 
   useEffect(() => {
     if (skipDefaultSelectionResetRef.current) {
@@ -450,7 +654,19 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setCandidateSelections(initialSelections);
   }, [activeTemplate, invalidatePendingSlotUpload, setCandidateSelections, slots, templateId]);
 
-  const viewportMode = useViewportMode();
+  useEffect(() => {
+    if (initialLoadState.status !== "ready" || !showAiSettings || !roleDraftEnabled || viewportMode === "pending") {
+      return;
+    }
+    const handoff = takeAiStartHandoff();
+    if (!handoff) return;
+    setInitialAiQuality(handoff.quality ?? 2);
+    aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, quality: handoff.quality, startedAt: handoff.createdAt, entry: "template_prompt" });
+    if (viewportMode === "mobile") { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }
+    else setDrawerOpenRequest((count) => count + 1);
+  }, [aiJob, initialLoadState.status, roleDraftEnabled, showAiSettings, viewportMode]);
+
+  useEffect(() => { if (viewportMode !== "mobile" || mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed") setAiPreview(null); }, [viewportMode, mobileSheetMode, mobileSheetSnap]);
   const groups = useMemo(() => getSectionGroups(activeSection, authoringSlots), [activeSection, authoringSlots]);
   const analysis = useMemo(
     () => createThemeProjectAnalysis(activeTemplate, platform, slots, uploads, colors, candidateSelections),
@@ -503,12 +719,13 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     }
   }, [activeGroup, groups]);
 
-  const visibleSlots = useMemo(() => authoringSlots.filter((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, activeGroup)), [activeGroup, activeSection, authoringSlots]);
+  const visibleSlots = useMemo(() => authoringSlots.filter((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, activeGroup) && !(slot.kind === "color" && getDesktopBackgroundSourcePair(slot, authoringSlots))), [activeGroup, activeSection, authoringSlots]);
   const visibleCompatibilitySlots = useMemo(
     () => adminCompatibilitySlots.filter((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, activeGroup)),
     [activeGroup, activeSection, adminCompatibilitySlots],
   );
-  const selectedSlot = selectableSlots.find((slot) => slot.id === selectedSlotId) ?? visibleSlots[0] ?? authoringSlots[0];
+  const rawSelectedSlot = selectableSlots.find((slot) => slot.id === selectedSlotId) ?? visibleSlots[0] ?? authoringSlots[0];
+  const selectedSlot = (rawSelectedSlot && getDesktopBackgroundSourcePair(rawSelectedSlot, slots)?.imageSlot) ?? rawSelectedSlot;
   // 고급 호환 슬롯은 명시적으로 선택했을 때만 공통 리소스 미리보기에 더한다. 기본 미리보기의
   // 정보 밀도는 일반 편집기와 같게 유지한다.
   const previewEditorSlots = useMemo(
@@ -516,9 +733,10 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     [adminCompatibilitySlots, authoringSlots, selectedSlot],
   );
 
+  const candidateContextKey = selectedSlot?.group === "icons" ? "icons" : selectedSlot?.id;
   useEffect(() => {
     setCandidateOpen(false);
-  }, [selectedSlot?.id]);
+  }, [candidateContextKey]);
 
   // 후보 보기 방식은 시트 높이와 독립적이다. 같은 말풍선 그룹 안에서는 슬롯을 바꿔도
   // 비교 흐름을 유지하고, 다른 화면/그룹으로 이동할 때만 간단히 보기로 되돌린다.
@@ -531,18 +749,20 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const selectedBubblePairSlot = selectedSlot ? slots.find((slot) => slot.role === getBubblePairRole(selectedSlot.role)) : undefined;
   const selectedBubbleVariant = selectedSlot ? bubbleVariantFromRole(selectedSlot.role) : null;
   const selectedBubbleDesign = selectedSlot && selectedBubbleSlot ? getBubbleDesign(bubbleDesigns, selectedSlot.role, selectedBubbleSlot) : undefined;
-  const completion = getCompletion(slots, uploads, colors, candidateSelections, templateId, activeTemplate, authoringSlots);
+  const openBubbleBuilder = () => {
+    if (selectedBubbleDesign?.design.variants) {
+      if (!window.confirm("합성 말풍선은 다시 편집할 수 없습니다. 새 말풍선을 만들까요? 적용하기 전까지 기존 말풍선은 유지됩니다.")) return;
+    }
+    setBubbleBuilderOpen(true);
+  };
+  getCompletion(slots, uploads, colors, candidateSelections, templateId, activeTemplate, authoringSlots);
   const {
     adminAssetCursor,
     adminAssetsWithPreview,
     isLoadingAdminAssets,
     loadMoreAdminAssets,
   } = useProjectAssetUploads({ platform, selectedSlot, setNotice });
-  const skipDefaultSelectionReset = useCallback(() => {
-    skipDefaultSelectionResetRef.current = true;
-  }, []);
-
-  const { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate } = useTemplatePersistence({
+  const { isSavingSystemTemplate, isSavingTemplate, saveCurrentTemplate, saveSystemTemplate, roleChanges, resolveRoleChanges } = useTemplatePersistence({
     activeSystemTemplate,
     activeUserTemplate,
     bubbleGeometry,
@@ -555,9 +775,10 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     candidateSelections,
     colors,
     ensureSystemTemplateUploadsHydrated,
+    getRoleDraft,
     isAdminMode,
     mode,
-    onTemplateSaved: markDraftSaved,
+    onTemplateSaved: () => { setProjectName(null); markDraftSaved(); },
     platform,
     saveMode,
     saveName,
@@ -602,8 +823,10 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     submitExport,
     cancelExport,
   } = useProjectExport({
+    aiProvenance: aiProject ? { appliedRevision: aiProject.appliedRevision } : null,
     systemTemplateBundleId: activeSystemTemplate && !activeUserTemplate ? (systemTemplateBundleId ?? activeSystemTemplate.bundleId) : null,
-    systemTemplateVariantId: activeUserTemplate ? null : activeSystemTemplate?.id,
+    // 합쳐 연 시스템 템플릿은 활성 플랫폼의 variant를 출처로 기록한다(분석용). 합치지 않았으면 연 variant 그대로다.
+    systemTemplateVariantId: activeUserTemplate ? null : getSystemVariantIdForPlatform(activeSystemTemplate, platform),
     // 내 템플릿 작업만 파생 출처를 보낸다. 직접 사용 경로와 한 export에 함께 실리지 않는다.
     sourceSystemTemplateBundleId: activeUserTemplate ? sourceSystemTemplateBundleId : null,
     activeTemplate,
@@ -627,7 +850,42 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     templateId,
   });
 
+  const aiResultApply = useAiResultApply({
+    aiProject,
+    onAiProjectChange: changeAiProject,
+    roleDraftEnabled,
+    platform,
+    templateId,
+    activeTemplateKey: `${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`,
+    isBusy: isPlatformSwitchBusy,
+    getDraft,
+    getRoleDraft,
+    seedRoleDraft,
+    replaceDraft,
+    flushAutosave,
+    skipDefaultSelectionReset,
+  });
+
+  const localReviewReport = useMemo(
+    () =>
+      showLocalReview && localReviewOpen
+        ? buildLocalReviewReport({
+            platform,
+            slots: authoringSlots,
+            uploads,
+            colors,
+            selections: candidateSelections,
+            contrastWarnings,
+            aiSummary: aiResultApply.lastSummary,
+          })
+        : null,
+    [aiResultApply.lastSummary, authoringSlots, candidateSelections, colors, contrastWarnings, localReviewOpen, platform, showLocalReview, uploads],
+  );
+
   const exportExitGuardActive = isExporting && !isExportQueued;
+  // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
+  // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
+  platformSwitchBusyRef.current = isSavingTemplate || isSavingSystemTemplate || isExporting || isPreparingExport || exportDialogOpen || saveDialogOpen || systemSaveDialogOpen || exitConfirmOpen || bubbleBuilderOpen || aiResultApply.applying;
   const hasPendingSlotReads = pendingSlotReadCount > 0;
   const hasPendingMaterialization = hasPendingSlotReads || pendingBubbleDecorationReads;
   shouldConfirmExitRef.current = hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization;
@@ -738,6 +996,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   }, [mode]);
 
   useEditorBootstrap({
+    onAiProjectRestore: changeAiProject,
+    onProjectNameRestore: setProjectName,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
     mode,
@@ -766,6 +1026,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setSystemVisibility,
     setTemplateId,
     replaceDraft,
+    seedRoleDraft: roleDraftEnabled ? seedRoleDraft : undefined,
     skipDefaultSelectionReset,
   });
 
@@ -822,6 +1083,10 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   }, []);
 
   const startDefaultTemplate = () => {
+    resetSelectionMemory();
+    clearAutoColorUndo();
+    aiResultApply.clearAiApplyState();
+    changeAiProject(undefined);
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });
     skipDefaultSelectionResetRef.current = true;
@@ -844,6 +1109,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       bubbleDecorationSources: {},
     };
     replaceDraft(defaultDraft);
+    // 숨겨진 role 값까지 새로 시작한다. 자동 저장·복구 초안도 아래에서 지운다(내 템플릿은 그대로).
+    const defaultRoleDraft = roleDraftEnabled ? createRoleDraftFromView(defaultDraft, "android", "basic") : undefined;
+    seedRoleDraft(defaultRoleDraft);
     const defaultSystemMetadata = isAdminMode
       ? createDefaultSystemTemplateMetadata(getThemeTemplate("basic").name)
       : null;
@@ -861,7 +1129,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       systemTemplateMetadataInitializedRef.current = false;
     }
     // 새 작업이므로 잃을 것이 없다. 상태가 반영되기를 기다리지 않고 이 초안을 바로 기준선으로 삼는다.
-    savedSignatureRef.current = createEditorSignature(defaultDraft, defaultSystemMetadata);
+    savedSignatureRef.current = defaultRoleDraft ? createRoleEditorSignature(defaultRoleDraft, defaultSystemMetadata) : createEditorSignature(defaultDraft, defaultSystemMetadata);
     setHasUnsavedChanges(false);
     resetAutosave();
     setActiveUserTemplate(null);
@@ -872,11 +1140,17 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   };
 
   const selectSection = (section: ThemeSection) => {
+    sectionMemory.current[activeSection] = activeGroup;
+    slotMemory.current[`${activeSection}:${activeGroup}`] = selectedSlotId;
+    setLocalReviewOpen(false);
     setActiveSection(section);
+    setPreviewSection(section);
     const nextGroups = getSectionGroups(section, authoringSlots);
-    const nextGroup = nextGroups[0];
+    const remembered = sectionMemory.current[section];
+    const nextGroup = remembered && nextGroups.includes(remembered) ? remembered : nextGroups[0];
     if (nextGroup) setActiveGroup(nextGroup);
-    const firstSlot = authoringSlots.find((slot) => isSlotVisibleInSection(slot, section) && (!nextGroup || isSlotVisibleInGroup(slot, nextGroup)));
+    const eligible = authoringSlots.filter((slot) => isSlotVisibleInSection(slot, section) && (!nextGroup || isSlotVisibleInGroup(slot, nextGroup)));
+    const firstSlot = eligible.find((slot) => slot.id === slotMemory.current[`${section}:${nextGroup}`]) ?? eligible[0];
     setSelectedSlotId(firstSlot?.id);
     if (firstSlot) setSelectionPulseKey((current) => current + 1);
     if (viewportMode !== "mobile") {
@@ -885,8 +1159,11 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   };
 
   const selectGroup = (group: ThemeSlotGroup) => {
+    slotMemory.current[`${activeSection}:${activeGroup}`] = selectedSlotId;
+    setPreviewSection(activeSection);
     setActiveGroup(group);
-    const firstSlot = authoringSlots.find((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, group));
+    const eligible = authoringSlots.filter((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, group));
+    const firstSlot = eligible.find((slot) => slot.id === slotMemory.current[`${activeSection}:${group}`]) ?? eligible[0];
     setSelectedSlotId(firstSlot?.id);
     if (firstSlot) setSelectionPulseKey((current) => current + 1);
     if (viewportMode === "mobile") {
@@ -900,6 +1177,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     focusSlot(slotId);
     const slot = slots.find((item) => item.id === slotId);
     if (!slot) return;
+    setPreviewSection(isSlotVisibleInSection(slot, activeSection) ? activeSection : slot.section);
     revealSlot(slot);
     if (viewportMode === "mobile") {
       setMobileSheetSnap("half");
@@ -914,6 +1192,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   };
 
   const focusSlot = (slotId: string | undefined) => {
+    setLocalReviewOpen(false);
     setSelectedSlotId(slotId);
     if (slotId) setSelectionPulseKey((current) => current + 1);
   };
@@ -948,6 +1227,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const uploadSlot = (slot: ThemeAssetSlot, fileList: FileList | readonly File[] | null) => {
     const selectedFile = fileList?.[0];
     if (!selectedFile) return;
+    clearAutoColorUndo();
     // 새 파일 선택은 같은 슬롯의 이전 읽기와 그 결과를 모두 대체한다.
     invalidatePendingSlotUpload(slot.id);
     const request = uploadRequestTrackerRef.current.begin(slot.id);
@@ -964,7 +1244,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       }
       if (!uploadRequestTrackerRef.current.isCurrent(slot.id, request)) return;
 
-      const uploadId = `${slot.id}:upload:${Date.now()}`;
+      const uploadId = ownedId(slot, "upload", Date.now());
       setUploads((current) => ({
         ...current,
         [slot.id]: [...(current[slot.id] ?? []), { id: uploadId, file, source: "user" as const }],
@@ -974,6 +1254,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       // 편집창이 저장값을 그대로 복원해서 텍스트 상자와 stretch 선이 엉뚱한 곳에 놓인다.
       clearBubbleEdits(slot.id);
       setCandidateSelections((current) => ({ ...current, [slot.id]: uploadId }));
+      if (["main_background", "chat_background", "passcode_background"].includes(slot.role)) setBackgroundNoticePending(true);
       focusSlot(slot.id);
       revealSlot(slot);
       trackAnalyticsEvent("slot_upload_completed", { slot_role: slot.role, section: slot.section, asset_source: "user" });
@@ -983,8 +1264,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   };
 
   const uploadEditedSlot = (slot: ThemeAssetSlot, file: File, editState: ImageEditState, sourceFile: File, target?: ImageEditTarget) => {
+    clearAutoColorUndo();
     invalidatePendingSlotUpload(slot.id);
-    const uploadId = `${slot.id}:edited:${Date.now()}`;
+    const uploadId = ownedId(slot, "edited", Date.now());
     setUploads((current) => ({
       ...current,
       [slot.id]: [
@@ -1006,6 +1288,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     }));
     dropRemoteUploadRef(slot.id);
     setCandidateSelections((current) => ({ ...current, [slot.id]: uploadId }));
+    if (["main_background", "chat_background", "passcode_background"].includes(slot.role)) setBackgroundNoticePending(true);
     focusSlot(slot.id);
     revealSlot(slot);
     trackAnalyticsEvent("slot_upload_completed", { slot_role: slot.role, section: slot.section, asset_source: "user" });
@@ -1022,6 +1305,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const removeUploadedSlotCandidate = (slot: ThemeAssetSlot, uploadId: string) => {
     const owner = getSharedSlotUploadEntries(slot, uploads, slots).find((resolved) => resolved.entry.id === uploadId);
     if (!owner) return;
+    clearAutoColorUndo();
 
     const plan = planUploadRemoval(uploadId, owner.ownerSlotId, slot.id, candidateSelections, slots);
     if (plan.kind === "blocked") {
@@ -1060,13 +1344,24 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
    * 피커를 한 번 만지면 `colors[slot.id]`에 값이 써져 연동이 끊긴다. 이 경로가 없으면
    * 실수로 만진 사용자가 원래 상태로 돌아올 방법이 없다.
    */
-  const unlinkColor = (slot: ThemeAssetSlot) => {
+  const unlinkColor = (slot: ThemeAssetSlot, preserveUndo = false) => {
+    if (!preserveUndo) clearAutoColorUndo(slot.id);
     setColors((current) => omitBubbleEditValue(current, slot.id));
     setCandidateSelections((current) => omitBubbleEditValue(current, slot.id));
     setSelectedSlotId(slot.id);
   };
 
+  const showManualColorNotice = (slot: ThemeAssetSlot) => {
+    if (!markAutoColorNoticeSeen("manual")) return;
+    setNotice({ tone: "info", message: "이 색은 이제 직접 고른 색이에요. 배경이 바뀌어도 그대로 유지돼요", action: { label: "다시 자동으로", onAct: () => {
+      if (getDerivedColorLink(slot, colors, candidateSelections, templateId, activeTemplate, slots)) unlinkColor(slot);
+      else applyAutoColorRef.current(slot);
+    } } });
+  };
+
   const changeColor = (slot: ThemeAssetSlot, value: string) => {
+    clearAutoColorUndo(slot.id);
+    const wasAuto = isSlotColorLinked(slot, colors, candidateSelections, templateId, activeTemplate, slots);
     setColors((current) => ({ ...current, [slot.id]: value }));
     if (candidateSelections[slot.id] === autoMainPaletteCandidateId) {
       setCandidateSelections((current) => ({ ...current, [slot.id]: getSelectedCandidate(slot, {}, templateId, activeTemplate)?.id }));
@@ -1074,17 +1369,38 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setSelectedSlotId(slot.id);
     scheduleInteractionEvent("color_changed", slot);
     trackFirstValueReached("color");
+    if (wasAuto) showManualColorNotice(slot);
+  };
+
+  const showAutoColorUndo = (slotIds: string[], message: string) => {
+    clearAutoColorUndo();
+    const draft = getDraft();
+    const snapshot = captureAutoColorSnapshot(slotIds, draft.colors, draft.candidateSelections);
+    const nextNotice: Notice = { tone: "success", message, autoDismissMs: 6000, action: { label: "실행 취소", onAct: () => {
+      if (undoRef.current?.notice !== nextNotice) return;
+      undoRef.current = null;
+      const draft = getDraft();
+      const restored = restoreAutoColorSnapshot(snapshot, draft.colors, draft.candidateSelections);
+      setColors(restored.colors);
+      setCandidateSelections(restored.selections);
+      setNotice({ tone: "success", message: "되돌렸어요" });
+    } } };
+    undoRef.current = { snapshot, notice: nextNotice };
+    setNotice(nextNotice);
   };
 
   const applyAutoColor = (slot: ThemeAssetSlot) => {
     if (autoColorPending) return;
     const color = mainColorRecommendations[slot.id];
     if (!color) return;
+    showAutoColorUndo([slot.id], `‘${slot.label}’ 색을 배경에 맞췄어요`);
     setColors((current) => ({ ...current, [slot.id]: color }));
     setCandidateSelections((current) => ({ ...current, [slot.id]: autoMainPaletteCandidateId }));
     scheduleInteractionEvent("color_changed", slot, { asset_source: "auto" });
     trackFirstValueReached("color");
+    if (selectedSlot?.id === slot.id) setSelectionPulseKey((current) => current + 1);
   };
+  applyAutoColorRef.current = applyAutoColor;
 
   const selectedSlotPaletteError = getSlotPaletteError(selectedSlot, {
     main: imageColorPaletteError,
@@ -1102,14 +1418,40 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   const applyAutoColorToAll = () => {
     if (autoColorPending) return;
-    setColors((current) => Object.fromEntries([...Object.entries(current), ...autoColorEligibleSlots.map((slot) => [slot.id, mainColorRecommendations[slot.id]])]));
-    setCandidateSelections((current) => Object.fromEntries([...Object.entries(current), ...autoColorEligibleSlots.map((slot) => [slot.id, autoMainPaletteCandidateId])]));
+    const changed = autoColorEligibleSlots.filter((slot) => candidateSelections[slot.id] !== autoMainPaletteCandidateId);
+    if (!changed.length) return;
+    showAutoColorUndo(changed.map((slot) => slot.id), `색 ${changed.length}곳을 배경에 맞춰 자동으로 바꿨어요`);
+    setColors((current) => Object.fromEntries([...Object.entries(current), ...changed.map((slot) => [slot.id, mainColorRecommendations[slot.id]])]));
+    setCandidateSelections((current) => Object.fromEntries([...Object.entries(current), ...changed.map((slot) => [slot.id, autoMainPaletteCandidateId])]));
   };
+  applyAutoColorToAllRef.current = applyAutoColorToAll;
+
+  backgroundNoticeRef.current = () => {
+    if (!autoColorSummary.total) return;
+    if (!markAutoColorNoticeSeen("background")) return;
+    const unlinked = autoColorSummary.total - autoColorSummary.linked;
+    if (unlinked > 0) {
+      setNotice({ tone: "info", message: `직접 정한 색 ${unlinked}곳은 그대로 뒀어요`, action: { label: "배경에 맞추기", onAct: () => applyAutoColorToAllRef.current() } });
+    } else if (autoColorSummary.linked > 0) {
+      setNotice({ tone: "info", message: `배경에 맞춰 색 ${autoColorSummary.linked}곳이 자동으로 바뀌었어요`, action: { label: "자세히", onAct: () => {
+        const target = autoColorEligibleSlots[0];
+        if (target) { revealSlot(target); focusSlot(target.id); setMobileEditSheetOpen(true); setMobileSheetSnap("half"); }
+      } } });
+    }
+  };
+  useEffect(() => {
+    if (!backgroundNoticePending || autoColorPending) return;
+    setBackgroundNoticePending(false);
+    backgroundNoticeRef.current();
+  }, [backgroundNoticePending, autoColorPending]);
 
   const selectCandidate = (slot: ThemeAssetSlot, candidateId: string) => {
+    if (slot.kind === "color") clearAutoColorUndo(slot.id); else clearAutoColorUndo();
+    const wasAuto = slot.kind === "color" && isSlotColorLinked(slot, colors, candidateSelections, templateId, activeTemplate, slots);
     invalidatePendingSlotUpload(slot.id);
     const candidateChanged = candidateSelections[slot.id] !== candidateId;
     setCandidateSelections((current) => ({ ...current, [slot.id]: candidateId }));
+    if (candidateChanged && ["main_background", "chat_background", "passcode_background"].includes(slot.role)) setBackgroundNoticePending(true);
     focusSlot(slot.id);
     trackFirstValueReached("candidate");
 
@@ -1119,19 +1461,24 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
         delete next[slot.id];
         return next;
       });
+      const nextColors = { ...colors };
+      delete nextColors[slot.id];
+      if (wasAuto && !isSlotColorLinked(slot, nextColors, { ...candidateSelections, [slot.id]: candidateId }, templateId, activeTemplate, slots)) showManualColorNotice(slot);
     } else if (candidateChanged) {
       // geometry/markers/inset/stretch는 이미지 픽셀 좌표다. 다른 후보를 고르면
       // 이전 이미지의 좌표를 새 이미지에 재사용하지 않고 기본 marker에서 다시 시작한다.
       clearBubbleEdits(slot.id);
       setLiveBubblePreview(null);
     }
-    const assetSource = candidateId.startsWith(`${slot.id}:`) ? "user" : adminAssetsWithPreview.some((asset) => asset.id === candidateId) ? "admin" : "template";
+    const assetSource = isOwnCandidate(slot, candidateId) ? "user" : adminAssetsWithPreview.some((asset) => asset.id === candidateId) ? "admin" : "template";
     // 일반 후보 경로에는 asset_key를 붙이지 않는다. 템플릿 사본이 추천 에셋과 같은 UUID를 가질 수 있어
     // 목록 일치만으로는 추천 선택이 아니다. 추천 카드는 selectAdminAsset 경로에서만 키를 보낸다.
     trackAnalyticsEvent("candidate_selected", buildCandidateSelectedParams({ slotRole: slot.role, section: slot.section, assetSource }));
   };
 
-  const copyBubbleToPair = async (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => {
+  const copyBubbleToPair = (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => runPlatformBound(() => copyBubbleToPairInner(sourceSlot, targetSlot));
+  const copyBubbleToPairInner = async (sourceSlot: ThemeAssetSlot, targetSlot: ThemeAssetSlot) => {
+    clearAutoColorUndo();
     invalidatePendingSlotUpload(targetSlot.id);
     const uploadPlan = planSharedUploadCopy(sourceSlot, targetSlot, uploads, candidateSelections, slots);
     const sourceCandidate = getSelectedCandidate(sourceSlot, candidateSelections, templateId, activeTemplate);
@@ -1156,7 +1503,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
           const response = await fetch(sourceCandidate.assetUrl);
           if (!response.ok) throw new Error("선택한 말풍선 이미지를 복사하지 못했습니다.");
           const blob = await response.blob();
-          const copiedId = `${targetSlot.id}:bubble-copy:${copiedAt}`;
+          const copiedId = ownedId(targetSlot, "bubble-copy", copiedAt);
           const file = new File([blob], targetSlot.fileName ?? `${targetSlot.id}.png`, { type: blob.type || "image/png" });
           setUploads((current) => ({ ...current, [targetSlot.id]: [...(current[targetSlot.id] ?? []), { id: copiedId, file, source: "user" }] }));
           setCandidateSelections((current) => ({ ...current, [targetSlot.id]: copiedId }));
@@ -1195,7 +1542,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     void copyBubbleToPair(sourceSlot, targetSlot);
   };
 
-  const selectAdminAsset = async (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => {
+  const selectAdminAsset = (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => runPlatformBound(() => selectAdminAssetInner(slot, asset));
+  const selectAdminAssetInner = async (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => {
+    clearAutoColorUndo();
     invalidatePendingSlotUpload(slot.id);
     // canary 계정 여부는 export dialog에서 인증 상태를 확인한 뒤 확정된다. 선택 시에는
     // metadata와 File을 함께 보존해 비-canary 사용자가 catalog ref를 보내지 않고 기존
@@ -1241,6 +1590,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       }
     }
     setCandidateSelections((current) => ({ ...current, [slot.id]: asset.id }));
+    if (["main_background", "chat_background", "passcode_background"].includes(slot.role)) setBackgroundNoticePending(true);
     focusSlot(slot.id);
     revealSlot(slot);
     trackAnalyticsEvent("candidate_selected", buildCandidateSelectedParams({ slotRole: slot.role, section: slot.section, assetSource: "admin", recommendedAssetId: asset.id }));
@@ -1251,58 +1601,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       setNotice({ tone: "error", message: "선택한 말풍선 슬롯과 생성 결과가 일치하지 않습니다." });
       return false;
     }
+    clearAutoColorUndo();
     invalidatePendingSlotUpload(selectedSlot.id);
-    const generatedAt = Date.now();
-    const uploadId = `${selectedSlot.id}:bubble-builder:${result.spec.familyId}:${generatedAt}:${result.asset.variant}`;
-
-    const nextDraft = {
-      ...draft,
-      uploads: { ...uploads },
-      remoteUploadRefs: { ...remoteUploadRefs },
-      candidateSelections: { ...candidateSelections },
-      bubbleGeometry: { ...bubbleGeometry },
-      bubbleMarkers: { ...bubbleMarkers },
-      bubbleInsets: { ...bubbleInsets },
-      bubbleStretch: { ...bubbleStretch },
-      bubbleFlipX: { ...bubbleFlipX },
-      bubbleDesigns: { ...bubbleDesigns, [selectedSlot.role]: result.spec },
-      bubbleDecorationSources: { ...bubbleDecorationSources },
-      colors: { ...colors },
-    };
-    nextDraft.uploads[selectedSlot.id] = [...(nextDraft.uploads[selectedSlot.id] ?? []), { id: uploadId, file: result.asset.file, source: "user" as const }];
-    delete nextDraft.remoteUploadRefs[selectedSlot.id];
-    nextDraft.candidateSelections[selectedSlot.id] = uploadId;
-    delete nextDraft.bubbleMarkers[selectedSlot.id];
-    delete nextDraft.bubbleInsets[selectedSlot.id];
-    delete nextDraft.bubbleStretch[selectedSlot.id];
-    delete nextDraft.bubbleGeometry[selectedSlot.id];
-    // 빌더가 만든 그림은 이미 원하는 방향으로 그려져 있다. 이전 그림의 반전을 물려받지 않는다.
-    delete nextDraft.bubbleFlipX[selectedSlot.id];
-    if (result.asset.markers) nextDraft.bubbleMarkers[selectedSlot.id] = result.asset.markers;
-    if (result.asset.insets) nextDraft.bubbleInsets[selectedSlot.id] = result.asset.insets;
-    if (result.asset.stretch) nextDraft.bubbleStretch[selectedSlot.id] = result.asset.stretch;
-    const generatedGeometry = getIosBubbleGeometry(getBubbleVariantGeometry(result.spec.design, result.asset.variant));
-    nextDraft.bubbleGeometry[selectedSlot.id] = { stretch: generatedGeometry.stretch, contentInsets: generatedGeometry.insets };
-    if (result.spec.design.syncTextColorOnApply) {
-      const colorRole = result.spec.side === "me" ? "chat_bubble_me_color" : "chat_bubble_you_color";
-      const colorSlot = slots.find((slot) => slot.role === colorRole);
-      if (colorSlot) nextDraft.colors[colorSlot.id] = result.spec.design.textColor;
-    }
-    // 장식 원본은 레이어 id를 key로 보관한다. 제거된 레이어와 단일 장식 시절 key는 함께 정리한다.
-    const previousDesign = bubbleDesigns[selectedSlot.role];
-    const nextLayers = result.spec.design.decorations ?? [];
-    const nextLayerIds = new Set(nextLayers.map((layer) => layer.id));
-    if (previousDesign) {
-      for (const previousLayer of getBubbleDecorationLayers(previousDesign)) {
-        if (!nextLayerIds.has(previousLayer.id)) delete nextDraft.bubbleDecorationSources[previousLayer.id];
-      }
-    }
-    delete nextDraft.bubbleDecorationSources[result.spec.familyId];
-    for (const layer of nextLayers) {
-      const file = decorationFiles[layer.id];
-      if (file) nextDraft.bubbleDecorationSources[layer.id] = file;
-    }
-    replaceDraft(nextDraft);
+    replaceDraft(applyBubbleDesignToDraft(draft, selectedSlot, slots, result, decorationFiles, Date.now()));
     const warningSuffix = result.warnings.length ? ` ${result.warnings[0].message}` : "";
     setNotice({ tone: result.warnings.length ? "warning" : "success", message: `${selectedSlot.label} 슬롯에 말풍선을 적용했습니다.${warningSuffix}` });
     if (selectedSlot) scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "builder" });
@@ -1312,7 +1613,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   const openSaveDialog = () => {
     if (blockWhileMaterializationPending()) return;
     setSaveMode(activeUserTemplate ? "overwrite" : "saveAs");
-    setSaveName(activeUserTemplate?.name ?? `${displayTemplateName} 복사본`);
+    setSaveName(projectName ?? activeUserTemplate?.name ?? `${displayTemplateName} 복사본`);
     setSaveDialogOpen(true);
   };
 
@@ -1352,19 +1653,31 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
     setSystemSaveDialogOpen(true);
   };
 
+  // 반대 플랫폼으로 전환할 수 있는가. 저장·내보내기 중 여부(`platformSwitchBusyRef`)가 이 렌더에서 갱신된 뒤에 읽는다.
+  const platformToggleBlock = showPlatformToggle ? getSwitchBlock(platform === "android" ? "ios" : "android") : null;
+  const platformToggle = (size: "default" | "touch") => (
+    <PlatformToggle platform={platform} blockReason={platformToggleBlock} size={size} onChange={(next) => void switchPlatform(next)} />
+  );
+
+  const compareAnalysis = aiPreview ? createThemeProjectAnalysis(activeTemplate, platform, slots, aiPreview.uploads, aiPreview.colors, aiPreview.candidateSelections) : analysis;
+  const compareBubbleEdits = aiPreview ? Object.fromEntries((["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const).map(role => [role, slotEditFromRole(role, slots, aiPreview.bubbleGeometry, aiPreview.bubbleMarkers, aiPreview.bubbleInsets, aiPreview.bubbleStretch, aiPreview.bubbleFlipX)])) : renderedPreviewBubbleEdits;
   const previewProps = {
-    analysis,
-    activeSection,
+    passcodeMode: platform === "android" ? passcodeMode : "number" as const,
+    onPasscodeModeChange: setPasscodeMode,
+    analysis: compareAnalysis,
+    activeSection: previewSection,
     template: activeTemplate,
     templateId,
     slots,
     editorSlots: previewEditorSlots,
-    colors,
-    selections: candidateSelections,
-    bubbleEdits: renderedPreviewBubbleEdits,
+    colors: aiPreview?.colors ?? colors,
+    selections: aiPreview?.candidateSelections ?? candidateSelections,
+    bubbleEdits: compareBubbleEdits,
     selectedSlotId: selectedSlot?.id,
     selectionPulseKey,
+    deviceFrame: showPlatformToggle,
     onSelectSlot: selectPreviewSlot,
+    onNavigate: setPreviewSection,
   };
 
   const mobilePreviewClearance = mobileSheetLiveHeight != null ? `min(${Math.round(mobileSheetLiveHeight)}px, ${mobileSheetHeight.half})` : mobileSheetSnap === "collapsed" ? mobileSheetHeight.collapsed : mobileSheetHeight.half;
@@ -1407,7 +1720,10 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       onRemoveUpload={removeUploadedSlotCandidate}
       onEditedUpload={uploadEditedSlot}
       onColorChange={changeColor}
-      onUnlinkColor={unlinkColor}
+      onUnlinkColor={(slot) => {
+        showAutoColorUndo([slot.id], `‘${slot.label}’ 색을 기준 색에 맞췄어요`);
+        unlinkColor(slot, true);
+      }}
       imageColorPalette={activeImageColorPalette}
       imageColorPaletteError={selectedSlotPaletteError}
       recommendedColor={selectedSlot ? mainColorRecommendations[selectedSlot.id] : undefined}
@@ -1427,7 +1743,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       onStretchChange={(stretch) => { if (!selectedSlot) return; setBubbleGeometry((current) => omitBubbleEditValue(current, selectedSlot.id)); setBubbleStretch((current) => ({ ...current, [selectedSlot.id]: stretch })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "stretch" }); }}
       candidateOpen={candidateOpen}
       onToggleCandidates={() => setCandidateOpen((current) => !current)}
-      onOpenBubbleBuilder={() => setBubbleBuilderOpen(true)}
+      onOpenBubbleBuilder={openBubbleBuilder}
       onCopyBubbleToPair={requestBubbleCopyToPair}
       onBubblePreviewChange={(edit) => { if (selectedSlot) setLiveBubblePreview({ role: selectedSlot.role, edit }); }}
     />
@@ -1482,7 +1798,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
       onMarkersChange={(markers) => { if (!selectedSlot) return; setBubbleMarkers((current) => ({ ...current, [selectedSlot.id]: markers })); }}
       onInsetsChange={(insets) => { if (!selectedSlot) return; setBubbleInsets((current) => ({ ...current, [selectedSlot.id]: insets })); }}
       onStretchChange={(stretch) => { if (!selectedSlot) return; setBubbleStretch((current) => ({ ...current, [selectedSlot.id]: stretch })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "geometry" }); }}
-      onOpenBubbleBuilder={() => setBubbleBuilderOpen(true)}
+      onOpenBubbleBuilder={openBubbleBuilder}
       onCopyBubbleToPair={requestBubbleCopyToPair}
       onBubblePreviewChange={(edit) => { if (selectedSlot) setLiveBubblePreview({ role: selectedSlot.role, edit }); }}
       candidateGridExpanded={mobileCandidateGridExpanded}
@@ -1492,7 +1808,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   if (editorTabLockStatus === "blocked") {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-[#eef1f5] p-5 text-[#0f172a]">
+      <main className="grid min-h-[100dvh] place-items-center bg-tt-canvas p-5 text-tt-ink">
         <section className="w-full max-w-md rounded-[28px] border border-[#dbe3ed] bg-white p-6 text-center shadow-[0_24px_72px_rgba(15,23,42,0.12)]">
           <h1 className="text-xl font-black">다른 탭에서 편집 중입니다.</h1>
           <p className="mt-3 text-sm font-semibold leading-6 text-[#64748b]">
@@ -1508,7 +1824,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
   if (editorTabLockStatus === "pending") {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-[#eef1f5] p-5 text-[#0f172a]">
+      <main className="grid min-h-[100dvh] place-items-center bg-tt-canvas p-5 text-tt-ink">
         <p className="text-sm font-bold text-[#64748b]">편집기를 준비하는 중입니다.</p>
       </main>
     );
@@ -1528,8 +1844,9 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
   // #eef1f5는 휘도 241로 패널과 14단계를 벌리면서 채도는 2.7%다 — 위에서 경계한 #e8f1ff의
   // 1/3이라 색상 밀림은 일어나지 않는다. 면끼리의 차이라 축소에도 그대로 남는다.
   return (
-    <main className="min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#eef1f5] px-3 py-3 text-[#111827] md:px-4 md:py-4 lg:h-[100dvh] lg:overflow-hidden">
-      {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
+    // 슬롯·섹션·편집 컨트롤의 첫 상호작용을 캡처해 미리보기 힌트를 영구 숨긴다.
+    <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden lg:pl-0">
+      {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign?.design.variants ? undefined : selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
       {notice ? <HeaderNotice notice={notice} onDismiss={dismissNotice} /> : null}
       {pendingAutosave ? (
         <AutosaveResumeDialog
@@ -1638,6 +1955,8 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
           pricingType={systemPricingType}
           priceAmount={systemPriceAmount}
           creditCost={systemCreditCost}
+          roleChanges={roleChanges}
+          onConfirmRoleChanges={resolveRoleChanges}
           onClose={() => {
             if (!isSavingSystemTemplate) setSystemSaveDialogOpen(false);
           }}
@@ -1685,67 +2004,52 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
 
 
       {initialLoadState.status === "ready" ? (
-        <div className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
+        <div data-editor-entry className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
           {viewportMode === "desktop" ? (
-            <header className="grid min-h-[56px] min-w-0 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/95 px-3 py-2.5 shadow-[0_12px_28px_rgba(15,23,42,0.09)] backdrop-blur-sm md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-4 md:px-4">
+            <header className="flex min-w-0 w-full items-center justify-between gap-tt-2 py-0 lg:pl-3">
               <div className="flex items-center min-w-0 gap-2 justify-self-start md:gap-4">
                 <button
                   type="button"
                   onClick={requestExit}
                   aria-label="편집 종료"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#e5e7eb] bg-[#f8fafc] text-xl font-bold leading-none text-[#111827] transition hover:bg-white"
+                  className="tt-press grid h-10 w-10 shrink-0 place-items-center rounded-tt-control border border-tt-line bg-tt-surface-faint text-xl font-bold leading-none text-tt-ink transition hover:bg-tt-surface"
                 >
                   &larr;
                 </button>
-                <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-[#0f172a] md:text-[22px]">{displayTemplateName}</h1>
-              </div>
-
-              <div className="flex items-center min-w-0 col-span-2 row-start-3 gap-2 overflow-hidden justify-self-stretch md:col-span-1 md:row-auto md:gap-3 md:justify-self-center">
-                <div className="hidden shrink-0 rounded-full border border-[#e5e7eb] bg-[#f8fafc] px-2.5 py-1 text-[11px] font-semibold text-[#475569] md:block">
-                  {platform === "android" ? "Android" : "iOS"}
-                </div>
-                <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-[#e5e7eb] md:w-24 md:flex-none">
-                  <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${completion.total > 0 ? Math.round((completion.ready / completion.total) * 100) : 0}%` }} />
-                </div>
-                <span className="shrink-0 text-xs font-semibold text-[#64748b]">
-                  {completion.ready}/{completion.total} 준비
-                </span>
-                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 md:inline-flex" />
-                <span className={`hidden shrink-0 text-xs font-semibold lg:inline ${analysis.diagnostics.length > 0 ? "text-amber-700" : "text-emerald-700"}`}>
-                  {analysis.diagnostics.length > 0 ? `${analysis.diagnostics.length}개 확인 필요` : "문제 없음"}
-                </span>
-                <span className="hidden min-w-0 truncate text-xs font-medium text-[#64748b] xl:block">
-                  {sectionLabels[activeSection]} / {selectedSlot?.label ?? "선택된 요소 없음"}
-                </span>
-              </div>
-
-              <div className="col-span-2 row-start-2 flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5 justify-self-stretch md:col-span-1 md:row-auto md:flex-nowrap md:gap-2 md:justify-self-end">
-                {isAdminMode ? (
-                  <button
-                    type="button"
-                    className="rounded-xl bg-[#0f172a] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(15,23,42,0.18)] transition hover:bg-[#1e293b] disabled:cursor-wait disabled:opacity-60"
-                    onClick={openSystemSaveDialog}
-                    disabled={isSavingSystemTemplate}
-                  >
-                    {isSavingSystemTemplate ? "저장 중.." : "시스템 템플릿으로 저장"}
-                  </button>
+                <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-tt-ink md:text-[22px]"><InlineProjectName value={displayTemplateName} onSave={renameProject} /></h1>
+                {!showPlatformToggle ? (
+                  <div className="hidden shrink-0 rounded-full border border-tt-line bg-tt-surface-faint px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft md:block">
+                    {platform === "android" ? "Android" : "iOS"}
+                  </div>
                 ) : null}
-                <button
-                  type="button"
-                  className={`${isAdminMode ? "hidden" : ""} rounded-xl border border-[#d1d5db] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#334155] transition hover:bg-[#f8fafc] disabled:cursor-wait disabled:opacity-60 md:px-3.5 md:text-xs`}
-                  onClick={openSaveDialog}
-                  disabled={isSavingTemplate}
-                >
-                  {isSavingTemplate ? "저장 중.." : <><span className="md:hidden">저장</span><span className="hidden md:inline">내 템플릿으로 저장</span></>}
-                </button>
-                <button
-                  type="button"
-                  className={`${isAdminMode ? "hidden" : ""} rounded-xl bg-[#0f172a] px-3 py-2.5 text-xs font-semibold text-white shadow-[0_12px_28px_rgba(15,23,42,0.18)] transition hover:bg-[#1e293b] disabled:cursor-wait disabled:opacity-60 md:px-4 md:text-sm`}
-                  onClick={() => requestExport()}
-                  disabled={isPreparingExport || isExporting}
-                >
-                  {isExporting ? "다운로드 준비 중.." : isPreparingExport ? "다운로드 준비 중…" : "다운로드"}
-                </button>
+                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" />
+              </div>
+
+              <div className="pointer-events-none flex min-w-0 flex-1 justify-center px-2">
+                {aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? (
+                  <span className="tt-header-generation" role="status" aria-live="polite">
+                    <span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>
+                    {aiJob.progress.busy ? (
+                      <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text}>
+                        <span className="tt-header-generation-bar" />
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
+                <div className="absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2"><PasscodeModeControls visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} platformControl={showPlatformToggle ? platformToggle("default") : undefined} /></div>
+                <Tooltip.Provider delayDuration={260}>
+                  {isAdminMode ? (
+                    <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
+                  ) : (
+                    <>
+                      <HeaderIconButton label="내 템플릿으로 저장" onClick={openSaveDialog} busy={isSavingTemplate} />
+                      <HeaderIconButton label="다운로드" onClick={() => requestExport()} busy={isPreparingExport || isExporting} primary />
+                    </>
+                  )}
+                </Tooltip.Provider>
               </div>
             </header>
           ) : null}
@@ -1759,25 +2063,31 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 isExporting={isExporting}
                 isPreparingExport={isPreparingExport}
                 templateName={displayTemplateName}
+                onNameChange={renameProject}
                 autosaveStatus={autosaveStatus}
                 autosaveSavedAt={autosaveSavedAt}
+                aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+                platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
                 onBack={requestExit}
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
                 onExport={() => requestExport()}
               />
+              {activeSection === "passcode" && platform === "android" ? <div className="relative flex h-12 shrink-0 items-center justify-center"><PasscodeModeControls visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
               <div
                 className="relative flex-1 min-h-0 overflow-hidden"
                 style={{
                   paddingBottom: mobilePreviewClearance,
-                  transition: mobileSheetLiveHeight != null ? "none" : "padding-bottom 360ms cubic-bezier(0.22,1,0.36,1)",
+                  transition: mobileSheetLiveHeight != null ? "none" : "padding-bottom var(--tt-time-panel-enter) var(--tt-ease-layout)",
                 }}
               >
-                <MobileScaledPreview section={activeSection} placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
-                  <ProjectPreviewPanel {...previewProps} className="w-full h-full" />
+                {showAiSettings && roleDraftEnabled && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? <div className="pointer-events-none absolute inset-x-16 top-1 z-10 text-center" aria-live="polite"><span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>{aiJob.progress.busy ? <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text}><span className="tt-header-generation-bar" /></span> : null}</div> : null}
+                <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
+                  <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} deviceFrame className="w-full h-full" />
                 </MobileScaledPreview>
                 {mobileActionRailVisible ? (
                   <MobileEditActionRail
                     snap={mobileSheetSnap}
+                    aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
                     isAdminMode={isAdminMode}
                     isSaving={isAdminMode ? isSavingSystemTemplate : isSavingTemplate}
                     isExporting={isExporting}
@@ -1792,15 +2102,47 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
               </div>
               <MobileEditSheet
                 snap={mobileSheetSnap}
+                aiMode={mobileSheetMode === "ai"}
                 onSnapChange={setMobileSheetSnap}
                 onLiveHeightChange={setMobileSheetLiveHeight}
                 ariaLabel={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
               >
+                {showAiSettings && roleDraftEnabled ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
+                  <MobileAiSheetContent onEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }}>
+                    <AiSidePanel initialQuality={initialAiQuality} presentation="mobile" onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
+                  </MobileAiSheetContent>
+                </div> : null}
+                {mobileSheetMode === "edit" ? <>
                 <div className="shrink-0">
-                  <MobileSectionNav activeSection={activeSection} slots={authoringSlots} onSelectSection={selectSection} />
+                  <MobileSectionNav
+                    activeSection={activeSection}
+                    slots={authoringSlots}
+                    onSelectSection={selectSection}
+                    localReview={
+                      showLocalReview
+                        ? {
+                            active: localReviewOpen,
+                            onSelect: () => {
+                              setLocalReviewOpen(true);
+                              setMobileSheetSnap((current) => (current === "collapsed" ? "half" : current));
+                            },
+                          }
+                        : undefined
+                    }
+                  />
                 </div>
                 {mobileSheetSnap !== "collapsed" ? (
                   <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
+                    {showLocalReview && localReviewOpen && localReviewReport ? (
+                      <LocalReviewPanel
+                        report={localReviewReport}
+                        aiSummary={aiResultApply.lastSummary}
+                        lastAiJobId={lastAiJobId}
+                        previewSection={previewSection}
+                        onPreviewSection={setPreviewSection}
+                        onGoToSlot={selectPreviewSlot}
+                      />
+                    ) : (
                     <div className="grid gap-3 pb-2">
                       <MobileGroupSlotList
                         groups={groups}
@@ -1821,31 +2163,74 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                         onSelectSlot={requestMobileSlotChange}
                       />
                       {selectedSlot ? (
-                        <div className="rounded-xl border border-[#e5e7eb] bg-white p-3">{mobileEditPanel}</div>
+                        <div className="border-t border-tt-line py-3">{mobileEditPanel}</div>
                       ) : null}
                     </div>
+                    )}
                   </div>
                 ) : (
                   <div className="sr-only" aria-live="polite">
                     편집 패널이 섹션 선택 상태로 접혔습니다.
                   </div>
                 )}
+                </> : null}
               </MobileEditSheet>
             </div>
           ) : viewportMode === "pending" ? (
             <div className="min-h-0" />
           ) : (
             // 섹션레일,편집창,프리뷰
-            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-3 lg:grid-cols-[auto_minmax(0,1fr)_280px] lg:grid-rows-1 xl:grid-cols-[auto_minmax(0,1fr)_300px] 2xl:grid-cols-[auto_minmax(0,1fr)_320px]">
+            <section className="grid min-h-0 min-w-0 w-full grid-cols-1 content-start gap-tt-4 lg:grid-cols-[auto_minmax(360px,1fr)_clamp(320px,30vw,460px)] lg:grid-rows-1">
               <div className="order-1 h-full min-w-0 lg:order-none">
                 <ProjectSectionRail
                   activeSection={activeSection}
                   slots={authoringSlots}
                   onSelectSection={selectSection}
+                  localReview={showLocalReview ? { active: localReviewOpen, onSelect: () => setLocalReviewOpen(true) } : undefined}
+                  drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey }}
+                  onDrawerOpenChange={setSidePanelOpen}
+                  openRequest={drawerOpenRequest}
+                  drawerContent={
+                    drawerContent ??
+                    (showAiSettings && roleDraftEnabled ? (
+                      <AiSidePanel initialQuality={initialAiQuality}
+                        aiProject={aiProject}
+                        currentRoleDraft={roleDraft}
+                        selectedSlot={selectedSlotId ? selectedSlot : undefined}
+                        platform={platform}
+                        templateId={templateId}
+                        onPreviewRevision={setAiPreview}
+                        onApplyEngineRevision={aiResultApply.applyEngineRevision}
+                        aiJob={aiJob}
+                        applying={aiResultApply.applying}
+                        canUndoAiApply={aiResultApply.canUndoAiApply}
+                        bubbleFallback={aiResultApply.bubbleFallback}
+                        lastSummary={aiResultApply.lastSummary}
+                        showBubbleStructureOption={showBubbleStructureOption}
+                        onApplyEngineResult={aiResultApply.applyEngineResult}
+                        onRetryBubbleCompose={aiResultApply.retryBubbleCompose}
+                        onUndoAiApply={aiResultApply.undoAiApply}
+                      />
+                    ) : undefined)
+                  }
+                  devPreview={process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1"}
+                  onOpenSettings={showAiSettings ? () => setAiSettingsOpen(true) : undefined}
                 />
               </div>
 
-              <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-3 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/95 p-3 shadow-[0_12px_28px_rgba(15,23,42,0.09)] backdrop-blur-sm md:grid-cols-[224px_minmax(0,1fr)] md:gap-0 lg:order-none xl:grid-cols-[248px_minmax(0,1fr)]">
+              {showLocalReview && localReviewOpen && localReviewReport ? (
+                <section className="order-3 grid min-h-0 min-w-0 overflow-hidden lg:order-none">
+                  <LocalReviewPanel
+                    report={localReviewReport}
+                    aiSummary={aiResultApply.lastSummary}
+                    lastAiJobId={lastAiJobId}
+                    previewSection={previewSection}
+                    onPreviewSection={setPreviewSection}
+                    onGoToSlot={selectPreviewSlot}
+                  />
+                </section>
+              ) : (
+              <section className="order-3 grid min-h-0 min-w-0 grid-cols-1 gap-tt-3 overflow-hidden md:grid-cols-[minmax(150px,224px)_minmax(0,1fr)] md:gap-tt-3 lg:order-none xl:grid-cols-[minmax(150px,224px)_minmax(0,1fr)]">
                 <ProjectGroupRail
                   groups={groups}
                   activeGroup={activeGroup}
@@ -1862,6 +2247,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                   contrastWarnings={contrastWarnings}
                   onSelectSlot={(slot) => {
                     focusSlot(slot.id);
+                    setPreviewSection(isSlotVisibleInSection(slot, activeSection) ? activeSection : slot.section);
                     revealSlot(slot);
                     setMobileEditSheetOpen(true);
                   }}
@@ -1870,7 +2256,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                 <button
                   ref={mobileEditTriggerButtonRef}
                   type="button"
-                  className="inline-flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[#bfdbfe] bg-[#eff6ff] px-4 text-left text-sm font-bold text-[#1d4ed8] shadow-sm lg:hidden"
+                  className="inline-flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-tt-line-strong bg-tt-surface-quiet px-4 text-left text-sm font-bold text-tt-link shadow-sm lg:hidden"
                   onClick={() => setMobileEditSheetOpen(true)}
                 >
                   <span className="min-w-0 truncate">{selectedSlot ? `${selectedSlot.label} 편집` : "선택한 요소 편집"}</span>
@@ -1891,13 +2277,13 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                   role={mobileEditSheetOpen ? "dialog" : undefined}
                   aria-modal={mobileEditSheetOpen ? "true" : undefined}
                   aria-label={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
-                  className={`${mobileEditSheetOpen ? "fixed inset-x-3 bottom-3 z-50 grid max-h-[82dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] border border-[#dbe3ed] bg-white p-3 shadow-[0_28px_80px_rgba(15,23,42,0.28)]" : "hidden"} min-h-0 min-w-0 lg:static lg:z-auto lg:grid lg:h-full lg:max-h-full lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:px-3 lg:shadow-none`}
+                  className={`${mobileEditSheetOpen ? "fixed inset-x-3 bottom-3 z-50 grid max-h-[82dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] border border-[#dbe3ed] bg-white p-3 shadow-[0_28px_80px_rgba(15,23,42,0.28)]" : "hidden"} min-h-0 min-w-0 lg:static lg:z-auto lg:grid lg:h-full lg:max-h-full lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
                 >
                   <div className="mb-2 grid gap-2 rounded-2xl bg-[#f8fafc] px-3 py-2 lg:hidden">
                     <span className="mx-auto h-1 w-10 rounded-full bg-[#cbd5e1]" aria-hidden="true" />
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-black uppercase tracking-[0.12em] text-[#2563eb]">Quick edit</p>
+                        <p className="text-[11px] font-black uppercase tracking-[0.12em] text-tt-link">Quick edit</p>
                         <strong className="block truncate text-sm font-black text-[#0f172a]">{selectedSlot?.label ?? "선택한 요소"}</strong>
                         <span className="mt-0.5 block truncate text-[11px] font-bold text-[#64748b]">
                           {sectionLabels[activeSection]} · {groupLabels[activeGroup] ?? activeGroup}
@@ -1907,7 +2293,7 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                       <button
                         ref={mobileEditCloseButtonRef}
                         type="button"
-                        className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e5e7eb] bg-white text-[#475569] transition hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+                        className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e5e7eb] bg-white text-[#475569] transition hover:bg-[#f8fafc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
                         aria-label="편집 패널 닫기"
                         onClick={() => setMobileEditSheetOpen(false)}
                       >
@@ -1915,32 +2301,28 @@ export default function ProjectImporterClient({ mode = "user" }: ProjectImporter
                       </button>
                     </div>
                   </div>
-                  <div className="min-h-0 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1] lg:h-full">
+                  <div className="min-h-0 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1] lg:h-full lg:rounded-xl lg:bg-tt-surface lg:p-4 lg:ring-1 lg:ring-inset lg:ring-tt-line">
                     {quickEditPanel}
                   </div>
                 </div>
               </section>
+              )}
 
               {/* 프리뷰섹션 */}
-              <ProjectPreviewPanel
-                analysis={analysis}
-                activeSection={activeSection}
-                template={activeTemplate}
-                templateId={templateId}
-                slots={slots}
-                editorSlots={previewEditorSlots}
-                colors={colors}
-                selections={candidateSelections}
-                bubbleEdits={renderedPreviewBubbleEdits}
-                selectedSlotId={selectedSlot?.id}
-                selectionPulseKey={selectionPulseKey}
-                className="order-2 min-h-[420px] lg:order-none lg:min-h-0"
-                onSelectSlot={selectPreviewSlot}
+              <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
+                <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
+              <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)}
+                {...previewProps}
+                deviceFrame
+                className="aspect-[1080/2340] w-full"
               />
+                </div>
+              </div>
             </section>
           )}
         </div>
       ) : null}
+      {showAiSettings ? <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} /> : null}
     </main>
   );
 }
@@ -2006,4 +2388,21 @@ function omitBubbleEditValue<T>(values: Partial<Record<string, T>>, slotId: stri
   const next = { ...values };
   delete next[slotId];
   return next;
+}
+
+function HeaderIconButton({ label, onClick, busy, primary = false }: { label: string; onClick: () => void; busy: boolean; primary?: boolean }) {
+  const Icon = busy ? LoaderCircle : primary ? Download : Save;
+  const accessibleLabel = busy ? (primary ? "다운로드 준비 중" : label === "시스템 템플릿으로 저장" ? "시스템 템플릿 저장 중" : "저장 중") : label;
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <button type="button" aria-label={accessibleLabel} aria-busy={busy} onClick={onClick} disabled={busy} className={`tt-press grid size-10 shrink-0 place-items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-wait disabled:opacity-60 ${primary ? "bg-tt-ink text-tt-surface hover:bg-tt-ink-soft" : "border border-tt-line-strong bg-tt-surface text-tt-ink-soft hover:bg-tt-surface-faint"}`}>
+          <Icon size={18} aria-hidden="true" className={busy ? "animate-spin motion-reduce:animate-none" : undefined} />
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content side="bottom" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">{accessibleLabel}</Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { ImageOff, LoaderCircle, Maximize2, Minimize2, Plus, Sliders, X } from "lucide-react";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { getCandidateLayoutKind, getMobileCandidatePageCount, getMobileCandidatePageIndex, mobileCandidatePageSize } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import {
   buildSlotCandidates,
@@ -14,7 +16,6 @@ import {
   getSelectedCandidate,
   getSelectedUpload,
   getSharedSlotUploadEntries,
-  hasUnlinkedAutoColorSlots,
   isRemovableUploadCandidate,
   getDerivedColorLink,
   type AutoColorLinkSummary,
@@ -28,6 +29,7 @@ import {
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
+import { autoColorAllLabel, autoColorCopy, autoColorDescription, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
 import { getBackgroundSourcePair, getImageEditTarget } from "@/components/project/projectImporterHelpers";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
@@ -102,7 +104,8 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
   const applyCandidate = (candidate: SlotCandidate) => {
     // "기본 색상 따라가기"는 색을 정하는 게 아니라 직접 지정을 해제하는 동작이다.
     if (slot.kind === "color" && candidate.source === "palette" && candidate.colorValue) {
-      props.onColorChange(slot, candidate.colorValue);
+      const current = getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
+      props.onColorChange(slot, setThemeColorRgb(current, candidate.colorValue));
       return;
     }
     if (candidate.source === "admin" && candidate.adminAsset) {
@@ -123,13 +126,13 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
           {slot.kind !== "color" && props.onToggleCandidateGrid ? (
             <button
               type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-full text-[#1d4ed8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
+              className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
               onClick={props.onToggleCandidateGrid}
               aria-pressed={Boolean(props.candidateGridExpanded)}
               aria-label={props.candidateGridExpanded ? "후보 간단히 보기" : "후보 펼쳐 보기"}
               title={props.candidateGridExpanded ? "간단히 보기" : "펼쳐 보기"}
             >
-              <span className="grid size-8 place-items-center rounded-full border border-[#bfdbfe] bg-[#eff6ff] transition hover:bg-[#dbeafe]" aria-hidden="true">
+              <span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet transition hover:bg-tt-stage" aria-hidden="true">
                 {props.candidateGridExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
               </span>
             </button>
@@ -155,19 +158,22 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
   );
 }
 
-function BackgroundSourceControls({
+export function BackgroundSourceControls({
   imageSlot,
   colorSlot,
   file,
   uploadPreviewUrls,
+  imageContent,
   ...props
 }: MobileQuickEditPanelProps & {
   imageSlot: ThemeAssetSlot;
   colorSlot: ThemeAssetSlot;
   file?: ThemeProjectFile;
   uploadPreviewUrls: Record<string, string>;
+  imageContent?: ReactNode;
 }) {
   const [modeOverride, setModeOverride] = useState<"image" | "color" | null>(null);
+  const previousImage = useRef<string | null>(null);
   const imageDisabled = props.selections[imageSlot.id] === disabledImageCandidateId;
   const mode = modeOverride ?? (imageDisabled ? "color" : "image");
   const imageCandidates = buildSlotCandidates(imageSlot, props.uploads, props.colors, props.selections, props.templateId, props.template, props.slots, props.adminAssets, uploadPreviewUrls).filter((candidate) => candidate.id !== disabledImageCandidateId);
@@ -175,6 +181,7 @@ function BackgroundSourceControls({
 
   useEffect(() => {
     setModeOverride(null);
+    previousImage.current = null;
   }, [imageSlot.id, colorSlot.id]);
 
   const applyImageCandidate = (candidate: SlotCandidate) => {
@@ -189,20 +196,24 @@ function BackgroundSourceControls({
   const selectImageMode = () => {
     setModeOverride("image");
     const selectedCandidate = imageCandidates.find((candidate) => candidate.selected);
-    if (selectedCandidate) applyImageCandidate(selectedCandidate);
+    const restored = selectedCandidate ?? imageCandidates.find((candidate) => candidate.id === previousImage.current) ?? imageCandidates[0];
+    if (restored) applyImageCandidate(restored);
   };
 
   const selectColorMode = () => {
+    if (!imageDisabled) previousImage.current = props.selections[imageSlot.id] ?? null;
     setModeOverride(null);
     props.onSelectCandidate(imageSlot, disabledImageCandidateId);
   };
 
   return (
-    <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-[#dbe3ed] bg-[#f8fafc] p-1">
+    <div className="grid min-w-0 gap-6 lg:gap-8">
+      <div className="relative grid grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1" role="group" aria-label="배경 설정 방식">
+        <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-white shadow-sm" />
         <button
           type="button"
-          className={`min-h-11 rounded-xl px-3 text-[13px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${mode === "image" ? "bg-white text-[#1d4ed8] shadow-sm ring-1 ring-[#bfdbfe]" : "text-[#64748b] hover:bg-white/80 hover:text-[#0f172a]"}`}
+          data-indicator-active={mode === "image" ? "" : undefined}
+          className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "text-tt-ink" : "text-tt-ink-soft"}`}
           aria-pressed={mode === "image"}
           onClick={selectImageMode}
         >
@@ -210,7 +221,8 @@ function BackgroundSourceControls({
         </button>
         <button
           type="button"
-          className={`min-h-11 rounded-xl px-3 text-[13px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${mode === "color" ? "bg-white text-[#1d4ed8] shadow-sm ring-1 ring-[#bfdbfe]" : "text-[#64748b] hover:bg-white/80 hover:text-[#0f172a]"}`}
+          data-indicator-active={mode === "color" ? "" : undefined}
+          className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "color" ? "text-tt-ink" : "text-tt-ink-soft"}`}
           aria-pressed={mode === "color"}
           onClick={selectColorMode}
         >
@@ -219,7 +231,7 @@ function BackgroundSourceControls({
       </div>
 
       {mode === "image" ? (
-        <ImageControls {...props} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
+        imageContent ?? <ImageControls {...props} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
       ) : (
         <ColorControls {...props} slot={colorSlot} candidates={colorCandidates} />
       )}
@@ -247,7 +259,6 @@ function ColorControls({
   onUnlinkColor,
   onApplyAutoColor,
   onApplyAutoColorToAll,
-  candidateGridExpanded = false,
 }: MobileQuickEditPanelProps & { slot: ThemeAssetSlot; candidates: SlotCandidate[] }) {
   // 연동 중이면 기준 색에서 파생된 실제 값이 나와야 한다. 파생 슬롯 자기 기본값을 보여 주면
   // 프리뷰·내보내기와 어긋나고, 그 값에서 편집을 시작하는 순간 연동이 끊긴다.
@@ -257,22 +268,23 @@ function ColorControls({
   // iOS CSS는 색상 코드에 알파를 담지 못한다. 표현할 자리가 없는 슬롯에 슬라이더를 보여 주면
   // 사용자가 조작한 투명도가 내보내기에서 조용히 사라진다.
   const alphaSupported = supportsColorAlpha(slot.role, platform);
-  const swatchCandidates = candidates
-    .filter((candidate) => candidate.colorValue)
-    .sort((left, right) => Number(right.source === "default") - Number(left.source === "default"));
+  const [paletteGroup, setPaletteGroup] = useState<"current" | "neutral" | "matching">("current");
+  useEffect(() => setPaletteGroup("current"), [slot.id]);
+  const swatchCandidates = candidates.filter((candidate) => candidate.source === "palette" && candidate.paletteGroup === paletteGroup);
   // 기준 슬롯 연동. 배경 파생 슬롯의 자동 맞춤 버튼과 같은 개념이라 같은 UI로 그린다.
   const derivedLink = getDerivedColorLink(slot, colors, selections, templateId, template, slots);
   const colorInputId = useId();
 
   return (
-    <div className="grid gap-3">
+    <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-5 py-2 lg:gap-7 lg:px-4 lg:py-4">
       <div className="flex items-center gap-2">
         <ThemeColorPicker value={value} label={slot.label} onChange={(nextValue) => onColorChange(slot, nextValue)}>
           <button
             id={colorInputId}
             type="button"
             aria-label={`${slot.label} 색상 선택 열기`}
-            className="relative size-11 shrink-0 overflow-hidden rounded-xl border border-black/10 shadow-sm ring-offset-2 transition hover:ring-2 hover:ring-[#bfdbfe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] active:scale-95"
+            style={alphaSupported ? { backgroundImage: "conic-gradient(#eee 25%, white 0 50%, #eee 0 75%, white 0)", backgroundSize: "12px 12px" } : undefined}
+            className="relative size-11 shrink-0 overflow-hidden rounded-xl border border-black/10 shadow-sm ring-offset-2 transition hover:ring-2 hover:ring-tt-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring active:scale-95"
           >
             <span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value) }} aria-hidden="true" />
           </button>
@@ -284,90 +296,98 @@ function ColorControls({
           value={hex}
           inputMode="text"
           spellCheck={false}
-          className="min-w-0 flex-1 rounded-xl border border-[#d1d5db] bg-white px-3 py-2.5 font-mono text-sm font-semibold text-[#0f172a] focus-visible:outline-2 focus-visible:outline-[#2563eb]"
+          className="w-24 min-w-0 shrink-0 rounded-xl border border-[#d1d5db] bg-white px-3 py-2.5 font-mono text-sm font-semibold text-[#0f172a] focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
           onChange={(event) => onColorChange(slot, setThemeColorRgb(value, event.currentTarget.value))}
         />
-      </div>
 
-      {alphaSupported ? <div className="flex items-center gap-2">
-        <span className="w-12 shrink-0 text-[11px] font-bold text-[#64748b]">투명도</span>
+      {alphaSupported ? <div className="flex min-w-0 flex-1 items-center gap-2">
         <input
           type="range"
           min={0}
           max={100}
           step={1}
           value={alpha}
-          className="min-w-0 flex-1 accent-[#2563eb]"
+          className="w-0 min-w-0 flex-1 accent-tt-ink"
           onChange={(event) => onColorChange(slot, setThemeColorAlpha(value, Number(event.currentTarget.value)))}
           aria-label="투명도"
         />
         <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#334155]">{Math.round(alpha)}%</span>
       </div> : null}
+      </div>
 
+      <div className="grid gap-3">
+      <div className="flex min-w-0 gap-1 overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap" role="group" aria-label="색상 팔레트">
+        {([ ["current", "현재 테마"], ["neutral", "뉴트럴"], ["matching", "어울리는 색"] ] as const).map(([group, label]) => <button key={group} type="button" aria-pressed={paletteGroup === group} onClick={() => setPaletteGroup(group)} className={`rounded-lg px-3 py-2 text-xs font-semibold ${paletteGroup === group ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft"}`}>{label}</button>)}
+      </div>
       {swatchCandidates.length > 0 ? (
-        <div className={candidateGridExpanded ? "grid grid-cols-6 gap-2 min-[430px]:grid-cols-8" : "flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}>
+        <Tooltip.Provider delayDuration={0}><div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-3 p-1 lg:grid-cols-[repeat(auto-fill,minmax(48px,1fr))]">
           {swatchCandidates.map((candidate) => (
+            <Tooltip.Root key={candidate.id}><Tooltip.Trigger asChild>
             <button
-              key={candidate.id}
               type="button"
               aria-label={candidate.title}
               aria-pressed={candidate.selected}
-              className={`size-9 shrink-0 rounded-lg border shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${candidate.selected ? "border-[#2563eb] ring-2 ring-[#93c5fd]" : "border-black/10"}`}
-              style={{ backgroundColor: themeColorToCss(candidate.colorValue ?? "#ffffff") }}
-              onClick={() => (candidate.colorValue ? onColorChange(slot, candidate.colorValue) : undefined)}
+              className={`h-11 w-full rounded-lg border lg:h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${candidate.selected ? "border-tt-ink ring-2 ring-tt-focus-ring" : "border-black/10"}`}
+              style={{ backgroundColor: themeColorRgbHex(candidate.colorValue ?? "#ffffff") }}
+              onClick={() => (candidate.colorValue ? onColorChange(slot, candidate.source === "palette" ? setThemeColorRgb(value, candidate.colorValue) : candidate.colorValue) : undefined)}
             />
+            </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue ?? "#ffffff").toUpperCase()}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root>
           ))}
-        </div>
+        </div></Tooltip.Provider>
       ) : null}
+      </div>
 
       {imageColorPaletteError && !recommendedColor ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-5 text-amber-900" role="status">{imageColorPaletteError}</p> : null}
 
-      {derivedLink ? (
-        // 데스크톱 카드는 기준 슬롯 이름과 계산 방식을 함께 보여 준다. 버튼 문구만 있으면
-        // 무엇을 기준으로 맞추는지 알 수 없어 같은 설명을 캡션으로 붙인다.
-        <div className="grid gap-1">
+      {derivedLink || slot.autoColorRecipe ? (() => {
+        const linked = derivedLink ? derivedLink.linked : isAutoColor;
+        const title = autoColorTitle(derivedLink?.baseLabel);
+        const recommendation = derivedLink?.color ?? recommendedColor;
+        return (
+          <div className="grid gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={linked}
+              aria-label={title}
+              disabled={!linked && !derivedLink && !canApplyAutoColor}
+              onClick={() => {
+                if (linked) onColorChange(slot, value);
+                else if (derivedLink) onUnlinkColor(slot);
+                else onApplyAutoColor();
+              }}
+              className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-tt-line bg-tt-surface-quiet px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-45"
+            >
+              <span className="min-w-0">
+                <span className="block text-xs font-bold">{title}</span>
+                <span className="block text-xs text-tt-ink-soft">{linked ? autoColorCopy.on : autoColorCopy.off}</span>
+              </span>
+              <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${linked ? "bg-tt-ink" : "bg-slate-300"}`}>
+                <span className={`size-5 rounded-full bg-white shadow-sm transition-transform ${linked ? "translate-x-5" : "translate-x-0"}`} />
+              </span>
+            </button>
+            <p className="px-1 text-[11px] leading-5 text-tt-ink-soft">{autoColorDescription(linked, slot, derivedLink?.baseLabel)}</p>
+            {!linked && recommendation ? <div className="flex items-center gap-2 px-1 text-xs"><span aria-hidden="true" className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(recommendation) }} />{recommendation.toUpperCase()}</div> : null}
+          </div>
+        );
+      })() : null}
+
+      {slot.autoColorRecipe ? (
+        <div className="grid gap-1 border-t border-tt-line pt-3">
+          {countUnlinked(autoColorSummary) > 0 ? (
           <button
             type="button"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#eff6ff] px-3 text-[13px] font-bold text-[#1d4ed8] transition hover:bg-[#dbeafe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] disabled:cursor-not-allowed disabled:opacity-45"
-            disabled={derivedLink.linked}
-            onClick={() => onUnlinkColor(slot)}
-          >
-            <Sliders size={15} strokeWidth={2.2} aria-hidden="true" />
-            {derivedLink.linked ? "자동 색상 적용됨" : "추천 색상 자동 적용"}
-            {derivedLink.color ? <span className="ml-1 border rounded size-4 border-black/10" style={{ backgroundColor: themeColorToCss(derivedLink.color) }} aria-hidden="true" /> : null}
-          </button>
-          <p className="px-1 text-[11px] font-medium leading-4 text-[#64748b]">{derivedLink.description}</p>
-        </div>
-      ) : null}
-
-      {canApplyAutoColor ? (
-        <button
-          type="button"
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-[#eff6ff] px-3 text-[13px] font-bold text-[#1d4ed8] transition hover:bg-[#dbeafe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]"
-          onClick={onApplyAutoColor}
-        >
-          <Sliders size={15} strokeWidth={2.2} aria-hidden="true" />
-          {isAutoColor ? "자동 색상 적용됨" : "추천 색상 자동 적용"}
-          {recommendedColor ? <span className="ml-1 border rounded size-4 border-black/10" style={{ backgroundColor: themeColorToCss(recommendedColor) }} aria-hidden="true" /> : null}
-        </button>
-      ) : null}
-
-      {canApplyAutoColorToAll ? (
-        <div className="grid gap-1">
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#bfdbfe] bg-white px-3 text-[13px] font-bold text-[#1d4ed8] transition hover:bg-[#eff6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] disabled:cursor-not-allowed disabled:opacity-45"
-            disabled={!hasUnlinkedAutoColorSlots(autoColorSummary)}
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-45"
+            disabled={!canApplyAutoColorToAll}
             onClick={onApplyAutoColorToAll}
           >
             <Sliders size={15} strokeWidth={2.2} aria-hidden="true" />
-            {hasUnlinkedAutoColorSlots(autoColorSummary) ? "끊긴 연동 모두 다시 잇기" : "모두 연동됨"}
+            {autoColorAllLabel(autoColorSummary, true)}
           </button>
-          {autoColorSummary.total > 0 ? (
-            <p className="px-1 text-center text-[11px] font-medium leading-4 text-[#64748b]">
-              배경 자동 연동 <span className="font-bold text-[#1d4ed8]">{autoColorSummary.linked}/{autoColorSummary.total}</span>개
-            </p>
           ) : null}
+            <p className="px-1 text-center text-[11px] font-medium leading-4 text-[#64748b]">
+              {autoColorSummaryText(autoColorSummary)}
+            </p>
         </div>
       ) : null}
 
@@ -507,7 +527,7 @@ function ImageControls({
     <button
       key="candidate-upload"
       type="button"
-      className={`grid min-w-0 place-items-center gap-1 rounded-xl border border-dashed border-[#bfdbfe] bg-[#eff6ff] p-1.5 text-center text-[#1d4ed8] transition hover:bg-[#dbeafe] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
+      className={`grid min-w-0 place-items-center gap-1 rounded-xl p-1.5 text-center text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
       onClick={() => fileInputRefs.current[slot.id]?.click()}
     >
       <span className={`grid w-full place-items-center rounded-lg bg-white/80 ${previewAspectClassName}`}>
@@ -521,7 +541,7 @@ function ImageControls({
     <button
       key="candidate-load-more"
       type="button"
-      className={`grid min-w-0 place-items-center gap-1 rounded-xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] p-1.5 text-center text-[#475569] transition hover:border-[#93c5fd] hover:bg-[#eff6ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] disabled:opacity-50 ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
+      className={`grid min-w-0 place-items-center gap-1 rounded-xl p-1.5 text-center text-[#475569] transition hover:border-tt-line-strong hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50 ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
       onClick={onLoadMoreAdminAssets}
       disabled={isLoadingAdminAssets}
       aria-label="추천 에셋 더 보기"
@@ -537,19 +557,19 @@ function ImageControls({
     </button>
   );
 
-  const renderCandidateTile = (candidate: SlotCandidate, expanded: boolean) => {
+  const renderCandidateTile = (candidate: SlotCandidate, expanded: boolean, hideTitle = candidate.source === "upload") => {
     // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다(`editableSourceUrl`).
     const preview = candidate.thumbnailUrl ?? candidate.previewUrl ?? (candidate.id.startsWith(slot.id) ? uploadPreviewUrls[candidate.id] : undefined);
     const removable = isRemovableUploadCandidate(candidate, { allowTemplateAssetRemoval }) && removableUploadIds.has(candidate.id);
     return (
-      <div key={candidate.id} className={`relative min-w-0 ${expanded ? "h-full" : compactCardClassName}`}>
+      <div key={candidate.id} className={`relative min-w-0 ${expanded ? "h-full" : hideTitle ? "w-[104px] shrink-0" : compactCardClassName}`}>
         <button
           type="button"
           aria-pressed={candidate.selected}
           aria-disabled={candidate.inherited}
           aria-label={getCandidateAccessibleName(candidate)}
           title={getCandidateAccessibleName(candidate)}
-          className={`grid w-full gap-1 rounded-xl border p-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : ""} ${candidate.selected ? "border-[#60a5fa] bg-[#eff6ff]" : "border-[#e5e7eb] bg-white"}`}
+          className={`grid w-full gap-1 rounded-xl p-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : ""} ${candidate.selected ? "ring-2 ring-inset ring-tt-ink bg-tt-surface-quiet" : "bg-transparent"}`}
           onClick={() => {
             if (candidate.inherited) return;
             requestCandidate(candidate);
@@ -562,7 +582,7 @@ function ImageControls({
               <ImageOff size={16} className="text-[#94a3b8]" aria-hidden="true" />
             )}
           </span>
-          <span className="truncate text-center text-[10px] font-semibold text-[#334155]">{candidate.title}</span>
+          <span className={hideTitle ? "hidden" : "truncate text-center text-[10px] font-semibold text-[#334155]"}>{candidate.title}</span>
         </button>
         {removable ? (
           <button
@@ -580,6 +600,12 @@ function ImageControls({
 
   return (
     <div className="grid gap-3">
+      {isLoadingAdminAssets && !candidates.some((candidate) => candidate.source === "admin") ? (
+        <div role="status" aria-busy="true" className="flex items-center gap-2 rounded-xl bg-tt-surface-quiet px-3 py-3 text-xs font-semibold text-tt-ink-soft">
+          <LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true" />
+          추천 에셋 불러오는 중
+        </div>
+      ) : null}
       {usePagedCandidateGrid ? (
         <div className="grid gap-2">
           <div
@@ -609,7 +635,7 @@ function ImageControls({
           {candidatePageCount > 1 ? (
             <div className="flex items-center justify-center gap-1.5" role="status" aria-live="polite" aria-label={`후보 ${candidatePage + 1}/${candidatePageCount} 페이지`}>
               {Array.from({ length: candidatePageCount }, (_, pageIndex) => (
-                <span key={`candidate-page-indicator-${pageIndex}`} className={`rounded-full transition ${candidatePage === pageIndex ? "size-2 bg-[#2563eb]" : "size-1.5 bg-[#cbd5e1]"}`} aria-hidden="true" />
+                <span key={`candidate-page-indicator-${pageIndex}`} className={`rounded-full transition ${candidatePage === pageIndex ? "size-2 bg-tt-ink" : "size-1.5 bg-[#cbd5e1]"}`} aria-hidden="true" />
               ))}
               <span className="sr-only">후보 {candidatePage + 1}/{candidatePageCount} 페이지</span>
             </div>
@@ -635,10 +661,10 @@ function ImageControls({
 
       {slot.editableInBubbleEditor ? (
         <>
-        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#cfe0ff] bg-[#f7fbff] px-4 text-[13px] font-bold text-[#2f6bbf] transition hover:bg-[#eef5ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb]" onClick={onOpenBubbleBuilder}>
+        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onOpenBubbleBuilder}>
           <Sliders size={17} aria-hidden="true" />나만의 말풍선 만들기
         </button>
-        {pairedBubbleSlot ? <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#bfdbfe] bg-[#eff6ff] px-4 text-[13px] font-black text-[#1d4ed8] transition hover:bg-[#dbeafe]" onClick={() => onCopyBubbleToPair(slot)}>
+        {pairedBubbleSlot ? <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-black text-tt-link transition hover:bg-tt-stage" onClick={() => onCopyBubbleToPair(slot)}>
           같은 말풍선 적용
         </button> : null}
         {selectedBubbleSlot ? <MobileBubbleEditor

@@ -1,0 +1,52 @@
+import type { RoleDraft } from "@/lib/theme/role/projection";
+import { isCanonicalRole, rolesVisibleOn, type CanonicalRole } from "@/lib/theme/role/registry";
+import { resolveRoleAlias } from "@/lib/theme/role/aliases";
+import type { EngineResultManifest } from "./manifest";
+
+export type AiProjectState = { schema: 1; jobId: string; appliedRevision: number; baseline: Record<string, string>; appliedAt: string; pendingRevisionId?: string; prompt?: string; quality?: number };
+export function readAiProject(raw: unknown): AiProjectState | undefined {
+  if (!raw || typeof raw !== "object") return;
+  const v = raw as AiProjectState;
+  if (v.schema !== 1 || typeof v.jobId !== "string" || !v.jobId || !Number.isSafeInteger(v.appliedRevision) || v.appliedRevision < 1 || typeof v.appliedAt !== "string" || !Number.isFinite(Date.parse(v.appliedAt)) || !v.baseline || typeof v.baseline !== "object" || Array.isArray(v.baseline) || Object.values(v.baseline).some(x => typeof x !== "string") || (v.pendingRevisionId !== undefined && typeof v.pendingRevisionId !== "string")) return;
+  return { ...(typeof v.prompt === "string" ? { prompt: v.prompt } : {}), ...(Number.isInteger(v.quality) && v.quality! >= 1 && v.quality! <= 4 ? { quality: v.quality } : {}), schema: 1, jobId: v.jobId, appliedRevision: v.appliedRevision, baseline: { ...v.baseline }, appliedAt: v.appliedAt, ...(v.pendingRevisionId ? { pendingRevisionId: v.pendingRevisionId } : {}) };
+}
+function stable(value: unknown): unknown {
+  if (value instanceof Blob) return { size: value.size };
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k,v]) => [k, stable(v)]));
+  return value;
+}
+function maps(draft: RoleDraft): Record<string, Record<string, unknown> | undefined> {
+  const { schema: _schema, bubble, ...rest } = draft;
+  void _schema;
+  return { ...rest, ...Object.fromEntries(Object.entries(bubble).map(([k,v]) => [`bubble.${k}`, v])) };
+}
+export function roleFingerprint(draft: RoleDraft, role: CanonicalRole): string {
+  const values = Object.fromEntries(Object.entries(maps(draft)).map(([k,v]) => [k, k === "uploads" ? (v?.[role] as RoleDraft["uploads"][CanonicalRole])?.map(x => ({ id: x.id, size: x.file?.size ?? x.catalog?.size, width: x.catalog?.width, height: x.catalog?.height })) : k === "remoteUploadRefs" ? (v?.[role] as {id:string}[] | undefined)?.map(x => x.id) : v?.[role]]));
+  const json = JSON.stringify(stable(values));
+  let hash = 2166136261;
+  for (let i=0;i<json.length;i++) hash = Math.imul(hash ^ json.charCodeAt(i), 16777619);
+  return (hash >>> 0).toString(16);
+}
+export function captureBaseline(draft: RoleDraft): Record<string,string> {
+  const roles = new Set([...rolesVisibleOn("android"), ...rolesVisibleOn("ios")]);
+  return Object.fromEntries([...roles].filter(isCanonicalRole).map(r => [r, roleFingerprint(draft,r)]));
+}
+export function userModifiedRoles(draft: RoleDraft, ai: AiProjectState): CanonicalRole[] {
+  return [...new Set([...Object.keys(captureBaseline(draft)), ...Object.keys(ai.baseline)])].filter(isCanonicalRole).filter(r => roleFingerprint(draft,r) !== ai.baseline[r]);
+}
+export function changedRolesFromSlots(manifest: EngineResultManifest, ids: readonly string[]): CanonicalRole[] {
+  return [...new Set([...manifest.slots.android,...manifest.slots.ios].filter(s => ids.includes(s.slotId)).map(s => s.role).filter(isCanonicalRole).map(r => resolveRoleAlias(r).canonical))];
+}
+export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, roles: readonly CanonicalRole[]): RoleDraft {
+  const merge = (a: Record<string, unknown> = {}, b: Record<string,unknown> = {}) => {
+    const out = { ...a }; for (const r of roles) { if (Object.hasOwn(b,r)) out[r] = b[r]; else delete out[r]; } return out;
+  };
+  const out = { ...current, bubble: { ...current.bubble } };
+  for (const key of new Set([...Object.keys(current),...Object.keys(next)])) {
+    if (key === "schema" || key === "bubble") continue;
+    Object.assign(out, { [key]: merge(maps(current)[key], maps(next)[key]) });
+  }
+  for (const key of new Set([...Object.keys(current.bubble),...Object.keys(next.bubble)])) Object.assign(out.bubble, { [key]: merge(maps(current)[`bubble.${key}`],maps(next)[`bubble.${key}`]) });
+  return out;
+}

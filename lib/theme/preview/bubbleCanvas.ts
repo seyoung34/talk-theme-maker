@@ -24,9 +24,10 @@ export function drawBubble(
     fill: string;
     textColor: string;
     selected?: boolean;
+    selectionColor?: string;
   },
 ) {
-  const { asset, edit, platform, x, y, width, height, text, fill, textColor, selected = false } = options;
+  const { asset, edit, platform, x, y, width, height, text, fill, textColor, selected = false, selectionColor } = options;
   const flipX = Boolean(edit?.flipX);
 
   if (asset) {
@@ -60,7 +61,7 @@ export function drawBubble(
   // 글자는 미러링하지 않으므로 글자 영역만 같은 축으로 뒤집어 준다.
   const contentRect = mirrorContentRect(getPreviewContentRect(asset, platform, edit, x, y, width, height), flipX, x, width);
   if (selected) {
-    ctx.strokeStyle = "#60a5fa";
+    ctx.strokeStyle = selectionColor ?? ((typeof getComputedStyle === "function" && ctx.canvas ? getComputedStyle(ctx.canvas).getPropertyValue("--tt-selection").trim() : "") || "#2563eb");
     ctx.lineWidth = 6;
     roundRect(ctx, x - 4, y - 4, width + 8, height + 8, 34);
     ctx.stroke();
@@ -79,7 +80,7 @@ export function getAutoBubbleSize(ctx: CanvasRenderingContext2D, asset: BubbleAs
   let width = minWidth;
   let height = minHeight;
 
-  ctx.font = `${bubbleTextFontSize}px Segoe UI, Noto Sans KR, sans-serif`;
+  ctx.font = `${bubbleTextFontSize}px "Pretendard Variable", Pretendard, sans-serif`;
   const longestRawLine = Math.max(0, ...String(text).split("\n").map((line) => ctx.measureText(line).width));
 
   for (let index = 0; index < 8; index += 1) {
@@ -134,7 +135,7 @@ function getAndroidRenderAsset(asset: BubbleAsset, edit: BubbleEditState | undef
 
 function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, maxHeight: number, color: string) {
   ctx.fillStyle = color;
-  ctx.font = `${bubbleTextFontSize}px Segoe UI, Noto Sans KR, sans-serif`;
+  ctx.font = `${bubbleTextFontSize}px "Pretendard Variable", Pretendard, sans-serif`;
   const lineHeight = bubbleTextLineHeight;
   const lines = wrapTextLines(ctx, text, maxWidth);
   const maxLines = Math.max(1, Math.min(lines.length, Math.floor(maxHeight / lineHeight)));

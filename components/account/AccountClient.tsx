@@ -112,15 +112,15 @@ export default function AccountClient() {
   const provider = me?.profile?.provider === "kakao" ? "카카오" : "이메일";
 
   return (
-    <main className="min-h-screen overflow-x-clip bg-[linear-gradient(180deg,#e8f1ff_0%,#f4f9ff_18%,#ffffff_40%,#f7fbff_68%,#e9f2ff_100%)] text-[var(--color-on-background)]">
+    <main className="min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       <SiteHeader currentPath="/account" />
       <div className="relative mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-8 md:px-8 md:py-11">
-        <Star className="pointer-events-none absolute left-[2%] top-10 hidden h-7 w-7 rotate-12 text-[#fee500] lg:block" />
+        <Star className="pointer-events-none absolute left-[2%] top-10 hidden h-7 w-7 rotate-12 text-[var(--tt-ink)] lg:block" />
         <Sparkles className="pointer-events-none absolute right-[8%] top-16 hidden h-7 w-7 text-[#fbbf24] lg:block" />
 
         {/* 이 페이지는 h2 세 개로만 시작해 최상위 제목이 없었다. 제목 탐색으로 화면을 파악할 수 있게 h1을 둔다. */}
         <header className="mb-4 sm:mb-6">
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#3d7bd6]">My Page</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[var(--tt-ink-soft)]">My Page</p>
           <h1 className="mt-1.5 font-[var(--font-display)] text-[28px] font-semibold tracking-[-0.04em] text-[var(--color-on-surface)] sm:mt-2 sm:text-[38px]">
             마이페이지
           </h1>
@@ -130,11 +130,11 @@ export default function AccountClient() {
           <p className="mt-2 hidden text-sm font-semibold leading-7 text-[var(--color-on-surface-variant)] sm:block">
             계정 정보와 보유 크레딧, 최근 테마 파일을 한곳에서 확인합니다. 편집 프로젝트는 계정이 아니라 현재 브라우저에 저장됩니다.
           </p>
-          {isLoading ? <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#3d7bd6]" role="status"><LoaderCircle className="animate-spin" size={15} aria-hidden="true" />계정 정보를 불러오는 중입니다.</p> : null}
+          {isLoading ? <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--tt-ink-soft)]" role="status"><LoaderCircle className="animate-spin" size={15} aria-hidden="true" />계정 정보를 불러오는 중입니다.</p> : null}
         </header>
 
         {accountError ? (
-          <div className="mb-5 flex items-center justify-between gap-3 rounded-[22px] border border-[#f1b7b1] bg-[var(--color-error-container)] px-4 py-3 text-sm font-semibold text-[var(--color-on-error-container)]" role="alert">
+          <div className="mb-5 flex items-center justify-between gap-3 rounded-[18px] border border-[#f1b7b1] bg-[var(--color-error-container)] px-4 py-3 text-sm font-semibold text-[var(--color-on-error-container)]" role="alert">
             <span className="flex items-center gap-2"><AlertCircle size={17} aria-hidden="true" />{accountError}</span>
             <button type="button" className="shrink-0 underline underline-offset-2" onClick={() => void refreshMe()}>다시 시도</button>
           </div>
@@ -142,17 +142,17 @@ export default function AccountClient() {
 
         {/* 모바일에서는 계정과 크레딧을 하나의 요약 카드로 묶고, 데스크톱에서는 기존 2열로 펼친다. */}
         <div className="grid content-start gap-3 sm:gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
-          <div className="grid overflow-hidden rounded-[24px] border border-[#dbe8fb] bg-white/90 shadow-[0_14px_38px_rgba(47,107,191,0.08)] backdrop-blur lg:contents">
-            <section className="p-4 sm:p-6 lg:col-start-1 lg:row-start-1 lg:rounded-[28px] lg:border lg:border-[#dbe8fb] lg:bg-white/86 lg:shadow-[0_18px_48px_rgba(47,107,191,0.08)]" aria-labelledby="account-info-title">
+          <div className="grid overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-white/90 shadow-[0_14px_38px_rgba(0,0,0,0.08)] backdrop-blur lg:contents">
+            <section className="p-4 sm:p-6 lg:col-start-1 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-[var(--tt-line)] lg:bg-white/86 lg:shadow-[0_18px_48px_rgba(0,0,0,0.08)]" aria-labelledby="account-info-title">
               <h2 id="account-info-title" className="sr-only">사용자 정보</h2>
               {isLoading ? <div className="h-16 animate-pulse rounded-xl bg-[var(--color-surface-low)] sm:h-20" aria-label="계정 정보 불러오는 중" /> : me?.user ? (
                 <dl className="grid grid-cols-2 gap-2 text-sm sm:gap-3">
-                  <div className="min-w-0 rounded-2xl border border-[#e3ecf7] bg-[#f7fbff] p-3 sm:rounded-[22px] sm:p-4"><dt className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#3d7bd6] sm:text-xs">이름</dt><dd className="truncate text-sm font-extrabold sm:text-[15px]">{me.profile?.display_name || "이름 미설정"}</dd></div>
-                  <div className="min-w-0 rounded-2xl border border-[#e3ecf7] bg-[#f7fbff] p-3 sm:rounded-[22px] sm:p-4"><dt className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#3d7bd6] sm:text-xs">로그인 방식</dt><dd className="flex items-center gap-1.5 truncate text-sm font-extrabold sm:text-[15px]"><ShieldCheck size={15} className="shrink-0 text-[var(--color-secondary)]" aria-hidden="true" />{provider} 계정</dd></div>
-                  <div className="col-span-2 min-w-0 rounded-2xl border border-[#e3ecf7] bg-[#f7fbff] p-3 sm:rounded-[22px] sm:p-4"><dt className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#3d7bd6] sm:text-xs">이메일</dt><dd className="truncate text-sm font-extrabold sm:text-[15px]" title={me.user.email || me.profile?.email || undefined}>{me.user.email || me.profile?.email || "등록된 이메일 없음"}</dd></div>
+                  <div className="min-w-0 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3 sm:rounded-[18px] sm:p-4"><dt className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--tt-ink-soft)] sm:text-xs">이름</dt><dd className="truncate text-sm font-extrabold sm:text-[15px]">{me.profile?.display_name || "이름 미설정"}</dd></div>
+                  <div className="min-w-0 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3 sm:rounded-[18px] sm:p-4"><dt className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--tt-ink-soft)] sm:text-xs">로그인 방식</dt><dd className="flex items-center gap-1.5 truncate text-sm font-extrabold sm:text-[15px]"><ShieldCheck size={15} className="shrink-0 text-[var(--tt-focus-ring)]" aria-hidden="true" />{provider} 계정</dd></div>
+                  <div className="col-span-2 min-w-0 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3 sm:rounded-[18px] sm:p-4"><dt className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--tt-ink-soft)] sm:text-xs">이메일</dt><dd className="truncate text-sm font-extrabold sm:text-[15px]" title={me.user.email || me.profile?.email || undefined}>{me.user.email || me.profile?.email || "등록된 이메일 없음"}</dd></div>
                 </dl>
               ) : (
-                <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold leading-5 text-[var(--color-on-surface-variant)]">로그인하고 계정과 테마 파일 기록을 확인하세요.</p><Link href="/login?returnTo=%2Faccount" className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[#2f6bbf] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_12px_24px_rgba(47,107,191,0.2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]">로그인</Link></div>
+                <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold leading-5 text-[var(--color-on-surface-variant)]">로그인하고 계정과 테마 파일 기록을 확인하세요.</p><Link href="/login?returnTo=%2Faccount" className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[var(--tt-link)] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_12px_24px_rgba(0,0,0,0.2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">로그인</Link></div>
               )}
             </section>
 
@@ -161,22 +161,22 @@ export default function AccountClient() {
               높이만큼 늘어나는데, 내용을 위에서부터 쌓으면 아래가 그냥 빈 채로 남는다. 충전
               버튼을 `lg:mt-auto`로 바닥에 붙여 남는 공간이 잔액과 버튼 사이로 가게 한다.
             */}
-            <section className="border-t border-[#e3ecf7] lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-[#dbe8fb] lg:bg-white/86 lg:shadow-[0_14px_38px_rgba(47,107,191,0.07)] lg:backdrop-blur" aria-labelledby="credit-balance-title">
+            <section className="border-t border-[var(--tt-line)] lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-[var(--tt-line)] lg:bg-white/86 lg:shadow-[0_14px_38px_rgba(0,0,0,0.07)] lg:backdrop-blur" aria-labelledby="credit-balance-title">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:p-6 lg:block lg:pb-4">
                 <div>
                   {/* 라벨과 숫자의 baseline을 맞춰 한 줄의 활자처럼 읽히게 한다. */}
                   <div className="lg:flex lg:items-baseline lg:justify-between lg:gap-3">
                     <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--color-on-surface-variant)]"><Coins size={18} aria-hidden="true" /><h2 id="credit-balance-title">보유 크레딧</h2></div>
-                    <div className="mt-1.5 flex items-end gap-2 sm:mt-3 lg:mt-0"><strong className="font-[var(--font-display)] text-4xl font-semibold tracking-[-0.05em] text-[#2f6bbf] sm:text-5xl">{isLoading ? "—" : me?.credits ?? 0}</strong><span className="pb-1 text-sm font-bold text-[var(--color-on-surface-variant)] sm:pb-1.5">크레딧</span></div>
+                    <div className="mt-1.5 flex items-end gap-2 sm:mt-3 lg:mt-0"><strong className="font-[var(--font-display)] text-4xl font-semibold tracking-[-0.05em] text-[var(--tt-link)] sm:text-5xl">{isLoading ? "—" : me?.credits ?? 0}</strong><span className="pb-1 text-sm font-bold text-[var(--color-on-surface-variant)] sm:pb-1.5">크레딧</span></div>
                   </div>
                   {me?.signupBonus ? <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#f6df75] bg-[#fff9d9] px-2.5 py-1.5 text-[11px] font-extrabold leading-4 text-[#695600]"><Sparkles size={13} aria-hidden="true" />가입 혜택 크레딧 {me.signupBonus.creditsGranted}개를 받았어요.</p> : null}
                 </div>
-                <Link href={me?.user ? "/credits" : "/login?returnTo=%2Fcredits&reason=billing"} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#fee500] px-4 py-2.5 text-sm font-extrabold text-[#191600] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)] lg:hidden">
+                <Link href={me?.user ? "/credits" : "/login?returnTo=%2Fcredits&reason=billing"} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--tt-ink)] px-4 py-2.5 text-sm font-extrabold text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] lg:hidden">
                   충전<ArrowRight size={16} aria-hidden="true" />
                 </Link>
               </div>
               <div className="hidden px-6 pb-6 lg:block lg:mt-auto">
-                <Link href={me?.user ? "/credits" : "/login?returnTo=%2Fcredits&reason=billing"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#fee500] px-4 py-3 text-sm font-extrabold text-[#191600] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]">
+                <Link href={me?.user ? "/credits" : "/login?returnTo=%2Fcredits&reason=billing"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-3 text-sm font-extrabold text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
                   충전하기<ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </div>
@@ -200,9 +200,9 @@ export default function AccountClient() {
             아래에 붙는다. 모바일에서는 래퍼가 그냥 세로 흐름이라 순서가 그대로다.
           */}
           <div className="grid gap-3 sm:gap-6 lg:col-start-2 lg:row-start-2 lg:self-start">
-            <section className="rounded-[22px] border border-[#dbe8fb] bg-white/86 p-4 shadow-[0_14px_38px_rgba(47,107,191,0.07)] backdrop-blur sm:rounded-[28px] sm:p-6" aria-labelledby="credit-ledger-title">
+            <section className="rounded-[18px] border border-[var(--tt-line)] bg-white/86 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.07)] backdrop-blur sm:rounded-[18px] sm:p-6" aria-labelledby="credit-ledger-title">
               <div className="mb-3 flex items-center gap-3 sm:mb-4">
-                <span className="grid size-10 place-items-center rounded-[14px] bg-[#eef5ff] text-[#2f6bbf] sm:size-11 sm:rounded-2xl"><Receipt size={20} aria-hidden="true" /></span>
+                <span className="grid size-10 place-items-center rounded-[14px] bg-[var(--tt-surface-quiet)] text-[var(--tt-link)] sm:size-11 sm:rounded-2xl"><Receipt size={20} aria-hidden="true" /></span>
                 <div className="min-w-0">
                   <h2 id="credit-ledger-title" className="text-base font-extrabold">크레딧 내역</h2>
                   <p className="text-[11px] font-semibold leading-4 text-[var(--color-on-surface-variant)] sm:text-xs">
@@ -214,19 +214,19 @@ export default function AccountClient() {
             </section>
 
             {me?.user ? (
-              <section className="rounded-[22px] border border-[#dbe8fb] bg-white/86 p-4 shadow-[0_14px_38px_rgba(47,107,191,0.07)] backdrop-blur sm:rounded-[28px] sm:p-6" aria-labelledby="support-entry-title">
+              <section className="rounded-[18px] border border-[var(--tt-line)] bg-white/86 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.07)] backdrop-blur sm:rounded-[18px] sm:p-6" aria-labelledby="support-entry-title">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-[14px] bg-[#eef5ff] text-[#2f6bbf] sm:size-11 sm:rounded-2xl"><MessageSquare size={19} aria-hidden="true" /></span>
+                  <span className="grid size-10 place-items-center rounded-[14px] bg-[var(--tt-surface-quiet)] text-[var(--tt-link)] sm:size-11 sm:rounded-2xl"><MessageSquare size={19} aria-hidden="true" /></span>
                   <div>
                     <h2 id="support-entry-title" className="text-base font-extrabold">공지·문의</h2>
                     <p className="text-[11px] font-semibold leading-4 text-[var(--color-on-surface-variant)] sm:text-xs">문의 답변은 이 페이지에서 확인할 수 있습니다.</p>
                   </div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
-                  <Link href="/account/inquiries" className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-[#cfe0ff] bg-white px-3 py-2.5 text-sm font-extrabold text-[#2f6bbf] transition hover:bg-[#f4f9ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)] lg:min-h-12">
+                  <Link href="/account/inquiries" className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-white px-3 py-2.5 text-sm font-extrabold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] lg:min-h-12">
                     문의·답변<ArrowRight size={16} aria-hidden="true" />
                   </Link>
-                  <Link href="/notice" className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-[#dbe8fb] bg-white px-3 py-2.5 text-sm font-bold text-[#5b6b82] transition hover:bg-[#f4f9ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)] lg:min-h-12">
+                  <Link href="/notice" className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-white px-3 py-2.5 text-sm font-bold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] lg:min-h-12">
                     <Megaphone size={16} aria-hidden="true" />공지사항
                   </Link>
                 </div>
@@ -234,17 +234,17 @@ export default function AccountClient() {
             ) : null}
           </div>
 
-          <section className="rounded-[22px] border border-[#dbe8fb] bg-white/86 p-4 shadow-[0_14px_38px_rgba(47,107,191,0.07)] backdrop-blur sm:rounded-[28px] sm:p-6 lg:col-start-1 lg:row-start-2" aria-labelledby="export-history-title">
+          <section className="rounded-[18px] border border-[var(--tt-line)] bg-white/86 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.07)] backdrop-blur sm:rounded-[18px] sm:p-6 lg:col-start-1 lg:row-start-2" aria-labelledby="export-history-title">
             <div className="mb-3 flex items-center gap-3 sm:mb-5">
               <span className="grid size-10 place-items-center rounded-[14px] bg-[#eafaf1] text-[#34c98a] sm:size-11 sm:rounded-2xl"><Download size={20} aria-hidden="true" /></span>
               <div><h2 id="export-history-title" className="text-base font-extrabold">최근 테마 파일</h2><p className="text-[11px] font-semibold leading-4 text-[var(--color-on-surface-variant)] sm:text-xs">완료된 Android·iOS 파일은 최대 7일간 다시 받을 수 있습니다.</p></div>
             </div>
-            {pendingExportKey ? <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[#cfe0ff] bg-[#f4f9ff] px-3.5 py-3 text-[11px] font-semibold leading-5 text-[#36577f]" role="status" aria-live="polite"><RefreshCw className="mt-0.5 shrink-0 text-[#2f6bbf]" size={15} aria-hidden="true" /><span><strong className="font-extrabold text-[#2f6bbf]">백그라운드에서 생성 중입니다.</strong> 이 페이지는 10초마다 상태를 확인하며, 창을 닫아도 작업은 계속됩니다.</span></div> : null}
+            {pendingExportKey ? <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-3 text-[11px] font-semibold leading-5 text-[var(--tt-ink-soft)]" role="status" aria-live="polite"><RefreshCw className="mt-0.5 shrink-0 text-[var(--tt-link)]" size={15} aria-hidden="true" /><span><strong className="font-extrabold text-[var(--tt-link)]">백그라운드에서 생성 중입니다.</strong> 이 페이지는 10초마다 상태를 확인하며, 창을 닫아도 작업은 계속됩니다.</span></div> : null}
             <ExportHistoryPanel exports={me?.exports ?? []} isLoading={isLoading} onRefreshed={() => void refreshMe()} />
           </section>
 
             {me?.user ? (
-              <section className="border-t border-[#e3ecf7] pt-5 text-right lg:col-start-1 lg:row-start-3 lg:self-start" aria-labelledby="account-deletion-title">
+              <section className="border-t border-[var(--tt-line)] pt-5 text-right lg:col-start-1 lg:row-start-3 lg:self-start" aria-labelledby="account-deletion-title">
                 {!isDeletionOpen ? (
                   <p className="text-xs font-semibold text-[var(--color-outline)]"><span id="account-deletion-title">계정을 더 이상 사용하지 않으시나요?</span> <button type="button" className="ml-1 font-bold text-[var(--color-on-surface-variant)] underline underline-offset-2 transition hover:text-[var(--color-error)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-error)]" onClick={() => { setIsDeletionOpen(true); setDeletionError(null); }}>회원탈퇴</button></p>
                 ) : (
@@ -272,7 +272,7 @@ function ExportRow({ item, onRefreshed }: { item: AccountExportDto; onRefreshed:
   const creditLabel = item.status === "failed" ? "차감 없음" : `크레딧 ${item.credit_cost}개`;
   const title = item.export_name || item.file_name || "이름 없는 테마";
   const identifier = item.application_id ?? item.theme_identifier;
-  return <div className="grid gap-2 bg-white/75 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><strong className="text-sm font-extrabold">{item.export_number ? `#${item.export_number} · ` : ""}{title}</strong>{item.status === "pending" && item.stage ? <span className="rounded-full bg-[#eff6ff] px-2 py-1 text-[11px] font-bold text-[#2f6bbf]">{getExportStageLabel(item.stage, item.platform)}</span> : null}</div><p className="mt-1 truncate text-xs font-semibold text-[var(--color-on-surface-variant)]">{getPlatformLabel(item.platform)} · {getExportModeLabel(item.export_mode)}{item.file_name ? ` · ${item.file_name}` : ""}</p>{identifier ? <p className="mt-1 truncate font-mono text-[11px] text-[var(--color-outline)]" title={identifier}>{identifier}</p> : null}<ExportRowAction item={item} onRefreshed={onRefreshed} /></div><div className="flex items-center justify-between gap-4 text-xs font-bold text-[var(--color-on-surface-variant)] sm:block sm:text-right"><span className="sm:block">{creditLabel}</span>{item.duration_ms != null ? <span className="sm:mt-1 sm:block">{formatDuration(item.duration_ms)}</span> : null}<time className="sm:mt-1 sm:block" dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></div></div>;
+  return <div className="grid gap-2 bg-white/75 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><strong className="text-sm font-extrabold">{item.export_number ? `#${item.export_number} · ` : ""}{title}</strong>{item.status === "pending" && item.stage ? <span className="rounded-full bg-[var(--tt-surface-quiet)] px-2 py-1 text-[11px] font-bold text-[var(--tt-link)]">{getExportStageLabel(item.stage, item.platform)}</span> : null}</div><p className="mt-1 truncate text-xs font-semibold text-[var(--color-on-surface-variant)]">{getPlatformLabel(item.platform)} · {getExportModeLabel(item.export_mode)}{item.file_name ? ` · ${item.file_name}` : ""}</p>{identifier ? <p className="mt-1 truncate font-mono text-[11px] text-[var(--color-outline)]" title={identifier}>{identifier}</p> : null}<ExportRowAction item={item} onRefreshed={onRefreshed} /></div><div className="flex items-center justify-between gap-4 text-xs font-bold text-[var(--color-on-surface-variant)] sm:block sm:text-right"><span className="sm:block">{creditLabel}</span>{item.duration_ms != null ? <span className="sm:mt-1 sm:block">{formatDuration(item.duration_ms)}</span> : null}<time className="sm:mt-1 sm:block" dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></div></div>;
 }
 
 /**
@@ -361,10 +361,10 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
       <div className="mt-2">
         {cancelConfirmOpen ? <>
           <span className="mr-1 text-[11px] font-bold text-[var(--color-outline)]">취소하고 크레딧을 환불할까요?</span>
-          <button type="button" className="inline-flex min-h-9 items-center rounded-full border border-[#dbe8fb] bg-white px-3 text-xs font-extrabold text-[var(--color-on-surface-variant)] disabled:opacity-55" onClick={() => setCancelConfirmOpen(false)} disabled={isWorking}>돌아가기</button>
+          <button type="button" className="inline-flex min-h-9 items-center rounded-full border border-[var(--tt-line)] bg-white px-3 text-xs font-extrabold text-[var(--color-on-surface-variant)] disabled:opacity-55" onClick={() => setCancelConfirmOpen(false)} disabled={isWorking}>돌아가기</button>
           <button type="button" className="ml-1 inline-flex min-h-9 items-center rounded-full bg-[#dc2626] px-3 text-xs font-extrabold text-white disabled:opacity-55" onClick={() => void cancel()} disabled={isWorking}>{isWorking ? "취소 중" : "취소하고 환불"}</button>
         </> : <>
-          <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#cfe0ff] bg-white px-3 text-xs font-extrabold text-[#2f6bbf] transition hover:bg-[#f4f9ff] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]" onClick={() => void refreshStatus()} disabled={isWorking}>
+          <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-white px-3 text-xs font-extrabold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void refreshStatus()} disabled={isWorking}>
             <RefreshCw size={14} className={isWorking ? "animate-spin" : undefined} aria-hidden="true" />
             {isWorking ? "확인 중" : "상태 확인"}
           </button>
@@ -378,7 +378,7 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
   if (downloadState === "available") {
     return (
       <div className="mt-2">
-        <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#2f6bbf] px-3.5 text-xs font-extrabold text-white transition hover:bg-[#2a60ac] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]" onClick={() => void download()} disabled={isWorking}>
+        <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--tt-link)] px-3.5 text-xs font-extrabold text-white transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void download()} disabled={isWorking}>
           <Download size={14} aria-hidden="true" />
           {isWorking ? "준비 중" : "다시 받기"}
         </button>
@@ -412,7 +412,7 @@ function CreditLedgerPanel({ entries, isLoading }: { entries: readonly CreditLed
   }
 
   const pages = chunkIntoPages(entries, creditLedgerPageSize).map((page, index) => (
-    <ul key={index} className="divide-y divide-[var(--color-outline-variant)] overflow-hidden rounded-[18px] border border-[#e3ecf7] bg-[#fcfdff] sm:rounded-[24px]">
+    <ul key={index} className="divide-y divide-[var(--color-outline-variant)] overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] sm:rounded-[18px]">
       {page.map((entry) => <CreditLedgerRow key={entry.id} entry={entry} />)}
     </ul>
   ));
@@ -446,7 +446,7 @@ function ExportHistoryPanel({
   if (exports.length === 0) return <EmptyPanel>아직 받은 테마 파일이 없습니다.</EmptyPanel>;
 
   const pages = chunkIntoPages(exports, creditLedgerPageSize).map((page, index) => (
-    <div key={index} className="divide-y divide-[var(--color-outline-variant)] overflow-hidden rounded-[18px] border border-[#e3ecf7] bg-[#fcfdff] sm:rounded-[24px]">
+    <div key={index} className="divide-y divide-[var(--color-outline-variant)] overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] sm:rounded-[18px]">
       {page.map((item) => <ExportRow key={item.id} item={item} onRefreshed={onRefreshed} />)}
     </div>
   ));
@@ -456,13 +456,13 @@ function ExportHistoryPanel({
 
 /** 두 목록이 같은 빈 상태·로딩 모양을 쓰도록 모아 둔다. */
 function EmptyPanel({ children }: { children: ReactNode }) {
-  return <div className="rounded-[18px] bg-[#f7fbff] px-4 py-5 text-center text-sm font-semibold text-[var(--color-on-surface-variant)] sm:rounded-[24px] sm:py-8">{children}</div>;
+  return <div className="rounded-[18px] bg-[var(--tt-surface-faint)] px-4 py-5 text-center text-sm font-semibold text-[var(--color-on-surface-variant)] sm:rounded-[18px] sm:py-8">{children}</div>;
 }
 
 function ListSkeleton({ rows }: { rows: number }) {
   return (
     <div className="grid gap-2" aria-busy="true">
-      {Array.from({ length: rows }).map((_, index) => <span key={index} className="h-12 animate-pulse rounded-2xl bg-[#f2f7fd]" />)}
+      {Array.from({ length: rows }).map((_, index) => <span key={index} className="h-12 animate-pulse rounded-2xl bg-[var(--tt-surface-faint)]" />)}
     </div>
   );
 }
@@ -483,7 +483,7 @@ function CreditLedgerRow({ entry }: { entry: CreditLedgerEntryDto }) {
           {new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(entry.created_at))}
         </time>
       </div>
-      <span className={`shrink-0 text-sm font-extrabold tabular-nums ${tone === "debit" ? "text-[var(--color-on-surface-variant)]" : "text-[#2f6bbf]"}`}>
+      <span className={`shrink-0 text-sm font-extrabold tabular-nums ${tone === "debit" ? "text-[var(--color-on-surface-variant)]" : "text-[var(--tt-link)]"}`}>
         {formatCreditLedgerAmount(entry.amount)}
       </span>
     </li>

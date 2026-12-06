@@ -120,6 +120,10 @@ export function getBubbleDecorationHandleRadius(source?: BubbleDecorationSourceS
  */
 export const bubbleBodyScaleRange = { min: 0.7, max: 1.4 } as const;
 
+// v2-ext: explicit body size in px (@3x). Reference bodies run 70x70 to 176x120; the canvas range still caps the result.
+export const bubbleBodyWidthRange = { min: 40, max: 220 } as const;
+export const bubbleBodyHeightRange = { min: 40, max: 160 } as const;
+
 /**
  * 캔버스(프레임) 크기의 허용 범위. 단위는 배율이 아니라 픽셀이다.
  *
@@ -137,7 +141,9 @@ export function getBubbleTextColorForFill(fill: string) {
   return readableThemeForeground(fill) === "#FFFFFF" ? "#FFFFFF" : "#000000";
 }
 
-type CanvasSizeSource = Pick<BubbleSideDesignSpec, "canvasWidth" | "canvasHeight" | "canvasScale" | "canvasScaleX" | "canvasScaleY">;
+type CanvasSizeSource = Pick<BubbleSideDesignSpec, "canvasWidth" | "canvasHeight" | "canvasScale" | "canvasScaleX" | "canvasScaleY" | "variants">;
+// v2-ext: explicit body size fields.
+type BodySizeSource = Pick<BubbleSideDesignSpec, "bodyWidth" | "bodyHeight" | "variants">;
 
 /**
  * 프레임 픽셀 크기.
@@ -150,6 +156,11 @@ export function getBubbleCanvasSize(design: CanvasSizeSource, variant: BubbleBui
   const source = variantPresets[variant];
   const legacyX = design.canvasScaleX ?? design.canvasScale;
   const legacyY = design.canvasScaleY ?? design.canvasScale;
+  // v2-ext: explicit variant dimensions opt into compact canvases.
+  const override = design.variants?.[variant];
+  if (override?.canvasWidth !== undefined || override?.canvasHeight !== undefined) {
+    return { width: clamp(Math.round(override.canvasWidth ?? design.canvasWidth ?? source.width), 24, bubbleCanvasSizeRange.max), height: clamp(Math.round(override.canvasHeight ?? design.canvasHeight ?? source.height), 24, bubbleCanvasSizeRange.max) };
+  }
   return {
     width: clamp(Math.round(design.canvasWidth ?? source.width * (legacyX ?? 1)), bubbleCanvasSizeRange.min, bubbleCanvasSizeRange.max),
     height: clamp(Math.round(design.canvasHeight ?? source.height * (legacyY ?? 1)), bubbleCanvasSizeRange.min, bubbleCanvasSizeRange.max),
@@ -159,13 +170,18 @@ export function getBubbleCanvasSize(design: CanvasSizeSource, variant: BubbleBui
 /**
  * 캔버스·본체 치수. 둥글기 상한과 실제 배치가 같은 숫자를 보게 하려고 한곳에서 만든다.
  */
-function getVariantMetrics(design: Pick<BubbleSideDesignSpec, "preset" | "bodyScale"> & CanvasSizeSource, variant: BubbleBuilderVariant) {
+function getVariantMetrics(design: Pick<BubbleSideDesignSpec, "preset" | "bodyScale"> & CanvasSizeSource & Partial<BodySizeSource>, variant: BubbleBuilderVariant) {
   const source = variantPresets[variant];
   const bodyScale = clamp(design.bodyScale ?? 1, bubbleBodyScaleRange.min, bubbleBodyScaleRange.max);
   const { width: canvasWidth, height: canvasHeight } = getBubbleCanvasSize(design, variant);
   // 본체가 캔버스를 넘으면 위치 clamp가 음수 범위를 받아 배치가 무너진다. 치수 단계에서 먼저 막는다.
-  const scaledWidth = Math.min(Math.round(source.bodyWidth * bodyScale), canvasWidth);
-  const scaledHeight = Math.min(Math.round(source.bodyHeight * bodyScale), canvasHeight);
+  // v2-ext: explicit px size (variant override, then side) replaces preset x bodyScale per axis; group follows first.
+  const explicitWidth = design.variants?.[variant]?.bodyWidth ?? design.bodyWidth;
+  const explicitHeight = design.variants?.[variant]?.bodyHeight ?? design.bodyHeight;
+  const presetWidth = explicitWidth === undefined ? Math.round(source.bodyWidth * bodyScale) : Math.round(clamp(explicitWidth, bubbleBodyWidthRange.min, bubbleBodyWidthRange.max));
+  const presetHeight = explicitHeight === undefined ? Math.round(source.bodyHeight * bodyScale) : Math.round(clamp(explicitHeight, bubbleBodyHeightRange.min, bubbleBodyHeightRange.max));
+  const scaledWidth = Math.min(presetWidth, canvasWidth);
+  const scaledHeight = Math.min(presetHeight, canvasHeight);
   const bodyWidth = design.preset === "circle" ? Math.min(scaledWidth, scaledHeight) : scaledWidth;
   const bodyHeight = design.preset === "circle" ? bodyWidth : scaledHeight;
   return { canvasWidth, canvasHeight, bodyWidth, bodyHeight };
@@ -210,16 +226,18 @@ export function getBubbleDecorationLayers(spec: BubbleFamilyDesignSpec): BubbleD
   return [];
 }
 
-export function getBubbleRadiusMax(preset: BubbleShapePreset, variant: BubbleBuilderVariant, bodyScale?: number) {
-  const { bodyWidth, bodyHeight } = getVariantMetrics({ preset, bodyScale }, variant);
+// v2-ext: optional `size` carries explicit bodyWidth/bodyHeight.
+export function getBubbleRadiusMax(preset: BubbleShapePreset, variant: BubbleBuilderVariant, bodyScale?: number, size?: BodySizeSource) {
+  const { bodyWidth, bodyHeight } = getVariantMetrics({ preset, bodyScale, ...size }, variant);
   return Math.floor(Math.min(bodyWidth, bodyHeight) / 2);
 }
 
+// v2-ext: variant canvas and body offsets preserve placement after fitting.
 export function getBubbleVariantGeometry(design: BubbleSideDesignSpec, variant: BubbleBuilderVariant): BubbleVariantGeometry {
   const { canvasWidth, canvasHeight, bodyWidth, bodyHeight } = getVariantMetrics(design, variant);
   const body: BubbleRect = {
-    x: clamp(Math.round((canvasWidth - bodyWidth) / 2) + Math.round(design.bodyOffsetX ?? 0), 0, canvasWidth - bodyWidth),
-    y: clamp(Math.round((canvasHeight - bodyHeight) / 2) + Math.round(design.bodyOffsetY ?? 0), 0, canvasHeight - bodyHeight),
+    x: clamp(Math.round((canvasWidth - bodyWidth) / 2) + Math.round(design.variants?.[variant]?.bodyOffsetX ?? design.bodyOffsetX ?? 0), 0, canvasWidth - bodyWidth),
+    y: clamp(Math.round((canvasHeight - bodyHeight) / 2) + Math.round(design.variants?.[variant]?.bodyOffsetY ?? design.bodyOffsetY ?? 0), 0, canvasHeight - bodyHeight),
     width: bodyWidth,
     height: bodyHeight,
   };
@@ -228,18 +246,43 @@ export function getBubbleVariantGeometry(design: BubbleSideDesignSpec, variant: 
   const verticalPadding = Math.ceil(design.borderWidth + 8 + radius * 0.29);
   const capsulePadding = design.preset === "capsule" || design.preset === "circle" ? Math.ceil(body.height * 0.35) : 0;
   const leftRight = Math.max(horizontalPadding, capsulePadding);
-  const content = insetRect(body, leftRight, verticalPadding);
+  let content = insetRect(body, leftRight, verticalPadding);
+  let stretch = {
+    x: Math.floor(body.x + body.width / 2),
+    y: Math.floor(body.y + body.height / 2),
+  };
+  // v2-ext: per-variant stretch point / content insets override.
+  const override = design.variants?.[variant];
+  if (override?.stretch) {
+    stretch = {
+      x: clamp(Math.round(override.stretch.x), body.x, body.x + body.width - 1),
+      y: clamp(Math.round(override.stretch.y), body.y, body.y + body.height - 1),
+    };
+  }
+  if (override?.contentInsets) {
+    const i = override.contentInsets;
+    const width = Math.max(24, canvasWidth - Math.max(0, i.left) - Math.max(0, i.right));
+    const height = Math.max(24, canvasHeight - Math.max(0, i.top) - Math.max(0, i.bottom));
+    content = {
+      x: clamp(Math.max(0, i.left), 0, canvasWidth - width),
+      y: clamp(Math.max(0, i.top), 0, canvasHeight - height),
+      width,
+      height,
+    };
+  }
 
   return {
     canvas: { width: canvasWidth, height: canvasHeight },
     body,
     content,
-    stretch: {
-      x: Math.floor(body.x + body.width / 2),
-      y: Math.floor(body.y + body.height / 2),
-    },
+    stretch,
     radius,
   };
+}
+
+// v2-ext: decoration layers that apply to one variant (variant override first, else the side's own layers).
+export function getBubbleVariantDecorationLayers(spec: BubbleFamilyDesignSpec, variant: BubbleBuilderVariant): BubbleDecorationLayer[] {
+  return spec.design.variants?.[variant]?.decorations ?? getBubbleDecorationLayers(spec);
 }
 
 export function getIosBubbleGeometry(geometry: BubbleVariantGeometry): { insets: Insets; stretch: BubbleVariantGeometry["stretch"] } {

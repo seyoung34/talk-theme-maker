@@ -440,7 +440,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
 
   const bubbleSection = (
     <BuilderSection compact={!isDesktop}>
-      <div className={`grid grid-cols-2 ${isDesktop ? "gap-3" : "gap-x-3 border-b border-slate-100 pb-1"}`}>
+      <div className={`grid grid-cols-2 ${isDesktop ? "gap-3" : "gap-x-3 border-b border-tt-line pb-1"}`}>
         <ColorField compact={!isDesktop} label="배경색" value={spec.design.fill} onChange={(fill) => updateDesign({ fill })} />
         <ColorField compact={!isDesktop} label="테두리색" value={spec.design.borderColor} onChange={(borderColor) => updateDesign({ borderColor })} />
       </div>
@@ -461,7 +461,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
         여백이 조용히 달라진다.
       */}
       {/* 프레임 크기는 숫자보다 눈으로 맞추는 값이라 미리보기의 손잡이로 옮겼다. */}
-      <p className={`${isDesktop ? "text-[11px]" : "border-t border-slate-100 pt-1.5 text-[10px] leading-4"} font-bold text-slate-400`}>프레임(점선)은 장식이 삐져나올 자리예요. 미리보기의 손잡이를 끌어 넓힐 수 있어요.</p>
+      <p className={`${isDesktop ? "text-[11px]" : "border-t border-tt-line pt-1.5 text-[10px] leading-4"} font-bold text-tt-ink-muted`}>프레임(점선)은 장식이 삐져나올 자리예요. 미리보기의 손잡이를 끌어 넓힐 수 있어요.</p>
     </BuilderSection>
   );
 
@@ -469,18 +469,18 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
     <BuilderSection compact={!isDesktop}>
       <div
         data-testid="bubble-decoration-dropzone"
-        className={`${isDesktop ? "rounded-2xl border-2 p-3" : "rounded-lg border px-3 py-2"} border-dashed transition ${dragActive ? "border-blue-500 bg-blue-100 ring-4 ring-blue-50" : "border-blue-300 bg-blue-50"}`}
+        className={`${isDesktop ? "rounded-2xl border-2 p-3" : "rounded-lg border px-3 py-2"} border-dashed transition ${dragActive ? "border-tt-line-strong bg-tt-surface-quiet ring-4 ring-tt-focus-ring/20" : "border-tt-line-strong bg-tt-surface-faint"}`}
         onDragEnter={(event) => { event.preventDefault(); setDragActive(true); }}
         onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
         onDragLeave={(event) => { event.preventDefault(); if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragActive(false); }}
         onDrop={(event) => { event.preventDefault(); setDragActive(false); void enqueueDecorationFile(Array.from(event.dataTransfer.files).find((file) => decorationMimeTypes.has(file.type)) ?? event.dataTransfer.files[0]); }}
       >
-        <label className={`${isDesktop ? "min-h-20 flex-col justify-center gap-1 rounded-xl text-center" : "min-h-12 flex-row gap-2.5 text-left"} flex cursor-pointer items-center text-blue-700 hover:bg-white/50`}>
-          <span className={`${isDesktop ? "gap-2 text-sm" : "grid size-8 shrink-0 place-items-center rounded-md bg-white text-xs shadow-sm"} flex items-center font-black`}><ImagePlus size={isDesktop ? 19 : 17} /><span className={isDesktop ? "" : "sr-only"}>꾸미기 이미지 추가</span></span>
+        <label className={`${isDesktop ? "min-h-20 flex-col justify-center gap-1 rounded-xl text-center" : "min-h-12 flex-row gap-2.5 text-left"} flex cursor-pointer items-center text-tt-ink hover:bg-tt-surface/50`}>
+          <span className={`${isDesktop ? "gap-2 text-sm" : "grid size-8 shrink-0 place-items-center rounded-md bg-tt-surface text-xs shadow-sm"} flex items-center font-black`}><ImagePlus size={isDesktop ? 19 : 17} /><span className={isDesktop ? "" : "sr-only"}>꾸미기 이미지 추가</span></span>
           <span className={`${isDesktop ? "contents" : "grid min-w-0 gap-0.5"}`}>
             <span className={`${isDesktop ? "hidden" : "text-xs"} font-black`}>꾸미기 이미지 추가</span>
-            <span className={`${isDesktop ? "text-[11px]" : "truncate text-[10px]"} font-bold text-blue-600/80`}>{isDesktop ? "클릭해서 선택 · Ctrl+V 붙여넣기 · 파일 끌어놓기" : "선택 · 붙여넣기 · 끌어놓기"}</span>
-            <span className={`${isDesktop ? "text-[10px]" : "text-[9px]"} font-medium text-slate-500`}>PNG · JPG · WebP · 여러 장 추가 가능</span>
+            <span className={`${isDesktop ? "text-[11px]" : "truncate text-[10px]"} font-bold text-tt-ink-soft`}>{isDesktop ? "클릭해서 선택 · Ctrl+V 붙여넣기 · 파일 끌어놓기" : "선택 · 붙여넣기 · 끌어놓기"}</span>
+            <span className={`${isDesktop ? "text-[10px]" : "text-[9px]"} font-medium text-tt-ink-muted`}>PNG · JPG · WebP · 여러 장 추가 가능</span>
           </span>
           <input className="hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={(event) => { for (const file of Array.from(event.currentTarget.files ?? [])) void enqueueDecorationFile(file); event.currentTarget.value = ""; }} />
         </label>
@@ -493,9 +493,9 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
               type="button"
               aria-pressed={selectedLayerId === layer.id}
               onClick={() => setSelectedLayerId(layer.id)}
-              className={`flex items-center gap-2 border text-left text-xs font-bold transition ${isDesktop ? "rounded-xl px-3 py-2" : "rounded-lg px-2 py-1.5"} ${selectedLayerId === layer.id ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+              className={`flex items-center gap-2 border text-left text-xs font-bold transition ${isDesktop ? "rounded-xl px-3 py-2" : "rounded-lg px-2 py-1.5"} ${selectedLayerId === layer.id ? "border-tt-line-strong bg-tt-surface-faint text-tt-ink" : "border-tt-line bg-tt-surface text-tt-ink-soft hover:bg-tt-surface-faint"}`}
             >
-              <span className="size-7 shrink-0 rounded-md border border-slate-200 bg-slate-50 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: decorationUrls[layer.id] ? `url(${decorationUrls[layer.id]})` : undefined }} aria-hidden="true" />
+              <span className="size-7 shrink-0 rounded-md border border-tt-line bg-tt-surface-faint bg-contain bg-center bg-no-repeat" style={{ backgroundImage: decorationUrls[layer.id] ? `url(${decorationUrls[layer.id]})` : undefined }} aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{layer.sourceName ?? `이미지 ${index + 1}`}</span>
               {collidingLayerIds.includes(layer.id) ? <span className="shrink-0 text-[10px] font-black text-amber-600">겹침</span> : null}
               {stretchedLayerIds.includes(layer.id) ? <span className="shrink-0 text-[10px] font-black text-amber-600">늘어남</span> : null}
@@ -525,20 +525,20 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
   ] as const;
 
   const applyButton = (
-    <button type="button" disabled={isApplying || hasPendingDecorationReads} className="inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-4 text-sm font-black text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void apply()}>{isApplying ? <LoaderCircle size={18} className="animate-spin" /> : <Sparkles size={18} />}{isApplying ? "만드는 중" : "적용하기"}</button>
+    <button type="button" disabled={isApplying || hasPendingDecorationReads} className="inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-tt-ink px-4 text-sm font-black text-tt-surface hover:bg-tt-ink-soft disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void apply()}>{isApplying ? <LoaderCircle size={18} className="animate-spin" /> : <Sparkles size={18} />}{isApplying ? "만드는 중" : "적용하기"}</button>
   );
 
   const helpPopover = (
     <Popover.Root>
-      <Popover.Trigger className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 min-[360px]:size-10" aria-label="도움말"><Info size={20} /></Popover.Trigger>
+      <Popover.Trigger className="grid size-9 place-items-center rounded-full text-tt-ink-muted hover:bg-tt-surface-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring focus-visible:ring-offset-2 min-[360px]:size-10" aria-label="도움말"><Info size={20} /></Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content sideOffset={8} align="end" className="z-[92] w-64 rounded-2xl border border-slate-200 bg-white p-4 text-xs font-medium leading-5 text-slate-600 shadow-xl focus:outline-none">
-          <p className="mb-2 text-sm font-black text-slate-900">미리보기 안내</p>
+        <Popover.Content sideOffset={8} align="end" className="z-[92] w-64 rounded-2xl border border-tt-line bg-tt-surface p-4 text-xs font-medium leading-5 text-tt-ink-soft shadow-xl focus:outline-none">
+          <p className="mb-2 text-sm font-black text-tt-ink">미리보기 안내</p>
           <ul className="grid gap-1.5">
-            <li className="flex items-center gap-2"><span className="inline-block h-2.5 w-4 shrink-0 rounded-sm border border-dashed border-emerald-600/80" /><span><b className="font-bold text-slate-800">글자 영역</b> · 그림이 여기를 덮으면 메시지가 가려요.</span></li>
-            <li className="flex items-center gap-2"><span className="inline-block h-2.5 w-4 shrink-0 rounded-sm bg-sky-400/70" /><span><b className="font-bold text-slate-800">늘어나는 구간</b> · 긴 메시지에서 늘어나는 곳이에요. 이 선을 가로지르는 그림도 함께 늘어나요.</span></li>
+            <li className="flex items-center gap-2"><span className="inline-block h-2.5 w-4 shrink-0 rounded-sm border border-dashed border-emerald-600/80" /><span><b className="font-bold text-tt-ink">글자 영역</b> · 그림이 여기를 덮으면 메시지가 가려요.</span></li>
+            <li className="flex items-center gap-2"><span className="inline-block h-2.5 w-4 shrink-0 rounded-sm bg-sky-400/70" /><span><b className="font-bold text-tt-ink">늘어나는 구간</b> · 긴 메시지에서 늘어나는 곳이에요. 이 선을 가로지르는 그림도 함께 늘어나요.</span></li>
           </ul>
-          <p className="mt-3 border-t border-slate-100 pt-3">현재 선택한 {slotLabel} 슬롯 하나에만 적용되고, 다른 말풍선은 바뀌지 않아요.</p>
+          <p className="mt-3 border-t border-tt-line pt-3">현재 선택한 {slotLabel} 슬롯 하나에만 적용되고, 다른 말풍선은 바뀌지 않아요.</p>
           <Popover.Arrow className="fill-white" />
         </Popover.Content>
       </Popover.Portal>
@@ -546,7 +546,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
   );
 
   const closeButton = onClose
-    ? <button type="button" disabled={isApplying || hasPendingDecorationReads} onClick={requestClose} className="grid size-9 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50 min-[360px]:size-10" aria-label="닫기"><X size={20} /></button>
+    ? <button type="button" disabled={isApplying || hasPendingDecorationReads} onClick={requestClose} className="grid size-9 shrink-0 place-items-center rounded-full text-tt-ink-muted hover:bg-tt-surface-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring focus-visible:ring-offset-2 disabled:opacity-50 min-[360px]:size-10" aria-label="닫기"><X size={20} /></button>
     : null;
 
   const preview = (
@@ -571,7 +571,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
 
   // 모바일은 꾸미기를 먼저 보여 주되, 각 항목은 이름으로 전환한다.
   const tabList = (
-    <div className="grid grid-cols-2 border-b border-slate-200" role="tablist" aria-label="편집 항목">
+    <div className="grid grid-cols-2 border-b border-tt-line" role="tablist" aria-label="편집 항목">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -580,7 +580,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
           role="tab"
           aria-selected={activeTab === tab.id}
           aria-controls="bubble-builder-tabpanel"
-          className={`min-h-10 border-b-2 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${activeTab === tab.id ? "border-blue-600 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-700"}`}
+          className={`min-h-10 border-b-2 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tt-focus-ring ${activeTab === tab.id ? "border-tt-ink text-tt-ink" : "border-transparent text-tt-ink-muted hover:text-tt-ink-soft"}`}
           onClick={() => setActiveTab(tab.id)}
         >
           {tab.name}
@@ -605,8 +605,8 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
         이미 확정 높이다. 미리보기 높이만 동적 뷰포트에 맞춰 제한하고, 남은 높이는 설정 패널이
         전부 받는다. 설정이 길어져도 캔버스와 크기 정보는 움직이거나 가려지지 않는다.
       */}
-      <section className={`grid min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-white text-slate-950 ${fill ? "h-full" : "min-h-[40rem]"}`}>
-        <header className="flex min-w-0 shrink-0 items-center gap-1 border-b border-slate-100 px-2 py-1.5">
+      <section className={`grid min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden bg-tt-surface text-tt-ink ${fill ? "h-full" : "min-h-[40rem]"}`}>
+        <header className="flex min-w-0 shrink-0 items-center gap-1 border-b border-tt-line px-2 py-1.5">
           {closeButton}
           <h2 className="min-w-0 flex-1 truncate px-1 text-base font-black">나만의 말풍선 만들기</h2>
           {helpPopover}
@@ -618,7 +618,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
             type="button"
             disabled={isApplying || hasPendingDecorationReads}
             aria-label={isApplying ? "말풍선 만드는 중" : "적용하기"}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-2 text-sm font-black text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 min-[360px]:px-3.5"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-tt-ink px-2 text-sm font-black text-tt-surface hover:bg-tt-ink-soft disabled:cursor-not-allowed disabled:opacity-50 min-[360px]:px-3.5"
             onClick={() => void apply()}
           >
             {isApplying ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />}
@@ -630,14 +630,14 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
           {preview}
         </div>
 
-        <section className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-t border-slate-200 bg-white" aria-label="말풍선 편집 설정">
+        <section className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-t border-tt-line bg-tt-surface" aria-label="말풍선 편집 설정">
           <div className="px-3 pt-1">{tabList}</div>
           <div
             id="bubble-builder-tabpanel"
             role="tabpanel"
             aria-labelledby={`bubble-builder-tab-${activeTab}`}
             data-testid="bubble-builder-controls-scroll"
-            className="grid min-h-0 content-start gap-2 overflow-y-auto overscroll-contain px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]"
+            className="grid min-h-0 content-start gap-2 overflow-y-auto overscroll-contain px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 [scrollbar-color:var(--tt-line-strong)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-line-strong"
           >
             {tabs.find((tab) => tab.id === activeTab)?.node}
             {errorNote}
@@ -651,13 +651,13 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
         반대로 두었을 때는 색 두 칸과 슬라이더 두 개가 488px를 쓰고, 손으로 끌어 맞추는 캔버스가
         340px에 눌려 원본보다 작은 0.88배로 그려졌다. 직접 조작이 일어나는 쪽에 자리를 준다.
       */}
-      <section className={`grid min-w-0 w-full grid-rows-[auto_minmax(0,1fr)] gap-5 bg-white p-6 text-slate-950 ${fill ? "h-full" : "min-h-[34rem]"}`}>
+      <section className={`grid min-w-0 w-full grid-rows-[auto_minmax(0,1fr)] gap-5 bg-tt-surface p-6 text-tt-ink ${fill ? "h-full" : "min-h-[34rem]"}`}>
         <div className="flex items-start justify-between gap-2">
           {/*
             어느 슬롯에 적용되는지는 도움말 팝오버가 이미 문장으로 설명한다. 헤더에서 같은 말을
             한 줄 더 쓰지 않는다.
           */}
-          <h2 className="min-w-0 text-xl font-black text-slate-950">나만의 말풍선 만들기</h2>
+          <h2 className="min-w-0 text-xl font-black text-tt-ink">나만의 말풍선 만들기</h2>
           <div className="flex shrink-0 items-center gap-1">
             {helpPopover}
             {closeButton}
@@ -665,7 +665,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
         </div>
 
         <div className="grid min-h-0 min-w-0 w-full grid-cols-[minmax(0,1fr)_340px] gap-5">
-          <aside className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3 rounded-2xl bg-slate-50 p-4">
+          <aside className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3 rounded-2xl bg-tt-surface-faint p-4">
             {preview}
           </aside>
 
@@ -680,7 +680,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
             무엇이 들고 나든 캔버스가 가만히 있는다.
           */}
           <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-4">
-            <div className="grid content-start gap-5 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
+            <div className="grid content-start gap-5 overflow-y-auto pr-1 [scrollbar-color:var(--tt-line-strong)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-line-strong">
               {bubbleSection}
               {decorationSection}
               {errorNote}
@@ -717,17 +717,17 @@ function CloseConfirm({ busy, onKeepEditing, onDiscard, onApplyAndClose }: {
   onApplyAndClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[95] grid place-items-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="말풍선 편집 종료 확인">
-      <section className="grid w-full max-w-[360px] gap-4 rounded-3xl bg-white p-5 text-slate-950 shadow-2xl">
+    <div className="fixed inset-0 z-[95] grid place-items-center bg-tt-ink/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="말풍선 편집 종료 확인">
+      <section className="grid w-full max-w-[360px] gap-4 rounded-3xl bg-tt-surface p-5 text-tt-ink shadow-2xl">
         <div className="grid gap-1">
           <h3 className="text-lg font-black">적용하지 않은 변경 사항이 있어요</h3>
-          <p className="text-sm font-medium leading-6 text-slate-500">지금 나가면 이번에 바꾼 색·모양과 올린 꾸미기 이미지가 사라져요.</p>
+          <p className="text-sm font-medium leading-6 text-tt-ink-muted">지금 나가면 이번에 바꾼 색·모양과 올린 꾸미기 이미지가 사라져요.</p>
         </div>
         <div className="grid gap-2">
-          <button type="button" disabled={busy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-black text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" onClick={onApplyAndClose}>
+          <button type="button" disabled={busy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-tt-ink px-4 text-sm font-black text-tt-surface hover:bg-tt-ink-soft disabled:cursor-not-allowed disabled:opacity-50" onClick={onApplyAndClose}>
             {busy ? <LoaderCircle size={18} className="animate-spin" /> : <Sparkles size={18} />}{busy ? "만드는 중" : "적용하고 나가기"}
           </button>
-          <button type="button" disabled={busy} className="min-h-12 rounded-xl border border-slate-200 px-4 text-sm font-black text-slate-700 hover:bg-slate-50 disabled:opacity-50" onClick={onKeepEditing}>계속 편집하기</button>
+          <button type="button" disabled={busy} className="min-h-12 rounded-xl border border-tt-line px-4 text-sm font-black text-tt-ink-soft hover:bg-tt-surface-faint disabled:opacity-50" onClick={onKeepEditing}>계속 편집하기</button>
           <button type="button" disabled={busy} className="min-h-11 rounded-xl px-4 text-sm font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50" onClick={onDiscard}>적용하지 않고 나가기</button>
         </div>
       </section>
@@ -745,7 +745,7 @@ export function BubbleBuilderDialog({ open, onOpenChange, ...editorProps }: Bubb
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (next) onOpenChange(true); else editorRef.current?.requestClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[90] bg-slate-950/45 backdrop-blur-sm" />
+        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[90] bg-tt-ink/45 backdrop-blur-sm" />
         {/*
           어느 쪽이든 바깥 스크롤이 없다.
 
@@ -753,7 +753,7 @@ export function BubbleBuilderDialog({ open, onOpenChange, ...editorProps }: Bubb
           위아래로 움직인다. 높이를 여기서 확정하고 안에서 넘치는 부분만 스크롤시킨다.
           `44rem` 상한은 큰 모니터에서 모달이 화면 끝까지 늘어나지 않게 하는 선이다.
         */}
-        <Dialog.Content className="fixed inset-0 z-[91] overflow-hidden bg-white focus:outline-none lg:inset-x-3 lg:top-1/2 lg:mx-auto lg:inset-y-auto lg:h-[min(92dvh,44rem)] lg:min-w-0 lg:w-auto lg:max-w-4xl lg:-translate-y-1/2 lg:rounded-3xl lg:shadow-2xl">
+        <Dialog.Content className="radix-dialog-content fixed inset-0 z-[91] overflow-hidden bg-tt-surface focus:outline-none lg:inset-x-3 lg:top-1/2 lg:mx-auto lg:inset-y-auto lg:h-[min(92dvh,44rem)] lg:min-w-0 lg:w-auto lg:max-w-4xl lg:-translate-y-1/2 lg:rounded-3xl lg:shadow-2xl">
           <BubbleBuilderEditor {...editorProps} ref={editorRef} active={open} fill onClose={() => onOpenChange(false)} />
         </Dialog.Content>
       </Dialog.Portal>
@@ -1213,7 +1213,7 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
           {/* 내보내는 PNG는 모서리가 각진 사각형이라 미리보기도 각지게 둔다. 둥글리면 실제와 어긋난다. */}
           <div ref={stageRef} className="absolute inset-0 touch-none overflow-hidden" style={{ ...checkerboardStyle }} onPointerMove={handleMove} onPointerUp={endDrag}>
             {/* 프레임(내보내는 PNG의 경계). 체커보드만으로는 어디까지가 결과물인지 읽히지 않는다. */}
-            <span className={`pointer-events-none absolute inset-0 border-2 border-dashed transition ${frameDragging ? "border-blue-500" : "border-slate-400/70"}`} aria-hidden="true" />
+            <span className={`pointer-events-none absolute inset-0 border-2 border-dashed transition ${frameDragging ? "border-tt-ink" : "border-tt-line-strong"}`} aria-hidden="true" />
             <div
               className={onBodyChange ? "group absolute cursor-move" : "absolute"}
               style={{ left: geometry.body.x * scale, top: geometry.body.y * scale, width: geometry.body.width * scale, height: geometry.body.height * scale, borderRadius: geometry.radius * scale, background: spec.design.fill, border: spec.design.borderWidth ? `${spec.design.borderWidth * scale}px solid ${spec.design.borderColor}` : undefined }}
@@ -1256,11 +1256,11 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
                     onPointerDown={interactive ? beginDecoDrag("move", layer) : undefined}
                   >
                     {interactive && isSelected ? <>
-                      <span className="absolute inset-0 rounded-sm ring-1 ring-blue-400/70" />
-                      <button type="button" aria-label="회전" className="absolute -top-3 left-1/2 grid size-6 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-blue-200 bg-white text-blue-600 shadow" onPointerDown={beginDecoDrag("rotate", layer)}><RotateCw size={13} /></button>
-                      <button type="button" aria-label="이미지 제거" className="absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border border-rose-200 bg-white text-rose-600 shadow" onPointerDown={(event) => event.stopPropagation()} onClick={() => onRemoveLayer?.(layer.id)}><X size={13} /></button>
-                      <button type="button" aria-label="좌우 반전" className="absolute -bottom-2.5 -left-2.5 grid size-6 place-items-center rounded-full border border-blue-200 bg-white text-blue-600 shadow" onPointerDown={(event) => event.stopPropagation()} onClick={() => onDecorationChange?.(layer.id, { flipX: !layer.flipX })}><FlipHorizontal size={13} /></button>
-                      <button type="button" aria-label="크기 조절" className="absolute -bottom-2.5 -right-2.5 size-5 cursor-nwse-resize rounded-full border border-blue-200 bg-white shadow" onPointerDown={beginDecoDrag("resize", layer)} />
+                      <span className="absolute inset-0 rounded-sm ring-1 ring-tt-focus-ring" />
+                      <button type="button" aria-label="회전" className="absolute -top-3 left-1/2 grid size-6 -translate-x-1/2 cursor-grab place-items-center rounded-full border border-tt-line-strong bg-tt-surface text-tt-ink shadow" onPointerDown={beginDecoDrag("rotate", layer)}><RotateCw size={13} /></button>
+                      <button type="button" aria-label="이미지 제거" className="absolute -right-2.5 -top-2.5 grid size-6 place-items-center rounded-full border border-rose-200 bg-tt-surface text-rose-600 shadow" onPointerDown={(event) => event.stopPropagation()} onClick={() => onRemoveLayer?.(layer.id)}><X size={13} /></button>
+                      <button type="button" aria-label="좌우 반전" className="absolute -bottom-2.5 -left-2.5 grid size-6 place-items-center rounded-full border border-tt-line-strong bg-tt-surface text-tt-ink shadow" onPointerDown={(event) => event.stopPropagation()} onClick={() => onDecorationChange?.(layer.id, { flipX: !layer.flipX })}><FlipHorizontal size={13} /></button>
+                      <button type="button" aria-label="크기 조절" className="absolute -bottom-2.5 -right-2.5 size-5 cursor-nwse-resize rounded-full border border-tt-line-strong bg-tt-surface shadow" onPointerDown={beginDecoDrag("resize", layer)} />
                     </> : null}
                   </div>
                 </div>
@@ -1292,16 +1292,16 @@ function BubblePreview({ spec, variant, layers, decorationUrls, decorationSizes,
         캔버스 위의 작업 공간을 가리지 않는다.
       */}
       <div className={`${compactControls ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5" : "flex min-w-0 items-center justify-center gap-2"}`}>
-        <p className={`flex min-w-0 flex-wrap items-center gap-y-1 overflow-hidden transition ${compactControls ? "justify-start gap-x-1 text-left" : "justify-center gap-x-2 text-center"} ${dragging ? "text-xs font-black text-slate-900" : "text-[10px] font-bold text-slate-400 min-[360px]:text-[11px]"}`} aria-live="polite">
+        <p className={`flex min-w-0 flex-wrap items-center gap-y-1 overflow-hidden transition ${compactControls ? "justify-start gap-x-1 text-left" : "justify-center gap-x-2 text-center"} ${dragging ? "text-xs font-black text-tt-ink" : "text-[10px] font-bold text-tt-ink-muted min-[360px]:text-[11px]"}`} aria-live="polite">
           <span>프레임 {geometry.canvas.width} × {geometry.canvas.height}</span>
           {frameLimit ? <span className="rounded-full bg-amber-100 px-1.5 text-[10px] font-black text-amber-700">{frameLimit}</span> : null}
-          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span aria-hidden="true" className="text-tt-ink-muted">·</span>
           <span>말풍선 {geometry.body.width} × {geometry.body.height}</span>
         </p>
         {compactControls ? zoomControls : null}
       </div>
-      <div className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-500 ${compactControls ? "px-1" : ""}`}>
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm border border-dashed border-slate-400/70" />프레임</span>
+      <div className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-bold text-tt-ink-soft ${compactControls ? "px-1" : ""}`}>
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm border border-dashed border-tt-line-strong" />프레임</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm border border-dashed border-emerald-600/80" />글자 영역</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-sky-400/70" />늘어나는 구간</span>
       </div>
@@ -1326,7 +1326,7 @@ function ZoomControls({ compact = false, percent, canZoomIn, canZoomOut, fitDisa
   onZoomOut: () => void;
   onFit: () => void;
 }) {
-  const button = `grid place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-35 ${compact ? "size-7 min-[360px]:size-8" : "size-8"}`;
+  const button = `grid place-items-center rounded-lg text-tt-ink-soft transition hover:bg-tt-surface-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring disabled:opacity-35 ${compact ? "size-7 min-[360px]:size-8" : "size-8"}`;
   return (
     /*
       이 막대는 뷰포트 **안**에 있다. 전파를 멈추지 않으면 버튼을 누른 것이 "빈 자리를 두드렸다"로도
@@ -1334,12 +1334,12 @@ function ZoomControls({ compact = false, percent, canZoomIn, canZoomOut, fitDisa
       되돌아가고(확대가 안 되는 것처럼 보인다), 누를 때마다 골라 둔 장식의 선택이 풀린다.
     */
     <div
-      className={compact ? "flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-0.5 shadow-sm backdrop-blur" : "pointer-events-auto absolute bottom-2 right-2 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm backdrop-blur"}
+      className={compact ? "flex shrink-0 items-center gap-0.5 rounded-xl border border-tt-line bg-tt-surface p-0.5 shadow-sm backdrop-blur" : "pointer-events-auto absolute bottom-2 right-2 flex items-center gap-0.5 rounded-xl border border-tt-line bg-tt-surface p-1 shadow-sm backdrop-blur"}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <button type="button" className={button} aria-label="축소" disabled={!canZoomOut} onClick={onZoomOut}><Minus size={15} /></button>
       <button type="button" className={button} aria-label="확대" disabled={!canZoomIn} onClick={onZoomIn}><Plus size={15} /></button>
-      {!compact ? <span className="min-w-11 text-center text-[11px] font-black tabular-nums text-slate-500" aria-live="polite">{percent}%</span> : null}
+      {!compact ? <span className="min-w-11 text-center text-[11px] font-black tabular-nums text-tt-ink-soft" aria-live="polite">{percent}%</span> : null}
       <button type="button" className={button} aria-label="화면에 맞추기" title="화면에 맞추기" disabled={fitDisabled} onClick={onFit}><Maximize size={15} /></button>
     </div>
   );
@@ -1398,14 +1398,14 @@ function FrameResizeHandles({ active, onBegin, onMove, onEnd, onKeyDown }: {
           key={handle.label}
           type="button"
           aria-label={`프레임 크기 조절 (${handle.label})`}
-          className={`absolute ${handle.position} ${handle.cursor} grid size-6 touch-none place-items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+          className={`absolute ${handle.position} ${handle.cursor} grid size-6 touch-none place-items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring`}
           onPointerDown={onBegin(handle)}
           onPointerMove={onMove}
           onPointerUp={onEnd}
           onPointerCancel={onEnd}
           onKeyDown={onKeyDown(handle)}
         >
-          <span className={`size-3 border bg-white shadow-sm transition ${active ? "border-blue-500 ring-2 ring-blue-200" : "border-slate-400"}`} />
+          <span className={`size-3 border bg-tt-surface shadow-sm transition ${active ? "border-tt-ink ring-2 ring-tt-focus-ring" : "border-tt-line-strong"}`} />
         </button>
       ))}
     </>
@@ -1423,7 +1423,7 @@ function FrameResizeHandles({ active, onBegin, onMove, onEnd, onKeyDown }: {
 function BodyMoveAffordance({ active }: { active: boolean }) {
   return (
     <span
-      className={`pointer-events-none absolute -bottom-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-white shadow-sm transition ${active ? "border-blue-500 text-blue-600" : "border-slate-300 text-slate-500 group-hover:border-blue-500 group-hover:text-blue-600"}`}
+      className={`pointer-events-none absolute -bottom-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-tt-surface shadow-sm transition ${active ? "border-tt-ink text-tt-ink" : "border-tt-line text-tt-ink-soft group-hover:border-tt-ink group-hover:text-tt-ink"}`}
       aria-hidden="true"
     >
       <Move size={11} />
@@ -1432,15 +1432,15 @@ function BodyMoveAffordance({ active }: { active: boolean }) {
 }
 
 function BuilderSection({ children, compact = false }: { children: React.ReactNode; compact?: boolean }) {
-  return <section className={`grid ${compact ? "gap-2 px-1 pb-1" : "gap-3 rounded-2xl border border-slate-200 p-4"}`}>{children}</section>;
+  return <section className={`grid ${compact ? "gap-2 px-1 pb-1" : "gap-3 rounded-2xl border border-tt-line p-4"}`}>{children}</section>;
 }
 
 function RangeField({ label, value, min, max, suffix = "", onChange, compact = false }: { label: string; value: number; min: number; max: number; suffix?: string; onChange: (value: number) => void; compact?: boolean }) {
   return (
-    <label className={`grid grid-cols-[1fr_auto] gap-x-3 font-bold text-slate-600 ${compact ? "gap-y-0 text-[11px]" : "gap-y-1 text-xs"}`}>
+    <label className={`grid grid-cols-[1fr_auto] gap-x-3 font-bold text-tt-ink-soft ${compact ? "gap-y-0 text-[11px]" : "gap-y-1 text-xs"}`}>
       <span>{label}</span>
       <span className="tabular-nums">{Math.round(value)}{suffix}</span>
-      <input type="range" className={`col-span-2 accent-blue-600 ${compact ? "h-4" : ""}`} min={min} max={max} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} />
+      <input type="range" className={`col-span-2 accent-tt-ink ${compact ? "h-4" : ""}`} min={min} max={max} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} />
     </label>
   );
 }
@@ -1451,19 +1451,19 @@ function RangeField({ label, value, min, max, suffix = "", onChange, compact = f
  */
 function ColorField({ label, value, onChange, compact = false }: { label: string; value: string; onChange: (value: string) => void; compact?: boolean }) {
   return (
-    <div className={`flex items-center font-bold text-slate-600 ${compact ? "gap-1.5 py-1 text-[11px]" : "gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"}`}>
+    <div className={`flex items-center font-bold text-tt-ink-soft ${compact ? "gap-1.5 py-1 text-[11px]" : "gap-2 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs"}`}>
       <ThemeColorPicker value={value} label={label} onChange={onChange}>
         <button
           type="button"
           aria-label={`${label} 색상 선택 열기`}
-          className={`relative shrink-0 cursor-pointer overflow-hidden border border-black/10 transition hover:ring-2 hover:ring-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-95 ${compact ? "size-7 rounded-md" : "size-8 rounded-lg shadow-sm"}`}
+          className={`relative shrink-0 cursor-pointer overflow-hidden border border-tt-line transition hover:ring-2 hover:ring-tt-focus-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring active:scale-95 ${compact ? "size-7 rounded-md" : "size-8 rounded-lg shadow-sm"}`}
         >
           <span className="absolute inset-0" style={{ backgroundColor: themeColorToCss(value) }} aria-hidden="true" />
         </button>
       </ThemeColorPicker>
       <span className="grid min-w-0 leading-tight">
         <span className="truncate">{label}</span>
-        <span className={`truncate font-mono font-medium text-slate-400 ${compact ? "text-[9px]" : "text-[10px]"}`}>{themeColorRgbHex(value)}</span>
+        <span className={`truncate font-mono font-medium text-tt-ink-muted ${compact ? "text-[9px]" : "text-[10px]"}`}>{themeColorRgbHex(value)}</span>
       </span>
     </div>
   );

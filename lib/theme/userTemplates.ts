@@ -7,6 +7,8 @@ import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDa
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
+import { buildRoleDraftFields, buildRoleDraftFieldsFromState, needsSideRoleDraft, readRoleDraftFromRecord, userTemplateRecordToThemeDraft, type RoleDraftRecordFields, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
+import { deleteRoleDraftSideRecords, readRoleDraftSideRecord, sideBinding, writeRoleDraftSideRecord } from "@/lib/theme/role/sideRecord";
 
 const storeName = themeDatabaseStores.userTemplates;
 
@@ -19,7 +21,7 @@ export type UserTemplateBubbleEdits = {
   flipX?: Partial<Record<string, boolean>>;
 };
 
-export type UserTemplateRecord = {
+export type UserTemplateRecord = RoleDraftRecordFields & {
   id: string;
   name: string;
   templateId: ThemeTemplateId;
@@ -67,14 +69,36 @@ export async function saveUserTemplate(record: Omit<UserTemplateRecord, "id" | "
     bubbleDesigns: record.bubbleDesigns ?? {},
     bubbleDecorationSources: normalizeDecorationSources(record.bubbleDecorationSources),
   };
+  // 구형 최상위 필드(위 값)를 계속 쓰면서 roleDraft를 함께 쓴다.
+  const mirrorDraft = userTemplateRecordToThemeDraft({ ...next, bubbleEdits: normalizeBubbleEdits(next.bubbleEdits) });
+  let roleFields: RoleDraftRecordFields;
+  if (record.roleDraft) {
+    // 편집기가 정본을 넘기면(읽기 플래그 켬) 그 정본을 그대로 쓴다. 같은 id를 덮어쓰든 새 id로 저장하든 숨겨진 role이 보존된다.
+    roleFields = buildRoleDraftFieldsFromState(record.roleDraft, mirrorDraft, normalizeIndexedDbOnlyUploads);
+  } else {
+    // 정본이 없으면 같은 id의 같은 템플릿을 덮어쓸 때만 이전 레코드의 숨겨진 role을 이어받는다.
+    const base = existing && existing.templateId === next.templateId ? readRoleDraftBase(existing) : undefined;
+    roleFields = buildRoleDraftFields(mirrorDraft, next.platform, base);
+  }
+  const withRole: UserTemplateRecord = { ...next, ...roleFields };
 
-  await withThemeDatabaseStore(storeName, "readwrite", (store) => store.put(next));
-  return next;
+  await withThemeDatabaseStore(storeName, "readwrite", (store) => store.put(withRole));
+  // 본 레코드를 쓴 뒤에 따로 쓰고 실패해도 삼킨다(본 레코드의 성공·예외는 그대로).
+  await writeRoleDraftSideRecord({ kind: "user-template", ownerId: withRole.id, binding: sideBinding.createdAt(withRole.createdAt), roleDraft: withRole.roleDraft });
+  return withRole;
 }
 
-export async function getUserTemplate(id: string) {
+/**
+ * 본 레코드에 쓸 수 있는 `roleDraft`가 없고(구버전이 덮어썼다) 읽기 플래그가 켜져 있으면 결속이 맞는 보조 레코드를 `sideRoleDraft`로 덧붙인다.
+ * 목록(`listUserTemplateRecords`)은 카드 표시용이라 보조 레코드를 읽지 않는다.
+ */
+export async function getUserTemplate(id: string): Promise<WithSideRoleDraft<UserTemplateRecord> | null> {
   const record = await withThemeDatabaseStore<UserTemplateRecord | undefined>(storeName, "readonly", (store) => store.get(id));
-  return record ? normalizeUserTemplateRecord(record) : null;
+  if (!record) return null;
+  const normalized = normalizeUserTemplateRecord(record);
+  if (!needsSideRoleDraft(normalized)) return normalized;
+  const sideRoleDraft = await readRoleDraftSideRecord({ kind: "user-template", ownerId: normalized.id, binding: sideBinding.createdAt(normalized.createdAt) });
+  return sideRoleDraft ? { ...normalized, sideRoleDraft } : normalized;
 }
 
 /**
@@ -100,18 +124,28 @@ export function toUserTemplateSummary(record: UserTemplateRecord): UserTemplateS
   };
 }
 
-function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTemplateRecord {
+function readRoleDraftBase(existing: UserTemplateRecord) {
+  const normalized = normalizeUserTemplateRecord(existing);
+  const read = readRoleDraftFromRecord({ ...normalized, draft: userTemplateRecordToThemeDraft(normalized) });
+  return read.ok ? read.roleDraft : undefined;
+}
+
+function normalizeBubbleEdits(edits: UserTemplateBubbleEdits | undefined): UserTemplateBubbleEdits {
+  return {
+    geometry: parseBubbleGeometryMap(edits?.geometry),
+    markers: edits?.markers ?? {},
+    insets: edits?.insets ?? {},
+    stretch: edits?.stretch ?? {},
+    flipX: edits?.flipX ?? {},
+  };
+}
+
+export function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTemplateRecord {
   const templateId = normalizeThemeTemplateId(record.templateId);
   return {
     ...(templateId === record.templateId ? record : { ...record, templateId }),
     uploads: normalizeIndexedDbOnlyUploads(record.uploads),
-    bubbleEdits: {
-      geometry: parseBubbleGeometryMap(record.bubbleEdits?.geometry),
-      markers: record.bubbleEdits?.markers ?? {},
-      insets: record.bubbleEdits?.insets ?? {},
-      stretch: record.bubbleEdits?.stretch ?? {},
-      flipX: record.bubbleEdits?.flipX ?? {},
-    },
+    bubbleEdits: normalizeBubbleEdits(record.bubbleEdits),
     bubbleDesigns: record.bubbleDesigns ?? {},
     bubbleDecorationSources: normalizeDecorationSources(record.bubbleDecorationSources),
     // 필드가 없는 기존 레코드는 null(출처 미기록)로 읽는다. 다른 값으로 추정해 채우지 않는다.
@@ -121,6 +155,7 @@ function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTemplateRe
 
 export async function deleteUserTemplate(id: string) {
   await withThemeDatabaseStore<undefined>(storeName, "readwrite", (store) => store.delete(id));
+  await deleteRoleDraftSideRecords("user-template", [id]);
 }
 
 function normalizeIndexedDbOnlyUploads(uploads: SlotUploads): SlotUploads {

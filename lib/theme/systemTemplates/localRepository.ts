@@ -1,11 +1,13 @@
 import type { SystemTemplateDeleteResult, SystemTemplateRepository } from "@/lib/theme/systemTemplates/repository";
 import { normalizeSystemTemplateVisibility, type RemoteSlotUploads, type SystemTemplateMetadataRecord, type SystemTemplateRecord, type SystemTemplateSaveInput, type SystemTemplateSummary } from "@/lib/theme/systemTemplates/types";
+import type { ThemePlatform } from "@/lib/theme/types";
 import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDatabase";
 import { assertValidTemplateName } from "@/lib/theme/templateName";
 
 const storeName = themeDatabaseStores.systemTemplates;
 
 export const localSystemTemplateRepository: SystemTemplateRepository = {
+  async getFreshRoleViews() { return null; },
   async list() {
     const records = await withThemeDatabaseStore<SystemTemplateRecord[]>(storeName, "readonly", (store) => store.getAll());
     return records.map(toSummary).sort((a, b) => b.updatedAt - a.updatedAt);
@@ -24,6 +26,12 @@ export const localSystemTemplateRepository: SystemTemplateRepository = {
 
   async getMetadata(id: string) {
     const record = await withThemeDatabaseStore<SystemTemplateRecord | undefined>(storeName, "readonly", (store) => store.get(id));
+    return record ? toMetadataRecord(record) : null;
+  },
+
+  async getVariantMetadataByBundle(bundleId: string, platform: ThemePlatform) {
+    const records = await withThemeDatabaseStore<SystemTemplateRecord[]>(storeName, "readonly", (store) => store.getAll());
+    const record = records.find((candidate) => (candidate.bundleId ?? candidate.id) === bundleId && candidate.platform === platform);
     return record ? toMetadataRecord(record) : null;
   },
 

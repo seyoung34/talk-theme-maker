@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MobileQuickEditPanel } from "@/components/project/MobileQuickEditPanel";
+import { getDerivedColorLink } from "@/components/project/projectModel";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
@@ -44,6 +45,14 @@ type Overrides = {
   candidateGridExpanded?: boolean;
   onLoadMoreAdminAssets?: () => void;
   adminAssets?: Array<AdminAssetCandidate & { previewUrl?: string }>;
+  colors?: Record<string, string>;
+  onColorChange?: (slot: typeof tabIconSlot, value: string) => void;
+  isAutoColor?: boolean;
+  recommendedColor?: string;
+  autoColorSummary?: { linked: number; total: number };
+  onApplyAutoColor?: () => void;
+  onUnlinkColor?: (slot: typeof tabIconSlot) => void;
+  canApplyAutoColor?: boolean;
 };
 
 function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
@@ -52,7 +61,7 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       slot={overrides.slot ?? tabIconSlot}
       slots={slots}
       uploads={{}}
-      colors={{}}
+      colors={overrides.colors ?? {}}
       selections={selections}
       adminAssets={overrides.adminAssets ?? []}
       hasMoreAdminAssets={overrides.hasMoreAdminAssets ?? true}
@@ -63,19 +72,20 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       template={template}
       platform="android"
       selectedBubbleSlot={null}
-      isAutoColor={false}
-      canApplyAutoColor={false}
-      canApplyAutoColorToAll={false}
-      autoColorSummary={{ linked: 0, total: 0 }}
+      isAutoColor={overrides.isAutoColor ?? false}
+      canApplyAutoColor={overrides.canApplyAutoColor ?? true}
+      canApplyAutoColorToAll
+      recommendedColor={overrides.recommendedColor}
+      autoColorSummary={overrides.autoColorSummary ?? { linked: 0, total: 0 }}
       fileInputRefs={{ current: {} } satisfies MutableRefObject<Record<string, HTMLInputElement | null>>}
       onUpload={vi.fn()}
       onEditedUpload={vi.fn()}
       onRemoveUpload={vi.fn()}
-      onColorChange={vi.fn()}
-      onUnlinkColor={vi.fn()}
+      onColorChange={overrides.onColorChange ?? vi.fn()}
+      onUnlinkColor={overrides.onUnlinkColor ?? vi.fn()}
       onSelectCandidate={vi.fn()}
       onSelectAdminAsset={vi.fn()}
-      onApplyAutoColor={vi.fn()}
+      onApplyAutoColor={overrides.onApplyAutoColor ?? vi.fn()}
       onApplyAutoColorToAll={vi.fn()}
       onGeometryChange={vi.fn()}
       onMarkersChange={vi.fn()}
@@ -101,6 +111,76 @@ function renderPanel(overrides: Overrides = {}) {
 
 const loadMoreTile = () => screen.queryByRole("button", { name: "추천 에셋 더 보기" });
 const currentPagerLabel = () => screen.getByText(/^후보 \d+\/\d+ 페이지$/).textContent;
+
+it("자동 맞춤 상태에 따라 추천색과 전체 버튼을 표시한다", () => {
+  const slot = slots.find((item) => item.autoColorRecipe)!;
+  const { rerender } = renderPanel({ slot, isAutoColor: false, recommendedColor: "#123456", autoColorSummary: { linked: 2, total: 5 } });
+  expect(screen.getByRole("switch", { name: /자동 조정/ })).toHaveAttribute("aria-checked", "false");
+  expect(screen.getByText("#123456")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /끊긴 3곳 모두 맞추기/ })).toBeTruthy();
+  rerender({ isAutoColor: true, autoColorSummary: { linked: 5, total: 5 } });
+  expect(screen.getByRole("switch", { name: /자동 조정/ })).toHaveAttribute("aria-checked", "true");
+  expect(screen.queryByText("#123456")).toBeNull();
+  expect(screen.getByRole("switch")).toBeEnabled();
+  expect(screen.queryByRole("button", { name: /끊긴/ })).toBeNull();
+  expect(screen.getByText("모두 자동으로 맞춰지는 중")).toBeTruthy();
+  cleanup();
+});
+
+it("스위치로 자동을 켜고 끌 때 현재 색을 직접 색으로 보존한다", async () => {
+  const slot = slots.find((item) => item.autoColorRecipe)!;
+  const onApplyAutoColor = vi.fn();
+  const onColorChange = vi.fn();
+  const { rerender } = renderPanel({ slot, onApplyAutoColor, onColorChange });
+  await userEvent.click(screen.getByRole("switch"));
+  expect(onApplyAutoColor).toHaveBeenCalledTimes(1);
+  rerender({ isAutoColor: true, canApplyAutoColor: false, colors: { [slot.id]: "#80123456" } });
+  await userEvent.click(screen.getByRole("switch"));
+  expect(onColorChange).toHaveBeenCalledWith(slot, "#80123456");
+  rerender({ isAutoColor: false, canApplyAutoColor: false });
+  expect(screen.getByRole("switch")).toBeDisabled();
+  cleanup();
+});
+
+it("팔레트 선택은 슬롯의 알파를 유지하고 RGB만 바꾼다", () => {
+  const slot = slots.find((item) => item.role === "chat_background_color")!;
+  const title = slots.find((item) => item.role === "main_title_color")!;
+  const onColorChange = vi.fn();
+  renderPanel({ slot, colors: { [slot.id]: "#80111111", [title.id]: "#40123456" }, onColorChange });
+
+  fireEvent.click(screen.getByRole("button", { name: "#123456" }));
+  expect(onColorChange).toHaveBeenCalledWith(slot, "#80123456");
+  cleanup();
+});
+
+it("기준 색 연동 스위치는 직접 색을 고정한 뒤 같은 기준으로 복원한다", async () => {
+  const slot = slots.find((item) => getDerivedColorLink(item, {}, selections, "basic", template, slots))!;
+  const onColorChange = vi.fn();
+  const onUnlinkColor = vi.fn();
+  const { rerender } = renderPanel({ slot, onColorChange, onUnlinkColor });
+  expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  await userEvent.click(screen.getByRole("switch"));
+  expect(onColorChange).toHaveBeenCalledWith(slot, expect.stringMatching(/^#/));
+  rerender({ colors: { [slot.id]: "#123456" } });
+  expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await userEvent.click(screen.getByRole("switch"));
+  expect(onUnlinkColor).toHaveBeenCalledWith(slot);
+  cleanup();
+});
+
+it("뉴트럴과 어울리는 색 탭에서 선택해도 알파를 보존한다", () => {
+  const slot = slots.find((item) => item.role === "chat_background_color")!;
+  const onColorChange = vi.fn();
+  renderPanel({ slot, colors: { [slot.id]: "#80123456" }, onColorChange });
+  for (const tab of ["뉴트럴", "어울리는 색"]) {
+    fireEvent.click(screen.getByRole("button", { name: tab }));
+    const swatch = screen.getAllByRole("button").find((button) => /^#[0-9A-F]{6}$/.test(button.getAttribute("aria-label") ?? ""))!;
+    const color = swatch.getAttribute("aria-label")!;
+    fireEvent.click(swatch);
+    expect(onColorChange).toHaveBeenLastCalledWith(slot, `#80${color.slice(1)}`);
+  }
+  cleanup();
+});
 
 /** happy-dom은 레이아웃이 없어 clientWidth가 0이다. 페이저의 스크롤 핸들러가 폭으로 나눈다. */
 function swipeToPage(page: number, pageWidth = 320) {
@@ -170,5 +250,22 @@ describe("MobileQuickEditPanel 추천 에셋 더 보기", () => {
     rerender({ adminAssets: adminAssetsFor(bubbleSlot.role, 80) });
 
     expect(currentPagerLabel()).toMatch(/^후보 3\//);
+  });
+});
+
+describe("initial asset loading", () => {
+  afterEach(cleanup);
+  it("announces initial loading even when no more-page cursor exists", () => {
+    const { rerender } = renderPanel({ isLoadingAdminAssets: true, hasMoreAdminAssets: false });
+    expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByText("추천 에셋 불러오는 중")).toBeTruthy();
+    rerender({ isLoadingAdminAssets: false, hasMoreAdminAssets: false });
+    expect(screen.queryByText("추천 에셋 불러오는 중")).toBeNull();
+  });
+
+  it("keeps existing recommendations visible during pagination without an initial loader", () => {
+    renderPanel({ isLoadingAdminAssets: true, adminAssets: adminAssetsFor(tabIconSlot.role, 1) });
+    expect(screen.queryByText("추천 에셋 불러오는 중")).toBeNull();
+    expect(screen.getByRole("button", { name: "추천 에셋 더 보기" }).hasAttribute("disabled")).toBe(true);
   });
 });

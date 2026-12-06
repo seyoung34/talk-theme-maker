@@ -34,7 +34,6 @@
     "defaultColor": {
       "basic": "#f5f6f7"
     },
-    "autoColorRecipe": "background-average",
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "background-color"
   },
@@ -55,7 +54,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "foreground-header",
     "cssSelector": "HeaderStyle-Main",
     "cssProperty": "-ios-text-color"
   },
@@ -73,7 +71,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "foreground-background",
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "-ios-text-color"
   },
@@ -109,7 +106,6 @@
     "defaultColor": {
       "basic": "#5c6066"
     },
-    "autoColorRecipe": "foreground-muted",
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "-ios-description-text-color"
   },
@@ -127,7 +123,6 @@
     "defaultColor": {
       "basic": "#5c6066"
     },
-    "autoColorRecipe": "foreground-muted",
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "-ios-paragraph-text-color"
   },
@@ -200,7 +195,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "cell-border",
     "cssSelector": "SectionTitleStyle-Main",
     "cssProperty": "border-color"
   },
@@ -257,7 +251,6 @@
     "defaultColor": {
       "basic": "#FFFFFF"
     },
-    "autoColorRecipe": "surface-background",
     "cssSelector": "MainViewStyle-Secondary",
     "cssProperty": "background-color"
   },
@@ -276,7 +269,6 @@
     "defaultColor": {
       "basic": "#3A3E44"
     },
-    "autoColorRecipe": "accent",
     "cssSelector": "FeatureStyle-Primary",
     "cssProperty": "-ios-text-color"
   },
@@ -294,7 +286,6 @@
     "defaultColor": {
       "basic": "#ffffff"
     },
-    "autoColorRecipe": "surface-background",
     "cssSelector": "TabBarStyle-Main",
     "cssProperty": "background-color"
   },
@@ -312,7 +303,6 @@
     "defaultColor": {
       "basic": "#5c6066"
     },
-    "autoColorRecipe": "foreground-header",
     "cssSelector": "HeaderStyle-Main",
     "cssProperty": "-ios-tab-text-color"
   },
@@ -320,6 +310,7 @@
     "id": "ios-tab-friends",
     "platform": "ios",
     "role": "tab_icon_friends",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -339,6 +330,7 @@
     "id": "ios-tab-friends-focused",
     "platform": "ios",
     "role": "tab_icon_friends_focused",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -358,6 +350,7 @@
     "id": "ios-tab-chats",
     "platform": "ios",
     "role": "tab_icon_chats",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -377,6 +370,7 @@
     "id": "ios-tab-chats-focused",
     "platform": "ios",
     "role": "tab_icon_chats_focused",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -396,6 +390,7 @@
     "id": "ios-tab-now",
     "platform": "ios",
     "role": "tab_icon_now",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -415,6 +410,7 @@
     "id": "ios-tab-now-focused",
     "platform": "ios",
     "role": "tab_icon_now_focused",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -434,6 +430,7 @@
     "id": "ios-tab-shopping",
     "platform": "ios",
     "role": "tab_icon_shopping",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -453,6 +450,7 @@
     "id": "ios-tab-shopping-focused",
     "platform": "ios",
     "role": "tab_icon_shopping_focused",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -472,6 +470,7 @@
     "id": "ios-tab-more",
     "platform": "ios",
     "role": "tab_icon_more",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -491,6 +490,7 @@
     "id": "ios-tab-more-focused",
     "platform": "ios",
     "role": "tab_icon_more_focused",
+    "constraints": { "recommendedSize": { "width": 224, "height": 224, "scale": 1 } },
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -510,6 +510,7 @@
     "id": "ios-tab-piccoma",
     "platform": "ios",
     "role": "tab_icon_piccoma",
+    "optionLevel": "advanced",
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -520,6 +521,7 @@
     "required": false,
     "note": "Piccoma 탭이 선택되지 않았을 때 표시되는 아이콘입니다. 글로벌 버전 일부 화면에서만 노출될 수 있습니다.",
     "constraints": {
+      "recommendedSize": { "width": 224, "height": 224, "scale": 1 },
       "fit": "exact",
       "alpha": "transparent"
     },
@@ -530,6 +532,7 @@
     "id": "ios-tab-piccoma-focused",
     "platform": "ios",
     "role": "tab_icon_piccoma_focused",
+    "optionLevel": "advanced",
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -540,6 +543,7 @@
     "required": false,
     "note": "Piccoma 탭이 선택되었을 때 표시되는 아이콘입니다. 기본 상태와 canvas와 중심을 동일하게 유지하세요.",
     "constraints": {
+      "recommendedSize": { "width": 224, "height": 224, "scale": 1 },
       "fit": "exact",
       "alpha": "transparent"
     },
@@ -550,6 +554,7 @@
     "id": "ios-tab-call",
     "platform": "ios",
     "role": "tab_icon_call",
+    "optionLevel": "advanced",
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -560,6 +565,7 @@
     "required": false,
     "note": "통화 탭이 선택되지 않았을 때 표시되는 아이콘입니다. 글로벌 버전 일부 화면에서만 노출될 수 있습니다.",
     "constraints": {
+      "recommendedSize": { "width": 224, "height": 224, "scale": 1 },
       "fit": "exact",
       "alpha": "transparent"
     },
@@ -570,6 +576,7 @@
     "id": "ios-tab-call-focused",
     "platform": "ios",
     "role": "tab_icon_call_focused",
+    "optionLevel": "advanced",
     "section": "tabs",
     "group": "icons",
     "screen": "tabs",
@@ -580,6 +587,7 @@
     "required": false,
     "note": "통화 탭이 선택되었을 때 표시되는 아이콘입니다. 기본 상태와 canvas와 중심을 동일하게 유지하세요.",
     "constraints": {
+      "recommendedSize": { "width": 224, "height": 224, "scale": 1 },
       "fit": "exact",
       "alpha": "transparent"
     },
@@ -613,7 +621,6 @@
     "label": "채팅방 배경색",
     "required": true,
     "note": "채팅방 배경 이미지가 없거나 투명한 영역에 표시되는 색상입니다. 말풍선과 충분히 구분되는 색을 선택하세요.",
-    "autoColorRecipe": "chat-background-average",
     "defaultColor": {
       "basic": "#ecedef"
     },
@@ -628,7 +635,7 @@
     "group": "bubbles",
     "screen": "chatroom",
     "kind": "image",
-    "label": "내 말풍선 1",
+    "label": "나의 첫 말풍선",
     "fileName": "chatroomBubbleSend01.png",
     "path": "Images/chatroomBubbleSend01.png",
     "required": true,
@@ -648,7 +655,7 @@
     "group": "bubbles",
     "screen": "chatroom",
     "kind": "image",
-    "label": "내 말풍선 2",
+    "label": "나의 이어진 말풍선",
     "fileName": "chatroomBubbleSend02.png",
     "path": "Images/chatroomBubbleSend02.png",
     "required": false,
@@ -668,7 +675,7 @@
     "group": "bubbles",
     "screen": "chatroom",
     "kind": "image",
-    "label": "상대 말풍선 1",
+    "label": "상대 첫 말풍선",
     "fileName": "chatroomBubbleReceive01.png",
     "path": "Images/chatroomBubbleReceive01.png",
     "required": true,
@@ -688,7 +695,7 @@
     "group": "bubbles",
     "screen": "chatroom",
     "kind": "image",
-    "label": "상대 말풍선 2",
+    "label": "상대 이어진 말풍선",
     "fileName": "chatroomBubbleReceive02.png",
     "path": "Images/chatroomBubbleReceive02.png",
     "required": false,
@@ -708,7 +715,7 @@
     "group": "bubbles",
     "screen": "chatroom",
     "kind": "image",
-    "label": "내 말풍선 1 선택",
+    "label": "나의 첫 말풍선 선택",
     "fileName": "chatroomBubbleSend01Selected.png",
     "path": "Images/chatroomBubbleSend01Selected.png",
     "required": false,
@@ -725,7 +732,7 @@
     "group": "bubbles",
     "screen": "chatroom",
     "kind": "image",
-    "label": "내 말풍선 2 선택",
+    "label": "나의 이어진 말풍선 선택",
     "fileName": "chatroomBubbleSend02Selected.png",
     "path": "Images/chatroomBubbleSend02Selected.png",
     "required": false,
@@ -742,7 +749,7 @@
     "group": "bubbles",
     "screen": "chatroom",
     "kind": "image",
-    "label": "상대 말풍선 1 선택",
+    "label": "상대 첫 말풍선 선택",
     "fileName": "chatroomBubbleReceive01Selected.png",
     "path": "Images/chatroomBubbleReceive01Selected.png",
     "required": false,
@@ -759,7 +766,7 @@
     "group": "bubbles",
     "screen": "chatroom",
     "kind": "image",
-    "label": "상대 말풍선 2 선택",
+    "label": "상대 이어진 말풍선 선택",
     "fileName": "chatroomBubbleReceive02Selected.png",
     "path": "Images/chatroomBubbleReceive02Selected.png",
     "required": false,
@@ -782,7 +789,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "bubble-me-text",
     "cssSelector": "MessageCellStyle-Send",
     "cssProperty": "-ios-text-color"
   },
@@ -818,7 +824,6 @@
     "defaultColor": {
       "basic": "#111111"
     },
-    "autoColorRecipe": "bubble-you-text",
     "cssSelector": "MessageCellStyle-Receive",
     "cssProperty": "-ios-text-color"
   },
@@ -871,7 +876,6 @@
     "label": "입력바 배경",
     "required": true,
     "note": "채팅방 하단 입력 영역의 배경색입니다. 입력 버튼과 전송 버튼이 또렷하게 보여야 합니다.",
-    "autoColorRecipe": "chat-background-bottom",
     "defaultColor": {
       "basic": "#ffffff"
     },
@@ -1170,7 +1174,6 @@
     "label": "잠금화면 배경색",
     "required": true,
     "note": "암호 입력 화면에서 이미지가 없거나 투명한 영역에 표시되는 색상입니다. 제목과 암호 표시가 잘 보이는지 확인하세요.",
-    "autoColorRecipe": "passcode-background-average",
     "defaultColor": {
       "basic": "#ECEDEF"
     },

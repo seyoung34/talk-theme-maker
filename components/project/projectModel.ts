@@ -1,5 +1,7 @@
+import { ownedId } from "@/lib/theme/role/ownedId";
 import {
   getInheritedSourceSlot,
+  getDefaultColor,
   getResolvedColor,
   getSelectedCandidate,
   getSelectedUpload,
@@ -13,6 +15,7 @@ import {
 } from "@/lib/theme/project/state";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { mixThemeColors, parseThemeColor, themeColorRgbHex } from "@/lib/theme/color";
 import { describeAdminAssetAnalysis, getAdminAssetKindLabel, inferAdminAssetKind, type AdminAssetCandidate, type AdminAssetKind } from "@/lib/theme/adminAssets";
 import { getAdminAssetRecommendationPool } from "@/lib/theme/adminAssetWorkspace";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
@@ -20,6 +23,7 @@ import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme
 import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
 export type SlotCandidate = {
+  paletteGroup?: "current" | "neutral" | "matching";
   id: string;
   title: string;
   status: string;
@@ -267,7 +271,7 @@ export function buildSlotCandidates(
 
   const allItems = [...templateItems, ...uploadItems, ...adminItems, ...paletteItems, ...baseItems];
   // 연동(기본 슬롯 상속) 중이면 선택 표시된 항목은 읽기 전용 상속 항목으로 표시한다.
-  if (inheritedSource) return allItems.map((item) => (item.selected ? { ...item, inherited: true } : item));
+  if (inheritedSource) return allItems.map((item) => (item.selected ? { ...item, inherited: true, ...(slot.role.startsWith("bubble_") ? { title: "기본 말풍선과 동일(연동)" } : {}) } : item));
   return allItems;
 }
 
@@ -415,7 +419,7 @@ function buildPaletteCandidates(
   templateId: ThemeTemplateId,
   template: ThemeTemplate,
 ): SlotCandidate[] {
-  const currentColor = getResolvedColor(activeSlot, colors, selections, templateId, template, allSlots);
+  const currentColor = getResolvedColor(activeSlot, colors, selections, templateId, template, allSlots) ?? getDefaultColor(activeSlot, templateId, template);
   const map = new Map<string, { color: string; count: number }>();
 
   /**
@@ -431,38 +435,59 @@ function buildPaletteCandidates(
     ? allSlots.find((slot) => slot.role === surfaceRule.baseRole && slot.platform === activeSlot.platform)
     : undefined;
   const surfaceColor = surfaceSlot ? getResolvedColor(surfaceSlot, colors, selections, templateId, template, allSlots) : undefined;
-  const excluded = surfaceColor ? normalizeColor(surfaceColor) : undefined;
+  const excluded = surfaceColor ? themeColorRgbHex(surfaceColor, "") : undefined;
 
   for (const slot of allSlots) {
     if (slot.kind !== "color") continue;
     const color = getResolvedColor(slot, colors, selections, templateId, template, allSlots);
     if (!color) continue;
-    if (excluded && normalizeColor(color) === excluded) continue;
+    const key = themeColorRgbHex(color, "");
+    if (!key || key === excluded) continue;
 
-    const key = normalizeColor(color);
     const item = map.get(key);
     if (item) {
       item.count += 1;
     } else {
-      map.set(key, { color, count: 1 });
+      map.set(key, { color: key, count: 1 });
     }
   }
 
-  return Array.from(map.values())
+  const current = themeColorRgbHex(currentColor ?? "");
+  const parsed = parseThemeColor(current);
+  const complement = parsed ? `#${[255 - parsed.red, 255 - parsed.green, 255 - parsed.blue].map((value) => value.toString(16).padStart(2, "0")).join("").toUpperCase()}` : "#808080";
+  const neutral = ["#FFFFFF", "#F5F5F5", "#E5E5E5", "#D4D4D4", "#A3A3A3", "#737373", "#404040", "#171717"];
+  const matching = [
+    mixThemeColors(current, "#FFFFFF", 0.25), mixThemeColors(current, "#FFFFFF", 0.55),
+    mixThemeColors(current, "#000000", 0.25), mixThemeColors(current, "#000000", 0.55),
+    mixThemeColors(current, complement, 0.65), complement,
+    mixThemeColors(current, "#FF6688", 0.45), mixThemeColors(current, "#6688FF", 0.45),
+    ...neutral,
+  ];
+  const generated = (values: string[], paletteGroup: "neutral" | "matching") => Array.from(new Set(values))
+    .filter((color) => color !== excluded && (paletteGroup !== "matching" || color !== current))
+    .slice(0, 8)
+    .map((color): SlotCandidate => ({
+      id: ownedId(activeSlot, `palette-${paletteGroup}`, color), title: color, status: color,
+      active: current === color, selected: current === color, source: "palette", paletteGroup, colorValue: color,
+    }));
+
+  const currentItems: SlotCandidate[] = Array.from(map.values())
     .sort((a, b) => b.count - a.count || a.color.localeCompare(b.color))
     .map((item) => {
       // 지금 이 슬롯의 색과 같은 스와치가 선택 상태다. 기본값 카드와 마찬가지로 색으로 판정한다.
-      const matchesCurrent = normalizeColor(currentColor) === normalizeColor(item.color);
+      const matchesCurrent = Boolean(currentColor && themeColorRgbHex(currentColor, "") === item.color);
       return {
-        id: `${activeSlot.id}:palette:${item.color}`,
+        id: ownedId(activeSlot, "palette", item.color),
         title: item.color.toUpperCase(),
         status: `${item.count}개 슬롯에서 사용 중`,
         active: matchesCurrent,
         selected: matchesCurrent,
         source: "palette" as const,
+        paletteGroup: "current" as const,
         colorValue: item.color,
       };
     });
+  return [...currentItems, ...generated(neutral, "neutral"), ...generated(matching, "matching")];
 }
 
 function normalizeColor(value?: string) {

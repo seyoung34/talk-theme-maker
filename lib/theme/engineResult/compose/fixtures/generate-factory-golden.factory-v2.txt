@@ -1,0 +1,131 @@
+// Scratch-only generator (not committed to factory-v2): runs real fake-provider jobs, builds their engine result manifests,
+// then runs the factory composer's pure parts on the same inputs the factory screen would use, and dumps everything as JSON.
+import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import sharp from "sharp";
+import { describe, it } from "vitest";
+import { ThemePlan } from "@/contracts";
+import { createPlannedConfigs, fitVariantCanvases, toDesignSpec, isGeneratedJob, solveStretch, type BuilderSideConfig, type Facing, type RgbaImage } from "@/harness";
+import { createEngineJob } from "@/pipeline/engine-api";
+import { getEngineResult, readEngineResultAsset } from "@/pipeline/engine-result";
+import { createPipelineRuntime } from "@/pipeline/runtime";
+import { createImage, drawEllipse, drawRect, drawRoundedRect, drawDecoration, BODY_BORDER, BODY_FILL, STD, standardBubble } from "@/harness/stretch/testImages";
+
+const OUT = process.env.GOLDEN_OUT!;
+type Edit = { synthetic?: "wide" | "tall" | "head-left"; bubbles?: Record<string, unknown>; job?: Record<string, unknown>; theme?: Record<string, unknown>; judge?: { character?: [string, string]; partner?: [string, string] }; brief?: Record<string, unknown> };
+const cases: Record<string, Edit> = {
+  "demo-default": {},
+  "real-sitting-on-edge": { job: { qualityMode: "real" }, theme: { poseKind: "sitting", pose: "sitting on the top edge of the bubble", palette: ["#FFE6ED", "#FFFFFF", "#282328"] } },
+  "real-lying-facing": { job: { qualityMode: "real" }, theme: { poseKind: "lying-on-edge", pose: "lying on its belly on top of the ledge" }, judge: { character: ["left", "judge"], partner: ["right", "judge"] } },
+  "real-small-prop-bodyonly-noborder": { job: { qualityMode: "real" }, bubbles: { continuation: "small-prop", partner: "body-only" }, theme: { bubbleBorder: "none", palette: ["#FFFFFF", "#FFFFFF", "#444444"] } },
+  "pixel-art-tonal": { job: { qualityMode: "real" }, brief: { styleTemplateId: "pixel-art" }, theme: { bubbleBorder: "tonal", palette: ["#CFE8FF", "#FFFFFF", "#223344"], poseKind: "standing", pose: "standing next to the bubble" } },
+  "real-below-speaker": { job: { qualityMode: "real" }, bubbles: { continuation: "small-prop", partner: "other-character" }, theme: { archetype: "below-speaker", palette: ["#FFD6A5", "#CAFFBF", "#333333"] } },
+  "real-body-bubble-fallback": { job: { qualityMode: "real" }, theme: { archetype: "body-bubble" } },
+  "demo-edge-lean": { theme: { archetype: "edge-lean", palette: ["#D0E8F2", "#FFFFFF", "#3D5A80"] } },
+  "real-hanging": { job: { qualityMode: "real" }, theme: { poseKind: "hanging" } },
+  "real-peeking-front": { job: { qualityMode: "real" }, theme: { poseKind: "peeking" }, judge: { character: ["front", "judge"] } },
+  "synthetic-wide-lying": { synthetic: "wide", job: { qualityMode: "real" }, theme: { poseKind: "lying-on-edge", palette: ["#FFE6ED", "#E6F0FF", "#334455"] } },
+  "synthetic-tall-standing": { synthetic: "tall", job: { qualityMode: "real" }, theme: { poseKind: "sitting", pose: "sitting on top of the bubble edge", bubbleBorder: "tonal", palette: ["#FFFFFF", "#FFE6ED", "#334455"] } },
+  "synthetic-head-left-floating": { synthetic: "head-left", job: { qualityMode: "real" }, theme: { poseKind: "standing", pose: "standing beside the bubble" } },
+  "synthetic-wide-demo-default": { synthetic: "wide", theme: {} },
+};
+
+function synthetic(kind: "wide" | "tall" | "head-left") {
+  const [w, h] = kind === "wide" ? [1200, 700] : kind === "tall" ? [600, 1000] : [500, 500];
+  const data = new Uint8Array(w * h * 4);
+  const ell = (cx: number, cy: number, rx: number, ry: number) => { for (let y = Math.max(0, Math.floor(cy - ry)); y < Math.min(h, Math.ceil(cy + ry)); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x < Math.min(w, Math.ceil(cx + rx)); x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) { const i = (y * w + x) * 4; data.set([200, 140, 90, 255], i); } };
+  if (kind === "wide") { ell(w * 0.42, h * 0.72, w * 0.36, h * 0.24); ell(w * 0.78, h * 0.4, w * 0.14, h * 0.26); }
+  else if (kind === "tall") { ell(w * 0.5, h * 0.75, w * 0.3, h * 0.2); ell(w * 0.5, h * 0.3, w * 0.25, h * 0.2); }
+  else { ell(w * 0.55, h * 0.7, w * 0.3, h * 0.2); ell(w * 0.25, h * 0.35, w * 0.17, h * 0.2); }
+  return { w, h, data };
+}
+
+const judged = (selected: string, facing: string, source: string) => JSON.stringify({ selected, facing, facingResolution: { facing, source, score: 0.1 } });
+function nodeContent(rgba: RgbaImage) {
+  // Same rule as bubbleBuilder `getOpaqueContentBox` without the browser downscale (the original reads this in the browser).
+  let minX = rgba.width, minY = rgba.height, maxX = -1, maxY = -1;
+  for (let y = 0; y < rgba.height; y++) for (let x = 0; x < rgba.width; x++) if (rgba.data[(y * rgba.width + x) * 4 + 3]! > 8) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  if (maxX < 0) return { x: 0, y: 0, width: 1, height: 1 };
+  const l = Math.max(0, minX - 1) / rgba.width, t = Math.max(0, minY - 1) / rgba.height, r = Math.min(rgba.width, maxX + 2) / rgba.width, b = Math.min(rgba.height, maxY + 2) / rgba.height;
+  return { x: l, y: t, width: r - l, height: b - t };
+}
+async function decode(bytes: Buffer) {
+  const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { width: info.width, height: info.height, data: new Uint8ClampedArray(data) } as RgbaImage;
+}
+const plain = (config: BuilderSideConfig) => JSON.parse(JSON.stringify(config, (k, v) => (typeof File !== "undefined" && v instanceof File ? { __file: v.name } : v)));
+
+describe("golden", () => {
+  it("dump", { timeout: 300_000 }, async () => {
+    await mkdir(path.join(OUT, "images"), { recursive: true });
+    const result: Record<string, unknown>[] = [];
+    for (const [name, edit] of Object.entries(cases)) {
+      const root = await mkdtemp(path.join(os.tmpdir(), "golden-"));
+      try {
+        const rt = createPipelineRuntime({ jobsRoot: root, imageProvider: "fake" });
+        await rt.ready;
+        const { job } = await createEngineJob({ ownerRef: "user-1", idempotencyKey: `req-${name.slice(0, 20).replace(/[^a-z0-9]/g, "0")}000000`, brief: { concept: "졸린 햄스터", quality: 0, ...edit.brief } }, rt);
+        await rt.runner.idle();
+        const id = job.id;
+        const first = await getEngineResult(id, "user-1", rt);
+        const write = (rel: string, body: string) => writeFile(path.join(root, id, rel), body, { flag: "w" });
+        if (edit.job) { const f = path.join(root, id, "job.json"); await write("job.json", JSON.stringify({ ...JSON.parse(await readFile(f, "utf8")), ...edit.job })); }
+        if (edit.theme) { const f = path.join(root, id, "planning/theme.json"); const doc = JSON.parse(await readFile(f, "utf8")); Object.assign(doc.value ?? doc, edit.theme); await write("planning/theme.json", JSON.stringify(doc)); }
+        if (edit.judge?.character) await write("judge/candidates-1.json", judged(first.bubbles.characterPath!, ...edit.judge.character));
+        if (edit.judge?.partner && first.bubbles.partnerPath) { const n = /partner-(\d+)\.png$/.exec(first.bubbles.partnerPath)![1]; await write(`judge/partner-${n}.json`, judged(first.bubbles.partnerPath, ...edit.judge.partner)); }
+        const stored = await getEngineResult(id, "user-1", rt);
+        const manifest = { ...stored, bubbles: { ...stored.bubbles, ...edit.bubbles } } as typeof stored;
+        const record = JSON.parse(await readFile(path.join(root, id, "job.json"), "utf8"));
+        const themeDoc = JSON.parse(await readFile(path.join(root, id, "planning/theme.json"), "utf8"));
+        // What the factory screen (app/lib/loadJobConfigs.ts) reads for this job.
+        const bytesOf = async (p: string) => (await readEngineResultAsset(id, "user-1", p, rt)).data as Buffer;
+        let characterBytes = await bytesOf(manifest.bubbles.characterPath!);
+        let partnerBytes = manifest.bubbles.partnerPath ? await bytesOf(manifest.bubbles.partnerPath) : undefined;
+        if (edit.synthetic) { const art = synthetic(edit.synthetic); characterBytes = await sharp(art.data, { raw: { width: art.w, height: art.h, channels: 4 } }).png().toBuffer(); partnerBytes = partnerBytes ? characterBytes : undefined; }
+        await writeFile(path.join(OUT, "images", `${name}-character.png`), characterBytes);
+        if (partnerBytes) await writeFile(path.join(OUT, "images", `${name}-partner.png`), partnerBytes);
+        const readFacing = async (rel: string, candidate: string): Promise<Facing | undefined> => {
+          try { const doc = JSON.parse(await readFile(path.join(root, id, rel), "utf8")); if ((doc.selected ?? doc.candidate) !== candidate) return undefined; if (doc.facingResolution?.source === "mask") return undefined; return doc.facing === "left" || doc.facing === "right" || doc.facing === "front" ? doc.facing : undefined; } catch { return undefined; }
+        };
+        const characterFacing = await readFacing("judge/candidates-1.json", manifest.bubbles.characterPath!);
+        const partnerNumber = manifest.bubbles.partnerPath ? /partner-(\d+)\.png$/.exec(manifest.bubbles.partnerPath)![1] : undefined;
+        const partnerFacing = partnerNumber ? await readFacing(`judge/partner-${partnerNumber}.json`, manifest.bubbles.partnerPath!) : undefined;
+        const plan = ThemePlan.parse({ ...(themeDoc.value ?? themeDoc), continuation: manifest.bubbles.continuation, partner: manifest.bubbles.partner });
+        const generated = isGeneratedJob(record.qualityMode);
+        const bodyShape = record.brief?.styleTemplateId === "pixel-art" ? ("square" as const) : undefined;
+        const characterMask = await decode(characterBytes);
+        const partnerMask = partnerBytes ? await decode(partnerBytes) : undefined;
+        const characterSize = { width: characterMask.width, height: characterMask.height, content: nodeContent(characterMask) };
+        const partnerSize = partnerMask ? { width: partnerMask.width, height: partnerMask.height, content: nodeContent(partnerMask) } : undefined;
+        const characterFile = new File([characterBytes], path.basename(manifest.bubbles.characterPath!), { type: "image/png" });
+        const partnerFile = partnerBytes ? new File([partnerBytes], path.basename(manifest.bubbles.partnerPath!), { type: "image/png" }) : undefined;
+        const planned = createPlannedConfigs(plan, characterFile, { bodyShape, characterSize, generated, partnerFile, partnerSize, characterFacing, partnerFacing, characterMask, partnerMask });
+        const sides: Record<string, unknown> = {};
+        for (const side of ["me", "you"] as const) {
+          const config = planned.configs[side];
+          const spec = toDesignSpec(side, config);
+          const layersFor = (variant: "first" | "group") => spec.design.variants?.[variant]?.decorations ?? (variant === "first" ? spec.design.decorations ?? [] : []);
+          const sizeOf = (file: File | null | undefined) => (!file ? undefined : file.name === characterFile.name ? characterSize : partnerSize ?? characterSize);
+          const sources: Record<string, { width: number; height: number; content: unknown } | undefined> = {};
+          sources[`builder-deco-${side}`] = sizeOf(config.decorationFile);
+          sources[`builder-accent-${side}`] = sizeOf(config.accentFile);
+          const fit = fitVariantCanvases({ spec, layers: { first: layersFor("first"), group: layersFor("group") }, sources: sources as never });
+          sides[side] = { config: plain(config), spec, fit: { first: { before: fit.first.before, after: fit.first.after, clampedBy: (fit.first as { clampedBy?: unknown }).clampedBy, spec: fit.first.spec }, group: { before: fit.group.before, after: fit.group.after, clampedBy: (fit.group as { clampedBy?: unknown }).clampedBy, spec: fit.group.spec } } };
+        }
+        result.push({ name, manifest, input: { characterSize, partnerSize, generated, bodyShape, characterFacing, partnerFacing, characterFile: `${name}-character.png`, partnerFile: partnerBytes ? `${name}-partner.png` : undefined },
+          expected: { preset: planned.preset, notice: planned.notice, poseKind: planned.poseKind, placementMode: planned.placementMode, facing: { character: { facing: planned.facing.character.facing, source: planned.facing.character.source }, partner: { facing: planned.facing.partner.facing, source: planned.facing.partner.source } }, sides } });
+      } finally { await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+    }
+    await writeFile(path.join(OUT, "cases.json"), JSON.stringify(result, null, 1));
+
+    // stretch solver on the shared synthetic images
+    const solved: Record<string, unknown> = {};
+    const std = standardBubble();
+    solved.standard = solveStretch({ image: std, body: STD.body, decorationMasks: [] });
+    const head = drawDecoration(standardBubble(), (img, c) => drawEllipse(img, 50, 40, 45, 30, c));
+    solved.headTopLeft = solveStretch({ image: standardBubble(), body: STD.body, decorationMasks: [head] });
+    await writeFile(path.join(OUT, "stretch.json"), JSON.stringify(solved, null, 1));
+    void createImage; void drawRect; void drawRoundedRect; void BODY_BORDER; void BODY_FILL;
+  });
+});

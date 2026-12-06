@@ -110,16 +110,16 @@ export default function InquiriesClient() {
   };
 
   return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#e8f1ff_0%,#f7fbff_24%,#ffffff_58%,#edf5ff_100%)]">
+    <main className="min-h-screen bg-[var(--tt-canvas)]">
       <SiteHeader currentPath="/account/inquiries" />
       <div className="mx-auto w-full max-w-4xl px-5 py-8 md:px-8 md:py-12">
-        <Link href="/account" className="inline-flex items-center gap-2 rounded-full border border-[#cfe0ff] bg-white px-3.5 py-2 text-xs font-black text-[#2f6bbf] transition hover:bg-[#f4f9ff]">
+        <Link href="/account" className="inline-flex items-center gap-2 rounded-full border border-[var(--tt-line)] bg-white px-3.5 py-2 text-xs font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)]">
           <ArrowLeft size={15} aria-hidden="true" />
           마이페이지
         </Link>
 
         <header className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="flex items-center gap-1.5 text-[26px] font-semibold tracking-[-0.04em] text-[var(--color-on-surface)]">
+          <h1 className="flex items-center gap-1.5 text-[26px] font-semibold tracking-[-0.04em] text-[var(--tt-ink)]">
             문의 내역
             <InfoTip label="문의 안내">
               실시간 상담이 아닙니다. 담당자가 확인한 뒤 답변을 남기며, 답변 알림은 이메일로 보내지 않으니 이 화면에서 확인해 주세요. 종료된 문의에는 답신할 수 없으며 새로 접수하시면 됩니다.
@@ -129,7 +129,7 @@ export default function InquiriesClient() {
             <button
               type="button"
               onClick={() => { setComposing(true); setNotice(null); }}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#2f6bbf] px-4 text-sm font-extrabold text-white transition hover:bg-[#2a60ac]"
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--tt-link)] px-4 text-sm font-extrabold text-white transition hover:bg-[var(--tt-ink-soft)]"
             >
               <Plus size={15} aria-hidden="true" />
               문의하기
@@ -138,14 +138,14 @@ export default function InquiriesClient() {
         </header>
 
         {needsLogin ? (
-          <section className="mt-6 rounded-[28px] border border-[#dbe8fb] bg-white/92 px-6 py-10 text-center shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
-            <p className="text-sm font-bold text-[var(--color-on-surface)]">문의 접수와 답변 확인은 로그인이 필요합니다.</p>
-            <p className="mt-2 text-xs font-semibold text-[#5b6b82]">
-              로그인할 수 없거나 이미 탈퇴하셨다면 <Link href="/support" className="font-bold text-[#2f6bbf] underline underline-offset-2">고객지원</Link>의 연락처로 보내 주세요.
+          <section className="mt-6 rounded-[18px] border border-[var(--tt-line)] bg-white/92 px-6 py-10 text-center shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
+            <p className="text-sm font-bold text-[var(--tt-ink)]">문의 접수와 답변 확인은 로그인이 필요합니다.</p>
+            <p className="mt-2 text-xs font-semibold text-[var(--tt-ink-muted)]">
+              로그인할 수 없거나 이미 탈퇴하셨다면 <Link href="/support" className="font-bold text-[var(--tt-link)] underline underline-offset-2">고객지원</Link>의 연락처로 보내 주세요.
             </p>
             <Link
               href="/login?returnTo=%2Faccount%2Finquiries"
-              className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-[#2f6bbf] px-5 text-sm font-extrabold text-white transition hover:bg-[#2a60ac]"
+              className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--tt-link)] px-5 text-sm font-extrabold text-white transition hover:bg-[var(--tt-ink-soft)]"
             >
               로그인
             </Link>
@@ -160,35 +160,35 @@ export default function InquiriesClient() {
         ) : null}
 
         {composing ? (
-          <section className="mt-6 rounded-[28px] border border-[#dbe8fb] bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
+          <section className="mt-6 rounded-[18px] border border-[var(--tt-line)] bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-extrabold text-[var(--color-on-surface)]">새 문의</h2>
-              <button type="button" onClick={() => setComposing(false)} className="inline-flex items-center gap-1 rounded-full border border-[#dbe8fb] px-3 py-1.5 text-xs font-bold text-[#5b6b82] transition hover:bg-[#f4f9ff]">
+              <h2 className="text-lg font-extrabold text-[var(--tt-ink)]">새 문의</h2>
+              <button type="button" onClick={() => setComposing(false)} className="inline-flex items-center gap-1 rounded-full border border-[var(--tt-line)] px-3 py-1.5 text-xs font-bold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)]">
                 <X size={13} aria-hidden="true" />
                 취소
               </button>
             </div>
             <div className="mt-4 grid gap-3">
               <label className="grid gap-1.5">
-                <span className="text-xs font-black text-[#3d7bd6]">분류</span>
-                <select value={category} onChange={(event) => setCategory(event.target.value as InquiryCategory)} className="h-11 rounded-xl border border-[#dbe8fb] bg-white px-3 text-sm font-semibold outline-none focus-visible:border-[#2f6bbf]">
+                <span className="text-xs font-black text-[var(--tt-ink-soft)]">분류</span>
+                <select value={category} onChange={(event) => setCategory(event.target.value as InquiryCategory)} className="h-11 rounded-xl border border-[var(--tt-line)] bg-white px-3 text-sm font-semibold outline-none focus-visible:border-[var(--tt-link)]">
                   {inquiryCategories.map((value) => <option key={value} value={value}>{inquiryCategoryLabels[value]}</option>)}
                 </select>
               </label>
               <label className="grid gap-1.5">
-                <span className="text-xs font-black text-[#3d7bd6]">제목</span>
-                <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={inquiryLimits.titleMax} className="h-11 rounded-xl border border-[#dbe8fb] bg-white px-3 text-sm font-semibold outline-none focus-visible:border-[#2f6bbf]" />
+                <span className="text-xs font-black text-[var(--tt-ink-soft)]">제목</span>
+                <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={inquiryLimits.titleMax} className="h-11 rounded-xl border border-[var(--tt-line)] bg-white px-3 text-sm font-semibold outline-none focus-visible:border-[var(--tt-link)]" />
               </label>
               <label className="grid gap-1.5">
-                <span className="text-xs font-black text-[#3d7bd6]">내용</span>
-                <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={inquiryLimits.bodyMax} rows={7} className="rounded-xl border border-[#dbe8fb] bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-[#2f6bbf]" placeholder={"내보내기 오류라면 마이페이지의 내보내기 번호를 함께 적어 주세요."} />
+                <span className="text-xs font-black text-[var(--tt-ink-soft)]">내용</span>
+                <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={inquiryLimits.bodyMax} rows={7} className="rounded-xl border border-[var(--tt-line)] bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-[var(--tt-link)]" placeholder={"내보내기 오류라면 마이페이지의 내보내기 번호를 함께 적어 주세요."} />
               </label>
               {/* 스레드 UI가 메신저처럼 보여 실시간 상담으로 오해하기 쉽다. 접수 직전에 명시한다. */}
-              <p className="flex items-start gap-1.5 rounded-xl bg-[#f7fbff] px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-[#5b6b82]">
-                <Clock size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-[#3d7bd6]" />
+              <p className="flex items-start gap-1.5 rounded-xl bg-[var(--tt-surface-faint)] px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-[var(--tt-ink-muted)]">
+                <Clock size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--tt-ink-soft)]" />
                 실시간 상담이 아닙니다. 담당자가 확인한 뒤 답변을 남기므로 시간이 걸릴 수 있습니다.
               </p>
-              <button type="button" onClick={() => void submit()} disabled={isSending} className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-[#2f6bbf] px-4 text-sm font-extrabold text-white transition hover:bg-[#2a60ac] disabled:opacity-60">
+              <button type="button" onClick={() => void submit()} disabled={isSending} className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-[var(--tt-link)] px-4 text-sm font-extrabold text-white transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-60">
                 {isSending ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}
                 접수하기
               </button>
@@ -197,32 +197,32 @@ export default function InquiriesClient() {
         ) : null}
 
         {selected ? (
-          <section className="mt-6 rounded-[28px] border border-[#dbe8fb] bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
-            <button type="button" onClick={() => setSelected(null)} className="inline-flex items-center gap-1 rounded-full border border-[#dbe8fb] px-3 py-1.5 text-xs font-bold text-[#5b6b82] transition hover:bg-[#f4f9ff]">
+          <section className="mt-6 rounded-[18px] border border-[var(--tt-line)] bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
+            <button type="button" onClick={() => setSelected(null)} className="inline-flex items-center gap-1 rounded-full border border-[var(--tt-line)] px-3 py-1.5 text-xs font-bold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)]">
               <ArrowLeft size={13} aria-hidden="true" />
               목록으로
             </button>
             <div className="mt-4">
               <InquiryHeader inquiry={selected} />
-              <h2 className="mt-2 text-xl font-extrabold text-[var(--color-on-surface)]">{selected.title}</h2>
+              <h2 className="mt-2 text-xl font-extrabold text-[var(--tt-ink)]">{selected.title}</h2>
             </div>
             <div className="mt-5">
               <InquiryMessageList messages={selected.messages ?? []} />
             </div>
             {canReplyToInquiry(selected.status) ? (
               <div className="mt-5 grid gap-2">
-                <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-[#8a99ad]">
+                <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-[var(--tt-ink-muted)]">
                   <Clock size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
                   담당자가 확인한 뒤 답변합니다. 답변이 등록되면 이 화면에 표시됩니다.
                 </p>
-                <textarea value={reply} onChange={(event) => setReply(event.target.value)} maxLength={inquiryLimits.bodyMax} rows={4} className="rounded-xl border border-[#dbe8fb] bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-[#2f6bbf]" placeholder="추가로 남길 내용" />
-                <button type="button" onClick={() => void sendReply()} disabled={isSending} className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-[#2f6bbf] px-4 text-sm font-extrabold text-white transition hover:bg-[#2a60ac] disabled:opacity-60">
+                <textarea value={reply} onChange={(event) => setReply(event.target.value)} maxLength={inquiryLimits.bodyMax} rows={4} className="rounded-xl border border-[var(--tt-line)] bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-[var(--tt-link)]" placeholder="추가로 남길 내용" />
+                <button type="button" onClick={() => void sendReply()} disabled={isSending} className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-[var(--tt-link)] px-4 text-sm font-extrabold text-white transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-60">
                   {isSending ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}
                   보내기
                 </button>
               </div>
             ) : (
-              <p className="mt-5 rounded-xl bg-[#f7fbff] px-4 py-3 text-xs font-bold text-[#5b6b82]">
+              <p className="mt-5 rounded-xl bg-[var(--tt-surface-faint)] px-4 py-3 text-xs font-bold text-[var(--tt-ink-muted)]">
                 종료된 문의입니다. 이어서 물어보실 내용이 있으면 새 문의를 접수해 주세요.
               </p>
             )}
@@ -230,24 +230,24 @@ export default function InquiriesClient() {
         ) : null}
 
         {!needsLogin && !selected && !composing ? (
-          <section className="mt-6 overflow-hidden rounded-[28px] border border-[#dbe8fb] bg-white/92 shadow-[0_22px_62px_rgba(47,107,191,0.09)]">
+          <section className="mt-6 overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-white/92 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
             {isLoading ? (
-              <p className="px-5 py-12 text-center text-sm font-bold text-[#5b6b82]">불러오는 중입니다.</p>
+              <p className="px-5 py-12 text-center text-sm font-bold text-[var(--tt-ink-muted)]">불러오는 중입니다.</p>
             ) : inquiries.length < 1 ? (
-              <p className="px-5 py-12 text-center text-sm font-bold text-[#5b6b82]">접수한 문의가 없습니다.</p>
+              <p className="px-5 py-12 text-center text-sm font-bold text-[var(--tt-ink-muted)]">접수한 문의가 없습니다.</p>
             ) : (
               <ul>
                 {inquiries.map((inquiry) => (
-                  <li key={inquiry.id} className="border-b border-[#e8eff8] last:border-b-0">
-                    <button type="button" onClick={() => void open(inquiry.id)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-[#f7fbff] sm:px-7">
+                  <li key={inquiry.id} className="border-b border-[var(--tt-line)] last:border-b-0">
+                    <button type="button" onClick={() => void open(inquiry.id)} className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-[var(--tt-surface-faint)] sm:px-7">
                       <span className="min-w-0 flex-1">
                         <InquiryHeader inquiry={inquiry} />
-                        <strong className="mt-1.5 block truncate text-sm font-extrabold text-[var(--color-on-surface)]">
+                        <strong className="mt-1.5 block truncate text-sm font-extrabold text-[var(--tt-ink)]">
                           {inquiry.title}
-                          {hasUnreadAnswer(inquiry) ? <span className="ml-2 rounded-full bg-[#ff6b37] px-1.5 py-0.5 text-[10px] font-bold text-white">새 답변</span> : null}
+                          {hasUnreadAnswer(inquiry) ? <span className="ml-2 rounded-full bg-[var(--tt-ink)] px-1.5 py-0.5 text-[10px] font-bold text-white">새 답변</span> : null}
                         </strong>
                       </span>
-                      <span className="shrink-0 text-[11px] font-bold text-[#8a99ad]">{formatInquiryDate(inquiry.updatedAt)}</span>
+                      <span className="shrink-0 text-[11px] font-bold text-[var(--tt-ink-muted)]">{formatInquiryDate(inquiry.updatedAt)}</span>
                     </button>
                   </li>
                 ))}

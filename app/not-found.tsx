@@ -12,15 +12,15 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#e8f1ff_0%,#f4f9ff_20%,#ffffff_60%,#f7fbff_100%)] text-[var(--color-on-background)]">
+    <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       <SiteHeader />
       <div className="grid place-items-center px-5 py-16 md:py-24">
         <section className="grid w-full max-w-xl gap-6 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#eaf2ff] text-[#2f6bbf]">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]">
             <Compass className="size-7" aria-hidden="true" />
           </span>
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-[#3d7bd6]">404</p>
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--tt-ink-soft)]">404</p>
             <h1 className="mt-2 text-[28px] font-black leading-tight tracking-[-0.02em] sm:text-[38px]">
               찾으시는 페이지가 없어요
             </h1>
@@ -32,20 +32,20 @@ export default function NotFound() {
           <div className="flex flex-wrap justify-center gap-2.5">
             <Link
               href="/template"
-              className="group inline-flex min-h-12 items-center gap-2 rounded-full bg-[#fee500] px-6 text-sm font-black text-[#191600] shadow-[0_14px_30px_rgba(254,229,0,0.4)] transition hover:-translate-y-0.5 hover:bg-[#ffe93a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]"
+              className="group inline-flex min-h-12 items-center gap-2 rounded-full bg-[var(--tt-ink)] px-6 text-sm font-black text-[#ffffff] shadow-[0_14px_30px_rgba(0,0,0,0.4)] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
             >
               내 테마 만들기
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden="true" />
             </Link>
             <Link
               href="/guide"
-              className="inline-flex min-h-12 items-center rounded-full border border-[#cfe0ff] bg-white/85 px-6 text-sm font-black text-[#2f6bbf] backdrop-blur transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]"
+              className="inline-flex min-h-12 items-center rounded-full border border-[var(--tt-line)] bg-white/85 px-6 text-sm font-black text-[var(--tt-link)] backdrop-blur transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
             >
               만드는 법 보기
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-12 items-center rounded-full px-4 text-sm font-black text-[#5b6b82] underline-offset-4 transition hover:text-[#2f6bbf] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]"
+              className="inline-flex min-h-12 items-center rounded-full px-4 text-sm font-black text-[var(--tt-ink-muted)] underline-offset-4 transition hover:text-[var(--tt-link)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
             >
               홈으로
             </Link>

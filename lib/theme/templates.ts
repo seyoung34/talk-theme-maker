@@ -1,5 +1,6 @@
 import androidSlotsManifest from "@/lib/theme/manifest/android.slots.json";
 import iosSlotsManifest from "@/lib/theme/manifest/ios.slots.json";
+import { roleAutoColorRecipes } from "@/lib/theme/role/autoColorRecipes";
 import type { ThemeCandidateSourceType, ThemeExportMapping, ThemePlatform, ThemeResourceRole, ThemeScreen, ThemeSection, ThemeSlotGroup, ThemeSlotKind } from "@/lib/theme/types";
 
 export type BaseTemplateId = "basic";
@@ -28,10 +29,7 @@ export type ThemeAutoColorRecipe =
   | "foreground-header"
   | "foreground-background"
   | "foreground-muted"
-  | "foreground-pressed"
-  | "muted-pressed"
   | "cell-transparent"
-  | "cell-pressed"
   | "cell-border"
   | "accent"
   | "accent-pressed"
@@ -67,6 +65,7 @@ export type ThemeStartPayload = {
   templateId: ThemeTemplateId;
   platform: ThemePlatform;
   userTemplateId?: string;
+  useRoleStartPlatform?: boolean;
   systemTemplateId?: string;
   systemTemplateBundleId?: string;
   sourceSystemTemplateId?: string;
@@ -189,8 +188,17 @@ export const themeTemplates: ThemeTemplate[] = [
   },
 ];
 
-export const androidThemeSlots = androidSlotsManifest as ThemeAssetSlot[];
-export const iosThemeSlots = iosSlotsManifest as ThemeAssetSlot[];
+function withRoleRecipes(manifest: ThemeAssetSlot[]): ThemeAssetSlot[] {
+  return manifest.map((slot) => ({
+    ...slot,
+    autoColorRecipe: slot.kind === "color"
+      ? roleAutoColorRecipes[slot.role as keyof typeof roleAutoColorRecipes]
+      : undefined,
+  }));
+}
+
+export const androidThemeSlots = withRoleRecipes(androidSlotsManifest as ThemeAssetSlot[]);
+export const iosThemeSlots = withRoleRecipes(iosSlotsManifest as ThemeAssetSlot[]);
 
 export function getThemeSlots(platform: ThemePlatform) {
   return platform === "ios" ? iosThemeSlots : androidThemeSlots;

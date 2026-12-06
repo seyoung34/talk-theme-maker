@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { scrollBehavior } from "@/lib/motion";
 
 /**
  * 계정 화면의 목록 캐러셀.
@@ -42,7 +43,7 @@ export default function AccountCarousel({
   const goToPage = useCallback((index: number) => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    scroller.scrollTo({ left: index * scroller.clientWidth, behavior: "smooth" });
+    scroller.scrollTo({ left: index * scroller.clientWidth, behavior: scrollBehavior() });
   }, []);
 
   return (
@@ -95,7 +96,7 @@ function CarouselStepButton({
   return (
     <button
       type="button"
-      className="grid size-9 place-items-center rounded-full border border-[#dbe8fb] bg-white text-[var(--color-on-surface-variant)] transition hover:bg-[#f2f7fd] disabled:opacity-40 disabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-secondary)]"
+      className="grid size-9 place-items-center rounded-full border border-[var(--tt-line)] bg-white text-[var(--color-on-surface-variant)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-40 disabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
       onClick={onClick}
       disabled={disabled}
       aria-label={direction === "previous" ? "이전" : "다음"}

@@ -1,111 +1,55 @@
 ---
-name: Sky Pop
-colors:
-  surface: '#ffffff'
-  surface-dim: '#e8f1ff'
-  surface-bright: '#ffffff'
-  surface-container-lowest: '#ffffff'
-  surface-container-low: '#f7fbff'
-  surface-container: '#eef5ff'
-  surface-container-high: '#e3ecf7'
-  surface-container-highest: '#dbe8fb'
-  on-surface: '#1b1c19'
-  # 이전 웜 팔레트에서 남아 있던 '#4b4732'를 같은 명도의 hue 215로 옮긴 값. 흰 면 대비 8.96.
-  on-surface-variant: '#444a51'
-  inverse-surface: '#1b1c19'
-  inverse-on-surface: '#f4f9ff'
-  # 코드에서 outline은 테두리가 아니라 11px 안내 문구의 글자색으로 쓴다. 아래 outline-blue('#9bc0f5')는
-  # 흰 면 대비 1.87이라 본문에 못 쓰므로, 글자용은 background('#e8f1ff') 기준 4.58을 만족하는 값을 쓴다.
-  outline: '#676d76'
-  outline-blue: '#9bc0f5'
-  outline-variant: '#dbe8fb'
-  surface-tint: '#2f6bbf'
-  primary: '#fee500'
-  on-primary: '#191600'
-  primary-container: '#fee500'
-  on-primary-container: '#716600'
-  inverse-primary: '#ffe93a'
-  secondary: '#2f6bbf'
-  on-secondary: '#ffffff'
-  secondary-container: '#cfe0ff'
-  on-secondary-container: '#3d7bd6'
-  tertiary: '#ff8fa8'
-  on-tertiary: '#ffffff'
-  tertiary-container: '#ffe9ef'
-  on-tertiary-container: '#ff7aa6'
-  error: '#ba1a1a'
-  on-error: '#ffffff'
-  error-container: '#ffdad6'
-  on-error-container: '#93000a'
-  primary-fixed: '#fee500'
-  primary-fixed-dim: '#ffe93a'
-  on-primary-fixed: '#191600'
-  on-primary-fixed-variant: '#504700'
-  secondary-fixed: '#cfe0ff'
-  secondary-fixed-dim: '#9bc0f5'
-  on-secondary-fixed: '#12294a'
-  on-secondary-fixed-variant: '#2f6bbf'
-  tertiary-fixed: '#ffe9ef'
-  tertiary-fixed-dim: '#ffb3c2'
-  on-tertiary-fixed: '#4a0f1e'
-  on-tertiary-fixed-variant: '#ff7aa6'
-  background: '#e8f1ff'
-  on-background: '#1b1c19'
-  surface-variant: '#eef5ff'
-  accent-gold: '#fbbf24'
-  accent-orange: '#fb923c'
-  accent-sky: '#5b9bff'
-  accent-mint: '#34c98a'
-typography:
-  display-lg:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 74px
-    fontWeight: '900'
-    lineHeight: 1.14
-    letterSpacing: -0.01em
-  headline-lg:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 44px
-    fontWeight: '900'
-    lineHeight: 1.15
-    letterSpacing: -0.01em
-  headline-lg-mobile:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 32px
-    fontWeight: '900'
-    lineHeight: 1.2
-  title-md:
-    fontFamily: Plus Jakarta Sans
-    fontSize: 20px
-    fontWeight: '800'
-    lineHeight: 28px
-  body-lg:
-    fontFamily: Manrope
-    fontSize: 19px
-    fontWeight: '500'
-    lineHeight: 32px
-  body-md:
-    fontFamily: Manrope
-    fontSize: 16px
-    fontWeight: '500'
-    lineHeight: 28px
-rounded:
-  sm: 0.5rem
-  DEFAULT: 1rem
-  md: 1.5rem
-  lg: 1.75rem
-  xl: 2rem
-  full: 9999px
-spacing:
-  base: 8px
-  container-max: 1280px
-  gutter: 24px
-  margin-mobile: 20px
-  margin-desktop: 32px
-  stack-sm: 16px
-  stack-md: 32px
-  stack-lg: 64px
+name: Neutral Studio (무채색)
+status: current (2026-12-01 결정, 공개 페이지 다크 호환 정리)
+tokens:
+  source: app/tokens.css
+  typography: Pretendard
 ---
+
+## 현재 결정 (2026-12-01) — 전 화면 무채색
+
+- 예외: 미리보기에서 선택된 슬롯의 링은 파란색(`--tt-selection`)이다.
+- 예외: 오류 상태 색(`--color-error*`)은 유지한다.
+
+2026-12-01에 디자인 방향을 다시 정했다. 아래 "이전 결정" 내용(2026-11-04의 Playful Sky, Kakao Pop 랜딩·갤러리 결정과 Sky Pop 팔레트)은 **되돌린다.** 노랑(Kakao Yellow)·하늘색 브랜드 색은 폐기하고, 랜딩·갤러리·편집기 등 전 화면을 무채색으로 통일한다(D-1 A).
+
+- 팔레트: R=G=B 무채색 `--tt-*` 토큰. 값과 출처는 [docs/design-provenance.md](docs/design-provenance.md).
+- 공개 페이지 다크 호환 토큰(`app/tokens.css`):
+  - `--tt-on-ink`: `#ffffff` / 다크 `#171717` (`--tt-ink` 면 위 글자·아이콘)
+  - `--tt-scrim`: `rgb(0 0 0 / 0.45)` / 다크 `rgb(0 0 0 / 0.6)` (모달 딤)
+  - `--tt-shadow-card`: `0 8px 28px rgb(0 0 0 / 0.10)` / 다크 `0 8px 28px rgb(0 0 0 / 0.40)`
+  - `--tt-shadow-card-hover`: `0 22px 46px rgb(0 0 0 / 0.12)` / 다크 `0 22px 46px rgb(0 0 0 / 0.50)`
+  - `--tt-shadow-dialog`: `0 24px 72px rgb(0 0 0 / 0.20)` / 다크 `0 24px 72px rgb(0 0 0 / 0.60)`
+  - `--tt-header-glass`: `color-mix(in srgb, var(--tt-canvas) 92%, transparent)` (sticky 헤더 배경)
+  - `--tt-decor`: `rgb(0 0 0 / 0.06)` / 다크 `rgb(255 255 255 / 0.04)` (배경 장식)
+- 글꼴: Pretendard(OFL), 아이콘: lucide(ISC), 색 선택: react-colorful(MIT), 모션: motion(MIT). 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- 밀도: 현재 편집기 밀도 유지. 모서리 반경은 12·18.
+- 레이아웃: 원본 유지(편집 화면은 중앙 창). 섹션 레일·헤더·미리보기는 factory 느낌에 가깝게 맞춘다.
+- 모션 단계: quick / press / snappy / panel / settle / bounce / selection / drawer / reduced. `prefers-reduced-motion`을 따른다.
+- 다크 모드: 편집기 설정(`localStorage["tt-theme"]`)을 공개 페이지에서도 토큰으로 호환한다(공개 헤더 토글 추가는 보류). 핑크 팔레트 보류.
+- 리디 문서 원문은 쓰지 않는다.
+- 아래 이전 결정은 과거 디자인의 기록이며 현재 구현의 기준이 아니다.
+
+## 모션 규칙
+
+반복 편집을 방해하지 않도록 작고 빠르게 움직이며, 선택과 키보드 포커스는 움직임이 없어도 분명해야 한다. JS spring 단계와 선택 이동의 제한은 `lib/motion.ts`, CSS 시간과 샘플 곡선은 `app/tokens.css`에 둔다. CSS의 spring 샘플과 원본 수치는 `tokens.css`의 주석에서 대응한다.
+
+| 상황 | 사용할 토큰·클래스 |
+|---|---|
+| 버튼·선택 항목 누름 | `tt-press`, CSS `--tt-press-scale`, `--tt-time-press`, `--tt-time-press-return`과 `--tt-ease-quick`; JS spring은 `spring.press` |
+| 섹션·그룹·플랫폼 선택 이동 | 항목들을 감싸는 컨테이너에 `SelectionIndicator` 하나와 `data-indicator-active`; `selectionPresets.segmented` (토글), `selectionPresets.calm` (레일), `selectionPresets.tab` (갤러리) |
+| 패널·대화상자 등장 | `spring.panel` 또는 `--tt-ease-panel`, `--tt-time-panel-enter`; Radix에는 기존 `radix-dialog-*`, `radix-popover-content` 클래스 |
+| 서랍 | 너비는 `spring.drawer`, 내부 전환은 `--tt-ease-drawer-inner`와 시간 토큰; 직접 드래그 중에는 `spring.immediate` |
+| 퇴장 | CSS `--tt-ease-exit`과 `--tt-time-dialog-exit` / `--tt-time-popover-exit` / `--tt-time-tooltip-exit` |
+
+- 임의의 지속시간·곡선·spring 수치를 컴포넌트에 직접 쓰지 않는다. 필요한 새 동작은 공통 토큰과 사용처를 함께 정한다. 즉시 전환은 `spring.immediate` 또는 CSS `--tt-time-instant`를 쓴다.
+- 목록 항목마다 motion 컴포넌트를 감싸지 않는다. 이동 표시기 하나와 CSS 클래스를 재사용한다.
+- **새 모션은 모두 `prefers-reduced-motion` 처리가 필수다.** JS는 `useReducedMotion` 또는 `prefersReducedMotion()`으로 이동을 생략하고, CSS는 줄임 설정에서 상태가 즉시 표시되는지 확인한다. 포커스 링과 미리보기 선택 링은 유지한다.
+- 검증 시 1440px·1280px에서 양방향 및 짧은·긴 이동을 연속 프레임 캡처 또는 녹화로 확인한다. 빠른 재선택, 키보드, 스크롤, 크기가 다른 항목, 줄임 설정도 확인하고, 캡처가 불가능하면 그 한계를 보고한다. PR에서 토큰 사용과 줄임 처리를 확인한다.
+
+## 이전 결정 (2026-11-04 외, 2026-12-01에 되돌림 — 삭제하지 않고 보존)
+
+아래 전체는 '이전 결정'이다. 노랑·하늘색 브랜드, Playful Sky 방향, 위 frontmatter의 Sky Pop 색 값이 여기에 해당하며, 이식이 끝날 때까지는 현재 코드의 실제 모습을 설명한다.
 
 ## Brand & Style
 

@@ -188,7 +188,28 @@ describe("보조 텍스트 자동 맞춤", () => {
 });
 
 describe("iOS 메인 배경 연동", () => {
-  it("어두운 메인 배경에서 이름은 밝게, 탭바는 메인 배경을 따른다", () => {
+  it.each([false, true])("shared roles use identical recipes and results (image: %s)", (imageActive) => {
+    const input = context({
+      imageActive,
+      backgroundIsAuto: true,
+      palette: { ...palette("#808080"), top: "#101010", bottom: "#EFEFEF" },
+      chatImageActive: imageActive,
+      chatPalette: palette("#203040"),
+      passcodeImageActive: imageActive,
+      passcodePalette: palette("#405060"),
+    });
+    const androidResult = buildMainPaletteRecommendations(slots, input);
+    const iosResult = buildMainPaletteRecommendations(iosSlots, input);
+    for (const android of slots) {
+      const ios = iosSlots.find((slot) => slot.role === android.role);
+      if (!ios || android.kind !== "color" || ios.kind !== "color") continue;
+      expect(ios.autoColorRecipe, android.role).toBe(android.autoColorRecipe);
+      expect(iosResult[ios.id], android.role).toBe(androidResult[android.id]);
+    }
+    expect(iosResult[iosTabBackgroundSlot.id]).toBe(imageActive ? "#EFEFEF" : "#FFFFFF");
+  });
+
+  it("어두운 메인 배경에서 이름은 밝게, 탭바는 이미지 하단을 따른다", () => {
     const result = buildMainPaletteRecommendations(iosSlots, context({
       imageActive: true,
       backgroundIsAuto: true,
@@ -203,7 +224,7 @@ describe("iOS 메인 배경 연동", () => {
 
     expect(result[iosTitleSlot.id]).toBe("#FFFFFF");
     expect(result[iosDescriptionSlot.id]).toBe("#B1B1B1");
-    expect(result[iosTabBackgroundSlot.id]).toBe("#202020");
+    expect(result[iosTabBackgroundSlot.id]).toBe("#EEEEEE");
   });
 });
 

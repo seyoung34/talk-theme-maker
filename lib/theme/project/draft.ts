@@ -111,6 +111,46 @@ export type EditorSystemTemplateMetadata = {
 
 export type EditorActiveUserTemplate = { id: string; name: string; createdAt: number };
 
+/** 시스템 템플릿의 두 플랫폼 variant를 role 하나로 합쳐 열었다는 표시와, 합친 variant의 ID(내보내기 출처 기록용). */
+export type SystemTemplateRoleMerge = {
+  editorBaseline?: import("@/lib/theme/role/projection").RoleDraft;
+  variantIds: Partial<Record<ThemePlatform, string>>;
+  /**
+   * 합칠 때 활성 값만 남고 반대 variant의 값이 정본에 들어가지 못한 항목. 사용자가 모르게 사라지지 않게 기록해 두고, 지금은 화면에 보이지 않는다.
+   * 이전에 저장된 레코드에는 없다(optional). JSON 안전한 값만 담는다(File 없음).
+   */
+  conflicts?: SystemTemplateMergeConflict[];
+  /** 정본이 더 큰 정사각 이미지라 반대 플랫폼 크기로는 줄여야 하는 role(줄이는 일은 내보내기·미리보기가 한다). */
+  needsResize?: SystemTemplateMergeResize[];
+};
+
+export type SystemTemplateMergeConflict = {
+  role: string;
+  bucket: "selections" | "uploads" | "remoteUploadRefs" | "geometry" | "flipX";
+  /** 값이 버려진(정본에 못 들어간) 반대 플랫폼. */
+  otherPlatform: ThemePlatform;
+  /**
+   * differs: 값이 달라 활성 값을 남겼다 / unresolved-size: 이미지가 다르고 크기를 모르거나 정사각이 아니라 활성 이미지를 남겼다 /
+   * bubble-size-mismatch: 말풍선 그림 크기가 같다고 확인되지 않아 반대 variant의 geometry·반전·옛 편집값을 채우지 않았다.
+   */
+  reason: "differs" | "unresolved-size" | "bubble-size-mismatch";
+};
+
+export type SystemTemplateMergeResize = {
+  role: string;
+  canonical: { platform: ThemePlatform; width: number; height: number };
+  target: { platform: ThemePlatform; width: number; height: number };
+};
+
+/**
+ * 시스템 템플릿 작업이 `platform`에서 가리킬 variant ID. 양쪽을 합쳐 열었으면 그 플랫폼의 variant, 아니면 연 variant 그대로다.
+ * 내보내기 출처 기록과 새로고침·이어하기 때 시스템 템플릿을 다시 찾는 데 쓴다(전환한 플랫폼과 variant 플랫폼이 어긋나지 않게).
+ */
+export function getSystemVariantIdForPlatform(activeSystemTemplate: { id: string; roleMerge?: SystemTemplateRoleMerge } | null | undefined, platform: ThemePlatform): string | undefined {
+  if (!activeSystemTemplate) return undefined;
+  return activeSystemTemplate.roleMerge?.variantIds[platform] ?? activeSystemTemplate.id;
+}
+
 export type EditorActiveSystemTemplate = {
   id: string;
   bundleId: string;
@@ -123,4 +163,9 @@ export type EditorActiveSystemTemplate = {
   priceAmount?: number;
   creditCost?: number;
   createdAt: number;
+  /**
+   * 양쪽 플랫폼 variant를 role 하나로 합쳐 열었다(role 모델 단계 3a). 있으면 시스템 템플릿 상태에서도 플랫폼 전환을 허용한다.
+   * 합치지 못했거나(반대 variant 없음·읽기 실패·읽기 플래그 꺼짐) 합치지 않았으면 없다. 자동 저장·복구 초안이 그대로 실어 나른다.
+   */
+  roleMerge?: SystemTemplateRoleMerge;
 };

@@ -11,6 +11,44 @@ import { createSolidPng } from "./fixtures/image";
  * 데스크톱 스펙이 담당한다.
  */
 test.describe("모바일 편집기", () => {
+  test("합성 레시피를 다시 편집하지 않고 새 말풍선으로 시작한다", async ({ page }) => {
+    await page.goto("/edit");
+    await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("kakaotalk-theme-maker");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const spec = { version: 1, familyId: "engine-test", presetVersion: "bubble-builder-v1", side: "me", createdAt: 1, updatedAt: 1,
+        design: { side: "me", preset: "rounded", radius: 20, fill: "#ffffff", borderColor: "#000000", borderWidth: 1, textColor: "#000000", syncTextColorOnApply: true, decorations: [], variants: { first: { canvasWidth: 200 } } } };
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("user-templates", "readwrite");
+        tx.objectStore("user-templates").put({ id: "engine-test", name: "합성 테스트", templateId: "basic", platform: "android", createdAt: 1, updatedAt: 1, colors: {}, uploads: {}, candidateSelections: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} }, bubbleDesigns: { bubble_me_1: spec }, bubbleDecorationSources: {} });
+        tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      localStorage.setItem("kakaotalk-theme-maker:editor-session:user:v1", JSON.stringify({ templateId: "basic", platform: "android", userTemplateId: "engine-test", editMode: "user" }));
+    });
+    await page.goto("/edit");
+    await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+    await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
+    await page.getByRole("button", { name: "채팅방", exact: true }).click();
+    await page.getByRole("button", { name: "말풍선", exact: true }).click();
+    page.once("dialog", async (dialog) => { expect(dialog.message()).toContain("다시 편집할 수 없습니다"); await dialog.dismiss(); });
+    await page.getByRole("button", { name: "나만의 말풍선 만들기" }).click();
+    await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeHidden();
+    const preserved = await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open("kakaotalk-theme-maker"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      const record = await new Promise<{ bubbleDesigns: { bubble_me_1: { familyId: string } } }>((resolve, reject) => { const r = db.transaction("user-templates").objectStore("user-templates").get("engine-test"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      db.close();
+      return record.bubbleDesigns.bubble_me_1.familyId;
+    });
+    expect(preserved).toBe("engine-test");
+    page.once("dialog", async (dialog) => { expect(dialog.message()).toContain("기존 말풍선은 유지됩니다"); await dialog.accept(); });
+    await page.getByRole("button", { name: "나만의 말풍선 만들기" }).click();
+    await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeVisible();
+  });
   for (const width of [320, 412]) {
     test(`${width}px 색상 팝오버가 화면 안에 열리고 Escape로 닫힌다`, async ({ page }) => {
       await page.setViewportSize({ width, height: 740 });
@@ -45,6 +83,43 @@ test.describe("모바일 편집기", () => {
 
     // 편집 시트는 섹션 선택 상태로 접혀 시작한다.
     await expect(page.getByRole("button", { name: "친구·메인", exact: true })).toBeVisible();
+  });
+
+  test.describe("플랫폼 토글(토글·읽기 플래그를 켠 빌드)", () => {
+    test.skip(
+      process.env.NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED?.trim() !== "1" || process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED?.trim() !== "1",
+      "NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED=1, NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1 빌드에서만 실행한다.",
+    );
+
+    test("관리자 세션은 액션바 토글로 전환하고, 시트를 올리면 토글이 접히며, 새로고침 뒤 플랫폼이 유지된다", async ({ page }) => {
+      await page.route("**/api/session", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { email: "admin@example.test" }, isAdmin: true }) }));
+      await page.goto("/edit");
+      const toggle = page.getByRole("group", { name: "편집 플랫폼" });
+      const ios = toggle.getByRole("button", { name: "iOS" });
+      const android = toggle.getByRole("button", { name: "Android" });
+      await expect(android).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator('[data-preview-frame="android"]:visible')).toHaveCount(1);
+      await ios.click();
+      await expect(ios).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator('[data-preview-frame="ios"]:visible')).toHaveCount(1);
+      await page.waitForTimeout(3_500);
+      await expectAutosaveSaved(page);
+
+      // 시트를 올리면 헤더 밴드와 함께 토글이 접혀 편집 패널과 겹치지 않는다.
+      await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
+      await expect(toggle).toBeHidden();
+
+      await page.reload();
+      await page.getByRole("button", { name: "이어서 편집" }).click();
+      await expect(page.getByRole("group", { name: "편집 플랫폼" }).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    test("일반 세션에는 토글도 프레임도 없다", async ({ page }) => {
+      await page.goto("/edit");
+      await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+      await expect(page.getByRole("group", { name: "편집 플랫폼" })).toHaveCount(0);
+      await expect(page.locator("[data-preview-frame]")).toHaveCount(0);
+    });
   });
 
   test("편집 시트를 펼쳐 슬롯 이미지를 올릴 수 있다", async ({ page }) => {
@@ -221,7 +296,10 @@ test.describe("모바일 편집기", () => {
     expect(mockupBox).not.toBeNull();
     expect(ctaBox).not.toBeNull();
     expect(mockupBox!.y).toBeGreaterThan(titleBox!.y);
-    expect(ctaBox!.y).toBeGreaterThanOrEqual(mockupBox!.y + mockupBox!.height);
+    // The primary action now precedes the mockup so short in-app viewports can reach it.
+    expect(ctaBox!.y).toBeGreaterThan(titleBox!.y);
+    expect(ctaBox!.y + ctaBox!.height).toBeLessThanOrEqual(mockupBox!.y);
+    expect(ctaBox!.y + ctaBox!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   });
 
   test("모션 감소 설정에서는 랜딩 최종 상태를 바로 보여 준다", async ({ page }) => {

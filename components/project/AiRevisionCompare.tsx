@@ -1,0 +1,46 @@
+"use client";
+import { useEffect, useState } from "react";
+import { assembleEngineRevisionForEditor } from "@/lib/theme/engineResult/applyToEditor";
+import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
+import type { RoleDraft } from "@/lib/theme/role/projection";
+import type { CanonicalRole } from "@/lib/theme/role/registry";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
+import type { ThemePlatform } from "@/lib/theme/types";
+import type { ThemeTemplateId } from "@/lib/theme/templates";
+import type { AiRevisionStaged } from "./hooks/useAiJob";
+
+export function AiRevisionCompare({ staged, current, ai, platform, templateId, onPreview, onApply, onDismiss, applying }: {
+  staged: AiRevisionStaged; current: RoleDraft; ai: AiProjectState; platform: ThemePlatform; templateId: ThemeTemplateId;
+  onPreview: (view: ThemeDraft | null) => void; onApply: (roles: CanonicalRole[]) => Promise<void>; onDismiss: () => void; applying: boolean;
+}) {
+  const [overwrite, setOverwrite] = useState<CanonicalRole[]>([]);
+  const [showNew, setShowNew] = useState(false);
+  const [assembled, setAssembled] = useState<{ result: Awaited<ReturnType<typeof assembleEngineRevisionForEditor>>; staged: typeof staged; current: typeof current; ai: typeof ai; platform: typeof platform; templateId: typeof templateId; overwrite: typeof overwrite } | null>(null);
+  const result = assembled && assembled.staged === staged && assembled.current === current && assembled.ai === ai && assembled.platform === platform && assembled.templateId === templateId && assembled.overwrite === overwrite ? assembled.result : null;
+  useEffect(() => {
+    let active = true;
+    void assembleEngineRevisionForEditor(staged.manifest, staged.files, { current, ai, activePlatform: platform, templateId, changedSlotIds: staged.changedSlotIds, overwriteRoles: overwrite }).then(r => { if (active) setAssembled({ result: r, staged, current, ai, platform, templateId, overwrite }); });
+    return () => { active = false; };
+  }, [staged, current, ai, platform, templateId, overwrite]);
+  useEffect(() => { onPreview(showNew && result?.ok ? result.platformView : null); return () => onPreview(null); }, [showNew, result, onPreview]);
+  return <section aria-label="AI 수정 비교" className="grid min-w-0 gap-3 break-words p-4 [&_button]:min-h-11 [&_label]:min-h-11">
+    <div><button type="button" aria-pressed={!showNew} onClick={() => setShowNew(false)}>지금</button> / <button type="button" aria-pressed={showNew} onClick={() => setShowNew(true)}>새 버전</button></div>
+    {!result ? <p>비교 준비 중</p> : !result.ok ? <p role="alert">{result.issues.join(" ")}</p> : <>
+      <p>바뀐 요소</p>{result.changedRoles.map(role => <div key={role}>{role}<RoleThumbnail draft={current} role={role} label="이전" /><RoleThumbnail draft={result.incomingRoleDraft} role={role} label="새 버전" /></div>)}
+      <fieldset><legend>내가 고친 요소</legend>{[...new Set([...result.keptUserRoles, ...overwrite])].map(role => <label key={role} className="block"><input type="checkbox" checked={overwrite.includes(role)} onChange={e => setOverwrite(prev => e.target.checked ? [...prev,role] : prev.filter(r => r !== role))} />{role} · 내가 고친 것도 새 버전으로 바꾸기</label>)}</fieldset>
+      {result.summary.bubbleFallback && <p>말풍선을 합성하지 못해 지금 말풍선을 유지해요.</p>}
+      <button type="button" disabled={applying} onClick={() => void onApply(overwrite)}>적용</button>
+    </>}
+    {staged.revision.noticesKo.map((n,i) => <p key={i}>{n}</p>)}
+    {staged.revision.state === "partial" && <p>일부 요소만 새 버전이에요.</p>}
+    {staged.revision.failures.map((f,i) => <p key={i}>{f.whatKo}</p>)}
+    <button type="button" disabled={applying} onClick={onDismiss}>적용 안 함</button>
+  </section>;
+}
+function RoleThumbnail({ draft, role, label }: { draft: RoleDraft; role: CanonicalRole; label: string }) {
+  const file = draft.uploads[role]?.find(x => x.id === draft.selections[role])?.file;
+  const [url, setUrl] = useState<string>();
+  useEffect(() => { if (!file) { setUrl(undefined); return; } const next = URL.createObjectURL(file); setUrl(next); return () => URL.revokeObjectURL(next); }, [file]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <span className="inline-block p-1">{label}{url ? <img src={url} alt={`${role} ${label}`} className="h-12 w-12 object-contain" /> : <span style={{ backgroundColor: draft.colors[role] }}>{draft.colors[role] ?? "기본값"}</span>}</span>;
+}

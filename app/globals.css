@@ -1,71 +1,55 @@
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./tool-ui.css";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 
-/*
- * 뉴트럴·surface 계열은 `DESIGN.md`의 "Sky Pop" 팔레트를 따른다.
- *
- * 이전 값은 노랑(hue 50°)에서 파생된 웜 뉴트럴이었는데, 페이지 배경은 이미 Sky Pop의 파랑
- * (`#e8f1ff`, hue 215°)을 쓰고 있었다. 거의 보색인 두 팔레트가 한 화면에 섞이면서, 코드에 붉은 값이
- * 하나도 없는데도 카키 테두리와 크림 면이 동시대비로 붉게 보였다. 배경 쪽으로 맞춰 정리한다.
- *
- * 두 토큰은 DESIGN.md 값을 그대로 쓸 수 없어 같은 색상환 위치에서 새로 잡았다.
- * - `on-surface-variant`: DESIGN.md는 `#4b4732`로 웜 값이 남아 있다. 스펙 자체가 어긋난 자리다.
- * - `outline`: DESIGN.md의 `#9bc0f5`는 흰 바탕 대비 1.87이라 본문에 못 쓴다. 이 토큰은 결제·약관
- *   같은 11px 안내 문구의 글자색으로 19곳에서 쓰인다.
- * 둘 다 hue 215°로 옮기고 대비를 기준으로 명도를 잡았다(각 줄 주석 참조).
- */
+/* 사이트 전역 색상은 편집기와 같은 무채색 토큰을 공유한다. */
 :root {
-  --color-surface: #ffffff;
-  --color-surface-dim: #e8f1ff;
-  --color-surface-bright: #ffffff;
-  --color-surface-lowest: #ffffff;
-  --color-surface-low: #f7fbff;
-  --color-surface-container: #eef5ff;
-  --color-surface-high: #e3ecf7;
-  --color-surface-highest: #dbe8fb;
-  --color-surface-variant: #eef5ff;
-  --color-background: #e8f1ff;
-  --color-on-background: #1b1c19;
-  --color-on-surface: #1b1c19;
-  /* 파생값. 흰 바탕 대비 8.96으로 이전(9.04)과 사실상 같다. */
-  --color-on-surface-variant: #444a51;
-  --color-inverse-surface: #1b1c19;
-  --color-inverse-on-surface: #f4f9ff;
-  /*
-   * 파생값. 이 토큰은 11px 안내 문구의 글자색이므로 흰 바탕이 아니라 가장 어두운 일반 배경
-   * (`--color-background` #e8f1ff) 기준으로 잡았다. 대비 4.58(배경) / 5.22(흰 면)으로 둘 다 AA를 넘는다.
-   * 이전 값 `#7c7a6e`는 흰 바탕에서 4.32라 이미 AA(4.5) 미달이었다.
-   */
-  --color-outline: #676d76;
-  --color-outline-variant: #dbe8fb;
-  --color-primary: #6a5f00;
-  --color-on-primary: #ffffff;
-  --color-primary-container: #fee500;
-  --color-on-primary-container: #716600;
-  --color-secondary: #2a6767;
-  --color-on-secondary: #ffffff;
-  --color-secondary-container: #aeebea;
-  --color-on-secondary-container: #2f6c6b;
-  --color-tertiary: #735c00;
-  --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #ffe18e;
-  --color-on-tertiary-container: #7b6200;
+  --color-surface: var(--tt-surface);
+  --color-surface-dim: var(--tt-stage);
+  --color-surface-bright: var(--tt-surface);
+  --color-surface-lowest: var(--tt-surface);
+  --color-surface-low: var(--tt-surface-faint);
+  --color-surface-container: var(--tt-surface-quiet);
+  --color-surface-high: var(--tt-stage);
+  --color-surface-highest: var(--tt-line);
+  --color-surface-variant: var(--tt-surface-quiet);
+  --color-background: var(--tt-canvas);
+  --color-on-background: var(--tt-ink);
+  --color-on-surface: var(--tt-ink);
+  --color-on-surface-variant: var(--tt-ink-soft);
+  --color-inverse-surface: var(--tt-ink);
+  --color-inverse-on-surface: var(--tt-surface);
+  --color-outline: var(--tt-ink-muted);
+  --color-outline-variant: var(--tt-line);
+  --color-primary: var(--tt-link);
+  --color-on-primary: var(--tt-surface);
+  --color-primary-container: var(--tt-ink);
+  --color-on-primary-container: var(--tt-surface);
+  --color-secondary: var(--tt-ink-soft);
+  --color-on-secondary: var(--tt-surface);
+  --color-secondary-container: var(--tt-surface-quiet);
+  --color-on-secondary-container: var(--tt-ink-soft);
+  --color-tertiary: var(--tt-ink-soft);
+  --color-on-tertiary: var(--tt-surface);
+  --color-tertiary-container: var(--tt-stage);
+  --color-on-tertiary-container: var(--tt-ink-soft);
   --color-error: #ba1a1a;
   --color-on-error: #ffffff;
   --color-error-container: #ffdad6;
   --color-on-error-container: #93000a;
 
-  /* 정보/강조(파란) 톤. 관리자 화면의 활성·안내 상태에 사용하며 값은 이 토큰으로만 참조한다. */
-  --color-info: #2563eb;
-  --color-info-strong: #1d4ed8;
-  --color-info-container: #eff6ff;
-  --color-info-container-high: #dbeafe;
-  --color-info-outline: #bfdbfe;
-  --color-info-outline-strong: #93c5fd;
-  --color-on-info-container: #1e3a8a;
-  --color-on-info-container-variant: #475569;
+  --color-info: var(--tt-link);
+  --color-info-strong: var(--tt-ink);
+  --color-info-container: var(--tt-surface-faint);
+  --color-info-container-high: var(--tt-surface-quiet);
+  --color-info-outline: var(--tt-line);
+  --color-info-outline-strong: var(--tt-line-strong);
+  --color-on-info-container: var(--tt-ink);
+  --color-on-info-container-variant: var(--tt-ink-soft);
 
-  --font-display: "Plus Jakarta Sans", "Segoe UI", sans-serif;
-  --font-body: "Manrope", "Noto Sans KR", "Segoe UI", sans-serif;
+  --font-display: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
+  --font-body: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
 
   --radius-sm: 0.25rem;
   --radius-default: 0.5rem;
@@ -88,14 +72,20 @@
   box-sizing: border-box;
 }
 
-html {
+:root {
   color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {
   background: var(--color-background);
   color: var(--color-on-background);
   font-family: var(--font-body);
+  word-break: keep-all;
+  letter-spacing: -0.01em;
 }
 
 button,
@@ -134,26 +124,6 @@ select {
   height: 1.125rem;
   border: 2px solid #ffffff;
   box-shadow: 0 2px 6px rgb(15 23 42 / 0.25);
-}
-
-@keyframes radix-popover-in {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes radix-dialog-overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes radix-dialog-content-in {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes radix-tooltip-in {
-  from { opacity: 0; transform: translateX(-4px) scale(0.98); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
 }
 
 @keyframes signup-email-form-in {
@@ -205,41 +175,38 @@ select {
   to { background-position: -200% 0; }
 }
 
-.radix-popover-content[data-state="open"] { animation: radix-popover-in 150ms ease-out; }
-.radix-dialog-overlay[data-state="open"] { animation: radix-dialog-overlay-in 160ms ease-out; }
-.radix-dialog-content[data-state="open"] { animation: radix-dialog-content-in 180ms ease-out; }
-.radix-tooltip-content[data-state="delayed-open"],
-.radix-tooltip-content[data-state="instant-open"] { animation: radix-tooltip-in 140ms ease-out; }
+/* Radix popover / dialog / tooltip enter and exit: see tool-ui.css. */
 
-.preview-selection-motion[data-selection-pulse="0"] [class*="ring-[#60a5fa]"],
-.preview-selection-motion[data-selection-pulse="0"] [class*="border-[#60a5fa]"] {
+.preview-selection-motion[data-selection-pulse="0"] [class~="ring-tt-selection"],
+.preview-selection-motion[data-selection-pulse="0"] [class~="ring-tt-selection/65"],
+.preview-selection-motion[data-selection-pulse="0"] [class~="border-tt-selection"] {
   animation:
     preview-selection-pulse 520ms ease-out,
     preview-selection-ring-pop 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.preview-selection-motion[data-selection-pulse="1"] [class*="ring-[#60a5fa]"],
-.preview-selection-motion[data-selection-pulse="1"] [class*="border-[#60a5fa]"] {
+.preview-selection-motion[data-selection-pulse="1"] [class~="ring-tt-selection"],
+.preview-selection-motion[data-selection-pulse="1"] [class~="ring-tt-selection/65"],
+.preview-selection-motion[data-selection-pulse="1"] [class~="border-tt-selection"] {
   animation:
     preview-selection-pulse-alt 520ms ease-out,
     preview-selection-ring-pop-alt 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .skeleton-shimmer {
-  background-image: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, 0.9) 50%, transparent 62%);
+  background-image: linear-gradient(100deg, transparent 38%, color-mix(in srgb, var(--tt-surface) 90%, transparent) 50%, transparent 62%);
   background-size: 200% 100%;
   background-repeat: no-repeat;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .radix-popover-content,
-  .radix-dialog-overlay,
-  .radix-dialog-content,
-  .radix-tooltip-content,
-  .preview-selection-motion [class*="ring-[#60a5fa]"],
-  .preview-selection-motion [class*="border-[#60a5fa]"] { animation: none !important; }
+  .preview-selection-motion [class~="ring-tt-selection"],
+  .preview-selection-motion [class~="ring-tt-selection/65"],
+  .preview-selection-motion [class~="border-tt-selection"] { animation: none !important; }
 
   /* 띠를 멈추기만 하면 밝은 부분이 그 자리에 굳는다. gradient 자체를 걷어 내 평평한 블록으로 남긴다. */
   .skeleton-shimmer { animation: none !important; background-image: none !important; }
 }
+
+h1, h2, h3 { letter-spacing: -0.02em; }

@@ -1,0 +1,642 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AiEngineClientError,
+  createAiJob,
+  downloadAiJobResult,
+  fetchAiEngineConfig,
+  getAiJobStatus,
+  loadFixtureEngineResult,
+  summarizeJobProgress,
+  requestAiRevision,
+  type EditableKind,
+  type EngineRevisionSummary,
+  type EngineRevisionResponse,
+  type AiBubbleStructureOption,
+  type AiEngineConfig,
+  type EngineJobStatus,
+} from "@/lib/theme/engineResult/client";
+import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
+import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
+
+import { classifyAiFailure, type AiFailureKind } from "@/lib/theme/engineResult/failureKind";
+import { createFirstPreviewReporter, trackAiGenerationStarted, type AiEntry } from "@/lib/analytics/aiFunnel";
+import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+export type AiJobRequestMode = "create" | "followup";
+export type AiRevisionInput = { jobId: string; instruction: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[] };
+export type AiRevisionStaged = { jobId: string; revision: EngineRevisionSummary; manifest: EngineResultManifest; files: Map<string, Blob>; changedSlotIds: string[]; since: number };
+export type AiRevisionPhase =
+  | { phase: "idle" | "asking" }
+  | { phase: "confirm"; input: AiRevisionInput; response: Extract<EngineRevisionResponse, { status: "confirm" }> }
+  | { phase: "answered"; response: Extract<EngineRevisionResponse, { status: "unsupported" | "nothing" | "busy" }> }
+  | { phase: "running" | "downloading"; revision: EngineRevisionSummary }
+  | { phase: "staged"; staged: AiRevisionStaged }
+  | { phase: "failed"; status?: number; message: string; revision?: EngineRevisionSummary };
+type RevisionOptions = { appliedRevision: number; reuse?: ReadonlyMap<string, Blob> };
+
+export type AiJobSubmitPayload = {
+  concept: string;
+  quality: number;
+  bubbleStructure: AiBubbleStructureOption;
+  files: File[];
+  mode?: AiJobRequestMode;
+  targetJobId?: string;
+  idempotencyKey?: string;
+};
+
+export type AiStagedResult = {
+  source: "engine" | "fixture";
+  jobId: string;
+  title: string;
+  manifest: EngineResultManifest;
+  files: Map<string, Blob>;
+};
+
+export type AiSubmittedRequest = {
+  quality?: number;
+  concept: string;
+  createdAt: string;
+  mode: AiJobRequestMode;
+};
+
+export type AiJobProgressState =
+  | "idle"
+  | "submitting"
+  | "queued"
+  | "running"
+  | "downloading"
+  | "ready"
+  | "failed"
+  | "cancelled";
+
+export type AiJobProgressSnapshot = {
+  state: AiJobProgressState;
+  text: string;
+  busy: boolean;
+  hasUnreadReady: boolean;
+};
+
+export type UseAiJobOptions = {
+  restoredProject?: import("@/lib/theme/engineResult/aiProject").AiProjectState;
+  platform?: import("@/lib/theme/types").ThemePlatform;
+  enabled?: boolean;
+  panelOpen?: boolean;
+};
+
+/**
+ * Derive a header/badge progress summary from the current AI job state.
+ */
+export function deriveAiJobProgress(input: {
+  submitting: boolean;
+  downloading: boolean;
+  pollingJobId: string | null;
+  jobStatus: EngineJobStatus | null;
+  error: string | null;
+  cancelled: boolean;
+  staged: AiStagedResult | null;
+  applied: boolean;
+  hasUnreadReady: boolean;
+  revisionPhase?: AiRevisionPhase;
+}): AiJobProgressSnapshot {
+  const revision = input.revisionPhase;
+  if (revision?.phase === "running" || revision?.phase === "downloading" || revision?.phase === "asking") {
+    const labels = { character: "캐릭터", partner: "상대", background: "채팅 배경" };
+    return { state: "running", text: revision.phase === "running" ? `수정 중 · ${revision.revision.targets.map((k) => labels[k]).join(", ")}` : "수정 결과 준비 중", busy: true, hasUnreadReady: false };
+  }
+  if (revision?.phase === "staged") return { state: "ready", text: "수정 결과 준비됨", busy: false, hasUnreadReady: input.hasUnreadReady };
+  if (revision?.phase === "failed") return { state: "failed", text: revision.message, busy: false, hasUnreadReady: false };
+  if (input.submitting) {
+    return { state: "submitting", text: "요청 보내는 중", busy: true, hasUnreadReady: false };
+  }
+  if (input.downloading) {
+    return { state: "downloading", text: "결과 파일 다운로드 중", busy: true, hasUnreadReady: false };
+  }
+  if (input.pollingJobId !== null) {
+    if (!input.jobStatus || input.jobStatus.status === "created") {
+      return { state: "queued", text: "생성 대기 중", busy: true, hasUnreadReady: false };
+    }
+    if (input.jobStatus.status === "failed") {
+      return { state: "failed", text: "생성 실패", busy: false, hasUnreadReady: false };
+    }
+    // 완료 상태와 단계 사이 공백 문구는 패널과 같은 규칙을 사용한다.
+    const summary = summarizeJobProgress(input.jobStatus);
+    return { state: "running", text: summary.text, busy: true, hasUnreadReady: false };
+  }
+  if (input.error || input.jobStatus?.status === "failed") {
+    return { state: "failed", text: "생성 실패", busy: false, hasUnreadReady: false };
+  }
+  if (input.cancelled) {
+    return { state: "cancelled", text: "", busy: false, hasUnreadReady: false };
+  }
+  if (input.staged && !input.applied) {
+    return {
+      state: "ready",
+      text: "결과 준비됨",
+      busy: false,
+      hasUnreadReady: input.hasUnreadReady,
+    };
+  }
+  return { state: "idle", text: "", busy: false, hasUnreadReady: false };
+}
+
+const ACTIVE_JOB_TTL_MS = 30 * 60_000;
+
+type ActiveJobRecord = {
+  jobId: string;
+  concept: string;
+  startedAt: number;
+};
+
+function writeActiveJob(record: ActiveJobRecord): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(aiActiveJobStorageKey, JSON.stringify(record));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearActiveJob(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(aiActiveJobStorageKey);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readActiveJob(now = Date.now()): ActiveJobRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(aiActiveJobStorageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveJobRecord> | null;
+    if (
+      !parsed ||
+      typeof parsed.jobId !== "string" ||
+      !parsed.jobId.trim() ||
+      typeof parsed.concept !== "string" ||
+      typeof parsed.startedAt !== "number" ||
+      !Number.isFinite(parsed.startedAt) ||
+      now - parsed.startedAt > ACTIVE_JOB_TTL_MS
+    ) {
+      window.sessionStorage.removeItem(aiActiveJobStorageKey);
+      return null;
+    }
+    return { jobId: parsed.jobId, concept: parsed.concept, startedAt: parsed.startedAt };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Manage AI theme generation requests, polling, result downloads, and progress state
+ * above the drawer UI so header progress and toggle badges stay active even when
+ * the side panel is closed or unmounted.
+ */
+export function useAiJob(options: UseAiJobOptions = {}) {
+  const platformRef = useRef(options.platform ?? "unknown");
+  platformRef.current = options.platform ?? "unknown";
+  const metricRef = useRef<ReturnType<typeof createFirstPreviewReporter> | null>(null);
+  const [generationFailure, setGenerationFailure] = useState<{ kind: AiFailureKind } | null>(null);
+  const failGeneration = useCallback((cause: unknown, issueKind?: string) => {
+    const kind = classifyAiFailure({ code: cause instanceof AiEngineClientError ? cause.code : undefined, status: cause instanceof AiEngineClientError ? cause.status : undefined, kind: issueKind, network: cause instanceof TypeError });
+    setGenerationFailure({ kind });
+    metricRef.current?.report("failed", kind);
+  }, []);
+  const hydrationEpoch = useRef(0);
+  const enabled = options.enabled ?? true;
+  const panelOpen = options.panelOpen ?? false;
+  const panelOpenRef = useRef(panelOpen);
+  panelOpenRef.current = panelOpen;
+
+  const [config, setConfig] = useState<AiEngineConfig | null>(null);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [submittedRequest, setSubmittedRequest] = useState<AiSubmittedRequest | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [pollingJobId, setPollingJobId] = useState<string | null>(null);
+  const [jobStatus, setJobStatus] = useState<EngineJobStatus | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [staged, setStaged] = useState<AiStagedResult | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const [applied, setApplied] = useState(false);
+  const [unreadReady, setUnreadReady] = useState(false);
+  const [canRetry, setCanRetry] = useState(false);
+  const [revisionPhase, setRevisionPhase] = useState<AiRevisionPhase>({ phase: "idle" });
+  const revisionEpoch = useRef(0);
+  const revisionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastRevisionRef = useRef<{ input: AiRevisionInput; key: string; opts: RevisionOptions } | null>(null);
+  const cancelRevisionPolling = useCallback(() => {
+    revisionEpoch.current += 1;
+    if (revisionTimer.current !== null) clearTimeout(revisionTimer.current);
+    revisionTimer.current = null;
+  }, []);
+  useEffect(() => cancelRevisionPolling, [cancelRevisionPolling]);
+  const clearRevision = useCallback(() => {
+    cancelRevisionPolling(); lastRevisionRef.current = null;
+    setRevisionPhase({ phase: "idle" });
+  }, [cancelRevisionPolling]);
+  const pollRevision = useCallback((jobId: string, revisionId: string, opts: RevisionOptions) => {
+    const epoch = revisionEpoch.current;
+    let attempt = 0;
+    const poll = async () => {
+      try {
+        const status = await getAiJobStatus(jobId);
+        if (epoch !== revisionEpoch.current) return;
+        const revision = status.revisions?.find((r) => r.id === revisionId);
+        if (!revision) throw new Error("수정 기록을 찾지 못했어요.");
+        if (revision.state === "failed") {
+          setRevisionPhase({ phase: "failed", message: revision.failures[0]?.whatKo ?? "수정에 실패했어요.", revision }); return;
+        }
+        if ((revision.state === "succeeded" || revision.state === "partial") && revision.links?.manifest) {
+          setRevisionPhase({ phase: "downloading", revision });
+          const result = await downloadAiJobResult(jobId, { since: opts.appliedRevision, reuse: opts.reuse });
+          if (epoch !== revisionEpoch.current) return;
+          if (!result.changes || result.changes.since !== opts.appliedRevision) throw new Error("변경된 슬롯 정보를 확인하지 못했어요.");
+          setRevisionPhase({ phase: "staged", staged: { jobId, revision, manifest: result.manifest, files: result.files, changedSlotIds: result.changes.slotIds, since: result.changes.since } });
+          setUnreadReady(!panelOpenRef.current); return;
+        }
+        setRevisionPhase({ phase: "running", revision });
+        const delay = Math.min(5000, 3000 + Math.floor(++attempt / 3) * 1000) * (document.hidden ? 2 : 1);
+        revisionTimer.current = setTimeout(() => { void poll(); }, delay);
+      } catch (cause) {
+        if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 상태를 확인하지 못했어요." });
+      }
+    };
+    void poll();
+  }, []);
+  const sendRevision = useCallback(async (input: AiRevisionInput, opts: RevisionOptions, key: string): Promise<boolean> => {
+    cancelRevisionPolling();
+    const epoch = revisionEpoch.current;
+    lastRevisionRef.current = { input, opts, key };
+    setRevisionPhase({ phase: "asking" });
+    setSubmittedRequest({ concept: input.instruction, mode: "followup", createdAt: new Date().toISOString() });
+    try {
+      const { jobId, ...body } = input;
+      const { response } = await requestAiRevision(jobId, { ...body, idempotencyKey: key });
+      if (epoch !== revisionEpoch.current) return false;
+      if (response.status === "confirm") setRevisionPhase({ phase: "confirm", input, response });
+      else if (response.status === "queued") {
+        setRevisionPhase({ phase: "running", revision: response.revision });
+        pollRevision(jobId, response.revision.id, opts);
+      } else if (response.status !== "ready") setRevisionPhase({ phase: "answered", response });
+      else throw new Error("수정 요청이 실행되지 않았어요.");
+      return true;
+    } catch (cause) {
+      if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 요청에 실패했어요." });
+      return false;
+    }
+  }, [cancelRevisionPolling, pollRevision]);
+  const submitRevision = useCallback((input: AiRevisionInput, opts: RevisionOptions) => sendRevision(input, opts, `rev-${crypto.randomUUID()}`), [sendRevision]);
+  const confirmRevision = useCallback((kinds: EditableKind[]) => {
+    const last = lastRevisionRef.current;
+    return last ? submitRevision({ ...last.input, confirmedKinds: kinds }, last.opts) : Promise.resolve(false);
+  }, [submitRevision]);
+  const retryRevision = useCallback(() => {
+    const last = lastRevisionRef.current;
+    return last ? sendRevision(last.input, last.opts, last.key) : Promise.resolve(false);
+  }, [sendRevision]);
+  const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number) => {
+    cancelRevisionPolling(); pollRevision(jobId, revisionId, { appliedRevision });
+  }, [cancelRevisionPolling, pollRevision]);
+  const pauseRevisionPolling = useCallback(() => {
+    cancelRevisionPolling();
+    setRevisionPhase({ phase: "idle" });
+    setNotice("상태 확인만 멈췄어요. 수정은 엔진에서 계속돼요.");
+  }, [cancelRevisionPolling]);
+
+  const pollTimerRef = useRef<number | null>(null);
+  const cancelledRef = useRef(false);
+  const lastInputRef = useRef<AiJobSubmitPayload | null>(null);
+  const pollingJobIdRef = useRef<string | null>(null);
+  const stagedJobIdRef = useRef<string | null>(null);
+  pollingJobIdRef.current = pollingJobId;
+  stagedJobIdRef.current = staged?.source === "engine" ? staged.jobId : null;
+
+  useEffect(() => {
+    if (panelOpen) {
+      setUnreadReady(false);
+    }
+  }, [panelOpen]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    fetchAiEngineConfig()
+      .then((value) => {
+        if (active) {
+          setConfig(value);
+          setConfigError(null);
+        }
+      })
+      .catch((cause) => {
+        if (active) {
+          setConfig({ engineConfigured: false, engineHost: null });
+          setConfigError(cause instanceof Error ? cause.message : "엔진 설정을 확인하지 못했습니다.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [enabled]);
+
+  const stopPolling = useCallback(() => {
+    cancelledRef.current = true;
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    setPollingJobId(null);
+  }, []);
+
+  useEffect(() => stopPolling, [stopPolling]);
+
+  const startPolling = useCallback((jobId: string, title: string, concept = title, startedAt = Date.now()) => {
+    setGenerationFailure(null);
+    cancelledRef.current = false;
+    setCancelled(false);
+    pollingJobIdRef.current = jobId;
+    setPollingJobId(jobId);
+    setError(null);
+    setNotice(null);
+    writeActiveJob({ jobId, concept, startedAt });
+
+    let attempt = 0;
+
+    const pollOnce = async () => {
+      if (cancelledRef.current) return;
+      try {
+        const status = await getAiJobStatus(jobId);
+        if (cancelledRef.current) return;
+        setJobStatus(status);
+
+        if (status.done) {
+          pollingJobIdRef.current = null;
+          setPollingJobId(null);
+          clearActiveJob();
+          if (status.status === "failed") {
+            failGeneration(undefined, status.issues[0]?.kind);
+            const firstIssue = status.issues[0]?.whatKo;
+            setError(firstIssue || "AI 테마 생성이 실패했습니다.");
+            return;
+          }
+          setDownloading(true);
+          try {
+            const result = await downloadAiJobResult(jobId);
+            if (cancelledRef.current) return;
+            setStaged({
+              source: "engine",
+              jobId,
+              title,
+              manifest: result.manifest,
+              files: result.files,
+            });
+            metricRef.current?.report("ready");
+            setApplied(false);
+            setUnreadReady(!panelOpenRef.current);
+            setNotice("결과를 불러왔습니다. 확인 후 /edit에 적용할 수 있습니다.");
+          } catch (downloadCause) {
+            if (!cancelledRef.current) {
+              failGeneration(downloadCause);
+              setError(downloadCause instanceof Error ? downloadCause.message : "결과를 가져오지 못했습니다.");
+            }
+          } finally {
+            if (!cancelledRef.current) setDownloading(false);
+          }
+          return;
+        }
+
+        attempt += 1;
+        const baseDelay = Math.min(5000, 3000 + Math.floor(attempt / 3) * 1000);
+        const delay = typeof document !== "undefined" && document.hidden ? baseDelay * 2 : baseDelay;
+        pollTimerRef.current = window.setTimeout(() => {
+          void pollOnce();
+        }, delay);
+      } catch (cause) {
+        if (cancelledRef.current) return;
+        pollingJobIdRef.current = null;
+        setPollingJobId(null);
+        clearActiveJob();
+        failGeneration(cause);
+        setError(cause instanceof Error ? cause.message : "작업 상태를 조회하지 못했습니다.");
+      }
+    };
+
+    void pollOnce();
+  }, [failGeneration]);
+
+  const resume = useCallback(
+    (input: { jobId: string; concept: string; quality?: number; startedAt?: number; entry?: AiEntry; automatic?: boolean }) => {
+      hydrationEpoch.current += 1;
+      const normalizedJobId = input.jobId.trim();
+      if (!normalizedJobId) return;
+      if (pollingJobIdRef.current === normalizedJobId || stagedJobIdRef.current === normalizedJobId) {
+        return;
+      }
+      metricRef.current = input.automatic ? null : createFirstPreviewReporter({ entry: input.entry ?? "edit_panel", platform: platformRef.current, startedAt: input.startedAt ?? Date.now() });
+      stopPolling();
+      setApplied(false);
+      setUnreadReady(false);
+      setJobStatus(null);
+      setStaged(null);
+      setSubmittedRequest({
+        concept: input.concept,
+        quality: input.quality,
+        createdAt: new Date().toISOString(),
+        mode: "create",
+      });
+      setCanRetry(false);
+      startPolling(normalizedJobId, input.concept.trim().slice(0, 24) || "AI 테마", input.concept, input.startedAt);
+    },
+    [startPolling, stopPolling],
+  );
+
+  useEffect(() => {
+    if (!enabled) return;
+    if (pollingJobIdRef.current || stagedJobIdRef.current) return;
+    const activeJob = readActiveJob();
+    if (activeJob) {
+      resume({ jobId: activeJob.jobId, concept: activeJob.concept, startedAt: activeJob.startedAt, automatic: true });
+    }
+  }, [enabled, resume]);
+
+  const restoredProject = options.restoredProject;
+  const restoredJobId = restoredProject?.jobId;
+  const restoredPrompt = restoredProject?.prompt;
+  const restoredQuality = restoredProject?.quality;
+  const restoredAt = restoredProject?.appliedAt;
+  const restoredScopeRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (pollingJobIdRef.current) return;
+    if (restoredScopeRef.current !== restoredJobId) {
+      restoredScopeRef.current = restoredJobId;
+      if (stagedJobIdRef.current !== restoredJobId) {
+        setStaged(null);
+        stagedJobIdRef.current = null;
+        setSubmittedRequest(null);
+        setApplied(false);
+      }
+    }
+    if (!enabled || !restoredJobId || stagedJobIdRef.current === restoredJobId) return;
+    let active = true;
+    const epoch = hydrationEpoch.current;
+    setSubmittedRequest(restoredPrompt?.trim() ? { concept: restoredPrompt, quality: restoredQuality, createdAt: restoredAt ?? new Date().toISOString(), mode: "create" } : null);
+    setApplied(true);
+    void downloadAiJobResult(restoredJobId).then(result => {
+      if (!active || epoch !== hydrationEpoch.current) return;
+      setStaged({ source: "engine", jobId: restoredJobId, title: result.manifest.plan.titleKo ?? "AI 테마", manifest: result.manifest, files: result.files });
+    }).catch(() => { /* Saved metadata remains usable when the local engine is offline. */ });
+    return () => { active = false; };
+  }, [enabled, restoredJobId, restoredPrompt, restoredQuality, restoredAt]);
+
+  const submit = useCallback(
+    async (payload: AiJobSubmitPayload): Promise<boolean> => {
+      hydrationEpoch.current += 1;
+      const startedAt = Date.now();
+      metricRef.current = null;
+      setGenerationFailure(null);
+      stopPolling();
+      cancelRevisionPolling();
+      setRevisionPhase({ phase: "idle" });
+      setSubmitting(true);
+      setCancelled(false);
+      setApplied(false);
+      setUnreadReady(false);
+      setError(null);
+      setNotice(null);
+      setJobStatus(null);
+      setStaged(null);
+      const mode = payload.mode ?? "create";
+      setSubmittedRequest({ concept: payload.concept, quality: payload.quality, createdAt: new Date().toISOString(), mode });
+      lastInputRef.current = { ...payload, mode };
+      setCanRetry(true);
+
+      try {
+        const { jobId } = await createAiJob({
+          concept: payload.concept,
+          quality: payload.quality,
+          bubbleStructure: payload.bubbleStructure,
+          references: payload.files,
+          idempotencyKey: payload.idempotencyKey,
+        });
+        trackAiGenerationStarted({ entry: "edit_panel", platform: platformRef.current, has_references: payload.files.length > 0, reference_count: payload.files.length });
+        metricRef.current = createFirstPreviewReporter({ entry: "edit_panel", platform: platformRef.current, startedAt });
+        startPolling(jobId, payload.concept.trim().slice(0, 24) || "AI 테마", payload.concept, startedAt);
+        return true;
+      } catch (cause) {
+        if (cause instanceof AiEngineClientError && cause.code === "ENGINE_NOT_CONFIGURED") {
+          setConfig({ engineConfigured: false, engineHost: null });
+        }
+        failGeneration(cause);
+        trackAnalyticsEvent("ai_prompt_failed", { code: cause instanceof AiEngineClientError ? cause.code ?? "AI_PROMPT_FAILED" : "AI_PROMPT_FAILED" });
+        clearActiveJob();
+        setError(cause instanceof Error ? cause.message : "AI 테마 생성 요청에 실패했습니다.");
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [startPolling, stopPolling, cancelRevisionPolling, failGeneration],
+  );
+
+  const retry = useCallback(async (): Promise<boolean> => {
+    if (!lastInputRef.current) return false;
+    return submit(lastInputRef.current);
+  }, [submit]);
+
+  const cancel = useCallback(() => {
+    metricRef.current?.report("cancelled");
+    setGenerationFailure(null);
+    stopPolling();
+    clearActiveJob();
+    setError(null);
+    setCancelled(true);
+    setNotice("진행 중인 상태 확인을 취소했습니다.");
+  }, [stopPolling]);
+
+  const loadFixture = useCallback(() => {
+    stopPolling();
+    metricRef.current = null;
+    setGenerationFailure(null);
+    setError(null);
+    setCancelled(false);
+    try {
+      const fixtureResult = loadFixtureEngineResult();
+      setStaged({
+        source: "fixture",
+        jobId: fixtureResult.manifest.jobId,
+        title: fixtureResult.manifest.plan.titleKo ?? "테스트 픽스처 테마",
+        manifest: fixtureResult.manifest,
+        files: fixtureResult.files,
+      });
+      setApplied(false);
+      setUnreadReady(!panelOpenRef.current);
+      setNotice("로컬 테스트 픽스처를 불러왔습니다. /edit에 적용해 흐름을 확인할 수 있습니다.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "픽스처를 불러오지 못했습니다.");
+    }
+  }, [stopPolling]);
+
+  const markReadySeen = useCallback(() => {
+    setUnreadReady(false);
+  }, []);
+
+  const markApplied = useCallback(() => {
+    clearActiveJob();
+    setUnreadReady(false);
+    setApplied(true);
+  }, []);
+
+  const lastJobId = pollingJobId ?? jobStatus?.id ?? (staged?.source === "engine" ? staged.jobId : null) ?? options.restoredProject?.jobId ?? null;
+  const isGenerating = submitting || pollingJobId !== null || downloading;
+
+  const progress = useMemo(
+    () =>
+      deriveAiJobProgress({
+        submitting,
+        downloading,
+        pollingJobId,
+        jobStatus,
+        error,
+        cancelled,
+        staged,
+        applied,
+        hasUnreadReady: unreadReady,
+        revisionPhase,
+      }),
+    [applied, cancelled, downloading, error, jobStatus, pollingJobId, staged, submitting, unreadReady, revisionPhase],
+  );
+
+  return {
+    revisionPhase, submitRevision, confirmRevision, retryRevision, cancelRevisionPolling: pauseRevisionPolling, clearRevision, resumeRevision,
+    generationFailure,
+    config,
+    configError,
+    submittedRequest,
+    submitting,
+    pollingJobId,
+    jobStatus,
+    downloading,
+    isGenerating,
+    error,
+    notice,
+    staged,
+    lastJobId,
+    canRetry,
+    progress,
+    submit,
+    resume,
+    retry,
+    cancel,
+    loadFixture,
+    markReadySeen,
+    markApplied,
+    setError,
+    setNotice,
+  };
+}
+
+export type UseAiJobReturn = ReturnType<typeof useAiJob>;

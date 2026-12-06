@@ -1,3 +1,4 @@
+import { baseCandidateId, rebaseOwnedId } from "@/lib/theme/role/ownedId";
 import { disabledImageCandidateId, getDefaultSelectedCandidate, getResolvedColor, type SlotCandidateSelections, type SlotColors } from "@/lib/theme/project/state";
 import { normalizeThemeDraft, type PersistedThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -34,7 +35,7 @@ export function normalizeLegacyColorOverrides(
   // 제거하므로, 순서를 바꾸면 옛 값이 그대로 굳는다.
   const nextColors = restoreDerivedColorLinks(remappedColors, candidateSelections, context);
   for (const [slotId, selectedId] of Object.entries(candidateSelections)) {
-    if ((slotId === "android-main-background" || slotId === "ios-main-background-image") && selectedId === `${slotId}:base`) {
+    if ((slotId === "android-main-background" || slotId === "ios-main-background-image") && selectedId === baseCandidateId(slotId)) {
       candidateSelections[slotId] = disabledImageCandidateId;
       continue;
     }
@@ -160,7 +161,8 @@ function remapSelections(source: SlotCandidateSelections, mapping: Record<string
   for (const [slotId, selectedId] of Object.entries(next)) {
     if (!selectedId) continue;
     for (const [legacyId, nextId] of Object.entries(mapping)) {
-      if (selectedId.startsWith(`${legacyId}:`)) next[slotId] = `${nextId}:${selectedId.slice(legacyId.length + 1)}`;
+      const rebased = rebaseOwnedId(selectedId, legacyId, nextId);
+      if (rebased !== undefined) next[slotId] = rebased;
     }
   }
   return next;

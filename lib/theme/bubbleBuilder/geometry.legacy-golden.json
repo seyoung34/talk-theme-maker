@@ -1,0 +1,962 @@
+{
+  "square defaults / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 78,
+        "y": 75,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 91,
+        "y": 86,
+        "width": 69,
+        "height": 58
+      },
+      "stretch": {
+        "x": 125,
+        "y": 115
+      },
+      "radius": 0
+    }
+  },
+  "square defaults / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 78,
+        "y": 65,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 91,
+        "y": 76,
+        "width": 69,
+        "height": 38
+      },
+      "stretch": {
+        "x": 125,
+        "y": 95
+      },
+      "radius": 0
+    }
+  },
+  "rounded defaults / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 78,
+        "y": 75,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 98,
+        "y": 93,
+        "width": 55,
+        "height": 44
+      },
+      "stretch": {
+        "x": 125,
+        "y": 115
+      },
+      "radius": 24
+    }
+  },
+  "rounded defaults / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 78,
+        "y": 65,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 98,
+        "y": 83,
+        "width": 55,
+        "height": 24
+      },
+      "stretch": {
+        "x": 125,
+        "y": 95
+      },
+      "radius": 24
+    }
+  },
+  "capsule defaults / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 78,
+        "y": 75,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 106,
+        "y": 98,
+        "width": 39,
+        "height": 34
+      },
+      "stretch": {
+        "x": 125,
+        "y": 115
+      },
+      "radius": 40
+    }
+  },
+  "capsule defaults / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 78,
+        "y": 65,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 100,
+        "y": 83,
+        "width": 51,
+        "height": 24
+      },
+      "stretch": {
+        "x": 125,
+        "y": 95
+      },
+      "radius": 30
+    }
+  },
+  "circle defaults / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 85,
+        "y": 75,
+        "width": 80,
+        "height": 80
+      },
+      "content": {
+        "x": 113,
+        "y": 98,
+        "width": 24,
+        "height": 34
+      },
+      "stretch": {
+        "x": 125,
+        "y": 115
+      },
+      "radius": 40
+    }
+  },
+  "circle defaults / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 95,
+        "y": 65,
+        "width": 60,
+        "height": 60
+      },
+      "content": {
+        "x": 113,
+        "y": 83,
+        "width": 24,
+        "height": 24
+      },
+      "stretch": {
+        "x": 125,
+        "y": 95
+      },
+      "radius": 30
+    }
+  },
+  "you side / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 78,
+        "y": 75,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 98,
+        "y": 93,
+        "width": 55,
+        "height": 44
+      },
+      "stretch": {
+        "x": 125,
+        "y": 115
+      },
+      "radius": 24
+    }
+  },
+  "you side / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 78,
+        "y": 65,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 98,
+        "y": 83,
+        "width": 55,
+        "height": 24
+      },
+      "stretch": {
+        "x": 125,
+        "y": 95
+      },
+      "radius": 24
+    }
+  },
+  "bodyScale 0.7 / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 28,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 92,
+        "y": 87,
+        "width": 67,
+        "height": 56
+      },
+      "content": {
+        "x": 112,
+        "y": 103,
+        "width": 27,
+        "height": 24
+      },
+      "stretch": {
+        "x": 125,
+        "y": 115
+      },
+      "radius": 24
+    }
+  },
+  "bodyScale 0.7 / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 21,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 92,
+        "y": 74,
+        "width": 67,
+        "height": 42
+      },
+      "content": {
+        "x": 112,
+        "y": 83,
+        "width": 27,
+        "height": 24
+      },
+      "stretch": {
+        "x": 125,
+        "y": 95
+      },
+      "radius": 21
+    }
+  },
+  "bodyScale 1.4 / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 56,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 59,
+        "y": 59,
+        "width": 133,
+        "height": 112
+      },
+      "content": {
+        "x": 79,
+        "y": 77,
+        "width": 93,
+        "height": 76
+      },
+      "stretch": {
+        "x": 125,
+        "y": 115
+      },
+      "radius": 24
+    }
+  },
+  "bodyScale 1.4 / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 42,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 59,
+        "y": 53,
+        "width": 133,
+        "height": 84
+      },
+      "content": {
+        "x": 79,
+        "y": 71,
+        "width": 93,
+        "height": 48
+      },
+      "stretch": {
+        "x": 125,
+        "y": 95
+      },
+      "radius": 24
+    }
+  },
+  "bodyScale out of range / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 56,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 59,
+        "y": 59,
+        "width": 133,
+        "height": 112
+      },
+      "content": {
+        "x": 99,
+        "y": 87,
+        "width": 53,
+        "height": 56
+      },
+      "stretch": {
+        "x": 125,
+        "y": 115
+      },
+      "radius": 56
+    }
+  },
+  "bodyScale out of range / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 42,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 59,
+        "y": 53,
+        "width": 133,
+        "height": 84
+      },
+      "content": {
+        "x": 89,
+        "y": 77,
+        "width": 73,
+        "height": 36
+      },
+      "stretch": {
+        "x": 125,
+        "y": 95
+      },
+      "radius": 42
+    }
+  },
+  "canvas px / first": {
+    "canvasSize": {
+      "width": 210,
+      "height": 190
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 210,
+        "height": 190
+      },
+      "body": {
+        "x": 58,
+        "y": 55,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 78,
+        "y": 73,
+        "width": 55,
+        "height": 44
+      },
+      "stretch": {
+        "x": 105,
+        "y": 95
+      },
+      "radius": 24
+    }
+  },
+  "canvas px / group": {
+    "canvasSize": {
+      "width": 210,
+      "height": 190
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 210,
+        "height": 190
+      },
+      "body": {
+        "x": 58,
+        "y": 65,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 78,
+        "y": 83,
+        "width": 55,
+        "height": 24
+      },
+      "stretch": {
+        "x": 105,
+        "y": 95
+      },
+      "radius": 24
+    }
+  },
+  "canvas px clamped small / first": {
+    "canvasSize": {
+      "width": 150,
+      "height": 150
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 150,
+        "height": 150
+      },
+      "body": {
+        "x": 28,
+        "y": 35,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 48,
+        "y": 53,
+        "width": 55,
+        "height": 44
+      },
+      "stretch": {
+        "x": 75,
+        "y": 75
+      },
+      "radius": 24
+    }
+  },
+  "canvas px clamped small / group": {
+    "canvasSize": {
+      "width": 150,
+      "height": 150
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 150,
+        "height": 150
+      },
+      "body": {
+        "x": 28,
+        "y": 45,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 48,
+        "y": 63,
+        "width": 55,
+        "height": 24
+      },
+      "stretch": {
+        "x": 75,
+        "y": 75
+      },
+      "radius": 24
+    }
+  },
+  "canvas px clamped large / first": {
+    "canvasSize": {
+      "width": 300,
+      "height": 300
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 300,
+        "height": 300
+      },
+      "body": {
+        "x": 103,
+        "y": 110,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 123,
+        "y": 128,
+        "width": 55,
+        "height": 44
+      },
+      "stretch": {
+        "x": 150,
+        "y": 150
+      },
+      "radius": 24
+    }
+  },
+  "canvas px clamped large / group": {
+    "canvasSize": {
+      "width": 300,
+      "height": 300
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 300,
+        "height": 300
+      },
+      "body": {
+        "x": 103,
+        "y": 120,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 123,
+        "y": 138,
+        "width": 55,
+        "height": 24
+      },
+      "stretch": {
+        "x": 150,
+        "y": 150
+      },
+      "radius": 24
+    }
+  },
+  "legacy canvasScale / first": {
+    "canvasSize": {
+      "width": 300,
+      "height": 276
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 300,
+        "height": 276
+      },
+      "body": {
+        "x": 103,
+        "y": 98,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 123,
+        "y": 116,
+        "width": 55,
+        "height": 44
+      },
+      "stretch": {
+        "x": 150,
+        "y": 138
+      },
+      "radius": 24
+    }
+  },
+  "legacy canvasScale / group": {
+    "canvasSize": {
+      "width": 300,
+      "height": 228
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 300,
+        "height": 228
+      },
+      "body": {
+        "x": 103,
+        "y": 84,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 123,
+        "y": 102,
+        "width": 55,
+        "height": 24
+      },
+      "stretch": {
+        "x": 150,
+        "y": 114
+      },
+      "radius": 24
+    }
+  },
+  "legacy canvasScaleX/Y / first": {
+    "canvasSize": {
+      "width": 300,
+      "height": 184
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 300,
+        "height": 184
+      },
+      "body": {
+        "x": 103,
+        "y": 52,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 116,
+        "y": 63,
+        "width": 69,
+        "height": 58
+      },
+      "stretch": {
+        "x": 150,
+        "y": 92
+      },
+      "radius": 0
+    }
+  },
+  "legacy canvasScaleX/Y / group": {
+    "canvasSize": {
+      "width": 300,
+      "height": 152
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 300,
+        "height": 152
+      },
+      "body": {
+        "x": 103,
+        "y": 46,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 116,
+        "y": 57,
+        "width": 69,
+        "height": 38
+      },
+      "stretch": {
+        "x": 150,
+        "y": 76
+      },
+      "radius": 0
+    }
+  },
+  "body offset / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 90,
+        "y": 66,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 110,
+        "y": 84,
+        "width": 55,
+        "height": 44
+      },
+      "stretch": {
+        "x": 137,
+        "y": 106
+      },
+      "radius": 24
+    }
+  },
+  "body offset / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 90,
+        "y": 56,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 110,
+        "y": 74,
+        "width": 55,
+        "height": 24
+      },
+      "stretch": {
+        "x": 137,
+        "y": 86
+      },
+      "radius": 24
+    }
+  },
+  "body offset clamped / first": {
+    "canvasSize": {
+      "width": 250,
+      "height": 230
+    },
+    "radiusMax": 40,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 230
+      },
+      "body": {
+        "x": 155,
+        "y": 0,
+        "width": 95,
+        "height": 80
+      },
+      "content": {
+        "x": 175,
+        "y": 18,
+        "width": 55,
+        "height": 44
+      },
+      "stretch": {
+        "x": 202,
+        "y": 40
+      },
+      "radius": 24
+    }
+  },
+  "body offset clamped / group": {
+    "canvasSize": {
+      "width": 250,
+      "height": 190
+    },
+    "radiusMax": 30,
+    "geometry": {
+      "canvas": {
+        "width": 250,
+        "height": 190
+      },
+      "body": {
+        "x": 155,
+        "y": 0,
+        "width": 95,
+        "height": 60
+      },
+      "content": {
+        "x": 175,
+        "y": 18,
+        "width": 55,
+        "height": 24
+      },
+      "stretch": {
+        "x": 202,
+        "y": 30
+      },
+      "radius": 24
+    }
+  },
+  "scale + canvas + offset / first": {
+    "canvasSize": {
+      "width": 260,
+      "height": 220
+    },
+    "radiusMax": 36,
+    "geometry": {
+      "canvas": {
+        "width": 260,
+        "height": 220
+      },
+      "body": {
+        "x": 67,
+        "y": 89,
+        "width": 86,
+        "height": 72
+      },
+      "content": {
+        "x": 93,
+        "y": 111,
+        "width": 34,
+        "height": 28
+      },
+      "stretch": {
+        "x": 110,
+        "y": 125
+      },
+      "radius": 36
+    }
+  },
+  "scale + canvas + offset / group": {
+    "canvasSize": {
+      "width": 260,
+      "height": 220
+    },
+    "radiusMax": 27,
+    "geometry": {
+      "canvas": {
+        "width": 260,
+        "height": 220
+      },
+      "body": {
+        "x": 67,
+        "y": 98,
+        "width": 86,
+        "height": 54
+      },
+      "content": {
+        "x": 88,
+        "y": 113,
+        "width": 44,
+        "height": 24
+      },
+      "stretch": {
+        "x": 110,
+        "y": 125
+      },
+      "radius": 27
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { getOpaqueContentBox } from "@/lib/theme/bubbleBuilder/alphaBounds";
-import { crossesBubbleStretch, getAndroidBubbleMarkers, getBubbleDecorationContentRect, getBubbleDecorationLayers, getBubbleDecorationSize, getBubbleVariantGeometry, getIosBubbleGeometry, rectsOverlap } from "@/lib/theme/bubbleBuilder/geometry";
+import { crossesBubbleStretch, getAndroidBubbleMarkers, getBubbleDecorationContentRect, getBubbleDecorationLayers, getBubbleDecorationSize, getBubbleVariantDecorationLayers, getBubbleVariantGeometry, getIosBubbleGeometry, rectsOverlap } from "@/lib/theme/bubbleBuilder/geometry";
 import type { BubbleBuilderVariant, BubbleDecorationContentBox, BubbleDecorationLayer, BubbleFamilyDesignSpec, BubbleRect, GeneratedBubbleAsset, GeneratedBubbleDesign, GeneratedBubbleFamily } from "@/lib/theme/bubbleBuilder/types";
 import type { BubbleGeometry, Markers, ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
@@ -13,9 +13,10 @@ type GenerateBubbleAssetOptions = GenerateBubbleFamilyOptions & { variant: Bubbl
 
 type DecorationBitmap = { layer: BubbleDecorationLayer; bitmap: ImageBitmap; content: BubbleDecorationContentBox };
 
-async function loadDecorationBitmaps(spec: BubbleFamilyDesignSpec, decorationFiles?: Partial<Record<string, File>>): Promise<DecorationBitmap[]> {
+async function loadDecorationBitmaps(spec: BubbleFamilyDesignSpec, decorationFiles?: Partial<Record<string, File>>, variant?: BubbleBuilderVariant): Promise<DecorationBitmap[]> {
   if (!decorationFiles) return [];
-  const layers = getBubbleDecorationLayers(spec);
+  // v2-ext: a variant override replaces the side's layers for that variant.
+  const layers = variant ? getBubbleVariantDecorationLayers(spec, variant) : getBubbleDecorationLayers(spec);
   const loaded = await Promise.all(
     layers.map(async (layer) => {
       const file = decorationFiles[layer.id];
@@ -33,7 +34,7 @@ function closeDecorationBitmaps(decorations: DecorationBitmap[]) {
 }
 
 export async function generateBubbleAsset({ spec, platform, variant, decorationFiles }: GenerateBubbleAssetOptions): Promise<GeneratedBubbleDesign> {
-  const decorations = await loadDecorationBitmaps(spec, decorationFiles);
+  const decorations = await loadDecorationBitmaps(spec, decorationFiles, variant);
   try {
     const { asset, warnings } = await renderBubbleAsset(spec, platform, variant, decorations);
     return { spec, asset, warnings };
@@ -44,11 +45,13 @@ export async function generateBubbleAsset({ spec, platform, variant, decorationF
 
 export async function generateBubbleFamily({ spec, platform, decorationFiles }: GenerateBubbleFamilyOptions): Promise<GeneratedBubbleFamily> {
   const decorations = await loadDecorationBitmaps(spec, decorationFiles);
+  // v2-ext: continuation bubbles get decorations only when variants.group.decorations is set.
+  const groupDecorations = spec.design.variants?.group?.decorations ? await loadDecorationBitmaps(spec, decorationFiles, "group") : [];
   const warnings: GeneratedBubbleFamily["warnings"] = [];
   try {
     const assets = await Promise.all(
       (["first", "group"] as const).map(async (variant) => {
-        const rendered = await renderBubbleAsset(spec, platform, variant, variant === "first" ? decorations : []);
+        const rendered = await renderBubbleAsset(spec, platform, variant, variant === "first" ? decorations : groupDecorations);
         warnings.push(...rendered.warnings);
         return rendered.asset;
       }),
@@ -56,6 +59,7 @@ export async function generateBubbleFamily({ spec, platform, decorationFiles }: 
     return { spec, assets, warnings: dedupeWarnings(warnings) };
   } finally {
     closeDecorationBitmaps(decorations);
+    closeDecorationBitmaps(groupDecorations);
   }
 }
 
@@ -67,10 +71,13 @@ async function renderBubbleAsset(spec: BubbleFamilyDesignSpec, platform: ThemePl
   const context = getCanvasContext(artwork);
   const warnings: GeneratedBubbleDesign["warnings"] = [];
   context.clearRect(0, 0, artwork.width, artwork.height);
+  // v2-ext: "behind" layers are drawn first, then the body, then the (default) front layers.
+  for (const item of decorations) if (item.layer.placement === "behind") drawDecoration(context, item.bitmap, artwork.width, artwork.height, item.layer);
   drawBubbleBody(context, geometry.body, geometry.radius, spec.design);
 
   for (const { layer, bitmap, content } of decorations) {
-    drawDecoration(context, bitmap, artwork.width, artwork.height, layer);
+    const behind = layer.placement === "behind";
+    if (!behind) drawDecoration(context, bitmap, artwork.width, artwork.height, layer);
     /*
       판정은 **보이는 그림**의 사각형으로 한다.
 
@@ -79,7 +86,8 @@ async function renderBubbleAsset(spec: BubbleFamilyDesignSpec, platform: ThemePl
       가리지 않았는데 사용자가 그림을 옮기게 만든다.
     */
     const visible = getBubbleDecorationContentRect(layer, geometry.canvas, bitmap, content);
-    if (rectsOverlap(visible, geometry.content)) warnings.push({ code: "decoration-overlap", message: "꾸미기 이미지가 글자 영역과 겹쳐요." });
+    // v2-ext: a layer behind the opaque body cannot cover the text, so only front layers warn about overlap.
+    if (!behind && rectsOverlap(visible, geometry.content)) warnings.push({ code: "decoration-overlap", message: "꾸미기 이미지가 글자 영역과 겹쳐요." });
     if (crossesBubbleStretch(visible, geometry.stretch)) warnings.push({ code: "decoration-stretch", message: "꾸미기 이미지가 늘어나는 선을 지나가요." });
   }
   if (geometry.content.width < 24 || geometry.content.height < 24) warnings.push({ code: "content-too-small", message: "글자가 들어갈 영역이 너무 작아요." });

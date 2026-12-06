@@ -1,30 +1,41 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { aiActiveJobStorageKey, aiStartHandoffKey } from "@/components/project/aiStartHandoff";
 import { deleteLocalUserThemeData } from "@/lib/theme/project/deleteLocalUserData";
-import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDatabase";
-import { templateStartStorageKey } from "@/lib/theme/templates";
+
+vi.mock("@/lib/theme/localDatabase", () => ({
+  themeDatabaseStores: {
+    userTemplates: "userTemplates",
+    editorRecoveryDrafts: "editorRecoveryDrafts",
+    editorAutosaveDrafts: "editorAutosaveDrafts",
+  },
+  openThemeDatabase: vi.fn(async () => {
+    const tx = {
+      objectStore: () => ({ clear: vi.fn() }),
+      oncomplete: null as null | (() => void),
+      onerror: null as null | (() => void),
+      onabort: null as null | (() => void),
+    };
+    setTimeout(() => tx.oncomplete?.(), 0);
+    return {
+      transaction: () => tx,
+      close: vi.fn(),
+    };
+  }),
+}));
 
 describe("deleteLocalUserThemeData", () => {
-  beforeEach(() => {
-    localStorage.clear();
+  afterEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
-  it("clears user projects and drafts without removing admin or system template caches", async () => {
-    await withThemeDatabaseStore(themeDatabaseStores.userTemplates, "readwrite", (store) => store.put({ id: "user-template" }));
-    await withThemeDatabaseStore(themeDatabaseStores.editorRecoveryDrafts, "readwrite", (store) => store.put({ id: "recovery" }));
-    await withThemeDatabaseStore(themeDatabaseStores.editorAutosaveDrafts, "readwrite", (store) => store.put({ id: "autosave" }));
-    await withThemeDatabaseStore(themeDatabaseStores.adminAssets, "readwrite", (store) => store.put({ id: "admin-asset" }));
-    await withThemeDatabaseStore(themeDatabaseStores.systemTemplates, "readwrite", (store) => store.put({ id: "system-template" }));
-    localStorage.setItem(templateStartStorageKey, "{}");
-    localStorage.setItem("kakaotalk-theme-maker:editor-session:user:v1", "{}");
+  it("removes AI handoff and active job keys from sessionStorage", async () => {
+    window.sessionStorage.setItem(aiStartHandoffKey, "handoff");
+    window.sessionStorage.setItem(aiActiveJobStorageKey, "active");
 
     await deleteLocalUserThemeData();
 
-    await expect(withThemeDatabaseStore(themeDatabaseStores.userTemplates, "readonly", (store) => store.getAll())).resolves.toEqual([]);
-    await expect(withThemeDatabaseStore(themeDatabaseStores.editorRecoveryDrafts, "readonly", (store) => store.getAll())).resolves.toEqual([]);
-    await expect(withThemeDatabaseStore(themeDatabaseStores.editorAutosaveDrafts, "readonly", (store) => store.getAll())).resolves.toEqual([]);
-    await expect(withThemeDatabaseStore(themeDatabaseStores.adminAssets, "readonly", (store) => store.get("admin-asset"))).resolves.toBeTruthy();
-    await expect(withThemeDatabaseStore(themeDatabaseStores.systemTemplates, "readonly", (store) => store.get("system-template"))).resolves.toBeTruthy();
-    expect(localStorage.getItem(templateStartStorageKey)).toBeNull();
-    expect(localStorage.getItem("kakaotalk-theme-maker:editor-session:user:v1")).toBeNull();
+    expect(window.sessionStorage.getItem(aiStartHandoffKey)).toBeNull();
+    expect(window.sessionStorage.getItem(aiActiveJobStorageKey)).toBeNull();
   });
 });

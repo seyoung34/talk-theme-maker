@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { findBestFile, getThemeFileSourceName, loadCrossOriginImage, themeFileCacheKey } from "@/components/preview/previewResourceUtils";
+import { previewRoleFilesSignature, findBestFile, getThemeFileSourceName, loadCrossOriginImage, themeFileCacheKey } from "@/components/preview/previewResourceUtils";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 
 function projectFile(overrides: Partial<ThemeProjectFile> = {}): ThemeProjectFile {
@@ -24,6 +24,15 @@ describe("getThemeFileSourceName", () => {
 
   it("source metadata가 없을 때만 target 파일명으로 되돌린다", () => {
     expect(getThemeFileSourceName(projectFile())).toBe("target-bubble.9.png");
+  });
+
+  it("blob과 data URL에서는 원본 파일명으로 형식을 판별하고 파일명이 다르면 캐시를 분리한다", () => {
+    for (const sourceUrl of ["blob:http://localhost/preview", "data:image/png;base64,AA=="]) {
+      const ninePatch = projectFile({ sourceUrl, name: "bubble.9.png" });
+      const plain = projectFile({ sourceUrl, name: "bubble.png" });
+      expect(getThemeFileSourceName(ninePatch)).toBe("bubble.9.png");
+      expect(themeFileCacheKey(ninePatch)).not.toBe(themeFileCacheKey(plain));
+    }
   });
 });
 
@@ -140,4 +149,9 @@ describe("loadCrossOriginImage", () => {
     expect(crossOrigin).toBe("anonymous");
     expect(order).toEqual(["crossOrigin", "src"]);
   });
+});
+
+it("preview identity ignores platform output paths", () => {
+ const file = new File(["x"], "shared.png");
+ expect(previewRoleFilesSignature({ chat_background: projectFile({ file, path: "android.png" }) })).toBe(previewRoleFilesSignature({ chat_background: projectFile({ file, path: "ios.png" }) }));
 });

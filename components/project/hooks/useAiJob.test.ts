@@ -1,0 +1,447 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deriveAiJobProgress, useAiJob } from "./useAiJob";
+
+function makeMinimalZipBlob(): Promise<Blob> {
+  // Use loadFixtureEngineResult or mock downloadAiJobResult?
+  // Here we mock fetch for /api/ai/config, /api/ai/jobs, /api/ai/jobs/:id
+  // and spy on downloadAiJobResult or return a real zip.
+  return Promise.resolve(new Blob([]));
+}
+
+vi.mock("@/lib/theme/engineResult/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/theme/engineResult/client")>();
+  return {
+    ...actual,
+    downloadAiJobResult: vi.fn(),
+    requestAiRevision: vi.fn(),
+    getAiJobStatus: actual.getAiJobStatus,
+  };
+});
+
+describe("deriveAiJobProgress", () => {
+  const base = {
+    submitting: false,
+    downloading: false,
+    pollingJobId: null,
+    jobStatus: null,
+    error: null,
+    cancelled: false,
+    staged: null,
+    applied: false,
+    hasUnreadReady: false,
+  };
+
+  it.each(["awaiting-approval", "approved", "succeeded", "running"])("uses shared summary for %s", (status) => {
+    expect(deriveAiJobProgress({ ...base, pollingJobId: "j", jobStatus: { id: "j", status, done: status !== "running", steps: [], issues: [] } }))
+      .toMatchObject({ state: "running", busy: true, text: status === "running" ? "다음 작업을 준비하고 있어요" : "생성 완료 · 결과 불러오는 중" });
+  });
+  it("maps submitting, queued, running, downloading, ready, failed, cancelled, idle", () => {
+    expect(deriveAiJobProgress({ ...base, submitting: true })).toEqual({
+      state: "submitting",
+      text: "요청 보내는 중",
+      busy: true,
+      hasUnreadReady: false,
+    });
+
+    expect(deriveAiJobProgress({ ...base, pollingJobId: "j1" })).toEqual({
+      state: "queued",
+      text: "생성 대기 중",
+      busy: true,
+      hasUnreadReady: false,
+    });
+
+    expect(
+      deriveAiJobProgress({
+        ...base,
+        pollingJobId: "j1",
+        jobStatus: { id: "j1", status: "running", done: false, steps: [{ name: "mascot-1", status: "running" }], issues: [] },
+      }),
+    ).toEqual({
+      state: "running",
+      text: "캐릭터 v1 진행 중",
+      busy: true,
+      hasUnreadReady: false,
+    });
+
+    expect(deriveAiJobProgress({ ...base, downloading: true })).toEqual({
+      state: "downloading",
+      text: "결과 파일 다운로드 중",
+      busy: true,
+      hasUnreadReady: false,
+    });
+
+    expect(
+      deriveAiJobProgress({
+        ...base,
+        staged: { source: "fixture", jobId: "f1", title: "t", manifest: {} as never, files: new Map() },
+        hasUnreadReady: true,
+      }),
+    ).toEqual({
+      state: "ready",
+      text: "결과 준비됨",
+      busy: false,
+      hasUnreadReady: true,
+    });
+
+    expect(deriveAiJobProgress({ ...base, error: "boom" })).toEqual({
+      state: "failed",
+      text: "생성 실패",
+      busy: false,
+      hasUnreadReady: false,
+    });
+
+    expect(deriveAiJobProgress({ ...base, cancelled: true })).toEqual({
+      state: "cancelled",
+      text: "",
+      busy: false,
+      hasUnreadReady: false,
+    });
+
+    expect(deriveAiJobProgress(base)).toEqual({
+      state: "idle",
+      text: "",
+      busy: false,
+      hasUnreadReady: false,
+    });
+  });
+});
+
+describe("revision lifecycle", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); window.sessionStorage.clear(); });
+  it("uses a fresh confirmation key and retains the key on network retry", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ engineConfigured: true, engineHost: null })));
+    const request = vi.mocked(client.requestAiRevision);
+    request.mockResolvedValueOnce({ httpStatus: 200, response: { status: "confirm", reason: "ambiguous", options: ["character"], suggested: ["character"], preserved: [], unsupported: [], wording: {} } });
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    await act(async () => { await result.current.submitRevision({ jobId: "job", instruction: "통통하게" }, { appliedRevision: 1 }); });
+    expect(result.current.revisionPhase.phase).toBe("confirm");
+    const firstKey = request.mock.calls[0][1].idempotencyKey;
+    request.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { await result.current.confirmRevision(["character"]); });
+    const confirmedKey = request.mock.calls[1][1].idempotencyKey;
+    expect(confirmedKey).not.toBe(firstKey);
+    request.mockResolvedValueOnce({ httpStatus: 200, response: { status: "nothing", preserved: [] } });
+    await act(async () => { await result.current.retryRevision(); });
+    expect(request.mock.calls[2][1].idempotencyKey).toBe(confirmedKey);
+  });
+  it.each(["succeeded", "partial", "failed"] as const)("resumes revision to %s", async (state) => {
+    const client = await import("@/lib/theme/engineResult/client");
+    const revision = { id: "rev-1", state, targets: ["character"], preserved: [], createdAt: "2026-12-04T00:00:00Z", imageCalls: 1, failures: [{ kind: "character", whatKo: "실패 안내" }], noticesKo: [], baseManifestRevision: 1, links: { manifest: "/manifest" } };
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(Response.json({ revisions: [revision] }))));
+    const fixture = client.loadFixtureEngineResult();
+    vi.mocked(client.downloadAiJobResult).mockResolvedValue({ ...fixture, changes: { since: 1, slotIds: [] } });
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    act(() => result.current.resumeRevision("job", "rev-1", 1));
+    await waitFor(() => expect(result.current.revisionPhase.phase).toBe(state === "failed" ? "failed" : "staged"));
+    if (state !== "failed") expect(client.downloadAiJobResult).toHaveBeenCalledWith("job", { since: 1, reuse: undefined });
+  });
+});
+
+describe("useAiJob", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it.each([false, true])("restores an applied autosave safely (offline: %s)", async offline => {
+    const client = await import("@/lib/theme/engineResult/client");
+    const saved = { schema: 1 as const, jobId: "saved-job", prompt: "저장된 고양이", quality: 4, appliedRevision: 2, baseline: {}, appliedAt: "2026-12-01T00:00:00Z" };
+    if (offline) vi.mocked(client.downloadAiJobResult).mockRejectedValue(new Error("offline"));
+    else vi.mocked(client.downloadAiJobResult).mockResolvedValue({ manifest: { jobId: saved.jobId, plan: { titleKo: "고양이" } }, files: new Map(), changes: null } as never);
+    const { result } = renderHook(() => useAiJob({ restoredProject: saved }));
+    await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("saved-job"));
+    expect(result.current.submittedRequest).toMatchObject({ concept: saved.prompt, quality: 4 });
+    expect(result.current.lastJobId).toBe("saved-job");
+    if (!offline) await waitFor(() => expect(result.current.staged?.jobId).toBe("saved-job"));
+    expect(result.current.error).toBeNull();
+    expect(result.current.progress.state).toBe("idle");
+    expect(result.current.progress.hasUnreadReady).toBe(false);
+  });
+
+  it.each(["job-b", undefined])("clears restored A when switching to %s", async nextJobId => {
+    const client = await import("@/lib/theme/engineResult/client");
+    const saved = { schema: 1 as const, jobId: "job-a", prompt: "프로젝트 A", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-01T00:00:00Z" };
+    vi.mocked(client.downloadAiJobResult).mockImplementation(async jobId => ({
+      manifest: { jobId, plan: { titleKo: jobId } }, files: new Map(), changes: null,
+    } as never));
+    const { result, rerender } = renderHook(
+      ({ project }: { project: typeof saved | undefined }) => useAiJob({ restoredProject: project }),
+      { initialProps: { project: saved as typeof saved | undefined } },
+    );
+    await waitFor(() => expect(result.current.staged?.jobId).toBe("job-a"));
+    // B cannot be fetched: A must still disappear immediately.
+    vi.mocked(client.downloadAiJobResult).mockRejectedValue(new Error("offline"));
+    rerender({ project: nextJobId ? { ...saved, jobId: nextJobId, prompt: "프로젝트 B" } : undefined });
+    expect(result.current.staged).toBeNull();
+    expect(result.current.lastJobId).toBe(nextJobId ?? null);
+    if (nextJobId) {
+      await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("job-b"));
+      expect(result.current.submittedRequest?.concept).toBe("프로젝트 B");
+      // Applied restore state suppresses a ready badge after B eventually loads.
+      expect(result.current.progress.state).toBe("idle");
+    } else {
+      expect(result.current.submittedRequest).toBeNull();
+      const fixture = client.loadFixtureEngineResult();
+      act(() => result.current.loadFixture());
+      expect(result.current.staged?.jobId).toBe(fixture.manifest.jobId);
+      expect(result.current.progress.state).toBe("ready");
+    }
+  });
+
+  it("restores B assets after A and omits an empty legacy prompt", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    vi.mocked(client.downloadAiJobResult).mockImplementation(async jobId => ({
+      manifest: { jobId, plan: { titleKo: jobId } }, files: new Map(), changes: null,
+    } as never));
+    const saved = { schema: 1 as const, jobId: "job-a", prompt: "A", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-01T00:00:00Z" };
+    const { result, rerender } = renderHook(({ project }) => useAiJob({ restoredProject: project }), { initialProps: { project: saved } });
+    await waitFor(() => expect(result.current.staged?.jobId).toBe("job-a"));
+    rerender({ project: { ...saved, jobId: "job-b", prompt: "  " } });
+    expect(result.current.submittedRequest).toBeNull();
+    await waitFor(() => expect(result.current.staged?.jobId).toBe("job-b"));
+    expect(result.current.progress.state).toBe("idle");
+  });
+
+  it("tracks unread ready state when panel is closed and clears it on panel open or markApplied", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    vi.mocked(client.downloadAiJobResult).mockResolvedValue({
+      changes: null,
+      manifest: {
+        jobId: "job-1",
+        plan: { titleKo: "고양이" },
+        slots: { ios: [], android: [] },
+        bubbles: {},
+      } as never,
+      files: new Map([["a.png", await makeMinimalZipBlob()]]),
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs") {
+          return new Response(JSON.stringify({ jobId: "job-1", created: true }), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs/job-1") {
+          return new Response(
+            JSON.stringify({
+              id: "job-1",
+              status: "succeeded",
+              done: true,
+              steps: [{ name: "mascot-1", status: "succeeded" }],
+              issues: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+
+    const { result, rerender } = renderHook(
+      ({ panelOpen }: { panelOpen: boolean }) => useAiJob({ panelOpen }),
+      { initialProps: { panelOpen: false } },
+    );
+
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.submit({
+        concept: "치즈 고양이",
+        quality: 2,
+        bubbleStructure: "auto",
+        files: [],
+      });
+    });
+
+    expect(ok).toBe(true);
+    await waitFor(() => {
+      expect(result.current.progress.state).toBe("ready");
+    });
+    expect(result.current.progress.hasUnreadReady).toBe(true);
+    expect(result.current.lastJobId).toBe("job-1");
+
+    rerender({ panelOpen: true });
+    await waitFor(() => {
+      expect(result.current.progress.hasUnreadReady).toBe(false);
+    });
+    rerender({ panelOpen: false });
+    rerender({ panelOpen: true });
+    expect(result.current.lastJobId).toBe("job-1");
+    expect(result.current.progress.state).toBe("ready");
+
+    act(() => {
+      result.current.markApplied();
+    });
+    expect(result.current.progress.state).toBe("idle");
+  });
+
+  it("returns false on submit error and supports cancel", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs") {
+          return new Response(JSON.stringify({ error: "요청 실패" }), {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+
+    const { result } = renderHook(() => useAiJob({ panelOpen: true }));
+    let ok = true;
+    await act(async () => {
+      ok = await result.current.submit({
+        concept: "실패 테스트",
+        quality: 2,
+        bubbleStructure: "auto",
+        files: [],
+      });
+    });
+
+    expect(ok).toBe(false);
+    expect(result.current.error).toBe("요청 실패");
+    expect(result.current.progress.state).toBe("failed");
+
+    act(() => {
+      result.current.cancel();
+    });
+    expect(result.current.progress.state).toBe("cancelled");
+  });
+
+  it("supports resume(), idempotency for same jobId, idempotencyKey forwarding, and active job restore", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    vi.mocked(client.downloadAiJobResult).mockResolvedValue({
+      changes: null,
+      manifest: {
+        jobId: "job-resume",
+        plan: { titleKo: "이어받기" },
+        slots: { ios: [], android: [] },
+        bubbles: {},
+      } as never,
+      files: new Map(),
+    });
+
+    let jobStatusCalls = 0;
+    let capturedIdempotencyKey: string | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === "/api/ai/config") {
+          return new Response(JSON.stringify({ engineConfigured: true, engineHost: "engine.local" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs") {
+          const formData = init?.body instanceof FormData ? init.body : null;
+          capturedIdempotencyKey = formData ? String(formData.get("idempotencyKey") ?? "") : null;
+          return new Response(JSON.stringify({ jobId: "job-key", created: true }), {
+            status: 201,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url === "/api/ai/jobs/job-resume") {
+          jobStatusCalls += 1;
+          return new Response(
+            JSON.stringify({
+              id: "job-resume",
+              status: "running",
+              done: false,
+              steps: [],
+              issues: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url === "/api/ai/jobs/job-key") {
+          return new Response(
+            JSON.stringify({
+              id: "job-key",
+              status: "succeeded",
+              done: true,
+              steps: [],
+              issues: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ error: "not mocked" }), { status: 500 });
+      }),
+    );
+
+    const { result, unmount } = renderHook(() => useAiJob({ enabled: true, panelOpen: true }));
+
+    act(() => {
+      result.current.resume({ jobId: "job-resume", concept: "이어받은 컨셉" });
+      result.current.resume({ jobId: "job-resume", concept: "이어받은 컨셉" });
+    });
+
+    expect(result.current.submittedRequest?.concept).toBe("이어받은 컨셉");
+    expect(result.current.canRetry).toBe(false);
+    await waitFor(() => {
+      expect(jobStatusCalls).toBe(1);
+    });
+    expect(window.sessionStorage.getItem("kakaotalk-theme-maker:ai-active-job:v1")).toContain("job-resume");
+
+    unmount();
+
+    const restored = renderHook(() => useAiJob({ enabled: true, panelOpen: true }));
+    await waitFor(() => {
+      expect(restored.result.current.submittedRequest?.concept).toBe("이어받은 컨셉");
+    });
+
+    await act(async () => {
+      await restored.result.current.submit({
+        concept: "새 요청",
+        quality: 2,
+        bubbleStructure: "auto",
+        files: [],
+        idempotencyKey: "tpl-abc-123",
+      });
+    });
+
+    expect(capturedIdempotencyKey).toBe("tpl-abc-123");
+    await waitFor(() => {
+      expect(restored.result.current.progress.state).toBe("ready");
+    });
+    expect(window.sessionStorage.getItem("kakaotalk-theme-maker:ai-active-job:v1")).toBeNull();
+  });
+});

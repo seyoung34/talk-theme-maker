@@ -1,0 +1,136 @@
+:root {
+  /* text */
+  --tt-ink: #1a1a1a;
+  --tt-on-ink: #ffffff;
+  --tt-ink-soft: #444444;
+  --tt-ink-muted: #666666;
+  /* lines */
+  --tt-line: #e5e5e5;
+  --tt-line-strong: #d0d0d0;
+  --tt-line-dashed: #bdbdbd;
+  /* quiet surfaces */
+  --tt-surface-faint: #f8f8f8;
+  --tt-surface-quiet: #f2f2f2;
+  --tt-choice-hover: var(--tt-surface-faint);
+  --tt-choice-selected: var(--tt-surface-quiet);
+  --tt-choice-slot-selected: #e8e8e8;
+  --tt-shadow-selection: 0 2px 8px rgb(0 0 0 / 0.08);
+  --tt-choice-border: var(--tt-line-strong);
+  /* action text (replaces the old blue link color) and keyboard focus ring */
+  --tt-link: #222222;
+  --tt-focus-ring: #5e5e5e;
+  --tt-selection: #2563eb;
+  /* notice box */
+  --tt-note-bg: #eeeeee;
+  --tt-note-ink: #333333;
+  --tt-surface: #ffffff;
+  --tt-canvas: #f7f7f7;
+  --tt-field: #f5f5f5;
+  --tt-stage: #efefef;
+  --tt-scrim: rgb(0 0 0 / 0.45);
+  --tt-header-glass: color-mix(in srgb, var(--tt-canvas) 92%, transparent);
+  --tt-decor: rgb(0 0 0 / 0.06);
+  --tt-radius-control: 12px;
+  --tt-radius-panel: 18px;
+  --tt-radius-pill: 9999px;
+  --tt-space-1: 4px;
+  --tt-space-2: 8px;
+  --tt-space-3: 12px;
+  --tt-space-4: 16px;
+  --tt-space-5: 20px;
+  --tt-space-6: 24px;
+  --tt-space-8: 32px;
+  --tt-space-10: 40px;
+  /* Editor: outer/column 16, panel 16, controls 8–12, sections 24, title/body 8. */
+  --tt-shadow-panel: 0 8px 24px rgb(0 0 0 / 0.08);
+  --tt-shadow-card: 0 8px 28px rgb(0 0 0 / 0.10);
+  --tt-shadow-card-hover: 0 22px 46px rgb(0 0 0 / 0.12);
+  --tt-shadow-dialog: 0 24px 72px rgb(0 0 0 / 0.20);
+  --tt-duration-quick: 100ms;
+  --tt-duration-panel: 200ms;
+  --tt-duration-reduced: 100ms;
+  /* CSS motion timings: see lib/motion.ts and DESIGN.md for usage. */
+  --tt-time-instant: 0ms;
+  --tt-time-reduced: 0.01ms;
+  --tt-time-press: 110ms;
+  --tt-time-feedback: 150ms;
+  --tt-time-drawer-exit: 160ms;
+  --tt-time-small-enter: 180ms;
+  --tt-time-control: 200ms;
+  --tt-time-tooltip-enter: 220ms;
+  --tt-time-badge: 240ms;
+  --tt-time-popover-enter: 260ms;
+  --tt-time-progress: 300ms;
+  --tt-time-panel-enter: 360ms;
+  --tt-time-settle: 440ms;
+  --tt-time-press-return: 520ms;
+  --tt-time-popover-exit: 120ms;
+  --tt-time-dialog-exit: 140ms;
+  --tt-time-tooltip-exit: 100ms;
+  --tt-time-spinner: 1s;
+  --tt-ease-standard: ease;
+  --tt-ease-out: ease-out;
+  --tt-ease-layout: cubic-bezier(0.22, 1, 0.36, 1);
+  --tt-ease-preview-press: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tt-ease-drawer-inner: linear(0, 0.078, 0.243, 0.437, 0.621, 0.777, 0.895, 0.977, 1.027, 1.052, 1.06, 1.056, 1.047, 1.035, 1.024, 1.015, 1.007, 1.002, 0.999, 0.997, 0.996, 0.997, 0.997, 0.998, 0.998, 0.999, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+  /*
+   * CSS versions of the spring steps in lib/motion.ts (mass 1, from rest, sampled at 24 steps by
+   * solving the damped spring; duration = time to settle within 0.2%). lib/motion.ts stays the
+   * source of truth for the numbers — regenerate these if a step changes.
+   * quick 520/18 → 660ms, snappy 640/32 → 390ms, panel 440/26 → 480ms, settle 340/32 → 440ms.
+   */
+  --tt-ease-quick: linear(0, 0.163, 0.513, 0.873, 1.13, 1.248, 1.246, 1.17, 1.073, 0.992, 0.945, 0.933, 0.946, 0.97, 0.993, 1.01, 1.017, 1.016, 1.011, 1.004, 0.999, 0.996, 0.996, 0.996, 1);
+  --tt-ease-snappy: linear(0, 0.071, 0.233, 0.43, 0.621, 0.783, 0.908, 0.994, 1.046, 1.071, 1.077, 1.07, 1.057, 1.042, 1.027, 1.015, 1.006, 1, 0.996, 0.994, 0.994, 0.995, 0.996, 0.997, 1);
+  --tt-ease-panel: linear(0, 0.073, 0.242, 0.445, 0.641, 0.806, 0.93, 1.014, 1.061, 1.081, 1.082, 1.072, 1.056, 1.039, 1.023, 1.011, 1.002, 0.997, 0.994, 0.993, 0.993, 0.995, 0.996, 0.997, 1);
+  --tt-ease-settle: linear(0, 0.047, 0.155, 0.287, 0.422, 0.546, 0.654, 0.744, 0.816, 0.871, 0.913, 0.944, 0.966, 0.981, 0.991, 0.998, 1.001, 1.003, 1.004, 1.004, 1.004, 1.003, 1.003, 1.002, 1);
+  /* Leaving is quicker than arriving and never overshoots. */
+  --tt-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --tt-press-scale: scale(0.98);
+}
+
+@theme inline {
+  --color-tt-ink: var(--tt-ink);
+  --color-tt-on-ink: var(--tt-on-ink);
+  --color-tt-ink-soft: var(--tt-ink-soft);
+  --color-tt-ink-muted: var(--tt-ink-muted);
+  --color-tt-line: var(--tt-line);
+  --color-tt-line-strong: var(--tt-line-strong);
+  --color-tt-line-dashed: var(--tt-line-dashed);
+  --color-tt-surface: var(--tt-surface);
+  --color-tt-surface-faint: var(--tt-surface-faint);
+  --color-tt-surface-quiet: var(--tt-surface-quiet);
+  --color-tt-canvas: var(--tt-canvas);
+  --color-tt-field: var(--tt-field);
+  --color-tt-stage: var(--tt-stage);
+  --color-tt-link: var(--tt-link);
+  --color-tt-focus-ring: var(--tt-focus-ring);
+  --color-tt-selection: var(--tt-selection);
+  --color-tt-note-bg: var(--tt-note-bg);
+  --color-tt-note-ink: var(--tt-note-ink);
+  --radius-tt-control: var(--tt-radius-control);
+  --radius-tt-panel: var(--tt-radius-panel);
+  --radius-tt-pill: var(--tt-radius-pill);
+  --shadow-tt-panel: var(--tt-shadow-panel);
+  --shadow-tt-card: var(--tt-shadow-card);
+  --shadow-tt-dialog: var(--tt-shadow-dialog);
+  --spacing-tt-1: var(--tt-space-1);
+  --spacing-tt-2: var(--tt-space-2);
+  --spacing-tt-3: var(--tt-space-3);
+  --spacing-tt-4: var(--tt-space-4);
+  --spacing-tt-5: var(--tt-space-5);
+  --spacing-tt-6: var(--tt-space-6);
+  --spacing-tt-8: var(--tt-space-8);
+  --spacing-tt-10: var(--tt-space-10);
+}
+
+[data-theme="dark"] {
+  --tt-canvas: #171717; --tt-surface: #242424; --tt-surface-quiet: #303030; --tt-surface-faint: #292929;
+  --tt-ink: #f2f2f2; --tt-on-ink: #171717; --tt-ink-soft: #cccccc; --tt-ink-muted: #aaaaaa; --tt-line: #444444; --tt-line-strong: #606060;
+  --tt-line-dashed: #777777; --tt-field: #303030; --tt-stage: #1f1f1f; --tt-link: #eeeeee; --tt-focus-ring: #dddddd;
+  --tt-choice-slot-selected: #3c3c3c; --tt-note-bg: #333333; --tt-note-ink: #eeeeee;
+  --tt-scrim: rgb(0 0 0 / 0.6); --tt-decor: rgb(255 255 255 / 0.04);
+  --tt-shadow-card: 0 8px 28px rgb(0 0 0 / 0.40); --tt-shadow-card-hover: 0 22px 46px rgb(0 0 0 / 0.50); --tt-shadow-dialog: 0 24px 72px rgb(0 0 0 / 0.60);
+}
+
+/* Numeric metadata keeps stable column widths as counts update. */
+@utility tt-numeric { font-variant-numeric: tabular-nums; }

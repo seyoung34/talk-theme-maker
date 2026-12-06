@@ -61,7 +61,7 @@ export function AdminAssetInspector({ asset }: {
       <button type="button" aria-label="원본 다시 조회" title="원본 다시 조회" aria-busy={previewLoading} disabled={previewLoading} onClick={() => void retryPreview()} className={toolClass}>{previewLoading ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}</button>
       <Dialog.Root>
         <Dialog.Trigger asChild><button type="button" aria-label="확대 보기" title="확대 보기" disabled={!url || failedUrl === url} className={toolClass}><Maximize2 size={16} aria-hidden="true" /></button></Dialog.Trigger>
-        <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" /><Dialog.Content className="fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[90vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 gap-3 overflow-auto rounded-2xl bg-white p-4">
+        <Dialog.Portal><Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-50 bg-black/60" /><Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[90vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 gap-3 overflow-auto rounded-2xl bg-white p-4">
           <Dialog.Title className="font-bold">{asset.title} · {platform}</Dialog.Title><Dialog.Description className="text-xs">{describeAdminAssetAnalysis(variant.analysis)} · {variant.fileName}</Dialog.Description>
           {url ? <div style={TRANSPARENCY_CHECKER_STYLE}><Image unoptimized width={variant.analysis?.width || 400} height={variant.analysis?.height || 300} src={url} alt={asset.title} className="mx-auto max-h-[70vh] w-auto max-w-full object-contain" /></div> : null}
           <Dialog.Close className="justify-self-end rounded-lg border px-4 py-2 text-sm">닫기</Dialog.Close>

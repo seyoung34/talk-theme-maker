@@ -1,0 +1,333 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getCurrentAdmin: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/auth", () => ({
+  getCurrentAdmin: mocks.getCurrentAdmin,
+}));
+
+import { GET as getConfig } from "@/app/api/ai/config/route";
+import { POST as createJob } from "@/app/api/ai/jobs/route";
+import { GET as getJob } from "@/app/api/ai/jobs/[id]/route";
+import { GET as getManifest } from "@/app/api/ai/jobs/[id]/manifest/route";
+import { GET as getJobFile } from "@/app/api/ai/jobs/[id]/files/[...path]/route";
+import { GET as getReview } from "@/app/api/ai/jobs/[id]/review/route";
+import { GET as getReviewFile } from "@/app/api/ai/jobs/[id]/review-files/[...path]/route";
+import { POST as revise } from "@/app/api/ai/jobs/[id]/revisions/route";
+
+describe("AI engine proxy routes", () => {
+  const originalEnv = { ...process.env };
+  const fetchSpy = vi.fn();
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+    delete process.env.TALKTHEME_ENGINE_URL;
+    delete process.env.ENGINE_API_TOKEN;
+    delete process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW;
+    delete process.env.ADMIN_QA_BYPASS;
+    mocks.getCurrentAdmin.mockReset();
+    fetchSpy.mockReset();
+    vi.stubGlobal("fetch", fetchSpy);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    process.env = originalEnv;
+    vi.unstubAllGlobals();
+  });
+
+  it("blocks unauthenticated or non-admin requests", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: null, profile: null, configured: true });
+    expect((await getConfig()).status).toBe(401);
+
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "u1" }, profile: null, configured: true });
+    expect((await getConfig()).status).toBe(403);
+    expect(
+      (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
+    ).toBe(403);
+  });
+
+  it("blocks production when the pilot flag is disabled", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    delete process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED;
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    expect((await getConfig()).status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("reports engineConfigured=false when TALKTHEME_ENGINE_URL is empty without leaking secrets", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({
+      user: { id: "admin-1" },
+      profile: { user_id: "admin-1", role: "admin" },
+      configured: true,
+    });
+    process.env.ENGINE_API_TOKEN = "super-secret-token-value";
+
+    const configRes = await getConfig();
+    expect(configRes.status).toBe(200);
+    const configBody = await configRes.json();
+    expect(configBody).toEqual({ engineConfigured: false, engineHost: null });
+    expect(JSON.stringify(configBody)).not.toContain("super-secret-token-value");
+
+    const form = new FormData();
+    form.set("concept", "치즈 고양이");
+    const postRes = await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: form }));
+    expect(postRes.status).toBe(503);
+    const postBody = await postRes.json();
+    expect(postBody.code).toBe("ENGINE_NOT_CONFIGURED");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("proxies job creation, status polling, and file download with Bearer token and ownerRef", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({
+      user: { id: "admin-1" },
+      profile: { user_id: "admin-1", role: "admin" },
+      configured: true,
+    });
+    process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210/";
+    process.env.ENGINE_API_TOKEN = "secret-engine-token-1234567890";
+
+    fetchSpy
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ jobId: "job-1", created: true }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "job-1", status: "running", done: false, steps: [], issues: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { "Content-Type": "image/png" },
+        }),
+      );
+
+    const form = new FormData();
+    form.set("concept", "포근한 고양이");
+    form.set("quality", "3");
+    const created = await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: form }));
+    expect(created.status).toBe(201);
+    expect(await created.json()).toEqual({ jobId: "job-1", created: true });
+
+    const firstCall = fetchSpy.mock.calls[0]!;
+    expect(((firstCall[1] as RequestInit).body as FormData).get("idempotencyKey")).toMatch(/^edit-/);
+    expect(firstCall[0]).toBe("http://127.0.0.1:3210/api/engine/jobs");
+    expect((firstCall[1] as RequestInit).headers).toMatchObject({
+      "X-Owner-Ref": "admin-1",
+      Authorization: "Bearer secret-engine-token-1234567890",
+    });
+
+    const statusRes = await getJob(new Request("http://localhost/api/ai/jobs/job-1"), {
+      params: Promise.resolve({ id: "job-1" }),
+    });
+    expect(statusRes.status).toBe(200);
+    expect(fetchSpy.mock.calls[1]![0]).toBe("http://127.0.0.1:3210/api/engine/jobs/job-1");
+
+    const fileRes = await getJobFile(new Request("http://localhost/api/ai/jobs/job-1/files/kit/icon.png"), {
+      params: Promise.resolve({ id: "job-1", path: ["kit", "icon.png"] }),
+    });
+    expect(fileRes.status).toBe(200);
+    expect(fetchSpy.mock.calls[2]![0]).toBe("http://127.0.0.1:3210/api/engine/jobs/job-1/assets/kit/icon.png");
+  });
+
+  it("proxies manifests with access headers and rejects invalid IDs", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: { user_id: "admin-1", role: "admin" }, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";
+    process.env.ENGINE_API_TOKEN = "test-token";
+    fetchSpy.mockResolvedValueOnce(Response.json({ jobId: "job-1" }));
+    const res = await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) });
+    expect(await res.json()).toEqual({ jobId: "job-1" });
+    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:3210/api/engine/jobs/job-1/manifest", expect.objectContaining({ headers: expect.objectContaining({ "X-Owner-Ref": "admin-1", Authorization: "Bearer test-token" }) }));
+    expect((await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "../bad" }) })).status).toBe(400);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects path traversal in file proxy", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({
+      user: { id: "admin-1" },
+      profile: { user_id: "admin-1", role: "admin" },
+      configured: true,
+    });
+    process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";
+
+    const res = await getJobFile(new Request("http://localhost/api/ai/jobs/job-1/files/../secret"), {
+      params: Promise.resolve({ id: "job-1", path: ["..", "secret"] }),
+    });
+    expect(res.status).toBe(400);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid job IDs and traversal on every applicable route", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const id = { params: Promise.resolve({ id: "../bad" }) };
+    const path = { params: Promise.resolve({ id: "../bad", path: ["image.png"] }) };
+    const request = () => new Request("http://localhost");
+    const responses = await Promise.all([
+      getJob(request(), id), getManifest(request(), id), getReview(request(), id),
+      getJobFile(request(), path), getReviewFile(request(), path),
+      revise(new Request("http://localhost", { method: "POST", body: "{}" }), id),
+      getReviewFile(request(), { params: Promise.resolve({ id: "job-1", path: ["%2e%2e"] }) }),
+    ]);
+    expect(responses.map((response) => response.status)).toEqual(Array(responses.length).fill(400));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects excessive or unsupported reference images before contacting the engine", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    for (const files of [
+      Array.from({ length: 5 }, () => new File(["x"], "a.png", { type: "image/png" })),
+      [new File([new Uint8Array(10 * 1024 * 1024 + 1)], "a.png", { type: "image/png" })],
+      [new File(["x"], "a.svg", { type: "image/svg+xml" })],
+    ]) {
+      const form = new FormData();
+      form.set("concept", "test");
+      files.forEach((file) => form.append("references", file));
+      expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(400);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("validates image signatures and size boundaries and forwards idempotency keys", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const jpeg = new Uint8Array([255, 216, 255]);
+    const webp = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80]);
+    const big = new Uint8Array(10 * 1024 * 1024); big.set(png);
+    const form = new FormData(); form.set("concept", "test"); form.set("idempotencyKey", "client-key-123");
+    form.append("references", new File([big], "a.png", { type: "image/png" }));
+    form.append("references", new File([jpeg], "b.jpg", { type: "image/jpeg" }));
+    form.append("references", new File([webp], "c.webp", { type: "image/webp" }));
+    form.append("references", new File([png], "d.png", { type: "image/png" }));
+    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ ok: true })));
+    expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
+    expect((fetchSpy.mock.calls[0][1].body as FormData).get("idempotencyKey")).toBe("client-key-123");
+    form.set("idempotencyKey", "short");
+    expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
+    expect((fetchSpy.mock.calls[1][1].body as FormData).get("idempotencyKey")).toMatch(/^edit-/);
+    for (const data of [new Uint8Array(), jpeg]) {
+      const bad = new FormData(); bad.set("concept", "test"); bad.append("references", new File([data], "x.png", { type: "image/png" }));
+      const request = new Request("http://localhost", { method: "POST" });
+      vi.spyOn(request, "formData").mockResolvedValue(bad);
+      expect((await createJob(request)).status).toBe(400);
+    }
+    const oversized = new Request("http://localhost", { method: "POST" });
+    vi.spyOn(oversized.headers, "get").mockReturnValue(String(42 * 1024 * 1024));
+    expect((await createJob(oversized)).status).toBe(413);
+  });
+
+  it("masks upstream errors and maps timeout to 504", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    fetchSpy.mockResolvedValueOnce(Response.json({ error: "secret internal stack" }, { status: 502 }));
+    const context = { params: Promise.resolve({ id: "job-1" }) };
+    const response = await getJob(new Request("http://localhost"), context);
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("secret internal stack");
+    vi.useFakeTimers();
+    fetchSpy.mockImplementationOnce((_url, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new Error("secret")));
+    }));
+    const pending = getJob(new Request("http://localhost"), context);
+    await vi.advanceTimersByTimeAsync(30_001);
+    const timedOut = await pending;
+    expect(timedOut.status).toBe(504);
+    expect(await timedOut.text()).not.toContain("secret");
+    vi.useRealTimers();
+  });
+
+  it("masks upstream failures across all proxy endpoints", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const id = { params: Promise.resolve({ id: "job-1" }) };
+    const path = { params: Promise.resolve({ id: "job-1", path: ["image.png"] }) };
+    const request = () => new Request("http://localhost");
+    const form = new FormData(); form.set("concept", "test");
+    const calls = [
+      () => createJob(new Request("http://localhost", { method: "POST", body: form })),
+      () => getJob(request(), id), () => getManifest(request(), id), () => getReview(request(), id),
+      () => getJobFile(request(), path), () => getReviewFile(request(), path),
+      () => revise(new Request("http://localhost", { method: "POST", body: JSON.stringify({ idempotencyKey: "revision-key" }) }), id),
+    ];
+    for (const call of calls) {
+      fetchSpy.mockResolvedValueOnce(Response.json({ error: "secret internal stack" }, { status: 502 }));
+      const response = await call();
+      expect(response.status).toBe(502);
+      expect(await response.text()).not.toContain("secret");
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(calls.length);
+    vi.useFakeTimers();
+    for (const call of calls) {
+      fetchSpy.mockImplementationOnce((_url, init: RequestInit) => new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new Error("secret")));
+      }));
+      const pending = call();
+      await vi.advanceTimersByTimeAsync(30_001);
+      const response = await pending;
+      expect(response.status).toBe(504);
+      expect(await response.text()).not.toContain("secret");
+    }
+    vi.useRealTimers();
+  });
+
+  it("protects streamed files and masks authentication and connection failures", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const path = { params: Promise.resolve({ id: "job-1", path: ["file"] }) };
+    fetchSpy.mockResolvedValueOnce(new Response("<script>", { headers: { "content-type": "text/html" } }));
+    const file = await getJobFile(new Request("http://localhost"), path);
+    expect(await file.text()).toBe("<script>");
+    expect(file.headers.get("content-type")).toBe("application/octet-stream");
+    expect(file.headers.get("content-disposition")).toBe("attachment");
+    expect(file.headers.get("x-content-type-options")).toBe("nosniff");
+    fetchSpy.mockResolvedValueOnce(new Response(new Uint8Array([0, 1, 2, 255]), { headers: { "content-type": "image/png" } }));
+    const image = await getJobFile(new Request("http://localhost"), path);
+    expect(new Uint8Array(await image.arrayBuffer())).toEqual(new Uint8Array([0, 1, 2, 255]));
+    fetchSpy.mockResolvedValueOnce(new Response("large", { headers: { "content-length": String(33 * 1024 * 1024) } }));
+    expect((await getJobFile(new Request("http://localhost"), path)).status).toBe(502);
+    const cancel = vi.fn();
+    fetchSpy.mockResolvedValueOnce(new Response(new ReadableStream({ cancel }), { status: 404 }));
+    expect((await getReviewFile(new Request("http://localhost"), path)).status).toBe(404);
+    expect(cancel).toHaveBeenCalled();
+    for (const status of [401, 403]) {
+      fetchSpy.mockResolvedValueOnce(Response.json({ error: "secret" }, { status }));
+      const form = new FormData(); form.set("concept", "test");
+      expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(502);
+    }
+    fetchSpy.mockRejectedValueOnce(new TypeError("secret"));
+    const response = await getJob(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) });
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("secret");
+  });
+
+  it("times out while reading JSON and aborts upstream when the client disconnects", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    vi.useFakeTimers();
+    fetchSpy.mockResolvedValueOnce(new Response(new ReadableStream({ pull() {} })));
+    const pending = getJob(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) });
+    await vi.advanceTimersByTimeAsync(30_001);
+    expect((await pending).status).toBe(504);
+    const controller = new AbortController();
+    let upstreamSignal: AbortSignal | null | undefined;
+    fetchSpy.mockImplementationOnce((_url, init: RequestInit) => {
+      upstreamSignal = init.signal;
+      return new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+    });
+    const disconnected = getJob(new Request("http://localhost", { signal: controller.signal }), { params: Promise.resolve({ id: "job-1" }) });
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    expect((await disconnected).status).toBe(502);
+    expect(upstreamSignal?.aborted).toBe(true);
+  });
+});

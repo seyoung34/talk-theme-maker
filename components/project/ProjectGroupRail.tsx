@@ -1,16 +1,18 @@
 "use client";
 
+import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, Info, Link2, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ChevronDown, Info, SlidersHorizontal } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
 import { disabledImageCandidateId, groupLabels, isSlotColorLinked, slotStatusLabel, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/components/project/projectModel";
 import { getInheritedSourceSlot, getResolvedAssetUrl, getSelectedUpload, isImageSlotDisabled } from "@/lib/theme/project/state";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
-import { getStatusColorPreview } from "@/components/project/projectImporterHelpers";
+import { getStatusColorPreview, getBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
 // 이미지 슬롯의 현재 적용 미리보기 URL(상속 반영). 색상 슬롯은 대상이 아니다.
 function getSlotThumbnailUrl(
@@ -74,14 +76,15 @@ export function ProjectGroupRail({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [compatibilityOpen, setCompatibilityOpen] = useState(false);
   const uploadPreviewUrls = useUploadPreviewUrls(uploads);
-  const basicSlots = useMemo(() => slots.filter((slot) => slot.optionLevel !== "advanced"), [slots]);
-  const advancedSlots = useMemo(() => slots.filter((slot) => slot.optionLevel === "advanced"), [slots]);
+  const visibleSlots = useMemo(() => slots.filter((slot) => slot.kind !== "color" || !getBackgroundSourcePair(slot, allSlots)), [slots, allSlots]);
+  const basicSlots = useMemo(() => visibleSlots.filter((slot) => slot.optionLevel !== "advanced"), [visibleSlots]);
+  const advancedSlots = useMemo(() => visibleSlots.filter((slot) => slot.optionLevel === "advanced"), [visibleSlots]);
   const modifiedAdvancedCount = advancedSlots.filter((slot) => {
     if (selections[slot.id] === autoMainPaletteCandidateId) return false;
     if (colors[slot.id]) return true;
     const selectedId = selections[slot.id];
-    if (!selectedId || selectedId === disabledImageCandidateId || selectedId === `${slot.id}:base`) return false;
-    return Boolean(uploads[slot.id]?.length) || !selectedId.startsWith(`${slot.id}:`);
+    if (!selectedId || selectedId === disabledImageCandidateId || selectedId === baseCandidateId(slot)) return false;
+    return Boolean(uploads[slot.id]?.length) || !isOwnCandidate(slot, selectedId);
   }).length;
 
   useEffect(() => {
@@ -94,13 +97,16 @@ export function ProjectGroupRail({
 
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
-    <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-[#f8fafc] p-3 md:max-h-none"}>
-        <div className={`flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
+    <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-4 overflow-hidden p-tt-2 md:max-h-none"}>
+        <div className={`relative flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
+          {variant === "panel" ? <SelectionIndicator preset="calm" activeKey={activeGroup} className="tt-group-indicator rounded-xl" /> : null}
           {groups.map((group) => (
             <button
               key={group}
               type="button"
-              className={`min-w-[104px] shrink-0 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition lg:min-w-0 ${group === activeGroup ? "border-[#bfdbfe] bg-white text-[#0f172a] shadow-sm" : "border-transparent bg-transparent text-[#6b7280] hover:border-[#e5e7eb] hover:bg-white hover:text-[#111827]"}`}
+              aria-pressed={group === activeGroup}
+              data-indicator-active={group === activeGroup ? "" : undefined}
+              className={`tt-editor-choice tt-press relative min-h-10 min-w-[104px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm lg:min-w-0 ${group === activeGroup ? "font-bold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
               onClick={() => onSelectGroup(group)}
             >
               {groupLabels[group]}
@@ -110,10 +116,10 @@ export function ProjectGroupRail({
         <div className="h-px bg-[#e5e7eb]" />
         <div className="grid min-w-0 content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
         {basicSlots.map((slot) => (
-          <SlotRailItem
+          <SlotRailItem desktop={variant === "panel"}
             key={slot.id}
             slot={slot}
-            selected={selectedSlotId === slot.id}
+            selected={selectedSlotId === slot.id || allSlots.some((item) => item.id === selectedSlotId && getBackgroundSourcePair(item, allSlots)?.imageSlot.id === slot.id)}
             status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)}
             thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)}
             warning={contrastWarnings[slot.id]}
@@ -125,7 +131,7 @@ export function ProjectGroupRail({
           <div className="mt-1 grid gap-2 border-t border-[#dbe3ed] pt-2">
             <button
               type="button"
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-[#2563eb]"
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               aria-expanded={advancedOpen}
               onClick={() => setAdvancedOpen((current) => !current)}
             >
@@ -134,14 +140,14 @@ export function ProjectGroupRail({
               <span className="rounded-full bg-[#e2e8f0] px-1.5 py-0.5 text-[10px] text-[#334155]">{modifiedAdvancedCount}/{advancedSlots.length}</span>
               <ChevronDown size={14} className={`transition-transform ${advancedOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
-            {advancedOpen ? advancedSlots.map((slot) => <SlotRailItem key={slot.id} slot={slot} selected={selectedSlotId === slot.id} status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)} thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} warning={contrastWarnings[slot.id]} linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)} onSelect={() => onSelectSlot(slot)} />) : null}
+            {advancedOpen ? advancedSlots.map((slot) => <SlotRailItem desktop={variant === "panel"} key={slot.id} slot={slot} selected={selectedSlotId === slot.id} status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)} thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} warning={contrastWarnings[slot.id]} linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)} onSelect={() => onSelectSlot(slot)} />) : null}
           </div>
         ) : null}
         {compatibilitySlots.length > 0 ? (
           <div className="mt-1 grid gap-2 border-t border-[#dbe3ed] pt-2">
             <button
               type="button"
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-[#2563eb]"
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               aria-expanded={compatibilityOpen}
               onClick={() => setCompatibilityOpen((current) => !current)}
             >
@@ -154,7 +160,7 @@ export function ProjectGroupRail({
               <>
                 <p className="px-2 text-[11px] font-medium leading-relaxed text-[#64748b]">시스템 템플릿의 이전 Android 리소스와 개별 호환 출력을 점검할 때만 수정하세요.</p>
                 {compatibilitySlots.map((slot) => (
-                  <SlotRailItem
+                  <SlotRailItem desktop={variant === "panel"}
                     key={slot.id}
                     slot={slot}
                     selected={selectedSlotId === slot.id}
@@ -184,26 +190,32 @@ function getSlotDisplayStatus(
   template: ThemeTemplate,
   allSlots: ThemeAssetSlot[],
 ) {
+  const pair = getBackgroundSourcePair(slot, allSlots);
+  if (pair && slot.kind !== "color") {
+    if (isImageSlotDisabled(slot, selections)) return `색상 · ${slotStatusLabel(pair.colorSlot, uploads, colors, selections, templateId, template, allSlots)}`;
+    return `이미지 · ${getSelectedUpload(slot, uploads, selections, allSlots) ? "내 업로드" : "기본 이미지"}`;
+  }
   if (slot.kind === "color") return slotStatusLabel(slot, uploads, colors, selections, templateId, template, allSlots);
   if (isImageSlotDisabled(slot, selections)) return "이미지 사용 안 함";
   const inheritedSource = getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots);
-  if (inheritedSource) return "기본 이미지와 연결됨";
+  if (inheritedSource) return slot.role.startsWith("bubble_") ? "기본 말풍선과 동일(연동)" : "기본 이미지와 연결됨";
   return getSelectedUpload(slot, uploads, selections, allSlots) ? "내 업로드" : "기본 이미지";
 }
 
-function SlotRailItem({ slot, selected, status, thumbnailUrl, warning, linked, onSelect }: { slot: ThemeAssetSlot; selected: boolean; status: string; thumbnailUrl?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
+function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, linked, onSelect }: { desktop: boolean; slot: ThemeAssetSlot; selected: boolean; status: string; thumbnailUrl?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
   const helpText = getSlotHelpText(slot);
-  const colorPreview = slot.kind === "color" ? getStatusColorPreview(status) : null;
+  const colorPreview = slot.kind === "color" || status.startsWith("색상 ·") ? getStatusColorPreview(status) : null;
   const isImageSlot = slot.kind !== "color";
   return (
     <div className="group relative">
-      <button type="button" className={`w-full rounded-xl border px-3 py-3 pr-10 text-left transition ${selected ? "border-[#93c5fd] bg-[#eff6ff] shadow-sm" : warning ? "border-amber-200 bg-amber-50/70 hover:border-amber-300 hover:bg-amber-50" : "border-[#e5e7eb] bg-white hover:border-[#cbd5e1] hover:bg-[#fcfcfd]"}`} onClick={onSelect}>
+      <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press ${desktop ? "tt-slot-choice" : "bg-white"} w-full rounded-xl px-3 py-3 pr-10 text-left`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#111827]">{slot.label}</span>
+          {desktop && selected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-tt-ink" /> : null}
+          <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${desktop && selected ? "font-bold" : "font-semibold"}`}>{["main_background", "chat_background", "passcode_background", "tab_background_image"].includes(slot.role) ? slot.label.replace(/ 이미지$/, "") : slot.label}</span>
+          {slot.role.startsWith("tab_icon_") ? <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-tt-ink-muted">{slot.role.endsWith("_focused") ? "선택됨" : "일반"}</span> : null}
           {linked ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#eff6ff] px-1.5 py-0.5 text-[10px] font-bold text-[#2563eb]">
-              <Link2 size={11} aria-hidden="true" />
-              연동
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-ink-soft">
+              자동
             </span>
           ) : null}
           {warning ? (
@@ -233,8 +245,8 @@ function SlotRailItem({ slot, selected, status, thumbnailUrl, warning, linked, o
         </span>
       </button>
       <Tooltip.Root>
-        <Tooltip.Trigger asChild><span tabIndex={0} aria-label={`${slot.label} 안내`} className="absolute right-2 top-2 grid size-8 cursor-help place-items-center text-[#64748b] transition-colors hover:text-[#2563eb] focus-visible:rounded-lg focus-visible:text-[#2563eb] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563eb]"><Info size={18} strokeWidth={2} aria-hidden="true" /></span></Tooltip.Trigger>
-        <Tooltip.Portal><Tooltip.Content side="right" align="start" sideOffset={10} collisionPadding={12} className="radix-tooltip-content z-[70] w-[min(248px,calc(100vw-24px))] rounded-xl border border-[#dbe3ed] bg-white p-3.5 text-left shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none"><div className="flex items-start gap-2.5"><span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg ${warning ? "bg-amber-100 text-amber-700" : "bg-[#eff6ff] text-[#2563eb]"}`}>{warning ? <AlertTriangle size={15} strokeWidth={2.2} aria-hidden="true" /> : <Info size={15} strokeWidth={2.2} aria-hidden="true" />}</span><div className="min-w-0"><p className="text-xs font-bold text-[#0f172a]">{slot.label}</p><p className="mt-1 text-[12px] font-medium leading-[1.55] text-[#64748b]">{helpText}</p>{warning ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-[1.45] text-amber-900">{warning.message} 현재 {warning.ratio.toFixed(1)}:1 / 권장 {warning.minimumRatio}:1 이상</p> : null}</div></div><Tooltip.Arrow className="fill-white" width={12} height={6} /></Tooltip.Content></Tooltip.Portal>
+        <Tooltip.Trigger asChild><span tabIndex={0} aria-label={`${slot.label} 안내`} className="absolute right-1 top-1 grid size-10 cursor-help place-items-center text-[#64748b] transition-colors hover:text-tt-link focus-visible:rounded-lg focus-visible:text-tt-link focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tt-focus-ring"><Info size={18} strokeWidth={2} aria-hidden="true" /></span></Tooltip.Trigger>
+        <Tooltip.Portal><Tooltip.Content side="right" align="start" sideOffset={10} collisionPadding={12} className="radix-tooltip-content z-[70] w-[min(248px,calc(100vw-24px))] rounded-xl border border-[#dbe3ed] bg-white p-3.5 text-left shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none"><div className="flex items-start gap-2.5"><span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg ${warning ? "bg-amber-100 text-amber-700" : "bg-tt-surface-quiet text-tt-link"}`}>{warning ? <AlertTriangle size={15} strokeWidth={2.2} aria-hidden="true" /> : <Info size={15} strokeWidth={2.2} aria-hidden="true" />}</span><div className="min-w-0"><p className="text-xs font-bold text-[#0f172a]">{slot.label}</p><p className="mt-1 text-[12px] font-medium leading-[1.55] text-[#64748b]">{helpText}</p>{warning ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-[1.45] text-amber-900">{warning.message} 현재 {warning.ratio.toFixed(1)}:1 / 권장 {warning.minimumRatio}:1 이상</p> : null}</div></div><Tooltip.Arrow className="fill-white" width={12} height={6} /></Tooltip.Content></Tooltip.Portal>
       </Tooltip.Root>
     </div>
   );

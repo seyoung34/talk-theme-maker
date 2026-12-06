@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, Download, Save, ShieldCheck } from "lucide-react";
+import { AiReadyCallout } from "./AiReadyCallout";
+import { ArrowLeft, Download, Save, ShieldCheck, Sparkles } from "lucide-react";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
 import type { MobileSheetSnap } from "@/components/project/MobileEditSheet";
@@ -23,6 +24,7 @@ export function MobileEditActionRail({
   isPreparingExport,
   autosaveStatus,
   autosaveSavedAt,
+  aiControl,
   onBack,
   onSave,
   onExport,
@@ -34,13 +36,14 @@ export function MobileEditActionRail({
   readonly isPreparingExport: boolean;
   readonly autosaveStatus: AutosaveStatus;
   readonly autosaveSavedAt: number | null;
+  readonly aiControl?: { onOpen: () => void; busy: boolean; ready: boolean; resultKey?: string; open?: boolean };
   readonly onBack: () => void;
   readonly onSave: () => void;
   readonly onExport: () => void;
 }) {
   const stackClassName = snap === "full" ? "flex items-center gap-1.5" : "flex flex-col gap-1.5";
   const buttonClassName =
-    "grid size-11 shrink-0 place-items-center rounded-xl border shadow-[0_4px_14px_rgba(15,23,42,0.12)] backdrop-blur-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563eb] disabled:cursor-wait disabled:opacity-60";
+    "grid size-11 shrink-0 place-items-center rounded-xl border shadow-[0_4px_14px_rgb(0_0_0_/_0.12)] backdrop-blur-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-wait disabled:opacity-60";
 
   return (
     // 프리뷰 위에 얹되 버튼 밖은 클릭을 통과시켜, 프리뷰 자체의 상호작용을 막지 않는다.
@@ -49,11 +52,12 @@ export function MobileEditActionRail({
         <button
           type="button"
           onClick={onBack}
-          className={`${buttonClassName} border-[#e5e7eb] bg-white/90 text-[#111827] hover:bg-white`}
+          className={`${buttonClassName} border-tt-line bg-tt-surface/95 text-tt-ink hover:bg-tt-surface`}
           aria-label="편집 종료"
         >
           <ArrowLeft size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
+        {aiControl ? <div className="relative"><AiReadyCallout resultKey={aiControl.resultKey} open={Boolean(aiControl.open)} onOpen={aiControl.onOpen} /><button type="button" onClick={aiControl.onOpen} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} className="relative grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button></div> : null}
         {/*
           시트가 올라온 동안에는 저장 배지를 보여 주지 않는다. 프리뷰를 넓히려고 헤더 밴드를 접은
           자리에 다시 칩을 띄우면 목적이 상쇄되고, 저장 상태는 시트를 접으면 밴드에서 바로 보인다.
@@ -66,7 +70,7 @@ export function MobileEditActionRail({
       <div className={`pointer-events-auto ${stackClassName}`}>
         <button
           type="button"
-          className={`${buttonClassName} border-[#d1d5db] bg-white/90 text-[#334155] hover:bg-white`}
+          className={`${buttonClassName} border-tt-line-strong bg-tt-surface/95 text-tt-ink-soft hover:bg-tt-surface`}
           onClick={onSave}
           disabled={isSaving}
           aria-label={isSaving ? "저장 중" : isAdminMode ? "시스템 템플릿 저장" : "템플릿 저장"}
@@ -75,7 +79,7 @@ export function MobileEditActionRail({
         </button>
         <button
           type="button"
-          className={`${buttonClassName} border-transparent bg-[#0f172a]/92 text-white hover:bg-[#1e293b]`}
+          className={`${buttonClassName} border-transparent bg-tt-ink text-tt-surface hover:bg-tt-ink-soft`}
           onClick={onExport}
           disabled={isPreparingExport || isExporting}
           aria-label={isExporting || isPreparingExport ? "다운로드 준비 중" : "테마 다운로드"}

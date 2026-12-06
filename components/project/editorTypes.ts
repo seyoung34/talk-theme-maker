@@ -1,3 +1,4 @@
+import type { SystemTemplateRoleMerge } from "@/lib/theme/project/draft";
 import type { SystemTemplatePricingType, SystemTemplateStatus, SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 
 export type ProjectNotice = {
@@ -10,13 +11,14 @@ export type ProjectNotice = {
    * 잃는다. 띄운 쪽이 상황이 해소될 때 직접 걷어야 한다.
    */
   persistent?: boolean;
+  autoDismissMs?: number;
   /**
    * 알림에서 바로 실행할 수 있는 다음 행동.
    *
    * "왜 안 되는지"만 알려 주고 끝내면 사용자가 직접 길을 찾아야 한다. 막다른 길이 될 수 있는
    * 알림은 그 자리에서 갈 곳을 준다.
    *
-   * 행동이 있는 알림은 자동으로 사라지지 않는다. 읽고 누를 시간이 필요하다.
+   * 자동 닫힘 시간이 지정되지 않은 행동 알림은 사용자가 닫을 때까지 남는다.
    */
   action?: { label: string; onAct: () => void };
 };
@@ -39,6 +41,11 @@ export type ActiveSystemTemplate = {
   priceAmount?: number;
   creditCost?: number;
   createdAt: number;
+  /**
+   * 양쪽 플랫폼 variant를 role 하나로 합쳐 열었다(role 모델 단계 3a). 있으면 시스템 템플릿 상태에서도 플랫폼 전환을 허용한다.
+   * 합치지 못했거나(반대 variant 없음·읽기 실패·읽기 플래그 꺼짐) 합치지 않았으면 없다. 자동 저장·복구 초안이 그대로 실어 나른다.
+   */
+  roleMerge?: SystemTemplateRoleMerge;
 };
 
 export type InitialLoadState = {

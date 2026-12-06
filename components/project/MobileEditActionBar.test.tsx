@@ -57,4 +57,66 @@ describe("MobileEditActionBar", () => {
       expect(screen.getByRole("button", { name, hidden: true })).toHaveAttribute("tabindex", "-1");
     }
   });
+  describe("platformControl", () => {
+    const base = {
+      isAdminMode: false,
+      isSaving: false,
+      isExporting: false,
+      isPreparingExport: false,
+      templateName: "메론소다",
+      autosaveStatus: "saved" as const,
+      autosaveSavedAt: 1,
+      onBack: vi.fn(),
+      onSave: vi.fn(),
+      onExport: vi.fn(),
+    };
+
+    it("renders nothing extra when no control is given (existing markup)", () => {
+      const clock = vi.spyOn(Date, "now").mockReturnValue(20787 * 86400000 + 1);
+      const { container } = render(<MobileEditActionBar visible {...base} />);
+      // 토글이 없을 때 액션바 마크업을 유지한다.
+      expect(container.innerHTML).toMatchSnapshot();
+      expect(container.querySelector("[inert]")).toBeNull();
+      expect(container.querySelectorAll("button")).toHaveLength(3);
+      clock.mockRestore();
+    });
+
+    it("shows the control under the band and takes it out of the tab order with the band", () => {
+      const control = <button type="button">토글</button>;
+      const { rerender } = render(<MobileEditActionBar visible {...base} platformControl={control} />);
+      expect(screen.getByRole("button", { name: "토글" }).closest("[inert]")).toBeNull();
+      rerender(<MobileEditActionBar visible={false} {...base} platformControl={control} />);
+      expect(screen.getByRole("button", { name: "토글", hidden: true }).closest("[inert]")).not.toBeNull();
+    });
+
+    it("allows overflow only while the ready callout is displayed", () => {
+      const aiControl = { onOpen: vi.fn(), busy: false, ready: true, resultKey: "action-bar-overflow:1" };
+      const { container, rerender } = render(<MobileEditActionBar visible {...base} aiControl={aiControl} />);
+      const inner = () => container.firstElementChild?.firstElementChild;
+      expect(screen.getByText("AI 에셋이 준비됐어요")).toBeInTheDocument();
+      expect(inner()).not.toHaveClass("overflow-hidden");
+
+      fireEvent.click(screen.getByLabelText("AI 준비 알림 닫기"));
+      expect(screen.queryByText("AI 에셋이 준비됐어요")).toBeNull();
+      expect(inner()).toHaveClass("overflow-hidden");
+
+      const next = { ...aiControl, resultKey: "action-bar-overflow:2" };
+      rerender(<MobileEditActionBar visible={false} {...base} aiControl={next} />);
+      expect(inner()).toHaveClass("overflow-hidden");
+      rerender(<MobileEditActionBar visible {...base} aiControl={next} />);
+      expect(inner()).not.toHaveClass("overflow-hidden");
+      rerender(<MobileEditActionBar visible {...base} aiControl={{ ...next, open: true }} />);
+      expect(inner()).toHaveClass("overflow-hidden");
+      rerender(<MobileEditActionBar visible {...base} aiControl={{ ...next, resultKey: undefined }} />);
+      expect(inner()).toHaveClass("overflow-hidden");
+    });
+  });
+});
+
+it("adds a hidden AI action outside the tab order", () => {
+  render(<MobileEditActionBar visible={false} isAdminMode={false} isSaving={false} isExporting={false} isPreparingExport={false} autosaveStatus="saved" autosaveSavedAt={null} onBack={vi.fn()} onSave={vi.fn()} onExport={vi.fn()} aiControl={{ onOpen: vi.fn(), busy: true, ready: false }} />);
+  const button = screen.getByLabelText("AI 생성 중");
+  expect(button).toHaveAttribute("tabindex", "-1");
+  expect(button).toHaveClass("size-11");
+  expect(button.querySelector("span")).toHaveClass("motion-safe:animate-pulse");
 });

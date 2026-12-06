@@ -190,7 +190,8 @@ async function startFreshIfResumeDialog(page) {
 export async function waitForEditorReady(page) {
   await startFreshIfResumeDialog(page);
   await page.getByRole("button", { name: "편집 종료" }).waitFor({ state: "visible", timeout: 60_000 });
-  await page.locator('input[type="file"]').first().waitFor({ state: "attached", timeout: 60_000 });
+  // Unified backgrounds start in color mode; upload inputs mount only in image mode.
+  await page.getByRole("button", { name: "배경", exact: true }).first().waitFor({ state: "visible", timeout: 60_000 });
 }
 
 /**
@@ -219,7 +220,7 @@ export async function settle(page, ms = 400) {
  *
  * **모바일 패널의 슬롯 목록은 접힌다.** 슬롯을 고르면 목록이 닫히고 고른 슬롯 하나만 토글로
  * 남는다. 그래서 데스크톱 씬처럼 슬롯을 연달아 누르면 **세 번째부터 대상이 DOM에 없다** —
- * `edit-bubble` 모바일이 `상대 말풍선 1`에서 30초를 기다리다 죽은 것이 이것이었다.
+ * `edit-bubble` 모바일이 `상대 첫 말풍선`에서 30초를 기다리다 죽은 것이 이것이었다.
  * `pick-icons` 모바일이 통과한 것은 슬롯을 둘만 짚어서다(첫 번째가 목록을 펴고 두 번째가 고른다).
  * 우연히 맞은 것이지 맞게 짠 것이 아니다.
  *

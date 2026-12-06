@@ -1,4 +1,6 @@
-import type { RemoteSlotUploads, SystemTemplateMetadataRecord, SystemTemplatePage, SystemTemplateRecord, SystemTemplateSaveInput, SystemTemplateStatus, SystemTemplateSummary, SystemTemplateVisibility, ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
+import type { ThemePlatform } from "@/lib/theme/types";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
+import type { RemoteSlotUploads, SystemTemplateMetadataRecord, SystemTemplatePage, SystemRoleSaveOutput, SystemTemplateRecord, SystemTemplateSaveInput, SystemTemplateStatus, SystemTemplateSummary, SystemTemplateVisibility, ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
 
 export type SystemTemplateDeleteResult = {
   deleted: boolean;
@@ -10,6 +12,12 @@ export type SystemTemplateRepository = {
   list(): Promise<SystemTemplateSummary[]>;
   listPage(options?: { cursor?: string; limit?: number; publicOnly?: boolean }): Promise<SystemTemplatePage>;
   getMetadata(id: string): Promise<SystemTemplateMetadataRecord | null>;
+  getFreshRoleViews(bundleId: string): Promise<Partial<Record<ThemePlatform, ThemeDraft>> | null>;
+  /**
+   * 같은 bundle의 한 플랫폼 variant 메타데이터. 편집기가 시스템 템플릿을 열 때 반대 플랫폼 variant를 함께 읽는 데 쓴다
+   * (role 모델 단계 3a). 읽기 전용이고 스키마(`unique(bundle_id, platform)`)를 그대로 쓴다. 없으면 `null`.
+   */
+  getVariantMetadataByBundle(bundleId: string, platform: ThemePlatform): Promise<SystemTemplateMetadataRecord | null>;
   get(id: string): Promise<SystemTemplateRecord | null>;
   hydrateUploads(uploadRefs: RemoteSlotUploads, slotIds?: string[]): Promise<ThemeEditOverrides["uploads"]>;
   // 여러 슬롯의 원격 에셋 서명 URL을 한 번에 미리 받아 둔다. 슬롯을 하나씩 넘기는 호출부가
@@ -17,6 +25,11 @@ export type SystemTemplateRepository = {
   // 최적화이므로 실패해도 던지지 않는다. hydrateUploads가 그대로 동작해야 한다.
   prewarmUploads(uploadRefs: RemoteSlotUploads, slotIds?: string[]): Promise<void>;
   save(input: SystemTemplateSaveInput): Promise<SystemTemplateRecord>;
+  /**
+   * 관리자 양쪽 저장(E2 PR-3a). `NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED=1`일 때 `save()`가 부르며, 편집기 연결은 PR-4.
+   * 선택 메서드: 로컬 저장소는 구현하지 않는다.
+   */
+  saveWithRoleAuthority?(input: SystemTemplateSaveInput): Promise<SystemRoleSaveOutput>;
   updatePublication(bundleId: string, input: { status: SystemTemplateStatus; visibility: SystemTemplateVisibility }): Promise<void>;
   updateTags(bundleId: string, tags: string[]): Promise<void>;
   // 저장된 row 데이터로 previewMetadata(색상/refs/말풍선 stretch·insets)를 다시 계산해 갱신한다.

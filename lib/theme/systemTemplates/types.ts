@@ -5,6 +5,7 @@ import type { BaseTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
 import type { BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import type { PreviewScreenId } from "@/lib/theme/systemTemplates/previewScreenData";
+import type { RoleDraft } from "@/lib/theme/role/projection";
 
 export type SystemTemplateStatus = "draft" | "published" | "archived";
 export type SystemTemplateVisibility = "private" | "public";
@@ -57,7 +58,34 @@ export type SystemTemplateRecord = {
 export type SystemTemplateSaveInput = Omit<SystemTemplateRecord, "id" | "createdAt" | "updatedAt"> & Partial<Pick<SystemTemplateRecord, "id" | "createdAt">> & {
   // 25자 도입 전에 저장된 이름을 다른 값으로 바꾸지 않고 덮어쓸 때만 허용한다.
   legacyTitle?: string;
+  /**
+   * 관리자 양쪽 저장(E2) 입력. 둘 다 있을 때만 새 경로를 쓸 수 있고, 하나만 있으면 기존 경로다.
+   * `editorBaseline`은 편집기를 열 때 고정한 병합 RoleDraft, `editorRoleDraft`는 저장 시점의 절대 상태다.
+   */
+  editorRoleDraft?: RoleDraft;
+  editorBaseline?: RoleDraft;
+  propagateRoles?: readonly string[];
+  confirmRoleChanges?: (changes: { platform: ThemePlatform; role: string }[]) => Promise<boolean>;
+  /** 새 경로로 저장했을 때만 호출된다. `save()`는 record만 돌려주므로 나머지 결과는 여기로 나온다. */
+  onSaveResult?: (result: SystemRoleSaveResult) => void;
 };
+
+/** 새 경로(`saveWithRoleAuthority`)의 저장 결과. `partial.ok`는 실제로 쓴 플랫폼, 안 바뀐 플랫폼은 어느 쪽에도 없다. */
+export type SystemRoleSaveResult = {
+  appliedRoles: string[];
+  ok: boolean;
+  partial: { ok: ThemePlatform[]; failed: { platform: ThemePlatform; reason: "cas-conflict" | "error"; roles: string[] }[] };
+  /** 정본(role_draft) 갱신이 실패했다. 저장 자체는 성공이고 읽기 쪽이 낡은 정본을 폴백으로 처리한다. */
+  roleDraftStale: boolean;
+  /** 카드 미리보기를 다시 그리지 못해 이전 이미지를 유지한 플랫폼. */
+  previewStale?: ThemePlatform[];
+  /** 이번 PR에서 쓰지 않은 변경(업로드가 필요한 변경, 없는 variant 등). */
+  skipped: { platform: ThemePlatform; key: string; reason: string }[];
+  /** 저장 뒤 각 variant의 `updated_at` 문자열(다음 저장의 CAS 기준선). */
+  newUpdatedAt: Partial<Record<ThemePlatform, string>>;
+};
+
+export type SystemRoleSaveOutput = SystemRoleSaveResult & { record: SystemTemplateRecord };
 
 /**
  * storagePath 없이 보관하는 catalog ref의 검증된 메타데이터.

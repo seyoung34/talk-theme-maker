@@ -1,8 +1,11 @@
+import { readAiProject, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { normalizeSystemTemplateVisibility, type RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { stripVolatileUploadFields } from "@/lib/theme/project/state";
 import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDatabase";
 import type { EditorActiveSystemTemplate, EditorActiveUserTemplate, EditorMode } from "@/lib/theme/project/draft";
 import type { SlotCandidateSelections, SlotColors, SlotUploads } from "@/lib/theme/project/state";
+import { buildRoleDraftFields, buildRoleDraftFieldsFromState, needsSideRoleDraft, type RoleDraftRecordFields, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
+import { deleteRoleDraftSideRecords, readRoleDraftSideRecord, sideBinding, writeRoleDraftSideRecord } from "@/lib/theme/role/sideRecord";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
@@ -19,9 +22,10 @@ export type RecoveryExportMode = "project" | "apk" | "apk-zip" | "theme-zip" | "
 // 예전 초안에는 versionName이 함께 저장돼 있으나 더 이상 읽지 않는다. 남아 있어도 무시된다.
 export type RecoveryExportOptions = { exportMode: RecoveryExportMode; name: string };
 
-export type EditorRecoveryDraft = {
+export type EditorRecoveryDraft = RoleDraftRecordFields & {
   id: `editor-recovery:${EditorMode}`;
   version: 1;
+  aiProject?: AiProjectState;
   createdAt: number;
   updatedAt: number;
   expiresAt: number;
@@ -70,10 +74,16 @@ function createResumeToken() {
 
 export async function saveRecoveryDraft(input: RecoveryDraftInput) {
   const now = Date.now();
+  const draft = { ...input.draft, uploads: stripVolatileUploadFields(input.draft.uploads) };
   const record: EditorRecoveryDraft = {
     ...input,
     // 만료되는 서명 URL은 저장하지 않는다. 복구 draft는 TTL이 7일이라 특히 오래 남는다.
-    draft: { ...input.draft, uploads: stripVolatileUploadFields(input.draft.uploads) },
+    draft,
+    // 구형 최상위 필드(위 draft)를 계속 쓰면서 roleDraft를 함께 쓴다. 편집기가 정본을 넘기면(읽기 플래그 켬) 숨겨진 role까지 그대로 싣고,
+    // 아니면 활성 플랫폼 초안에서 만든다. 한 번 쓰고 소비되는 레코드라 이어받을 이전 값은 없다.
+    ...(input.roleDraft
+      ? buildRoleDraftFieldsFromState(input.roleDraft, draft, stripVolatileUploadFields)
+      : buildRoleDraftFields(draft, input.editor.platform)),
     id: recoveryId(input.editor.mode),
     version: 1,
     createdAt: now,
@@ -82,6 +92,8 @@ export async function saveRecoveryDraft(input: RecoveryDraftInput) {
     resume: { ...input.resume, token: createResumeToken(), reopenExportDialog: true },
   };
   await withThemeDatabaseStore(themeDatabaseStores.editorRecoveryDrafts, "readwrite", (store) => store.put(record));
+  // 본 레코드를 쓴 뒤에 따로 쓰고 실패해도 삼킨다(본 레코드의 성공·예외는 그대로).
+  await writeRoleDraftSideRecord({ kind: "recovery", ownerId: record.id, binding: sideBinding.resumeToken(record.resume.token), roleDraft: record.roleDraft });
   return record;
 }
 
@@ -89,15 +101,21 @@ export async function readRecoveryDraft(mode: EditorMode, token: string | null |
   if (!token) return null;
   const record = await withThemeDatabaseStore<EditorRecoveryDraft | undefined>(themeDatabaseStores.editorRecoveryDrafts, "readonly", (store) => store.get(recoveryId(mode)));
   if (!record) return null;
+  record.aiProject = readAiProject(record.aiProject);
   if (record.expiresAt <= Date.now()) {
     await clearRecoveryDraft(mode);
     return null;
   }
   if (record.resume.token !== token) return null;
+  // 본 레코드에 쓸 수 있는 roleDraft가 없을 때만(구버전이 덮어썼다) 결속이 맞는 보조 레코드를 덧붙인다.
+  const sideRoleDraft = needsSideRoleDraft(record)
+    ? await readRoleDraftSideRecord({ kind: "recovery", ownerId: record.id, binding: sideBinding.resumeToken(record.resume.token) })
+    : undefined;
+  const withSide: WithSideRoleDraft<EditorRecoveryDraft> = sideRoleDraft ? { ...record, sideRoleDraft } : record;
   const activeSystemTemplate = record.editor.activeSystemTemplate;
-  if (!activeSystemTemplate) return record;
+  if (!activeSystemTemplate) return withSide;
   return {
-    ...record,
+    ...withSide,
     editor: {
       ...record.editor,
       activeSystemTemplate: {
@@ -110,4 +128,5 @@ export async function readRecoveryDraft(mode: EditorMode, token: string | null |
 
 export async function clearRecoveryDraft(mode: EditorMode) {
   await withThemeDatabaseStore<undefined>(themeDatabaseStores.editorRecoveryDrafts, "readwrite", (store) => store.delete(recoveryId(mode)));
+  await deleteRoleDraftSideRecords("recovery", [recoveryId(mode)]);
 }

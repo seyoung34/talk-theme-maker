@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
+import { captureBaseline, mergeRevisionIntoDraft, readAiProject, roleFingerprint, userModifiedRoles } from "./aiProject";
+
+describe("AI role provenance", () => {
+  it("detects edits and exact restoration, without reading Blob content", () => {
+    const draft = createEmptyRoleDraft();
+    const ai = { schema: 1 as const, jobId: "job", appliedRevision: 1, baseline: captureBaseline(draft), appliedAt: new Date().toISOString() };
+    expect(userModifiedRoles(draft, ai)).toEqual([]);
+    draft.colors.chat_background = "#abcdef";
+    expect(userModifiedRoles(draft, ai)).toEqual(["chat_background"]);
+    delete draft.colors.chat_background;
+    expect(userModifiedRoles(draft, ai)).toEqual([]);
+    draft.uploads.chat_background = [{ id: "a", file: new File(["a"], "a") }];
+    const hash = roleFingerprint(draft, "chat_background");
+    draft.uploads.chat_background = [{ id: "a", file: new File(["b"], "b") }];
+    expect(roleFingerprint(draft, "chat_background")).toBe(hash);
+    draft.uploads.chat_background[0].id = "b";
+    expect(roleFingerprint(draft, "chat_background")).not.toBe(hash);
+  });
+  it("merges every map, removes missing values and preserves unrelated roles", () => {
+    const current = createEmptyRoleDraft(), next = createEmptyRoleDraft();
+    expect(Object.keys(current).sort()).toEqual(["schema","colors","selections","uploads","remoteUploadRefs","bubble"].sort());
+    expect(Object.keys(current.bubble).sort()).toEqual(["geometry","flipX","designs","decorationSources"].sort());
+    const maps = ["colors", "selections", "uploads", "remoteUploadRefs", "shadow"];
+    for (const key of maps) { Object.assign(current, { [key]: { chat_background: "old", main_background: "keep" } }); Object.assign(next, { [key]: { chat_background: "new" } }); }
+    for (const key of [...Object.keys(current.bubble), "legacy"]) { Object.assign(current.bubble, { [key]: { bubble_me_1: "old", bubble_you_1: "keep" } }); Object.assign(next.bubble, { [key]: { bubble_me_1: "new" } }); }
+    const merged = mergeRevisionIntoDraft(current,next,["chat_background","bubble_me_1"]);
+    for (const key of maps) expect((merged as unknown as Record<string, unknown>)[key]).toEqual({ chat_background: "new", main_background: "keep" });
+    for (const map of Object.values(merged.bubble)) expect(map).toEqual({ bubble_me_1: "new", bubble_you_1: "keep" });
+    expect(mergeRevisionIntoDraft(merged,createEmptyRoleDraft(),["chat_background"]).colors).toEqual({ main_background: "keep" });
+    expect(current.colors.chat_background).toBe("old");
+  });
+  it("rejects malformed provenance alone", () => {
+    expect(readAiProject({ schema: 2 })).toBeUndefined();
+    expect(readAiProject({ schema: 1, jobId: "x", appliedRevision: 0, baseline: {}, appliedAt: "bad" })).toBeUndefined();
+    const ai = { schema: 1, jobId: "x", appliedRevision: 1, baseline: {}, appliedAt: new Date().toISOString() };
+    expect(readAiProject(ai)).toEqual(ai);
+  });
+});
+
+it("preserves optional prompt and quality in the autosave contract", () => {
+  const saved = { schema: 1, jobId: "job", appliedRevision: 2, baseline: {}, appliedAt: "2026-12-01T00:00:00Z", prompt: "저장된 고양이", quality: 4 };
+  expect(readAiProject(saved)).toEqual(saved);
+  expect(readAiProject({ ...saved, quality: 99, prompt: 42 })).not.toHaveProperty("prompt");
+  expect(readAiProject({ ...saved, quality: 99 })).not.toHaveProperty("quality");
+});

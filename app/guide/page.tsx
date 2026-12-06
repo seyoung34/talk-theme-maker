@@ -19,7 +19,7 @@ export default async function GuidePage({ searchParams }: GuidePageProps) {
   const initialPlatform = isGuidePlatform(params.platform) ? params.platform : "android";
 
   return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,#e8f1ff_0%,#f4f9ff_16%,#ffffff_40%,#f7fbff_66%,#e9f2ff_100%)] text-[var(--color-on-background)]">
+    <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       <SiteHeader currentPath="/guide" />
       <div className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8 md:py-11">
         <GuideClient initialPlatform={initialPlatform} />

@@ -7,11 +7,22 @@ export const autosaveSettleTimeoutMs = 20_000;
 /** 편집기가 부트스트랩을 마치고 슬롯 편집 패널을 띄울 때까지 기다린다. */
 export async function waitForEditorReady(page: Page) {
   await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+  // 배경은 기본 템플릿에 따라 이미지 또는 색상 모드로 열린다. 실제 슬롯 컨트롤을 확인한다.
+  const slotControl = page.locator('input[type="file"]').or(
+    page.getByRole("button", { name: "색상으로 설정", exact: true, pressed: true }),
+  );
+  await expect(slotControl).toHaveCount(1);
+}
+
+async function selectImageMode(page: Page) {
+  const imageMode = page.getByRole("button", { name: "이미지로 설정", exact: true });
+  if (await imageMode.count()) await imageMode.click();
   await expect(page.locator('input[type="file"]')).toHaveCount(1);
 }
 
 export async function uploadSlotImage(page: Page, options: { name: string; rgb: Rgb; size?: number }) {
   const size = options.size ?? 24;
+  await selectImageMode(page);
   await page.locator('input[type="file"]').setInputFiles({
     name: options.name,
     mimeType: "image/png",
@@ -32,6 +43,7 @@ export async function uploadAsymmetricSlotImage(
   options: { name: string; left: Rgb; right: Rgb; size?: number },
 ) {
   const size = options.size ?? 24;
+  await selectImageMode(page);
   await page.locator('input[type="file"]').setInputFiles({
     name: options.name,
     mimeType: "image/png",
