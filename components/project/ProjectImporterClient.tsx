@@ -1,4 +1,5 @@
 "use client";
+import { systemTemplateMergeMessage } from "./systemTemplateMergeNotice";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
 import { saveLastPlatform } from "@/components/project/lastPlatform";
@@ -1847,6 +1848,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 슬롯·섹션·편집 컨트롤의 첫 상호작용을 캡처해 미리보기 힌트를 영구 숨긴다.
     <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden lg:pl-0">
       {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign?.design.variants ? undefined : selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
+      {systemTemplateMergeMessage(activeSystemTemplate?.roleMerge) ? <p role="status" className="px-4 py-1 text-xs text-amber-800">{systemTemplateMergeMessage(activeSystemTemplate?.roleMerge)}</p> : null}
       {notice ? <HeaderNotice notice={notice} onDismiss={dismissNotice} /> : null}
       {pendingAutosave ? (
         <AutosaveResumeDialog

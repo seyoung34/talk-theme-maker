@@ -30,6 +30,12 @@ describe("catalog export access", () => {
     expect(isCatalogExportResourceRole("launcher_icon", "ios")).toBe(false);
   });
 
+  it.each([["tab_background_image", "background", "main_background"], ["theme_icon", "icon", "tab_icon_friends"]] as const)("keeps saved legacy assets exportable in %s", (resourceRole, kind, legacy) => {
+    const asset = access({ slot_role: legacy, asset_kind: kind, admin_asset_targets: [{ asset_id: assetId, platform: "android", slot_role: legacy, target_kind: "exact_role", priority: 0, enabled: true }] });
+    expect(isAdminAssetAllowedForExport({ asset, platform: "android", resourceRole })).toBe(true);
+    expect(isAdminAssetAllowedForExport({ asset, platform: "ios", resourceRole })).toBe(false);
+  });
+
   it("현재 target 호환성 정책을 통과시킨다", () => {
     expect(isAdminAssetAllowedForExport({ asset: access(), platform: "android", resourceRole: "main_background" })).toBe(true);
   });

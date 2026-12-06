@@ -27,7 +27,9 @@ export function getAdminAssetRecommendationPool(
   slot: { readonly role: ThemeResourceRole; readonly kind: AdminAssetKind },
   platform: ThemePlatform,
 ): AdminAssetRecommendationPool {
-  const family = getAdminAssetRecommendationFamily(slot.kind, slot.role);
+  // Picker isolation must not change the legacy export compatibility family.
+  const family = slot.role === "tab_background_image" || slot.role === "theme_icon"
+    ? undefined : getAdminAssetRecommendationFamily(slot.kind, slot.role);
   return {
     key: [platform, slot.kind, family ? `family:${family}` : `role:${slot.role}`].join("|"),
     platform,
@@ -64,7 +66,7 @@ function getRecommendationPoolRepresentativeRole(family: AdminAssetRecommendatio
   if (family === "bubble") return "bubble_me_1";
   if (family === "background") return "main_background";
   if (family === "profile") return "profile_image_1";
-  return "theme_icon";
+  return "tab_icon_friends";
 }
 
 function isSharedBackgroundRole(role: string): boolean {
