@@ -37,6 +37,7 @@ import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { buildRoleDraftFields } from "@/lib/theme/role/persistence";
 import { liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
 import { roleToSlot, type CanonicalRole } from "@/lib/theme/role/registry";
+import * as systemMerge from "@/lib/theme/role/systemVariantMerge";
 import { systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
 import type { SystemTemplateMetadataRecord } from "@/lib/theme/systemTemplates/types";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -103,6 +104,22 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽기 플래그 켬)", () => {
+  it("shows a warning when merged metadata needs attention", async () => {
+    const realMerge = systemMerge.mergeSystemVariantViews;
+    const spy = vi.spyOn(systemMerge, "mergeSystemVariantViews").mockImplementation((...args) => ({
+      ...realMerge(...args),
+      conflicts: [{}] as never,
+      needsResize: [{}, {}] as never,
+    }));
+    try {
+      const options = createOptions();
+      await open("android", options);
+      expect(options.setNotice).toHaveBeenLastCalledWith({ tone: "warning", message: "이미지 충돌 1건: 현재 플랫폼 기준으로 적용했어요. 크기 조정이 필요한 이미지 2건을 확인해 주세요." });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("Android variant를 열면 같은 bundle의 iOS variant를 읽어 합치고, iOS 전용 값은 숨겨진 채 보존된다", async () => {
     const onProjectNameRestore = vi.fn();
     const options = createOptions({ onProjectNameRestore });

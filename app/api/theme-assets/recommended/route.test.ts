@@ -204,6 +204,15 @@ describe("GET /api/theme-assets/recommended", () => {
     expect(payload.items.map((item: { id: string }) => item.id)).toEqual(["icon-target"]);
   });
 
+  it.each([["tab_background_image", "background", "main_background"], ["theme_icon", "icon", "tab_icon_friends"]] as const)("returns an empty picker pool for %s with legacy targets only", async (role, kind, legacy) => {
+    const GET = await load([[sourceKindRow("11111111-aaaa-4111-8111-111111111111", kind, [{ targetKind: "exact_role", slotRole: legacy, priority: 1 }])]]);
+    const response = await GET({ nextUrl: new URL(`http://localhost/api/theme-assets/recommended?platform=android&assetKind=${kind}&slotRole=${role}`) } as never);
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.items).toEqual([]);
+    expect(payload.nextCursor).toBeUndefined();
+  });
+
   it("같은 family 역할은 페이지 순서와 cursor를 공유하고 서버 작업을 재사용한다", async () => {
     const rows = [
       sourceKindRow("11111111-1111-4111-8111-111111111111", "background", [
@@ -226,7 +235,7 @@ describe("GET /api/theme-assets/recommended", () => {
     expect(firstChat.items.map((item: { id: string }) => item.id)).toEqual(firstMain.items.map((item: { id: string }) => item.id));
     expect(firstChat.nextCursor).toBe(firstMain.nextCursor);
 
-    const secondTab = await (await request("tab_background_image", firstMain.nextCursor)).json();
+    const secondTab = await (await request("chat_background", firstMain.nextCursor)).json();
     const secondMain = await (await request("main_background", firstMain.nextCursor)).json();
     expect(secondTab.items.map((item: { id: string }) => item.id)).toEqual(secondMain.items.map((item: { id: string }) => item.id));
     expect(secondTab.nextCursor).toBe(secondMain.nextCursor);
@@ -238,7 +247,7 @@ describe("GET /api/theme-assets/recommended", () => {
   it.each([
     ["android", "bubble", "bubble_me_1", "bubble_you_2"],
     ["ios", "bubble", "bubble_me_1", "bubble_me_1_selected"],
-    ["android", "icon", "theme_icon", "passcode_indicator_1"],
+    ["android", "icon", "tab_icon_friends", "passcode_indicator_1"],
   ] as const)("%s %s family의 역할별 요청이 같은 첫 페이지를 만든다", async (platform, assetKind, firstRole, secondRole) => {
     const rows = [
       sourceKindRow("11111111-aaaa-4111-8111-111111111111", assetKind, [

@@ -1,5 +1,5 @@
 import type { AdminAssetCandidate, AdminAssetKind, AdminAssetPlatform, AdminAssetRecommendationPool, AdminAssetTarget, AdminAssetTargetInput } from "@/lib/theme/adminAssetDomain";
-import { getAdminAssetKindLabel, getAdminAssetRecommendationFamily, inferAdminAssetKind } from "@/lib/theme/adminAssetDomain";
+import { getAdminAssetRecommendationPool, getAdminAssetKindLabel, getAdminAssetRecommendationFamily, inferAdminAssetKind } from "@/lib/theme/adminAssetDomain";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
@@ -223,7 +223,7 @@ function getRecommendationPoolTargetMatchRank(
 ): AdminAssetMatchRank | undefined {
   if (target.targetKind === "exact_role") {
     if (!target.slotRole) return undefined;
-    if (pool.family) return getAdminAssetRecommendationFamily(pool.kind, target.slotRole) === pool.family ? 0 : undefined;
+    if (pool.family) return getAdminAssetRecommendationPool({ kind: pool.kind, role: target.slotRole }, pool.platform).family === pool.family ? 0 : undefined;
     return target.slotRole === pool.role ? 0 : undefined;
   }
   if (target.slotRole) return undefined;

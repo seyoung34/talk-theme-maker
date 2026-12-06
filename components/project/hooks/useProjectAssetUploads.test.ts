@@ -108,7 +108,7 @@ describe("useProjectAssetUploads - 말풍선 슬롯 간 추천 에셋 공유", (
 
   it.each([
     ["배경", mainBackground, chatBackground],
-    ["아이콘", themeIcon, passcodeIndicator],
+    ["아이콘", slots.find((slot) => slot.role === "tab_icon_friends")!, passcodeIndicator],
   ])("같은 %s family의 슬롯은 후보와 요청을 공유한다", async (_label, firstSlot, secondSlot) => {
     const candidate = { id: "shared", title: "공유 후보" } as AdminAssetCandidate;
     listRecommendedAssetCandidatePage.mockResolvedValue({ items: [candidate], nextCursor: "next" });

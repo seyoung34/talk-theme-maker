@@ -269,3 +269,9 @@ describe("initial asset loading", () => {
     expect(screen.getByRole("button", { name: "추천 에셋 더 보기" }).hasAttribute("disabled")).toBe(true);
   });
 });
+
+it.each(["theme_icon", "tab_background_image"])("renders an empty recommended picker for %s", (role) => {
+  renderPanel({ slot: slots.find((slot) => slot.role === role)!, adminAssets: [], hasMoreAdminAssets: false, isLoadingAdminAssets: false });
+  expect(loadMoreTile()).toBeNull();
+  expect(screen.getByRole("button", { name: "업로드" })).toBeEnabled();
+});

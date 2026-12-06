@@ -173,3 +173,10 @@ assert.throws(
 );
 
 console.log("admin asset domain assertions passed");
+
+// Picker isolation is deliberately narrower than the legacy export family.
+const domain = moduleCache.get("adminAssetDomain.ts").exports;
+for (const [role, kind] of [["tab_background_image", "background"], ["theme_icon", "icon"]]) {
+  assert.equal(domain.getAdminAssetRecommendationPool({ role, kind }, "android").key, `android|${kind}|role:${role}`);
+  assert.ok(domain.getAdminAssetRecommendationFamily(kind, role));
+}

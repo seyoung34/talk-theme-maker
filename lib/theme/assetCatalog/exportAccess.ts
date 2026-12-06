@@ -180,7 +180,7 @@ export function isCatalogExportResourceRole(value: unknown, platform: ThemePlatf
  * 두지 않는 이유는 서버가 상속 여부를 증명받지 못하기 때문이다 — export 요청에는 manifest만
  * 실려 오므로 직접 선택과 구분할 수 없고, 구분할 수 없는 것을 근거로 권한을 나누면 규칙만
  * 늘고 경계는 같다. 대신 `getAdminAssetRecommendationFamily`가 "이 슬롯들은 서로 교환
- * 가능하다"를 한 곳에서 선언하고, 피커·추천 캐시·이 게이트가 그 선언을 공유한다.
+ * 가능하다"를 한 곳에서 선언하고, 이 게이트는 그 선언을 유지한다. 피커의 role 전용 풀 분리는 저장된 선택의 권한을 좁히지 않는다.
  */
 export function isAdminAssetAllowedForExport(input: {
   asset: AdminAssetExportAccess;
