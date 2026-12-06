@@ -9,6 +9,7 @@ function createRepository(
     hasPendingExport: vi.fn().mockResolvedValue({ value: false, error: null }),
     hasPendingPayment: vi.fn().mockResolvedValue({ value: false, error: null }),
     hasBillingHold: vi.fn().mockResolvedValue({ value: false, error: null }),
+    deleteEngineData: vi.fn().mockResolvedValue({ error: null }),
     prepareServiceDataDeletion: vi.fn().mockResolvedValue({ error: null }),
     deleteAuthUser: vi.fn().mockResolvedValue({ error: null }),
     completeDeletionAudit: vi.fn().mockResolvedValue({ error: null }),
@@ -17,6 +18,15 @@ function createRepository(
 }
 
 describe("deleteAccount", () => {
+  it.each([
+    [{ error: { code: "ENGINE_DELETION_FAILED" } }, { status: "failed", step: "engine_data_deletion" }],
+    [{ conflict: true, error: null }, { status: "blocked", reason: "pending_generation" }],
+  ])("preserves service and auth data when engine cleanup fails", async (engine, expected) => {
+    const repository = createRepository({ deleteEngineData: vi.fn().mockResolvedValue(engine) });
+    expect(await deleteAccount("user-1", repository)).toMatchObject(expected);
+    expect(repository.prepareServiceDataDeletion).not.toHaveBeenCalled();
+    expect(repository.deleteAuthUser).not.toHaveBeenCalled();
+  });
   it("blocks pending generation from the atomic preparation guard", async () => {
     const repository = createRepository({ prepareServiceDataDeletion: vi.fn().mockResolvedValue({ error: { message: "pending_generation" } }) });
     await expect(deleteAccount("user-1", repository)).resolves.toEqual({ status: "blocked", reason: "pending_generation" });
