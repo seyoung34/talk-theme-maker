@@ -7,6 +7,8 @@ import { showLocalTemplate } from "./localTemplate";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
+import { useAiConsent } from "@/components/project/hooks/useAiConsent";
 import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
 import { GalleryTabs } from "./GalleryTabs";
 import SiteHeader from "@/components/layout/SiteHeader";
@@ -91,6 +93,7 @@ type PendingTemplateStart = {
 };
 
 export default function TemplateGalleryClient() {
+  const { ensureConsent, consentDialog } = useAiConsent();
   const router = useRouter();
   const toggleFlag = isPlatformToggleFlagEnabled();
   const aiFlag = isAiSettingsFlagEnabled();
@@ -462,6 +465,7 @@ export default function TemplateGalleryClient() {
   ): Promise<boolean> => {
     const clickedAt = Date.now();
     const platform = readLastPlatform();
+    if (!(await ensureConsent())) return false;
     const idempotencyKey = getAiIdempotencyKey(input.concept, input.files, AI_GENERATION_QUALITY);
     setIsSubmittingAiPrompt(true);
     setAiPromptError(null);
@@ -492,7 +496,7 @@ export default function TemplateGalleryClient() {
     } catch (cause) {
       const code = (cause instanceof AiEngineClientError ? cause.code : undefined) ?? "AI_PROMPT_FAILED";
       trackAnalyticsEvent("ai_prompt_failed", { code });
-      if (cause instanceof AiEngineClientError && (cause.code === "ENGINE_NOT_CONFIGURED" || cause.status === 403)) {
+      if (cause instanceof AiEngineClientError && (cause.code === "ENGINE_NOT_CONFIGURED" || (cause.status === 403 && cause.code !== "AI_CONSENT_REQUIRED"))) {
         setAiPromptError("지금은 사용할 수 없어요.");
       } else {
         setAiPromptError(cause instanceof Error ? cause.message : "AI 테마 생성 요청에 실패했습니다.");
@@ -670,6 +674,7 @@ export default function TemplateGalleryClient() {
 
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
+      {consentDialog}
       {/* 랜딩과 동일한 결의 단일 배경 레이어 */}
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
         <div className="absolute left-[-9rem] top-[4%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_68%)] blur-3xl" />
@@ -1004,7 +1009,7 @@ function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPrevie
     iosLabel: record.platform === "ios" ? "iOS 편집 계속하기" : "iOS 사용 불가",
     visual,
     availablePlatforms: [record.platform],
-    note: "내보내기를 시작하면 파일 생성에 필요한 이미지와 설정이 서버로 일시 전송됩니다.",
+    note: `내보내기를 시작하면 파일 생성에 필요한 이미지와 설정이 서버로 일시 전송됩니다. ${persistenceNotice.aiTransfer}`,
     onStart: (platform) => onStart(summary, platform),
     onDelete: () => onDelete(summary),
     deleteLabel: "삭제",

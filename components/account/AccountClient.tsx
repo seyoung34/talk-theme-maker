@@ -128,7 +128,7 @@ export default function AccountClient() {
             계정·크레딧·테마 파일을 한곳에서 관리합니다.
           </p>
           <p className="mt-2 hidden text-sm font-semibold leading-7 text-[var(--color-on-surface-variant)] sm:block">
-            계정 정보와 보유 크레딧, 최근 테마 파일을 한곳에서 확인합니다. 편집 프로젝트는 계정이 아니라 현재 브라우저에 저장됩니다.
+            계정 정보와 보유 크레딧, 최근 테마 파일을 한곳에서 확인합니다. 편집 프로젝트는 계정이 아니라 현재 브라우저에 저장되며, AI 생성을 요청한 사진·문장과 결과는 서버에도 보관됩니다.
           </p>
           {isLoading ? <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--tt-ink-soft)]" role="status"><LoaderCircle className="animate-spin" size={15} aria-hidden="true" />계정 정보를 불러오는 중입니다.</p> : null}
         </header>

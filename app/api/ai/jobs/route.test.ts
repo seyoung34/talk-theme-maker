@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const billing = vi.hoisted(() => ({ findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), settleGenerationStatus: vi.fn(), generationError: vi.fn() }));
 vi.mock("@/lib/billing/generationCredits", () => billing);
+const consent = vi.hoisted(() => ({ requireAiConsent: vi.fn() }));
+vi.mock("@/lib/theme/server/aiConsentGate", () => consent);
 
 const mocks = vi.hoisted(() => ({
   getCurrentAdmin: vi.fn(),
@@ -24,6 +26,8 @@ describe("AI engine proxy routes", () => {
   const fetchSpy = vi.fn();
 
   beforeEach(() => {
+    consent.requireAiConsent.mockReset();
+    consent.requireAiConsent.mockResolvedValue(null);
     billing.findGeneration.mockResolvedValue({ id: "db-job", user_id: "admin", kind: "generate" });
     billing.reserveGeneration.mockResolvedValue({ id: "db-request", status: "reserved" });
     process.env = { ...originalEnv };
@@ -53,6 +57,20 @@ describe("AI engine proxy routes", () => {
     expect(
       (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
     ).toBe(403);
+  });
+
+  it("rejects generation before reserving credits or calling the engine when AI consent is missing", async () => {
+    process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210/";
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: { user_id: "admin-1" }, configured: true });
+    consent.requireAiConsent.mockResolvedValue(Response.json({ code: "AI_CONSENT_REQUIRED" }, { status: 403 }));
+    const form = new FormData();
+    form.set("concept", "치즈 고양이");
+    const response = await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: form }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "AI_CONSENT_REQUIRED" });
+    expect(consent.requireAiConsent).toHaveBeenCalledWith("admin-1");
+    expect(billing.reserveGeneration).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("blocks production when the pilot flag is disabled", async () => {
@@ -231,7 +249,7 @@ describe("AI engine proxy routes", () => {
     fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ jobId: "job-1" })));
     expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
     expect((fetchSpy.mock.calls[0][1].body as FormData).get("idempotencyKey")).toBe("db-request");
-    expect(billing.reserveGeneration).toHaveBeenCalledWith("admin", "client-key-123", "generate", null, true, null);
+    expect(billing.reserveGeneration).toHaveBeenCalledWith("admin", "client-key-123", "generate", null, true);
     form.set("idempotencyKey", "short");
     expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
     expect((fetchSpy.mock.calls[1][1].body as FormData).get("idempotencyKey")).toBe("db-request");
