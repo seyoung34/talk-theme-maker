@@ -570,7 +570,7 @@ function ImageControls({
           aria-disabled={candidate.inherited}
           aria-label={getCandidateAccessibleName(candidate)}
           title={getCandidateAccessibleName(candidate)}
-          className={`grid w-full gap-1 rounded-xl p-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : ""} ${candidate.selected ? "ring-2 ring-tt-ink bg-tt-surface-quiet" : "bg-transparent"}`}
+          className={`grid w-full gap-1 rounded-xl p-1.5 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : ""} ${candidate.selected ? "ring-2 ring-inset ring-tt-ink bg-tt-surface-quiet" : "bg-transparent"}`}
           onClick={() => {
             if (candidate.inherited) return;
             requestCandidate(candidate);
@@ -601,6 +601,12 @@ function ImageControls({
 
   return (
     <div className="grid gap-3">
+      {isLoadingAdminAssets && !candidates.some((candidate) => candidate.source === "admin") ? (
+        <div role="status" aria-busy="true" className="flex items-center gap-2 rounded-xl bg-tt-surface-quiet px-3 py-3 text-xs font-semibold text-tt-ink-soft">
+          <LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true" />
+          추천 에셋 불러오는 중
+        </div>
+      ) : null}
       {usePagedCandidateGrid ? (
         <div className="grid gap-2">
           <div

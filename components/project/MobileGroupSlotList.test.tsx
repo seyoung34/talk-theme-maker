@@ -35,7 +35,7 @@ describe("MobileGroupSlotList", () => {
 
   it("호환 에셋을 기본 슬롯 선택 목록과 분리한다", () => {
     renderList();
-    fireEvent.click(screen.getByRole("button", { name: bubbleSlots[0].label }));
+    fireEvent.click(screen.getByRole("button", { name: `${bubbleSlots[0].label} ${bubbleSlots.length + 1}개` }));
 
     expect(screen.queryByText("모바일 호환 테스트 에셋")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /고급 호환 에셋/ }));
@@ -44,7 +44,7 @@ describe("MobileGroupSlotList", () => {
 
   it("선택 중인 호환 에셋을 다시 열면 해당 고급 영역을 펼친다", () => {
     renderList(compatibilitySlot.id);
-    fireEvent.click(screen.getByRole("button", { name: "모바일 호환 테스트 에셋" }));
+    fireEvent.click(screen.getByRole("button", { name: /모바일 호환 테스트 에셋.*개/ }));
 
     expect(screen.getAllByText("모바일 호환 테스트 에셋")).toHaveLength(2);
   });

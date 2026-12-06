@@ -42,7 +42,7 @@ describe("ProjectPreviewPanel device frame", () => {
     }
   });
 
-  it("frames chatroom and the main/tabs/more screens, labelled with the active platform", () => {
+  it("frames mobile preview sections and the main/tabs/more screens, labelled with the active platform", () => {
     const chat = renderPanel("chatroom", true, "ios");
     expect(frames(chat.container).map((node) => node.getAttribute("data-preview-frame"))).toEqual(["ios"]);
     expect(chat.container.querySelector("[data-preview-frame] [data-testid=chatroom]")).not.toBeNull();
@@ -51,6 +51,7 @@ describe("ProjectPreviewPanel device frame", () => {
       const view = renderPanel(section, true, "android");
       // 채팅방은 항상 함께 렌더되는 숨김 레이어라 프레임이 2개(채팅방 + 해당 화면)다.
       expect(frames(view.container)).toHaveLength(2);
+      expect(view.container.innerHTML).toMatchSnapshot(section + " framed");
       expect(view.container.querySelector("[data-preview-frame] [data-testid=screens]")).not.toBeNull();
       cleanup();
     }

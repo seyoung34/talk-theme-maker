@@ -2081,8 +2081,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 }}
               >
                 {showAiSettings && roleDraftEnabled && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? <div className="pointer-events-none absolute inset-x-16 top-1 z-10 text-center" aria-live="polite"><span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>{aiJob.progress.busy ? <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text}><span className="tt-header-generation-bar" /></span> : null}</div> : null}
-                <MobileScaledPreview section={activeSection} framed={showPlatformToggle} placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
-                  <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} className="w-full h-full" />
+                <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
+                  <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} deviceFrame className="w-full h-full" />
                 </MobileScaledPreview>
                 {mobileActionRailVisible ? (
                   <MobileEditActionRail

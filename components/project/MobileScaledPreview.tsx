@@ -22,7 +22,7 @@ export function MobileScaledPreview({
   section,
   placement = "center",
   isResizing = false,
-  framed = false,
+  framed = true,
   children,
 }: {
   section: string;

@@ -61,8 +61,9 @@ export function MobileGroupSlotList({
   }, [compatibilitySlots, selectedSlotId]);
 
   return (
-    <div className="grid gap-2">
-      <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    // 그룹 탭의 sticky 범위를 슬롯 목록이 아닌 전체 시트 콘텐츠로 잡는다.
+    <div className="contents">
+      <div className="sticky top-0 z-10 flex min-w-0 gap-1.5 bg-tt-surface overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {groups.map((group) => (
           <button
             key={group}
@@ -84,14 +85,14 @@ export function MobileGroupSlotList({
         <div className="grid gap-1.5">
           <button
             type="button"
-            className="flex min-h-11 w-full items-center gap-2.5 border-b border-tt-line px-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-tt-line-strong bg-tt-surface-quiet px-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
             aria-expanded={pickerOpen}
             onClick={() => setPickerOpen((current) => !current)}
           >
             {selectedSlot ? (
               <SlotPreviewChip slot={selectedSlot} status={selectedStatus ?? ""} />
             ) : (
-              <span className="min-w-0 flex-1 text-[13px] font-semibold text-[#94a3b8]">슬롯을 선택하세요</span>
+              <span className="min-w-0 flex-1 text-[13px] font-semibold text-tt-ink-soft">슬롯을 선택하세요</span>
             )}
             {selectedWarning ? (
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800">
@@ -99,7 +100,8 @@ export function MobileGroupSlotList({
                 대비
               </span>
             ) : null}
-            <ChevronDown size={16} className={`shrink-0 text-[#94a3b8] transition-transform ${pickerOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+            <span className="shrink-0 text-[12px] font-bold text-tt-ink-soft">{slots.length + compatibilitySlots.length}개</span>
+            <ChevronDown size={16} className={`shrink-0 text-tt-ink transition-transform ${pickerOpen ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
 
           {pickerOpen ? (

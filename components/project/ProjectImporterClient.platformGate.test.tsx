@@ -104,7 +104,7 @@ function frameTraces(container: HTMLElement) {
     mobileFramed: screen.queryAllByTestId("mobile-scaled").some((node) => node.getAttribute("data-framed") === "true"),
   };
 }
-const noTraces = { toggle: 0, frameMarker: 0, frameCss: false, containerType: false, mobileFramed: false };
+const mobileTraces = { toggle: 0, frameMarker: 2, frameCss: true, containerType: true, mobileFramed: true };
 const desktopTraces = { toggle: 0, frameMarker: 2, frameCss: true, containerType: true, mobileFramed: false };
 
 beforeEach(async () => {
@@ -132,7 +132,7 @@ describe("게이트가 닫히면 토글은 없고 데스크톱 프레임은 표�
     it.each(closedGates)(`${viewport}: %s`, async (_name, options) => {
       harness.viewport = viewport;
       const { container } = await renderEditor({ ...options, isAdminSession: true });
-      expect(frameTraces(container)).toEqual(viewport === "desktop" ? desktopTraces : noTraces);
+      expect(frameTraces(container)).toEqual(viewport === "desktop" ? desktopTraces : mobileTraces);
     });
   }
 
@@ -148,7 +148,7 @@ describe("관리자 세션이 아니면 토글이 없다", () => {
     it(`${viewport}: isAdminSession=false`, async () => {
       harness.viewport = viewport;
       const { container } = await renderEditor({ isAdminSession: false });
-      expect(frameTraces(container)).toEqual(viewport === "desktop" ? desktopTraces : noTraces);
+      expect(frameTraces(container)).toEqual(viewport === "desktop" ? desktopTraces : mobileTraces);
     });
   }
 });
