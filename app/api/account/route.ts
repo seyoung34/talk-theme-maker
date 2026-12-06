@@ -36,6 +36,9 @@ export async function DELETE(request: Request) {
   }
 
   console.error(`Failed account deletion step: ${result.step}`, result.cause);
+  if (result.step === "engine_data_deletion") {
+    return NextResponse.json({ error: "AI 생성 데이터 삭제를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요." }, { status: 503 });
+  }
   const error =
     result.step === "pending_export_lookup"
       ? "진행 중인 내보내기 작업을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요."
