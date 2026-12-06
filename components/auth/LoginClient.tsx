@@ -22,9 +22,9 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function getAuthErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message.toLowerCase() : "";
-  if (message.includes("invalid login credentials")) return "이메일 또는 비밀번호가 올바르지 않습니다.";
-  if (message.includes("email not confirmed")) return "이메일 인증을 완료한 뒤 로그인해 주세요.";
-  if (message.includes("user already registered") || message.includes("already been registered")) return "이미 가입된 이메일입니다. 로그인해 주세요.";
+  if (message.includes("invalid login credentials")) return "이메일과 비밀번호를 확인해 주세요. 카카오로 가입했다면 카카오 로그인을 이용하고, 이메일 가입 시 인증 메일도 확인해 주세요.";
+  if (message.includes("email not confirmed")) return "이메일과 비밀번호를 확인해 주세요. 카카오로 가입했다면 카카오 로그인을 이용하고, 이메일 가입 시 인증 메일도 확인해 주세요.";
+  if (message.includes("user already registered") || message.includes("already been registered")) return "가입 요청을 확인해 주세요. 이메일 인증 메일을 확인하거나 카카오로 가입했다면 카카오 로그인을 이용해 주세요.";
   if (message.includes("password") && message.includes("characters")) return "비밀번호는 8자 이상 입력해 주세요.";
   if (message.includes("otp") || message.includes("token") || message.includes("expired")) return "인증번호가 만료됐거나 올바르지 않습니다. 새 인증번호를 요청해 주세요.";
   if (message.includes("rate limit") || message.includes("too many")) return "요청이 많습니다. 잠시 후 다시 시도해 주세요.";
