@@ -48,10 +48,18 @@ describe("getInheritedSourceSlot", () => {
   const focused = slots.find((slot) => slot.role === "tab_icon_friends_focused")!;
   const base = slots.find((slot) => slot.role === "tab_icon_friends")!;
 
-  it("직접 선택이 없으면(기본 상태) 선택 아이콘은 기본 아이콘 슬롯을 상속한다", () => {
+  it("초기 선택 아이콘은 일반 아이콘과 다른 기본 이미지를 유지한다", () => {
     const selections = getInitialSlotCandidateSelections(slots, template.id, template);
     const source = getInheritedSourceSlot(focused, {}, selections, template.id, template, slots);
-    expect(source?.id).toBe(base.id);
+    expect(source).toBeUndefined();
+    expect(getResolvedAssetUrl(focused, {}, selections, template.id, template, slots)).not.toBe(getResolvedAssetUrl(base, {}, selections, template.id, template, slots));
+  });
+
+  it("일반 아이콘 변경은 자동 연동하고 기본 선택 후보를 누르면 독립한다", () => {
+    const selections = { ...getInitialSlotCandidateSelections(slots, template.id, template), [base.id]: "custom" };
+    expect(getInheritedSourceSlot(focused, {}, selections, template.id, template, slots)?.id).toBe(base.id);
+    selections[focused.id] = getSlotCandidates(focused, template.id, template)[0].id;
+    expect(getInheritedSourceSlot(focused, {}, selections, template.id, template, slots)).toBeUndefined();
   });
 
   it("선택 아이콘을 다른 candidate로 직접 지정하면 상속하지 않는다", () => {

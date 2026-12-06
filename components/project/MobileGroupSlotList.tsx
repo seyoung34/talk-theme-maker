@@ -196,7 +196,7 @@ function SlotPreviewChip({ slot, status }: { slot: ThemeAssetSlot; status: strin
         {colorPreview ? <span className="block h-full w-full" style={{ backgroundColor: colorPreview }} /> : <ImageOff size={11} className="text-[#94a3b8]" />}
       </span>
       <span className="flex-1 min-w-0">
-        <span className="block truncate text-[13px] font-bold text-[#111827]">{slot.label}</span>
+        <span className="block truncate text-[13px] font-bold text-[#111827]">{slot.label}{slot.role.startsWith("tab_icon_") ? <span className="ml-2 text-[10px] text-tt-ink-muted">{slot.role.endsWith("_focused") ? "선택됨" : "일반"}</span> : null}</span>
       </span>
     </span>
   );

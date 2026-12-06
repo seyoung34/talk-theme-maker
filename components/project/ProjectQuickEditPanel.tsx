@@ -220,7 +220,7 @@ function StandaloneQuickEditPanel({
   );
 
   return (
-    <div key={slot.id} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0" : "gap-tt-6"}`}>
+    <div key={slot.group === "icons" ? "icons" : slot.id} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0" : "gap-tt-6"}`}>
       {slot.kind !== "color" ? candidatePicker : null}
 
       <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "" : "rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
@@ -418,10 +418,6 @@ function CandidatePicker({
       setActiveTab(preferredTab);
     }
   }, [activeTab, groups, preferredTab]);
-
-  useEffect(() => {
-    setActiveTab(preferredTab);
-  }, [slot.id]);
 
   const activeGroup = groups.find((group) => group.key === activeTab) ?? groups[0];
   const layoutKind = getCandidateLayoutKind(slot);

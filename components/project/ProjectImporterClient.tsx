@@ -176,7 +176,30 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setUploads,
   } = useThemeDraft();
   const { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources } = draft;
+  useEffect(() => {
+    if (isAdminMode) return;
+    const items = Object.entries(uploads).flatMap(([slotId, entries]) => (entries ?? []).flatMap((entry) => entry.catalog ? [{ slotId, assetId: entry.catalog.selection.assetId }] : []));
+    if (!items.length) return;
+    let cancelled = false;
+    void fetch("/api/theme-assets/validate-selections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform, items }) }).then(async (response) => {
+      if (!response.ok) return;
+      const { denied } = await response.json() as { denied: { slotId: string; assetId: string }[] };
+      if (cancelled || !denied.length) return;
+      setRemoteUploadRefs((current) => Object.fromEntries(Object.entries(current).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !denied.some((item) => item.slotId === slotId && item.assetId === entry.catalog?.assetId))])));
+      setUploads((current) => Object.fromEntries(Object.entries(current).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !denied.some((item) => item.slotId === slotId && item.assetId === entry.catalog?.selection.assetId))])));
+      setCandidateSelections((current) => Object.fromEntries(Object.entries(current).filter(([slotId, id]) => !denied.some((item) => item.slotId === slotId && uploads[slotId]?.some((entry) => entry.id === id && entry.catalog?.selection.assetId === item.assetId)))));
+      setNotice({ tone: "info", message: "현재 대상에 사용할 수 없는 추천 에셋을 해제했어요." });
+    }).catch(() => { /* 일시적 통신 실패는 저장된 선택을 지우지 않는다. */ });
+    return () => { cancelled = true; };
+  }, [isAdminMode, platform, uploads, setUploads, setCandidateSelections, setRemoteUploadRefs]);
   const [candidateOpen, setCandidateOpen] = useState(false);
+  const sectionMemory = useRef<Partial<Record<ThemeSection, ThemeSlotGroup>>>({});
+  const slotMemory = useRef<Record<string, string | undefined>>({});
+  const resetSelectionMemory = useCallback(() => {
+    sectionMemory.current = {};
+    slotMemory.current = {};
+  }, []);
+  const projectLocationKey = searchParams.toString();
   // 인앱 브라우저에서 다운로드를 누르면 빌드 전에 한 번 안내한다. 계속을 고르면 이 세션에서는 다시 묻지 않는다.
   const [inAppBrowser, setInAppBrowser] = useState<InAppBrowser | null>(null);
   const [inAppExportGateOpen, setInAppExportGateOpen] = useState(false);
@@ -190,6 +213,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [pendingBubbleCopy, setPendingBubbleCopy] = useState<PendingBubbleCopy | null>(null);
   const [activeUserTemplate, setActiveUserTemplate] = useState<ActiveUserTemplate | null>(null);
   const [activeSystemTemplate, setActiveSystemTemplate] = useState<ActiveSystemTemplate | null>(null);
+  useEffect(() => {
+    resetSelectionMemory();
+  }, [projectLocationKey, templateId, mode, initialLoadState.status, activeUserTemplate?.id, activeSystemTemplate?.id, resetSelectionMemory]);
   const [systemTemplateBundleId, setSystemTemplateBundleId] = useState<string | null>(null);
   // 내 템플릿 작업이 시작된 시스템 템플릿(집계용 출처). systemTemplateBundleId와 섞지 않는다 — 그쪽은
   // 편집 중인 시스템 템플릿의 저장·직접 사용 export가 읽는다.
@@ -707,9 +733,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     [adminCompatibilitySlots, authoringSlots, selectedSlot],
   );
 
+  const candidateContextKey = selectedSlot?.group === "icons" ? "icons" : selectedSlot?.id;
   useEffect(() => {
     setCandidateOpen(false);
-  }, [selectedSlot?.id]);
+  }, [candidateContextKey]);
 
   // 후보 보기 방식은 시트 높이와 독립적이다. 같은 말풍선 그룹 안에서는 슬롯을 바꿔도
   // 비교 흐름을 유지하고, 다른 화면/그룹으로 이동할 때만 간단히 보기로 되돌린다.
@@ -1056,6 +1083,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, []);
 
   const startDefaultTemplate = () => {
+    resetSelectionMemory();
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();
     changeAiProject(undefined);
@@ -1112,13 +1140,17 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const selectSection = (section: ThemeSection) => {
+    sectionMemory.current[activeSection] = activeGroup;
+    slotMemory.current[`${activeSection}:${activeGroup}`] = selectedSlotId;
     setLocalReviewOpen(false);
     setActiveSection(section);
     setPreviewSection(section);
     const nextGroups = getSectionGroups(section, authoringSlots);
-    const nextGroup = nextGroups[0];
+    const remembered = sectionMemory.current[section];
+    const nextGroup = remembered && nextGroups.includes(remembered) ? remembered : nextGroups[0];
     if (nextGroup) setActiveGroup(nextGroup);
-    const firstSlot = authoringSlots.find((slot) => isSlotVisibleInSection(slot, section) && (!nextGroup || isSlotVisibleInGroup(slot, nextGroup)));
+    const eligible = authoringSlots.filter((slot) => isSlotVisibleInSection(slot, section) && (!nextGroup || isSlotVisibleInGroup(slot, nextGroup)));
+    const firstSlot = eligible.find((slot) => slot.id === slotMemory.current[`${section}:${nextGroup}`]) ?? eligible[0];
     setSelectedSlotId(firstSlot?.id);
     if (firstSlot) setSelectionPulseKey((current) => current + 1);
     if (viewportMode !== "mobile") {
@@ -1127,9 +1159,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const selectGroup = (group: ThemeSlotGroup) => {
+    slotMemory.current[`${activeSection}:${activeGroup}`] = selectedSlotId;
     setPreviewSection(activeSection);
     setActiveGroup(group);
-    const firstSlot = authoringSlots.find((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, group));
+    const eligible = authoringSlots.filter((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, group));
+    const firstSlot = eligible.find((slot) => slot.id === slotMemory.current[`${activeSection}:${group}`]) ?? eligible[0];
     setSelectedSlotId(firstSlot?.id);
     if (firstSlot) setSelectionPulseKey((current) => current + 1);
     if (viewportMode === "mobile") {
