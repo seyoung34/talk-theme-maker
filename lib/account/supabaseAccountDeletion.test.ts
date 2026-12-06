@@ -40,7 +40,7 @@ it.each([200, 400, 401, 403, 409, 500, 503])("handles engine deletion HTTP %i be
     expect(mocks.deleteUser).not.toHaveBeenCalled();
   }
 });
-it.each(["fetch", "headers"])("fails closed on %s errors without leaking details", async method => {
+it.each(["fetch", "headers"] as const)("fails closed on %s errors without leaking details", async method => {
   engine.config.mockReturnValue({ baseUrl: "https://engine.invalid" });
   engine[method].mockRejectedValueOnce(new Error("private upstream details"));
   const result = await deleteSupabaseAccount("owner");
@@ -58,8 +58,17 @@ it("blocks unconfigured engine with generation history", async () => {
   expect(mocks.deleteUser).not.toHaveBeenCalled();
   expect(mocks.rpc).not.toHaveBeenCalled();
 });
-it("blocks history lookup errors and partial engine configuration", async () => {
+it("blocks partial engine configuration", async () => {
   vi.stubEnv("ENGINE_API_TOKEN", "configured");
+  expect(await deleteSupabaseAccount("owner")).toMatchObject({ status: "failed", step: "engine_data_deletion" });
+  expect(mocks.deleteUser).not.toHaveBeenCalled();
+});
+it("blocks history lookup errors", async () => {
+  mocks.maybeSingle.mockResolvedValueOnce({ data: null, error: null })
+    .mockResolvedValueOnce({ data: null, error: null })
+    .mockResolvedValueOnce({ data: null, error: null })
+    .mockResolvedValueOnce({ data: null, error: null })
+    .mockResolvedValueOnce({ data: null, error: { message: "lookup failed" } });
   expect(await deleteSupabaseAccount("owner")).toMatchObject({ status: "failed", step: "engine_data_deletion" });
   expect(mocks.deleteUser).not.toHaveBeenCalled();
 });
