@@ -153,6 +153,25 @@ describe("관리자 세션이 아니면 토글이 없다", () => {
   }
 });
 
+describe("추천 선택 사전 정리의 편집 모드 경계", () => {
+  it.each(["user", "admin"] as const)("%s 모드의 catalog 로드", async (mode) => {
+    await renderEditor({ mode });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ denied: [] }), { status: 200 }));
+    try {
+      const view = createInitialThemeDraft("android", "basic");
+      view.uploads["android-tab-friends"] = [{ id: "entry", catalog: {
+        selection: { kind: "catalog", assetId: "tpl:entry", revision: 1, variantKey: "canonical" },
+        fileName: "icon.png", mimeType: "image/png", size: 10, sourceScale: 1, width: 24, height: 24, pngSignatureVerified: true,
+      } }];
+      await act(async () => { harness.bootstrap!.replaceDraft(view as never); });
+      const validations = fetchSpy.mock.calls.filter(([url]) => url === "/api/theme-assets/validate-selections");
+      expect(validations.length).toBe(mode === "admin" ? 0 : 1);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+});
+
 describe("모든 조건을 만족하면 토글과 프레임이 함께 나온다(양성)", () => {
   it("desktop: 토글 + 프레임 표식 + 프레임 CSS + 크기 격리", async () => {
     const { container } = await renderEditor();

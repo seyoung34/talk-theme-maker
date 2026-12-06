@@ -212,7 +212,7 @@ function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, 
         <span className="flex min-w-0 items-center gap-1.5">
           {desktop && selected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-tt-ink" /> : null}
           <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${desktop && selected ? "font-bold" : "font-semibold"}`}>{["main_background", "chat_background", "passcode_background", "tab_background_image"].includes(slot.role) ? slot.label.replace(/ 이미지$/, "") : slot.label}</span>
-          {slot.role.startsWith("tab_icon_") ? <span className="text-[10px] font-bold text-tt-ink-muted">{slot.role.endsWith("_focused") ? "선택됨" : "일반"}</span> : null}
+          {slot.role.startsWith("tab_icon_") ? <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-tt-ink-muted">{slot.role.endsWith("_focused") ? "선택됨" : "일반"}</span> : null}
           {linked ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-ink-soft">
               자동

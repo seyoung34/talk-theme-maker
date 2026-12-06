@@ -177,6 +177,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   } = useThemeDraft();
   const { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources } = draft;
   useEffect(() => {
+    if (isAdminMode) return;
     const items = Object.entries(uploads).flatMap(([slotId, entries]) => (entries ?? []).flatMap((entry) => entry.catalog ? [{ slotId, assetId: entry.catalog.selection.assetId }] : []));
     if (!items.length) return;
     let cancelled = false;
@@ -190,10 +191,15 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       setNotice({ tone: "info", message: "현재 대상에 사용할 수 없는 추천 에셋을 해제했어요." });
     }).catch(() => { /* 일시적 통신 실패는 저장된 선택을 지우지 않는다. */ });
     return () => { cancelled = true; };
-  }, [platform, uploads, setUploads, setCandidateSelections, setRemoteUploadRefs]);
+  }, [isAdminMode, platform, uploads, setUploads, setCandidateSelections, setRemoteUploadRefs]);
   const [candidateOpen, setCandidateOpen] = useState(false);
   const sectionMemory = useRef<Partial<Record<ThemeSection, ThemeSlotGroup>>>({});
   const slotMemory = useRef<Record<string, string | undefined>>({});
+  const resetSelectionMemory = useCallback(() => {
+    sectionMemory.current = {};
+    slotMemory.current = {};
+  }, []);
+  const projectLocationKey = searchParams.toString();
   // 인앱 브라우저에서 다운로드를 누르면 빌드 전에 한 번 안내한다. 계속을 고르면 이 세션에서는 다시 묻지 않는다.
   const [inAppBrowser, setInAppBrowser] = useState<InAppBrowser | null>(null);
   const [inAppExportGateOpen, setInAppExportGateOpen] = useState(false);
@@ -207,6 +213,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [pendingBubbleCopy, setPendingBubbleCopy] = useState<PendingBubbleCopy | null>(null);
   const [activeUserTemplate, setActiveUserTemplate] = useState<ActiveUserTemplate | null>(null);
   const [activeSystemTemplate, setActiveSystemTemplate] = useState<ActiveSystemTemplate | null>(null);
+  useEffect(() => {
+    resetSelectionMemory();
+  }, [projectLocationKey, templateId, mode, initialLoadState.status, activeUserTemplate?.id, activeSystemTemplate?.id, resetSelectionMemory]);
   const [systemTemplateBundleId, setSystemTemplateBundleId] = useState<string | null>(null);
   // 내 템플릿 작업이 시작된 시스템 템플릿(집계용 출처). systemTemplateBundleId와 섞지 않는다 — 그쪽은
   // 편집 중인 시스템 템플릿의 저장·직접 사용 export가 읽는다.
@@ -1074,6 +1083,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, []);
 
   const startDefaultTemplate = () => {
+    resetSelectionMemory();
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();
     changeAiProject(undefined);

@@ -22,4 +22,21 @@ describe("추천 에셋 사전 검증", () => {
     expect((await POST(request([{ ...item, slotId: "invalid" }]))).status).toBe(400);
     expect(mocks.read).not.toHaveBeenCalled();
   });
+  it.each([null, 1, "invalid", {}, { slotId: null }, { slotId: slot.id, assetId: null }])("비정상 원소 %j는 400으로 거절한다", async (invalid) => {
+    const req = new Request("http://localhost", { method: "POST", body: JSON.stringify({ platform: "android", items: [invalid] }) });
+    expect((await POST(req)).status).toBe(400);
+    expect(mocks.read).not.toHaveBeenCalled();
+  });
+  it.each(["{", "null", "[]", "123"])("잘못된 JSON 또는 본문 %s는 400으로 거절한다", async (body) => {
+    expect((await POST(new Request("http://localhost", { method: "POST", body }))).status).toBe(400);
+    expect(mocks.read).not.toHaveBeenCalled();
+  });
+  it.each([true, false])("tpl: 멤버십을 export와 같은 조회 및 role 규칙으로 검증한다 (일치=%s)", async (matching) => {
+    const actual = await vi.importActual<typeof import("@/lib/theme/assetCatalog/workerResolve")>("@/lib/theme/assetCatalog/workerResolve");
+    mocks.read.mockImplementation(actual.readCatalogAssetAccess);
+    const templateItem = { slotId: slot.id, assetId: "tpl:entry" };
+    mocks.templates.mockResolvedValue([{ logicalAssetId: templateItem.assetId, platform: "android", resourceRoles: [matching ? slot.role : "main_background"] }]);
+    expect(await (await POST(request([templateItem]))).json()).toEqual({ denied: matching ? [] : [templateItem] });
+    expect(mocks.templates).toHaveBeenCalledExactlyOnceWith({ uploadEntryIds: ["entry"], userId: "user" });
+  });
 });
