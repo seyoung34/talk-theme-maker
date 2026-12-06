@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
 import {
   getEngineHeaders,
   fetchEngine,
@@ -84,7 +85,13 @@ export async function POST(request: Request) {
     outbound.append("references", item, item.name || "reference.png");
   }
 
+  let reservation: GenerationJob | undefined;
   try {
+    reservation = await reserveGeneration(access.ownerRef, idempotencyKey, "generate", null, references.length > 0, typeof incoming.get("consentVersion") === "string" ? incoming.get("consentVersion") as string : null);
+    if (reservation.engine_job_id) return NextResponse.json({ jobId: reservation.engine_job_id, created: false });
+    if (reservation.status === "refunded") return NextResponse.json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, { status: 409 });
+    outbound.set("idempotencyKey", reservation.id);
+    await beginGenerationDispatch(reservation);
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs`, {
       signal: request.signal,
       method: "POST",
@@ -92,6 +99,9 @@ export async function POST(request: Request) {
       body: outbound,
     });
     if (!upstream.ok) {
+      // Server errors can follow accepted work. Keep the reservation for reconciliation.
+      if (upstream.status >= 500) await reconcileGeneration(reservation);
+      else await refundGeneration(reservation, "engine_rejected");
       await upstream.body?.cancel();
       return NextResponse.json(
         { error: "엔진 작업 생성에 실패했습니다." },
@@ -99,8 +109,13 @@ export async function POST(request: Request) {
       );
     }
     const payload = (await readEngineJson(upstream)) as Record<string, unknown>;
+    if (typeof payload.jobId !== "string" || !payload.jobId) throw new Error("invalid_engine_response");
+    await attachGeneration(reservation, payload.jobId);
     return NextResponse.json(payload, { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    const billing = generationError(error);
+    if (billing) return NextResponse.json({ error: billing.error }, { status: billing.status });
+    if (reservation) await reconcileGeneration(reservation);
     return engineFetchError(error);
   }
 }

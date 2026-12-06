@@ -127,6 +127,9 @@ export function buildOverviewIssues(issues: Loaded<OpsIssue[]>): AdminOverview["
 }
 
 const opsEventLabels: Record<OpsEventType, string> = {
+  "generation.failed": "AI 생성 실패",
+  "generation.limit_reached": "AI 생성 한도 도달",
+  "generation.reconcile_needed": "AI 생성 정산 확인 필요",
   "export.enqueue_failed": "export 대기열 등록 실패",
   "export.failed": "export 실패",
   "export.watchdog_timeout": "export 시간 초과",

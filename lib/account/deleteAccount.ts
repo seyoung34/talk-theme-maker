@@ -1,4 +1,4 @@
-export type AccountDeletionBlockReason = "admin_account" | "pending_export" | "pending_payment" | "billing_hold";
+export type AccountDeletionBlockReason = "admin_account" | "pending_export" | "pending_payment" | "billing_hold" | "pending_generation";
 export type AccountDeletionFailureStep =
   | "admin_lookup"
   | "pending_export_lookup"
@@ -50,6 +50,7 @@ export async function deleteAccount(
   if (billingHold.value) return { status: "blocked", reason: "billing_hold" };
 
   const preparation = await repository.prepareServiceDataDeletion(userId);
+  if (preparation.error && typeof preparation.error === "object" && "message" in preparation.error && String(preparation.error.message).includes("pending_generation")) return { status: "blocked", reason: "pending_generation" };
   if (preparation.error) return { status: "failed", step: "service_data_deletion", cause: preparation.error };
 
   const deletion = await repository.deleteAuthUser(userId);

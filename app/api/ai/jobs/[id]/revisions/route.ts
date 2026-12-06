@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchEngine, readEngineJson, engineStatus, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
 import { readRevisionBody } from "@/lib/theme/server/aiRevisionBody";
+import { findGeneration, reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
 
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status: number) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -13,15 +14,45 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isValidJobId(id)) return json({ error: "올바르지 않은 작업 ID입니다." }, 400);
   const body = readRevisionBody(await request.json().catch(() => null));
   if (!body.ok) return json({ error: body.error }, 400);
-  // 파일럿은 무과금. 크레딧 정책 확정 후 dryRun이 아닌 요청에 예약 훅을 연결한다.
+  let reservation: GenerationJob | undefined;
   try {
+    const parent = await findGeneration(access.ownerRef, id);
+    if (!parent) return json({ error: "원본 작업을 찾을 수 없습니다." }, 404);
+    if (!body.value.dryRun) {
+      reservation = await reserveGeneration(access.ownerRef, body.value.idempotencyKey!, "revision", parent.id);
+      if (reservation.status === "refunded") return json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, 409);
+      if (reservation.engine_job_id) return json({ status: "queued", revision: {
+        id: reservation.engine_job_id, state: reservation.status === "settled" ? "succeeded" : "running",
+        targets: [], preserved: [], createdAt: reservation.created_at,
+        imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: 0,
+      } }, 202);
+      body.value.idempotencyKey = reservation.id;
+      if (!reservation.engine_job_id) await beginGenerationDispatch(reservation);
+    }
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/revisions`, {
       signal: request.signal,
       method: "POST", headers: { ...await getEngineHeaders(access.ownerRef), "Content-Type": "application/json" },
       body: JSON.stringify(body.value), cache: "no-store",
     });
-    if (!upstream.ok) { await upstream.body?.cancel(); return json({ error: "수정 요청을 보내지 못했습니다." }, engineStatus(upstream.status)); }
-    const payload = await readEngineJson(upstream);
+    if (!upstream.ok) {
+      if (reservation) {
+        if (upstream.status >= 500) await reconcileGeneration(reservation);
+        else await refundGeneration(reservation, "engine_rejected");
+      }
+      await upstream.body?.cancel(); return json({ error: "수정 요청을 보내지 못했습니다." }, engineStatus(upstream.status));
+    }
+    const payload = await readEngineJson(upstream) as Record<string, unknown>;
+    if (reservation) {
+      const revision = payload.revision as { id?: string } | undefined;
+      if (payload.status === "queued" && revision?.id) await attachGeneration(reservation, revision.id);
+      else if (["ready", "confirm", "unsupported", "nothing", "busy"].includes(String(payload.status))) await refundGeneration(reservation, "revision_not_queued");
+      else throw new Error("invalid_revision_response");
+    }
     return json(payload, upstream.status);
-  } catch (error) { return engineFetchError(error); }
+  } catch (error) {
+    const billing = generationError(error);
+    if (billing) return json({ error: billing.error }, billing.status);
+    if (reservation) await reconcileGeneration(reservation);
+    return engineFetchError(error);
+  }
 }

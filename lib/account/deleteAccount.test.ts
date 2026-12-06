@@ -17,6 +17,11 @@ function createRepository(
 }
 
 describe("deleteAccount", () => {
+  it("blocks pending generation from the atomic preparation guard", async () => {
+    const repository = createRepository({ prepareServiceDataDeletion: vi.fn().mockResolvedValue({ error: { message: "pending_generation" } }) });
+    await expect(deleteAccount("user-1", repository)).resolves.toEqual({ status: "blocked", reason: "pending_generation" });
+    expect(repository.deleteAuthUser).not.toHaveBeenCalled();
+  });
   it("deletes an eligible account after all guards pass", async () => {
     const repository = createRepository();
 

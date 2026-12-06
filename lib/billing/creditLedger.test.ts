@@ -6,6 +6,8 @@ describe("describeCreditLedgerEntry", () => {
     ["purchase", 3, "크레딧 충전"],
     ["promotion", 1, "혜택 지급"],
     ["refund", -3, "결제 환불"],
+    ["generation", -2, "AI 테마 생성"],
+    ["generation", 2, "AI 생성 실패 환불"],
   ] as const)("%s는 %s 크레딧에 '%s'로 읽힌다", (type, amount, label) => {
     expect(describeCreditLedgerEntry({ type, amount }).label).toBe(label);
   });

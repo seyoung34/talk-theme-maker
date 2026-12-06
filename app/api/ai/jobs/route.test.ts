@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const billing = vi.hoisted(() => ({ findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), settleGenerationStatus: vi.fn(), generationError: vi.fn() }));
+vi.mock("@/lib/billing/generationCredits", () => billing);
 
 const mocks = vi.hoisted(() => ({
   getCurrentAdmin: vi.fn(),
@@ -22,6 +24,8 @@ describe("AI engine proxy routes", () => {
   const fetchSpy = vi.fn();
 
   beforeEach(() => {
+    billing.findGeneration.mockResolvedValue({ id: "db-job", user_id: "admin", kind: "generate" });
+    billing.reserveGeneration.mockResolvedValue({ id: "db-request", status: "reserved" });
     process.env = { ...originalEnv };
     delete process.env.TALKTHEME_ENGINE_URL;
     delete process.env.ENGINE_API_TOKEN;
@@ -133,7 +137,7 @@ describe("AI engine proxy routes", () => {
     expect(await created.json()).toEqual({ jobId: "job-1", created: true });
 
     const firstCall = fetchSpy.mock.calls[0]!;
-    expect(((firstCall[1] as RequestInit).body as FormData).get("idempotencyKey")).toMatch(/^edit-/);
+    expect(((firstCall[1] as RequestInit).body as FormData).get("idempotencyKey")).toBe("db-request");
     expect(firstCall[0]).toBe("http://127.0.0.1:3210/api/engine/jobs");
     expect((firstCall[1] as RequestInit).headers).toMatchObject({
       "X-Owner-Ref": "admin-1",
@@ -224,12 +228,13 @@ describe("AI engine proxy routes", () => {
     form.append("references", new File([jpeg], "b.jpg", { type: "image/jpeg" }));
     form.append("references", new File([webp], "c.webp", { type: "image/webp" }));
     form.append("references", new File([png], "d.png", { type: "image/png" }));
-    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ ok: true })));
+    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ jobId: "job-1" })));
     expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
-    expect((fetchSpy.mock.calls[0][1].body as FormData).get("idempotencyKey")).toBe("client-key-123");
+    expect((fetchSpy.mock.calls[0][1].body as FormData).get("idempotencyKey")).toBe("db-request");
+    expect(billing.reserveGeneration).toHaveBeenCalledWith("admin", "client-key-123", "generate", null, true, null);
     form.set("idempotencyKey", "short");
     expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
-    expect((fetchSpy.mock.calls[1][1].body as FormData).get("idempotencyKey")).toMatch(/^edit-/);
+    expect((fetchSpy.mock.calls[1][1].body as FormData).get("idempotencyKey")).toBe("db-request");
     for (const data of [new Uint8Array(), jpeg]) {
       const bad = new FormData(); bad.set("concept", "test"); bad.append("references", new File([data], "x.png", { type: "image/png" }));
       const request = new Request("http://localhost", { method: "POST" });

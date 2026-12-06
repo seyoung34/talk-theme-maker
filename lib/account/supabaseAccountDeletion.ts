@@ -49,6 +49,9 @@ export async function deleteSupabaseAccount(userId: string): Promise<AccountDele
       return { error };
     },
     async deleteAuthUser(candidateUserId) {
+      // TODO(engine deletion API): engine owner data cannot yet be deleted via API.
+      // Operations checklist: verify GCS lifecycle expiry and manually delete owner
+      // references/results in the engine store; do not treat app deletion as proof.
       const { error } = await admin.auth.admin.deleteUser(candidateUserId);
       return { error };
     },
