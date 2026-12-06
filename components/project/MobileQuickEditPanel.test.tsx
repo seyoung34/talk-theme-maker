@@ -218,3 +218,20 @@ describe("MobileQuickEditPanel 추천 에셋 더 보기", () => {
     expect(currentPagerLabel()).toMatch(/^후보 3\//);
   });
 });
+
+describe("initial asset loading", () => {
+  afterEach(cleanup);
+  it("announces initial loading even when no more-page cursor exists", () => {
+    const { rerender } = renderPanel({ isLoadingAdminAssets: true, hasMoreAdminAssets: false });
+    expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByText("추천 에셋 불러오는 중")).toBeTruthy();
+    rerender({ isLoadingAdminAssets: false, hasMoreAdminAssets: false });
+    expect(screen.queryByText("추천 에셋 불러오는 중")).toBeNull();
+  });
+
+  it("keeps existing recommendations visible during pagination without an initial loader", () => {
+    renderPanel({ isLoadingAdminAssets: true, adminAssets: adminAssetsFor(tabIconSlot.role, 1) });
+    expect(screen.queryByText("추천 에셋 불러오는 중")).toBeNull();
+    expect(screen.getByRole("button", { name: "추천 에셋 더 보기" }).hasAttribute("disabled")).toBe(true);
+  });
+});

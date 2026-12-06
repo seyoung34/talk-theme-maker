@@ -26,8 +26,8 @@ describe("MobileScaledPreview framed", () => {
   const chatroom = { width: "310px", height: `${Math.round((310 * 2123) / 1080)}px` };
   const device = { width: "310px", height: `${Math.round((310 * 2340) / 1080)}px` };
 
-  it("keeps the existing reference sizes when not framed", () => {
-    expect(referenceSize("chatroom")).toEqual(chatroom);
+  it("defaults to device framing and allows explicit unframed sizing", () => {
+    expect(referenceSize("chatroom")).toEqual(device);
     expect(referenceSize("chatroom", false)).toEqual(chatroom);
     expect(referenceSize("main")).toEqual(device);
   });

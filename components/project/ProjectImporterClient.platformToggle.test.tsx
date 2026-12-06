@@ -247,8 +247,8 @@ describe("플랫폼 토글 노출 조건", () => {
     harness.viewport = "mobile";
     await renderEditor({ isAdmin: false });
     expect(toggleGroup()).toBeNull();
-    expect(screen.getByTestId("mobile-scaled").getAttribute("data-framed")).toBe("false");
-    expect(previewProps().deviceFrame).toBe(false);
+    expect(screen.getByTestId("mobile-scaled").getAttribute("data-framed")).toBe("true");
+    expect(previewProps().deviceFrame).toBe(true);
     cleanup();
     await renderEditor();
     expect(screen.getByTestId("mobile-action-bar").querySelector("[data-platform-toggle]")).not.toBeNull();
