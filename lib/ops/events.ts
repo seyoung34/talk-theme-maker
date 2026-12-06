@@ -1,4 +1,7 @@
 export const opsEventTypes = [
+  "generation.failed",
+  "generation.limit_reached",
+  "generation.reconcile_needed",
   "export.enqueue_failed",
   "export.failed",
   "export.watchdog_timeout",

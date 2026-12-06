@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { findGeneration, settleGenerationStatus } from "@/lib/billing/generationCredits";
 import {
   getEngineHeaders,
   fetchEngine,
@@ -26,6 +27,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   try {
+    const job = await findGeneration(access.ownerRef, id);
+    if (!job) return NextResponse.json({ error: "작업을 찾을 수 없습니다." }, { status: 404 });
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}`, {
       signal: request.signal,
       method: "GET",
@@ -40,6 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       );
     }
     const payload = (await readEngineJson(upstream)) as Record<string, unknown>;
+    await settleGenerationStatus(job, payload);
     return NextResponse.json(payload, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return engineFetchError(error);

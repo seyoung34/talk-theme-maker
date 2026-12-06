@@ -22,6 +22,7 @@ export async function DELETE(request: Request) {
   }
 
   if (result.status === "blocked") {
+    if (result.reason === "pending_generation") return NextResponse.json({ error: "진행 중인 AI 생성이 끝난 뒤 회원탈퇴를 진행해 주세요." }, { status: 409 });
     if (result.reason === "admin_account") {
       return NextResponse.json({ error: "관리자 계정은 이 화면에서 탈퇴할 수 없습니다." }, { status: 403 });
     }
