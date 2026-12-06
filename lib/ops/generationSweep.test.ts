@@ -1,0 +1,36 @@
+import { beforeEach, expect, it, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ results: [] as unknown[], fetchEngine: vi.fn(), refundGeneration: vi.fn(), settleGenerationStatus: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => ({ from: () => {
+  const query = {
+    select: () => query, update: () => query, in: () => query, lt: () => query,
+    order: () => query, limit: () => query, eq: () => query,
+    maybeSingle: () => Promise.resolve(mocks.results.shift()),
+    then: (resolve: (value: unknown) => unknown) => Promise.resolve(mocks.results.shift()).then(resolve),
+  };
+  return query;
+} }) }));
+vi.mock("@/lib/billing/generationCredits", () => ({ refundGeneration: mocks.refundGeneration, settleGenerationStatus: mocks.settleGenerationStatus }));
+vi.mock("@/lib/theme/server/aiEngineProxy", () => ({
+  fetchEngine: mocks.fetchEngine, getEngineConfig: () => ({ baseUrl: "http://engine.invalid" }),
+  getEngineHeaders: vi.fn().mockResolvedValue({}), readEngineJson: (response: Response) => response.json(),
+}));
+import { sweepGenerations } from "./generationSweep";
+beforeEach(() => { vi.clearAllMocks(); mocks.results.length = 0; });
+it("settles a stale running job after checking engine status", async () => {
+  const job = { id: "j", user_id: "u", kind: "generate", status: "running", engine_job_id: "engine-j" };
+  mocks.results.push({ data: [job], error: null }, { error: null });
+  mocks.fetchEngine.mockResolvedValue(Response.json({ done: true, status: "succeeded" }));
+  expect(await sweepGenerations()).toEqual({ scanned: 1, failures: 0 });
+  expect(mocks.settleGenerationStatus).toHaveBeenCalledWith(job, { done: true, status: "succeeded" });
+});
+it("does not refund a reservation when dispatch won the transition", async () => {
+  mocks.results.push({ data: [{ id: "j", status: "reserved" }], error: null }, { data: null, error: null });
+  await sweepGenerations();
+  expect(mocks.refundGeneration).not.toHaveBeenCalled();
+  expect(mocks.fetchEngine).not.toHaveBeenCalled();
+});
+it("retains ambiguous submissions without blind refunds", async () => {
+  mocks.results.push({ data: [{ id: "j", status: "reconciling", engine_job_id: null }], error: null }, { error: null });
+  expect(await sweepGenerations()).toEqual({ scanned: 1, failures: 1 });
+  expect(mocks.refundGeneration).not.toHaveBeenCalled();
+});

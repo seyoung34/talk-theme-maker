@@ -82,6 +82,37 @@ do $$ begin assert (select count(*) = 0 from public.generation_jobs); end; $$;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 do $$ begin assert (select count(*) = 2 from public.generation_jobs); end; $$;
 set local role service_role;
+do $$
+declare
+  u uuid := '11111111-1111-4111-8111-111111111111';
+  r public.generation_jobs;
+begin
+  update public.generation_limits set global_daily = 50, per_user_daily = 50, global_active = 0;
+  begin
+    perform public.reserve_generation_credit(u,gen_random_uuid(),'generate');
+    raise exception 'global active guard missing';
+  exception when raise_exception then
+    if sqlerrm <> 'generation_limit_global_active' then raise; end if;
+  end;
+  update public.generation_limits set global_active = 5;
+  update public.credit_balances set billing_hold = true where user_id = u;
+  begin
+    perform public.reserve_generation_credit(u,gen_random_uuid(),'generate');
+    raise exception 'billing hold guard missing';
+  exception when raise_exception then
+    if sqlerrm <> 'billing_hold' then raise; end if;
+  end;
+  update public.credit_balances set billing_hold = false where user_id = u;
+  r := public.reserve_generation_credit(u,gen_random_uuid(),'revision','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  assert r.credit_cost = 0 and r.is_free_revision;
+  perform public.refund_generation_job(u,r.id,'revision_failed');
+  begin
+    perform public.reserve_generation_credit('22222222-2222-4222-8222-222222222222',gen_random_uuid(),'revision','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    raise exception 'parent ownership guard missing';
+  exception when raise_exception then
+    if sqlerrm <> 'generation_parent_not_found' then raise; end if;
+  end;
+end; $$;
 select * from public.prepare_account_deletion('11111111-1111-4111-8111-111111111111');
 do $$ begin
   assert (select count(*) = 2 from private.legal_credit_records where type = 'generation');
