@@ -119,6 +119,10 @@ begin
   r := public.reserve_generation_credit('22222222-2222-4222-8222-222222222222',gen_random_uuid(),'generate');
   assert r.consent_version is null and r.consented_at is null;
   perform public.refund_generation_job(r.user_id,r.id,'dispatch_timeout_refund');
+  -- Client input is not evidence of a recorded account-level acceptance.
+  r := public.reserve_generation_credit('22222222-2222-4222-8222-222222222222',gen_random_uuid(),'generate',null,false,'client-only-version');
+  assert r.consent_version is null and r.consented_at is null;
+  perform public.refund_generation_job(r.user_id,r.id,'dispatch_timeout_refund');
 end; $$;
 select * from public.prepare_account_deletion('11111111-1111-4111-8111-111111111111');
 do $$ begin

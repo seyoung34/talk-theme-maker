@@ -90,13 +90,13 @@ begin
     price := limits.generate_cost;
   end if;
   if credits.balance < price then raise exception 'insufficient_credits'; end if;
+  -- p_consent_version remains for RPC compatibility; client input is not consent evidence.
   select * into consent_record from public.user_policy_consents
   where user_id = p_user_id and policy_type = 'ai_generation'
   order by accepted_at desc, policy_version desc limit 1;
   insert into public.generation_jobs(id,user_id,kind,parent_job_id,credit_cost,is_free_revision,has_references,consent_version,consented_at)
   values(p_request_id,p_user_id,p_kind,p_parent_job_id,price,free_revision,p_has_references,
-    coalesce(consent_record.policy_version,p_consent_version),
-    coalesce(consent_record.accepted_at,case when p_consent_version is not null then now() end)) returning * into job;
+    consent_record.policy_version, consent_record.accepted_at) returning * into job;
   if price > 0 then
     update public.credit_balances set balance = balance - price where user_id = p_user_id;
     insert into public.credit_ledger(user_id,amount,type,reason,generation_job_id) values(p_user_id,-price,'generation','generation_credit_reserved',job.id);
