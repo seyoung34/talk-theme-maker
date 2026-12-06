@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/supabase/auth";
+import { requestEnvironment } from "@/lib/cloudflare/workerRequestEnvironment";
+import { getImpersonatedIdToken, invalidateImpersonatedIdToken, readGcpOidcConfig } from "@/lib/theme/export/buildJobClient";
 
 export type AiPilotAccess =
   | { ok: true; ownerRef: string }
@@ -68,14 +70,31 @@ export function getEngineConfig(): { baseUrl: string | null; host: string | null
   }
 }
 
-export function buildEngineHeaders(ownerRef: string, token: string | null): Record<string, string> {
+export async function getEngineHeaders(ownerRef: string): Promise<Record<string, string>> {
+  const env = requestEnvironment();
+  const { baseUrl, token } = getEngineConfig();
   const headers: Record<string, string> = {
     "X-Owner-Ref": ownerRef,
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
+  const serviceAccount = env.ENGINE_INVOKER_SA_EMAIL?.trim();
+  if (!serviceAccount) {
+    if (process.env.NODE_ENV === "production") throw new EngineAuthError(503, "ENGINE_AUTH_NOT_CONFIGURED");
+    return headers;
+  }
+  try {
+    const audience = env.ENGINE_OIDC_AUDIENCE?.trim() || new URL(baseUrl!).origin;
+    headers["X-Serverless-Authorization"] = `Bearer ${await getImpersonatedIdToken(serviceAccount, readGcpOidcConfig(), audience)}`;
+  } catch {
+    throw new EngineAuthError(502, "ENGINE_AUTH_FAILED");
+  }
   return headers;
+}
+
+class EngineAuthError extends Error {
+  constructor(readonly status: number, readonly code: string) { super("Engine authentication unavailable"); }
 }
 
 export function engineNotConfiguredResponse(): NextResponse {
@@ -120,6 +139,10 @@ export async function fetchEngine(input: string, init: RequestInit): Promise<Res
   else init.signal?.addEventListener("abort", abort, { once: true });
   try {
     const response = await fetch(input, { ...init, signal: controller.signal });
+    if (response.status === 401 || response.status === 403) {
+      const authorization = new Headers(init.headers).get("X-Serverless-Authorization");
+      if (authorization?.startsWith("Bearer ")) invalidateImpersonatedIdToken(authorization.slice(7));
+    }
     if (!response.body) { cleanup(); return response; }
     const reader = response.body.getReader();
     const stream = new ReadableStream<Uint8Array>({
@@ -194,6 +217,9 @@ export function safeEngineFile(response: Response): Response {
 class EngineTimeoutError extends Error {}
 
 export function engineFetchError(error: unknown): NextResponse {
+  if (error instanceof EngineAuthError) {
+    return NextResponse.json({ error: "엔진 인증을 사용할 수 없습니다.", code: error.code }, { status: error.status, headers: { "Cache-Control": "no-store" } });
+  }
   const timeout = error instanceof EngineTimeoutError;
   return NextResponse.json(
     { error: timeout ? "엔진 서버 응답 시간이 초과되었습니다." : "엔진 서버에 연결하지 못했습니다." },

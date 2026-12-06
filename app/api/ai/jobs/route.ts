@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  buildEngineHeaders,
+  getEngineHeaders,
   fetchEngine,
   readEngineJson,
   engineStatus,
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
 
-  const { baseUrl, token } = getEngineConfig();
+  const { baseUrl } = getEngineConfig();
   if (!baseUrl) return engineNotConfiguredResponse();
 
   const contentLength = request.headers.get("content-length");
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs`, {
       signal: request.signal,
       method: "POST",
-      headers: buildEngineHeaders(access.ownerRef, token),
+      headers: await getEngineHeaders(access.ownerRef),
       body: outbound,
     });
     if (!upstream.ok) {
