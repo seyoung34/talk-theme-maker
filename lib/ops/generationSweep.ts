@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/server";
-import { settleGenerationStatus, type GenerationJob } from "@/lib/billing/generationCredits";
+import { refundGeneration, settleGenerationStatus, type GenerationJob } from "@/lib/billing/generationCredits";
 import { fetchEngine, getEngineConfig, getEngineHeaders, readEngineJson } from "@/lib/theme/server/aiEngineProxy";
 
 // Two engine reads per tick; ambiguous submissions without an attached engine ID
@@ -8,7 +8,7 @@ import { fetchEngine, getEngineConfig, getEngineHeaders, readEngineJson } from "
 export async function sweepGenerations() {
   const admin = createAdminClient();
   const { data, error } = await admin.from("generation_jobs").select("*")
-    .in("status", ["reserved", "running", "reconciling"])
+    .in("status", ["reserved", "running", "reconciling", "failed"])
     .lt("updated_at", new Date(Date.now() - 10 * 60_000).toISOString())
     .order("updated_at").limit(2);
   if (error) throw error;
@@ -16,8 +16,18 @@ export async function sweepGenerations() {
   let failures = 0;
   for (const job of (data ?? []) as GenerationJob[]) {
     try {
+      if (job.status === "reserved" || job.status === "failed") {
+        // Claim only undispatched reservations. Dispatch uses the inverse
+        // conditional transition, so a stale snapshot cannot refund running work.
+        const claimed = await admin.from("generation_jobs").update({ status: "failed" })
+          .eq("id", job.id).in("status", ["reserved", "failed"])
+          .lt("updated_at", new Date(Date.now() - 10 * 60_000).toISOString()).select("id").maybeSingle();
+        if (claimed.error) throw claimed.error;
+        if (claimed.data) await refundGeneration(job, "reservation_expired");
+        continue;
+      }
       const rotation = await admin.from("generation_jobs").update({ updated_at: new Date().toISOString() })
-        .eq("id", job.id).in("status", ["reserved", "running", "reconciling"]);
+        .eq("id", job.id).in("status", ["reserved", "running", "reconciling", "failed"]);
       if (rotation.error) throw rotation.error;
       if (!baseUrl || !job.engine_job_id) { failures++; continue; }
       let engineId = job.engine_job_id;

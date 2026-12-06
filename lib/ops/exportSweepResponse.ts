@@ -2,7 +2,6 @@ import { withObservationJob, recordOperationFailure, setObservationStage, withRe
 import { authorizeOpsInternalRequest } from "@/lib/ops/internalAuth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { resolveExportSettlement, type AsyncExportPlatform } from "@/lib/theme/export/asyncExportStatus";
-import { sweepGenerations } from "@/lib/ops/generationSweep";
 
 // Recovery includes paginated execution lookup and failure notification delivery.
 // Keep even a cold, two-platform recovery batch below Free's 50 subrequests.
@@ -89,12 +88,6 @@ async function handleRequest(request: Request, env: Record<string, string | unde
     truncated: (data ?? []).length >= maxSweepJobs,
   };
   console.info("[export-sweep] completed", summary);
-  try {
-    const generations = await sweepGenerations();
-    if (generations.failures) return Response.json({ ...summary, generations }, { status: 503 });
-  } catch {
-    return Response.json({ ...summary, reason: "generation_sweep_failed" }, { status: 503 });
-  }
   return Response.json(summary);
 }
 

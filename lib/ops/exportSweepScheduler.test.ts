@@ -25,7 +25,7 @@ describe("scheduled ops", () => {
     await expect(runScheduledOps(createController(), {
       OPS_NOTIFICATIONS_DRAIN_TOKEN: "token", WORKER_SELF_REFERENCE: { fetch },
     })).rejects.toThrow("export_sweep_failed_http_500");
-    expect(order).toEqual(["drain", "drain_eof", "sweep", "sweep_eof"]);
+    expect(order).toEqual(["drain", "drain_eof", "sweep", "sweep_eof", "sweep", "sweep_eof"]);
     expect(cancelled).not.toHaveBeenCalled();
   });
 
@@ -36,7 +36,7 @@ describe("scheduled ops", () => {
     await expect(runScheduledOps(createController(), {
       OPS_NOTIFICATIONS_DRAIN_TOKEN: "token", WORKER_SELF_REFERENCE: { fetch },
     })).rejects.toThrow(/telegram_drain_failed_.*stream_failed/);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
   it("does not retry when the scheduler is not configured", async () => {
     const controller = createController();
@@ -61,12 +61,13 @@ describe("scheduled ops", () => {
       WORKER_SELF_REFERENCE: { fetch },
     })).resolves.toEqual({
       status: "completed",
-      operations: ["telegram_drain", "export_sweep"],
+      operations: ["telegram_drain", "export_sweep", "generation_sweep"],
     });
     expect(controller.noRetry).not.toHaveBeenCalled();
     expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
       "https://internal/api/internal/ops/telegram/drain",
       "https://internal/api/internal/ops/export/sweep",
+      "https://internal/api/internal/ops/generation/sweep",
     ]);
   });
 
@@ -114,6 +115,7 @@ describe("scheduled ops", () => {
     expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
       "https://internal/api/internal/ops/telegram/drain",
       "https://internal/api/internal/ops/export/sweep",
+      "https://internal/api/internal/ops/generation/sweep",
     ]);
   });
 
@@ -131,11 +133,12 @@ describe("scheduled ops", () => {
       WORKER_SELF_REFERENCE: { fetch },
     })).resolves.toEqual({
       status: "completed",
-      operations: ["telegram_drain", "export_sweep"],
+      operations: ["telegram_drain", "export_sweep", "generation_sweep"],
     });
     expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
       "https://internal/api/internal/ops/telegram/drain",
       "https://internal/api/internal/ops/export/sweep",
+      "https://internal/api/internal/ops/generation/sweep",
     ]);
   });
 });

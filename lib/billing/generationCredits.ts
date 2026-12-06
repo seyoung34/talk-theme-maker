@@ -1,4 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/server";
+import { createOpsEvent } from "@/lib/ops/events";
+import { scheduleOpsEvent } from "@/lib/ops/dispatcher";
+
+function notify(type: "generation.failed" | "generation.limit_reached" | "generation.reconcile_needed", id: string) {
+  scheduleOpsEvent(createOpsEvent({ eventId: `${type}:${id}`, type, severity: "P2", source: "billing", summary: type, details: { generationJobId: id } }));
+}
 
 export type GenerationJob = {
   id: string; user_id: string; kind: "generate" | "revision"; parent_job_id: string | null;
@@ -24,10 +30,20 @@ async function rpc(name: string, args: Record<string, unknown>): Promise<Generat
 }
 
 export async function reserveGeneration(userId: string, key: string, kind: "generate" | "revision", parent: string | null = null, references = false, consentVersion: string | null = null) {
-  return rpc("reserve_generation_credit", { p_user_id: userId, p_request_id: await generationRequestId(userId, key, kind, parent), p_kind: kind, p_parent_job_id: parent, p_has_references: references, p_consent_version: consentVersion });
+  const id = await generationRequestId(userId, key, kind, parent);
+  try {
+    return await rpc("reserve_generation_credit", { p_user_id: userId, p_request_id: id, p_kind: kind, p_parent_job_id: parent, p_has_references: references, p_consent_version: consentVersion });
+  } catch (error) {
+    if (generationError(error)?.status === 429) notify("generation.limit_reached", id);
+    throw error;
+  }
 }
 export const attachGeneration = (job: GenerationJob, engineId: string) => rpc("attach_generation_engine_job", { p_user_id: job.user_id, p_id: job.id, p_engine_job_id: engineId });
-export const refundGeneration = (job: GenerationJob, code: string) => rpc("refund_generation_job", { p_user_id: job.user_id, p_id: job.id, p_error_code: code });
+export async function refundGeneration(job: GenerationJob, code: string) {
+  const result = await rpc("refund_generation_job", { p_user_id: job.user_id, p_id: job.id, p_error_code: code });
+  if (result.status === "refunded") notify("generation.failed", job.id);
+  return result;
+}
 export const settleGeneration = (job: GenerationJob, cost: number | null = null, unpriced: number | null = null) => rpc("settle_generation_job", { p_user_id: job.user_id, p_id: job.id, p_cost_usd: cost, p_unpriced_calls: unpriced });
 export async function findGeneration(userId: string, engineId: string): Promise<GenerationJob | null> {
   const { data, error } = await createAdminClient().from("generation_jobs").select("*").eq("user_id", userId).eq("engine_job_id", engineId).maybeSingle();
@@ -37,6 +53,16 @@ export async function findGeneration(userId: string, engineId: string): Promise<
 export async function reconcileGeneration(job: GenerationJob) {
   const { error } = await createAdminClient().from("generation_jobs").update({ status: "reconciling", updated_at: new Date().toISOString() }).eq("id", job.id).eq("user_id", job.user_id).in("status", ["reserved", "running"]);
   if (error) throw error;
+  notify("generation.reconcile_needed", job.id);
+}
+
+export async function beginGenerationDispatch(job: GenerationJob) {
+  const { data, error } = await createAdminClient().from("generation_jobs")
+    .update({ status: "reconciling", updated_at: new Date().toISOString() })
+    .eq("id", job.id).eq("user_id", job.user_id).in("status", ["reserved", "reconciling"])
+    .select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("generation_request_conflict");
 }
 
 export function generationError(error: unknown): { status: number; error: string } | null {
@@ -53,7 +79,7 @@ export function generationError(error: unknown): { status: number; error: string
 export async function settleGenerationStatus(job: GenerationJob, payload: Record<string, unknown>) {
   if (["failed", "moderation_blocked", "interrupted"].includes(String(payload.status))) {
     await refundGeneration(job, String(payload.status));
-  } else if (payload.done === true) {
+  } else if (payload.done === true || payload.status === "done") {
     const usage = payload.usage as { costUsd?: number; unpricedCalls?: number } | undefined;
     await settleGeneration(job, usage?.costUsd ?? null, usage?.unpricedCalls ?? null);
   }

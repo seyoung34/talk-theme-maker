@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
+import { reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
 import {
   getEngineHeaders,
   fetchEngine,
@@ -91,6 +91,7 @@ export async function POST(request: Request) {
     if (reservation.engine_job_id) return NextResponse.json({ jobId: reservation.engine_job_id, created: false });
     if (reservation.status === "refunded") return NextResponse.json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, { status: 409 });
     outbound.set("idempotencyKey", reservation.id);
+    await beginGenerationDispatch(reservation);
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs`, {
       signal: request.signal,
       method: "POST",

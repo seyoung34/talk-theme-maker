@@ -2,9 +2,14 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { NextResponse } from "next/server";
 import * as proxy from "@/lib/theme/server/aiEngineProxy";
 import * as route from "./route";
+const billing = vi.hoisted(() => ({ findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), generationError: vi.fn() }));
+vi.mock("@/lib/billing/generationCredits", () => billing);
 vi.mock("@/lib/theme/server/aiEngineProxy", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/theme/server/aiEngineProxy")>(), requireAiPilotAccess: vi.fn(), getEngineConfig: vi.fn() }));
 const fetchMock = vi.fn();
 beforeEach(() => {
+  vi.clearAllMocks();
+  billing.findGeneration.mockResolvedValue({ id: "parent" });
+  billing.reserveGeneration.mockResolvedValue({ id: "db-revision", status: "reserved" });
   vi.mocked(proxy.requireAiPilotAccess).mockResolvedValue({ ok: true, ownerRef: "test" });
   vi.mocked(proxy.getEngineConfig).mockReturnValue({ baseUrl: "http://engine.invalid", token: null, host: null });
   vi.stubGlobal("fetch", fetchMock); fetchMock.mockReset();
@@ -24,11 +29,22 @@ it("rejects bad id and missing key without generating a key", async () => {
   expect((await post({ instruction: "바꿔줘" })).status).toBe(400);
   expect(fetchMock).not.toHaveBeenCalled();
 });
-it("has no runtime export and forwards 202 and exact client key", async () => {
+it("has no runtime export and forwards 202 with the reserved key", async () => {
   expect(route).not.toHaveProperty("runtime");
-  fetchMock.mockResolvedValue(Response.json({ status: "queued" }, { status: 202 }));
+  fetchMock.mockResolvedValue(Response.json({ status: "queued", revision: { id: "revision-1" } }, { status: 202 }));
   expect((await post({ idempotencyKey: "rev-client-key", unknown: true })).status).toBe(202);
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ idempotencyKey: "rev-client-key" });
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ idempotencyKey: "db-revision" });
+  expect(billing.attachGeneration).toHaveBeenCalledWith(expect.anything(), "revision-1");
+});
+it("checks database ownership before contacting the engine", async () => {
+  billing.findGeneration.mockResolvedValue(null);
+  expect((await post({ idempotencyKey: "rev-client-key" })).status).toBe(404);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+it("never reserves for dryRun", async () => {
+  fetchMock.mockResolvedValue(Response.json({ status: "ready" }));
+  expect((await post({ dryRun: true })).status).toBe(200);
+  expect(billing.reserveGeneration).not.toHaveBeenCalled();
 });
 it("returns 502 on connection failure", async () => {
   fetchMock.mockRejectedValue(new Error("offline"));

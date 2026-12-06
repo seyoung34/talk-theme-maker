@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchEngine, readEngineJson, engineStatus, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
 import { readRevisionBody } from "@/lib/theme/server/aiRevisionBody";
-import { findGeneration, reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
+import { findGeneration, reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
 
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status: number) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -22,6 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       reservation = await reserveGeneration(access.ownerRef, body.value.idempotencyKey!, "revision", parent.id);
       if (reservation.status === "refunded") return json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, 409);
       body.value.idempotencyKey = reservation.id;
+      if (!reservation.engine_job_id) await beginGenerationDispatch(reservation);
     }
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/revisions`, {
       signal: request.signal,
