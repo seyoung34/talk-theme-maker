@@ -113,7 +113,7 @@ describe("resolveCatalogManifestForExport", () => {
         findActiveByKeys: async () => [record()],
         findAdminAssetExportAccess: async () => [],
       },
-    })).rejects.toMatchObject({ code: "catalog_asset_not_allowed", status: 403 });
+    })).rejects.toMatchObject({ code: "catalog_asset_not_allowed", status: 403, message: expect.stringContaining("메인 배경 이미지 슬롯의 이미지를 다시 선택") });
   });
 
   /**
