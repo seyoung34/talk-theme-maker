@@ -44,6 +44,12 @@ export async function deleteSupabaseAccount(userId: string): Promise<AccountDele
       return { value: Boolean(data), error };
     },
     async deleteEngineData(candidateUserId) {
+      // Avoid deleting engine data for a withdrawal the DB already must reject.
+      const pending = await admin.from("generation_jobs").select("id")
+        .eq("user_id", candidateUserId).in("status", ["reserved", "running", "reconciling"])
+        .limit(1).maybeSingle();
+      if (pending.error) return { error: { code: "ENGINE_DELETION_PREFLIGHT_FAILED" } };
+      if (pending.data) return { conflict: true, error: null };
       const { baseUrl } = getEngineConfig();
       if (!baseUrl) {
         // An invalid or partial configuration must not silently bypass cleanup.
@@ -61,7 +67,8 @@ export async function deleteSupabaseAccount(userId: string): Promise<AccountDele
         // Do not propagate the upstream body, URL, or authentication errors to logs.
         await response.body?.cancel();
         if (response.status === 409) return { conflict: true, error: null };
-        if (response.status !== 200) return { error: { code: "ENGINE_DELETION_FAILED", status: response.status } };
+        if (response.status !== 200 && response.status !== 204) return { error: { code: "ENGINE_DELETION_FAILED", status: response.status } };
+        // Owner deletion is idempotent: retry safely if the subsequent DB RPC fails.
         return { error: null };
       } catch {
         return { error: { code: "ENGINE_DELETION_FAILED" } };
