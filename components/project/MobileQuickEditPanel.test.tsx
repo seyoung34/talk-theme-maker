@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MobileQuickEditPanel } from "@/components/project/MobileQuickEditPanel";
+import { getDerivedColorLink } from "@/components/project/projectModel";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
@@ -49,6 +50,9 @@ type Overrides = {
   isAutoColor?: boolean;
   recommendedColor?: string;
   autoColorSummary?: { linked: number; total: number };
+  onApplyAutoColor?: () => void;
+  onUnlinkColor?: (slot: typeof tabIconSlot) => void;
+  canApplyAutoColor?: boolean;
 };
 
 function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
@@ -69,7 +73,7 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       platform="android"
       selectedBubbleSlot={null}
       isAutoColor={overrides.isAutoColor ?? false}
-      canApplyAutoColor
+      canApplyAutoColor={overrides.canApplyAutoColor ?? true}
       canApplyAutoColorToAll
       recommendedColor={overrides.recommendedColor}
       autoColorSummary={overrides.autoColorSummary ?? { linked: 0, total: 0 }}
@@ -78,10 +82,10 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       onEditedUpload={vi.fn()}
       onRemoveUpload={vi.fn()}
       onColorChange={overrides.onColorChange ?? vi.fn()}
-      onUnlinkColor={vi.fn()}
+      onUnlinkColor={overrides.onUnlinkColor ?? vi.fn()}
       onSelectCandidate={vi.fn()}
       onSelectAdminAsset={vi.fn()}
-      onApplyAutoColor={vi.fn()}
+      onApplyAutoColor={overrides.onApplyAutoColor ?? vi.fn()}
       onApplyAutoColorToAll={vi.fn()}
       onGeometryChange={vi.fn()}
       onMarkersChange={vi.fn()}
@@ -111,15 +115,30 @@ const currentPagerLabel = () => screen.getByText(/^후보 \d+\/\d+ 페이지$/).
 it("자동 맞춤 상태에 따라 추천색과 전체 버튼을 표시한다", () => {
   const slot = slots.find((item) => item.autoColorRecipe)!;
   const { rerender } = renderPanel({ slot, isAutoColor: false, recommendedColor: "#123456", autoColorSummary: { linked: 2, total: 5 } });
-  expect(screen.getByText(/자동 조정 · 직접/)).toBeTruthy();
+  expect(screen.getByRole("switch", { name: /자동 조정/ })).toHaveAttribute("aria-checked", "false");
   expect(screen.getByText("#123456")).toBeTruthy();
   expect(screen.getByRole("button", { name: /끊긴 3곳 모두 맞추기/ })).toBeTruthy();
   rerender({ isAutoColor: true, autoColorSummary: { linked: 5, total: 5 } });
-  expect(screen.getByText(/자동 조정 · 자동/)).toBeTruthy();
+  expect(screen.getByRole("switch", { name: /자동 조정/ })).toHaveAttribute("aria-checked", "true");
   expect(screen.queryByText("#123456")).toBeNull();
-  expect(screen.getByRole("button", { name: /자동 맞춤 중/ }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("switch")).toBeEnabled();
   expect(screen.queryByRole("button", { name: /끊긴/ })).toBeNull();
   expect(screen.getByText("모두 자동으로 맞춰지는 중")).toBeTruthy();
+  cleanup();
+});
+
+it("스위치로 자동을 켜고 끌 때 현재 색을 직접 색으로 보존한다", async () => {
+  const slot = slots.find((item) => item.autoColorRecipe)!;
+  const onApplyAutoColor = vi.fn();
+  const onColorChange = vi.fn();
+  const { rerender } = renderPanel({ slot, onApplyAutoColor, onColorChange });
+  await userEvent.click(screen.getByRole("switch"));
+  expect(onApplyAutoColor).toHaveBeenCalledTimes(1);
+  rerender({ isAutoColor: true, canApplyAutoColor: false, colors: { [slot.id]: "#80123456" } });
+  await userEvent.click(screen.getByRole("switch"));
+  expect(onColorChange).toHaveBeenCalledWith(slot, "#80123456");
+  rerender({ isAutoColor: false, canApplyAutoColor: false });
+  expect(screen.getByRole("switch")).toBeDisabled();
   cleanup();
 });
 
@@ -131,6 +150,21 @@ it("팔레트 선택은 슬롯의 알파를 유지하고 RGB만 바꾼다", () =
 
   fireEvent.click(screen.getByRole("button", { name: "#123456" }));
   expect(onColorChange).toHaveBeenCalledWith(slot, "#80123456");
+  cleanup();
+});
+
+it("기준 색 연동 스위치는 직접 색을 고정한 뒤 같은 기준으로 복원한다", async () => {
+  const slot = slots.find((item) => getDerivedColorLink(item, {}, selections, "basic", template, slots))!;
+  const onColorChange = vi.fn();
+  const onUnlinkColor = vi.fn();
+  const { rerender } = renderPanel({ slot, onColorChange, onUnlinkColor });
+  expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  await userEvent.click(screen.getByRole("switch"));
+  expect(onColorChange).toHaveBeenCalledWith(slot, expect.stringMatching(/^#/));
+  rerender({ colors: { [slot.id]: "#123456" } });
+  expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await userEvent.click(screen.getByRole("switch"));
+  expect(onUnlinkColor).toHaveBeenCalledWith(slot);
   cleanup();
 });
 
