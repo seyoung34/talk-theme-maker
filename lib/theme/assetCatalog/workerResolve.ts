@@ -1,4 +1,6 @@
 import type { TemplateAssetExportAccess } from "@/lib/theme/assetCatalog/exportAccess";
+import androidSlots from "@/lib/theme/manifest/android.slots.json";
+import iosSlots from "@/lib/theme/manifest/ios.slots.json";
 import { createEdgeRegistryStore, type EdgeRegistryStore } from "@/lib/theme/assetCatalog/edgeRegistryStore";
 import {
   collectCatalogSelections,
@@ -137,7 +139,7 @@ export async function resolveCatalogManifestForExport(input: {
     }
     throw error;
   }
-  if (resolution.failures.length) throw createCatalogResolutionError(resolution.failures[0]);
+  if (resolution.failures.length) throw createCatalogResolutionError(resolution.failures[0], input.manifest, input.platform);
 
   const resolvedByPath = new Map(resolution.resolved.map((item) => [item.path, item]));
   const manifest = input.manifest.map((item) => {
@@ -171,15 +173,20 @@ function observedAdminId(logicalId: string): string | null {
   }
 }
 
-function createCatalogResolutionError(failure: CatalogResolutionFailure): CatalogExportResolutionError {
+function createCatalogResolutionError(failure: CatalogResolutionFailure, manifest: readonly ExportManifestSourceItem[] = [], platform?: "android" | "ios"): CatalogExportResolutionError {
   switch (failure.reason) {
     case "invalid_selection":
       return new CatalogExportResolutionError("invalid_catalog_asset", "내보내기 에셋 참조가 올바르지 않습니다.", 400, failure.reason);
     case "role_missing":
     case "role_invalid":
       return new CatalogExportResolutionError("invalid_catalog_asset", "내보내기 에셋의 슬롯 정보가 올바르지 않습니다.", 400, failure.reason);
-    case "not_allowed":
-      return new CatalogExportResolutionError("catalog_asset_not_allowed", "현재 내보내기 대상에서 사용할 수 없는 추천 에셋입니다.", 403, failure.reason);
+    case "not_allowed": {
+      const item = manifest.find(item => item.path === failure.path);
+      const role = item && hasCatalogAsset(item) ? item.resourceRole : undefined;
+      const slots = platform === "ios" ? iosSlots : androidSlots;
+      const label = slots.find(slot => slot.role === role)?.label ?? slots.find(slot => slot.path === failure.path)?.label ?? "선택한 이미지 슬롯";
+      return new CatalogExportResolutionError("catalog_asset_not_allowed", `현재 내보내기 대상에서 사용할 수 없는 추천 에셋입니다. ${label} 슬롯의 이미지를 다시 선택해 주세요.`, 403, failure.reason);
+    }
     case "not_found":
       return new CatalogExportResolutionError("catalog_asset_not_found", "선택한 추천 에셋을 찾지 못했습니다. 편집기에서 다시 선택해 주세요.", 409, failure.reason);
     case "revision_mismatch":

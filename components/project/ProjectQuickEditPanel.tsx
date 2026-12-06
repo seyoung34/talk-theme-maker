@@ -1,6 +1,7 @@
 "use client";
 
 import { BackgroundSourceControls } from "@/components/project/MobileQuickEditPanel";
+import { SplashComposeControl } from "./SplashComposeControl";
 import { getDesktopBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
@@ -228,6 +229,7 @@ function StandaloneQuickEditPanel({
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} palette={candidatePicker} />
         ) : (
           <>
+            <SplashComposeControl {...{ slot, slots, uploads, colors, selections, templateId, template, adminAssets, onUpload }} />
             <input
               ref={(node) => {
                 fileInputRefs.current[slot.id] = node;
