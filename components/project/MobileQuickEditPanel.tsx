@@ -29,7 +29,7 @@ import {
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
-import { autoColorAllLabel, autoColorCopy, autoColorSingleLabel, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
+import { autoColorAllLabel, autoColorCopy, autoColorDescription, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
 import { getBackgroundSourcePair, getImageEditTarget } from "@/components/project/projectImporterHelpers";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
@@ -339,42 +339,41 @@ function ColorControls({
 
       {imageColorPaletteError && !recommendedColor ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-5 text-amber-900" role="status">{imageColorPaletteError}</p> : null}
 
-      {derivedLink ? (
-        // 데스크톱 카드는 기준 슬롯 이름과 계산 방식을 함께 보여 준다. 버튼 문구만 있으면
-        // 무엇을 기준으로 맞추는지 알 수 없어 같은 설명을 캡션으로 붙인다.
-        <div className="grid gap-1">
-          <p className="text-xs font-bold">{autoColorTitle(derivedLink.baseLabel)} · {derivedLink.linked ? autoColorCopy.on : autoColorCopy.off}</p>
-          {!derivedLink.linked && derivedLink.color ? <div className="flex items-center gap-2 text-xs"><span className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(derivedLink.color) }} />{derivedLink.color.toUpperCase()}</div> : null}
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-45"
-            disabled={derivedLink.linked}
-            onClick={() => onUnlinkColor(slot)}
-          >
-            <Sliders size={15} strokeWidth={2.2} aria-hidden="true" />
-            {autoColorSingleLabel(derivedLink.linked, true)}
-          </button>
-        </div>
-      ) : null}
+      {derivedLink || slot.autoColorRecipe ? (() => {
+        const linked = derivedLink ? derivedLink.linked : isAutoColor;
+        const title = autoColorTitle(derivedLink?.baseLabel);
+        const recommendation = derivedLink?.color ?? recommendedColor;
+        return (
+          <div className="grid gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={linked}
+              aria-label={title}
+              disabled={!linked && !derivedLink && !canApplyAutoColor}
+              onClick={() => {
+                if (linked) onColorChange(slot, value);
+                else if (derivedLink) onUnlinkColor(slot);
+                else onApplyAutoColor();
+              }}
+              className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-tt-line bg-tt-surface-quiet px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-45"
+            >
+              <span className="min-w-0">
+                <span className="block text-xs font-bold">{title}</span>
+                <span className="block text-xs text-tt-ink-soft">{linked ? autoColorCopy.on : autoColorCopy.off}</span>
+              </span>
+              <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${linked ? "bg-tt-ink" : "bg-slate-300"}`}>
+                <span className={`size-5 rounded-full bg-white shadow-sm transition-transform ${linked ? "translate-x-5" : "translate-x-0"}`} />
+              </span>
+            </button>
+            <p className="px-1 text-[11px] leading-5 text-tt-ink-soft">{autoColorDescription(linked, slot, derivedLink?.baseLabel)}</p>
+            {!linked && recommendation ? <div className="flex items-center gap-2 px-1 text-xs"><span aria-hidden="true" className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(recommendation) }} />{recommendation.toUpperCase()}</div> : null}
+          </div>
+        );
+      })() : null}
 
       {slot.autoColorRecipe ? (
-        <div className="grid gap-1">
-        <p className="text-xs font-bold">{autoColorTitle()} · {isAutoColor ? autoColorCopy.on : autoColorCopy.off}</p>
-        {!isAutoColor && recommendedColor ? <div className="flex items-center gap-2 text-xs"><span className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(recommendedColor) }} />{recommendedColor.toUpperCase()}</div> : null}
-        <button
-          type="button"
-          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
-          onClick={onApplyAutoColor}
-          disabled={isAutoColor || !canApplyAutoColor}
-        >
-          <Sliders size={15} strokeWidth={2.2} aria-hidden="true" />
-          {autoColorSingleLabel(isAutoColor, true)}
-        </button>
-        </div>
-      ) : null}
-
-      {slot.autoColorRecipe ? (
-        <div className="grid gap-1">
+        <div className="grid gap-1 border-t border-tt-line pt-3">
           {countUnlinked(autoColorSummary) > 0 ? (
           <button
             type="button"
