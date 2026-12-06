@@ -1,6 +1,8 @@
 -- Run on the reset LOCAL database only: psql -v ON_ERROR_STOP=1.
 begin;
 insert into auth.users(id) values ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222');
+insert into public.user_policy_consents(user_id,policy_type,policy_version,source,accepted_at)
+values ('11111111-1111-4111-8111-111111111111','ai_generation','ai-v1','account_reconsent','2026-12-01T01:02:03Z');
 update public.credit_balances set balance = 10 where user_id in ('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222');
 set local role service_role;
 do $$
@@ -13,7 +15,7 @@ declare
 begin
   r := public.reserve_generation_credit(u,j,'generate');
   assert r.credit_cost = 0;
-  assert r.consent_version is null and r.consented_at is null;
+  assert r.consent_version = 'ai-v1' and r.consented_at = '2026-12-01T01:02:03Z'::timestamptz;
   r := public.reserve_generation_credit(u,j,'generate');
   assert (select count(*) = 1 from public.generation_jobs where id = j);
   begin
@@ -39,8 +41,6 @@ begin
   perform public.refund_generation_job(u,j,'late_failure');
   assert (select status = 'settled' from public.generation_jobs where id = j);
   update public.generation_limits set generate_cost = 3;
-  insert into public.user_policy_consents(user_id,policy_type,policy_version,source,accepted_at)
-  values (u,'ai_generation','ai-v1','account_reconsent','2026-12-01T01:02:03Z');
   r := public.reserve_generation_credit(u,j2,'generate');
   assert r.consent_version = 'ai-v1' and r.consented_at = '2026-12-01T01:02:03Z'::timestamptz;
   assert (select balance = 7 from public.credit_balances where user_id = u);
@@ -116,6 +116,9 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'generation_parent_not_found' then raise; end if;
   end;
+  r := public.reserve_generation_credit('22222222-2222-4222-8222-222222222222',gen_random_uuid(),'generate');
+  assert r.consent_version is null and r.consented_at is null;
+  perform public.refund_generation_job(r.user_id,r.id,'dispatch_timeout_refund');
 end; $$;
 select * from public.prepare_account_deletion('11111111-1111-4111-8111-111111111111');
 do $$ begin
