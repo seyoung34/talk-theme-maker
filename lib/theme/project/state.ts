@@ -427,7 +427,7 @@ export function getInitialSlotCandidateSelections(slots: ThemeAssetSlot[], templ
   return Object.fromEntries(
     slots.map((slot) => {
       const defaultCandidate = getDefaultSelectedCandidate(slot, templateId, template);
-      return [slot.id, slot.autoColorRecipe ? autoMainPaletteCandidateId : defaultCandidate?.id];
+      return [slot.id, slot.role.startsWith("tab_icon_") && slot.role.endsWith("_focused") ? undefined : slot.autoColorRecipe ? autoMainPaletteCandidateId : defaultCandidate?.id];
     }),
   );
 }
@@ -707,6 +707,13 @@ export function getInheritedSourceSlot(
   const selectedId = selections[slot.id];
   const defaultCandidate = getDefaultSelectedCandidate(slot, templateId, template);
   if (selectedId && defaultCandidate && selectedId !== defaultCandidate.id) return undefined;
+  if (slot.role.startsWith("tab_icon_") && slot.role.endsWith("_focused")) {
+    if (selectedId) return undefined;
+    const source = allSlots.find((candidate) => candidate.role === fallbackRole && candidate.platform === slot.platform);
+    if (!source) return undefined;
+    const sourceDefault = getDefaultSelectedCandidate(source, templateId, template);
+    if (!getSelectedUpload(source, uploads, selections, allSlots) && (!selections[source.id] || selections[source.id] === sourceDefault?.id)) return undefined;
+  }
   return allSlots.find((candidate) => candidate.role === fallbackRole && candidate.platform === slot.platform);
 }
 

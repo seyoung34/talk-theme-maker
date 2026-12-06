@@ -206,7 +206,7 @@ function collectDeniedAdminAssetIds(failures: readonly CatalogResolutionFailure[
 }
 
 /** 논리 자산별로 "어느 플랫폼의 어느 role에 놓여 있었는지"를 모은다. */
-function groupRolesByAssetId(records: readonly TemplateAssetExportAccess[]) {
+export function groupRolesByAssetId(records: readonly TemplateAssetExportAccess[]) {
   const byAssetId = new Map<string, Partial<Record<ThemePlatform, ThemeResourceRole[]>>>();
   for (const record of records) {
     const rolesByPlatform = byAssetId.get(record.logicalAssetId) ?? {};
@@ -220,7 +220,7 @@ function groupRolesByAssetId(records: readonly TemplateAssetExportAccess[]) {
   return byAssetId;
 }
 
-async function readCatalogAssetAccess(
+export async function readCatalogAssetAccess(
   store: Pick<EdgeRegistryStore, "findActiveByKeys"> & Partial<Pick<EdgeRegistryStore, "findAdminAssetExportAccess" | "findTemplateAssetExportAccess">>,
   selections: readonly { selection: { assetId: string } }[],
   userId?: string,
