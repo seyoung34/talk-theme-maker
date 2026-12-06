@@ -1,7 +1,7 @@
 "use client";
-import { SplashComposeControl } from "./SplashComposeControl";
 
 import { BackgroundSourceControls } from "@/components/project/MobileQuickEditPanel";
+import { SplashComposeControl } from "./SplashComposeControl";
 import { getDesktopBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 

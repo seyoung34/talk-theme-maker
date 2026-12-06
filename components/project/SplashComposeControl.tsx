@@ -21,13 +21,20 @@ export function SplashComposeControl(props: Props) {
     setBusy(true); setMessage("");
     try {
       const sources = new Map<string, File | string>();
+      const userSources = new Map<string, File | string>();
       for (const slot of props.slots.filter(slot => slot.platform === "android")) {
         const upload = getSelectedUpload(slot, props.uploads, props.selections, props.slots);
         const selected = buildSlotCandidates(slot, props.uploads, props.colors, props.selections, props.templateId, props.template, props.slots, props.adminAssets, {}).find(candidate => candidate.selected);
         const source = upload?.file ?? selected?.previewUrl;
-        if (source) sources.set(slot.role, source);
+        if (source) {
+          sources.set(slot.role, source);
+          if (upload?.file || (selected?.id === props.selections[slot.id] && selected?.source !== "default")) {
+            userSources.set(slot.role, source);
+          }
+        }
       }
-      const background = sources.get("passcode_background") ?? sources.get("main_background");
+      const background = userSources.get("passcode_background") ?? userSources.get("main_background")
+        ?? sources.get("passcode_background") ?? sources.get("main_background");
       if (!background) throw new Error("배경 이미지를 먼저 선택해 주세요. 잠금 배경 또는 메인 배경이 필요합니다.");
       const roles = selectDockRoles(new Set(sources.keys()));
       if (roles.length < 4) throw new Error("서로 다른 탭 아이콘이 4개 이상 필요합니다. 탭 아이콘을 먼저 선택해 주세요.");
