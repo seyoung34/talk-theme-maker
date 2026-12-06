@@ -184,12 +184,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       if (!response.ok) return;
       const { denied } = await response.json() as { denied: { slotId: string; assetId: string }[] };
       if (cancelled || !denied.length) return;
+      setRemoteUploadRefs((current) => Object.fromEntries(Object.entries(current).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !denied.some((item) => item.slotId === slotId && item.assetId === entry.catalog?.assetId))])));
       setUploads((current) => Object.fromEntries(Object.entries(current).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !denied.some((item) => item.slotId === slotId && item.assetId === entry.catalog?.selection.assetId))])));
       setCandidateSelections((current) => Object.fromEntries(Object.entries(current).filter(([slotId, id]) => !denied.some((item) => item.slotId === slotId && uploads[slotId]?.some((entry) => entry.id === id && entry.catalog?.selection.assetId === item.assetId)))));
       setNotice({ tone: "info", message: "현재 대상에 사용할 수 없는 추천 에셋을 해제했어요." });
     }).catch(() => { /* 일시적 통신 실패는 저장된 선택을 지우지 않는다. */ });
     return () => { cancelled = true; };
-  }, [platform, uploads, setUploads, setCandidateSelections]);
+  }, [platform, uploads, setUploads, setCandidateSelections, setRemoteUploadRefs]);
   const [candidateOpen, setCandidateOpen] = useState(false);
   const sectionMemory = useRef<Partial<Record<ThemeSection, ThemeSlotGroup>>>({});
   const slotMemory = useRef<Record<string, string | undefined>>({});
