@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  buildEngineHeaders,
+  getEngineHeaders,
   fetchEngine,
   engineStatus,
   safeEngineFile,
@@ -25,7 +25,7 @@ export async function GET(
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
 
-  const { baseUrl, token } = getEngineConfig();
+  const { baseUrl } = getEngineConfig();
   if (!baseUrl) return engineNotConfiguredResponse();
 
   const { id, path: rawSegments } = await params;
@@ -44,7 +44,7 @@ export async function GET(
     const upstream = await fetchEngine(`${baseUrl}/api/jobs/${encodeURIComponent(id)}/files/${encodedPath}`, {
       signal: request.signal,
       method: "GET",
-      headers: buildEngineHeaders(access.ownerRef, token),
+      headers: await getEngineHeaders(access.ownerRef),
       cache: "no-store",
     });
     if (!upstream.ok) {

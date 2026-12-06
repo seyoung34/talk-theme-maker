@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { enqueueBuild, findBuilderExecution, getImpersonatedAccessToken, runBuilderJob, type BuilderConfig } from "@/lib/theme/export/buildJobClient";
+import { enqueueBuild, findBuilderExecution, getImpersonatedAccessToken, getImpersonatedIdToken, invalidateImpersonatedIdToken, runBuilderJob, type BuilderConfig } from "@/lib/theme/export/buildJobClient";
+import { withWorkerRequestEnvironment } from "@/lib/cloudflare/workerRequestEnvironment";
 import { INPUT_ARCHIVE_FILE_NAME, readInputArchive } from "@/lib/theme/export/inputArchive";
 
 const builderConfig: BuilderConfig = {
@@ -16,6 +17,41 @@ const builderConfig: BuilderConfig = {
 };
 
 describe("Cloud Run builder enqueue", () => {
+  it("isolates in-flight ID tokens per request, caches completed tokens and expires early", async () => {
+    const keyPair = await crypto.subtle.generateKey(
+      { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"],
+    );
+    const privateJwk = await crypto.subtle.exportKey("jwk", keyPair.privateKey);
+    const config = { ...builderConfig, oidcPrivateJwk: { ...privateJwk, kid: "id-test" } };
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const token = `header.${btoa(JSON.stringify({ exp: Math.floor(now / 1000) + 350 }))}.signature`;
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (url) => new Response(JSON.stringify(
+      String(url).includes("sts.googleapis") ? { access_token: "federated" } : { token },
+    )));
+    vi.stubGlobal("fetch", fetchMock);
+    const context = { waitUntil: vi.fn() };
+    const call = () => getImpersonatedIdToken("invoker@test", config, "engine-audience");
+    await withWorkerRequestEnvironment({}, context, () => Promise.all([call(), call()]));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toContain(":generateIdToken");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ audience: "engine-audience", includeEmail: true });
+    await call();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    clock.mockReturnValue(now + 51_000);
+    await call();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    clock.mockReturnValue(now);
+    await call();
+    invalidateImpersonatedIdToken(token);
+    fetchMock.mockClear();
+    await Promise.all([
+      withWorkerRequestEnvironment({}, { waitUntil: vi.fn() }, call),
+      withWorkerRequestEnvironment({}, { waitUntil: vi.fn() }, call),
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    invalidateImpersonatedIdToken(token);
+  });
   it("does not treat a truncated execution search as absence", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ executions: [], nextPageToken: "next" })));
     vi.stubGlobal("fetch", fetchMock);

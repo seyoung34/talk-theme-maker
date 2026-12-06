@@ -14,6 +14,14 @@ const oidcTokenTtlSeconds = 5 * 60;
 const gcpRequestTimeoutMs = 30_000;
 const cloudRunRequestTimeoutMs = 15_000;
 const builderTokens = new Map<string, { token: string; expiresAt: number }>();
+const idTokens = new Map<string, { token: string; expiresAt: number }>();
+const idTokenRequests = new WeakMap<object, Map<string, Promise<string>>>();
+
+export function invalidateImpersonatedIdToken(token: string) {
+  for (const [key, entry] of idTokens) {
+    if (entry.token === token) idTokens.delete(key);
+  }
+}
 // Only completed token strings may cross requests. In-flight I/O belongs to the
 // initiating Worker request, so deduplication is keyed by its ExecutionContext.
 const builderTokenRequests = new WeakMap<object, Map<string, Promise<string>>>();
@@ -272,6 +280,60 @@ export async function getImpersonatedAccessToken(
   const oidcToken = await signCloudflareOidcToken(config);
   const federatedToken = await exchangeStsToken(config.wifAudience, oidcToken, options.signal);
   return (await impersonateServiceAccount(serviceAccount, federatedToken, options.scopes ?? [GCP_SCOPE], options.signal)).accessToken;
+}
+
+export async function getImpersonatedIdToken(serviceAccount: string, config: GcpOidcConfig, audience: string) {
+  const key = JSON.stringify([serviceAccount, audience, config.wifAudience, config.oidcIssuer, config.oidcSubject, config.oidcPrivateJwk.n, config.oidcPrivateJwk.e, readKeyId(config.oidcPrivateJwk)]);
+  const cached = idTokens.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.token;
+  idTokens.delete(key);
+  let requests: Map<string, Promise<string>> | undefined;
+  try {
+    const context = workerRequestContext() ?? getCloudflareContext().ctx;
+    requests = idTokenRequests.get(context);
+    if (!requests) {
+      requests = new Map();
+      idTokenRequests.set(context, requests);
+    }
+  } catch {
+    // Node callers cannot share request-owned in-flight I/O.
+  }
+  const existing = requests?.get(key);
+  if (existing) return existing;
+  const task = (async () => {
+    const oidc = await signCloudflareOidcToken(config);
+    const federated = await exchangeStsToken(config.wifAudience, oidc);
+    const token = await generateServiceAccountIdToken(serviceAccount, federated, audience);
+    let expiresAt = NaN;
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/")));
+      if (typeof payload.exp === "number") expiresAt = Math.min(Date.now() + 60_000, payload.exp * 1000 - 300_000);
+    } catch { /* Invalid expiry must never enter the cache. */ }
+    if (Number.isFinite(expiresAt) && expiresAt > Date.now()) {
+      if (idTokens.size >= 16) idTokens.delete(idTokens.keys().next().value!);
+      idTokens.set(key, { token, expiresAt });
+    }
+    return token;
+  })();
+  requests?.set(key, task);
+  try { return await task; } finally { requests?.delete(key); }
+}
+
+async function generateServiceAccountIdToken(serviceAccount: string, federatedToken: string, audience: string) {
+  const { response, payload } = await fetchWithTimeout(
+    `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(serviceAccount)}:generateIdToken`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${federatedToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ audience, includeEmail: true }),
+    },
+    { code: "id_token_request_failed", message: "서비스 인증 요청에 실패했습니다.", timeoutMs: gcpRequestTimeoutMs },
+    async (response) => ({ response, payload: await readJsonOrNull<{ token?: string }>(response) }),
+  );
+  if (!response.ok || typeof payload?.token !== "string" || !payload.token) {
+    throw new BuildEnqueueError("id_token_failed", "서비스 인증에 실패했습니다.");
+  }
+  return payload.token;
 }
 
 async function signCloudflareOidcToken(config: GcpOidcConfig) {

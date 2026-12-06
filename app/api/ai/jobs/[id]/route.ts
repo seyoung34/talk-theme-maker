@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  buildEngineHeaders,
+  getEngineHeaders,
   fetchEngine,
   readEngineJson,
   engineStatus,
@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
 
-  const { baseUrl, token } = getEngineConfig();
+  const { baseUrl } = getEngineConfig();
   if (!baseUrl) return engineNotConfiguredResponse();
 
   const { id } = await params;
@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}`, {
       signal: request.signal,
       method: "GET",
-      headers: buildEngineHeaders(access.ownerRef, token),
+      headers: await getEngineHeaders(access.ownerRef),
       cache: "no-store",
     });
     if (!upstream.ok) {

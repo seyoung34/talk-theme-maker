@@ -25,6 +25,8 @@ describe("AI engine proxy routes", () => {
     process.env = { ...originalEnv };
     delete process.env.TALKTHEME_ENGINE_URL;
     delete process.env.ENGINE_API_TOKEN;
+    delete process.env.ENGINE_INVOKER_SA_EMAIL;
+    delete process.env.ENGINE_OIDC_AUDIENCE;
     delete process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW;
     delete process.env.ADMIN_QA_BYPASS;
     mocks.getCurrentAdmin.mockReset();
@@ -54,6 +56,19 @@ describe("AI engine proxy routes", () => {
     delete process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED;
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
     expect((await getConfig()).status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("never forwards a production request when engine OIDC is unconfigured", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED = "1";
+    process.env.TALKTHEME_ENGINE_URL = "https://engine.example";
+    process.env.ENGINE_API_TOKEN = "api-secret";
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    const response = await getJob(new Request("http://localhost/api/ai/jobs/job-1"), { params: Promise.resolve({ id: "job-1" }) });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "ENGINE_AUTH_NOT_CONFIGURED" });
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
