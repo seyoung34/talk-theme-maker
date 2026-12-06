@@ -50,3 +50,12 @@ it("returns 502 on connection failure", async () => {
   fetchMock.mockRejectedValue(new Error("offline"));
   expect((await post({ idempotencyKey: "rev-client-key" })).status).toBe(502);
 });
+it.each(["running", "settled"])("returns an attached %s revision without rePOST or refund", async (status) => {
+  billing.reserveGeneration.mockResolvedValue({ id: "db-revision", status, engine_job_id: "existing-revision", created_at: "2026-12-01T00:00:00Z" });
+  const response = await post({ idempotencyKey: "rev-client-key" });
+  expect(response.status).toBe(202);
+  expect(await response.json()).toMatchObject({ status: "queued", revision: { id: "existing-revision", state: status === "settled" ? "succeeded" : "running" } });
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(billing.refundGeneration).not.toHaveBeenCalled();
+  expect(billing.beginGenerationDispatch).not.toHaveBeenCalled();
+});

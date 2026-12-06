@@ -21,6 +21,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!body.value.dryRun) {
       reservation = await reserveGeneration(access.ownerRef, body.value.idempotencyKey!, "revision", parent.id);
       if (reservation.status === "refunded") return json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, 409);
+      if (reservation.engine_job_id) return json({ status: "queued", revision: {
+        id: reservation.engine_job_id, state: reservation.status === "settled" ? "succeeded" : "running",
+        targets: [], preserved: [], createdAt: reservation.created_at,
+        imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: 0,
+      } }, 202);
       body.value.idempotencyKey = reservation.id;
       if (!reservation.engine_job_id) await beginGenerationDispatch(reservation);
     }

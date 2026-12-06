@@ -2,9 +2,8 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { refundGeneration, settleGenerationStatus, type GenerationJob } from "@/lib/billing/generationCredits";
 import { fetchEngine, getEngineConfig, getEngineHeaders, readEngineJson } from "@/lib/theme/server/aiEngineProxy";
 
-// Two engine reads per tick; ambiguous submissions without an attached engine ID
-// require the same idempotency key retry or operator reconciliation, never a
-// blind refund while paid engine work could still be running.
+// Two engine reads per tick. Unknown dispatches get a 15 minute grace period;
+// after that the app releases credits/capacity even if engine work was accepted.
 export async function sweepGenerations() {
   const admin = createAdminClient();
   const { data, error } = await admin.from("generation_jobs").select("*")
@@ -16,6 +15,15 @@ export async function sweepGenerations() {
   let failures = 0;
   for (const job of (data ?? []) as GenerationJob[]) {
     try {
+      if (job.status === "reconciling" && !job.engine_job_id) {
+        const claimed = await admin.from("generation_jobs").update({ status: "failed" })
+          .eq("id", job.id).eq("status", "reconciling").is("engine_job_id", null)
+          .lt("updated_at", new Date(Date.now() - 15 * 60_000).toISOString()).select("id").maybeSingle();
+        if (claimed.error) throw claimed.error;
+        if (claimed.data) await refundGeneration(job, "dispatch_timeout_refund");
+        // Do not rotate updated_at: doing so would indefinitely renew the grace period.
+        continue;
+      }
       if (job.status === "reserved" || job.status === "failed") {
         // Claim only undispatched reservations. Dispatch uses the inverse
         // conditional transition, so a stale snapshot cannot refund running work.

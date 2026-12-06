@@ -13,6 +13,7 @@ declare
 begin
   r := public.reserve_generation_credit(u,j,'generate');
   assert r.credit_cost = 0;
+  assert r.consent_version is null and r.consented_at is null;
   r := public.reserve_generation_credit(u,j,'generate');
   assert (select count(*) = 1 from public.generation_jobs where id = j);
   begin
@@ -38,7 +39,10 @@ begin
   perform public.refund_generation_job(u,j,'late_failure');
   assert (select status = 'settled' from public.generation_jobs where id = j);
   update public.generation_limits set generate_cost = 3;
-  perform public.reserve_generation_credit(u,j2,'generate');
+  insert into public.user_policy_consents(user_id,policy_type,policy_version,source,accepted_at)
+  values (u,'ai_generation','ai-v1','account_reconsent','2026-12-01T01:02:03Z');
+  r := public.reserve_generation_credit(u,j2,'generate');
+  assert r.consent_version = 'ai-v1' and r.consented_at = '2026-12-01T01:02:03Z'::timestamptz;
   assert (select balance = 7 from public.credit_balances where user_id = u);
   perform public.refund_generation_job(u,j2,'failed');
   perform public.refund_generation_job(u,j2,'failed');

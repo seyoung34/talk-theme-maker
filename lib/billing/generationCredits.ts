@@ -9,6 +9,7 @@ function notify(type: "generation.failed" | "generation.limit_reached" | "genera
 export type GenerationJob = {
   id: string; user_id: string; kind: "generate" | "revision"; parent_job_id: string | null;
   engine_job_id: string | null; status: string; credit_cost: number;
+  created_at?: string;
 };
 
 // Existing clients use non-UUID keys. Hash the whole key, including its owner and
@@ -34,7 +35,12 @@ export async function reserveGeneration(userId: string, key: string, kind: "gene
   try {
     return await rpc("reserve_generation_credit", { p_user_id: userId, p_request_id: id, p_kind: kind, p_parent_job_id: parent, p_has_references: references, p_consent_version: consentVersion });
   } catch (error) {
-    if (generationError(error)?.status === 429) notify("generation.limit_reached", id);
+    if (generationError(error)?.status === 429) {
+      const message = String((error as { message?: string }).message);
+      const scope = message.match(/generation_limit_(global|user)_(daily|active)/)?.[0] ?? "generation_limit_global_unknown";
+      const subject = scope.includes("_global_") ? "global" : await generationRequestId(userId, "limits", "notification");
+      scheduleOpsEvent(createOpsEvent({ type: "generation.limit_reached", severity: "P2", source: "billing", summary: "AI 생성 한도 도달", details: { limitScope: scope, limitSubject: subject } }));
+    }
     throw error;
   }
 }

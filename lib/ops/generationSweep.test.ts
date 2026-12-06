@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ results: [] as unknown[], fetchEngine: vi.fn(), refundGeneration: vi.fn(), settleGenerationStatus: vi.fn() }));
+const mocks = vi.hoisted(() => ({ results: [] as unknown[], lt: vi.fn(), is: vi.fn(), fetchEngine: vi.fn(), refundGeneration: vi.fn(), settleGenerationStatus: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => ({ from: () => {
   const query = {
-    select: () => query, update: () => query, in: () => query, lt: () => query,
+    select: () => query, update: () => query, in: () => query,
+    lt: (...args: unknown[]) => { mocks.lt(...args); return query; },
+    is: (...args: unknown[]) => { mocks.is(...args); return query; },
     order: () => query, limit: () => query, eq: () => query,
     maybeSingle: () => Promise.resolve(mocks.results.shift()),
     then: (resolve: (value: unknown) => unknown) => Promise.resolve(mocks.results.shift()).then(resolve),
@@ -29,8 +31,19 @@ it("does not refund a reservation when dispatch won the transition", async () =>
   expect(mocks.refundGeneration).not.toHaveBeenCalled();
   expect(mocks.fetchEngine).not.toHaveBeenCalled();
 });
-it("retains ambiguous submissions without blind refunds", async () => {
-  mocks.results.push({ data: [{ id: "j", status: "reconciling", engine_job_id: null }], error: null }, { error: null });
-  expect(await sweepGenerations()).toEqual({ scanned: 1, failures: 1 });
+it("keeps ambiguous submissions during grace without rotating their age", async () => {
+  mocks.results.push({ data: [{ id: "j", status: "reconciling", engine_job_id: null }], error: null }, { data: null, error: null });
+  expect(await sweepGenerations()).toEqual({ scanned: 1, failures: 0 });
   expect(mocks.refundGeneration).not.toHaveBeenCalled();
+  expect(mocks.results).toHaveLength(0);
+});
+it("refunds an expired unknown dispatch and releases capacity without a 503", async () => {
+  const job = { id: "j", status: "reconciling", engine_job_id: null };
+  mocks.results.push({ data: [job], error: null }, { data: { id: "j" }, error: null });
+  expect(await sweepGenerations()).toEqual({ scanned: 1, failures: 0 });
+  expect(mocks.refundGeneration).toHaveBeenCalledWith(job, "dispatch_timeout_refund");
+  expect(mocks.is).toHaveBeenCalledWith("engine_job_id", null);
+  const cutoff = Date.parse(mocks.lt.mock.calls[1][1]);
+  expect(Math.abs(Date.now() - cutoff - 15 * 60_000)).toBeLessThan(1000);
+  expect(mocks.fetchEngine).not.toHaveBeenCalled();
 });

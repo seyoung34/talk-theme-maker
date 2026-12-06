@@ -1,9 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), notify: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => mocks }));
+vi.mock("@/lib/ops/dispatcher", () => ({ scheduleOpsEvent: mocks.notify }));
 import { generationError, generationRequestId, reserveGeneration, settleGenerationStatus } from "./generationCredits";
 
 describe("generation credits", () => {
+  it("bounds user/global limit alerts across fresh request keys", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "generation_limit_user_daily" } });
+    await expect(reserveGeneration("user-a", "key-one", "generate")).rejects.toBeTruthy();
+    await expect(reserveGeneration("user-a", "key-two", "generate")).rejects.toBeTruthy();
+    expect(mocks.notify.mock.calls[0][0].eventId).toBe(mocks.notify.mock.calls[1][0].eventId);
+    mocks.notify.mockClear();
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "generation_limit_global_daily" } });
+    await expect(reserveGeneration("user-a", "key-three", "generate")).rejects.toBeTruthy();
+    await expect(reserveGeneration("user-b", "key-four", "generate")).rejects.toBeTruthy();
+    expect(mocks.notify.mock.calls[0][0].eventId).toBe(mocks.notify.mock.calls[1][0].eventId);
+  });
   beforeEach(() => vi.clearAllMocks());
   it("scopes a stable request UUID to owner, operation and parent", async () => {
     const id = await generationRequestId("a", "request-key", "generate");
