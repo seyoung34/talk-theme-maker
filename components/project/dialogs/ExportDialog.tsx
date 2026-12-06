@@ -121,7 +121,6 @@ function DownloadComplete({ result }: { result: ExportDownloadResult }) {
     <div><p className="text-base font-bold text-[var(--tt-ink)]">파일 다운로드를 시작했습니다</p><p className="mt-2 max-w-md break-all text-sm font-medium text-[var(--tt-ink-muted)]">{result.fileName}</p></div>
     <ol className="grid gap-2 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-4 text-left text-sm font-medium leading-6 text-[var(--tt-ink-soft)]">{steps.map((step, index) => <li key={step} className="flex gap-2"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--tt-link)] text-[11px] font-bold text-white">{index + 1}</span><span>{step}</span></li>)}</ol>
     <div className="grid gap-2 sm:grid-cols-2">
-      <button type="button" className="min-h-11 rounded-xl bg-[var(--tt-surface-quiet)] px-3 text-sm font-bold text-[var(--tt-ink)]" onClick={() => trackAnalyticsEvent("install_confirmed", { platform: result.platform })}>설치·적용 완료</button>
       <Link href={`/guide?platform=${result.platform}`} onClick={() => trackAnalyticsEvent("install_help_requested", { platform: result.platform })} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--tt-line)] px-3 text-sm font-semibold text-[var(--tt-link)]">적용 방법 자세히 보기</Link>
     </div>
   </div>;

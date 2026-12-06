@@ -268,6 +268,7 @@ function StandaloneQuickEditPanel({
               <div className="grid justify-items-center gap-3 text-center">
                 <ImagePlus size={32} aria-hidden="true" className="text-tt-ink-muted motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:scale-105" />
                 <p className="text-xs font-medium text-tt-ink-soft">끌어다 놓기 또는 붙여넣기</p>
+                <p className="text-xs font-medium text-tt-ink-soft">{slot.constraints?.recommendedSize ? `권장 크기 ${slot.constraints.recommendedSize.width} × ${slot.constraints.recommendedSize.height}px · 비율 ${slot.constraints.recommendedSize.width}:${slot.constraints.recommendedSize.height} · ` : ""}PNG 권장</p>
                 <p className="sr-only" role="status">{pasteFeedback ? "클립보드 이미지를 추가했습니다." : ""}</p>
               </div>
             </div>
