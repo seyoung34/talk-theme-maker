@@ -10,6 +10,7 @@ import {
   getEngineConfig,
   requireAiPilotAccess,
 } from "@/lib/theme/server/aiEngineProxy";
+import { requireAiConsent } from "@/lib/theme/server/aiConsentGate";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
 
   const { baseUrl } = getEngineConfig();
   if (!baseUrl) return engineNotConfiguredResponse();
+
+  const consentBlock = await requireAiConsent(access.ownerRef);
+  if (consentBlock) return consentBlock;
 
   const contentLength = request.headers.get("content-length");
   if (contentLength && (!/^\d+$/.test(contentLength) || Number(contentLength) > 41 * 1024 * 1024)) {
@@ -87,7 +91,7 @@ export async function POST(request: Request) {
 
   let reservation: GenerationJob | undefined;
   try {
-    reservation = await reserveGeneration(access.ownerRef, idempotencyKey, "generate", null, references.length > 0, typeof incoming.get("consentVersion") === "string" ? incoming.get("consentVersion") as string : null);
+    reservation = await reserveGeneration(access.ownerRef, idempotencyKey, "generate", null, references.length > 0);
     if (reservation.engine_job_id) return NextResponse.json({ jobId: reservation.engine_job_id, created: false });
     if (reservation.status === "refunded") return NextResponse.json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, { status: 409 });
     outbound.set("idempotencyKey", reservation.id);

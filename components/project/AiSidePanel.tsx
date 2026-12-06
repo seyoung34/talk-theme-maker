@@ -18,6 +18,7 @@ import {
 } from "react";
 import { AlertTriangle, ArrowUp, Check, ChevronDown, Circle, Plus, Loader2, Minus, RotateCcw, X } from "lucide-react";
 import type { UseAiJobReturn } from "@/components/project/hooks/useAiJob";
+import { useAiConsent } from "@/components/project/hooks/useAiConsent";
 import type {
   ApplyEngineResultOutcome,
   RetryBubbleComposeOutcome,
@@ -248,6 +249,7 @@ export function AiSidePanel({
   const [newGeneration, setNewGeneration] = useState(false);
   const [chooseIntent, setChooseIntent] = useState(false);
   const submitting = useRef(false);
+  const { ensureConsent, consentDialog } = useAiConsent();
   const [routing, setRouting] = useState(false);
   const [removedChip, setRemovedChip] = useState<string>();
   const chip = selectedSlot && selectedSlot.id !== removedChip ? chipForSlot(selectedSlot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
@@ -334,6 +336,7 @@ export function AiSidePanel({
         }
         return;
       }
+      if (!(await ensureConsent())) return;
       const ok = await submit({
         concept: pendingConcept, quality: AI_GENERATION_QUALITY,
         bubbleStructure: showBubbleStructureOption ? bubbleStructure : "auto",
@@ -452,6 +455,7 @@ export function AiSidePanel({
       className={`tt-ai-drawer tt-auto-scrollbar min-h-0 flex flex-col flex-1 overflow-y-auto [&>*]:shrink-0 ${presentation === "mobile" ? "tt-ai-drawer-mobile" : ""}`}
       onScroll={onScrollActivity}
     >
+      {consentDialog}
 
       {submittedRequest && (
         <div className="tt-ai-request">
