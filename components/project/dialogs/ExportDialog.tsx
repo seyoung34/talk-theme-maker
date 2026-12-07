@@ -29,7 +29,11 @@ export function ExportDialog({
   const isLoggedIn = Boolean(accountState?.user);
   const credits = accountState?.credits ?? 0;
   const hasCredits = credits >= 1;
-  const ctaLabel = !isLoggedIn ? "로그인·가입 후 받기" : !hasCredits ? "크레딧 충전" : "테마 파일 받기";
+  const quota = accountState?.exportQuota;
+  const hasFree = (quota?.remaining ?? 0) > 0;
+  const blocked = Boolean(quota && !hasFree && quota.overflowMode === "block");
+  const needsCredits = !hasFree && !blocked && !hasCredits;
+  const ctaLabel = !isLoggedIn ? "로그인·가입 후 받기" : needsCredits ? "크레딧 충전" : "테마 파일 받기";
   const canCloseWhileExporting = !isExporting || isExportQueued;
   const waitNotice = getExportWaitNotice(exportMode);
   const dialogTitle = isPreparingExport
@@ -83,17 +87,17 @@ export function ExportDialog({
                   <ModeButton selected={exportMode === "apk-zip"} onClick={() => onModeChange("apk-zip")} disabled={isExporting} label="카카오톡으로 공유하기 쉬운 파일" description=".apk를 한 번 압축한 .zip · 받은 뒤 압축 해제" icon={<Archive size={16} aria-hidden="true" />} />
                 </>}
               </div>
-              <div className="mt-4 grid gap-2 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-semibold text-[var(--tt-ink-soft)]">필요 크레딧 <strong className="ml-1 text-[var(--tt-ink)]">1개</strong></span><span className="font-semibold text-[var(--tt-ink-soft)]">보유 <strong className={`ml-1 ${hasCredits ? "text-[var(--tt-ink)]" : "text-[var(--tt-ink)]"}`}>{isAccountLoading ? "확인 중" : `크레딧 ${credits}개`}</strong></span></div>{accountState?.signupBonus ? <p className="text-xs font-semibold leading-5 text-[var(--tt-ink-soft)]">가입 혜택 지급 내역은 마이페이지에서 확인할 수 있어요.</p> : null}</div>
+              <div className="mt-4 grid gap-2 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-semibold text-[var(--tt-ink-soft)]">{quota ? `오늘 무료 ${quota.remaining}/${quota.limit}회 남음` : "내보내기 비용 확인 중"}</span><span className="font-semibold text-[var(--tt-ink-soft)]">보유 크레딧 {isAccountLoading ? "확인 중" : `${credits}개`}</span></div>{quota && !hasFree ? <p className="text-xs font-semibold">{blocked ? "오늘 무료 횟수를 모두 사용했어요 (내일 0시 초기화)" : "크레딧 1개 사용"}</p> : null}{accountState?.signupBonus ? <p className="text-xs font-semibold leading-5 text-[var(--tt-ink-soft)]">가입 혜택 지급 내역은 마이페이지에서 확인할 수 있어요.</p> : null}</div>
               <p className="mt-3 text-xs font-medium leading-5 text-[var(--tt-ink-muted)]">{persistenceNotice.browserDetailed} {persistenceNotice.exportTemporary} <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--tt-link)] underline underline-offset-2">자세히 보기</Link></p>
             </>}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--tt-line)] bg-white px-5 py-4">
             <button type="button" className="rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)]" onClick={onClose} disabled={!canCloseWhileExporting}>{downloadResult || isExportQueued ? "닫기" : "취소"}</button>
             {isExportQueued && isExporting ? cancelConfirmOpen ? <>
-              <span className="mr-auto text-xs font-semibold text-[var(--tt-ink-muted)]">작업을 취소하고 크레딧을 환불할까요?</span>
+              <span className="mr-auto text-xs font-semibold text-[var(--tt-ink-muted)]">작업을 취소할까요?</span>
               <button type="button" className="rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)]" onClick={() => setCancelConfirmOpen(false)} disabled={isCancellingExport}>계속 만들기</button>
-              <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={onCancelExport} disabled={isCancellingExport}>{isCancellingExport ? "취소 처리 중" : "취소하고 환불"}</button>
-            </> : <button type="button" className="rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-4 py-2 text-sm font-semibold text-[var(--tt-ink)] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => setCancelConfirmOpen(true)} disabled={isCancellingExport}>내보내기 취소</button> : preparationError ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white" onClick={onRetryPreparation}>다시 시도</button> : !isPreparingExport && !downloadResult && !isExporting ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={!isLoggedIn ? onLogin : !hasCredits ? onBuyCredits : onSubmit} disabled={isAccountLoading || (isLoggedIn && hasCredits && !canSubmit)}>{ctaLabel}</button> : null}
+              <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={onCancelExport} disabled={isCancellingExport}>{isCancellingExport ? "취소 처리 중" : "작업 취소"}</button>
+            </> : <button type="button" className="rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-4 py-2 text-sm font-semibold text-[var(--tt-ink)] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => setCancelConfirmOpen(true)} disabled={isCancellingExport}>내보내기 취소</button> : preparationError ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white" onClick={onRetryPreparation}>다시 시도</button> : !isPreparingExport && !downloadResult && !isExporting ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={!isLoggedIn ? onLogin : needsCredits ? onBuyCredits : onSubmit} disabled={isAccountLoading || (isLoggedIn && (!quota || blocked || (!needsCredits && !canSubmit)))}>{ctaLabel}</button> : null}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

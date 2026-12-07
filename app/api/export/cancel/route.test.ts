@@ -22,7 +22,7 @@ function cancellationRequest() {
 }
 
 beforeEach(() => {
-  mocks.cancelExportJob.mockReset().mockResolvedValue({ transitioned: true, status: "failed", balance: 3 });
+  mocks.cancelExportJob.mockReset().mockResolvedValue({ transitioned: true, status: "failed", balance: 3, creditCost: 1 });
   mocks.getCurrentUserOrNull.mockReset().mockResolvedValue({ id: "user-1" });
 });
 
@@ -38,7 +38,13 @@ describe.each([
       status: "cancelled",
       cancelled: true,
       refunded: true,
+      freeQuotaRestored: false,
       balance: 3,
     });
+  });
+  it("reports restored quota for a free export", async () => {
+    mocks.cancelExportJob.mockResolvedValue({ transitioned: true, status: "failed", balance: 3, creditCost: 0 });
+    const response = await POST(cancellationRequest());
+    expect(await response.json()).toMatchObject({ refunded: false, freeQuotaRestored: true });
   });
 });

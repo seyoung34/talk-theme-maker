@@ -95,6 +95,7 @@ export function useProjectExport({
       const next = {
         user: payload.user,
         credits: payload.credits ?? 0,
+        exportQuota: payload.exportQuota ?? null,
         isAdmin: payload.isAdmin ?? false,
         signupBonus: payload.signupBonus ?? null,
       };
@@ -228,9 +229,13 @@ export function useProjectExport({
           trackAnalyticsEvent("export_blocked_insufficient_credits", { platform, export_mode: exportMode, credits_remaining: accountState?.credits ?? 0 });
           throw new Error("크레딧이 부족합니다. 크레딧 충전 후 다시 시도해 주세요.");
         }
-        if (errorBody?.refunded) await refreshAccountState();
+        if (response.status === 429 && errorBody?.reason === "export_daily_limit") {
+          await refreshAccountState();
+          throw new Error("오늘 무료 횟수를 모두 사용했어요 (내일 0시 초기화)");
+        }
+        if (errorBody?.refunded || errorBody?.freeQuotaRestored) await refreshAccountState();
         // 용량 초과(413)는 서버가 보낸 상세로 사전 검사와 같은 오류·문구를 만든다. 상세가 없으면 서버 문구를 쓴다.
-        throw readPayloadTooLargeError(response, errorBody, slots) ?? new Error(errorBody?.error ?? "내보내기에 실패했습니다.");
+        throw readPayloadTooLargeError(response, errorBody, slots) ?? new Error(`${errorBody?.error ?? "내보내기에 실패했습니다."}${errorBody?.freeQuotaRestored ? " 무료 횟수를 되돌렸습니다." : errorBody?.refunded ? " 크레딧을 환불했습니다." : ""}`);
       }
 
       // 202: 비동기(Cloud Run Job) 큐잉 경로. 완료/실패까지 status를 폴링한 뒤 서명 URL로 다운로드한다.
@@ -252,11 +257,10 @@ export function useProjectExport({
         if (outcome.status === "failed") {
           failureReason = outcome.reason;
           await refreshAccountState();
-          throw new Error(outcome.error);
+          throw new Error(`${outcome.error}${outcome.freeQuotaRestored ? " 무료 횟수를 되돌렸습니다." : outcome.refunded ? " 크레딧을 환불했습니다." : ""}`);
         }
         if (outcome.status === "cancelled") {
-          await refreshAccountState();
-          setNotice({ tone: "info", message: "내보내기를 취소했고 크레딧을 환불했습니다." });
+          // cancelExport owns the settlement notice after aborting this poll.
           return;
         }
 
@@ -290,6 +294,7 @@ export function useProjectExport({
         credits: remainingCredits,
         isAdmin: current?.isAdmin ?? accountState?.isAdmin ?? false,
         signupBonus: current?.signupBonus ?? accountState?.signupBonus ?? null,
+        exportQuota: current?.exportQuota ?? accountState?.exportQuota ?? null,
       }));
       const exportNumber = response.headers.get("X-Export-Number");
       await onExportCompleted?.();
@@ -327,6 +332,7 @@ export function useProjectExport({
     }
   }, [
     accountState?.credits,
+    accountState?.exportQuota,
     accountState?.isAdmin,
     accountState?.signupBonus,
     accountState?.user,
@@ -363,9 +369,9 @@ export function useProjectExport({
         exportPollAbortRef.current?.abort();
         if (result.status === "cancelled") {
           await refreshAccountState();
-          setNotice({ tone: "info", message: "내보내기를 취소했고 크레딧을 환불했습니다." });
+          setNotice({ tone: "info", message: result.freeQuotaRestored ? "내보내기를 취소했고 무료 횟수를 되돌렸습니다." : result.refunded ? "내보내기를 취소했고 크레딧을 환불했습니다." : "내보내기를 취소했습니다." });
         } else {
-          setNotice({ tone: "info", message: "내보내기 취소를 접수했습니다. 크레딧은 작업 종료 후 환불됩니다." });
+          setNotice({ tone: "info", message: "내보내기 취소를 접수했습니다." });
         }
       } else if (result.status === "completed") {
         setNotice({ tone: "info", message: "내보내기가 이미 완료되어 취소할 수 없습니다." });

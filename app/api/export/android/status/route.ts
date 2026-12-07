@@ -1,6 +1,6 @@
 import { recordOperationFailure, setObservationStage, withRequestObservation } from "@/lib/ops/requestObservation";
 import { NextResponse } from "next/server";
-import { getCurrentUserOrNull } from "@/lib/billing/credits";
+import { getCurrentUserOrNull, getExportRefundOutcome } from "@/lib/billing/credits";
 import { resolveAndroidExportStatus } from "@/lib/theme/android/androidExportStatus";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,7 +29,7 @@ async function handleRequest(request: Request) {
       case "completed":
         return NextResponse.json({ status: "completed", downloadUrl: result.downloadUrl, fileName: result.fileName });
       case "failed":
-        return NextResponse.json({ status: "failed", error: result.error, reason: result.reason });
+        return NextResponse.json({ status: "failed", error: result.error, reason: result.reason, ...await getExportRefundOutcome(user.id, jobId) });
     }
   } catch {
     recordOperationFailure(undefined, 500);

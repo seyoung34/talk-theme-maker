@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { appendExportFilesToFormData, assertExportManifestSource, getExportPollIntervalMs, getExportWaitNotice, isLongRunningAndroidExportMode } from "@/components/project/exportClient";
+import { describe, expect, it, vi } from "vitest";
+import { appendExportFilesToFormData, assertExportManifestSource, getExportPollIntervalMs, getExportWaitNotice, isLongRunningAndroidExportMode, pollAsyncExportStatus } from "@/components/project/exportClient";
+
+it.each([{ refunded: true, freeQuotaRestored: false }, { refunded: false, freeQuotaRestored: true }])("preserves the actual async settlement outcome", async (settlement) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ status: "failed", error: "실패", reason: "android_build_failed", ...settlement })));
+  try {
+    expect(await pollAsyncExportStatus("android", "job")).toMatchObject({ status: "failed", ...settlement });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe("appendExportFilesToFormData", () => {
   it("같은 blob을 쓰는 경로들은 하나의 field를 공유한다", () => {

@@ -121,7 +121,7 @@ const exportPollTimeoutMs = 12 * 60 * 1000;
 export type AsyncExportOutcome =
   | { status: "completed"; downloadUrl: string; fileName: string }
   | { status: "cancelled" }
-  | { status: "failed"; error: string; reason: ExportFailureReason };
+  | { status: "failed"; error: string; reason: ExportFailureReason; refunded?: boolean; freeQuotaRestored?: boolean };
 
 // 비동기 export 큐잉 후 완료/실패까지 플랫폼별 status 엔드포인트를 폴링한다.
 export async function pollAsyncExportStatus(
@@ -144,7 +144,7 @@ export async function pollAsyncExportStatus(
     const payload = (await response.json().catch(() => null)) as
       | { status: "pending"; stage: string }
       | { status: "completed"; downloadUrl: string; fileName: string }
-      | { status: "failed"; error: string; reason?: string }
+      | { status: "failed"; error: string; reason?: string; refunded?: boolean; freeQuotaRestored?: boolean }
       | { error?: string }
       | null;
 
@@ -155,7 +155,7 @@ export async function pollAsyncExportStatus(
         return { status: "completed", downloadUrl: payload.downloadUrl, fileName: payload.fileName };
       } else {
         // 빌더가 만든 코드는 임의 문자열일 수 있으므로 허용 목록을 통과한 값만 분석에 쓴다.
-        return { status: "failed", error: payload.error, reason: toExportFailureReason(payload.reason, platform === "ios" ? "ios_export_failed" : "android_build_failed") };
+        return { status: "failed", error: payload.error, reason: toExportFailureReason(payload.reason, platform === "ios" ? "ios_export_failed" : "android_build_failed"), refunded: payload.refunded, freeQuotaRestored: payload.freeQuotaRestored };
       }
     }
 
@@ -169,6 +169,7 @@ export type AsyncExportCancellationResult = {
   status: "cancelled" | "cancelling" | "completed" | "failed";
   cancelled: boolean;
   refunded?: boolean;
+  freeQuotaRestored?: boolean;
   balance?: number;
   error?: string;
 };

@@ -591,7 +591,7 @@ describe("incremental AI preview", () => {
     expect(result.current.partial).not.toBeNull();
     await tick();
     expect(result.current.partial).toBeNull();
-    expect(result.current.error).toBe("실패");
+    expect(result.current.error).toBe("실패 사용한 크레딧이 있다면 자동 환불됩니다.");
   });
 
   it("aborts in-flight preview fetches and clears the partial preview on cancel", async () => {

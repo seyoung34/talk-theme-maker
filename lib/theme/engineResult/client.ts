@@ -96,6 +96,7 @@ export type EngineJobStatus = {
 export type AiEngineConfig = {
   engineConfigured: boolean;
   engineHost: string | null;
+  billing?: { generateCost: number; revisionCost: number; freeRevisionsPerJob: number; freeRevisionsRemaining: number | null; credits: number } | null;
 };
 
 export type AiBubbleStructureOption = "auto" | "separated" | "integrated";
@@ -181,8 +182,8 @@ async function readErrorPayload(response: Response, fallback: string): Promise<A
   return new AiEngineClientError(message, response.status, code);
 }
 
-export async function fetchAiEngineConfig(): Promise<AiEngineConfig> {
-  const response = await fetch("/api/ai/config", { cache: "no-store" });
+export async function fetchAiEngineConfig(jobId?: string): Promise<AiEngineConfig> {
+  const response = await fetch(`/api/ai/config${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ""}`, { cache: "no-store" });
   if (!response.ok) {
     throw await readErrorPayload(response, "엔진 설정 상태를 확인하지 못했습니다.");
   }

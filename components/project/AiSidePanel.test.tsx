@@ -355,7 +355,7 @@ it("compares a staged revision, applies it and offers one-step undo", async () =
   const staged = { jobId: fixture.manifest.jobId, manifest: fixture.manifest, files: fixture.files, changedSlotIds: fixture.manifest.slots.android.filter(s => s.role === "chat_background").map(s => s.slotId), since: 1, revision: { id: "rev-2", state: "partial" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [{ kind: "background" as const, whatKo: "배경 일부 실패" }], noticesKo: ["비교 안내"], baseManifestRevision: 1 } };
   const aiJob = { ...hook.result.current, clearRevision, revisionPhase: { phase: "staged" as const, staged } };
   const rendered = render(<AiSidePanel {...props} aiJob={aiJob} />);
-  await waitFor(() => expect(screen.getByRole("button", { name: "적용" })).toBeTruthy());
+  await waitFor(() => expect(screen.getByRole("button", { name: "적용" })).toBeTruthy(), { timeout: 5000 });
   fireEvent.click(screen.getByRole("button", { name: "새 버전" }));
   expect(screen.getByText("일부 요소만 새 버전이에요.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "적용" }));

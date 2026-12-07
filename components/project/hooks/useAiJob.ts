@@ -214,10 +214,10 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const platformRef = useRef(options.platform ?? "unknown");
   platformRef.current = options.platform ?? "unknown";
   const metricRef = useRef<ReturnType<typeof createFirstPreviewReporter> | null>(null);
-  const [generationFailure, setGenerationFailure] = useState<{ kind: AiFailureKind } | null>(null);
+  const [generationFailure, setGenerationFailure] = useState<{ kind: AiFailureKind; status?: number } | null>(null);
   const failGeneration = useCallback((cause: unknown, issueKind?: string) => {
     const kind = classifyAiFailure({ code: cause instanceof AiEngineClientError ? cause.code : undefined, status: cause instanceof AiEngineClientError ? cause.status : undefined, kind: issueKind, network: cause instanceof TypeError });
-    setGenerationFailure({ kind });
+    setGenerationFailure(cause instanceof AiEngineClientError && cause.status === 402 ? { kind, status: 402 } : { kind });
     metricRef.current?.report("failed", kind);
   }, []);
   const hydrationEpoch = useRef(0);
@@ -273,7 +273,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         const revision = status.revisions?.find((r) => r.id === revisionId);
         if (!revision) throw new Error("수정 기록을 찾지 못했어요.");
         if (revision.state === "failed") {
-          setRevisionPhase({ phase: "failed", message: revision.failures[0]?.whatKo ?? "수정에 실패했어요.", revision }); return;
+          setRevisionPhase({ phase: "failed", message: `${revision.failures[0]?.whatKo ?? "수정에 실패했어요."} 사용한 크레딧이 있다면 자동 환불됩니다.`, revision }); return;
         }
         if ((revision.state === "succeeded" || revision.state === "partial") && revision.links?.manifest) {
           setRevisionPhase({ phase: "downloading", revision });
@@ -366,7 +366,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    fetchAiEngineConfig()
+    fetchAiEngineConfig(options.restoredProject?.jobId)
       .then((value) => {
         if (active) {
           setConfig(value);
@@ -382,7 +382,19 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     return () => {
       active = false;
     };
-  }, [enabled]);
+  }, [enabled, options.restoredProject?.jobId, panelOpen, revisionPhase.phase, pollingJobId]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    const refresh = () => {
+      void fetchAiEngineConfig(options.restoredProject?.jobId).then(value => {
+        if (active) setConfig(value);
+      }).catch(() => { /* Keep the last known configuration if refresh fails. */ });
+    };
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.removeEventListener("focus", refresh); };
+  }, [enabled, options.restoredProject?.jobId]);
 
   const stopPolling = useCallback(() => {
     cancelledRef.current = true;
@@ -466,7 +478,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
             dropPreview();
             failGeneration(undefined, status.issues[0]?.kind);
             const firstIssue = status.issues[0]?.whatKo;
-            setError(firstIssue || "AI 테마 생성이 실패했습니다.");
+            setError(`${firstIssue || "AI 테마 생성이 실패했습니다."} 사용한 크레딧이 있다면 자동 환불됩니다.`);
             return;
           }
           setDownloading(true);

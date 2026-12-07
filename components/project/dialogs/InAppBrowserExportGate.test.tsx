@@ -43,7 +43,7 @@ describe("InAppBrowserExportGate", () => {
   it("크레딧이 먼저 빠져나간다는 것과 되받을 곳을 알린다", () => {
     renderGate();
 
-    const warning = screen.getByText(/크레딧은 사용되고/);
+    const warning = screen.getByText(/무료 횟수나 크레딧이 사용되고/);
     expect(warning).toHaveTextContent("마이페이지에서 다시 받을 수 있습니다");
   });
 

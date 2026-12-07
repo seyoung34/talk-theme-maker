@@ -6,6 +6,14 @@ vi.mock("@/lib/theme/server/aiConsentGate", () => consent);
 
 const mocks = vi.hoisted(() => ({
   getCurrentAdmin: vi.fn(),
+  freeRevisionCount: 1,
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createAdminClient: () => ({ from: (table: string) => ({ select: () => ({ eq: () => ({
+    single: async () => ({ data: { generate_cost: 2, revision_cost: 1, free_revisions_per_job: 2 }, error: null }),
+    maybeSingle: async () => ({ data: table === "credit_balances" ? { balance: 3 } : null, error: null }),
+    eq: () => ({ eq: () => ({ neq: async () => ({ count: mocks.freeRevisionCount, error: null }) }) }),
+  }) }) }) }),
 }));
 
 vi.mock("@/lib/supabase/auth", () => ({
@@ -106,7 +114,7 @@ describe("AI engine proxy routes", () => {
     const configRes = await getConfig();
     expect(configRes.status).toBe(200);
     const configBody = await configRes.json();
-    expect(configBody).toEqual({ engineConfigured: false, engineHost: null });
+    expect(configBody).toEqual({ engineConfigured: false, engineHost: null, billing: { generateCost: 2, revisionCost: 1, freeRevisionsPerJob: 2, freeRevisionsRemaining: null, credits: 3 } });
     expect(JSON.stringify(configBody)).not.toContain("super-secret-token-value");
 
     const form = new FormData();
@@ -116,6 +124,15 @@ describe("AI engine proxy routes", () => {
     const postBody = await postRes.json();
     expect(postBody.code).toBe("ENGINE_NOT_CONFIGURED");
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("counts only the owner's non-refunded free revisions for the selected job", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: {}, configured: true });
+    billing.findGeneration.mockResolvedValueOnce({ id: "db-parent", kind: "generate" });
+    const response = await getConfig(new Request("https://talktheme.test/api/ai/config?jobId=engine-job"));
+    expect(response.status).toBe(200);
+    expect((await response.json()).billing).toMatchObject({ freeRevisionsRemaining: 1, revisionCost: 1, credits: 3 });
+    expect(billing.findGeneration).toHaveBeenCalledWith("admin-1", "engine-job");
   });
 
   it("proxies job creation, status polling, and file download with Bearer token and ownerRef", async () => {

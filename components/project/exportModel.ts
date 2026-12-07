@@ -1,5 +1,6 @@
 import type { SlotCandidateSelections, SlotColors, SlotUploads } from "@/components/project/projectModel";
 import type { SignupBonusDto } from "@/lib/billing/apiTypes";
+import type { ExportQuota } from "@/lib/billing/credits";
 import type { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, Insets, Markers, StretchPoint } from "@/lib/theme/types";
@@ -15,6 +16,7 @@ export type ExportDownloadResult = {
 export type AccountState = {
   user: { id: string; email?: string } | null;
   credits: number;
+  exportQuota?: ExportQuota | null;
   isAdmin: boolean;
   signupBonus?: SignupBonusDto | null;
   error?: string;
@@ -24,6 +26,7 @@ export type ExportErrorResponse = {
   error?: string;
   reason?: string;
   refunded?: boolean;
+  freeQuotaRestored?: boolean;
   /** 413(`export_payload_too_large`)일 때만 있다. 값은 외부 입력이므로 `isExportPayloadDetails`로 확인해 쓴다. */
   details?: unknown;
 };

@@ -47,7 +47,7 @@ export function InAppBrowserExportGate({
           </p>
           {/* 크레딧은 파일을 받기 전에 빠져나간다. 무엇을 잃을 수 있는지 먼저 알린다. */}
           <p className="mt-1 text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">
-            여기서 계속하면 크레딧은 사용되고 파일만 오지 않을 수 있습니다. 그때는 마이페이지에서 다시 받을 수 있습니다.
+            여기서 계속하면 무료 횟수나 크레딧이 사용되고 파일만 오지 않을 수 있습니다. 그때는 마이페이지에서 다시 받을 수 있습니다.
           </p>
           <p className="mt-1 text-xs font-semibold leading-5 text-[var(--tt-ink-muted)]">
             편집 내용은 지금 이 브라우저에만 저장됩니다. 외부 브라우저로 옮기면 작업이 따라가지 않습니다.
