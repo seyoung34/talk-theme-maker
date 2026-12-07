@@ -28,3 +28,8 @@ it("keeps unknown and unavailable health distinct from healthy", async () => {
   expect(await observeEngineQueue()).toBe("unavailable");
   expect(m.enqueue).not.toHaveBeenCalled();
 });
+it("alerts when paused health uses HTTP 503", async () => {
+  m.fetch.mockResolvedValue(Response.json({ queue: { status: "paused" } }, { status: 503 }));
+  expect(await observeEngineQueue()).toBe("paused");
+  expect(m.enqueue).toHaveBeenCalledWith(expect.objectContaining({ type: "engine.queue_paused", severity: "P1" }));
+});

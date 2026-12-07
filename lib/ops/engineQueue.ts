@@ -18,7 +18,7 @@ export async function observeEngineQueue() {
       headers: await getEngineHeaders("ops-monitor"),
       cache: "no-store",
     });
-    if (!response.ok) {
+    if (!response.ok && response.status !== 503) {
       await response.body?.cancel();
       return "unavailable";
     }
@@ -31,6 +31,7 @@ export async function observeEngineQueue() {
       scheduleOpsEvent(event);
       return "paused";
     }
+    if (!response.ok) return "unavailable";
     return payload?.queue?.status === "running" ||
       payload?.queue?.status === "idle"
       ? "available"
