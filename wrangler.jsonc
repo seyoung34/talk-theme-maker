@@ -20,7 +20,7 @@
     // Stage 1에서 역할 초안 읽기와 플랫폼 전환을 활성화하고, 이후 기능은 기본 비활성화한다.
     "NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED": "1",
     "NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED": "1",
-    "NEXT_PUBLIC_AI_SETTINGS_ENABLED": "0",
+    "NEXT_PUBLIC_AI_SETTINGS_ENABLED": "1",
     "NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED": "0",
     "NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED": "0",
     // 그로블 결제창과 서명 웹훅 검증을 완료한 뒤 canary 결제를 위해 활성화한다.
