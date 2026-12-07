@@ -62,8 +62,8 @@ export default function LandingClient() {
             <div className="flex justify-between px-5 py-3 text-xs font-bold"><span>9:41</span><span>● ● ●</span></div>
             <div className="px-5 py-3 text-sm font-bold">〈　채팅</div>
             <div className="h-44 bg-cover bg-center" style={{ backgroundImage: `url(${active.image})` }} />
-            <div className="flex h-36 flex-col gap-3 p-4 text-xs"><span className="self-start rounded-xl bg-white px-3 py-2">오늘도 좋은 하루!</span><span className="self-end rounded-xl px-3 py-2" style={{ backgroundColor: active.bubble }}>우리만의 테마야</span></div>
-            <div className="flex justify-around bg-white/70 p-4 text-xs">●　☏　▣　···</div>
+            <div className="flex h-36 flex-col gap-3 p-4 text-xs"><span className="self-start rounded-xl bg-[var(--tt-surface)] px-3 py-2">오늘도 좋은 하루!</span><span className="self-end rounded-xl px-3 py-2" style={{ backgroundColor: active.bubble }}>우리만의 테마야</span></div>
+            <div className="flex justify-around bg-[var(--tt-surface)] p-4 text-xs">●　☏　▣　···</div>
           </div>
         </div>
       </section>
