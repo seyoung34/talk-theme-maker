@@ -74,6 +74,7 @@ export default function LoginClient() {
   const [showPassword, setShowPassword] = useState(false);
   const [hasAcceptedTerms, setHasAcceptedTerms] = useState(false);
   const [hasAcceptedPrivacy, setHasAcceptedPrivacy] = useState(false);
+  const [hasAcceptedAi, setHasAcceptedAi] = useState(false);
   const [hasConfirmedMinimumAge, setHasConfirmedMinimumAge] = useState(false);
   const [emailSignupOpen, setEmailSignupOpen] = useState(false);
   const [message, setMessage] = useState<Message>(() => authError ? { tone: "error", text: authError } : accountDeleted ? { tone: "success", text: "회원탈퇴가 완료되었습니다." } : passwordUpdated ? { tone: "success", text: "비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요." } : null);
@@ -84,7 +85,7 @@ export default function LoginClient() {
   const signupUserIdRef = useRef<string | null>(null);
   const consentFailureTrackedRef = useRef(false);
   const hasAcceptedRequiredPolicies = hasAcceptedTerms && hasAcceptedPrivacy;
-  const hasAcceptedSignupRequirements = hasAcceptedRequiredPolicies && hasConfirmedMinimumAge;
+  const hasAcceptedSignupRequirements = hasAcceptedRequiredPolicies && hasConfirmedMinimumAge && hasAcceptedAi;
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -213,6 +214,7 @@ export default function LoginClient() {
     // 이전 화면의 체크 상태를 이어받지 않는다. 복원된 경우 사용자가 직접 다시 체크해야 한다.
     setHasAcceptedTerms(false);
     setHasAcceptedPrivacy(false);
+    setHasAcceptedAi(false);
     setHasConfirmedMinimumAge(false);
     setStage("consent-retry");
     setMessage({ tone: "error", text: consentRecoveryMessage });
@@ -447,6 +449,7 @@ export default function LoginClient() {
                 <MinimumAgeConfirmationCheck checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms} label={`이용약관(${currentPolicyVersions.terms} 버전)에 동의합니다.`} href="/terms" linkLabel="약관 보기" disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-privacy" checked={hasAcceptedPrivacy} onChange={setHasAcceptedPrivacy} label={`개인정보 처리방침(${currentPolicyVersions.privacy} 버전)에 동의합니다.`} href="/privacy" linkLabel="내용 보기" disabled={isSubmitting} />
+                <label className="flex gap-2 text-sm"><input type="checkbox" checked={hasAcceptedAi} onChange={event => setHasAcceptedAi(event.target.checked)} disabled={isSubmitting} />입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다.</label>
                 <p className="pl-7 text-[11px] font-semibold leading-4 text-[var(--tt-ink-soft)]">동의한 정책 버전(만 14세 확인 {minimumAgeConfirmationVersion})과 시각은 계정에 기록됩니다.</p>
               </fieldset>
               {message ? <AuthMessage message={message} /> : null}
@@ -502,6 +505,7 @@ export default function LoginClient() {
                 <MinimumAgeConfirmationCheck checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms} label="이용약관에 동의합니다." href="/terms" linkLabel="약관 보기" disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-privacy" checked={hasAcceptedPrivacy} onChange={setHasAcceptedPrivacy} label="개인정보 처리방침에 동의합니다." href="/privacy" linkLabel="내용 보기" disabled={isSubmitting} />
+                <label className="flex gap-2 text-sm"><input type="checkbox" checked={hasAcceptedAi} onChange={event => setHasAcceptedAi(event.target.checked)} disabled={isSubmitting} />입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다.</label>
                 <p className="pl-7 text-[11px] font-semibold leading-4 text-[var(--tt-ink-soft)]">동의한 정책 버전과 시각은 계정에 기록됩니다.</p>
               </fieldset>
 

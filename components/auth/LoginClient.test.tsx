@@ -42,6 +42,7 @@ async function submitEmailSignup() {
   fireEvent.click(screen.getByLabelText(/만 14세/));
   fireEvent.click(screen.getByLabelText(/이용약관에 동의/));
   fireEvent.click(screen.getByLabelText(/개인정보 처리방침에 동의/));
+  fireEvent.click(screen.getByLabelText(/외부 AI 제공자/));
   fireEvent.click(screen.getByRole("button", { name: /이메일로 가입/ }));
   const [emailInput] = screen.getAllByPlaceholderText("name@example.com");
   fireEvent.change(emailInput, { target: { value: "new@example.com" } });
@@ -330,6 +331,7 @@ describe("LoginClient email signup consent failure", () => {
       fireEvent.click(screen.getByLabelText(/만 14세/));
       fireEvent.click(screen.getByLabelText(/이용약관.*동의/));
       fireEvent.click(screen.getByLabelText(/개인정보 처리방침.*동의/));
+      fireEvent.click(screen.getByLabelText(/외부 AI 제공자/));
     };
 
     it("restores the retry step after reload but requires fresh acceptance before any write", async () => {

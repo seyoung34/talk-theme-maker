@@ -522,6 +522,8 @@ export function AiSidePanel({
             <ChevronDown className="tt-ai-agent-chevron" aria-hidden="true" />
           </button>
 
+          {isGenerating && <p className="mt-2 text-xs text-tt-ink-soft">생성 되는 동안 자유롭게 편집 가능해요</p>}
+
           <div
             id={stepsDetailsId}
             className="tt-ai-agent-details"

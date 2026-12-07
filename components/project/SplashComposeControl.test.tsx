@@ -15,12 +15,9 @@ const props = { slot: slot("splash"), slots: roles.map(slot), uploads: {}, selec
 beforeEach(() => { vi.clearAllMocks(); mocks.sources.clear(); mocks.candidates.clear(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it.each([
-  ["uploaded-main", "main"],
-  ["selected-main", "main"],
   ["uploaded-passcode", "passcode"],
   ["selected-passcode", "passcode"],
   ["defaults", "passcode"],
-  ["main-default-only", "main"],
 ])("prioritizes %s over lower-priority background sources", async (scenario, expected) => {
   const main = new File(["main"], "main.png");
   const passcode = new File(["passcode"], "passcode.png");
@@ -41,23 +38,21 @@ it.each([
   mocks.compose.mockResolvedValue([new Blob(["portrait"]), new Blob(["landscape"])]);
   render(<SplashComposeControl {...props} selections={selections} slots={[...props.slots, slot("passcode_background")]} />);
   fireEvent.click(screen.getByRole("button"));
-  await waitFor(() => expect(mocks.compose).toHaveBeenCalledWith(files[expected], expect.any(Array)));
+  await waitFor(() => expect(mocks.compose).toHaveBeenCalledWith(files[expected]));
   expect(props.onUpload).toHaveBeenCalledTimes(1);
 });
-it("explains missing background and insufficient tab icons", async () => {
+it("explains a missing background", async () => {
   render(<SplashComposeControl {...props} />);
   fireEvent.click(screen.getByRole("button"));
-  expect(await screen.findByRole("status")).toHaveTextContent("배경 이미지를 먼저 선택");
-  mocks.sources.set("main_background", new File(["bg"], "bg.png"));
-  fireEvent.click(screen.getByRole("button"));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("4개 이상"));
+  expect(await screen.findByRole("status")).toHaveTextContent("잠금 배경 이미지를 먼저 선택");
   expect(props.onUpload).not.toHaveBeenCalled();
 });
 it.each(["splash", "splash_landscape"])("stores %s as the selected slot upload File", async role => {
   roles.forEach(role => mocks.sources.set(role, new File([role], `${role}.png`)));
+  mocks.sources.set("passcode_background", new File(["bg"], "bg.png"));
   mocks.compose.mockResolvedValue([new Blob(["portrait"]), new Blob(["landscape"])]);
   const target = slot(role);
-  render(<SplashComposeControl {...props} slot={target} />);
+  render(<SplashComposeControl {...props} slot={target} slots={[...props.slots, slot("passcode_background")]} />);
   fireEvent.click(screen.getByRole("button"));
   await waitFor(() => expect(props.onUpload).toHaveBeenCalledWith(target, [expect.any(File)]));
   const result = props.onUpload.mock.calls[0][1][0] as File;
@@ -67,8 +62,9 @@ it.each(["splash", "splash_landscape"])("stores %s as the selected slot upload F
 });
 it("reports composition failure without replacing the current upload", async () => {
   roles.forEach(role => mocks.sources.set(role, new File([role], `${role}.png`)));
+  mocks.sources.set("passcode_background", new File(["bg"], "bg.png"));
   mocks.compose.mockRejectedValue(new Error("이미지 디코딩 실패"));
-  render(<SplashComposeControl {...props} />);
+  render(<SplashComposeControl {...props} slots={[...props.slots, slot("passcode_background")]} />);
   fireEvent.click(screen.getByRole("button"));
   expect(await screen.findByRole("status")).toHaveTextContent("이미지 디코딩 실패");
   expect(props.onUpload).not.toHaveBeenCalled();
