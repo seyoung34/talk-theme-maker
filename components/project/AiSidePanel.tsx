@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { AiBillingPopover } from "./AiBillingPopover";
 import { buildTemplateHref } from "@/components/template/conceptHandoff";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { trackAiResultAppliedOnce } from "@/lib/analytics/aiFunnel";
@@ -600,11 +601,6 @@ export function AiSidePanel({
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
       {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupPanel ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} />}
       <form onSubmit={handleSubmit} className="tt-ai-composer">
-        {config?.billing && (presentation === "mobile" ? <div aria-label="크레딧 요약" className="grid gap-1 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs text-tt-ink">
-          <span>{aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null ? "수정 비용 확인 중" : `수정 예상 ${config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost}크레딧` : `생성 예상 ${config.billing.generateCost}크레딧`} · 보유 {config.billing.credits}크레딧</span>
-          {aiProject && !newGeneration && config.billing.freeRevisionsRemaining !== null ? <span>무료 수정 {config.billing.freeRevisionsRemaining}회 남음</span> : null}
-          {config.billing.credits < (aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null || config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost : config.billing.generateCost) ? <span role="status">크레딧이 부족해요. 충전 후 요청해 주세요.</span> : null}
-        </div> : <p className="text-xs">{aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null ? `수정 비용 확인 중` : `수정 예상 ${config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost}크레딧 · 무료 수정 ${config.billing.freeRevisionsRemaining}회 남음` : `생성 예상 ${config.billing.generateCost}크레딧`} · 보유 {config.billing.credits}크레딧</p>)}
         {previews.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {previews.map((src, index) => (
@@ -648,6 +644,7 @@ export function AiSidePanel({
             maxLength={500}
             placeholder="어떤 테마를 만들까요?"
           />
+          <AiBillingPopover billing={config?.billing} revision={Boolean(aiProject && !newGeneration)} />
           <button
             type="submit"
             aria-label="생성 요청"

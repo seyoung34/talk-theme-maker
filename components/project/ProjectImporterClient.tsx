@@ -2059,7 +2059,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
           {viewportMode === "mobile" ? (
             <div className="flex flex-col h-full min-h-0 overflow-hidden">
-              {showPlatformToggle ? <div className="flex shrink-0 justify-center py-1">{platformToggle("touch")}</div> : null}
               <MobileEditActionBar
                 visible={!mobileSheetRaised}
                 isAdminMode={isAdminMode}
@@ -2070,6 +2069,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 onNameChange={renameProject}
                 autosaveStatus={autosaveStatus}
                 autosaveSavedAt={autosaveSavedAt}
+                platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
                 aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setAiPreview(null); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
                 onBack={requestExit}
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
