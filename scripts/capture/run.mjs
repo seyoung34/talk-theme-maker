@@ -177,7 +177,7 @@ const args = parseArgs(process.argv.slice(2));
 const profile = getProfile(typeof args.profile === "string" ? args.profile : "guide");
 // `--env=mock`는 Supabase를 비운 촬영이다. 외부 서버는 어떤 백엔드인지 알 수 없으므로
 // 명시적인 씬을 주지 않은 경우 모든 씬을 남긴다.
-const captureEnv = typeof args.server === "string" ? "external" : (typeof args.env === "string" ? args.env : "mock");
+const captureEnv = typeof args.env === "string" ? args.env : (typeof args.server === "string" ? "external" : "mock");
 const sceneIds = typeof args.scenes === "string"
   ? args.scenes.split(",").map((s) => s.trim())
   : defaultSceneIds(profile.id, captureEnv);
