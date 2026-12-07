@@ -315,6 +315,22 @@ export function AiSidePanel({
     };
   }, [staged]);
 
+  // Preview-only layer for a running job: never touches the editor draft, autosave or the AI baseline.
+  const partial = aiJob.partial;
+  const [partialUrls, setPartialUrls] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!partial) {
+      setPartialUrls(new Map());
+      return;
+    }
+    const urls = new Map<string, string>();
+    for (const [path, blob] of partial.files.entries()) urls.set(path, URL.createObjectURL(blob));
+    setPartialUrls(urls);
+    return () => {
+      for (const url of urls.values()) URL.revokeObjectURL(url);
+    };
+  }, [partial]);
+
   const submitConcept = async () => {
     const pendingConcept = concept.trim();
     if (!pendingConcept || isGenerating || applying || submitting.current || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)) return;
@@ -476,6 +492,13 @@ export function AiSidePanel({
         <section className="tt-ai-reply" aria-label="테마 기획 요약" aria-live="polite">
           <strong>✳ {staged.manifest.plan.titleKo ?? "테마를 이렇게 준비할게요"}</strong>
           {staged.manifest.plan.summaryKo && <p>{staged.manifest.plan.summaryKo}</p>}
+        </section>
+      )}
+
+      {!staged && partial?.plan && (
+        <section className="tt-ai-reply" aria-label="테마 기획 요약" aria-live="polite">
+          <strong>✳ {partial.plan.titleKo ?? "테마를 이렇게 준비할게요"}</strong>
+          {partial.plan.summaryKo && <p>{partial.plan.summaryKo}</p>}
         </section>
       )}
 
@@ -741,6 +764,21 @@ export function AiSidePanel({
 
 
           </>
+        ) : partial && partial.files.size > 0 ? (
+          <div className="min-w-0">
+            <p className="tt-ai-hint" role="status">완성된 이미지부터 먼저 보여드려요. 최종 결과는 생성이 끝나면 확인할 수 있어요.</p>
+            <div className="tt-ai-gallery-grid" role="region" aria-label="생성 중 미리보기" tabIndex={0}>
+              {partial.ready.filter((item, index, list) => list.findIndex((other) => other.sha256 === item.sha256) === index && partialUrls.has(item.assetPath)).map((item) => {
+                const label = (item.role && ROLE_LABELS[item.role]) || (item.group === "background" ? "배경" : item.group === "character" ? "캐릭터" : item.group === "partner" ? "상대 캐릭터" : item.role ?? "키트");
+                return (
+                  <div key={item.sha256} className="tt-ai-gallery-card">
+                    <AssetThumbnail url={partialUrls.get(item.assetPath)} label={label} onOpen={setPreviewImage} />
+                    <span className="tt-ai-gallery-label">{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         ) : (
           <p className="tt-ai-hint" role="status">
             이미지 생성이 완료되면 바로 보여드릴게요.

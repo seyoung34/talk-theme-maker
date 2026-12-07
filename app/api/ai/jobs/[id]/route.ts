@@ -29,7 +29,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     const job = await findGeneration(access.ownerRef, id);
     if (!job) return NextResponse.json({ error: "작업을 찾을 수 없습니다." }, { status: 404 });
-    const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}`, {
+    // Opt-in partial results for a running job; old engines ignore the query.
+    const progressQuery = new URL(request.url).searchParams.get("progress") === "1" ? "?progress=1" : "";
+    const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}${progressQuery}`, {
       signal: request.signal,
       method: "GET",
       headers: await getEngineHeaders(access.ownerRef),
