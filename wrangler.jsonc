@@ -15,7 +15,7 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "ENGINE_API_BASE_URL": "https://talktheme-engine-779222832316.asia-northeast3.run.app",
+    "TALKTHEME_ENGINE_URL": "https://talktheme-engine-779222832316.asia-northeast3.run.app",
     "ENGINE_INVOKER_SA_EMAIL": "talktheme-engine-invoker@project-78d94000-bff9-4358-821.iam.gserviceaccount.com",
     // Stage 1에서 역할 초안 읽기와 플랫폼 전환을 활성화하고, 이후 기능은 기본 비활성화한다.
     "NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED": "1",
