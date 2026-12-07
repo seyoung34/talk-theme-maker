@@ -245,19 +245,36 @@ export async function downloadAiJobResult(
     ...listBubbleMaterialPaths(parsed.manifest),
   ]);
 
+  const manifest = parsed.manifest;
   const files = new Map<string, Blob>();
-  await Promise.all(
-    [...assetPaths].map(async (assetPath) => {
-      const asset = parsed.manifest.assets.find((item) => item.path === assetPath);
+  const paths = [...assetPaths];
+  let next = 0;
+  let stopped = false;
+  async function downloadNext() {
+    while (!stopped && next < paths.length) {
+      const assetPath = paths[next++];
+      const asset = manifest.assets.find((item) => item.path === assetPath);
       const reused = asset && options?.reuse?.get(asset.sha256);
-      if (reused) { files.set(assetPath, reused); return; }
-      const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store" });
-      if (!fileRes.ok) {
-        throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
+      if (reused) { files.set(assetPath, reused); continue; }
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store" });
+          if (!fileRes.ok) throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
+          files.set(assetPath, await fileRes.blob());
+          break;
+        } catch (error) {
+          const transient = error instanceof AiEngineClientError
+            ? [502, 503, 504].includes(error.status)
+            : error instanceof TypeError;
+          if (!transient || attempt >= 2) { stopped = true; throw error; }
+          await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
+        }
       }
-      files.set(assetPath, await fileRes.blob());
-    }),
-  );
+    }
+  }
+  const results = await Promise.allSettled(Array.from({ length: Math.min(4, paths.length) }, () => downloadNext()));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure?.status === "rejected") throw failure.reason;
 
   return { manifest: parsed.manifest, files, changes: readManifestChanges(rawManifest) };
 }

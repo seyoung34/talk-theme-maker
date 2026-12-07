@@ -89,4 +89,45 @@ describe("engineResult client", () => {
     expect(downloaded.files.size).toBeGreaterThan(0);
     expect(fetchMock).toHaveBeenCalledWith("/api/ai/jobs/job-abc/manifest", { cache: "no-store" });
   });
+
+  it("limits concurrent asset requests to four", async () => {
+    let active = 0;
+    let maximum = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/manifest")) return Response.json(fixture);
+      maximum = Math.max(maximum, ++active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active--;
+      return new Response("asset");
+    }));
+    const result = await downloadAiJobResult("job");
+    expect(result.files.size).toBeGreaterThan(4);
+    expect(maximum).toBe(4);
+  });
+
+  it.each([true, false])("retries 504 responses up to twice (eventual success: %s)", async (success) => {
+    const counts = new Map<string, number>();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/manifest")) return Response.json(fixture);
+      const count = (counts.get(url) ?? 0) + 1;
+      counts.set(url, count);
+      return success && count === 3 ? new Response("asset") : Response.json({}, { status: 504 });
+    }));
+    if (success) {
+      await expect(downloadAiJobResult("job")).resolves.toBeDefined();
+      expect([...counts.values()].every((count) => count === 3)).toBe(true);
+    } else {
+      await expect(downloadAiJobResult("job")).rejects.toMatchObject({ status: 504 });
+      expect(Math.max(...counts.values())).toBe(3);
+    }
+  }, 30000);
+
+  it("does not retry permanent HTTP errors", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/manifest")
+      ? Response.json(fixture) : Response.json({}, { status: 404 }));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(downloadAiJobResult("job")).rejects.toMatchObject({ status: 404 });
+    expect(fetcher).toHaveBeenCalledTimes(5);
+  });
 });
