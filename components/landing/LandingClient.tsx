@@ -819,6 +819,16 @@ function SignupOfferSection() {
                 가격 보기
               </Link>
             </div>
+            <div className="mx-auto mt-8 max-w-xl border-t border-[var(--tt-line)] text-left">
+              <details className="border-b border-[var(--tt-line)] py-4">
+                <summary className="cursor-pointer font-bold">AI로 만든 테마도 직접 수정할 수 있나요?</summary>
+                <p className="mt-3 text-sm leading-6">네. 프롬프트와 참고 사진으로 생성하는 동안에도 편집할 수 있고, 부분 수정은 2회 무료예요.</p>
+              </details>
+              <details className="border-b border-[var(--tt-line)] py-4">
+                <summary className="cursor-pointer font-bold">무료 내보내기는 언제 초기화되나요?</summary>
+                <p className="mt-3 text-sm leading-6">로그인 시 매일 1회 무료이며 한국 시간 자정에 초기화돼요. 가입 시 크레딧 1개도 제공해요.</p>
+              </details>
+            </div>
           </div>
         </Reveal>
       </div>
