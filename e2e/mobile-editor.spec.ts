@@ -127,11 +127,11 @@ test.describe("모바일 편집기", () => {
       await expect(page.getByRole("group", { name: "편집 플랫폼" }).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
     });
 
-    test("일반 세션에는 토글도 프레임도 없다", async ({ page }) => {
+    test("일반 세션에는 토글 없이 모바일 기기 프레임을 유지한다", async ({ page }) => {
       await page.goto("/edit");
       await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
       await expect(page.getByRole("group", { name: "편집 플랫폼" })).toHaveCount(0);
-      await expect(page.locator("[data-preview-frame]")).toHaveCount(0);
+      await expect(page.locator('[data-preview-frame="android"]:visible')).toHaveCount(1);
     });
   });
 
