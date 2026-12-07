@@ -38,3 +38,14 @@ it.each([
   expect(button.disabled).toBe(disabled);
   if (quota.remaining) { fireEvent.click(button); expect(onSubmit).toHaveBeenCalledOnce(); }
 });
+
+it.each([[1, "테마 파일 받기"], [0, "크레딧 충전"]])("falls back to balance when quota is unavailable", (credits, action) => {
+  const submit = vi.fn();
+  const buy = vi.fn();
+  render(<ExportDialog isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
+    platform="android" exportMode="apk" exportName="Theme" progressStep={0} elapsedSeconds={0}
+    accountState={{ user: { id: "u" }, credits, isAdmin: false, exportQuota: null }} isAccountLoading={false} isCancellingExport={false}
+    onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()} onBuyCredits={buy} onRetryPreparation={vi.fn()} onSubmit={submit} onCancelExport={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: action }));
+  expect(credits ? submit : buy).toHaveBeenCalledOnce();
+});

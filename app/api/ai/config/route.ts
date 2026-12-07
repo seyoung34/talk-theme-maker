@@ -23,16 +23,16 @@ export async function GET(request: Request) {
       const jobId = new URL(request.url).searchParams.get("jobId");
       let freeRevisionsRemaining: number | null = null;
       if (jobId) {
-        if (!isValidJobId(jobId)) return NextResponse.json({ error: "올바르지 않은 작업 ID입니다." }, { status: 400 });
+        if (!isValidJobId(jobId)) throw new Error("invalid_job_id");
         const parent = await findGeneration(access.ownerRef, jobId);
-        if (!parent || parent.kind !== "generate") return NextResponse.json({ error: "작업을 찾을 수 없습니다." }, { status: 404 });
+        if (!parent || parent.kind !== "generate") throw new Error("generation_not_found");
         const revisions = await admin.from("generation_jobs").select("id", { count: "exact", head: true }).eq("user_id", access.ownerRef).eq("parent_job_id", parent.id).eq("is_free_revision", true).neq("status", "refunded");
         if (revisions.error || revisions.count === null) throw new Error("billing_unavailable");
         freeRevisionsRemaining = Math.max(0, settings.data.free_revisions_per_job - revisions.count);
       }
       billing = { generateCost: settings.data.generate_cost, revisionCost: settings.data.revision_cost, freeRevisionsPerJob: settings.data.free_revisions_per_job, freeRevisionsRemaining, credits: balance.data?.balance ?? 0 };
     } catch {
-      return NextResponse.json({ error: "AI 크레딧 정보를 불러오지 못했습니다." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+      billing = null;
     }
   }
   return NextResponse.json(

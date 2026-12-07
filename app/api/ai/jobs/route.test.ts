@@ -7,10 +7,11 @@ vi.mock("@/lib/theme/server/aiConsentGate", () => consent);
 const mocks = vi.hoisted(() => ({
   getCurrentAdmin: vi.fn(),
   freeRevisionCount: 1,
+  settingsError: false,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createAdminClient: () => ({ from: (table: string) => ({ select: () => ({ eq: () => ({
-    single: async () => ({ data: { generate_cost: 2, revision_cost: 1, free_revisions_per_job: 2 }, error: null }),
+    single: async () => ({ data: mocks.settingsError ? null : { generate_cost: 2, revision_cost: 1, free_revisions_per_job: 2 }, error: mocks.settingsError ? new Error("unavailable") : null }),
     maybeSingle: async () => ({ data: table === "credit_balances" ? { balance: 3 } : null, error: null }),
     eq: () => ({ eq: () => ({ neq: async () => ({ count: mocks.freeRevisionCount, error: null }) }) }),
   }) }) }) }),
@@ -48,6 +49,7 @@ describe("AI engine proxy routes", () => {
     delete process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW;
     delete process.env.ADMIN_QA_BYPASS;
     mocks.getCurrentAdmin.mockReset();
+    mocks.settingsError = false;
     fetchSpy.mockReset();
     vi.stubGlobal("fetch", fetchSpy);
   });
@@ -135,6 +137,19 @@ describe("AI engine proxy routes", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).billing).toMatchObject({ freeRevisionsRemaining: 1, revisionCost: 1, credits: 3 });
     expect(billing.findGeneration).toHaveBeenCalledWith("admin-1", "engine-job");
+  });
+
+  it("keeps engine config available when billing data or the selected legacy job is unavailable", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: {}, configured: true });
+    mocks.settingsError = true;
+    const unavailable = await getConfig(configRequest());
+    expect(unavailable.status).toBe(200);
+    expect(await unavailable.json()).toMatchObject({ engineConfigured: false, billing: null });
+    mocks.settingsError = false;
+    billing.findGeneration.mockResolvedValueOnce(null);
+    const legacy = await getConfig(new Request("https://talktheme.test/api/ai/config?jobId=legacy-job"));
+    expect(legacy.status).toBe(200);
+    expect(await legacy.json()).toMatchObject({ engineConfigured: false, billing: null });
   });
 
   it("proxies job creation, status polling, and file download with Bearer token and ownerRef", async () => {

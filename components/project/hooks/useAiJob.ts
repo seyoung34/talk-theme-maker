@@ -356,6 +356,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const stagedJobIdRef = useRef<string | null>(null);
   pollingJobIdRef.current = pollingJobId;
   stagedJobIdRef.current = staged?.source === "engine" ? staged.jobId : null;
+  const activeJobId = pollingJobId ?? (staged?.source === "engine" ? staged.jobId : null) ?? jobStatus?.id ?? options.restoredProject?.jobId ?? null;
 
   useEffect(() => {
     if (panelOpen) {
@@ -366,7 +367,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    fetchAiEngineConfig(options.restoredProject?.jobId)
+    fetchAiEngineConfig(activeJobId ?? undefined)
       .then((value) => {
         if (active) {
           setConfig(value);
@@ -382,19 +383,19 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     return () => {
       active = false;
     };
-  }, [enabled, options.restoredProject?.jobId, panelOpen, revisionPhase.phase, pollingJobId]);
+  }, [enabled, activeJobId, panelOpen, revisionPhase.phase]);
 
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     const refresh = () => {
-      void fetchAiEngineConfig(options.restoredProject?.jobId).then(value => {
+      void fetchAiEngineConfig(activeJobId ?? undefined).then(value => {
         if (active) setConfig(value);
       }).catch(() => { /* Keep the last known configuration if refresh fails. */ });
     };
     window.addEventListener("focus", refresh);
     return () => { active = false; window.removeEventListener("focus", refresh); };
-  }, [enabled, options.restoredProject?.jobId]);
+  }, [enabled, activeJobId]);
 
   const stopPolling = useCallback(() => {
     cancelledRef.current = true;
@@ -578,6 +579,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     if (pollingJobIdRef.current) return;
     if (restoredScopeRef.current !== restoredJobId) {
       restoredScopeRef.current = restoredJobId;
+      setJobStatus(null);
       if (stagedJobIdRef.current !== restoredJobId) {
         setStaged(null);
         stagedJobIdRef.current = null;
@@ -697,7 +699,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     setApplied(true);
   }, []);
 
-  const lastJobId = pollingJobId ?? jobStatus?.id ?? (staged?.source === "engine" ? staged.jobId : null) ?? options.restoredProject?.jobId ?? null;
+  const lastJobId = activeJobId;
   const isGenerating = submitting || pollingJobId !== null || downloading;
 
   const progress = useMemo(
