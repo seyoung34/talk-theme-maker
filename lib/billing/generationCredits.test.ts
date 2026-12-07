@@ -5,6 +5,9 @@ vi.mock("@/lib/ops/dispatcher", () => ({ scheduleOpsEvent: mocks.notify }));
 import { generationError, generationRequestId, reserveGeneration, settleGenerationStatus } from "./generationCredits";
 
 describe("generation credits", () => {
+  it("maps SQL allowlist rejection to HTTP 403", () => {
+    expect(generationError({ message: "generation_not_allowlisted" })?.status).toBe(403);
+  });
   it("bounds user/global limit alerts across fresh request keys", async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: "generation_limit_user_daily" } });
     await expect(reserveGeneration("user-a", "key-one", "generate")).rejects.toBeTruthy();

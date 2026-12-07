@@ -72,6 +72,7 @@ beforeEach(() => {
       order: () => query,
       limit: () => query,
       single: () => Promise.resolve(m.results.shift()),
+      maybeSingle: () => Promise.resolve(m.results.shift()),
       then: (resolve: (v: unknown) => unknown) =>
         Promise.resolve(m.results.shift()).then(resolve),
     };
@@ -109,7 +110,7 @@ it("reads valid settings and fails closed on missing settings", async () => {
   m.results.push({ data: null, error: {} });
   expect((await settingsGet()).status).toBe(503);
 });
-it("saves using authenticated actor and optimistic snapshot, then schedules P1", async () => {
+it("saves using authenticated actor and leaves kill-switch outbox production to the RPC", async () => {
   m.rpc.mockResolvedValue({
     data: { ...settings, enabled: false },
     error: null,
@@ -125,9 +126,7 @@ it("saves using authenticated actor and optimistic snapshot, then schedules P1",
     "admin_update_ai_settings",
     expect.objectContaining({ p_actor: owner, p_expected: settings }),
   );
-  expect(m.notify).toHaveBeenCalledWith(
-    expect.objectContaining({ type: "engine.queue_paused", severity: "P1" }),
-  );
+  expect(m.notify).not.toHaveBeenCalled();
 });
 it("rejects malformed settings and stale writes without notification", async () => {
   expect(
@@ -184,6 +183,17 @@ it("requires two confirmations and verifies database owner", async () => {
   m.results.push({ data: { user_id: "other" }, error: null });
   expect((await remove()).status).toBe(409);
   expect(m.rpc).not.toHaveBeenCalled();
+  expect(m.fetch).not.toHaveBeenCalled();
+});
+it("returns 404 for a missing job without contacting the engine", async () => {
+  m.results.push({ data: null, error: null });
+  expect((await remove()).status).toBe(404);
+  expect(m.rpc).not.toHaveBeenCalled();
+  expect(m.fetch).not.toHaveBeenCalled();
+});
+it("keeps database lookup failures distinct from missing jobs", async () => {
+  m.results.push({ data: null, error: { message: "database offline" } });
+  expect((await remove()).status).toBe(503);
   expect(m.fetch).not.toHaveBeenCalled();
 });
 it("deletes engine data using database owner and preserves DB credit records", async () => {
@@ -251,6 +261,25 @@ it("returns failure when engine succeeds but the durable completion write fails"
     .mockResolvedValueOnce({ error: { message: "db_offline" } });
   m.fetch.mockResolvedValue(new Response(null, { status: 204 }));
   expect((await remove()).status).toBe(503);
+  // After the SQL claim's 15-minute lease expires, the same engine data may
+  // already be gone. Its 404 now confirms the retried deletion's outcome.
+  m.results.push({ data: { user_id: owner, cleanup_state: "pending" } });
+  m.rpc
+    .mockResolvedValueOnce({
+      data: {
+        user_id: owner,
+        engine_job_id: "engine-job",
+        cleanup_state: "pending",
+      },
+    })
+    .mockResolvedValueOnce({ error: null });
+  m.fetch.mockResolvedValue(new Response(null, { status: 404 }));
+  expect((await remove()).status).toBe(200);
+  expect(m.rpc).toHaveBeenLastCalledWith("admin_finish_ai_cleanup", {
+    p_actor: owner,
+    p_job: id,
+    p_success: true,
+  });
 });
 it("records a safe failure when the engine times out", async () => {
   m.results.push({ data: { user_id: owner } });

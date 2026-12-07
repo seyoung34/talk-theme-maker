@@ -25,10 +25,17 @@ grant select, insert on public.ai_admin_audit to service_role;
 alter function public.reserve_generation_credit(uuid,uuid,text,uuid,boolean,text) rename to reserve_generation_credit_before_ops;
 create function public.reserve_generation_credit(p_user_id uuid, p_request_id uuid, p_kind text, p_parent_job_id uuid default null, p_has_references boolean default false, p_consent_version text default null)
 returns public.generation_jobs language plpgsql security invoker set search_path = public, private as $$
-declare limits public.generation_limits%rowtype;
+declare limits public.generation_limits%rowtype; job public.generation_jobs%rowtype;
 begin
   perform private.lock_account_writes(p_user_id);
   perform pg_advisory_xact_lock(hashtext('generation_global'));
+  -- Replay the original reservation before mutable admission gates. Preserve
+  -- ownership/operation checks so a guessed UUID cannot disclose another job.
+  select * into job from public.generation_jobs where id = p_request_id;
+  if found then
+    if job.user_id is distinct from p_user_id or job.kind is distinct from p_kind or job.parent_job_id is distinct from p_parent_job_id then raise exception 'generation_request_conflict'; end if;
+    return job;
+  end if;
   select * into strict limits from public.generation_limits where id;
   if not limits.enabled then raise exception 'generation_disabled'; end if;
   if limits.allowlist_enabled and not (p_user_id = any(limits.allowlist)) and not exists(select 1 from public.admin_profiles where user_id = p_user_id and role = 'admin') then raise exception 'generation_not_allowlisted'; end if;

@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/supabase/auth";
 import { createAdminClient } from "@/lib/supabase/server";
-import { scheduleOpsEvent } from "@/lib/ops/dispatcher";
-import { engineAlert } from "@/lib/ops/engineEvents";
 import {
   validAiSettings,
   uuidPattern,
@@ -76,11 +74,7 @@ export async function saveSettings(
     { p_actor: actor, p_settings: settings, p_expected: expected },
   );
   if (error) throw error;
-  // Durable outbox before success; delivery is retried by the existing drain.
-  if (expected.enabled && !settings.enabled) {
-    const event = engineAlert("engine.queue_paused", "admin_kill_switch");
-    scheduleOpsEvent(event);
-  }
+  // The RPC is the single outbox producer; the scheduled drain delivers it.
   return reply({ settings: data as AiSettings });
 }
 export async function listJobs(url: URL) {
@@ -134,10 +128,11 @@ export async function deleteJob(actor: string, id: string, body: unknown) {
   // Verify the owner from the database before claiming or contacting the engine.
   const read = await admin
     .from("generation_jobs")
-    .select("user_id")
+    .select("user_id,cleanup_state")
     .eq("id", id)
-    .single();
-  if (read.error || !read.data) throw new Error("job_unavailable");
+    .maybeSingle();
+  if (read.error) throw new Error("job_unavailable");
+  if (!read.data) return reply({ error: "작업을 찾을 수 없습니다." }, 404);
   if (read.data.user_id !== b.confirmOwnerRef)
     return reply({ error: "소유자 확인이 일치하지 않습니다." }, 409);
   const { baseUrl } = getEngineConfig();
@@ -167,7 +162,13 @@ export async function deleteJob(actor: string, id: string, body: unknown) {
       },
     );
     await response.body?.cancel();
-    succeeded = response.status === 200 || response.status === 204;
+    // A stale pending claim can mean the engine deletion succeeded before the
+    // completion write failed. Only that reclaim may acknowledge absence;
+    // an initial 404 could instead be an unsupported deletion endpoint.
+    succeeded =
+      response.status === 200 ||
+      response.status === 204 ||
+      (response.status === 404 && read.data.cleanup_state === "pending");
   } catch {
     /* Fail closed. Do not expose upstream bodies or credentials. */
   }
