@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { aiGenerationConsentVersion } from "@/lib/policies/aiConsent";
 
 export const currentPolicyVersions = {
   terms: "2026-07-30",
@@ -17,6 +18,7 @@ export function addPolicyConsentToCallbackUrl(url: string, source: Exclude<Polic
   const callbackUrl = new URL(url);
   callbackUrl.searchParams.set(policyConsentQueryKey, `${currentPolicyVersions.terms}:${currentPolicyVersions.privacy}`);
   callbackUrl.searchParams.set(policyConsentSourceQueryKey, source);
+  callbackUrl.searchParams.set("aiConsent", aiGenerationConsentVersion);
   callbackUrl.searchParams.set(ageConfirmationQueryKey, minimumAgeConfirmationVersion);
   callbackUrl.searchParams.set(ageConfirmationSourceQueryKey, source);
   return callbackUrl.toString();

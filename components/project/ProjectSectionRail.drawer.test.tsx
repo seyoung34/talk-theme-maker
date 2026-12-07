@@ -72,13 +72,15 @@ describe("section rail side panel", () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const handle = screen.getByRole("separator", { name: "사이드 패널 너비" });
+    const initialWidth = Number(handle.getAttribute("aria-valuenow"));
+    expect(screen.queryByLabelText("편집 영역으로 돌아가기")).toBeNull();
     expect(handle.parentElement?.id).toBe("project-side-panel");
     expect(handle.querySelector(".tt-side-panel-resize-grip")).toBeTruthy();
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("376");
-    expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: 376, open: true });
+    expect(handle.getAttribute("aria-valuenow")).toBe(String(initialWidth + 16));
+    expect(JSON.parse(localStorage.getItem("tt-side-panel")!)).toEqual({ width: initialWidth + 16, open: true });
     fireEvent.keyDown(handle, { key: "ArrowRight", shiftKey: true });
-    expect(handle.getAttribute("aria-valuenow")).toBe("424");
+    expect(handle.getAttribute("aria-valuenow")).toBe(String(initialWidth + 64));
     fireEvent.click(toggle);
     expect(document.getElementById("project-side-panel")?.hasAttribute("inert")).toBe(true);
   });
