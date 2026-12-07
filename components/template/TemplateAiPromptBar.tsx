@@ -14,6 +14,7 @@ import {
 } from "react";
 import { ArrowUp, LoaderCircle, Plus, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { AiBillingPopover } from "@/components/project/AiBillingPopover";
 import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { spring } from "@/lib/motion";
@@ -464,6 +465,7 @@ export default function TemplateAiPromptBar({
             />
             </div>
 
+            <AiBillingPopover fetchOnOpen />
             <button
               type="submit"
               aria-label="AI로 테마 만들기"
