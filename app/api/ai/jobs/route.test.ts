@@ -29,6 +29,8 @@ import { GET as getReview } from "@/app/api/ai/jobs/[id]/review/route";
 import { GET as getReviewFile } from "@/app/api/ai/jobs/[id]/review-files/[...path]/route";
 import { POST as revise } from "@/app/api/ai/jobs/[id]/revisions/route";
 
+const configRequest = () => new Request("https://talktheme.test/api/ai/config");
+
 describe("AI engine proxy routes", () => {
   const originalEnv = { ...process.env };
   const fetchSpy = vi.fn();
@@ -58,10 +60,10 @@ describe("AI engine proxy routes", () => {
 
   it("blocks unauthenticated or non-admin requests", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: null, profile: null, configured: true });
-    expect((await getConfig()).status).toBe(401);
+    expect((await getConfig(configRequest())).status).toBe(401);
 
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "u1" }, profile: null, configured: true });
-    expect((await getConfig()).status).toBe(403);
+    expect((await getConfig(configRequest())).status).toBe(403);
     expect(
       (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
     ).toBe(403);
@@ -85,7 +87,7 @@ describe("AI engine proxy routes", () => {
     vi.stubEnv("NODE_ENV", "production");
     delete process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED;
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
-    expect((await getConfig()).status).toBe(403);
+    expect((await getConfig(configRequest())).status).toBe(403);
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
@@ -111,7 +113,7 @@ describe("AI engine proxy routes", () => {
     });
     process.env.ENGINE_API_TOKEN = "super-secret-token-value";
 
-    const configRes = await getConfig();
+    const configRes = await getConfig(configRequest());
     expect(configRes.status).toBe(200);
     const configBody = await configRes.json();
     expect(configBody).toEqual({ engineConfigured: false, engineHost: null, billing: { generateCost: 2, revisionCost: 1, freeRevisionsPerJob: 2, freeRevisionsRemaining: null, credits: 3 } });

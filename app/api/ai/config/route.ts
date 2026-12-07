@@ -6,7 +6,7 @@ import { isValidJobId } from "@/lib/theme/server/aiEngineProxy";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
 
@@ -20,7 +20,7 @@ export async function GET(request?: Request) {
         admin.from("credit_balances").select("balance").eq("user_id", access.ownerRef).maybeSingle(),
       ]);
       if (settings.error || balance.error || !settings.data) throw new Error("billing_unavailable");
-      const jobId = request ? new URL(request.url).searchParams.get("jobId") : null;
+      const jobId = new URL(request.url).searchParams.get("jobId");
       let freeRevisionsRemaining: number | null = null;
       if (jobId) {
         if (!isValidJobId(jobId)) return NextResponse.json({ error: "올바르지 않은 작업 ID입니다." }, { status: 400 });
