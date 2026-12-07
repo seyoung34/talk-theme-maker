@@ -127,6 +127,8 @@ export function buildOverviewIssues(issues: Loaded<OpsIssue[]>): AdminOverview["
 }
 
 const opsEventLabels: Record<OpsEventType, string> = {
+  "engine.queue_paused": "AI 이미지 큐 중단",
+  "engine.cost_limit": "AI 비용·일일 상한 도달",
   "generation.failed": "AI 생성 실패",
   "generation.limit_reached": "AI 생성 한도 도달",
   "generation.reconcile_needed": "AI 생성 정산 확인 필요",

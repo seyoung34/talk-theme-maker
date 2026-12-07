@@ -1,4 +1,6 @@
 export const opsEventTypes = [
+  "engine.queue_paused",
+  "engine.cost_limit",
   "generation.failed",
   "generation.limit_reached",
   "generation.reconcile_needed",

@@ -5,6 +5,8 @@ import type { OpsIssue, OpsInquiryIssue, OpsRecentExport, OpsStatusSnapshot } fr
 
 /** 운영자가 읽는 이름. 원래 타입 코드는 메시지 맨 아래 `코드:` 줄에 남는다. */
 const eventTypeLabels: Partial<Record<OpsEvent["type"], string>> = {
+  "engine.queue_paused": "AI 이미지 큐 중단",
+  "engine.cost_limit": "AI 비용·일일 상한 도달",
   "export.enqueue_failed": "Export 접수 실패",
   "export.failed": "Export 실패",
   "export.watchdog_timeout": "Export 시간 초과",
