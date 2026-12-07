@@ -22,7 +22,7 @@ type SiteHeaderProps = { currentPath?: string };
  */
 function navLinkClassName(active: boolean) {
   return [
-    "relative inline-flex min-h-10 items-center rounded px-1.5 py-2 text-[10.5px] font-black transition",
+    "relative inline-flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 py-2 text-[10.5px] font-black transition",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:px-4 sm:text-sm",
     "after:absolute after:inset-x-1.5 after:bottom-1 after:h-[2.5px] after:rounded-full after:transition sm:after:inset-x-4",
     active ? "text-[var(--tt-ink)] after:bg-[var(--tt-ink)]" : "text-[var(--tt-link)] after:bg-transparent hover:text-[var(--tt-ink)] hover:after:bg-[var(--tt-line)]",
@@ -96,7 +96,7 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
       <header className="sticky top-0 z-40 border-b border-[var(--tt-line)]/80 bg-[var(--tt-header-glass)] backdrop-blur">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-1 px-3 py-2 sm:gap-3 sm:px-5 sm:py-3.5 md:px-8">
           {/* 좁은 화면에서도 상호명은 줄이지 않는다. 대신 자간을 좁혀 폭을 확보한다 */}
-          <Link href="/" className="min-w-0 shrink rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
+          <Link href="/" className="flex min-h-11 min-w-0 shrink items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
             <p className="truncate text-[12px] font-extrabold uppercase tracking-[0.04em] text-[var(--tt-link)] sm:tracking-[0.18em]">Talk Theme</p>
           </Link>
 
