@@ -17,7 +17,7 @@ describe("describeCreditLedgerEntry", () => {
    * "내보내기"로 읽어, 쓰지 않은 크레딧을 쓴 것처럼 보여 준다.
    */
   it("export는 부호로 차감과 환불을 가른다", () => {
-    expect(describeCreditLedgerEntry({ type: "export", amount: -1 }).label).toBe("테마 파일 내보내기");
+    expect(describeCreditLedgerEntry({ type: "export", amount: -1 }).label).toBe("추가 내보내기");
     expect(describeCreditLedgerEntry({ type: "export", amount: 1 }).label).toBe("내보내기 취소 환불");
   });
 

@@ -329,6 +329,8 @@ export async function requestExportCancellation({ userId, exportJobId }: { userI
 export async function cancelExportJob({ userId, exportJobId, durationMs }: { userId: string; exportJobId: string; durationMs: number }) {
   setObservationStage("settlement", "database", exportJobId);
   const admin = createAdminClient();
+  const { data: job, error: jobError } = await admin.from("export_jobs").select("credit_cost").eq("id", exportJobId).eq("user_id", userId).single();
+  if (jobError || !job || typeof job.credit_cost !== "number") throw jobError ?? new Error("export_credit_cost_unavailable");
   const { data, error } = await admin.rpc("cancel_export_job", {
     p_user_id: userId,
     p_export_job_id: exportJobId,
@@ -347,7 +349,15 @@ export async function cancelExportJob({ userId, exportJobId, durationMs }: { use
     transitioned: row.transitioned,
     status: row.status,
     balance: Number(row.balance ?? 0),
+    creditCost: job.credit_cost as number,
   };
+}
+
+export async function getExportRefundOutcome(userId: string, exportJobId: string) {
+  const { data, error } = await createAdminClient().from("export_jobs").select("status,credit_cost").eq("id", exportJobId).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  if (!data || data.status !== "failed" || typeof data.credit_cost !== "number") return {};
+  return { refunded: data.credit_cost > 0, freeQuotaRestored: data.credit_cost === 0 };
 }
 
 export async function claimExportRecovery({

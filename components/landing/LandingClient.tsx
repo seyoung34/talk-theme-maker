@@ -789,11 +789,10 @@ function SignupOfferSection() {
                   <span className="relative text-[var(--tt-link)]">크레딧 1개</span>
                 </span>
                 ,
-                <br />첫 테마 파일은 무료예요
+                <br />테마 파일은 매일 1회 무료예요
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-[14px] font-medium leading-7 text-[var(--color-on-surface-variant)] sm:mt-4 sm:text-[16px] sm:leading-8">
-                카카오나 이메일로 가입하면 크레딧 1개가 바로 지급됩니다. 이후 테마 파일은 크레딧 1개부터이고,
-                결제는 크레딧을 충전할 때만 발생해요.
+                매일 테마 파일을 1회 무료로 받을 수 있어요. 무료 횟수는 한국 시간 자정에 초기화되며, 추가 내보내기와 AI 생성·수정에 크레딧을 사용해요.
               </p>
             </div>
 
