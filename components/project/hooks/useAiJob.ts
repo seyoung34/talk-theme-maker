@@ -6,6 +6,7 @@ import {
   createAiJob,
   downloadAiJobResult,
   fetchAiEngineConfig,
+  fetchReadyAssets,
   getAiJobStatus,
   loadFixtureEngineResult,
   summarizeJobProgress,
@@ -16,6 +17,8 @@ import {
   type AiBubbleStructureOption,
   type AiEngineConfig,
   type EngineJobStatus,
+  type EngineProgress,
+  type EngineProgressReady,
 } from "@/lib/theme/engineResult/client";
 import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
@@ -51,6 +54,18 @@ export type AiStagedResult = {
   title: string;
   manifest: EngineResultManifest;
   files: Map<string, Blob>;
+};
+
+/**
+ * Preview-only layer for a job that is still running. It is never written to the editor RoleDraft, autosave, undo or the AI baseline;
+ * the final manifest (`staged`) stays the single source of truth. `files` maps assetPath -> Blob for the ready items received so far.
+ */
+export type AiPartialPreview = {
+  plan?: EngineProgress["plan"];
+  ready: EngineProgressReady[];
+  files: Map<string, Blob>;
+  /** Set once, the first time the engine reports `bubbles.final === true`; the bubble compose input is frozen from then on. */
+  bubbles?: NonNullable<EngineProgress["bubbles"]>;
 };
 
 export type AiSubmittedRequest = {
@@ -221,6 +236,8 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [staged, setStaged] = useState<AiStagedResult | null>(null);
+  const [partial, setPartial] = useState<AiPartialPreview | null>(null);
+  const previewController = useRef<AbortController | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const [applied, setApplied] = useState(false);
   const [unreadReady, setUnreadReady] = useState(false);
@@ -371,6 +388,9 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     cancelledRef.current = true;
     generationEpoch.current += 1;
     generationController.current?.abort();
+    previewController.current?.abort();
+    previewController.current = null;
+    setPartial(null);
     hydrationController.current?.abort();
     setDownloading(false);
     if (pollTimerRef.current !== null) {
@@ -396,18 +416,54 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
     let attempt = 0;
 
+    // Incremental preview: download newly ready shas in the background into `cache`, shown only through `partial`.
+    const cache = new Map<string, Blob>();
+    const preview = new AbortController();
+    previewController.current?.abort();
+    previewController.current = preview;
+    let latest: EngineProgress | null = null;
+    let lastSeq = -1;
+    let bubbles: AiPartialPreview["bubbles"];
+    let fetchChain: Promise<unknown> = Promise.resolve();
+    const dropPreview = () => {
+      preview.abort();
+      if (previewController.current === preview) previewController.current = null;
+      setPartial(null);
+    };
+    const publishPartial = () => {
+      if (isStale() || preview.signal.aborted || !latest) return;
+      const files = new Map<string, Blob>();
+      for (const item of latest.ready) {
+        const blob = cache.get(item.sha256);
+        if (blob) files.set(item.assetPath, blob);
+      }
+      setPartial({ plan: latest.plan, ready: latest.ready, files, bubbles });
+    };
+    const applyProgress = (progress: EngineProgress | undefined) => {
+      if (!progress || !Array.isArray(progress.ready) || progress.seq === lastSeq) return;
+      lastSeq = progress.seq;
+      latest = progress;
+      if (!bubbles && progress.bubbles?.final === true) bubbles = progress.bubbles; // compose bubbles exactly once
+      publishPartial();
+      fetchChain = fetchChain
+        .then(() => fetchReadyAssets(jobId, progress.ready, cache, preview.signal))
+        .then(publishPartial, () => { /* best effort: the final download retries every file */ });
+    };
+
     const pollOnce = async () => {
       if (isStale()) return;
       try {
-        const status = await getAiJobStatus(jobId);
+        const status = await getAiJobStatus(jobId, { progress: true });
         if (isStale()) return;
         setJobStatus(status);
+        if (!status.done) applyProgress(status.progress);
 
         if (status.done) {
           pollingJobIdRef.current = null;
           setPollingJobId(null);
           clearActiveJob();
           if (status.status === "failed") {
+            dropPreview();
             failGeneration(undefined, status.issues[0]?.kind);
             const firstIssue = status.issues[0]?.whatKo;
             setError(firstIssue || "AI 테마 생성이 실패했습니다.");
@@ -417,8 +473,11 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           try {
             const controller = new AbortController();
             generationController.current = controller;
-            const result = await downloadAiJobResult(jobId, { signal: controller.signal });
+            await fetchChain; // settle in-flight preview fetches so the final download reuses them
             if (isStale() || controller.signal.aborted) return;
+            const result = await downloadAiJobResult(jobId, { reuse: cache, signal: controller.signal });
+            if (isStale() || controller.signal.aborted) return;
+            dropPreview();
             setStaged({
               source: "engine",
               jobId,
@@ -432,6 +491,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
             setNotice("결과를 불러왔습니다. 확인 후 /edit에 적용할 수 있습니다.");
           } catch (downloadCause) {
             if (!isStale()) {
+              dropPreview();
               failGeneration(downloadCause);
               setError(downloadCause instanceof Error ? downloadCause.message : "결과를 가져오지 못했습니다.");
             }
@@ -452,6 +512,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         pollingJobIdRef.current = null;
         setPollingJobId(null);
         clearActiveJob();
+        dropPreview();
         failGeneration(cause);
         setError(cause instanceof Error ? cause.message : "작업 상태를 조회하지 못했습니다.");
       }
@@ -658,6 +719,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     error,
     notice,
     staged,
+    partial,
     lastJobId,
     canRetry,
     progress,
