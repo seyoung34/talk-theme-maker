@@ -226,10 +226,10 @@ function jobFileUrl(jobId: string, assetPath: string): string {
 
 export async function downloadAiJobResult(
   jobId: string,
-  options?: { since?: number; reuse?: ReadonlyMap<string, Blob> },
+  options?: { since?: number; reuse?: ReadonlyMap<string, Blob>; signal?: AbortSignal },
 ): Promise<{ manifest: EngineResultManifest; files: Map<string, Blob>; changes: { since: number; slotIds: string[] } | null }> {
   const query = options?.since === undefined ? "" : `?since=${options.since}`;
-  const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest${query}`, { cache: "no-store" });
+  const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest${query}`, { cache: "no-store", ...(options?.signal ? { signal: options.signal } : {}) });
   if (!manifestRes.ok) {
     throw await readErrorPayload(manifestRes, "결과 매니페스트를 가져오지 못했습니다.");
   }
@@ -247,27 +247,44 @@ export async function downloadAiJobResult(
 
   const manifest = parsed.manifest;
   const files = new Map<string, Blob>();
-  const paths = [...assetPaths];
+  const assetByPath = new Map(manifest.assets.map((asset) => [asset.path, asset]));
+  const groups = new Map<string, string[]>();
+  for (const path of assetPaths) {
+    const key = assetByPath.get(path)?.sha256 ?? `path:${path}`;
+    const group = groups.get(key) ?? [];
+    group.push(path);
+    groups.set(key, group);
+  }
+  const paths = [...groups.entries()];
   let next = 0;
   let stopped = false;
   async function downloadNext() {
     while (!stopped && next < paths.length) {
-      const assetPath = paths[next++];
-      const asset = manifest.assets.find((item) => item.path === assetPath);
-      const reused = asset && options?.reuse?.get(asset.sha256);
-      if (reused) { files.set(assetPath, reused); continue; }
+      options?.signal?.throwIfAborted();
+      const [sha, group] = paths[next++];
+      const assetPath = group[0];
+      const reused = options?.reuse?.get(sha);
+      if (reused) { group.forEach((path) => files.set(path, reused)); continue; }
       for (let attempt = 0; ; attempt++) {
         try {
-          const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store" });
+          const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store", ...(options?.signal ? { signal: options.signal } : {}) });
           if (!fileRes.ok) throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
-          files.set(assetPath, await fileRes.blob());
+          const blob = await fileRes.blob();
+          group.forEach((path) => files.set(path, blob));
           break;
         } catch (error) {
+          if (options?.signal?.aborted) { stopped = true; throw options.signal.reason; }
           const transient = error instanceof AiEngineClientError
             ? [502, 503, 504].includes(error.status)
             : error instanceof TypeError;
           if (!transient || attempt >= 2) { stopped = true; throw error; }
-          await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
+          await new Promise<void>((resolve, reject) => {
+            const signal = options?.signal;
+            if (signal?.aborted) { reject(signal.reason); return; }
+            const onAbort = () => { clearTimeout(timer); reject(signal?.reason); };
+            const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, 200 * 2 ** attempt);
+            signal?.addEventListener("abort", onAbort, { once: true });
+          });
         }
       }
     }

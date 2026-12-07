@@ -126,6 +126,34 @@ describe("revision lifecycle", () => {
     await act(async () => { await result.current.retryRevision(); });
     expect(request.mock.calls[2][1].idempotencyKey).toBe(confirmedKey);
   });
+  it("reuses staged blobs by SHA when resuming a revision", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    const fixture = client.loadFixtureEngineResult();
+    const revision = { id: "rev-1", state: "succeeded", targets: ["character"], preserved: [], createdAt: "2026-12-04T00:00:00Z", imageCalls: 1, failures: [], noticesKo: [], baseManifestRevision: 1, links: { manifest: "/manifest" } };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ revisions: [revision] })));
+    vi.mocked(client.downloadAiJobResult).mockResolvedValue({ ...fixture, changes: { since: 1, slotIds: [] } });
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    act(() => result.current.loadFixture());
+    act(() => result.current.resumeRevision(fixture.manifest.jobId, "rev-1", 1));
+    await waitFor(() => expect(result.current.revisionPhase.phase).toBe("staged"));
+    const opts = vi.mocked(client.downloadAiJobResult).mock.calls[0][1]!;
+    const asset = fixture.manifest.assets.find(item => fixture.files.has(item.path))!;
+    const sameShaBlobs = fixture.manifest.assets.filter(item => item.sha256 === asset.sha256).map(item => result.current.staged?.files.get(item.path));
+    expect(sameShaBlobs).toContain(opts.reuse?.get(asset.sha256));
+  });
+  it("aborts a revision download when cancelled", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    const revision = { id: "rev-1", state: "succeeded", targets: [], preserved: [], createdAt: "2026-12-04T00:00:00Z", imageCalls: 1, failures: [], noticesKo: [], baseManifestRevision: 1, links: { manifest: "/manifest" } };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ revisions: [revision] })));
+    vi.mocked(client.downloadAiJobResult).mockImplementation((_job, options) => new Promise((_resolve, reject) => options?.signal?.addEventListener("abort", () => reject(options.signal?.reason))));
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    act(() => result.current.resumeRevision("job", "rev-1", 1));
+    await waitFor(() => expect(result.current.revisionPhase.phase).toBe("downloading"));
+    const signal = vi.mocked(client.downloadAiJobResult).mock.calls[0][1]!.signal!;
+    act(() => result.current.clearRevision());
+    expect(signal.aborted).toBe(true);
+    expect(result.current.revisionPhase.phase).toBe("idle");
+  });
   it.each(["succeeded", "partial", "failed"] as const)("resumes revision to %s", async (state) => {
     const client = await import("@/lib/theme/engineResult/client");
     const revision = { id: "rev-1", state, targets: ["character"], preserved: [], createdAt: "2026-12-04T00:00:00Z", imageCalls: 1, failures: [{ kind: "character", whatKo: "실패 안내" }], noticesKo: [], baseManifestRevision: 1, links: { manifest: "/manifest" } };
@@ -135,7 +163,7 @@ describe("revision lifecycle", () => {
     const { result } = renderHook(() => useAiJob({ enabled: false }));
     act(() => result.current.resumeRevision("job", "rev-1", 1));
     await waitFor(() => expect(result.current.revisionPhase.phase).toBe(state === "failed" ? "failed" : "staged"));
-    if (state !== "failed") expect(client.downloadAiJobResult).toHaveBeenCalledWith("job", { since: 1, reuse: undefined });
+    if (state !== "failed") expect(client.downloadAiJobResult).toHaveBeenCalledWith("job", { since: 1, reuse: new Map(), signal: expect.any(AbortSignal) });
   });
 });
 
@@ -162,13 +190,45 @@ describe("useAiJob", () => {
     vi.clearAllMocks();
   });
 
+  it("defers restoring applied files until the panel opens", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    const saved = { schema: 1 as const, jobId: "saved-job", prompt: "test", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-01T00:00:00Z" };
+    vi.mocked(client.downloadAiJobResult).mockResolvedValue({ manifest: { jobId: saved.jobId, plan: {} }, files: new Map(), changes: null } as never);
+    const { result, rerender } = renderHook(({ panelOpen }) => useAiJob({ restoredProject: saved, panelOpen }), { initialProps: { panelOpen: false } });
+    expect(client.downloadAiJobResult).not.toHaveBeenCalled();
+    expect(result.current.lastJobId).toBe(saved.jobId);
+    rerender({ panelOpen: true });
+    await waitFor(() => expect(result.current.staged?.jobId).toBe(saved.jobId));
+  });
+
+  it("aborts a generation download and ignores a late result after cancel", async () => {
+    const client = await import("@/lib/theme/engineResult/client");
+    let finish!: (result: Awaited<ReturnType<typeof client.downloadAiJobResult>>) => void;
+    vi.mocked(client.downloadAiJobResult).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/ai/jobs") return Response.json({ jobId: "job", created: true });
+      if (url === "/api/ai/jobs/job") return Response.json({ id: "job", status: "succeeded", done: true, steps: [], issues: [] });
+      return Response.json({ engineConfigured: true, engineHost: null });
+    }));
+    const { result } = renderHook(() => useAiJob());
+    await act(async () => { await result.current.submit({ concept: "test", quality: 2, bubbleStructure: "auto", files: [] }); });
+    await waitFor(() => expect(result.current.downloading).toBe(true));
+    const signal = vi.mocked(client.downloadAiJobResult).mock.calls[0][1]!.signal!;
+    act(() => result.current.cancel());
+    expect(signal.aborted).toBe(true);
+    await act(async () => { finish({ ...client.loadFixtureEngineResult(), changes: null }); });
+    expect(result.current.staged).toBeNull();
+    expect(result.current.progress.state).toBe("cancelled");
+  });
+
   it.each([false, true])("restores an applied autosave safely (offline: %s)", async offline => {
     const client = await import("@/lib/theme/engineResult/client");
     const saved = { schema: 1 as const, jobId: "saved-job", prompt: "저장된 고양이", quality: 4, appliedRevision: 2, baseline: {}, appliedAt: "2026-12-01T00:00:00Z" };
     if (offline) vi.mocked(client.downloadAiJobResult).mockRejectedValue(new Error("offline"));
     else vi.mocked(client.downloadAiJobResult).mockResolvedValue({ manifest: { jobId: saved.jobId, plan: { titleKo: "고양이" } }, files: new Map(), changes: null } as never);
-    const { result } = renderHook(() => useAiJob({ restoredProject: saved }));
-    await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("saved-job"));
+    const { result } = renderHook(() => useAiJob({ restoredProject: saved, panelOpen: true }));
+    await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("saved-job", { signal: expect.any(AbortSignal) }));
     expect(result.current.submittedRequest).toMatchObject({ concept: saved.prompt, quality: 4 });
     expect(result.current.lastJobId).toBe("saved-job");
     if (!offline) await waitFor(() => expect(result.current.staged?.jobId).toBe("saved-job"));
@@ -184,7 +244,7 @@ describe("useAiJob", () => {
       manifest: { jobId, plan: { titleKo: jobId } }, files: new Map(), changes: null,
     } as never));
     const { result, rerender } = renderHook(
-      ({ project }: { project: typeof saved | undefined }) => useAiJob({ restoredProject: project }),
+      ({ project }: { project: typeof saved | undefined }) => useAiJob({ restoredProject: project, panelOpen: true }),
       { initialProps: { project: saved as typeof saved | undefined } },
     );
     await waitFor(() => expect(result.current.staged?.jobId).toBe("job-a"));
@@ -194,7 +254,7 @@ describe("useAiJob", () => {
     expect(result.current.staged).toBeNull();
     expect(result.current.lastJobId).toBe(nextJobId ?? null);
     if (nextJobId) {
-      await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("job-b"));
+      await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("job-b", { signal: expect.any(AbortSignal) }));
       expect(result.current.submittedRequest?.concept).toBe("프로젝트 B");
       // Applied restore state suppresses a ready badge after B eventually loads.
       expect(result.current.progress.state).toBe("idle");
@@ -213,7 +273,7 @@ describe("useAiJob", () => {
       manifest: { jobId, plan: { titleKo: jobId } }, files: new Map(), changes: null,
     } as never));
     const saved = { schema: 1 as const, jobId: "job-a", prompt: "A", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-01T00:00:00Z" };
-    const { result, rerender } = renderHook(({ project }) => useAiJob({ restoredProject: project }), { initialProps: { project: saved } });
+    const { result, rerender } = renderHook(({ project }) => useAiJob({ restoredProject: project, panelOpen: true }), { initialProps: { project: saved } });
     await waitFor(() => expect(result.current.staged?.jobId).toBe("job-a"));
     rerender({ project: { ...saved, jobId: "job-b", prompt: "  " } });
     expect(result.current.submittedRequest).toBeNull();

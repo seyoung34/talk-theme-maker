@@ -29,6 +29,27 @@ describe("engineResult client", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect([...result.files.values()].every((file) => file === blob)).toBe(true);
   });
+  it("downloads each referenced SHA once and maps every path", async () => {
+    const raw = structuredClone(fixture);
+    for (const asset of raw.assets) asset.sha256 = raw.assets[0].sha256;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/manifest") ? Response.json(raw) : new Response("asset"));
+    vi.stubGlobal("fetch", fetcher);
+    const result = await downloadAiJobResult("job");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.files.size).toBeGreaterThan(1);
+    expect(new Set(result.files.values()).size).toBe(1);
+  });
+  it("aborts active asset requests", async () => {
+    const controller = new AbortController();
+    const fetcher = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/manifest")) return Promise.resolve(Response.json(fixture));
+      controller.abort();
+      return Promise.reject(init?.signal?.reason);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await expect(downloadAiJobResult("job", { signal: controller.signal })).rejects.toBeDefined();
+    expect(fetcher.mock.calls[1][1]?.signal).toBe(controller.signal);
+  });
   it.each([200, 202])("accepts revision response %i", async (status) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ status: "nothing", preserved: [] }, { status })));
     expect((await requestAiRevision("job", { idempotencyKey: "rev-test-key" })).response.status).toBe("nothing");

@@ -226,11 +226,18 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const [unreadReady, setUnreadReady] = useState(false);
   const [canRetry, setCanRetry] = useState(false);
   const [revisionPhase, setRevisionPhase] = useState<AiRevisionPhase>({ phase: "idle" });
+  const generationController = useRef<AbortController | null>(null);
+  const revisionController = useRef<AbortController | null>(null);
+  const hydrationController = useRef<AbortController | null>(null);
+  const stagedRef = useRef(staged);
+  stagedRef.current = staged;
+  const revisionCache = useRef<{ jobId: string; files: Map<string, Blob> } | null>(null);
   const revisionEpoch = useRef(0);
   const revisionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRevisionRef = useRef<{ input: AiRevisionInput; key: string; opts: RevisionOptions } | null>(null);
   const cancelRevisionPolling = useCallback(() => {
     revisionEpoch.current += 1;
+    revisionController.current?.abort();
     if (revisionTimer.current !== null) clearTimeout(revisionTimer.current);
     revisionTimer.current = null;
   }, []);
@@ -253,9 +260,24 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         }
         if ((revision.state === "succeeded" || revision.state === "partial") && revision.links?.manifest) {
           setRevisionPhase({ phase: "downloading", revision });
-          const result = await downloadAiJobResult(jobId, { since: opts.appliedRevision, reuse: opts.reuse });
+          const controller = new AbortController();
+          revisionController.current = controller;
+          const current = stagedRef.current;
+          const reuse = new Map(opts.reuse);
+          if (revisionCache.current?.jobId === jobId) for (const [sha, blob] of revisionCache.current.files) reuse.set(sha, blob);
+          if (current?.jobId === jobId) for (const asset of current.manifest.assets) {
+            const blob = current.files.get(asset.path);
+            if (blob) reuse.set(asset.sha256, blob);
+          }
+          const result = await downloadAiJobResult(jobId, { since: opts.appliedRevision, reuse, signal: controller.signal });
           if (epoch !== revisionEpoch.current) return;
           if (!result.changes || result.changes.since !== opts.appliedRevision) throw new Error("변경된 슬롯 정보를 확인하지 못했어요.");
+          const cached = new Map(reuse);
+          for (const asset of result.manifest.assets) {
+            const blob = result.files.get(asset.path);
+            if (blob) cached.set(asset.sha256, blob);
+          }
+          revisionCache.current = { jobId, files: cached };
           setRevisionPhase({ phase: "staged", staged: { jobId, revision, manifest: result.manifest, files: result.files, changedSlotIds: result.changes.slotIds, since: result.changes.since } });
           setUnreadReady(!panelOpenRef.current); return;
         }
@@ -270,6 +292,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, []);
   const sendRevision = useCallback(async (input: AiRevisionInput, opts: RevisionOptions, key: string): Promise<boolean> => {
     cancelRevisionPolling();
+    hydrationController.current?.abort();
     const epoch = revisionEpoch.current;
     lastRevisionRef.current = { input, opts, key };
     setRevisionPhase({ phase: "asking" });
@@ -300,7 +323,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     return last ? sendRevision(last.input, last.opts, last.key) : Promise.resolve(false);
   }, [sendRevision]);
   const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number) => {
-    cancelRevisionPolling(); pollRevision(jobId, revisionId, { appliedRevision });
+    cancelRevisionPolling(); hydrationController.current?.abort(); pollRevision(jobId, revisionId, { appliedRevision });
   }, [cancelRevisionPolling, pollRevision]);
   const pauseRevisionPolling = useCallback(() => {
     cancelRevisionPolling();
@@ -310,6 +333,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   const pollTimerRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
+  const generationEpoch = useRef(0);
   const lastInputRef = useRef<AiJobSubmitPayload | null>(null);
   const pollingJobIdRef = useRef<string | null>(null);
   const stagedJobIdRef = useRef<string | null>(null);
@@ -345,6 +369,10 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   const stopPolling = useCallback(() => {
     cancelledRef.current = true;
+    generationEpoch.current += 1;
+    generationController.current?.abort();
+    hydrationController.current?.abort();
+    setDownloading(false);
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -355,6 +383,8 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   useEffect(() => stopPolling, [stopPolling]);
 
   const startPolling = useCallback((jobId: string, title: string, concept = title, startedAt = Date.now()) => {
+    const epoch = ++generationEpoch.current;
+    const isStale = () => cancelledRef.current || epoch !== generationEpoch.current;
     setGenerationFailure(null);
     cancelledRef.current = false;
     setCancelled(false);
@@ -367,10 +397,10 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     let attempt = 0;
 
     const pollOnce = async () => {
-      if (cancelledRef.current) return;
+      if (isStale()) return;
       try {
         const status = await getAiJobStatus(jobId);
-        if (cancelledRef.current) return;
+        if (isStale()) return;
         setJobStatus(status);
 
         if (status.done) {
@@ -385,8 +415,10 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           }
           setDownloading(true);
           try {
-            const result = await downloadAiJobResult(jobId);
-            if (cancelledRef.current) return;
+            const controller = new AbortController();
+            generationController.current = controller;
+            const result = await downloadAiJobResult(jobId, { signal: controller.signal });
+            if (isStale() || controller.signal.aborted) return;
             setStaged({
               source: "engine",
               jobId,
@@ -399,12 +431,12 @@ export function useAiJob(options: UseAiJobOptions = {}) {
             setUnreadReady(!panelOpenRef.current);
             setNotice("결과를 불러왔습니다. 확인 후 /edit에 적용할 수 있습니다.");
           } catch (downloadCause) {
-            if (!cancelledRef.current) {
+            if (!isStale()) {
               failGeneration(downloadCause);
               setError(downloadCause instanceof Error ? downloadCause.message : "결과를 가져오지 못했습니다.");
             }
           } finally {
-            if (!cancelledRef.current) setDownloading(false);
+            if (!isStale()) setDownloading(false);
           }
           return;
         }
@@ -416,7 +448,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           void pollOnce();
         }, delay);
       } catch (cause) {
-        if (cancelledRef.current) return;
+        if (isStale()) return;
         pollingJobIdRef.current = null;
         setPollingJobId(null);
         clearActiveJob();
@@ -481,16 +513,18 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       }
     }
     if (!enabled || !restoredJobId || stagedJobIdRef.current === restoredJobId) return;
-    let active = true;
-    const epoch = hydrationEpoch.current;
     setSubmittedRequest(restoredPrompt?.trim() ? { concept: restoredPrompt, quality: restoredQuality, createdAt: restoredAt ?? new Date().toISOString(), mode: "create" } : null);
     setApplied(true);
-    void downloadAiJobResult(restoredJobId).then(result => {
-      if (!active || epoch !== hydrationEpoch.current) return;
+    if (!panelOpen) return;
+    const controller = new AbortController();
+    hydrationController.current = controller;
+    const epoch = hydrationEpoch.current;
+    void downloadAiJobResult(restoredJobId, { signal: controller.signal }).then(result => {
+      if (controller.signal.aborted || epoch !== hydrationEpoch.current) return;
       setStaged({ source: "engine", jobId: restoredJobId, title: result.manifest.plan.titleKo ?? "AI 테마", manifest: result.manifest, files: result.files });
-    }).catch(() => { /* Saved metadata remains usable when the local engine is offline. */ });
-    return () => { active = false; };
-  }, [enabled, restoredJobId, restoredPrompt, restoredQuality, restoredAt]);
+    }).catch(() => { /* Saved metadata remains usable when the engine is offline. */ });
+    return () => controller.abort();
+  }, [enabled, panelOpen, restoredJobId, restoredPrompt, restoredQuality, restoredAt]);
 
   const submit = useCallback(
     async (payload: AiJobSubmitPayload): Promise<boolean> => {
