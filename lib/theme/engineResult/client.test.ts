@@ -29,6 +29,27 @@ describe("engineResult client", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect([...result.files.values()].every((file) => file === blob)).toBe(true);
   });
+  it("downloads each referenced SHA once and maps every path", async () => {
+    const raw = structuredClone(fixture);
+    for (const asset of raw.assets) asset.sha256 = raw.assets[0].sha256;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/manifest") ? Response.json(raw) : new Response("asset"));
+    vi.stubGlobal("fetch", fetcher);
+    const result = await downloadAiJobResult("job");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.files.size).toBeGreaterThan(1);
+    expect(new Set(result.files.values()).size).toBe(1);
+  });
+  it("aborts active asset requests", async () => {
+    const controller = new AbortController();
+    const fetcher = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/manifest")) return Promise.resolve(Response.json(fixture));
+      controller.abort();
+      return Promise.reject(init?.signal?.reason);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    await expect(downloadAiJobResult("job", { signal: controller.signal })).rejects.toBeDefined();
+    expect(fetcher.mock.calls[1][1]?.signal).toBe(controller.signal);
+  });
   it.each([200, 202])("accepts revision response %i", async (status) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ status: "nothing", preserved: [] }, { status })));
     expect((await requestAiRevision("job", { idempotencyKey: "rev-test-key" })).response.status).toBe("nothing");
@@ -129,5 +150,49 @@ describe("engineResult client", () => {
     vi.stubGlobal("fetch", fetcher);
     await expect(downloadAiJobResult("job")).rejects.toMatchObject({ status: 404 });
     expect(fetcher).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("incremental preview client", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const sha = (n: number) => n.toString(16).padStart(64, "0");
+
+  it("requests progress only when asked", async () => {
+    const fetcher = vi.fn(async (_url: string) => Response.json({ id: "j", status: "running", done: false, steps: [], issues: [] }));
+    vi.stubGlobal("fetch", fetcher);
+    const { getAiJobStatus } = await import("./client");
+    await getAiJobStatus("j");
+    await getAiJobStatus("j", { progress: true });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/api/ai/jobs/j", "/api/ai/jobs/j?progress=1"]);
+  });
+
+  it("fetches only uncached shas once, bounded, and fills the cache", async () => {
+    let active = 0, peak = 0;
+    const fetcher = vi.fn(async () => { active++; peak = Math.max(peak, active); await new Promise((r) => setTimeout(r, 5)); active--; return new Response("img"); });
+    vi.stubGlobal("fetch", fetcher);
+    const { fetchReadyAssets } = await import("./client");
+    const cache = new Map<string, Blob>([[sha(1), new Blob(["old"])]]);
+    const ready = Array.from({ length: 12 }, (_, i) => ({ assetPath: `kit/${i % 10}.png`, sha256: sha(i % 10) }));
+    const fetched = await fetchReadyAssets("job", ready, cache);
+    expect(fetched).toHaveLength(9);
+    expect(fetcher).toHaveBeenCalledTimes(9);
+    expect(peak).toBeLessThanOrEqual(6);
+    expect(await fetchReadyAssets("job", ready, cache)).toEqual([]);
+    expect(fetcher).toHaveBeenCalledTimes(9);
+  });
+
+  it("retries transient errors and aborts without caching", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response("{}", { status: 503 })).mockResolvedValue(new Response("img"));
+    vi.stubGlobal("fetch", fetcher);
+    const { fetchReadyAssets } = await import("./client");
+    const cache = new Map<string, Blob>();
+    await fetchReadyAssets("job", [{ assetPath: "a.png", sha256: sha(1) }], cache);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(cache.has(sha(1))).toBe(true);
+    const controller = new AbortController();
+    controller.abort(new Error("stop"));
+    const other = new Map<string, Blob>();
+    await expect(fetchReadyAssets("job", [{ assetPath: "b.png", sha256: sha(2) }], other, controller.signal)).rejects.toThrow("stop");
+    expect(other.size).toBe(0);
   });
 });

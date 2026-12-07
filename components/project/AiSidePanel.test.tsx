@@ -160,7 +160,7 @@ describe("AiSidePanel", () => {
             headers: { "Content-Type": "application/json" },
           });
         }
-        if (url === "/api/ai/jobs/job-1") {
+        if (url.split("?")[0] === "/api/ai/jobs/job-1") {
           return new Response(
             JSON.stringify({
               id: "job-1",

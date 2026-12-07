@@ -6,6 +6,7 @@ import {
   createAiJob,
   downloadAiJobResult,
   fetchAiEngineConfig,
+  fetchReadyAssets,
   getAiJobStatus,
   loadFixtureEngineResult,
   summarizeJobProgress,
@@ -16,6 +17,8 @@ import {
   type AiBubbleStructureOption,
   type AiEngineConfig,
   type EngineJobStatus,
+  type EngineProgress,
+  type EngineProgressReady,
 } from "@/lib/theme/engineResult/client";
 import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
@@ -51,6 +54,18 @@ export type AiStagedResult = {
   title: string;
   manifest: EngineResultManifest;
   files: Map<string, Blob>;
+};
+
+/**
+ * Preview-only layer for a job that is still running. It is never written to the editor RoleDraft, autosave, undo or the AI baseline;
+ * the final manifest (`staged`) stays the single source of truth. `files` maps assetPath -> Blob for the ready items received so far.
+ */
+export type AiPartialPreview = {
+  plan?: EngineProgress["plan"];
+  ready: EngineProgressReady[];
+  files: Map<string, Blob>;
+  /** Set once, the first time the engine reports `bubbles.final === true`; the bubble compose input is frozen from then on. */
+  bubbles?: NonNullable<EngineProgress["bubbles"]>;
 };
 
 export type AiSubmittedRequest = {
@@ -221,16 +236,25 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [staged, setStaged] = useState<AiStagedResult | null>(null);
+  const [partial, setPartial] = useState<AiPartialPreview | null>(null);
+  const previewController = useRef<AbortController | null>(null);
   const [cancelled, setCancelled] = useState(false);
   const [applied, setApplied] = useState(false);
   const [unreadReady, setUnreadReady] = useState(false);
   const [canRetry, setCanRetry] = useState(false);
   const [revisionPhase, setRevisionPhase] = useState<AiRevisionPhase>({ phase: "idle" });
+  const generationController = useRef<AbortController | null>(null);
+  const revisionController = useRef<AbortController | null>(null);
+  const hydrationController = useRef<AbortController | null>(null);
+  const stagedRef = useRef(staged);
+  stagedRef.current = staged;
+  const revisionCache = useRef<{ jobId: string; files: Map<string, Blob> } | null>(null);
   const revisionEpoch = useRef(0);
   const revisionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRevisionRef = useRef<{ input: AiRevisionInput; key: string; opts: RevisionOptions } | null>(null);
   const cancelRevisionPolling = useCallback(() => {
     revisionEpoch.current += 1;
+    revisionController.current?.abort();
     if (revisionTimer.current !== null) clearTimeout(revisionTimer.current);
     revisionTimer.current = null;
   }, []);
@@ -253,9 +277,24 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         }
         if ((revision.state === "succeeded" || revision.state === "partial") && revision.links?.manifest) {
           setRevisionPhase({ phase: "downloading", revision });
-          const result = await downloadAiJobResult(jobId, { since: opts.appliedRevision, reuse: opts.reuse });
+          const controller = new AbortController();
+          revisionController.current = controller;
+          const current = stagedRef.current;
+          const reuse = new Map(opts.reuse);
+          if (revisionCache.current?.jobId === jobId) for (const [sha, blob] of revisionCache.current.files) reuse.set(sha, blob);
+          if (current?.jobId === jobId) for (const asset of current.manifest.assets) {
+            const blob = current.files.get(asset.path);
+            if (blob) reuse.set(asset.sha256, blob);
+          }
+          const result = await downloadAiJobResult(jobId, { since: opts.appliedRevision, reuse, signal: controller.signal });
           if (epoch !== revisionEpoch.current) return;
           if (!result.changes || result.changes.since !== opts.appliedRevision) throw new Error("변경된 슬롯 정보를 확인하지 못했어요.");
+          const cached = new Map(reuse);
+          for (const asset of result.manifest.assets) {
+            const blob = result.files.get(asset.path);
+            if (blob) cached.set(asset.sha256, blob);
+          }
+          revisionCache.current = { jobId, files: cached };
           setRevisionPhase({ phase: "staged", staged: { jobId, revision, manifest: result.manifest, files: result.files, changedSlotIds: result.changes.slotIds, since: result.changes.since } });
           setUnreadReady(!panelOpenRef.current); return;
         }
@@ -270,6 +309,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, []);
   const sendRevision = useCallback(async (input: AiRevisionInput, opts: RevisionOptions, key: string): Promise<boolean> => {
     cancelRevisionPolling();
+    hydrationController.current?.abort();
     const epoch = revisionEpoch.current;
     lastRevisionRef.current = { input, opts, key };
     setRevisionPhase({ phase: "asking" });
@@ -300,7 +340,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     return last ? sendRevision(last.input, last.opts, last.key) : Promise.resolve(false);
   }, [sendRevision]);
   const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number) => {
-    cancelRevisionPolling(); pollRevision(jobId, revisionId, { appliedRevision });
+    cancelRevisionPolling(); hydrationController.current?.abort(); pollRevision(jobId, revisionId, { appliedRevision });
   }, [cancelRevisionPolling, pollRevision]);
   const pauseRevisionPolling = useCallback(() => {
     cancelRevisionPolling();
@@ -310,6 +350,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   const pollTimerRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
+  const generationEpoch = useRef(0);
   const lastInputRef = useRef<AiJobSubmitPayload | null>(null);
   const pollingJobIdRef = useRef<string | null>(null);
   const stagedJobIdRef = useRef<string | null>(null);
@@ -345,6 +386,13 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   const stopPolling = useCallback(() => {
     cancelledRef.current = true;
+    generationEpoch.current += 1;
+    generationController.current?.abort();
+    previewController.current?.abort();
+    previewController.current = null;
+    setPartial(null);
+    hydrationController.current?.abort();
+    setDownloading(false);
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -355,6 +403,8 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   useEffect(() => stopPolling, [stopPolling]);
 
   const startPolling = useCallback((jobId: string, title: string, concept = title, startedAt = Date.now()) => {
+    const epoch = ++generationEpoch.current;
+    const isStale = () => cancelledRef.current || epoch !== generationEpoch.current;
     setGenerationFailure(null);
     cancelledRef.current = false;
     setCancelled(false);
@@ -366,18 +416,54 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
     let attempt = 0;
 
+    // Incremental preview: download newly ready shas in the background into `cache`, shown only through `partial`.
+    const cache = new Map<string, Blob>();
+    const preview = new AbortController();
+    previewController.current?.abort();
+    previewController.current = preview;
+    let latest: EngineProgress | null = null;
+    let lastSeq = -1;
+    let bubbles: AiPartialPreview["bubbles"];
+    let fetchChain: Promise<unknown> = Promise.resolve();
+    const dropPreview = () => {
+      preview.abort();
+      if (previewController.current === preview) previewController.current = null;
+      setPartial(null);
+    };
+    const publishPartial = () => {
+      if (isStale() || preview.signal.aborted || !latest) return;
+      const files = new Map<string, Blob>();
+      for (const item of latest.ready) {
+        const blob = cache.get(item.sha256);
+        if (blob) files.set(item.assetPath, blob);
+      }
+      setPartial({ plan: latest.plan, ready: latest.ready, files, bubbles });
+    };
+    const applyProgress = (progress: EngineProgress | undefined) => {
+      if (!progress || !Array.isArray(progress.ready) || progress.seq === lastSeq) return;
+      lastSeq = progress.seq;
+      latest = progress;
+      if (!bubbles && progress.bubbles?.final === true) bubbles = progress.bubbles; // compose bubbles exactly once
+      publishPartial();
+      fetchChain = fetchChain
+        .then(() => fetchReadyAssets(jobId, progress.ready, cache, preview.signal))
+        .then(publishPartial, () => { /* best effort: the final download retries every file */ });
+    };
+
     const pollOnce = async () => {
-      if (cancelledRef.current) return;
+      if (isStale()) return;
       try {
-        const status = await getAiJobStatus(jobId);
-        if (cancelledRef.current) return;
+        const status = await getAiJobStatus(jobId, { progress: true });
+        if (isStale()) return;
         setJobStatus(status);
+        if (!status.done) applyProgress(status.progress);
 
         if (status.done) {
           pollingJobIdRef.current = null;
           setPollingJobId(null);
           clearActiveJob();
           if (status.status === "failed") {
+            dropPreview();
             failGeneration(undefined, status.issues[0]?.kind);
             const firstIssue = status.issues[0]?.whatKo;
             setError(firstIssue || "AI 테마 생성이 실패했습니다.");
@@ -385,8 +471,13 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           }
           setDownloading(true);
           try {
-            const result = await downloadAiJobResult(jobId);
-            if (cancelledRef.current) return;
+            const controller = new AbortController();
+            generationController.current = controller;
+            await fetchChain; // settle in-flight preview fetches so the final download reuses them
+            if (isStale() || controller.signal.aborted) return;
+            const result = await downloadAiJobResult(jobId, { reuse: cache, signal: controller.signal });
+            if (isStale() || controller.signal.aborted) return;
+            dropPreview();
             setStaged({
               source: "engine",
               jobId,
@@ -399,12 +490,13 @@ export function useAiJob(options: UseAiJobOptions = {}) {
             setUnreadReady(!panelOpenRef.current);
             setNotice("결과를 불러왔습니다. 확인 후 /edit에 적용할 수 있습니다.");
           } catch (downloadCause) {
-            if (!cancelledRef.current) {
+            if (!isStale()) {
+              dropPreview();
               failGeneration(downloadCause);
               setError(downloadCause instanceof Error ? downloadCause.message : "결과를 가져오지 못했습니다.");
             }
           } finally {
-            if (!cancelledRef.current) setDownloading(false);
+            if (!isStale()) setDownloading(false);
           }
           return;
         }
@@ -416,10 +508,11 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           void pollOnce();
         }, delay);
       } catch (cause) {
-        if (cancelledRef.current) return;
+        if (isStale()) return;
         pollingJobIdRef.current = null;
         setPollingJobId(null);
         clearActiveJob();
+        dropPreview();
         failGeneration(cause);
         setError(cause instanceof Error ? cause.message : "작업 상태를 조회하지 못했습니다.");
       }
@@ -481,16 +574,18 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       }
     }
     if (!enabled || !restoredJobId || stagedJobIdRef.current === restoredJobId) return;
-    let active = true;
-    const epoch = hydrationEpoch.current;
     setSubmittedRequest(restoredPrompt?.trim() ? { concept: restoredPrompt, quality: restoredQuality, createdAt: restoredAt ?? new Date().toISOString(), mode: "create" } : null);
     setApplied(true);
-    void downloadAiJobResult(restoredJobId).then(result => {
-      if (!active || epoch !== hydrationEpoch.current) return;
+    if (!panelOpen) return;
+    const controller = new AbortController();
+    hydrationController.current = controller;
+    const epoch = hydrationEpoch.current;
+    void downloadAiJobResult(restoredJobId, { signal: controller.signal }).then(result => {
+      if (controller.signal.aborted || epoch !== hydrationEpoch.current) return;
       setStaged({ source: "engine", jobId: restoredJobId, title: result.manifest.plan.titleKo ?? "AI 테마", manifest: result.manifest, files: result.files });
-    }).catch(() => { /* Saved metadata remains usable when the local engine is offline. */ });
-    return () => { active = false; };
-  }, [enabled, restoredJobId, restoredPrompt, restoredQuality, restoredAt]);
+    }).catch(() => { /* Saved metadata remains usable when the engine is offline. */ });
+    return () => controller.abort();
+  }, [enabled, panelOpen, restoredJobId, restoredPrompt, restoredQuality, restoredAt]);
 
   const submit = useCallback(
     async (payload: AiJobSubmitPayload): Promise<boolean> => {
@@ -624,6 +719,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     error,
     notice,
     staged,
+    partial,
     lastJobId,
     canRetry,
     progress,

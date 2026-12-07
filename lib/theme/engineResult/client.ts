@@ -49,7 +49,35 @@ export type EngineJobIssue = {
   whatKo: string;
 };
 
+export type EngineProgressReady = {
+  group: "background" | "character" | "partner" | "kit";
+  role?: string;
+  slotIds: string[];
+  assetPath: string;
+  assetId: string;
+  sha256: string;
+  bytes: number;
+  width: number;
+  height: number;
+};
+
+/** Partial result of a running job (`?progress=1`). Mirrors the engine's `EngineProgress` contract; the manifest stays the source of truth. */
+export type EngineProgress = {
+  seq: number;
+  planReady: boolean;
+  plan?: EngineResultManifest["plan"];
+  ready: EngineProgressReady[];
+  bubbles?: {
+    characterPath?: string;
+    /** null: the job has no partner (settled). Absent: not settled yet. */
+    partnerPath?: string | null;
+    compose?: unknown;
+    final: boolean;
+  };
+};
+
 export type EngineJobStatus = {
+  progress?: EngineProgress;
   revisions?: EngineRevisionSummary[];
   activeRevisionId?: string;
   id: string;
@@ -205,9 +233,10 @@ export async function createAiJob(input: CreateAiJobInput): Promise<{ jobId: str
   return { jobId: payload.jobId, created: Boolean(payload.created) };
 }
 
-export async function getAiJobStatus(jobId: string): Promise<EngineJobStatus> {
-  const response = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}`, {
+export async function getAiJobStatus(jobId: string, options?: { progress?: boolean; signal?: AbortSignal }): Promise<EngineJobStatus> {
+  const response = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}${options?.progress ? "?progress=1" : ""}`, {
     cache: "no-store",
+    ...(options?.signal ? { signal: options.signal } : {}),
   });
   if (!response.ok) {
     throw await readErrorPayload(response, "작업 상태를 조회하지 못했습니다.");
@@ -224,12 +253,69 @@ function jobFileUrl(jobId: string, assetPath: string): string {
   return `/api/ai/jobs/${encodeURIComponent(jobId)}/files/${encodedPath}`;
 }
 
+const FILE_CONCURRENCY = 4;
+
+function waitForRetry(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) { reject(signal.reason); return; }
+    const onAbort = () => { clearTimeout(timer); reject(signal?.reason); };
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/**
+ * Download the ready (final) files of a running job into `cache` (sha256 -> Blob).
+ * Shas already cached are skipped; new shas are fetched once with bounded concurrency and transient retries.
+ * Each fetched Blob is written to `cache` as soon as it arrives, so an abort keeps what was already received.
+ * Returns the shas fetched by this call.
+ */
+export async function fetchReadyAssets(
+  jobId: string,
+  readyItems: readonly Pick<EngineProgressReady, "assetPath" | "sha256">[],
+  cache: Map<string, Blob>,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const pending = new Map<string, string>();
+  for (const item of readyItems) if (!cache.has(item.sha256) && !pending.has(item.sha256)) pending.set(item.sha256, item.assetPath);
+  const queue = [...pending.entries()];
+  const fetched: string[] = [];
+  let next = 0;
+  let stopped = false;
+  async function worker() {
+    while (!stopped && next < queue.length) {
+      signal?.throwIfAborted();
+      const [sha, assetPath] = queue[next++];
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const res = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store", ...(signal ? { signal } : {}) });
+          if (!res.ok) throw await readErrorPayload(res, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
+          const blob = await res.blob();
+          if (signal?.aborted) throw signal.reason;
+          cache.set(sha, blob);
+          fetched.push(sha);
+          break;
+        } catch (error) {
+          if (signal?.aborted) { stopped = true; throw signal.reason; }
+          const transient = error instanceof AiEngineClientError ? [502, 503, 504].includes(error.status) : error instanceof TypeError;
+          if (!transient || attempt >= 2) { stopped = true; throw error; }
+          await waitForRetry(200 * 2 ** attempt, signal);
+        }
+      }
+    }
+  }
+  const results = await Promise.allSettled(Array.from({ length: Math.min(FILE_CONCURRENCY, queue.length) }, () => worker()));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure?.status === "rejected") throw failure.reason;
+  return fetched;
+}
+
 export async function downloadAiJobResult(
   jobId: string,
-  options?: { since?: number; reuse?: ReadonlyMap<string, Blob> },
+  options?: { since?: number; reuse?: ReadonlyMap<string, Blob>; signal?: AbortSignal },
 ): Promise<{ manifest: EngineResultManifest; files: Map<string, Blob>; changes: { since: number; slotIds: string[] } | null }> {
   const query = options?.since === undefined ? "" : `?since=${options.since}`;
-  const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest${query}`, { cache: "no-store" });
+  const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest${query}`, { cache: "no-store", ...(options?.signal ? { signal: options.signal } : {}) });
   if (!manifestRes.ok) {
     throw await readErrorPayload(manifestRes, "결과 매니페스트를 가져오지 못했습니다.");
   }
@@ -247,27 +333,44 @@ export async function downloadAiJobResult(
 
   const manifest = parsed.manifest;
   const files = new Map<string, Blob>();
-  const paths = [...assetPaths];
+  const assetByPath = new Map(manifest.assets.map((asset) => [asset.path, asset]));
+  const groups = new Map<string, string[]>();
+  for (const path of assetPaths) {
+    const key = assetByPath.get(path)?.sha256 ?? `path:${path}`;
+    const group = groups.get(key) ?? [];
+    group.push(path);
+    groups.set(key, group);
+  }
+  const paths = [...groups.entries()];
   let next = 0;
   let stopped = false;
   async function downloadNext() {
     while (!stopped && next < paths.length) {
-      const assetPath = paths[next++];
-      const asset = manifest.assets.find((item) => item.path === assetPath);
-      const reused = asset && options?.reuse?.get(asset.sha256);
-      if (reused) { files.set(assetPath, reused); continue; }
+      options?.signal?.throwIfAborted();
+      const [sha, group] = paths[next++];
+      const assetPath = group[0];
+      const reused = options?.reuse?.get(sha);
+      if (reused) { group.forEach((path) => files.set(path, reused)); continue; }
       for (let attempt = 0; ; attempt++) {
         try {
-          const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store" });
+          const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store", ...(options?.signal ? { signal: options.signal } : {}) });
           if (!fileRes.ok) throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
-          files.set(assetPath, await fileRes.blob());
+          const blob = await fileRes.blob();
+          group.forEach((path) => files.set(path, blob));
           break;
         } catch (error) {
+          if (options?.signal?.aborted) { stopped = true; throw options.signal.reason; }
           const transient = error instanceof AiEngineClientError
             ? [502, 503, 504].includes(error.status)
             : error instanceof TypeError;
           if (!transient || attempt >= 2) { stopped = true; throw error; }
-          await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** attempt));
+          await new Promise<void>((resolve, reject) => {
+            const signal = options?.signal;
+            if (signal?.aborted) { reject(signal.reason); return; }
+            const onAbort = () => { clearTimeout(timer); reject(signal?.reason); };
+            const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, 200 * 2 ** attempt);
+            signal?.addEventListener("abort", onAbort, { once: true });
+          });
         }
       }
     }
