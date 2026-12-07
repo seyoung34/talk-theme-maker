@@ -14,7 +14,11 @@ describe("generation credits", () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: "generation_limit_global_daily" } });
     await expect(reserveGeneration("user-a", "key-three", "generate")).rejects.toBeTruthy();
     await expect(reserveGeneration("user-b", "key-four", "generate")).rejects.toBeTruthy();
-    expect(mocks.notify.mock.calls[0][0].eventId).toBe(mocks.notify.mock.calls[1][0].eventId);
+    const limitAlerts = mocks.notify.mock.calls.filter(([event]) => event.type === "generation.limit_reached");
+    expect(limitAlerts[0][0].eventId).toBe(limitAlerts[1][0].eventId);
+    const engineAlerts = mocks.notify.mock.calls.filter(([event]) => event.type === "engine.cost_limit");
+    expect(engineAlerts).toHaveLength(2);
+    expect(engineAlerts[0][0].eventId).toBe(engineAlerts[1][0].eventId);
   });
   beforeEach(() => vi.clearAllMocks());
   it("scopes a stable request UUID to owner, operation and parent", async () => {
