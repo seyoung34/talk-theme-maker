@@ -4,6 +4,13 @@ import { PasscodeModeControls } from "./PasscodeModeControls";
 
 afterEach(cleanup);
 
+it("uses 44px targets on mobile and preserves desktop sizing", () => {
+  const { rerender } = render(<PasscodeModeControls mobile visible mode="number" onChange={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "숫자" }).className).toContain("min-h-11 min-w-11");
+  rerender(<PasscodeModeControls visible mode="number" onChange={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "숫자" }).className).toContain("min-h-9 min-w-10");
+});
+
 it("exposes mode buttons only while visible and reports the selected mode", () => {
   const change = vi.fn();
   const { rerender } = render(<PasscodeModeControls visible mode="number" onChange={change} />);
