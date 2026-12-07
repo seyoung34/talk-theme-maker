@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const billing = vi.hoisted(() => ({ findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), settleGenerationStatus: vi.fn(), generationError: vi.fn() }));
+vi.mock("@/lib/billing/generationCredits", () => billing);
+const consent = vi.hoisted(() => ({ requireAiConsent: vi.fn() }));
+vi.mock("@/lib/theme/server/aiConsentGate", () => consent);
 
 const mocks = vi.hoisted(() => ({
   getCurrentAdmin: vi.fn(),
@@ -22,9 +26,15 @@ describe("AI engine proxy routes", () => {
   const fetchSpy = vi.fn();
 
   beforeEach(() => {
+    consent.requireAiConsent.mockReset();
+    consent.requireAiConsent.mockResolvedValue(null);
+    billing.findGeneration.mockResolvedValue({ id: "db-job", user_id: "admin", kind: "generate" });
+    billing.reserveGeneration.mockResolvedValue({ id: "db-request", status: "reserved" });
     process.env = { ...originalEnv };
     delete process.env.TALKTHEME_ENGINE_URL;
     delete process.env.ENGINE_API_TOKEN;
+    delete process.env.ENGINE_INVOKER_SA_EMAIL;
+    delete process.env.ENGINE_OIDC_AUDIENCE;
     delete process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW;
     delete process.env.ADMIN_QA_BYPASS;
     mocks.getCurrentAdmin.mockReset();
@@ -49,11 +59,38 @@ describe("AI engine proxy routes", () => {
     ).toBe(403);
   });
 
+  it("rejects generation before reserving credits or calling the engine when AI consent is missing", async () => {
+    process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210/";
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: { user_id: "admin-1" }, configured: true });
+    consent.requireAiConsent.mockResolvedValue(Response.json({ code: "AI_CONSENT_REQUIRED" }, { status: 403 }));
+    const form = new FormData();
+    form.set("concept", "치즈 고양이");
+    const response = await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: form }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "AI_CONSENT_REQUIRED" });
+    expect(consent.requireAiConsent).toHaveBeenCalledWith("admin-1");
+    expect(billing.reserveGeneration).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("blocks production when the pilot flag is disabled", async () => {
     vi.stubEnv("NODE_ENV", "production");
     delete process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED;
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
     expect((await getConfig()).status).toBe(403);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("never forwards a production request when engine OIDC is unconfigured", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED = "1";
+    process.env.TALKTHEME_ENGINE_URL = "https://engine.example";
+    process.env.ENGINE_API_TOKEN = "api-secret";
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    const response = await getJob(new Request("http://localhost/api/ai/jobs/job-1"), { params: Promise.resolve({ id: "job-1" }) });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "ENGINE_AUTH_NOT_CONFIGURED" });
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
@@ -118,7 +155,7 @@ describe("AI engine proxy routes", () => {
     expect(await created.json()).toEqual({ jobId: "job-1", created: true });
 
     const firstCall = fetchSpy.mock.calls[0]!;
-    expect(((firstCall[1] as RequestInit).body as FormData).get("idempotencyKey")).toMatch(/^edit-/);
+    expect(((firstCall[1] as RequestInit).body as FormData).get("idempotencyKey")).toBe("db-request");
     expect(firstCall[0]).toBe("http://127.0.0.1:3210/api/engine/jobs");
     expect((firstCall[1] as RequestInit).headers).toMatchObject({
       "X-Owner-Ref": "admin-1",
@@ -209,12 +246,13 @@ describe("AI engine proxy routes", () => {
     form.append("references", new File([jpeg], "b.jpg", { type: "image/jpeg" }));
     form.append("references", new File([webp], "c.webp", { type: "image/webp" }));
     form.append("references", new File([png], "d.png", { type: "image/png" }));
-    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ ok: true })));
+    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ jobId: "job-1" })));
     expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
-    expect((fetchSpy.mock.calls[0][1].body as FormData).get("idempotencyKey")).toBe("client-key-123");
+    expect((fetchSpy.mock.calls[0][1].body as FormData).get("idempotencyKey")).toBe("db-request");
+    expect(billing.reserveGeneration).toHaveBeenCalledWith("admin", "client-key-123", "generate", null, true);
     form.set("idempotencyKey", "short");
     expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
-    expect((fetchSpy.mock.calls[1][1].body as FormData).get("idempotencyKey")).toMatch(/^edit-/);
+    expect((fetchSpy.mock.calls[1][1].body as FormData).get("idempotencyKey")).toBe("db-request");
     for (const data of [new Uint8Array(), jpeg]) {
       const bad = new FormData(); bad.set("concept", "test"); bad.append("references", new File([data], "x.png", { type: "image/png" }));
       const request = new Request("http://localhost", { method: "POST" });

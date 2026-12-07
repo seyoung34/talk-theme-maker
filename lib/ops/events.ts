@@ -1,4 +1,7 @@
 export const opsEventTypes = [
+  "generation.failed",
+  "generation.limit_reached",
+  "generation.reconcile_needed",
   "export.enqueue_failed",
   "export.failed",
   "export.watchdog_timeout",
@@ -73,9 +76,14 @@ export function createOpsEvent(input: CreateOpsEventInput): OpsEvent {
   if (!isOpsSource(input.source)) throw new Error("invalid_ops_event_source");
   if (input.entity && !isOpsEntityKind(input.entity.kind)) throw new Error("invalid_ops_event_entity_kind");
 
-  const eventId = normalizeRequired(input.eventId ?? crypto.randomUUID(), "eventId", 240);
   const occurredAt = input.occurredAt ?? new Date().toISOString();
   if (!Number.isFinite(Date.parse(occurredAt))) throw new Error("invalid_ops_event_time");
+  // enqueue_ops_event is unique on event_id, not dedupe_key. Use the same
+  // bounded identity for both so new request IDs cannot flood the outbox.
+  const limitKey = input.type === "generation.limit_reached"
+    ? `generation.limit_reached:${input.details?.limitScope ?? "global"}:${input.details?.limitSubject ?? "global"}:${Math.floor(Date.parse(occurredAt) / (15 * 60_000))}`
+    : undefined;
+  const eventId = normalizeRequired(limitKey ?? input.eventId ?? crypto.randomUUID(), "eventId", 240);
 
   const entity = input.entity
     ? {
@@ -96,7 +104,7 @@ export function createOpsEvent(input: CreateOpsEventInput): OpsEvent {
     ...(entity ? { entity } : {}),
     summary,
     details: sanitizeDetails(input.details ?? {}),
-    dedupeKey: normalizeRequired(input.dedupeKey ?? eventId, "dedupeKey", 240),
+    dedupeKey: normalizeRequired(limitKey ?? input.dedupeKey ?? eventId, "dedupeKey", 240),
     ...(adminPath ? { adminPath } : {}),
   };
 }

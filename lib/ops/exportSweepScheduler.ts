@@ -24,7 +24,7 @@ export type ScheduledOpsEnvironment = {
 };
 
 type ScheduledOperation = {
-  event: "daily_summary" | "ga4_correction" | "telegram_drain" | "export_sweep";
+  event: "daily_summary" | "ga4_correction" | "telegram_drain" | "export_sweep" | "generation_sweep";
   url: string;
 };
 
@@ -49,6 +49,7 @@ export async function runScheduledOps(
     : [
       { event: "telegram_drain", url: telegramDrainUrl },
       { event: "export_sweep", url: exportSweepUrl },
+      { event: "generation_sweep", url: "https://internal/api/internal/ops/generation/sweep" },
     ];
 
   const failures: string[] = [];

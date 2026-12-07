@@ -1,4 +1,5 @@
 "use client";
+import { systemTemplateMergeMessage } from "../systemTemplateMergeNotice";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
 import { useEffect, type Dispatch, type SetStateAction } from "react";
@@ -345,7 +346,8 @@ export function useEditorBootstrap({
             seedRoleDraft?.(createRoleDraftFromView(variantDraft, payload.platform, savedTemplate.baseTemplateId));
           }
           setActiveSystemTemplate({ ...(merged ? { roleMerge: merged.roleMerge } : {}), id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt });
-          setNotice({ tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
+          const mergeMessage = systemTemplateMergeMessage(merged?.roleMerge);
+          setNotice(mergeMessage ? { tone: "warning", message: mergeMessage } : { tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
           setInitialLoadState({ status: "ready" });
         } catch (error) {
           console.error(error);

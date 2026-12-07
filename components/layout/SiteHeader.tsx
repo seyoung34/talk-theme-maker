@@ -120,7 +120,7 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 
             <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
               <Popover.Trigger asChild>
-                <button type="button" className={`flex size-10 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:size-11 ${isOpen || isAccountArea ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-[var(--tt-on-ink)]" : "border-[var(--tt-line)] bg-[var(--tt-surface)] text-[var(--tt-link)] hover:border-[var(--tt-line-strong)]"}`} aria-label={session?.user ? "계정 메뉴 열기" : "로그인 메뉴 열기"} aria-expanded={isOpen}>
+                <button type="button" className={`flex size-11 items-center justify-center rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${isOpen || isAccountArea ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-[var(--tt-on-ink)]" : "border-[var(--tt-line)] bg-[var(--tt-surface)] text-[var(--tt-link)] hover:border-[var(--tt-line-strong)]"}`} aria-label={session?.user ? "계정 메뉴 열기" : "로그인 메뉴 열기"} aria-expanded={isOpen}>
                   <CircleUserRound className="size-5 sm:size-[22px]" strokeWidth={2} aria-hidden="true" />
                 </button>
               </Popover.Trigger>

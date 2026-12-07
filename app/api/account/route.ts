@@ -22,6 +22,7 @@ export async function DELETE(request: Request) {
   }
 
   if (result.status === "blocked") {
+    if (result.reason === "pending_generation") return NextResponse.json({ error: "진행 중인 AI 생성이 끝난 뒤 회원탈퇴를 진행해 주세요." }, { status: 409 });
     if (result.reason === "admin_account") {
       return NextResponse.json({ error: "관리자 계정은 이 화면에서 탈퇴할 수 없습니다." }, { status: 403 });
     }
@@ -35,6 +36,9 @@ export async function DELETE(request: Request) {
   }
 
   console.error(`Failed account deletion step: ${result.step}`, result.cause);
+  if (result.step === "engine_data_deletion") {
+    return NextResponse.json({ error: "AI 생성 데이터 삭제를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요." }, { status: 503 });
+  }
   const error =
     result.step === "pending_export_lookup"
       ? "진행 중인 내보내기 작업을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요."

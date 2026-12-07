@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { findGeneration, settleGenerationStatus } from "@/lib/billing/generationCredits";
 import {
-  buildEngineHeaders,
+  getEngineHeaders,
   fetchEngine,
   readEngineJson,
   engineStatus,
@@ -17,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
 
-  const { baseUrl, token } = getEngineConfig();
+  const { baseUrl } = getEngineConfig();
   if (!baseUrl) return engineNotConfiguredResponse();
 
   const { id } = await params;
@@ -26,10 +27,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   try {
+    const job = await findGeneration(access.ownerRef, id);
+    if (!job) return NextResponse.json({ error: "작업을 찾을 수 없습니다." }, { status: 404 });
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}`, {
       signal: request.signal,
       method: "GET",
-      headers: buildEngineHeaders(access.ownerRef, token),
+      headers: await getEngineHeaders(access.ownerRef),
       cache: "no-store",
     });
     if (!upstream.ok) {
@@ -40,6 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       );
     }
     const payload = (await readEngineJson(upstream)) as Record<string, unknown>;
+    await settleGenerationStatus(job, payload);
     return NextResponse.json(payload, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return engineFetchError(error);

@@ -1,9 +1,10 @@
-export type AccountDeletionBlockReason = "admin_account" | "pending_export" | "pending_payment" | "billing_hold";
+export type AccountDeletionBlockReason = "admin_account" | "pending_export" | "pending_payment" | "billing_hold" | "pending_generation";
 export type AccountDeletionFailureStep =
   | "admin_lookup"
   | "pending_export_lookup"
   | "pending_payment_lookup"
   | "billing_hold_lookup"
+  | "engine_data_deletion"
   | "service_data_deletion"
   | "auth_user_delete"
   | "audit_completion";
@@ -18,6 +19,7 @@ export interface AccountDeletionRepository {
   hasPendingExport(userId: string): Promise<{ value: boolean; error: unknown | null }>;
   hasPendingPayment(userId: string): Promise<{ value: boolean; error: unknown | null }>;
   hasBillingHold(userId: string): Promise<{ value: boolean; error: unknown | null }>;
+  deleteEngineData(userId: string): Promise<{ conflict?: boolean; error: unknown | null }>;
   prepareServiceDataDeletion(userId: string): Promise<{ error: unknown | null }>;
   deleteAuthUser(userId: string): Promise<{ error: unknown | null }>;
   completeDeletionAudit(userId: string): Promise<{ error: unknown | null }>;
@@ -49,7 +51,12 @@ export async function deleteAccount(
   if (billingHold.error) return { status: "failed", step: "billing_hold_lookup", cause: billingHold.error };
   if (billingHold.value) return { status: "blocked", reason: "billing_hold" };
 
+  const engine = await repository.deleteEngineData(userId);
+  if (engine.conflict) return { status: "blocked", reason: "pending_generation" };
+  if (engine.error) return { status: "failed", step: "engine_data_deletion", cause: engine.error };
+
   const preparation = await repository.prepareServiceDataDeletion(userId);
+  if (preparation.error && typeof preparation.error === "object" && "message" in preparation.error && String(preparation.error.message).includes("pending_generation")) return { status: "blocked", reason: "pending_generation" };
   if (preparation.error) return { status: "failed", step: "service_data_deletion", cause: preparation.error };
 
   const deletion = await repository.deleteAuthUser(userId);

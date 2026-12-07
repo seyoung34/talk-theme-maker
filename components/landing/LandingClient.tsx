@@ -613,12 +613,12 @@ function ShowcaseSection() {
               type="button"
               aria-label="이전 테마 보기"
               onClick={() => setSlide((current) => (current === 0 ? lastSlide : current - 1))}
-              className="grid size-10 place-items-center rounded-full border border-[var(--tt-line)] bg-[color-mix(in_srgb,var(--tt-surface)_90%,transparent)] text-[var(--tt-link)] shadow-sm transition hover:bg-[var(--tt-surface)]"
+              className="grid size-11 place-items-center rounded-full border border-[var(--tt-line)] bg-[color-mix(in_srgb,var(--tt-surface)_90%,transparent)] text-[var(--tt-link)] shadow-sm transition hover:bg-[var(--tt-surface)]"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center">
               {showcaseThemes.map((theme, index) => (
                 <button
                   key={theme.label}
@@ -626,8 +626,10 @@ function ShowcaseSection() {
                   aria-label={`${theme.label} 보기`}
                   aria-current={slide === index ? "true" : undefined}
                   onClick={() => setSlide(index)}
-                  className={`h-2 rounded-full transition-all ${slide === index ? "w-5 bg-[var(--tt-link)]" : "w-2 bg-[var(--tt-line)]"}`}
-                />
+                  className="grid size-11 place-items-center rounded-full"
+                >
+                  <span aria-hidden="true" className={`h-2 rounded-full transition-all ${slide === index ? "w-5 bg-[var(--tt-link)]" : "w-2 bg-[var(--tt-line)]"}`} />
+                </button>
               ))}
             </div>
 
@@ -635,7 +637,7 @@ function ShowcaseSection() {
               type="button"
               aria-label="다음 테마 보기"
               onClick={() => setSlide((current) => (current === lastSlide ? 0 : current + 1))}
-              className="grid size-10 place-items-center rounded-full border border-[var(--tt-line)] bg-[color-mix(in_srgb,var(--tt-surface)_90%,transparent)] text-[var(--tt-link)] shadow-sm transition hover:bg-[var(--tt-surface)]"
+              className="grid size-11 place-items-center rounded-full border border-[var(--tt-line)] bg-[color-mix(in_srgb,var(--tt-surface)_90%,transparent)] text-[var(--tt-link)] shadow-sm transition hover:bg-[var(--tt-surface)]"
             >
               <ChevronRight className="w-5 h-5" />
             </button>

@@ -43,6 +43,17 @@ function asset(overrides: Partial<AdminAssetCandidate> = {}): AdminAssetCandidat
 }
 
 describe("admin asset workspace slots", () => {
+  it.each([["tab_background_image", "background", "main_background"], ["theme_icon", "icon", "tab_icon_friends"]] as const)("isolates %s picker without removing export compatibility", (role, kind, legacy) => {
+    const pool = getAdminAssetRecommendationPool({ role, kind }, "android");
+    expect(pool.key).toBe(`android|${kind}|role:${role}`);
+    const candidate = asset({ assetKind: kind, targets: [{ platform: "all", slotRole: legacy, targetKind: "exact_role", enabled: true, priority: 1 }] });
+    expect(selectAdminAssetRecommendationPoolTargetMatch(pool, candidate)).toBeUndefined();
+    expect(getAdminAssetCandidateMatchRank({ role, kind }, candidate, "android", { allowCompatibleExactRole: true })).toBeDefined();
+    const exact = asset({ assetKind: kind, targets: [{ platform: "all", slotRole: role, targetKind: "exact_role", enabled: true, priority: 1 }] });
+    expect(selectAdminAssetRecommendationPoolTargetMatch(pool, exact)).toBeDefined();
+    expect(selectAdminAssetRecommendationPoolTargetMatch(getAdminAssetRecommendationPool({ role: legacy, kind }, "android"), exact)).toBeUndefined();
+  });
+
   it("호환 family는 대표 role과 pool key를 공유하고 그 밖의 슬롯은 분리한다", () => {
     expect(getAdminAssetRecommendationPool({ role: "bubble_you_2", kind: "bubble" }, "android"))
       .toMatchObject({ key: "android|bubble|family:bubble", role: "bubble_me_1" });
@@ -51,7 +62,7 @@ describe("admin asset workspace slots", () => {
     expect(getAdminAssetRecommendationPool({ role: "chat_background", kind: "background" }, "android"))
       .toMatchObject({ key: "android|background|family:background", role: "main_background" });
     expect(getAdminAssetRecommendationPool({ role: "passcode_indicator_1", kind: "icon" }, "android"))
-      .toMatchObject({ key: "android|icon|family:icon", role: "theme_icon" });
+      .toMatchObject({ key: "android|icon|family:icon", role: "tab_icon_friends" });
     expect(getAdminAssetRecommendationPool({ role: "splash", kind: "icon" }, "android").key)
       .toBe("android|icon|role:splash");
     expect(getAdminAssetRecommendationPool({ role: "profile_image_full_1", kind: "profile" }, "android"))
@@ -59,7 +70,7 @@ describe("admin asset workspace slots", () => {
   });
 
   it("추천 풀에서는 호환 exact target을 같은 rank로 평탄화한다", () => {
-    const pool = getAdminAssetRecommendationPool({ role: "theme_icon", kind: "icon" }, "android");
+    const pool = getAdminAssetRecommendationPool({ role: "tab_icon_friends", kind: "icon" }, "android");
     const compatible = asset({
       targets: [{ platform: "all", slotRole: "passcode_indicator_1", targetKind: "exact_role", priority: 3, enabled: true }],
     });
@@ -72,7 +83,7 @@ describe("admin asset workspace slots", () => {
   });
 
   it("추천 풀도 target 플랫폼 경계를 유지한다", () => {
-    const pool = getAdminAssetRecommendationPool({ role: "theme_icon", kind: "icon" }, "android");
+    const pool = getAdminAssetRecommendationPool({ role: "tab_icon_friends", kind: "icon" }, "android");
     const iosOnly = asset({
       targets: [{ platform: "ios", slotRole: "theme_icon", targetKind: "exact_role", priority: 1, enabled: true }],
     });

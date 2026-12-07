@@ -161,6 +161,22 @@ export async function fetchAiEngineConfig(): Promise<AiEngineConfig> {
   return (await response.json()) as AiEngineConfig;
 }
 
+export async function fetchAiConsent(): Promise<{ consented: boolean; version: string }> {
+  const response = await fetch("/api/ai/consent", { cache: "no-store" });
+  if (!response.ok) throw await readErrorPayload(response, "동의 상태를 확인하지 못했습니다.");
+  const payload = (await response.json()) as { consented?: unknown; version?: unknown };
+  return { consented: payload.consented === true, version: typeof payload.version === "string" ? payload.version : "" };
+}
+
+export async function saveAiConsent(version: string): Promise<void> {
+  const response = await fetch("/api/ai/consent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ transfer: true, rights: true, version }),
+  });
+  if (!response.ok) throw await readErrorPayload(response, "동의를 저장하지 못했습니다.");
+}
+
 export async function createAiJob(input: CreateAiJobInput): Promise<{ jobId: string; created: boolean }> {
   const body = new FormData();
   body.set("concept", input.concept);

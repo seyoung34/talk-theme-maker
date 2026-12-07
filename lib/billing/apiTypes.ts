@@ -56,7 +56,7 @@ export type ExportDownloadLinkResponse = {
 };
 
 /** `credit_ledger.type`의 DB CHECK 제약과 같은 값이어야 한다. */
-export type CreditLedgerType = "purchase" | "export" | "promotion" | "refund";
+export type CreditLedgerType = "purchase" | "export" | "promotion" | "refund" | "generation";
 
 export type CreditLedgerEntryDto = {
   id: string;

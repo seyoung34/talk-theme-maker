@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject,
 import { ImageOff, LoaderCircle, Maximize2, Minimize2, Plus, Sliders, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
+import { SplashComposeControl } from "./SplashComposeControl";
 import { getCandidateLayoutKind, getMobileCandidatePageCount, getMobileCandidatePageIndex, mobileCandidatePageSize } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
@@ -434,6 +435,8 @@ function ImageControls({
   templateId,
   template,
   candidateGridExpanded = false,
+  colors,
+  adminAssets,
   hasMoreAdminAssets,
   isLoadingAdminAssets,
   onLoadMoreAdminAssets,
@@ -600,6 +603,7 @@ function ImageControls({
 
   return (
     <div className="grid gap-3">
+      <SplashComposeControl {...{ slot, slots, uploads, colors, selections, templateId, template, adminAssets, onUpload }} />
       {isLoadingAdminAssets && !candidates.some((candidate) => candidate.source === "admin") ? (
         <div role="status" aria-busy="true" className="flex items-center gap-2 rounded-xl bg-tt-surface-quiet px-3 py-3 text-xs font-semibold text-tt-ink-soft">
           <LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true" />
