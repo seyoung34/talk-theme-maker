@@ -11,6 +11,20 @@ import { createSolidPng } from "./fixtures/image";
  * 데스크톱 스펙이 담당한다.
  */
 test.describe("모바일 편집기", () => {
+  test("full 시트에서 한 번에 프리뷰로 돌아간다", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/edit");
+    const handle = page.getByRole("button", { name: "편집 패널 펼치기" });
+    await expect(handle).toBeVisible();
+    const box = await handle.boundingBox();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width / 2, 140, { steps: 15 });
+    await page.mouse.up();
+    await page.getByRole("button", { name: "프리뷰 보기", exact: true }).click();
+    await expect(page.getByRole("button", { name: "편집 패널 펼치기" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "프리뷰 보기", exact: true })).toBeHidden();
+  });
   test("합성 레시피를 다시 편집하지 않고 새 말풍선으로 시작한다", async ({ page }) => {
     await page.goto("/edit");
     await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();

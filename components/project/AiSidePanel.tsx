@@ -474,6 +474,7 @@ export function AiSidePanel({
       onScroll={onScrollActivity}
     >
       {consentDialog}
+      {presentation === "mobile" && isGenerating ? <div role="status" className="sticky top-0 z-20 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs font-bold text-tt-ink">{downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}</div> : null}
 
       {submittedRequest && (
         <div className="tt-ai-request">
@@ -599,7 +600,11 @@ export function AiSidePanel({
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
       {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupPanel ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} />}
       <form onSubmit={handleSubmit} className="tt-ai-composer">
-        {config?.billing && <p className="text-xs">{aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null ? `수정 비용 확인 중` : `수정 예상 ${config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost}크레딧 · 무료 수정 ${config.billing.freeRevisionsRemaining}회 남음` : `생성 예상 ${config.billing.generateCost}크레딧`} · 보유 {config.billing.credits}크레딧</p>}
+        {config?.billing && (presentation === "mobile" ? <div aria-label="크레딧 요약" className="grid gap-1 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs text-tt-ink">
+          <span>{aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null ? "수정 비용 확인 중" : `수정 예상 ${config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost}크레딧` : `생성 예상 ${config.billing.generateCost}크레딧`} · 보유 {config.billing.credits}크레딧</span>
+          {aiProject && !newGeneration && config.billing.freeRevisionsRemaining !== null ? <span>무료 수정 {config.billing.freeRevisionsRemaining}회 남음</span> : null}
+          {config.billing.credits < (aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null || config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost : config.billing.generateCost) ? <span role="status">크레딧이 부족해요. 충전 후 요청해 주세요.</span> : null}
+        </div> : <p className="text-xs">{aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null ? `수정 비용 확인 중` : `수정 예상 ${config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost}크레딧 · 무료 수정 ${config.billing.freeRevisionsRemaining}회 남음` : `생성 예상 ${config.billing.generateCost}크레딧`} · 보유 {config.billing.credits}크레딧</p>)}
         {previews.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {previews.map((src, index) => (

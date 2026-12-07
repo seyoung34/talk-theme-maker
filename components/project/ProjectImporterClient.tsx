@@ -2075,7 +2075,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
                 onExport={() => requestExport()}
               />
-              {activeSection === "passcode" && platform === "android" ? <div className="relative flex h-12 shrink-0 items-center justify-center"><PasscodeModeControls visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
+              {activeSection === "passcode" && platform === "android" ? <div className="absolute inset-x-16 top-14 z-20 flex justify-center"><PasscodeModeControls mobile visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
               <div
                 className="relative flex-1 min-h-0 overflow-hidden"
                 style={{
@@ -2110,6 +2110,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 onLiveHeightChange={setMobileSheetLiveHeight}
                 ariaLabel={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
               >
+                {mobileSheetSnap === "full" ? <button type="button" className="min-h-11 shrink-0 rounded-xl border border-tt-line bg-tt-surface px-4 text-sm font-bold text-tt-ink" onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("collapsed"); }}>프리뷰 보기</button> : null}
                 {showAiSettings && roleDraftEnabled ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
                   <MobileAiSheetContent onEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }}>
                     <AiSidePanel initialQuality={initialAiQuality} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />

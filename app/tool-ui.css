@@ -413,7 +413,7 @@
 .tt-ai-drawer-mobile textarea, .tt-ai-drawer-mobile input { font-size: 16px; min-width: 0; }
 .tt-ai-drawer-mobile select { font-size: 16px; min-height: 44px; }
 .tt-ai-drawer-mobile .tt-ai-reference-remove { min-height: 16px; }
-.tt-ai-drawer-mobile .tt-ai-reference-remove::after { content: ""; position: absolute; width: 44px; height: 44px; }
+.tt-ai-drawer-mobile .tt-ai-reference-remove::after { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; }
 .tt-ai-drawer-mobile .tt-ai-gallery-grid { flex-wrap: wrap; }
 
 .tt-ai-drawer-mobile .tt-ai-followup-form { position: static; bottom: 0; z-index: 1; display: flex; gap: 8px; background: var(--tt-surface); padding: 8px 0 max(8px, env(safe-area-inset-bottom)); }
