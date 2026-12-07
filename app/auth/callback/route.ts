@@ -4,6 +4,7 @@ import { claimSignupBonusWithClient, isSignupBonusUnavailableError } from "@/lib
 import { readMinimumAgeConfirmationFromSearchParams, readPolicyConsentFromSearchParams, recordCurrentPolicyConsents, recordMinimumAgeConfirmation } from "@/lib/policies/consent";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/supabase/config";
+import { aiGenerationConsentVersion, recordAiGenerationConsent } from "@/lib/policies/aiConsent";
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
     if (error) return redirectToLogin(next, "인증 링크가 만료됐거나 이미 사용됐습니다. 인증 메일을 다시 요청해 주세요.");
     if (policyConsentSource) await recordCurrentPolicyConsents(supabase, policyConsentSource);
     else if (minimumAgeConfirmationSource) await recordMinimumAgeConfirmation(supabase, minimumAgeConfirmationSource);
+    if (policyConsentSource && url.searchParams.get("aiConsent") === aiGenerationConsentVersion) await recordAiGenerationConsent(supabase);
     await claimSignupBonusAfterAuth(supabase);
   } catch {
     return redirectToLogin(next, "인증을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");

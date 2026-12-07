@@ -1,22 +1,23 @@
 import { isAuthApiError, isAuthSessionMissingError, type SupabaseClient } from "@supabase/supabase-js";
 import { currentPolicyVersions, minimumAgeConfirmationVersion, recordCurrentPolicyConsents } from "@/lib/policies/consent";
+import { aiGenerationConsentVersion, recordAiGenerationConsent } from "@/lib/policies/aiConsent";
 
 export const signupConsentExpectedUserHeader = "x-expected-user-id";
 
 /** 사용자가 화면에서 보고 명시적으로 동의한 정책·연령 확인 버전. 서버는 이 값이 현재 버전과 같을 때만 기록한다. */
-export type SignupConsentAcceptance = { termsVersion: string; privacyVersion: string; minimumAgeVersion: string };
+export type SignupConsentAcceptance = { termsVersion: string; privacyVersion: string; minimumAgeVersion: string; aiVersion: string };
 
 export function currentSignupConsentAcceptance(): SignupConsentAcceptance {
-  return { termsVersion: currentPolicyVersions.terms, privacyVersion: currentPolicyVersions.privacy, minimumAgeVersion: minimumAgeConfirmationVersion };
+  return { termsVersion: currentPolicyVersions.terms, privacyVersion: currentPolicyVersions.privacy, minimumAgeVersion: minimumAgeConfirmationVersion, aiVersion: aiGenerationConsentVersion };
 }
 
 /** malformed: 본문 형식 오류, version_mismatch: 화면에 보인 버전이 서버의 현재 버전과 다름(정책 개정 등). */
 export function checkSignupConsentAcceptance(body: unknown): "ok" | "malformed" | "version_mismatch" {
   if (!body || typeof body !== "object") return "malformed";
-  const { termsVersion, privacyVersion, minimumAgeVersion } = body as Record<string, unknown>;
-  if (typeof termsVersion !== "string" || typeof privacyVersion !== "string" || typeof minimumAgeVersion !== "string") return "malformed";
+  const { termsVersion, privacyVersion, minimumAgeVersion, aiVersion } = body as Record<string, unknown>;
+  if (typeof termsVersion !== "string" || typeof privacyVersion !== "string" || typeof minimumAgeVersion !== "string" || typeof aiVersion !== "string") return "malformed";
   const current = currentSignupConsentAcceptance();
-  return termsVersion === current.termsVersion && privacyVersion === current.privacyVersion && minimumAgeVersion === current.minimumAgeVersion ? "ok" : "version_mismatch";
+  return termsVersion === current.termsVersion && privacyVersion === current.privacyVersion && minimumAgeVersion === current.minimumAgeVersion && aiVersion === current.aiVersion ? "ok" : "version_mismatch";
 }
 
 export type SignupConsentResult = { status: "recorded" } | { status: "unauthenticated" } | { status: "session_changed" };
@@ -38,5 +39,6 @@ export async function recordEmailSignupConsentForUser(supabase: SupabaseClient, 
   if (!data.user) return { status: "unauthenticated" };
   if (data.user.id !== expectedUserId) return { status: "session_changed" };
   await recordCurrentPolicyConsents(supabase, "email_signup");
+  await recordAiGenerationConsent(supabase);
   return { status: "recorded" };
 }

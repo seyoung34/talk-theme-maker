@@ -17,8 +17,9 @@ describe("recordEmailSignupConsentForUser", () => {
   it("records for the verified signup user only", async () => {
     const { client, upsert } = fakeClient("u1");
     expect(await recordEmailSignupConsentForUser(client, "u1")).toEqual({ status: "recorded" });
-    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert).toHaveBeenCalledTimes(2);
     expect(upsert.mock.calls[0][0].every((row: { source: string }) => row.source === "email_signup")).toBe(true);
+    expect(upsert.mock.calls[1][0]).toMatchObject({ policy_type: "ai_generation" });
   });
 
   it("writes nothing when the session user differs from the expected id (account switched before the write)", async () => {
@@ -56,7 +57,7 @@ describe("recordEmailSignupConsentForUser", () => {
     const b = fakeClient("u2");
     const results = await Promise.all([recordEmailSignupConsentForUser(a.client, "u1"), recordEmailSignupConsentForUser(b.client, "u1")]);
     expect(results.map((r) => r.status)).toEqual(["recorded", "session_changed"]);
-    expect(a.upsert).toHaveBeenCalledTimes(1);
+    expect(a.upsert).toHaveBeenCalledTimes(2);
     expect(b.from).not.toHaveBeenCalled();
   });
 });
@@ -67,6 +68,7 @@ describe("checkSignupConsentAcceptance", () => {
     expect(checkSignupConsentAcceptance(current)).toBe("ok");
     expect(checkSignupConsentAcceptance({ ...current, privacyVersion: "2000-01-01" })).toBe("version_mismatch");
     expect(checkSignupConsentAcceptance({ ...current, minimumAgeVersion: "2000-01-01" })).toBe("version_mismatch");
+    expect(checkSignupConsentAcceptance({ ...current, aiVersion: "old" })).toBe("version_mismatch");
   });
 
   it("rejects missing or malformed bodies", () => {
