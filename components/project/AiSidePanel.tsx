@@ -521,7 +521,7 @@ export function AiSidePanel({
                 </ol>
               )}
 
-              {pollingJobId && (
+              {(pollingJobId || downloading) && (
                 <div className="mt-2.5 flex justify-end">
                   <button
                     type="button"
