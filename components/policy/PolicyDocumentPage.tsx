@@ -14,7 +14,7 @@ export default function PolicyDocumentPage({ document, businessInfo }: { documen
     <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--tt-ink)]">
       <SiteHeader currentPath={`/${document.slug}`} />
       <div className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8 md:py-12">
-        <Link href="/" className="inline-flex items-center gap-2 rounded-full border border-[var(--tt-line)] bg-white px-3.5 py-2 text-xs font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"><ArrowLeft size={15} aria-hidden="true" />서비스로 돌아가기</Link>
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tt-line)] bg-white px-3.5 py-2 text-xs font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"><ArrowLeft size={15} aria-hidden="true" />서비스로 돌아가기</Link>
 
         <header className="relative mt-5 overflow-hidden rounded-[32px] border border-[var(--tt-line)] bg-white/90 px-6 py-8 shadow-[0_24px_70px_rgba(0,0,0,0.1)] sm:px-9 sm:py-10">
           <div className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_68%)]" />
