@@ -207,6 +207,7 @@ function getStepStatusLabel(status: string): string {
 
 export type AiSidePanelProps = {
   presentation?: "desktop" | "mobile";
+  onPromptSubmit?: () => void;
   onDirectEdit?: () => void;
   aiProject?: AiProjectState;
   currentRoleDraft?: RoleDraft;
@@ -233,7 +234,7 @@ export type AiSidePanelProps = {
 
 export function AiSidePanel({
   aiProject, currentRoleDraft, selectedSlot, platform, templateId, onPreviewRevision, onApplyEngineRevision,
-  presentation = "desktop", onDirectEdit, initialQuality = AI_GENERATION_QUALITY,
+  presentation = "desktop", onPromptSubmit, onDirectEdit, initialQuality = AI_GENERATION_QUALITY,
   aiJob,
   applying,
   canUndoAiApply,
@@ -335,6 +336,7 @@ export function AiSidePanel({
     const pendingConcept = concept.trim();
     if (!pendingConcept || isGenerating || applying || submitting.current || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)) return;
     submitting.current = true;
+    onPromptSubmit?.();
     setRouting(true);
     try {
       if (aiProject && !newGeneration) {
@@ -611,7 +613,7 @@ export function AiSidePanel({
                   type="button"
                   aria-label={`${files[index]?.name ?? "이미지"} 삭제`}
                   onClick={() => setFiles((prev) => prev.filter((_, itemIndex) => itemIndex !== index))}
-                  className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full bg-tt-surface/90 text-tt-ink shadow-sm hover:bg-tt-surface"
+                  className="absolute right-0.5 top-0.5 grid size-4 tt-ai-reference-remove place-items-center rounded-full bg-tt-surface/90 text-tt-ink shadow-sm hover:bg-tt-surface"
                 >
                   <X size={10} aria-hidden="true" />
                 </button>

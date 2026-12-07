@@ -106,6 +106,9 @@ describe("MobileEditActionBar", () => {
       rerender(<MobileEditActionBar visible {...base} aiControl={next} />);
       expect(inner()).not.toHaveClass("overflow-hidden");
       rerender(<MobileEditActionBar visible {...base} aiControl={{ ...next, open: true }} />);
+      expect(screen.getByLabelText("AI 결과 준비됨")).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(screen.getByLabelText("AI 결과 준비됨"));
+      expect(aiControl.onOpen).toHaveBeenCalledOnce();
       expect(inner()).toHaveClass("overflow-hidden");
       rerender(<MobileEditActionBar visible {...base} aiControl={{ ...next, resultKey: undefined }} />);
       expect(inner()).toHaveClass("overflow-hidden");

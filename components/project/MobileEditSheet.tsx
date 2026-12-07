@@ -10,10 +10,11 @@ const snapRatio: Record<MobileSheetSnap, number> = {
   full: 0.88,
 };
 
-const collapsedHeightPx = 96;
+// 핸들 + 섹션 탭 + 하단 여백 + 상단 테두리. 프리뷰도 이 높이를 공유한다.
+const collapsedHeightPx = 40 + 52 + 12 + 1;
 
 export const mobileSheetHeight: Record<MobileSheetSnap, string> = {
-  collapsed: `${collapsedHeightPx}px`,
+  collapsed: `calc(${collapsedHeightPx - 12}px + max(12px, env(safe-area-inset-bottom)))`,
   half: "50dvh",
   full: "88dvh",
 };
@@ -58,13 +59,13 @@ export function MobileEditSheet({
   const [viewport, setViewport] = useState<{ height: number; bottom: number } | null>(null);
   useEffect(() => {
     const visual = window.visualViewport;
-    if (!aiMode || !visual) { setViewport(null); return; }
+    if (!visual) { setViewport(null); return; }
     const update = () => setViewport({ height: visual.height, bottom: Math.max(0, window.innerHeight - visual.height - visual.offsetTop) });
     update();
     visual.addEventListener("resize", update);
     visual.addEventListener("scroll", update);
     return () => { visual.removeEventListener("resize", update); visual.removeEventListener("scroll", update); };
-  }, [aiMode]);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -78,7 +79,7 @@ export function MobileEditSheet({
   }, [snap, onSnapChange]);
 
   const nearestSnap = (heightPx: number): MobileSheetSnap => {
-    const viewport = (aiMode && window.visualViewport?.height) || window.innerHeight || 1;
+    const viewport = window.visualViewport?.height || window.innerHeight || 1;
     const ratio = heightPx / viewport;
     return snapOrder.reduce((closest, candidate) =>
       Math.abs(snapRatio[candidate] - ratio) < Math.abs(snapRatio[closest] - ratio) ? candidate : closest,
@@ -98,7 +99,7 @@ export function MobileEditSheet({
     if (!state) return;
     const delta = state.startY - event.clientY;
     if (Math.abs(delta) > tapThreshold) state.moved = true;
-    const viewport = (aiMode && window.visualViewport?.height) || window.innerHeight || 1;
+    const viewport = window.visualViewport?.height || window.innerHeight || 1;
     const min = Math.max(collapsedHeightPx, snapRatio.collapsed * viewport);
     const max = snapRatio.full * viewport;
     const nextHeight = Math.min(max, Math.max(min, state.startHeight + delta));
@@ -144,7 +145,7 @@ export function MobileEditSheet({
       role="region"
       aria-label={ariaLabel ?? "편집 패널"}
       className="!duration-[var(--tt-time-settle)] !ease-[var(--tt-ease-settle)] motion-reduce:!duration-[var(--tt-time-reduced)] fixed inset-x-0 bottom-0 z-40 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-t-tt-panel border-t border-tt-line bg-tt-surface shadow-[0_-16px_48px_rgb(0_0_0_/_0.18)]"
-      style={{ height: heightStyle, ...(aiMode && viewport ? { bottom: viewport.bottom, maxHeight: viewport.height * 0.88 } : {}), transition: liveHeight != null ? "none" : "height var(--tt-time-control) var(--tt-ease-layout)" }}
+      style={{ height: heightStyle, ...(viewport ? { bottom: viewport.bottom, maxHeight: viewport.height * 0.88 } : {}), transition: liveHeight != null ? "none" : "height var(--tt-time-control) var(--tt-ease-layout)" }}
     >
       <button
         type="button"
