@@ -243,13 +243,13 @@ function MobileSlotOption({ slot, selected, status, appliedTitle, warning, linke
         ) : (
           <span className="shrink-0 truncate text-[10.5px] font-medium text-[#94a3b8]">{appliedTitle ?? status}</span>
         )}
-        {slot.note ? <span className="w-[13px] shrink-0" aria-hidden="true" /> : null}
+        {slot.note ? <span className="w-11 shrink-0" aria-hidden="true" /> : null}
       </button>
       {slot.note ? (
         <>
           <button
             type="button"
-            className={`absolute right-2 top-1/2 -translate-y-1/2 grid size-10 shrink-0 place-items-center rounded-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${tooltipOpen ? "text-tt-link" : "text-[#cbd5e1] hover:text-[#64748b]"}`}
+            className={`absolute right-2 top-1/2 -translate-y-1/2 grid size-11 shrink-0 place-items-center rounded-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${tooltipOpen ? "text-tt-link" : "text-[#cbd5e1] hover:text-[#64748b]"}`}
             aria-label={`${slot.label} 설명`}
             aria-expanded={tooltipOpen}
             onClick={(event) => {

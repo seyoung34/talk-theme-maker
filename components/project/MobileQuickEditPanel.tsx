@@ -265,6 +265,12 @@ function ColorControls({
   // 프리뷰·내보내기와 어긋나고, 그 값에서 편집을 시작하는 순간 연동이 끊긴다.
   const value = getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
   const hex = themeColorRgbHex(value);
+  const [hexDraft, setHexDraft] = useState(hex);
+  useEffect(() => setHexDraft(hex), [hex, slot.id]);
+  const commitHex = () => {
+    if (/^#?[0-9a-fA-F]{6}$/.test(hexDraft)) onColorChange(slot, setThemeColorRgb(value, hexDraft));
+    else setHexDraft(hex);
+  };
   const alpha = themeColorAlphaPercent(value);
   // iOS CSS는 색상 코드에 알파를 담지 못한다. 표현할 자리가 없는 슬롯에 슬라이더를 보여 주면
   // 사용자가 조작한 투명도가 내보내기에서 조용히 사라진다.
@@ -294,11 +300,13 @@ function ColorControls({
         <input
           id={`mqe-hex-${slot.id}`}
           type="text"
-          value={hex}
+          value={hexDraft}
           inputMode="text"
           spellCheck={false}
-          className="w-24 min-w-0 shrink-0 rounded-xl border border-[#d1d5db] bg-white px-3 py-2.5 font-mono text-sm font-semibold text-[#0f172a] focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
-          onChange={(event) => onColorChange(slot, setThemeColorRgb(value, event.currentTarget.value))}
+          className="w-24 min-w-0 shrink-0 rounded-xl border border-[#d1d5db] bg-white px-3 py-2.5 font-mono text-base lg:text-sm font-semibold text-[#0f172a] focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
+          onChange={(event) => setHexDraft(event.currentTarget.value)}
+          onBlur={commitHex}
+          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitHex(); } }}
         />
 
       {alphaSupported ? <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -308,11 +316,11 @@ function ColorControls({
           max={100}
           step={1}
           value={alpha}
-          className="w-0 min-w-0 flex-1 accent-tt-ink"
+          className="h-11 w-0 min-w-0 flex-1 accent-tt-ink lg:h-auto"
           onChange={(event) => onColorChange(slot, setThemeColorAlpha(value, Number(event.currentTarget.value)))}
           aria-label="투명도"
         />
-        <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#334155]">{Math.round(alpha)}%</span>
+        <span className="w-9 shrink-0 text-right text-xs lg:text-[11px] font-bold text-[#334155]">{Math.round(alpha)}%</span>
       </div> : null}
       </div>
 
@@ -591,7 +599,7 @@ function ImageControls({
           <button
             type="button"
             aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
-            className="absolute right-0.5 top-0.5 z-10 grid size-5 place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444]"
+            className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:size-11 after:content-[''] place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444]"
             onClick={() => onRemoveUpload(slot, candidate.id)}
           >
             <X size={12} strokeWidth={2.5} aria-hidden="true" />

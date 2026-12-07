@@ -83,7 +83,8 @@ describe("AiSidePanel", () => {
   it("uses maximum quality for a new request even after restoring lower quality", async () => {
     const { result } = renderHook(() => useAiJob({ enabled: false }));
     const submit = vi.fn(async () => true);
-    render(<AiSidePanel {...createProps()} initialQuality={1} aiJob={{ ...result.current, submit, notice: "결과를 불러왔습니다. 확인해 주세요." }} />);
+    const onPromptSubmit = vi.fn();
+    render(<AiSidePanel {...createProps()} presentation="mobile" onPromptSubmit={onPromptSubmit} initialQuality={1} aiJob={{ ...result.current, submit, notice: "결과를 불러왔습니다. 확인해 주세요." }} />);
     expect(screen.queryByText(/결과를 불러왔습니다/)).toBeNull();
     const textarea = screen.getByRole("textbox", { name: "테마 컨셉" });
     expect(textarea.parentElement).toHaveClass("tt-ai-composer-bar");
@@ -91,6 +92,7 @@ describe("AiSidePanel", () => {
     fireEvent.change(textarea, { target: { value: "고양이" } });
     fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
     await waitFor(() => expect(submit).toHaveBeenCalledWith(expect.objectContaining({ concept: "고양이", quality: 4, mode: "create" })));
+    expect(onPromptSubmit).toHaveBeenCalledOnce();
   });
 
   beforeEach(() => {

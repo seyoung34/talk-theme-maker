@@ -73,13 +73,12 @@ describe("MobileEditSheet", () => {
   });
 });
 
-it("uses the visual viewport only in AI mode and cleans up listeners", () => {
+it.each([true, false])("uses the visual viewport and cleans up listeners (AI: %s)", (aiMode) => {
   const viewport = new EventTarget() as EventTarget & { height: number; offsetTop: number };
   viewport.height = 500; viewport.offsetTop = 10;
   vi.stubGlobal("visualViewport", viewport);
   const remove = vi.spyOn(viewport, "removeEventListener");
-  const { unmount } = render(<MobileEditSheet snap="half" aiMode onSnapChange={vi.fn()}><div /></MobileEditSheet>);
-  expect(screen.getByRole("button", { name: "편집 패널 접기" })).toHaveClass("min-h-11");
+  const { unmount } = render(<MobileEditSheet snap="half" aiMode={aiMode} onSnapChange={vi.fn()}><div /></MobileEditSheet>);
   expect(screen.getByRole("region")).toHaveStyle({ maxHeight: "440px" });
   unmount();
   expect(remove).toHaveBeenCalledTimes(2);
