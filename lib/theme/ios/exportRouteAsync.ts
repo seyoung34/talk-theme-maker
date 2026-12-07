@@ -8,6 +8,7 @@ import {
   isBillingHoldError,
   isExportAlreadyInProgressError,
   isInsufficientCreditsError,
+  isExportDailyLimitError,
   markExportJobBackend,
   prepareExportJobIdentity,
   reserveCreditForExport,
@@ -28,6 +29,7 @@ export async function handleAsyncIosExportRequest(request: Request) {
   const startedAt = performance.now();
   let userId: string | null = null;
   let exportJobId: string | null = null;
+  let creditCost: number | null = null;
   let mode: "theme-zip" | "ktheme" = "ktheme";
 
   try {
@@ -95,6 +97,7 @@ export async function handleAsyncIosExportRequest(request: Request) {
     await markExportJobBackend({ userId, exportJobId, backend: "cloud_run" });
 
     const identity = await prepareExportJobIdentity({ userId, exportJobId, exportName });
+    creditCost = identity.creditCost;
     if (!identity.themeIdentifier) {
       throw new IosExportRequestError("missing_theme_identifier", "iOS 테마 식별자를 발급하지 못했습니다.", 500);
     }
@@ -149,13 +152,13 @@ export async function handleAsyncIosExportRequest(request: Request) {
     })}`);
 
     return NextResponse.json(
-      { exportJobId, exportNumber: identity.exportNumber, status: "queued" },
+      { exportJobId, creditCost, exportNumber: identity.exportNumber, status: "queued" },
       { status: 202 },
     );
   } catch (error) {
     if (error instanceof IosBuildEnqueueError && error.code === "build_cancelled") {
       console.info(`[ios-export] ${JSON.stringify({ event: "cancelled_during_enqueue", exportJobId, mode })}`);
-      return NextResponse.json({ exportJobId, status: "cancelled" }, { status: 202 });
+      return NextResponse.json({ exportJobId, creditCost, status: "cancelled" }, { status: 202 });
     }
     if (error instanceof IosBuildEnqueueError && error.ambiguous && userId && exportJobId) {
       setObservationStage("jobs_enqueue", "database", exportJobId);
@@ -167,7 +170,7 @@ export async function handleAsyncIosExportRequest(request: Request) {
         recoveryReason: "ambiguous_cloud_run_response",
       }).catch(() => { recordOperationFailure("jobs_enqueue_failed"); });
       console.warn(`[ios-export] ${JSON.stringify({ event: "enqueue_ambiguous", exportJobId, mode })}`);
-      return NextResponse.json({ exportJobId, status: "queued", recoveryPending: true }, { status: 202 });
+      return NextResponse.json({ exportJobId, creditCost, status: "queued", recoveryPending: true }, { status: 202 });
     }
     const failure = classifyFailure(error);
     if (failure.status >= 500) recordOperationFailure(error instanceof IosBuildEnqueueError ? error.code : failure.code, failure.status, error);
@@ -193,7 +196,7 @@ export async function handleAsyncIosExportRequest(request: Request) {
       errorCode: failure.code,
     })}`);
     if (failureEvent) safeTelemetry(() => scheduleOpsEvent(failureEvent));
-    return NextResponse.json({ error: failure.message, reason: failure.code, ...(refunded ? { refunded: true } : {}) }, { status: failure.status });
+    return NextResponse.json({ error: failure.message, reason: failure.code, ...(refunded ? { refunded: creditCost !== 0, freeQuotaRestored: creditCost === 0, creditCost } : {}) }, { status: failure.status });
   }
 }
 
@@ -217,6 +220,7 @@ function classifyFailure(error: unknown) {
   if (error instanceof IosExportRequestError) return { code: error.code, message: error.message, status: error.status };
   if (error instanceof CatalogExportResolutionError) return { code: error.code, message: error.message, status: error.status };
   if (error instanceof IosBuildEnqueueError) return { code: "enqueue_failed", message: "내보내기 작업을 시작하지 못했습니다.", status: 502 };
+  if (isExportDailyLimitError(error)) return { code: "export_daily_limit", message: "오늘의 무료 내보내기 횟수를 모두 사용했습니다.", status: 429 };
   if (isInsufficientCreditsError(error)) return { code: "insufficient_credits", message: "크레딧이 부족합니다.", status: 402 };
   if (isBillingHoldError(error)) return { code: "billing_hold", message: "환불 조정 중인 계정입니다. 고객지원에 문의해 주세요.", status: 409 };
   if (isExportAlreadyInProgressError(error)) return { code: "export_already_in_progress", message: "이미 진행 중인 내보내기가 있습니다. 완료 후 다시 시도해 주세요.", status: 409 };

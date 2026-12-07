@@ -4,7 +4,6 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { normalizeTemplateAttribution } from "@/lib/theme/export/templateAttribution";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
 
-export const exportCreditCost = 1;
 export const signupBonusCampaignKey = "signup_bonus_v1";
 export type SignupBonusCampaignStatus = "active" | "inactive";
 
@@ -33,7 +32,24 @@ export type ExportEnqueueState =
   | "settled";
 
 type ReservationRow = { export_job_id: string; balance: number };
-type ExportIdentityRow = { export_number: number; application_id: string | null; theme_identifier: string | null; export_name: string | null };
+type ExportIdentityRow = { export_number: number; application_id: string | null; theme_identifier: string | null; export_name: string | null; credit_cost: number };
+
+export type ExportQuota = { used: number; limit: number; remaining: number; resetsAt: string; overflowMode: "credit" | "block" };
+
+export async function getExportQuota(userId: string): Promise<ExportQuota> {
+  const { data, error } = await createAdminClient().rpc("get_export_quota", { p_user_id: userId });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || !Number.isInteger(row.used) || !Number.isInteger(row.limit) || !Number.isInteger(row.remaining)
+    || typeof row.resets_at !== "string" || !["credit", "block"].includes(row.overflow_mode)) {
+    throw new Error("export_quota_invalid");
+  }
+  return { used: row.used, limit: row.limit, remaining: row.remaining, resetsAt: row.resets_at, overflowMode: row.overflow_mode };
+}
+
+export function isExportDailyLimitError(error: unknown) {
+  return hasErrorMessage(error, "export_daily_limit");
+}
 
 export type CurrentUserLookup =
   | { status: "authenticated"; user: User }
@@ -210,12 +226,13 @@ export async function prepareExportJobIdentity({
     .update({ export_name: exportName.slice(0, 120) })
     .eq("id", exportJobId)
     .eq("user_id", userId)
-    .select("export_number,application_id,theme_identifier,export_name")
+    .select("export_number,application_id,theme_identifier,export_name,credit_cost")
     .single();
   if (error) throw error;
   const row = data as ExportIdentityRow;
   return {
     exportNumber: Number(row.export_number),
+    creditCost: row.credit_cost,
     applicationId: row.application_id,
     themeIdentifier: row.theme_identifier,
     exportName: row.export_name,
