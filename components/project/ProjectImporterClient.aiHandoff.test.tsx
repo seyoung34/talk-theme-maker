@@ -217,7 +217,7 @@ describe("ProjectImporterClient AI handoff", () => {
     renderResult.rerender(<ProjectImporterClient mode="user" />);
     await waitFor(() => expect(harness.resume).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("sheet")).toHaveAttribute("data-snap", "half");
-    expect(screen.getByText("직접 편집")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "편집 패널로 돌아가기" })).toBeInTheDocument();
     renderResult.rerender(<ProjectImporterClient mode="user" />);
     expect(harness.resume).toHaveBeenCalledTimes(1);
   });
