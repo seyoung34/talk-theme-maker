@@ -185,7 +185,7 @@ function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: n
           <h3 className="text-lg font-black tracking-[-0.01em] text-[var(--color-on-background)] sm:text-xl">{step.title}</h3>
         </div>
         {step.hardStep ? (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#fff8e1] px-3 py-1 text-[11px] font-black text-[#8a6a10]"><AlertTriangle size={12} aria-hidden="true" />가장 헷갈리는 곳</span>
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1 text-[11px] font-black text-[var(--tt-ink-soft)]"><AlertTriangle size={12} aria-hidden="true" />가장 헷갈리는 곳</span>
         ) : null}
         <p className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">{step.caption}</p>
       </div>
@@ -256,7 +256,7 @@ function PlatformManual({ platform }: { platform: GuidePlatform }) {
 
   return (
     <div className="pt-7">
-      <div className={`relative overflow-hidden rounded-[18px] border px-5 py-6 shadow-[0_18px_42px_rgba(0,0,0,0.06)] sm:px-7 sm:py-7 ${isAndroid ? "border-[#bdeeda] bg-[#eafaf1]" : "border-[var(--tt-line)] bg-[#e3efff]"}`}>
+      <div className={`relative overflow-hidden rounded-[18px] border px-5 py-6 shadow-[0_18px_42px_rgba(0,0,0,0.06)] sm:px-7 sm:py-7 ${isAndroid ? "border-[#bdeeda] bg-[#eafaf1]" : "border-[var(--tt-line)] bg-[var(--tt-surface-quiet)]"}`}>
         <div className={`absolute -right-8 -top-12 size-40 rounded-full border-[28px] opacity-45 ${isAndroid ? "border-[#bdeeda]" : "border-[var(--tt-line)]"}`} aria-hidden="true" />
         <div className="relative grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
           <div>
