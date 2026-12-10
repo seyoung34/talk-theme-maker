@@ -7,6 +7,7 @@ import type { CanonicalRole } from "@/lib/theme/role/registry";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
+import { roleLabelKo } from "@/lib/theme/engineResult/editTargets";
 import type { AiStagedResult, AiRevisionStaged } from "./hooks/useAiJob";
 
 export function AiRevisionCompare({ staged, current, ai, platform, templateId, onPreview, onApply, onDismiss, applying }: {
@@ -26,8 +27,8 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
   return <section aria-label="AI 수정 비교" className="grid min-w-0 gap-3 break-words p-4 [&_button]:min-h-11 [&_label]:min-h-11">
     <div><button type="button" aria-pressed={!showNew} onClick={() => setShowNew(false)}>지금</button> / <button type="button" aria-pressed={showNew} onClick={() => setShowNew(true)}>새 버전</button></div>
     {!result ? <p>비교 준비 중</p> : !result.ok ? <p role="alert">{result.issues.join(" ")}</p> : <>
-      <p>바뀐 요소</p>{result.changedRoles.map(role => <div key={role}>{role}<RoleThumbnail draft={current} role={role} label="이전" /><RoleThumbnail draft={result.incomingRoleDraft} role={role} label="새 버전" /></div>)}
-      <fieldset><legend>내가 고친 요소</legend>{[...new Set([...result.keptUserRoles, ...overwrite])].map(role => <label key={role} className="block"><input type="checkbox" checked={overwrite.includes(role)} onChange={e => setOverwrite(prev => e.target.checked ? [...prev,role] : prev.filter(r => r !== role))} />{role} · 내가 고친 것도 새 버전으로 바꾸기</label>)}</fieldset>
+      <p>바뀐 요소</p>{result.changedRoles.map(role => <div key={role}>{roleLabelKo(role)}<RoleThumbnail draft={current} role={role} label="이전" /><RoleThumbnail draft={result.incomingRoleDraft} role={role} label="새 버전" /></div>)}
+      <fieldset><legend>내가 고친 요소</legend>{[...new Set([...result.keptUserRoles, ...overwrite])].map(role => <label key={role} className="block"><input type="checkbox" checked={overwrite.includes(role)} onChange={e => setOverwrite(prev => e.target.checked ? [...prev,role] : prev.filter(r => r !== role))} />{roleLabelKo(role)} · 내가 고친 것도 새 버전으로 바꾸기</label>)}</fieldset>
       {result.summary.bubbleFallback && <p>말풍선을 합성하지 못해 지금 말풍선을 유지해요.</p>}
       <button type="button" disabled={applying} onClick={() => void onApply(overwrite)}>적용</button>
     </>}
@@ -42,5 +43,5 @@ function RoleThumbnail({ draft, role, label }: { draft: RoleDraft; role: Canonic
   const [url, setUrl] = useState<string>();
   useEffect(() => { if (!file) { setUrl(undefined); return; } const next = URL.createObjectURL(file); setUrl(next); return () => URL.revokeObjectURL(next); }, [file]);
   // eslint-disable-next-line @next/next/no-img-element
-  return <span className="inline-block p-1">{label}{url ? <img src={url} alt={`${role} ${label}`} className="h-12 w-12 object-contain" /> : <span style={{ backgroundColor: draft.colors[role] }}>{draft.colors[role] ?? "기본값"}</span>}</span>;
+  return <span className="inline-block p-1">{label}{url ? <img src={url} alt={`${roleLabelKo(role)} ${label}`} className="h-12 w-12 object-contain" /> : <span style={{ backgroundColor: draft.colors[role] }}>{draft.colors[role] ?? "기본값"}</span>}</span>;
 }

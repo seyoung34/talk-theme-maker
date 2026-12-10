@@ -34,7 +34,7 @@ import {
 } from "@/lib/theme/engineResult/client";
 import { MAX_REFERENCES } from "@/lib/theme/engineResult/referenceLimits";
 
-import { chipForSlot, unsupportedTargetGuide } from "@/lib/theme/engineResult/editTargets";
+import { chipForSlot, editableKindLabels, unsupportedTargetGuide } from "@/lib/theme/engineResult/editTargets";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { isCanonicalRole, type CanonicalRole } from "@/lib/theme/role/registry";
@@ -860,14 +860,14 @@ function AiFollowupPanel({ ai, current, platform, templateId, aiJob, applying, o
   onDirectEdit?: () => void; onPreview: (view: ThemeDraft | null) => void; onApply: NonNullable<AiSidePanelProps["onApplyEngineRevision"]>;
 }) {
   const [confirmed,setConfirmed] = useState<EditableKind[]>([]);
-  const targetLabels = { character: "캐릭터", partner: "상대", background: "채팅 배경" };
+  const targetLabels = editableKindLabels;
   const phase = aiJob.revisionPhase;
   const resumeRevision = aiJob.resumeRevision;
   useEffect(() => { if (phase.phase === "confirm") setConfirmed(phase.response.suggested); }, [phase]);
   useEffect(() => { if (ai.pendingRevisionId && phase.phase === "idle") resumeRevision(ai.jobId, ai.pendingRevisionId, ai.appliedRevision); }, [ai.pendingRevisionId, ai.jobId, ai.appliedRevision, resumeRevision, phase.phase]);
   return <section aria-label="AI 수정" className="grid gap-3">
     {phase.phase === "confirm" && <div><p>이 이미지들을 바꿀까요?</p>{phase.response.options.map(k => <label key={k} className="block"><input type="checkbox" checked={confirmed.includes(k)} onChange={e => setConfirmed(prev => e.target.checked ? [...prev,k] : prev.filter(x => x !== k))} />{targetLabels[k]} {phase.response.wording[k]}</label>)}<p>그대로 둘 것: {phase.response.preserved.map(k => targetLabels[k]).join(", ")}</p>{phase.response.unsupported.map(k => <p key={k}>{unsupportedTargetGuide(k)}</p>)}<button disabled={!confirmed.length} onClick={() => void aiJob.confirmRevision(confirmed)}>바꾸기</button><button onClick={aiJob.clearRevision}>취소</button></div>}
-    {phase.phase === "answered" && <p>{phase.response.status === "unsupported" ? phase.response.unsupported.map(unsupportedTargetGuide).join(" ") : phase.response.status === "nothing" ? "바꿀 대상을 찾지 못했어요. 바꿀 요소를 미리보기에서 눌러 주세요." : "캐릭터를 바꾸는 중이에요. 끝난 뒤 다시 요청해 주세요."}</p>}
+    {phase.phase === "answered" && <p>{phase.response.status === "unsupported" ? phase.response.unsupported.map(unsupportedTargetGuide).join(" ") : phase.response.status === "nothing" ? "바꿀 대상을 찾지 못했어요. 바꿀 요소를 미리보기에서 눌러 주세요." : "이미지를 바꾸는 중이에요. 끝난 뒤 다시 요청해 주세요."}</p>}
     {(phase.phase === "asking" || phase.phase === "running" || phase.phase === "downloading") && <p role="status">{phase.phase === "running" ? phase.revision.targets.map(k => targetLabels[k]).join(", ") + " 다시 그리는 중" : "수정 결과 준비 중"}</p>}
     {phase.phase === "failed" && <p role="alert">{phase.message}{phase.status === 402 && <Link href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</Link>}<button onClick={() => void aiJob.retryRevision()}>다시 시도</button>{onDirectEdit && <button onClick={onDirectEdit}>직접 편집</button>}<a href="/template">템플릿 둘러보기</a></p>}
     {phase.phase === "staged" && <AiRevisionCompare staged={phase.staged} current={current} ai={ai} platform={platform} templateId={templateId} applying={applying} onPreview={onPreview} onDismiss={aiJob.clearRevision} onApply={async roles => { const result = await onApply(phase.staged, { overwriteRoles: roles }); if (result.ok) { aiJob.clearRevision(); aiJob.setNotice("적용했어요."); } else aiJob.setError(result.issues?.[0] ?? "수정 결과를 적용하지 못했어요."); }} />}

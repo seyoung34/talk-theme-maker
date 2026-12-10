@@ -12,7 +12,8 @@ export type EngineJobStep = {
   status: string;
 };
 
-export type EditableKind = "character" | "partner" | "background";
+export const editableKinds = ["character", "partner", "background", "tab-icons", "profile", "lock-screen"] as const;
+export type EditableKind = (typeof editableKinds)[number];
 export type UnsupportedTarget = "tab-icon" | "profile-icon" | "lock-screen" | "main-background" | "bubble" | "size";
 export type EngineRevisionState = "queued" | "running" | "succeeded" | "partial" | "failed";
 export type EngineRevisionSummary = {

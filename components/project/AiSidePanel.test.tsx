@@ -299,14 +299,20 @@ describe("AI followup controls", () => {
   function props(slot: AiSidePanelProps["selectedSlot"]) { return createProps({ aiProject: ai, currentRoleDraft: createEmptyRoleDraft(), selectedSlot: slot, platform: "android", templateId: "basic", onPreviewRevision: vi.fn(), onApplyEngineRevision: vi.fn() }); }
   it("shows unsupported/direct guidance and allows removing the chip", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
-    render(<AiSidePanelHarness {...props({ id: "tab", role: "tab_icon_friends", kind: "image" })} />);
+    render(<AiSidePanelHarness {...props({ id: "main", role: "main_background", kind: "image" })} />);
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.getByLabelText("테마 컨셉")).toBeTruthy();
-    expect(screen.getByText(/탭 아이콘은 아직/)).toBeTruthy();
+    expect(screen.getByText(/홈 배경은 아직/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "생성 요청" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "더 둥글게" } });
     fireEvent.click(screen.getByRole("button", { name: "칩 빼기" }));
     expect((screen.getByRole("button", { name: "생성 요청" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it.each([["tab_icon_friends", "탭 아이콘"], ["theme_icon", "프로필"], ["passcode_background", "잠금 화면"]])("treats %s as an editable target chip", (role, label) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
+    render(<AiSidePanelHarness {...props({ id: "slot", role, kind: "image" })} />);
+    expect(screen.getByText(label, { exact: false })).toBeTruthy();
+    expect(screen.queryByText(/아직 말로 바꿀 수 없어요/)).toBeNull();
   });
   it.each(["ready", "nothing", "confirm"])("routes unselected requests through free dryRun: %s", async status => {
     const fetcher = vi.fn(async (input: unknown, init?: RequestInit) => {

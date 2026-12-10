@@ -28,3 +28,16 @@ it.each([false, true])("first result comparison defaults to keep and permits ove
   fireEvent.click(await screen.findByRole("button", { name: "적용" }));
   expect(onApply).toHaveBeenCalledWith(overwrite ? ["chat_background_color"] : []);
 });
+
+it.each(["tab_icon_chats_focused", "theme_icon", "passcode_indicator_1_checked"] as const)("shows %s in Korean and protects operator edits", async role => {
+  const current = createEmptyRoleDraft();
+  current.setBy = { [role]: "operator" };
+  const staged = { source: "engine", jobId: "j", title: "cat", files: new Map(), manifest: { revision: 2, slots: { android: [], ios: [] } } } as unknown as Parameters<typeof AiRevisionCompare>[0]["staged"];
+  mocks.assemble.mockResolvedValue({ ok: true, changedRoles: [role], keptUserRoles: [role], incomingRoleDraft: createEmptyRoleDraft(), platformView: {}, summary: { bubbleFallback: null } });
+  const onApply = vi.fn();
+  render(<AiRevisionCompare staged={staged} current={current} platform="android" templateId="basic" onPreview={vi.fn()} onApply={onApply} onDismiss={vi.fn()} applying={false} />);
+  expect(await screen.findByRole("checkbox")).not.toBeChecked();
+  expect(screen.queryByText(role)).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "적용" }));
+  expect(onApply).toHaveBeenCalledWith([]);
+});
