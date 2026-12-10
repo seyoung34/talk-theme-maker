@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { aiPromptTemplates } from "./aiPromptTemplates";
+import { engineStyleTemplateIds, isEngineStyleTemplateId } from "./engineResult/styleTemplates";
 
 describe("AI prompt template catalog", () => {
   it("provides three unique plain prompt records with local thumbnails and selectable subjects", () => {
@@ -11,7 +12,9 @@ describe("AI prompt template catalog", () => {
       expect(item.promptKo.length).toBeLessThanOrEqual(80);
       expect(item.promptKo).toContain(item.subjectHighlight);
       expect(existsSync(`public${item.thumbnail}`)).toBe(true);
-      expect(item).not.toHaveProperty("styleTemplateId");
+      expect(item.styleTemplateId).toBeDefined();
+      expect(isEngineStyleTemplateId(item.styleTemplateId)).toBe(true);
+      expect(engineStyleTemplateIds).toContain(item.styleTemplateId);
     }
   });
 });
