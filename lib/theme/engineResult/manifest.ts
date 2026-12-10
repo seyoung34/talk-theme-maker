@@ -74,6 +74,8 @@ export type EngineGenerationMode = "separated" | "integrated";
 
 /** 원본이 필요한 기획 값만. 영어 생성 프롬프트와 운영자 메모는 엔진 밖으로 나오지 않는다. */
 export type EngineResultPlan = {
+  mode?: "light" | "dark";
+  artStyleKo?: string;
   titleKo?: string;
   summaryKo?: string;
   /** 0 내 말풍선 채움, 1 상대 채움, 2 외곽선, 3 강조. `#rrggbb`이거나 색 이름일 수 있다. */
@@ -390,6 +392,8 @@ function readPlan(value: unknown, issues: IssueList): EngineResultPlan | undefin
   const bodyRole = readOptionalEnum(raw, "bodyRole", bodyRoles, "plan", issues);
   return {
     palette, generationMode,
+    ...(raw.mode === "light" || raw.mode === "dark" ? { mode: raw.mode } : {}),
+    ...(typeof raw.artStyleKo === "string" ? { artStyleKo: raw.artStyleKo } : {}),
     ...(titleKo !== undefined ? { titleKo } : {}),
     ...(summaryKo !== undefined ? { summaryKo } : {}),
     ...(bodyColor !== undefined ? { bodyColor } : {}),

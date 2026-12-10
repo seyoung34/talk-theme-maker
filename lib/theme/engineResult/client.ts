@@ -77,6 +77,8 @@ export type EngineProgress = {
 };
 
 export type EngineJobStatus = {
+  snapshotReady?: boolean;
+  errorCode?: string;
   progress?: EngineProgress;
   revisions?: EngineRevisionSummary[];
   activeRevisionId?: string;
@@ -242,7 +244,11 @@ export async function getAiJobStatus(jobId: string, options?: { progress?: boole
   if (!response.ok) {
     throw await readErrorPayload(response, "작업 상태를 조회하지 못했습니다.");
   }
-  return (await response.json()) as EngineJobStatus;
+  const raw = await response.json();
+  const job = { ...raw } as EngineJobStatus;
+  if (typeof raw.snapshotReady !== "boolean") delete job.snapshotReady;
+  if (typeof raw.errorCode !== "string") delete job.errorCode;
+  return job;
 }
 
 function jobFileUrl(jobId: string, assetPath: string): string {

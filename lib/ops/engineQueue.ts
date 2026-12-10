@@ -23,16 +23,16 @@ export async function observeEngineQueue() {
       return "unavailable";
     }
     const payload = (await readEngineJson(response)) as {
-      queue?: { status?: unknown };
+      queue?: { paused?: unknown; status?: unknown };
     };
-    if (payload?.queue?.status === "paused") {
+    if ((typeof payload?.queue?.paused === "boolean" ? payload.queue.paused : payload?.queue?.status === "paused")) {
       const event = engineAlert("engine.queue_paused", "image_queue");
       await enqueueOpsEvent(event);
       scheduleOpsEvent(event);
       return "paused";
     }
     if (!response.ok) return "unavailable";
-    return payload?.queue?.status === "running" ||
+    return payload?.queue?.paused === false || payload?.queue?.status === "running" ||
       payload?.queue?.status === "idle"
       ? "available"
       : "unknown";

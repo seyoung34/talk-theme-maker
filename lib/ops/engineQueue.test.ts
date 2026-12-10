@@ -15,7 +15,7 @@ vi.mock("./dispatcher", () => ({ scheduleOpsEvent: m.notify }));
 import { observeEngineQueue } from "./engineQueue";
 beforeEach(() => vi.clearAllMocks());
 it("enqueues P1 even with no active jobs when health says paused", async () => {
-  m.fetch.mockResolvedValue(Response.json({ queue: { status: "paused" } }));
+  m.fetch.mockResolvedValue(Response.json({ ok: true, queue: { paused: true }, activeJobs: 0, storage: {} }));
   expect(await observeEngineQueue()).toBe("paused");
   expect(m.enqueue).toHaveBeenCalledWith(
     expect.objectContaining({ type: "engine.queue_paused", severity: "P1" }),
@@ -29,7 +29,13 @@ it("keeps unknown and unavailable health distinct from healthy", async () => {
   expect(m.enqueue).not.toHaveBeenCalled();
 });
 it("alerts when paused health uses HTTP 503", async () => {
-  m.fetch.mockResolvedValue(Response.json({ queue: { status: "paused" } }, { status: 503 }));
+  m.fetch.mockResolvedValue(Response.json({ ok: true, queue: { paused: true }, activeJobs: 0, storage: {} }, { status: 503 }));
   expect(await observeEngineQueue()).toBe("paused");
   expect(m.enqueue).toHaveBeenCalledWith(expect.objectContaining({ type: "engine.queue_paused", severity: "P1" }));
+});
+
+it("prefers paused boolean over legacy status", async () => {
+  m.fetch.mockResolvedValue(Response.json({ queue: { paused: false, status: "paused" } }));
+  expect(await observeEngineQueue()).toBe("available");
+  expect(m.enqueue).not.toHaveBeenCalled();
 });

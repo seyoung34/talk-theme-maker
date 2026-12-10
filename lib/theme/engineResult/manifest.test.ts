@@ -251,3 +251,16 @@ describe("parseEngineResultManifest", () => {
     expect(issuesOf(value).length).toBeLessThanOrEqual(31);
   });
 });
+
+it("preserves optional plan extensions and ignores invalid optional values", () => {
+  const raw = sample();
+  raw.plan.mode = "dark";
+  raw.plan.artStyleKo = "paper";
+  const parsed = parseEngineResultManifest(raw);
+  expect(parsed.ok && parsed.manifest.plan).toMatchObject({ mode: "dark", artStyleKo: "paper" });
+  raw.plan.mode = 12;
+  raw.plan.artStyleKo = {};
+  const legacy = parseEngineResultManifest(raw);
+  expect(legacy.ok).toBe(true);
+  if (legacy.ok) expect(legacy.manifest.plan.mode).toBeUndefined();
+});

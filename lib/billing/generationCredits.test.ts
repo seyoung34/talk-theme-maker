@@ -38,11 +38,20 @@ describe("generation credits", () => {
   });
   it("never settles failed done payloads and refunds instead", async () => {
     mocks.rpc.mockResolvedValue({ data: { id: "job" }, error: null });
-    await settleGenerationStatus({ id: "job", user_id: "user", kind: "generate", parent_job_id: null, engine_job_id: "engine", status: "running", credit_cost: 2 }, { status: "moderation_blocked", done: true });
+    await settleGenerationStatus({ id: "job", user_id: "user", kind: "generate", parent_job_id: null, engine_job_id: "engine", status: "running", credit_cost: 2 }, { status: "failed", errorCode: "moderation_blocked", done: true });
     expect(mocks.rpc).toHaveBeenCalledWith("refund_generation_job", expect.objectContaining({ p_error_code: "moderation_blocked" }));
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
   it.each([["insufficient_credits", 402], ["generation_disabled", 503], ["generation_limit_user_active", 409], ["generation_limit_global_daily", 429]])("maps %s", (message, status) => {
     expect(generationError({ message })?.status).toBe(status);
   });
+});
+
+it("uses issues kind as fallback and never refunds a successful partial result", async () => {
+  mocks.rpc.mockResolvedValue({ data: { id: "job" }, error: null });
+  const job = { id: "job", user_id: "user", kind: "generate" as const, parent_job_id: null, engine_job_id: "engine", status: "running", credit_cost: 2 };
+  await settleGenerationStatus(job, { status: "failed", done: true, issues: [{ kind: "safety" }] });
+  expect(mocks.rpc).toHaveBeenLastCalledWith("refund_generation_job", expect.objectContaining({ p_error_code: "safety" }));
+  await settleGenerationStatus(job, { status: "awaiting-approval", done: true, issues: [{ kind: "safety" }] });
+  expect(mocks.rpc).toHaveBeenLastCalledWith("settle_generation_job", expect.anything());
 });
