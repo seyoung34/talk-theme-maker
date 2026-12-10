@@ -24,6 +24,7 @@ import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
 
 import { classifyAiFailure, type AiFailureKind } from "@/lib/theme/engineResult/failureKind";
+import { editableKindLabels } from "@/lib/theme/engineResult/editTargets";
 import { createFirstPreviewReporter, trackAiGenerationStarted, type AiEntry } from "@/lib/analytics/aiFunnel";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 export type AiJobRequestMode = "create" | "followup";
@@ -39,6 +40,7 @@ export type AiRevisionPhase =
 type RevisionOptions = { appliedRevision: number; reuse?: ReadonlyMap<string, Blob> };
 
 export type AiJobSubmitPayload = {
+  styleTemplateId?: string;
   concept: string;
   quality: number;
   bubbleStructure: AiBubbleStructureOption;
@@ -116,7 +118,7 @@ export function deriveAiJobProgress(input: {
 }): AiJobProgressSnapshot {
   const revision = input.revisionPhase;
   if (revision?.phase === "running" || revision?.phase === "downloading" || revision?.phase === "asking") {
-    const labels = { character: "캐릭터", partner: "상대", background: "채팅 배경" };
+    const labels = editableKindLabels;
     return { state: "running", text: revision.phase === "running" ? `수정 중 · ${revision.revision.targets.map((k) => labels[k]).join(", ")}` : "수정 결과 준비 중", busy: true, hasUnreadReady: false };
   }
   if (revision?.phase === "staged") return { state: "ready", text: "수정 결과 준비됨", busy: false, hasUnreadReady: input.hasUnreadReady };
@@ -626,6 +628,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       try {
         const { jobId } = await createAiJob({
           concept: payload.concept,
+          styleTemplateId: payload.styleTemplateId,
           quality: payload.quality,
           bubbleStructure: payload.bubbleStructure,
           references: payload.files,

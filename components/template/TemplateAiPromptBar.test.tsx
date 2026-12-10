@@ -64,7 +64,7 @@ describe("TemplateAiPromptBar", () => {
     expect(screen.queryByText("프롬프트를 바꿨어요")).not.toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
-    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ concept: template.promptKo, files: [], quality: 4 });
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ concept: template.promptKo, files: [], quality: 4, styleTemplateId: template.styleTemplateId });
   });
 
   it("preserves the original input when the same card is selected repeatedly", async () => {
@@ -320,4 +320,20 @@ describe("prompt arrival cancellation", () => {
     await advance(1000);
     expect(document.querySelector(".tt-prompt-particles")).toBeNull();
   });
+});
+
+it("clears style selection on undo and after emptying the input", async () => {
+  const onSubmit = vi.fn(async (input: { styleTemplateId?: string }) => { void input; return false; });
+  const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit, onOpenSuggestion: vi.fn() };
+  const view = render(<TemplateAiPromptBar {...props} initialConcept="original" />);
+  view.rerender(<TemplateAiPromptBar {...props} initialConcept="original" templateSelection={{ template: aiPromptTemplates[0], revision: 1 }} />);
+  fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
+  expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("styleTemplateId");
+  view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 2 }} />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "new concept" } });
+  fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
+  expect(onSubmit.mock.calls[1][0]).not.toHaveProperty("styleTemplateId");
+  cleanup();
 });

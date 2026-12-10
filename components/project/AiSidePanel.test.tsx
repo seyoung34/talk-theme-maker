@@ -299,14 +299,20 @@ describe("AI followup controls", () => {
   function props(slot: AiSidePanelProps["selectedSlot"]) { return createProps({ aiProject: ai, currentRoleDraft: createEmptyRoleDraft(), selectedSlot: slot, platform: "android", templateId: "basic", onPreviewRevision: vi.fn(), onApplyEngineRevision: vi.fn() }); }
   it("shows unsupported/direct guidance and allows removing the chip", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
-    render(<AiSidePanelHarness {...props({ id: "tab", role: "tab_icon_friends", kind: "image" })} />);
+    render(<AiSidePanelHarness {...props({ id: "main", role: "main_background", kind: "image" })} />);
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.getByLabelText("테마 컨셉")).toBeTruthy();
-    expect(screen.getByText(/탭 아이콘은 아직/)).toBeTruthy();
+    expect(screen.getByText(/홈 배경은 아직/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "생성 요청" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "더 둥글게" } });
     fireEvent.click(screen.getByRole("button", { name: "칩 빼기" }));
     expect((screen.getByRole("button", { name: "생성 요청" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it.each([["tab_icon_friends", "탭 아이콘"], ["theme_icon", "프로필"], ["passcode_background", "잠금 화면"]])("treats %s as an editable target chip", (role, label) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
+    render(<AiSidePanelHarness {...props({ id: "slot", role, kind: "image" })} />);
+    expect(screen.getByText(label, { exact: false })).toBeTruthy();
+    expect(screen.queryByText(/아직 말로 바꿀 수 없어요/)).toBeNull();
   });
   it.each(["ready", "nothing", "confirm"])("routes unselected requests through free dryRun: %s", async status => {
     const fetcher = vi.fn(async (input: unknown, init?: RequestInit) => {
@@ -379,4 +385,26 @@ it("does not resume an already running revision", () => {
   expect(resumeRevision).not.toHaveBeenCalled();
   expect(view.container.firstElementChild).toHaveClass("tt-ai-drawer-mobile");
   cleanup(); vi.unstubAllGlobals();
+});
+
+it("opens first-result comparison when the apply hook detects direct edits", async () => {
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const fixture = loadFixtureEngineResult();
+  const staged = { source: "fixture" as const, jobId: fixture.manifest.jobId, title: "test", ...fixture };
+  const props = createProps({ platform: "ios", templateId: "basic", currentRoleDraft: { ...createEmptyRoleDraft(), setBy: { chat_background_color: "operator" } }, onPreviewRevision: vi.fn() });
+  vi.mocked(props.onApplyEngineResult).mockResolvedValue({ ok: false, reason: "comparison" });
+  render(<AiSidePanel {...props} aiJob={{ ...result.current, staged }} />);
+  fireEvent.click(screen.getByRole("button", { name: "테마에 적용하기" }));
+  expect(await screen.findByRole("region", { name: "AI 수정 비교" })).toBeInTheDocument();
+});
+
+it("offers a selected role reset only when its AI original is available", async () => {
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const reset = vi.fn(async () => ({ ok: true as const }));
+  const props = createProps({ selectedSlot: { id: "color", role: "chat_background_color", kind: "color" }, canResetAiRole: () => true, onResetAiRole: reset });
+  const view = render(<AiSidePanel {...props} aiJob={result.current} />);
+  fireEvent.click(screen.getByRole("button", { name: "AI 기본값으로 되돌리기" }));
+  await waitFor(() => expect(reset).toHaveBeenCalledWith("chat_background_color"));
+  view.rerender(<AiSidePanel {...props} canResetAiRole={() => false} aiJob={result.current} />);
+  expect(screen.queryByRole("button", { name: "AI 기본값으로 되돌리기" })).toBeNull();
 });

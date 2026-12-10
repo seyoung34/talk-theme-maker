@@ -7,6 +7,8 @@ import { mapWithConcurrency } from "@/lib/shared/concurrency";
 import { systemTemplateRepository, type RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 // 초안의 형태 자체는 지속·내보내기 계약이라 lib/theme/project가 소유한다.
 // 이 파일은 그 형태를 다루는 React 상태 기계만 담당한다.
+import { isCanonicalRole } from "@/lib/theme/role/registry";
+import { resolveRoleAlias } from "@/lib/theme/role/aliases";
 import { createEmptyThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 
 type DraftUpdater<T> = SetStateAction<T>;
@@ -45,6 +47,7 @@ function omitRemoteUploadRef(refs: RemoteSlotUploads, slotId: string, uploadId: 
 }
 
 export type ThemeDraftAction =
+  | { type: "mark-user-role"; role: string }
   | { type: "replace"; draft: ThemeDraft }
   | { type: "set-uploads"; updater: DraftUpdater<SlotUploads> }
   | { type: "remove-upload-candidate"; slotId: string; ownerSlotId: string; uploadId: string; fallbackCandidateId: string | undefined }
@@ -61,6 +64,11 @@ export type ThemeDraftAction =
 
 export function themeDraftReducer(state: ThemeDraft, action: ThemeDraftAction): ThemeDraft {
   switch (action.type) {
+    case "mark-user-role": {
+      if (!isCanonicalRole(action.role)) return state;
+      const role = resolveRoleAlias(action.role).canonical;
+      return { ...state, setBy: { ...state.setBy, [role]: "operator" } };
+    }
     case "replace":
       return action.draft;
     case "set-uploads":
@@ -236,7 +244,9 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
     return hydratedBySlot.reduce<SlotUploads>((merged, hydrated) => mergeSlotUploads(merged, hydrated), {});
   }, []);
 
+  const markUserRole = useCallback((role: string) => dispatchDraft({ type: "mark-user-role", role }), [dispatchDraft]);
   return {
+    markUserRole,
     clearBubbleEdits,
     draft,
     ensureSystemTemplateUploadsHydrated,

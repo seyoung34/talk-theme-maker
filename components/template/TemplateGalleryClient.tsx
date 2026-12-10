@@ -139,6 +139,7 @@ export default function TemplateGalleryClient() {
     concept: string;
     files: File[];
     quality?: number;
+    styleTemplateId?: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
   const aiIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
@@ -445,8 +446,8 @@ export default function TemplateGalleryClient() {
     trackAnalyticsEvent("ai_prompt_suggestions_shown", { count: aiSuggestions.length });
   }, [aiSuggestions, debouncedAiConcept, showAiPromptBar]);
 
-  const getAiIdempotencyKey = (concept: string, files: File[], quality: number): string => {
-    const signature = `${quality}::${concept}::${files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|")}`;
+  const getAiIdempotencyKey = (concept: string, files: File[], quality: number, styleTemplateId?: string): string => {
+    const signature = `${styleTemplateId ?? ""}::${quality}::${concept}::${files.map((f) => `${f.name}:${f.size}:${f.lastModified}`).join("|")}`;
     if (aiIdempotencyRef.current?.signature === signature) {
       return aiIdempotencyRef.current.key;
     }
@@ -460,19 +461,20 @@ export default function TemplateGalleryClient() {
   };
 
   const runAiPromptSubmission = async (
-    input: { concept: string; files: File[]; quality?: number },
+    input: { concept: string; files: File[]; quality?: number; styleTemplateId?: string },
     autosaveAction?: ThemeStartPayload["autosaveAction"],
   ): Promise<boolean> => {
     const clickedAt = Date.now();
     const platform = readLastPlatform();
     if (!(await ensureConsent())) return false;
-    const idempotencyKey = getAiIdempotencyKey(input.concept, input.files, AI_GENERATION_QUALITY);
+    const idempotencyKey = getAiIdempotencyKey(input.concept, input.files, AI_GENERATION_QUALITY, input.styleTemplateId);
     setIsSubmittingAiPrompt(true);
     setAiPromptError(null);
 
     try {
       const { jobId } = await createAiJob({
         concept: input.concept,
+        styleTemplateId: input.styleTemplateId,
         quality: AI_GENERATION_QUALITY,
         bubbleStructure: "auto",
         references: input.files,
@@ -484,7 +486,7 @@ export default function TemplateGalleryClient() {
         platform,
       });
       trackAiGenerationStarted({ entry: "template_prompt", platform, has_references: input.files.length > 0, reference_count: input.files.length });
-      writeAiStartHandoff({ jobId, concept: input.concept, platform, quality: AI_GENERATION_QUALITY }, clickedAt);
+      writeAiStartHandoff({ jobId, concept: input.concept, platform, quality: AI_GENERATION_QUALITY, styleTemplateId: input.styleTemplateId }, clickedAt);
       launchTemplateStart(
         {
           payload: { templateId: "basic", platform, editMode: "user" },
@@ -507,10 +509,10 @@ export default function TemplateGalleryClient() {
     }
   };
 
-  const handleAiPromptSubmit = (input: { concept: string; files: File[]; quality?: number }): Promise<boolean> => {
+  const handleAiPromptSubmit = (input: { concept: string; files: File[]; quality?: number; styleTemplateId?: string }): Promise<boolean> => {
     if (recentWork) {
       return new Promise<boolean>((resolve) => {
-        setPendingAiSubmission({ concept: input.concept, files: input.files, quality: input.quality, resolve });
+        setPendingAiSubmission({ concept: input.concept, files: input.files, quality: input.quality, styleTemplateId: input.styleTemplateId, resolve });
       });
     }
     return runAiPromptSubmission(input);
@@ -867,7 +869,7 @@ export default function TemplateGalleryClient() {
           onStartSelected={() => {
             const sub = pendingAiSubmission;
             setPendingAiSubmission(null);
-            void runAiPromptSubmission({ concept: sub.concept, files: sub.files, quality: sub.quality }, "replace").then(sub.resolve);
+            void runAiPromptSubmission({ concept: sub.concept, files: sub.files, quality: sub.quality, styleTemplateId: sub.styleTemplateId }, "replace").then(sub.resolve);
           }}
           onCancel={() => {
             pendingAiSubmission.resolve(false);

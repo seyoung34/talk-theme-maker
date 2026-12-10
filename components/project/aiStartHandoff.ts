@@ -1,3 +1,4 @@
+import { isEngineStyleTemplateId } from "@/lib/theme/engineResult/styleTemplates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 export const aiStartHandoffKey = "kakaotalk-theme-maker:ai-start:v1";
@@ -9,6 +10,7 @@ export type AiStartHandoff = {
   concept: string;
   platform: ThemePlatform;
   quality?: number;
+  styleTemplateId?: string;
   createdAt: number;
   nonce: string;
 };
@@ -32,6 +34,7 @@ export function writeAiStartHandoff(
       concept: value.concept,
       platform: value.platform,
       quality: value.quality,
+      styleTemplateId: value.styleTemplateId,
       createdAt: now,
       nonce: createNonce(),
     };
@@ -71,6 +74,7 @@ export function takeAiStartHandoff(now = Date.now(), ttlMs = 30 * 60_000): AiSta
       concept: parsed.concept,
       platform: parsed.platform,
       quality: [1, 2, 3, 4].includes(parsed.quality ?? 0) ? parsed.quality : undefined,
+      styleTemplateId: isEngineStyleTemplateId(parsed.styleTemplateId) ? parsed.styleTemplateId : undefined,
       createdAt: parsed.createdAt,
       nonce: parsed.nonce,
     };

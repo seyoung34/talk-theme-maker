@@ -1,3 +1,4 @@
+import { getBubbleDecorationLayers } from "@/lib/theme/bubbleBuilder";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { isCanonicalRole, rolesVisibleOn, type CanonicalRole } from "@/lib/theme/role/registry";
 import { resolveRoleAlias } from "@/lib/theme/role/aliases";
@@ -17,8 +18,8 @@ function stable(value: unknown): unknown {
   return value;
 }
 function maps(draft: RoleDraft): Record<string, Record<string, unknown> | undefined> {
-  const { schema: _schema, bubble, ...rest } = draft;
-  void _schema;
+  const { schema: _schema, setBy: _setBy, themeMode: _themeMode, bubble, ...rest } = draft;
+  void _schema; void _setBy; void _themeMode;
   return { ...rest, ...Object.fromEntries(Object.entries(bubble).map(([k,v]) => [`bubble.${k}`, v])) };
 }
 export function roleFingerprint(draft: RoleDraft, role: CanonicalRole): string {
@@ -33,7 +34,7 @@ export function captureBaseline(draft: RoleDraft): Record<string,string> {
   return Object.fromEntries([...roles].filter(isCanonicalRole).map(r => [r, roleFingerprint(draft,r)]));
 }
 export function userModifiedRoles(draft: RoleDraft, ai: AiProjectState): CanonicalRole[] {
-  return [...new Set([...Object.keys(captureBaseline(draft)), ...Object.keys(ai.baseline)])].filter(isCanonicalRole).filter(r => roleFingerprint(draft,r) !== ai.baseline[r]);
+  return [...new Set([...Object.keys(captureBaseline(draft)), ...Object.keys(ai.baseline)])].filter(isCanonicalRole).filter(r => draft.setBy?.[r] === "operator" || roleFingerprint(draft,r) !== ai.baseline[r]);
 }
 export function changedRolesFromSlots(manifest: EngineResultManifest, ids: readonly string[]): CanonicalRole[] {
   return [...new Set([...manifest.slots.android,...manifest.slots.ios].filter(s => ids.includes(s.slotId)).map(s => s.role).filter(isCanonicalRole).map(r => resolveRoleAlias(r).canonical))];
@@ -44,9 +45,21 @@ export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, role
   };
   const out = { ...current, bubble: { ...current.bubble } };
   for (const key of new Set([...Object.keys(current),...Object.keys(next)])) {
-    if (key === "schema" || key === "bubble") continue;
+    if (key === "schema" || key === "bubble" || key === "setBy" || key === "themeMode") continue;
     Object.assign(out, { [key]: merge(maps(current)[key], maps(next)[key]) });
   }
+  if (next.themeMode) out.themeMode = next.themeMode;
+  out.setBy = { ...current.setBy };
+  for (const role of roles) out.setBy[role] = "auto";
   for (const key of new Set([...Object.keys(current.bubble),...Object.keys(next.bubble)])) Object.assign(out.bubble, { [key]: merge(maps(current)[`bubble.${key}`],maps(next)[`bubble.${key}`]) });
+  // Decoration files are keyed by layer/family ID, rather than role.
+  for (const role of roles) {
+    const spec = next.bubble.designs[role];
+    if (!spec || typeof spec !== "object") continue;
+    for (const id of [spec.familyId, ...getBubbleDecorationLayers(spec).map(layer => layer.id)]) {
+      const file = next.bubble.decorationSources[id];
+      if (file) out.bubble.decorationSources[id] = file;
+    }
+  }
   return out;
 }

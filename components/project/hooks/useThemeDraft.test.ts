@@ -404,3 +404,11 @@ describe("useThemeDraft.hydratePreviewUploads", () => {
     expect(prewarmUploads).not.toHaveBeenCalled();
   });
 });
+
+it("records operator intent even when the current value does not change", () => {
+  const { result } = renderHook(() => useThemeDraft());
+  act(() => result.current.markUserRole("chat_background_color"));
+  expect(result.current.getDraft().setBy).toEqual({ chat_background_color: "operator" });
+  act(() => result.current.markUserRole("not-a-role"));
+  expect(result.current.getDraft().setBy).toEqual({ chat_background_color: "operator" });
+});

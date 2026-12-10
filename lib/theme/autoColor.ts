@@ -2,10 +2,15 @@ import type { ImageColorPalette } from "@/lib/theme/colorPalette";
 import { adjustThemeColor, ensureThemeColorContrast, mixThemeColors, mutedThemeForeground, readableThemeForeground, themeColorRgbHex, withThemeColorAlpha } from "@/lib/theme/color";
 import type { ThemeAssetSlot, ThemeAutoColorRecipe } from "@/lib/theme/templates";
 
+import { darkRoleColor, darkThemeSurface, type ThemeMode } from "./themeMode";
+
 export const autoMainPaletteCandidateId = "auto-color:main-palette-v2";
 export const legacyAutoMainSurfaceCandidateId = "auto-color:main-surface";
 
 export type MainPaletteContext = {
+  themeMode?: ThemeMode;
+  /** Explicit, unlinked colors are inputs to dependent fallback roles. */
+  fixedColors?: Partial<Record<string, string>>;
   imageActive: boolean;
   palette: ImageColorPalette | null;
   currentBackground: string;
@@ -30,7 +35,7 @@ export type MainPaletteContext = {
 
 export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context: MainPaletteContext) {
   const imagePalette = context.imageActive ? context.palette : null;
-  const currentBackground = themeColorRgbHex(context.currentBackground, "#F5F6F7");
+  const currentBackground = themeColorRgbHex(context.currentBackground, context.themeMode === "dark" ? darkThemeSurface : "#F5F6F7");
   const backgroundRecommendation = imagePalette?.average ?? currentBackground;
   const background = context.backgroundIsAuto ? backgroundRecommendation : currentBackground;
   const header = imagePalette?.top ?? background;
@@ -51,6 +56,20 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
   // 준비하지 않은 사용자가 배경을 나중에 바꿔도 잠금화면이 함께 갱신되게 하기 위해서다.
   const passcodeImagePalette = context.passcodeImageActive ? context.passcodePalette : null;
   const passcodeBackground = passcodeImagePalette?.average ?? background;
+
+  if (context.themeMode === "dark") {
+    const fixed = context.fixedColors ?? {};
+    const surfaces = {
+      main: imagePalette?.average ?? currentBackground,
+      header: fixed.main_header_color ?? imagePalette?.top ?? background,
+      tab: fixed.tab_background ?? imagePalette?.bottom ?? background,
+      chat: chatBackground,
+      input: fixed.chat_input_background_color ?? chatInputBackground,
+      passcode: passcodeImagePalette?.average ?? fixed.passcode_background_color ?? background,
+      accent: fixed.feature_primary_color ?? accentSeed,
+    };
+    return Object.fromEntries(slots.filter(slot => slot.kind === "color").map(slot => [slot.id, darkRoleColor(slot.role, surfaces)]));
+  }
 
   const values: Partial<Record<ThemeAutoColorRecipe, string>> = {
     "background-average": backgroundRecommendation,

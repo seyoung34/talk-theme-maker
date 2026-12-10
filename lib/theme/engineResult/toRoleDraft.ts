@@ -161,7 +161,7 @@ export function engineResultToRoleDraft(manifest: EngineResultManifest, files: R
   };
   return {
     ok: true,
-    draft: merged.draft,
+    draft: { ...merged.draft, ...(manifest.plan.mode ? { themeMode: manifest.plan.mode } : {}) },
     name: pickTemplateName(options.name, manifest.plan.titleKo),
     plan: manifest.plan,
     bubbles: manifest.bubbles,

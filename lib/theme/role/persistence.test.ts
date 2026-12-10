@@ -583,3 +583,11 @@ describe("내 템플릿 레코드", () => {
     expect(readRoleDraftFromRecord({ ...read, draft: userTemplateRecordToThemeDraft(read) })).toMatchObject({ ok: false, reason: "unsupported-schema" });
   });
 });
+
+it("round-trips optional role ownership while preserving legacy records", () => {
+  const draft = createEmptyThemeDraft();
+  draft.setBy = { chat_background_color: "operator" };
+  const fields = buildRoleDraftFields(draft, "ios");
+  const resolved = resolveRecordDraft({ draft, ...fields, templateId: "basic", platform: "ios" }, { enabled: true });
+  expect(resolved.ok && resolved.roleDraft?.setBy?.chat_background_color).toBe("operator");
+});

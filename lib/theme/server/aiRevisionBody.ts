@@ -1,4 +1,4 @@
-import type { EditableKind } from "@/lib/theme/engineResult/client";
+import { editableKinds, type EditableKind } from "@/lib/theme/engineResult/client";
 
 export type RevisionBody = { instruction?: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[]; dryRun?: boolean; idempotencyKey?: string };
 export function readRevisionBody(raw: unknown): { ok: true; value: RevisionBody } | { ok: false; error: string } {
@@ -6,7 +6,7 @@ export function readRevisionBody(raw: unknown): { ok: true; value: RevisionBody 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return invalid;
   const r = raw as Record<string, unknown>;
   const value: RevisionBody = {};
-  const kind = (v: unknown): v is EditableKind => v === "character" || v === "partner" || v === "background";
+  const kind = (v: unknown): v is EditableKind => typeof v === "string" && (editableKinds as readonly string[]).includes(v);
   if (r.instruction !== undefined) {
     if (typeof r.instruction !== "string") return invalid;
     value.instruction = r.instruction.trim();
@@ -14,7 +14,7 @@ export function readRevisionBody(raw: unknown): { ok: true; value: RevisionBody 
   }
   if (r.selectedKind !== undefined) { if (!kind(r.selectedKind)) return invalid; value.selectedKind = r.selectedKind; }
   if (r.confirmedKinds !== undefined) {
-    if (!Array.isArray(r.confirmedKinds) || r.confirmedKinds.length < 1 || r.confirmedKinds.length > 3 || !r.confirmedKinds.every(kind)) return invalid;
+    if (!Array.isArray(r.confirmedKinds) || r.confirmedKinds.length < 1 || r.confirmedKinds.length > editableKinds.length || !r.confirmedKinds.every(kind)) return invalid;
     value.confirmedKinds = [...new Set(r.confirmedKinds)];
   }
   if (r.dryRun !== undefined) { if (typeof r.dryRun !== "boolean") return invalid; value.dryRun = r.dryRun; }
