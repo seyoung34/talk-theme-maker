@@ -180,6 +180,7 @@ export function useAiResultApply({
     },
     [
       aiProject, onAiProjectChange,
+      setOriginal,
       composeBubbles,
       flushAutosave,
       getDraft,
@@ -226,7 +227,7 @@ export function useAiResultApply({
       if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true, summary: assembled.summary };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getDraft, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, skipDefaultSelectionReset, templateId]);
+  }, [aiProject, composeBubbles, flushAutosave, getDraft, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, skipDefaultSelectionReset, templateId]);
 
   const retryBubbleCompose = useCallback(async (): Promise<RetryBubbleComposeOutcome> => {
     if (!roleDraftEnabled) return { ok: false, reason: "disabled" };
@@ -274,6 +275,7 @@ export function useAiResultApply({
     }
   }, [
     aiProject, onAiProjectChange,
+    setOriginal,
     composeBubbles,
     flushAutosave,
     getRoleDraft,
@@ -315,6 +317,7 @@ export function useAiResultApply({
     }
   }, [
     onAiProjectChange,
+    setOriginal,
     flushAutosave,
     isBusy,
     replaceDraft,
@@ -346,7 +349,7 @@ export function useAiResultApply({
       const issues = await flushIssue(flushAutosave);
       return issues ? { ok: false, reason: "autosave", applied: true, issues } : { ok: true };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, skipDefaultSelectionReset, templateId]);
+  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, setOriginal, skipDefaultSelectionReset, templateId]);
 
   return {
     canResetAiRole,
