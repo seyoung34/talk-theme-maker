@@ -34,6 +34,8 @@ export type LegacyBubbleEdit = {
  */
 export type RoleDraft = {
   schema: 2;
+  /** Absent in legacy records; explicit operator ownership survives equal-value edits. */
+  setBy?: Partial<Record<CanonicalRole, "auto" | "operator">>;
   colors: Partial<Record<CanonicalRole, string>>;
   /** `"<role>:base"`는 활성 플랫폼에서의 템플릿 기본값. 그 밖의 후보 ID는 불투명하게 통과시킨다. */
   selections: Partial<Record<CanonicalRole, string>>;
@@ -182,6 +184,7 @@ export function projectDraftToPlatform(
   ctx: { imageSize?: BubbleImageSize } = {},
 ): { draft: ThemeDraft; omitted: OmittedRole[] } {
   const out = createEmptyThemeDraft();
+  if (draft.setBy) out.setBy = { ...draft.setBy };
   const omittedByRole = new Map<CanonicalRole, OmittedRole>();
 
   const omit = (key: CanonicalRole, reason: OmittedRole["reason"]) => {
@@ -274,6 +277,7 @@ export function liftDraftFromPlatform(
 ): { draft: RoleDraft; unmapped: UnmappedEntry[] } {
   const src = normalizeThemeDraft(slotDraft);
   const draft = cloneRoleDraft(base);
+  if (base?.setBy || src.setBy) draft.setBy = { ...base?.setBy, ...src.setBy };
   const unmapped: UnmappedEntry[] = [];
 
   // 활성 플랫폼에서 보이는 role은 슬롯 초안이 정본이다. 먼저 비우고 채운다.

@@ -1,16 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import { assembleEngineRevisionForEditor } from "@/lib/theme/engineResult/applyToEditor";
-import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
+import { captureBaseline, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import type { CanonicalRole } from "@/lib/theme/role/registry";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
-import type { AiRevisionStaged } from "./hooks/useAiJob";
+import type { AiStagedResult, AiRevisionStaged } from "./hooks/useAiJob";
 
 export function AiRevisionCompare({ staged, current, ai, platform, templateId, onPreview, onApply, onDismiss, applying }: {
-  staged: AiRevisionStaged; current: RoleDraft; ai: AiProjectState; platform: ThemePlatform; templateId: ThemeTemplateId;
+  staged: AiRevisionStaged | AiStagedResult; current: RoleDraft; ai?: AiProjectState; platform: ThemePlatform; templateId: ThemeTemplateId;
   onPreview: (view: ThemeDraft | null) => void; onApply: (roles: CanonicalRole[]) => Promise<void>; onDismiss: () => void; applying: boolean;
 }) {
   const [overwrite, setOverwrite] = useState<CanonicalRole[]>([]);
@@ -19,7 +19,7 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
   const result = assembled && assembled.staged === staged && assembled.current === current && assembled.ai === ai && assembled.platform === platform && assembled.templateId === templateId && assembled.overwrite === overwrite ? assembled.result : null;
   useEffect(() => {
     let active = true;
-    void assembleEngineRevisionForEditor(staged.manifest, staged.files, { current, ai, activePlatform: platform, templateId, changedSlotIds: staged.changedSlotIds, overwriteRoles: overwrite }).then(r => { if (active) setAssembled({ result: r, staged, current, ai, platform, templateId, overwrite }); });
+    void assembleEngineRevisionForEditor(staged.manifest, staged.files, { current, ai: ai ?? { schema: 1, jobId: staged.jobId, appliedRevision: staged.manifest.revision, baseline: captureBaseline(current), appliedAt: new Date().toISOString() }, activePlatform: platform, templateId, changedSlotIds: "changedSlotIds" in staged ? staged.changedSlotIds : [...staged.manifest.slots.android, ...staged.manifest.slots.ios].map(slot => slot.slotId), overwriteRoles: overwrite }).then(r => { if (active) setAssembled({ result: r, staged, current, ai, platform, templateId, overwrite }); });
     return () => { active = false; };
   }, [staged, current, ai, platform, templateId, overwrite]);
   useEffect(() => { onPreview(showNew && result?.ok ? result.platformView : null); return () => onPreview(null); }, [showNew, result, onPreview]);
@@ -31,9 +31,9 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
       {result.summary.bubbleFallback && <p>말풍선을 합성하지 못해 지금 말풍선을 유지해요.</p>}
       <button type="button" disabled={applying} onClick={() => void onApply(overwrite)}>적용</button>
     </>}
-    {staged.revision.noticesKo.map((n,i) => <p key={i}>{n}</p>)}
-    {staged.revision.state === "partial" && <p>일부 요소만 새 버전이에요.</p>}
-    {staged.revision.failures.map((f,i) => <p key={i}>{f.whatKo}</p>)}
+    {"revision" in staged && staged.revision.noticesKo.map((n,i) => <p key={i}>{n}</p>)}
+    {"revision" in staged && staged.revision.state === "partial" && <p>일부 요소만 새 버전이에요.</p>}
+    {"revision" in staged && staged.revision.failures.map((f,i) => <p key={i}>{f.whatKo}</p>)}
     <button type="button" disabled={applying} onClick={onDismiss}>적용 안 함</button>
   </section>;
 }

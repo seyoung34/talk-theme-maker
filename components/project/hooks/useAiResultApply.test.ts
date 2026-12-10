@@ -74,10 +74,12 @@ function renderApplyHarness(options?: {
   initialDraft?: ThemeDraft;
   roleDraftEnabled?: boolean;
   busy?: boolean;
+  initialAiProject?: AiProjectState;
+  staged?: Parameters<typeof useAiResultApply>[0]["staged"];
   composeBubbles?: ComposeRoleBubblesFn;
 }) {
   const roleDraftEnabled = options?.roleDraftEnabled ?? true;
-  const flushAutosave = vi.fn(async () => ({ ok: true }));
+  const flushAutosave = vi.fn(async (): Promise<unknown> => ({ ok: true }));
   const initialPlatform = options?.initialPlatform ?? "ios";
   const initialDraft = options?.initialDraft ?? createEmptyThemeDraft();
 
@@ -119,8 +121,9 @@ function renderApplyHarness(options?: {
         roleEditor.seedRoleDraft(initialRole);
       }
 
-      const [aiProject, setAiProject] = useState<AiProjectState>();
+      const [aiProject, setAiProject] = useState<AiProjectState | undefined>(options?.initialAiProject);
       const aiApply = useAiResultApply({
+        staged: options?.staged,
         aiProject, onAiProjectChange: setAiProject,
         roleDraftEnabled,
         platform,
@@ -138,6 +141,7 @@ function renderApplyHarness(options?: {
         platform,
         draft,
         roleDraft: roleEditor.roleDraft,
+        replaceDraft,
         switchPlatform: roleEditor.switchPlatform,
         aiApply,
         aiProject,
@@ -383,4 +387,66 @@ it("revision apply keeps locally modified baseline protected across revisions an
   expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
   await act(async () => { await result.current.aiApply.undoAiApply(); });
   expect(result.current.aiProject).toEqual(before);
+});
+
+it("protects operator edits on first apply, supports keep/overwrite and auto reset", async () => {
+  const manifest = loadFixtureManifest();
+  const files = filesOf(manifest);
+  const initial = createEmptyThemeDraft();
+  const colorSlot = getThemeSlots("ios").find(s => s.role === "chat_background_color")!;
+  initial.colors[colorSlot.id] = "#abcdef";
+  initial.setBy = { chat_background_color: "operator" };
+  const { result, flushAutosave } = renderApplyHarness({ initialDraft: initial, composeBubbles: async draft => ({ ok: true, draft }) });
+  await act(async () => {
+    expect(await result.current.aiApply.applyEngineResult(manifest, files)).toEqual({ ok: false, reason: "comparison" });
+  });
+  expect(flushAutosave).not.toHaveBeenCalled();
+  await act(async () => {
+    expect((await result.current.aiApply.applyEngineResult(manifest, files, { overwriteRoles: [] })).ok).toBe(true);
+  });
+  expect(result.current.roleDraft?.colors.chat_background_color).toBe("#abcdef");
+  expect(result.current.roleDraft?.setBy?.chat_background_color).toBe("operator");
+  expect(result.current.aiApply.canResetAiRole("chat_background_color")).toBe(true);
+  await act(async () => { await result.current.aiApply.resetAiRole("chat_background_color"); });
+  expect(result.current.roleDraft?.setBy?.chat_background_color).toBe("auto");
+  expect(result.current.roleDraft?.colors.chat_background_color).not.toBe("#abcdef");
+  act(() => { result.current.replaceDraft({ ...result.current.draft, colors: { ...result.current.draft.colors, [colorSlot.id]: "#abcdef" }, setBy: { ...result.current.draft.setBy, chat_background_color: "operator" } }); });
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files, { overwriteRoles: ["chat_background_color"] }); });
+  expect(result.current.roleDraft?.colors.chat_background_color).not.toBe("#abcdef");
+  expect(result.current.roleDraft?.setBy?.chat_background_color).toBe("auto");
+});
+
+it.each(["conflict", "stale"])("reports %s autosave without claiming apply succeeded", async status => {
+  const { result, flushAutosave } = renderApplyHarness({ composeBubbles: async draft => ({ ok: true, draft }) });
+  flushAutosave.mockResolvedValue(status);
+  const manifest = loadFixtureManifest();
+  await act(async () => {
+    const outcome = await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest));
+    expect(outcome).toMatchObject({ ok: false, reason: "autosave", issues: [expect.stringContaining("다른 탭에서 변경되어")] });
+  });
+});
+
+it("rechecks edits made while first-result assembly is running", async () => {
+  let finish!: () => void;
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  const { result } = renderApplyHarness({ composeBubbles: async draft => { await gate; return { ok: true, draft }; } });
+  const manifest = loadFixtureManifest();
+  let applying!: ReturnType<typeof result.current.aiApply.applyEngineResult>;
+  act(() => { applying = result.current.aiApply.applyEngineResult(manifest, filesOf(manifest)); });
+  act(() => { result.current.replaceDraft({ ...result.current.draft, setBy: { chat_background_color: "operator" } }); });
+  await act(async () => { finish(); expect(await applying).toEqual({ ok: false, reason: "comparison" }); });
+});
+
+it("restores one operator role from the reloaded staged AI result", async () => {
+  const manifest = loadFixtureManifest();
+  const initial = createEmptyThemeDraft();
+  const slot = getThemeSlots("ios").find(s => s.role === "chat_background_color")!;
+  initial.colors[slot.id] = "#abcdef";
+  initial.setBy = { chat_background_color: "operator" };
+  const ai = { schema: 1 as const, jobId: manifest.jobId, appliedRevision: manifest.revision, baseline: {}, appliedAt: new Date().toISOString() };
+  const { result } = renderApplyHarness({ initialDraft: initial, initialAiProject: ai, staged: { source: "engine", jobId: manifest.jobId, manifest, title: "cat", files: filesOf(manifest) }, composeBubbles: async draft => ({ ok: true, draft }) });
+  expect(result.current.aiApply.canResetAiRole("chat_background_color")).toBe(true);
+  await act(async () => { expect((await result.current.aiApply.resetAiRole("chat_background_color")).ok).toBe(true); });
+  expect(result.current.roleDraft?.setBy?.chat_background_color).toBe("auto");
+  expect(result.current.roleDraft?.colors.chat_background_color).not.toBe("#abcdef");
 });

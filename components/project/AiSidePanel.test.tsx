@@ -380,3 +380,25 @@ it("does not resume an already running revision", () => {
   expect(view.container.firstElementChild).toHaveClass("tt-ai-drawer-mobile");
   cleanup(); vi.unstubAllGlobals();
 });
+
+it("opens first-result comparison when the apply hook detects direct edits", async () => {
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const fixture = loadFixtureEngineResult();
+  const staged = { source: "fixture" as const, jobId: fixture.manifest.jobId, title: "test", ...fixture };
+  const props = createProps({ platform: "ios", templateId: "basic", currentRoleDraft: { ...createEmptyRoleDraft(), setBy: { chat_background_color: "operator" } }, onPreviewRevision: vi.fn() });
+  vi.mocked(props.onApplyEngineResult).mockResolvedValue({ ok: false, reason: "comparison" });
+  render(<AiSidePanel {...props} aiJob={{ ...result.current, staged }} />);
+  fireEvent.click(screen.getByRole("button", { name: "테마에 적용하기" }));
+  expect(await screen.findByRole("region", { name: "AI 수정 비교" })).toBeInTheDocument();
+});
+
+it("offers a selected role reset only when its AI original is available", async () => {
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const reset = vi.fn(async () => ({ ok: true as const }));
+  const props = createProps({ selectedSlot: { id: "color", role: "chat_background_color", kind: "color" }, canResetAiRole: () => true, onResetAiRole: reset });
+  const view = render(<AiSidePanel {...props} aiJob={result.current} />);
+  fireEvent.click(screen.getByRole("button", { name: "AI 기본값으로 되돌리기" }));
+  await waitFor(() => expect(reset).toHaveBeenCalledWith("chat_background_color"));
+  view.rerender(<AiSidePanel {...props} canResetAiRole={() => false} aiJob={result.current} />);
+  expect(screen.queryByRole("button", { name: "AI 기본값으로 되돌리기" })).toBeNull();
+});

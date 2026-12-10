@@ -323,7 +323,7 @@ describe("prompt arrival cancellation", () => {
 });
 
 it("clears style selection on undo and after emptying the input", async () => {
-  const onSubmit = vi.fn(async (_input: { styleTemplateId?: string }) => false);
+  const onSubmit = vi.fn(async (input: { styleTemplateId?: string }) => { void input; return false; });
   const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit, onOpenSuggestion: vi.fn() };
   const view = render(<TemplateAiPromptBar {...props} initialConcept="original" />);
   view.rerender(<TemplateAiPromptBar {...props} initialConcept="original" templateSelection={{ template: aiPromptTemplates[0], revision: 1 }} />);

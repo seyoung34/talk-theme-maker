@@ -45,3 +45,13 @@ it("preserves optional prompt and quality in the autosave contract", () => {
   expect(readAiProject({ ...saved, quality: 99, prompt: 42 })).not.toHaveProperty("prompt");
   expect(readAiProject({ ...saved, quality: 99 })).not.toHaveProperty("quality");
 });
+
+it("protects explicit operator intent even when the value equals its baseline", () => {
+  const draft = createEmptyRoleDraft();
+  const ai = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: captureBaseline(draft), appliedAt: new Date().toISOString() };
+  draft.setBy = { chat_background_color: "operator" };
+  expect(userModifiedRoles(draft, ai)).toEqual(["chat_background_color"]);
+  const restored = mergeRevisionIntoDraft(draft, createEmptyRoleDraft(), ["chat_background_color"]);
+  expect(restored.setBy?.chat_background_color).toBe("auto");
+  expect(userModifiedRoles(restored, ai)).toEqual([]);
+});
