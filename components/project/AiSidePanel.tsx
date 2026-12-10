@@ -411,6 +411,13 @@ export function AiSidePanel({
     setError(null);
     setNotice(null);
     const outcome = await onApplyEngineResult(staged.manifest, staged.files, { overwriteRoles, name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality });
+    if (!outcome.ok && outcome.reason === "autosave") {
+      // 화면에는 이미 적용됐다. 적용됨 상태는 유지하고 저장 실패만 알린다.
+      setInitialCompareJob(undefined);
+      markApplied();
+      setError(`적용했지만 저장하지 못했어요. ${outcome.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`);
+      return;
+    }
     if (!outcome.ok) {
       if (outcome.reason === "comparison") { setInitialCompareJob(staged.jobId); return; }
       const detail = outcome.issues?.[0];
@@ -870,6 +877,6 @@ function AiFollowupPanel({ ai, current, platform, templateId, aiJob, applying, o
     {phase.phase === "answered" && <p>{phase.response.status === "unsupported" ? phase.response.unsupported.map(unsupportedTargetGuide).join(" ") : phase.response.status === "nothing" ? "바꿀 대상을 찾지 못했어요. 바꿀 요소를 미리보기에서 눌러 주세요." : "이미지를 바꾸는 중이에요. 끝난 뒤 다시 요청해 주세요."}</p>}
     {(phase.phase === "asking" || phase.phase === "running" || phase.phase === "downloading") && <p role="status">{phase.phase === "running" ? phase.revision.targets.map(k => targetLabels[k]).join(", ") + " 다시 그리는 중" : "수정 결과 준비 중"}</p>}
     {phase.phase === "failed" && <p role="alert">{phase.message}{phase.status === 402 && <Link href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</Link>}<button onClick={() => void aiJob.retryRevision()}>다시 시도</button>{onDirectEdit && <button onClick={onDirectEdit}>직접 편집</button>}<a href="/template">템플릿 둘러보기</a></p>}
-    {phase.phase === "staged" && <AiRevisionCompare staged={phase.staged} current={current} ai={ai} platform={platform} templateId={templateId} applying={applying} onPreview={onPreview} onDismiss={aiJob.clearRevision} onApply={async roles => { const result = await onApply(phase.staged, { overwriteRoles: roles }); if (result.ok) { aiJob.clearRevision(); aiJob.setNotice("적용했어요."); } else aiJob.setError(result.issues?.[0] ?? "수정 결과를 적용하지 못했어요."); }} />}
+    {phase.phase === "staged" && <AiRevisionCompare staged={phase.staged} current={current} ai={ai} platform={platform} templateId={templateId} applying={applying} onPreview={onPreview} onDismiss={aiJob.clearRevision} onApply={async roles => { const result = await onApply(phase.staged, { overwriteRoles: roles }); if (result.ok) { aiJob.clearRevision(); aiJob.setNotice("적용했어요."); } else if (result.reason === "autosave") { aiJob.clearRevision(); aiJob.setError(`적용했지만 저장하지 못했어요. ${result.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`); } else aiJob.setError(result.issues?.[0] ?? "수정 결과를 적용하지 못했어요."); }} />}
   </section>;
 }

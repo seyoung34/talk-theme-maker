@@ -422,8 +422,25 @@ it.each(["conflict", "stale"])("reports %s autosave without claiming apply succe
   const manifest = loadFixtureManifest();
   await act(async () => {
     const outcome = await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest));
-    expect(outcome).toMatchObject({ ok: false, reason: "autosave", issues: [expect.stringContaining("다른 탭에서 변경되어")] });
+    expect(outcome).toMatchObject({ ok: false, reason: "autosave", applied: true, issues: [expect.stringContaining("다른 탭에서 변경되어")] });
   });
+  // 저장은 실패했어도 메모리상 적용은 끝났고 되돌리기 스냅샷도 있다.
+  expect(result.current.aiApply.canUndoAiApply).toBe(true);
+});
+
+it("exposes the reset button from state right after apply, and hides it after undo", async () => {
+  const manifest = loadFixtureManifest();
+  const files = filesOf(manifest);
+  const initial = createEmptyThemeDraft();
+  const colorSlot = getThemeSlots("ios").find(s => s.role === "chat_background_color")!;
+  initial.colors[colorSlot.id] = "#abcdef";
+  initial.setBy = { chat_background_color: "operator" };
+  const { result } = renderApplyHarness({ initialDraft: initial, composeBubbles: async draft => ({ ok: true, draft }) });
+  expect(result.current.aiApply.canResetAiRole("chat_background_color")).toBe(false);
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files, { overwriteRoles: [] }); });
+  expect(result.current.aiApply.canResetAiRole("chat_background_color")).toBe(true);
+  await act(async () => { await result.current.aiApply.undoAiApply(); });
+  expect(result.current.aiApply.canResetAiRole("chat_background_color")).toBe(false);
 });
 
 it("rechecks edits made while first-result assembly is running", async () => {

@@ -29,15 +29,18 @@ export type AiApplySnapshot = {
 
 export type ApplyEngineResultOutcome =
   | { ok: true; summary: EngineApplySummary }
-  | { ok: false; reason: "disabled" | "busy" | "manifest" | "import" | "comparison" | "autosave"; issues?: string[] };
+  | { ok: false; reason: "disabled" | "busy" | "manifest" | "import" | "comparison"; issues?: string[] }
+  /** 메모리상 draft·aiProject는 이미 바뀌었지만 저장에 실패했다. 적용됨 상태는 유지하고 저장 안내만 따로 낸다. */
+  | { ok: false; reason: "autosave"; applied: true; issues?: string[] };
 
 export type RetryBubbleComposeOutcome =
   | { ok: true }
-  | { ok: false; reason: "disabled" | "busy" | "no-retry" | "compose-failed" | "autosave"; issues?: string[] };
+  | { ok: false; reason: "disabled" | "busy" | "no-retry" | "compose-failed"; issues?: string[] }
+  | { ok: false; reason: "autosave"; applied: true; issues?: string[] };
 
 export type UndoAiApplyOutcome =
   | { ok: true }
-  | { ok: false; reason: "disabled" | "busy" | "no-snapshot" | "autosave"; issues?: string[] };
+  | { ok: false; reason: "disabled" | "busy" | "no-snapshot" | "autosave"; applied?: true; issues?: string[] };
 
 async function flushIssue(flush: () => Promise<unknown>): Promise<string[] | undefined> {
   const result = await flush();
@@ -85,6 +88,9 @@ export function useAiResultApply({
   composeBubbles,
 }: UseAiResultApplyOptions) {
   const originalRef = useRef<RoleDraft | null>(null);
+  // 버튼 노출은 렌더에서 결정하므로 ref와 같은 값을 state로도 들고 있는다.
+  const [hasOriginal, setHasOriginal] = useState(false);
+  const setOriginal = useCallback((next: RoleDraft | null) => { originalRef.current = next; setHasOriginal(next !== null); }, []);
   const [applying, setApplying] = useState(false);
   const applyingRef = useRef(false);
   const [undoSnapshot, setUndoSnapshot] = useState<AiApplySnapshot | null>(null);
@@ -94,7 +100,7 @@ export function useAiResultApply({
   const retryContextRef = useRef<{ manifest: EngineResultManifest; files: ReadonlyMap<string, Blob>; roles?: CanonicalRole[] } | null>(null);
 
   const clearAiApplyState = useCallback(() => {
-    originalRef.current = null;
+    setOriginal(null);
     undoSnapshotRef.current = null;
     setUndoSnapshot(null);
     retryContextRef.current = null;
@@ -107,7 +113,7 @@ export function useAiResultApply({
   useEffect(() => {
     if (prevScopeKeyRef.current === scopeKey) return;
     prevScopeKeyRef.current = scopeKey;
-    originalRef.current = null;
+    setOriginal(null);
     undoSnapshotRef.current = null;
     setUndoSnapshot(null);
     retryContextRef.current = null;
@@ -149,7 +155,7 @@ export function useAiResultApply({
         next.themeMode = assembled.roleDraft.themeMode;
         for (const role of kept) next.setBy![role] = "operator";
         const snapshot: AiApplySnapshot = { roleDraft: latest, view: getDraft(), platform, aiProject, originalRoleDraft: originalRef.current ?? undefined };
-        originalRef.current = assembled.roleDraft;
+        setOriginal(assembled.roleDraft);
         undoSnapshotRef.current = snapshot;
         setUndoSnapshot(snapshot);
 
@@ -165,7 +171,7 @@ export function useAiResultApply({
           : null;
 
         const issues = await flushIssue(flushAutosave);
-        if (issues) return { ok: false, reason: "autosave", issues };
+        if (issues) return { ok: false, reason: "autosave", applied: true, issues };
         return { ok: true, summary: assembled.summary };
       } finally {
         applyingRef.current = false;
@@ -213,11 +219,11 @@ export function useAiResultApply({
       const baseline = { ...aiProject.baseline };
       for (const role of assembled.appliedRoles) baseline[role] = roleFingerprint(assembled.roleDraft, role);
       onAiProjectChange?.({ ...aiProject, prompt: staged.revision.instruction ?? aiProject.prompt, schema: 1, jobId: aiProject.jobId, appliedRevision: assembled.manifest.revision, baseline, appliedAt: new Date().toISOString() });
-      originalRef.current = mergeRevisionIntoDraft(originalRef.current ?? assembled.incomingRoleDraft, assembled.incomingRoleDraft, assembled.changedRoles);
+      setOriginal(mergeRevisionIntoDraft(originalRef.current ?? assembled.incomingRoleDraft, assembled.incomingRoleDraft, assembled.changedRoles));
       retryContextRef.current = assembled.summary.bubbleFallback ? { manifest: assembled.manifest, files: staged.files, roles: assembled.changedRoles.filter(r => isBubbleRole(r) && !assembled.keptUserRoles.includes(r)) } : null;
       setBubbleFallback(assembled.summary.bubbleFallback); setLastSummary(assembled.summary);
       const issues = await flushIssue(flushAutosave);
-      if (issues) return { ok: false, reason: "autosave", issues };
+      if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true, summary: assembled.summary };
     } finally { applyingRef.current = false; setApplying(false); }
   }, [aiProject, composeBubbles, flushAutosave, getDraft, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, skipDefaultSelectionReset, templateId]);
@@ -245,7 +251,7 @@ export function useAiResultApply({
       const modified = aiProject ? userModifiedRoles(latest, aiProject) : [];
       const roles = (ctx.roles ?? (["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const)).filter(r => !modified.includes(r));
       const next = mergeRevisionIntoDraft(latest, composed.draft, roles);
-      originalRef.current = mergeRevisionIntoDraft(originalRef.current ?? composed.draft, composed.draft, roles);
+      setOriginal(mergeRevisionIntoDraft(originalRef.current ?? composed.draft, composed.draft, roles));
       const projected = projectDraftToPlatform(next, platform);
       if (aiProject) {
         const baseline = { ...aiProject.baseline };
@@ -260,7 +266,7 @@ export function useAiResultApply({
       setLastSummary((prev) => (prev ? { ...prev, bubbleFallback: null } : prev));
 
       const issues = await flushIssue(flushAutosave);
-      if (issues) return { ok: false, reason: "autosave", issues };
+      if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true };
     } finally {
       applyingRef.current = false;
@@ -288,7 +294,7 @@ export function useAiResultApply({
     applyingRef.current = true;
     setApplying(true);
     try {
-      originalRef.current = snapshot.originalRoleDraft ?? null;
+      setOriginal(snapshot.originalRoleDraft ?? null);
       undoSnapshotRef.current = null;
       setUndoSnapshot(null);
       retryContextRef.current = null;
@@ -301,7 +307,7 @@ export function useAiResultApply({
       onAiProjectChange?.(snapshot.aiProject);
 
       const issues = await flushIssue(flushAutosave);
-      if (issues) return { ok: false, reason: "autosave", issues };
+      if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true };
     } finally {
       applyingRef.current = false;
@@ -318,7 +324,7 @@ export function useAiResultApply({
   ]);
 
   const restorableStaged = staged && staged.jobId === aiProject?.jobId && staged.manifest.revision === aiProject.appliedRevision ? staged : null;
-  const canResetAiRole = (role: CanonicalRole) => Boolean((originalRef.current || restorableStaged) && getRoleDraft()?.setBy?.[resolveRoleAlias(role).canonical] === "operator");
+  const canResetAiRole = (role: CanonicalRole) => Boolean((hasOriginal || restorableStaged) && getRoleDraft()?.setBy?.[resolveRoleAlias(role).canonical] === "operator");
   const resetAiRole = useCallback(async (role: CanonicalRole): Promise<UndoAiApplyOutcome> => {
     role = resolveRoleAlias(role).canonical;
     if (isBusy() || applyingRef.current) return { ok: false, reason: "busy" };
@@ -331,14 +337,14 @@ export function useAiResultApply({
         const assembled = await assembleEngineResultForEditor(restorableStaged.manifest, restorableStaged.files, { activePlatform: platform, templateId, composeBubbles });
         if (!assembled.ok || (assembled.summary.bubbleFallback && isBubbleRole(role))) return { ok: false, reason: "disabled" };
         original = assembled.roleDraft;
-        originalRef.current = original;
+        setOriginal(original);
       }
       if (!original) return { ok: false, reason: "disabled" };
       const next = mergeRevisionIntoDraft(getRoleDraft() ?? current, original, [role]);
       skipDefaultSelectionReset?.(); seedRoleDraft(next); replaceDraft(projectDraftToPlatform(next, platform).draft);
       onAiProjectChange?.({ ...aiProject, baseline: { ...aiProject.baseline, [role]: roleFingerprint(next, role) } });
       const issues = await flushIssue(flushAutosave);
-      return issues ? { ok: false, reason: "autosave", issues } : { ok: true };
+      return issues ? { ok: false, reason: "autosave", applied: true, issues } : { ok: true };
     } finally { applyingRef.current = false; setApplying(false); }
   }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, skipDefaultSelectionReset, templateId]);
 
