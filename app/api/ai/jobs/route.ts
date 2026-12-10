@@ -12,6 +12,8 @@ import {
 } from "@/lib/theme/server/aiEngineProxy";
 import { requireAiConsent } from "@/lib/theme/server/aiConsentGate";
 
+import { isEngineStyleTemplateId } from "@/lib/theme/engineResult/styleTemplates";
+
 export const dynamic = "force-dynamic";
 
 function generateIdempotencyKey(): string {
@@ -48,7 +50,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "컨셉은 500자 이하로 입력해 주세요." }, { status: 400 });
   }
 
+  const styleTemplateId = incoming.get("styleTemplateId");
+  if (styleTemplateId !== null && !isEngineStyleTemplateId(styleTemplateId)) {
+    return NextResponse.json({ error: "올바르지 않은 그림체 템플릿입니다." }, { status: 400 });
+  }
   const outbound = new FormData();
+  if (styleTemplateId) outbound.set("styleTemplateId", styleTemplateId);
   outbound.set("concept", concept);
   outbound.set("ownerRef", access.ownerRef);
 

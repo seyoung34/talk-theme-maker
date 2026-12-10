@@ -39,6 +39,7 @@ export type AiRevisionPhase =
 type RevisionOptions = { appliedRevision: number; reuse?: ReadonlyMap<string, Blob> };
 
 export type AiJobSubmitPayload = {
+  styleTemplateId?: string;
   concept: string;
   quality: number;
   bubbleStructure: AiBubbleStructureOption;
@@ -626,6 +627,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       try {
         const { jobId } = await createAiJob({
           concept: payload.concept,
+          styleTemplateId: payload.styleTemplateId,
           quality: payload.quality,
           bubbleStructure: payload.bubbleStructure,
           references: payload.files,

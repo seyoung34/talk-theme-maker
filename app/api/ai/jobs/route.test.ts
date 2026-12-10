@@ -268,6 +268,19 @@ describe("AI engine proxy routes", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("validates and forwards styleTemplateId without changing legacy forms", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ jobId: "job-1" })));
+    for (const style of ["wobbly-handdrawn", "soft-paper-cut", "pixel-art"]) {
+      const form = new FormData(); form.set("concept", "cat"); form.set("styleTemplateId", style);
+      expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
+      expect((fetchSpy.mock.lastCall![1].body as FormData).get("styleTemplateId")).toBe(style);
+    }
+    const invalid = new FormData(); invalid.set("concept", "cat"); invalid.set("styleTemplateId", "../bad");
+    expect((await createJob(new Request("http://localhost", { method: "POST", body: invalid }))).status).toBe(400);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
   it("validates image signatures and size boundaries and forwards idempotency keys", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";

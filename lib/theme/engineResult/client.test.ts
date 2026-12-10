@@ -207,3 +207,12 @@ it.each([{}, { snapshotReady: true, errorCode: "SAFETY_BLOCKED" }, { snapshotRea
   expect(job.errorCode).toBe(typeof extensions.errorCode === "string" ? extensions.errorCode : undefined);
   vi.unstubAllGlobals();
 });
+
+it("sends a selected engine style in create form data", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ jobId: "j", created: true }));
+  vi.stubGlobal("fetch", fetcher);
+  const { createAiJob } = await import("./client");
+  await createAiJob({ concept: "cat", styleTemplateId: "pixel-art" });
+  expect((fetcher.mock.calls[0][1].body as FormData).get("styleTemplateId")).toBe("pixel-art");
+  vi.unstubAllGlobals();
+});

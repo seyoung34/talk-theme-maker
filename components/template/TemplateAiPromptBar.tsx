@@ -44,7 +44,7 @@ export type TemplateAiPromptBarProps = {
   error: string | null;
   suggestions: TemplateAiSuggestion[];
   onConceptChange: (concept: string) => void;
-  onSubmit: (input: { concept: string; files: File[]; quality: number }) => Promise<boolean> | boolean;
+  onSubmit: (input: { concept: string; files: File[]; quality: number; styleTemplateId?: string }) => Promise<boolean> | boolean;
   onOpenSuggestion: (id: string) => void;
 };
 
@@ -80,6 +80,7 @@ export default function TemplateAiPromptBar({
   const [example, setExample] = useState(0);
   useEffect(() => { setExample(Math.floor(Math.random() * CONCEPT_EXAMPLES.length)); }, []);
   const [concept, setConcept] = useState(initialConcept);
+  const [styleTemplateId, setStyleTemplateId] = useState<string>();
   const conceptRef = useRef(concept);
   conceptRef.current = concept;
   const changeCallback = useRef(onConceptChange);
@@ -166,6 +167,7 @@ export default function TemplateAiPromptBar({
     if (!wasStreaming && conceptRef.current !== promptKo) {
       setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
     }
+    setStyleTemplateId(templateSelection.template.styleTemplateId);
     setConcept(promptKo);
     changeCallback.current(promptKo);
     setValidationError(null);
@@ -278,6 +280,7 @@ export default function TemplateAiPromptBar({
     cancelArrival();
     arrivalInProgress.current = false;
     setPreviousConcept(null);
+    setStyleTemplateId(undefined);
     setConcept("");
     onConceptChange("");
     setAttachments((prev) => {
@@ -296,6 +299,7 @@ export default function TemplateAiPromptBar({
     arrivalInProgress.current = false;
     setSubjectHint(false);
     const next = event.target.value;
+    if (!next.trim()) setStyleTemplateId(undefined);
     setConcept(next);
     onConceptChange(next);
     if (validationError) setValidationError(null);
@@ -340,6 +344,7 @@ export default function TemplateAiPromptBar({
     setValidationError(null);
     const ok = await onSubmit({
       concept: trimmed,
+      ...(styleTemplateId ? { styleTemplateId } : {}),
       quality: AI_GENERATION_QUALITY,
       files: attachments.map((item) => item.file),
     });
@@ -504,6 +509,7 @@ export default function TemplateAiPromptBar({
             <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => {
               cancelArrival();
               arrivalInProgress.current = false;
+              setStyleTemplateId(undefined);
               setConcept(previousConcept);
               changeCallback.current(previousConcept);
               setPreviousConcept(null);
