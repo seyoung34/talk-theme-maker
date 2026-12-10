@@ -18,8 +18,8 @@ function stable(value: unknown): unknown {
   return value;
 }
 function maps(draft: RoleDraft): Record<string, Record<string, unknown> | undefined> {
-  const { schema: _schema, setBy: _setBy, bubble, ...rest } = draft;
-  void _schema; void _setBy;
+  const { schema: _schema, setBy: _setBy, themeMode: _themeMode, bubble, ...rest } = draft;
+  void _schema; void _setBy; void _themeMode;
   return { ...rest, ...Object.fromEntries(Object.entries(bubble).map(([k,v]) => [`bubble.${k}`, v])) };
 }
 export function roleFingerprint(draft: RoleDraft, role: CanonicalRole): string {
@@ -45,9 +45,10 @@ export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, role
   };
   const out = { ...current, bubble: { ...current.bubble } };
   for (const key of new Set([...Object.keys(current),...Object.keys(next)])) {
-    if (key === "schema" || key === "bubble" || key === "setBy") continue;
+    if (key === "schema" || key === "bubble" || key === "setBy" || key === "themeMode") continue;
     Object.assign(out, { [key]: merge(maps(current)[key], maps(next)[key]) });
   }
+  if (next.themeMode) out.themeMode = next.themeMode;
   out.setBy = { ...current.setBy };
   for (const role of roles) out.setBy[role] = "auto";
   for (const key of new Set([...Object.keys(current.bubble),...Object.keys(next.bubble)])) Object.assign(out.bubble, { [key]: merge(maps(current)[`bubble.${key}`],maps(next)[`bubble.${key}`]) });

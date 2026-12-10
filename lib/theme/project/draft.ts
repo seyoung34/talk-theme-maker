@@ -15,6 +15,7 @@ export type EditorMode = "user" | "admin";
  * 관찰할 수 없다는 뜻이고, 반대로 여기 있는 값은 어떤 지속 경로에서도 복원할 수 있어야 한다.
  */
 export type ThemeDraft = {
+  themeMode?: import("@/lib/theme/themeMode").ThemeMode;
   setBy?: import("@/lib/theme/role/projection").RoleDraft["setBy"];
   uploads: SlotUploads;
   remoteUploadRefs: RemoteSlotUploads;

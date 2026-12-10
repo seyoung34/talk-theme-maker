@@ -34,6 +34,7 @@ export type LegacyBubbleEdit = {
  */
 export type RoleDraft = {
   schema: 2;
+  themeMode?: import("@/lib/theme/themeMode").ThemeMode;
   /** Absent in legacy records; explicit operator ownership survives equal-value edits. */
   setBy?: Partial<Record<CanonicalRole, "auto" | "operator">>;
   colors: Partial<Record<CanonicalRole, string>>;
@@ -184,6 +185,7 @@ export function projectDraftToPlatform(
   ctx: { imageSize?: BubbleImageSize } = {},
 ): { draft: ThemeDraft; omitted: OmittedRole[] } {
   const out = createEmptyThemeDraft();
+  if (draft.themeMode === "light" || draft.themeMode === "dark") out.themeMode = draft.themeMode;
   if (draft.setBy) out.setBy = { ...draft.setBy };
   const omittedByRole = new Map<CanonicalRole, OmittedRole>();
 
@@ -277,6 +279,7 @@ export function liftDraftFromPlatform(
 ): { draft: RoleDraft; unmapped: UnmappedEntry[] } {
   const src = normalizeThemeDraft(slotDraft);
   const draft = cloneRoleDraft(base);
+  if (src.themeMode === "light" || src.themeMode === "dark") draft.themeMode = src.themeMode;
   if (base?.setBy || src.setBy) draft.setBy = { ...base?.setBy, ...src.setBy };
   const unmapped: UnmappedEntry[] = [];
 

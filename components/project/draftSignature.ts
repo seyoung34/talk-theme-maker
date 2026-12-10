@@ -22,6 +22,7 @@ export function createThemeDraftSignature(draft: ThemeDraft): string {
 
   return stableStringify({
     setBy: draft.setBy ?? {},
+    ...(draft.themeMode ? { themeMode: draft.themeMode } : {}),
     // File 자체는 비교할 수 없다. 업로드 id는 슬롯·시각으로 새로 만들어지므로 추가·삭제·재편집을 모두 반영한다.
     uploads: collectUserAuthoredUploadIds(draft.uploads),
     // 어떤 원격 에셋을 쓰는지는 사용자 선택이다. 사용자가 직접 올리면 해당 슬롯의 ref가 제거된다.
@@ -120,6 +121,7 @@ export function createRoleDraftSignature(draft: RoleDraft): string {
 
   return stableStringify({
     setBy: draft.setBy ?? {},
+    ...(draft.themeMode ? { themeMode: draft.themeMode } : {}),
     uploads: collectUserAuthoredUploadIds(draft.uploads as ThemeDraft["uploads"]),
     remoteUploadRefs: mapRecord(draft.remoteUploadRefs as Record<string, RemoteUploadEntry[] | undefined>, (entries) =>
       entries.map((entry) => (entry.catalog ? `${entry.id}:${entry.catalog.revision}:${entry.catalog.variantKey}` : entry.id)),

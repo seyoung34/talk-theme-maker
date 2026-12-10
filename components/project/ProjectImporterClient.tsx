@@ -711,6 +711,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setColors,
     slots,
     templateId,
+    themeMode: draft.themeMode,
   });
   // 잠금화면도 함께 센다. 훅 안의 기록 effect는 이미 넷을 다 기다리는데 여기만 셋이면, 분석이
   // 끝나기 전에 벌크 버튼이 눌려 옛 값이 저장되고 곧바로 effect가 덮어쓴다.

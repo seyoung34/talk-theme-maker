@@ -146,6 +146,7 @@ export function useAiResultApply({
         if (kept.length && options?.overwriteRoles === undefined) return { ok: false, reason: "comparison" };
         const roles = Object.keys(captureBaseline(assembled.roleDraft)).filter(isCanonicalRole).filter(role => !kept.includes(role));
         const next = mergeRevisionIntoDraft(latest, assembled.roleDraft, roles);
+        next.themeMode = assembled.roleDraft.themeMode;
         for (const role of kept) next.setBy![role] = "operator";
         const snapshot: AiApplySnapshot = { roleDraft: latest, view: getDraft(), platform, aiProject, originalRoleDraft: originalRef.current ?? undefined };
         originalRef.current = assembled.roleDraft;
