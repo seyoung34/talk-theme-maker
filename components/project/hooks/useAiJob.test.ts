@@ -9,6 +9,24 @@ function makeMinimalZipBlob(): Promise<Blob> {
   return Promise.resolve(new Blob([]));
 }
 
+it("loads billing for the active job instead of the previously restored project", async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith("/api/ai/config")) return Response.json({ engineConfigured: true, engineHost: null, billing: null });
+    return Response.json({ id: "new-job", status: "running", done: false, steps: [], issues: [] });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const old = { schema: 1 as const, jobId: "old-job", appliedRevision: 1, baseline: {}, appliedAt: "" };
+  const hook = renderHook(() => useAiJob({ restoredProject: old, panelOpen: false }));
+  try {
+    act(() => hook.result.current.resume({ jobId: "new-job", concept: "test" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/ai/config?jobId=new-job")).toBe(true));
+  } finally {
+    hook.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
 vi.mock("@/lib/theme/engineResult/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/theme/engineResult/client")>();
   return {
@@ -591,7 +609,7 @@ describe("incremental AI preview", () => {
     expect(result.current.partial).not.toBeNull();
     await tick();
     expect(result.current.partial).toBeNull();
-    expect(result.current.error).toBe("실패");
+    expect(result.current.error).toBe("실패 사용한 크레딧이 있다면 자동 환불됩니다.");
   });
 
   it("aborts in-flight preview fetches and clears the partial preview on cancel", async () => {

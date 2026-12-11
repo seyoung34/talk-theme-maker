@@ -2,7 +2,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { NextResponse } from "next/server";
 import * as proxy from "@/lib/theme/server/aiEngineProxy";
 import * as route from "./route";
-const billing = vi.hoisted(() => ({ findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), generationError: vi.fn() }));
+const billing = vi.hoisted(() => ({ revisionEngineKey: (parent: string, revision: string) => `${parent}:${revision}`, revisionLocalId: (parent: string, key: string) => key.replace(`${parent}:`, ""), findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), generationError: vi.fn() }));
 vi.mock("@/lib/billing/generationCredits", () => billing);
 vi.mock("@/lib/theme/server/aiEngineProxy", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/theme/server/aiEngineProxy")>(), requireAiPilotAccess: vi.fn(), getEngineConfig: vi.fn() }));
 const fetchMock = vi.fn();
@@ -34,7 +34,7 @@ it("has no runtime export and forwards 202 with the reserved key", async () => {
   fetchMock.mockResolvedValue(Response.json({ status: "queued", revision: { id: "revision-1" } }, { status: 202 }));
   expect((await post({ idempotencyKey: "rev-client-key", unknown: true })).status).toBe(202);
   expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ idempotencyKey: "db-revision" });
-  expect(billing.attachGeneration).toHaveBeenCalledWith(expect.anything(), "revision-1");
+  expect(billing.attachGeneration).toHaveBeenCalledWith(expect.anything(), "job-1:revision-1");
 });
 it("checks database ownership before contacting the engine", async () => {
   billing.findGeneration.mockResolvedValue(null);
@@ -58,4 +58,19 @@ it.each(["running", "settled"])("returns an attached %s revision without rePOST 
   expect(fetchMock).not.toHaveBeenCalled();
   expect(billing.refundGeneration).not.toHaveBeenCalled();
   expect(billing.beginGenerationDispatch).not.toHaveBeenCalled();
+});
+
+it("refunds immediately with AI_INTAKE_PAUSED when the engine intake is paused", async () => {
+  fetchMock.mockResolvedValue(Response.json({ errorCode: "intake_paused" }, { status: 503 }));
+  const response = await post({ idempotencyKey: "rev-client-key" });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: "AI_INTAKE_PAUSED" });
+  expect(billing.refundGeneration).toHaveBeenCalledWith(expect.objectContaining({ id: "db-revision" }), "intake_paused");
+  expect(billing.reconcileGeneration).not.toHaveBeenCalled();
+});
+it("keeps reconciling other 503 responses", async () => {
+  fetchMock.mockResolvedValue(new Response("upstream unavailable", { status: 503 }));
+  expect((await post({ idempotencyKey: "rev-client-key" })).status).toBe(503);
+  expect(billing.reconcileGeneration).toHaveBeenCalled();
+  expect(billing.refundGeneration).not.toHaveBeenCalled();
 });

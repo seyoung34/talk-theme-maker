@@ -33,7 +33,7 @@ export default function SiteFooter() {
             ‘카카오톡’, ‘카카오’와 관련 상표의 권리는 주식회사 카카오에 있으며, 이 서비스에서는 호환 대상을 가리키기 위해서만 사용합니다.
           </p>
         </div>
-        <nav className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-bold" aria-label="정책 및 고객지원">{policyLinks.map((item) => <Link key={item.href} href={item.href} className="underline-offset-4 transition hover:text-[var(--tt-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-ink)]">{item.label}</Link>)}</nav>
+        <nav className="flex flex-wrap gap-x-4 text-xs font-bold" aria-label="정책 및 고객지원">{policyLinks.map((item) => <Link key={item.href} href={item.href} className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 transition hover:text-[var(--tt-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-ink)]">{item.label}</Link>)}</nav>
       </div>
     </footer>
   );

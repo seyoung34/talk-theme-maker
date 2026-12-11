@@ -6,6 +6,15 @@ vi.mock("@/lib/theme/server/aiConsentGate", () => consent);
 
 const mocks = vi.hoisted(() => ({
   getCurrentAdmin: vi.fn(),
+  freeRevisionCount: 1,
+  settingsError: false,
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createAdminClient: () => ({ from: (table: string) => ({ select: () => ({ eq: () => ({
+    single: async () => ({ data: mocks.settingsError ? null : { generate_cost: 2, revision_cost: 1, free_revisions_per_job: 2 }, error: mocks.settingsError ? new Error("unavailable") : null }),
+    maybeSingle: async () => ({ data: table === "credit_balances" ? { balance: 3 } : null, error: null }),
+    eq: () => ({ eq: () => ({ neq: async () => ({ count: mocks.freeRevisionCount, error: null }) }) }),
+  }) }) }) }),
 }));
 
 vi.mock("@/lib/supabase/auth", () => ({
@@ -20,6 +29,8 @@ import { GET as getJobFile } from "@/app/api/ai/jobs/[id]/files/[...path]/route"
 import { GET as getReview } from "@/app/api/ai/jobs/[id]/review/route";
 import { GET as getReviewFile } from "@/app/api/ai/jobs/[id]/review-files/[...path]/route";
 import { POST as revise } from "@/app/api/ai/jobs/[id]/revisions/route";
+
+const configRequest = () => new Request("https://talktheme.test/api/ai/config");
 
 describe("AI engine proxy routes", () => {
   const originalEnv = { ...process.env };
@@ -38,6 +49,7 @@ describe("AI engine proxy routes", () => {
     delete process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW;
     delete process.env.ADMIN_QA_BYPASS;
     mocks.getCurrentAdmin.mockReset();
+    mocks.settingsError = false;
     fetchSpy.mockReset();
     vi.stubGlobal("fetch", fetchSpy);
   });
@@ -48,15 +60,18 @@ describe("AI engine proxy routes", () => {
     vi.unstubAllGlobals();
   });
 
-  it("blocks unauthenticated or non-admin requests", async () => {
+  it("blocks unauthenticated requests but not signed-in non-admin users", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: null, profile: null, configured: true });
-    expect((await getConfig()).status).toBe(401);
-
-    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "u1" }, profile: null, configured: true });
-    expect((await getConfig()).status).toBe(403);
+    expect((await getConfig(configRequest())).status).toBe(401);
     expect(
       (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
-    ).toBe(403);
+    ).toBe(401);
+
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "u1" }, profile: null, configured: true });
+    expect((await getConfig(configRequest())).status).toBe(200);
+    expect(
+      (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
+    ).not.toBe(403);
   });
 
   it("rejects generation before reserving credits or calling the engine when AI consent is missing", async () => {
@@ -77,7 +92,7 @@ describe("AI engine proxy routes", () => {
     vi.stubEnv("NODE_ENV", "production");
     delete process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED;
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
-    expect((await getConfig()).status).toBe(403);
+    expect((await getConfig(configRequest())).status).toBe(403);
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
@@ -103,10 +118,10 @@ describe("AI engine proxy routes", () => {
     });
     process.env.ENGINE_API_TOKEN = "super-secret-token-value";
 
-    const configRes = await getConfig();
+    const configRes = await getConfig(configRequest());
     expect(configRes.status).toBe(200);
     const configBody = await configRes.json();
-    expect(configBody).toEqual({ engineConfigured: false, engineHost: null });
+    expect(configBody).toEqual({ engineConfigured: false, engineHost: null, billing: { generateCost: 2, revisionCost: 1, freeRevisionsPerJob: 2, freeRevisionsRemaining: null, credits: 3 } });
     expect(JSON.stringify(configBody)).not.toContain("super-secret-token-value");
 
     const form = new FormData();
@@ -116,6 +131,28 @@ describe("AI engine proxy routes", () => {
     const postBody = await postRes.json();
     expect(postBody.code).toBe("ENGINE_NOT_CONFIGURED");
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("counts only the owner's non-refunded free revisions for the selected job", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: {}, configured: true });
+    billing.findGeneration.mockResolvedValueOnce({ id: "db-parent", kind: "generate" });
+    const response = await getConfig(new Request("https://talktheme.test/api/ai/config?jobId=engine-job"));
+    expect(response.status).toBe(200);
+    expect((await response.json()).billing).toMatchObject({ freeRevisionsRemaining: 1, revisionCost: 1, credits: 3 });
+    expect(billing.findGeneration).toHaveBeenCalledWith("admin-1", "engine-job");
+  });
+
+  it("keeps engine config available when billing data or the selected legacy job is unavailable", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: {}, configured: true });
+    mocks.settingsError = true;
+    const unavailable = await getConfig(configRequest());
+    expect(unavailable.status).toBe(200);
+    expect(await unavailable.json()).toMatchObject({ engineConfigured: false, billing: null });
+    mocks.settingsError = false;
+    billing.findGeneration.mockResolvedValueOnce(null);
+    const legacy = await getConfig(new Request("https://talktheme.test/api/ai/config?jobId=legacy-job"));
+    expect(legacy.status).toBe(200);
+    expect(await legacy.json()).toMatchObject({ engineConfigured: false, billing: null });
   });
 
   it("proxies job creation, status polling, and file download with Bearer token and ownerRef", async () => {
@@ -234,6 +271,19 @@ describe("AI engine proxy routes", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("validates and forwards styleTemplateId without changing legacy forms", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ jobId: "job-1" })));
+    for (const style of ["wobbly-handdrawn", "soft-paper-cut", "pixel-art"]) {
+      const form = new FormData(); form.set("concept", "cat"); form.set("styleTemplateId", style);
+      expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
+      expect((fetchSpy.mock.lastCall![1].body as FormData).get("styleTemplateId")).toBe(style);
+    }
+    const invalid = new FormData(); invalid.set("concept", "cat"); invalid.set("styleTemplateId", "../bad");
+    expect((await createJob(new Request("http://localhost", { method: "POST", body: invalid }))).status).toBe(400);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
   it("validates image signatures and size boundaries and forwards idempotency keys", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
@@ -262,6 +312,23 @@ describe("AI engine proxy routes", () => {
     const oversized = new Request("http://localhost", { method: "POST" });
     vi.spyOn(oversized.headers, "get").mockReturnValue(String(42 * 1024 * 1024));
     expect((await createJob(oversized)).status).toBe(413);
+  });
+
+  it("refunds at once and returns AI_INTAKE_PAUSED when the engine intake is paused, but reconciles other 503s", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const submit = () => { const form = new FormData(); form.set("concept", "강아지"); return createJob(new Request("http://localhost", { method: "POST", body: form })); };
+    fetchSpy.mockResolvedValueOnce(Response.json({ errorCode: "intake_paused" }, { status: 503 }));
+    const paused = await submit();
+    expect(paused.status).toBe(503);
+    expect(await paused.json()).toMatchObject({ code: "AI_INTAKE_PAUSED" });
+    expect(billing.refundGeneration).toHaveBeenCalledWith(expect.objectContaining({ id: "db-request" }), "intake_paused");
+    expect(billing.reconcileGeneration).not.toHaveBeenCalled();
+    billing.refundGeneration.mockClear();
+    fetchSpy.mockResolvedValueOnce(Response.json({ errorCode: "upstream_unavailable" }, { status: 503 }));
+    expect((await submit()).status).toBe(503);
+    expect(billing.reconcileGeneration).toHaveBeenCalledTimes(1);
+    expect(billing.refundGeneration).not.toHaveBeenCalled();
   });
 
   it("masks upstream errors and maps timeout to 504", async () => {

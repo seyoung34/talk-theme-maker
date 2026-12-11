@@ -96,7 +96,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
   const uploadPreviewUrls = useUploadPreviewUrls(uploads);
 
   if (!slot) {
-    return <p className="px-1 py-6 text-center text-[13px] font-medium text-[#94a3b8]">편집할 슬롯을 선택하세요.</p>;
+    return <p className="px-1 py-6 text-center text-[13px] font-medium text-tt-ink-muted">편집할 슬롯을 선택하세요.</p>;
   }
 
   const candidates = buildSlotCandidates(slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls);
@@ -120,7 +120,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
     <div className="grid gap-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <strong className="block truncate text-[14px] font-bold text-[#0f172a]">{slot.label}</strong>
+          <strong className="block truncate text-[14px] font-bold text-tt-ink">{slot.label}</strong>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {/* 펼친 뒤에도 계속 보여야 접을 수 있다. 예전에는 펼침 상태에서 버튼이 사라져 돌아갈 길이 없었다. */}
@@ -139,7 +139,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
             </button>
           ) : null}
           {props.contrastWarning ? (
-            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">대비 확인</span>
+            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">대비 확인</span>
           ) : null}
         </div>
       </div>
@@ -210,7 +210,7 @@ export function BackgroundSourceControls({
   return (
     <div className="grid min-w-0 gap-6 lg:gap-8">
       <div className="relative grid grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1" role="group" aria-label="배경 설정 방식">
-        <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-white shadow-sm" />
+        <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-tt-surface shadow-sm" />
         <button
           type="button"
           data-indicator-active={mode === "image" ? "" : undefined}
@@ -265,6 +265,12 @@ function ColorControls({
   // 프리뷰·내보내기와 어긋나고, 그 값에서 편집을 시작하는 순간 연동이 끊긴다.
   const value = getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
   const hex = themeColorRgbHex(value);
+  const [hexDraft, setHexDraft] = useState(hex);
+  useEffect(() => setHexDraft(hex), [hex, slot.id]);
+  const commitHex = () => {
+    if (/^#?[0-9a-fA-F]{6}$/.test(hexDraft)) onColorChange(slot, setThemeColorRgb(value, hexDraft));
+    else setHexDraft(hex);
+  };
   const alpha = themeColorAlphaPercent(value);
   // iOS CSS는 색상 코드에 알파를 담지 못한다. 표현할 자리가 없는 슬롯에 슬라이더를 보여 주면
   // 사용자가 조작한 투명도가 내보내기에서 조용히 사라진다.
@@ -294,11 +300,13 @@ function ColorControls({
         <input
           id={`mqe-hex-${slot.id}`}
           type="text"
-          value={hex}
+          value={hexDraft}
           inputMode="text"
           spellCheck={false}
-          className="w-24 min-w-0 shrink-0 rounded-xl border border-[#d1d5db] bg-white px-3 py-2.5 font-mono text-sm font-semibold text-[#0f172a] focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
-          onChange={(event) => onColorChange(slot, setThemeColorRgb(value, event.currentTarget.value))}
+          className="w-24 min-w-0 shrink-0 rounded-xl border border-tt-line-strong bg-tt-surface px-3 py-2.5 font-mono text-base lg:text-sm font-semibold text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
+          onChange={(event) => setHexDraft(event.currentTarget.value)}
+          onBlur={commitHex}
+          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitHex(); } }}
         />
 
       {alphaSupported ? <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -308,11 +316,11 @@ function ColorControls({
           max={100}
           step={1}
           value={alpha}
-          className="w-0 min-w-0 flex-1 accent-tt-ink"
+          className="h-11 w-0 min-w-0 flex-1 accent-tt-ink lg:h-auto"
           onChange={(event) => onColorChange(slot, setThemeColorAlpha(value, Number(event.currentTarget.value)))}
           aria-label="투명도"
         />
-        <span className="w-9 shrink-0 text-right text-[11px] font-bold text-[#334155]">{Math.round(alpha)}%</span>
+        <span className="w-9 shrink-0 text-right text-xs lg:text-[11px] font-bold text-tt-ink">{Math.round(alpha)}%</span>
       </div> : null}
       </div>
 
@@ -332,7 +340,7 @@ function ColorControls({
               style={{ backgroundColor: themeColorRgbHex(candidate.colorValue ?? "#ffffff") }}
               onClick={() => (candidate.colorValue ? onColorChange(slot, candidate.source === "palette" ? setThemeColorRgb(value, candidate.colorValue) : candidate.colorValue) : undefined)}
             />
-            </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue ?? "#ffffff").toUpperCase()}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root>
+            </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-tt-surface px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue ?? "#ffffff").toUpperCase()}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root>
           ))}
         </div></Tooltip.Provider>
       ) : null}
@@ -364,7 +372,7 @@ function ColorControls({
                 <span className="block text-xs text-tt-ink-soft">{linked ? autoColorCopy.on : autoColorCopy.off}</span>
               </span>
               <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${linked ? "bg-tt-ink" : "bg-slate-300"}`}>
-                <span className={`size-5 rounded-full bg-white shadow-sm transition-transform ${linked ? "translate-x-5" : "translate-x-0"}`} />
+                <span className={`size-5 rounded-full bg-tt-surface shadow-sm transition-transform ${linked ? "translate-x-5" : "translate-x-0"}`} />
               </span>
             </button>
             <p className="px-1 text-[11px] leading-5 text-tt-ink-soft">{autoColorDescription(linked, slot, derivedLink?.baseLabel)}</p>
@@ -386,7 +394,7 @@ function ColorControls({
             {autoColorAllLabel(autoColorSummary, true)}
           </button>
           ) : null}
-            <p className="px-1 text-center text-[11px] font-medium leading-4 text-[#64748b]">
+            <p className="px-1 text-center text-[11px] font-medium leading-4 text-tt-ink-soft">
               {autoColorSummaryText(autoColorSummary)}
             </p>
         </div>
@@ -395,7 +403,7 @@ function ColorControls({
       {contrastWarning ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
           <p className="text-[11px] font-semibold leading-5 text-amber-900">{contrastWarning.message} 현재 {contrastWarning.ratio.toFixed(1)}:1 / 권장 {contrastWarning.minimumRatio}:1 이상</p>
-          <button type="button" className="rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-amber-900 shadow-sm" onClick={() => onColorChange(slot, readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button>
+          <button type="button" className="rounded-lg bg-tt-surface px-2.5 py-1.5 text-[11px] font-bold text-amber-900 shadow-sm" onClick={() => onColorChange(slot, readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button>
         </div>
       ) : null}
     </div>
@@ -533,10 +541,10 @@ function ImageControls({
       className={`grid min-w-0 place-items-center gap-1 rounded-xl p-1.5 text-center text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
       onClick={() => fileInputRefs.current[slot.id]?.click()}
     >
-      <span className={`grid w-full place-items-center rounded-lg bg-white/80 ${previewAspectClassName}`}>
+      <span className={`grid w-full place-items-center rounded-lg bg-tt-surface/80 ${previewAspectClassName}`}>
         <Plus size={20} strokeWidth={2.4} aria-hidden="true" />
       </span>
-      <span className="truncate text-[10px] font-bold">업로드</span>
+      <span className="truncate text-[11px] font-bold">업로드</span>
     </button>
   );
 
@@ -544,19 +552,19 @@ function ImageControls({
     <button
       key="candidate-load-more"
       type="button"
-      className={`grid min-w-0 place-items-center gap-1 rounded-xl p-1.5 text-center text-[#475569] transition hover:border-tt-line-strong hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50 ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
+      className={`grid min-w-0 place-items-center gap-1 rounded-xl p-1.5 text-center text-tt-ink-soft transition hover:border-tt-line-strong hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50 ${expanded ? "h-full grid-rows-[minmax(0,1fr)_auto]" : compactCardClassName}`}
       onClick={onLoadMoreAdminAssets}
       disabled={isLoadingAdminAssets}
       aria-label="추천 에셋 더 보기"
     >
-      <span className={`grid w-full place-items-center rounded-lg bg-white/80 ${previewAspectClassName}`}>
+      <span className={`grid w-full place-items-center rounded-lg bg-tt-surface/80 ${previewAspectClassName}`}>
         {isLoadingAdminAssets ? (
           <LoaderCircle size={20} strokeWidth={2.4} className="motion-safe:animate-spin" aria-hidden="true" />
         ) : (
           <Plus size={20} strokeWidth={2.4} aria-hidden="true" />
         )}
       </span>
-      <span className="truncate text-[10px] font-bold">{isLoadingAdminAssets ? "불러오는 중" : "더 보기"}</span>
+      <span className="truncate text-[11px] font-bold">{isLoadingAdminAssets ? "불러오는 중" : "더 보기"}</span>
     </button>
   );
 
@@ -578,20 +586,20 @@ function ImageControls({
             requestCandidate(candidate);
           }}
         >
-          <span className={`grid place-items-center overflow-hidden rounded-lg bg-[#f8fafc] ${previewAspectClassName}`}>
+          <span className={`grid place-items-center overflow-hidden rounded-lg bg-tt-surface-faint ${previewAspectClassName}`}>
             {preview ? (
               <span className={`block h-full w-full bg-center bg-no-repeat ${layoutKind === "wallpaper" ? "bg-cover" : "bg-contain"}`} style={{ backgroundImage: `url(${preview})` }} />
             ) : (
-              <ImageOff size={16} className="text-[#94a3b8]" aria-hidden="true" />
+              <ImageOff size={16} className="text-tt-ink-muted" aria-hidden="true" />
             )}
           </span>
-          <span className={hideTitle ? "hidden" : "truncate text-center text-[10px] font-semibold text-[#334155]"}>{candidate.title}</span>
+          <span className={hideTitle ? "hidden" : "truncate text-center text-[11px] font-semibold text-tt-ink"}>{candidate.title}</span>
         </button>
         {removable ? (
           <button
             type="button"
             aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
-            className="absolute right-0.5 top-0.5 z-10 grid size-5 place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444]"
+            className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444]"
             onClick={() => onRemoveUpload(slot, candidate.id)}
           >
             <X size={12} strokeWidth={2.5} aria-hidden="true" />
@@ -639,7 +647,7 @@ function ImageControls({
           {candidatePageCount > 1 ? (
             <div className="flex items-center justify-center gap-1.5" role="status" aria-live="polite" aria-label={`후보 ${candidatePage + 1}/${candidatePageCount} 페이지`}>
               {Array.from({ length: candidatePageCount }, (_, pageIndex) => (
-                <span key={`candidate-page-indicator-${pageIndex}`} className={`rounded-full transition ${candidatePage === pageIndex ? "size-2 bg-tt-ink" : "size-1.5 bg-[#cbd5e1]"}`} aria-hidden="true" />
+                <span key={`candidate-page-indicator-${pageIndex}`} className={`rounded-full transition ${candidatePage === pageIndex ? "size-2 bg-tt-ink" : "size-1.5 bg-tt-line-strong"}`} aria-hidden="true" />
               ))}
               <span className="sr-only">후보 {candidatePage + 1}/{candidatePageCount} 페이지</span>
             </div>

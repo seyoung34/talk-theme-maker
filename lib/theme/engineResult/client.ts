@@ -12,7 +12,8 @@ export type EngineJobStep = {
   status: string;
 };
 
-export type EditableKind = "character" | "partner" | "background";
+export const editableKinds = ["character", "partner", "background", "tab-icons", "profile", "lock-screen"] as const;
+export type EditableKind = (typeof editableKinds)[number];
 export type UnsupportedTarget = "tab-icon" | "profile-icon" | "lock-screen" | "main-background" | "bubble" | "size";
 export type EngineRevisionState = "queued" | "running" | "succeeded" | "partial" | "failed";
 export type EngineRevisionSummary = {
@@ -77,6 +78,8 @@ export type EngineProgress = {
 };
 
 export type EngineJobStatus = {
+  snapshotReady?: boolean;
+  errorCode?: string;
   progress?: EngineProgress;
   revisions?: EngineRevisionSummary[];
   activeRevisionId?: string;
@@ -96,11 +99,13 @@ export type EngineJobStatus = {
 export type AiEngineConfig = {
   engineConfigured: boolean;
   engineHost: string | null;
+  billing?: { generateCost: number; revisionCost: number; freeRevisionsPerJob: number; freeRevisionsRemaining: number | null; credits: number } | null;
 };
 
 export type AiBubbleStructureOption = "auto" | "separated" | "integrated";
 
 export type CreateAiJobInput = {
+  styleTemplateId?: string;
   concept: string;
   quality?: number;
   bubbleStructure?: AiBubbleStructureOption;
@@ -181,8 +186,8 @@ async function readErrorPayload(response: Response, fallback: string): Promise<A
   return new AiEngineClientError(message, response.status, code);
 }
 
-export async function fetchAiEngineConfig(): Promise<AiEngineConfig> {
-  const response = await fetch("/api/ai/config", { cache: "no-store" });
+export async function fetchAiEngineConfig(jobId?: string): Promise<AiEngineConfig> {
+  const response = await fetch(`/api/ai/config${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ""}`, { cache: "no-store" });
   if (!response.ok) {
     throw await readErrorPayload(response, "엔진 설정 상태를 확인하지 못했습니다.");
   }
@@ -208,6 +213,7 @@ export async function saveAiConsent(version: string): Promise<void> {
 export async function createAiJob(input: CreateAiJobInput): Promise<{ jobId: string; created: boolean }> {
   const body = new FormData();
   body.set("concept", input.concept);
+  if (input.styleTemplateId) body.set("styleTemplateId", input.styleTemplateId);
   if (input.quality !== undefined) body.set("quality", String(input.quality));
   if (input.bubbleStructure && input.bubbleStructure !== "auto") {
     body.set("bubbleStructure", input.bubbleStructure);
@@ -241,7 +247,11 @@ export async function getAiJobStatus(jobId: string, options?: { progress?: boole
   if (!response.ok) {
     throw await readErrorPayload(response, "작업 상태를 조회하지 못했습니다.");
   }
-  return (await response.json()) as EngineJobStatus;
+  const raw = await response.json();
+  const job = { ...raw } as EngineJobStatus;
+  if (typeof raw.snapshotReady !== "boolean") delete job.snapshotReady;
+  if (typeof raw.errorCode !== "string") delete job.errorCode;
+  return job;
 }
 
 function jobFileUrl(jobId: string, assetPath: string): string {

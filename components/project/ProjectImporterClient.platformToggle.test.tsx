@@ -252,12 +252,23 @@ describe("플랫폼 토글 노출 조건", () => {
     cleanup();
     await renderEditor();
     expect(screen.getByTestId("mobile-action-bar").querySelector("[data-platform-toggle]")).not.toBeNull();
+    expect(toggleGroup()).not.toBeNull();
     expect(previewProps().deviceFrame).toBe(true);
     expect(screen.getByTestId("mobile-scaled").getAttribute("data-framed")).toBe("true");
   });
 });
 
 describe("플랫폼 토글 동작", () => {
+  it("모바일 시스템 템플릿은 저장 없이 양쪽 플랫폼을 전환한다", async () => {
+    harness.viewport = "mobile";
+    await renderEditor({ systemTemplate: true });
+    const ios = screen.getByRole("button", { name: "iOS" });
+    expect(ios).not.toBeDisabled();
+    await userEvent.click(ios);
+    expect(debug().getPlatform()).toBe("ios");
+    await userEvent.click(screen.getByRole("button", { name: "Android" }));
+    expect(debug().getPlatform()).toBe("android");
+  });
   it("클릭하면 switchPlatform으로 전환하고 활성 플랫폼만 바뀐다", async () => {
     await renderEditor();
     expect(debug().getPlatform()).toBe("android");

@@ -223,7 +223,8 @@ export default function CreditsClient() {
   }, [refreshMe, restoreCheckoutSession]);
 
   useEffect(() => {
-    trackAnalyticsEvent("credit_purchase_viewed", { entry_point: searchParams.get("entry") === "export_block" ? "export_block" : "menu", provider: "groble" });
+    const entry = searchParams.get("entry");
+    trackAnalyticsEvent("credit_purchase_viewed", { entry_point: entry === "export_block" || entry === "ai_popover" ? entry : "menu", provider: "groble" });
   }, [searchParams]);
 
   const chargeCredits = async () => {
@@ -309,10 +310,10 @@ export default function CreditsClient() {
           <div className="min-w-0">
             <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--tt-ink-soft)]">크레딧 충전</p>
             <h1 className="mt-1 max-w-3xl font-[var(--font-display)] text-[30px] font-semibold leading-tight tracking-[-0.05em] text-[var(--tt-ink)] sm:text-[38px]">
-              테마 다운로드에 필요한 크레딧을 충전하세요.
+              추가 내보내기와 AI 작업에 사용할 크레딧을 충전하세요.
             </h1>
             <p className="mt-2 max-w-2xl text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">
-              테마 다운로드 1회마다 크레딧 1개를 사용해요. 결제 후 자동으로 반영되고, 유효기간은 없습니다.
+              내보내기는 매일 1회 무료이며 한국 시간 자정에 초기화돼요. 추가 내보내기와 AI 생성·수정에 크레딧을 사용해요.
             </p>
           </div>
           <div className="inline-flex w-fit shrink-0 items-baseline gap-2 rounded-2xl border border-[var(--tt-line)] bg-white/90 px-4 py-2.5 text-right shadow-sm sm:self-end">

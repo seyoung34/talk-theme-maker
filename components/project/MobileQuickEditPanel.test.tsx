@@ -110,6 +110,22 @@ function renderPanel(overrides: Overrides = {}) {
 }
 
 const loadMoreTile = () => screen.queryByRole("button", { name: "추천 에셋 더 보기" });
+it("keeps partial hex edits local and commits only a complete RGB code", () => {
+  const slot = slots.find((item) => item.kind === "color")!;
+  const onColorChange = vi.fn();
+  renderPanel({ slot, onColorChange });
+  const input = screen.getByRole("textbox", { name: "색상 코드" });
+  fireEvent.change(input, { target: { value: "#12" } });
+  expect(input).toHaveValue("#12");
+  expect(onColorChange).not.toHaveBeenCalled();
+  fireEvent.blur(input);
+  expect(input).not.toHaveValue("#12");
+  fireEvent.change(input, { target: { value: "#123456" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(onColorChange).toHaveBeenCalledWith(slot, expect.stringMatching(/123456$/));
+  expect(input).toHaveClass("text-base", "lg:text-sm");
+  cleanup();
+});
 const currentPagerLabel = () => screen.getByText(/^후보 \d+\/\d+ 페이지$/).textContent;
 
 it("자동 맞춤 상태에 따라 추천색과 전체 버튼을 표시한다", () => {

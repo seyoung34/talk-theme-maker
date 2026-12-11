@@ -4,7 +4,6 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { normalizeTemplateAttribution } from "@/lib/theme/export/templateAttribution";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
 
-export const exportCreditCost = 1;
 export const signupBonusCampaignKey = "signup_bonus_v1";
 export type SignupBonusCampaignStatus = "active" | "inactive";
 
@@ -33,7 +32,24 @@ export type ExportEnqueueState =
   | "settled";
 
 type ReservationRow = { export_job_id: string; balance: number };
-type ExportIdentityRow = { export_number: number; application_id: string | null; theme_identifier: string | null; export_name: string | null };
+type ExportIdentityRow = { export_number: number; application_id: string | null; theme_identifier: string | null; export_name: string | null; credit_cost: number };
+
+export type ExportQuota = { used: number; limit: number; remaining: number; resetsAt: string; overflowMode: "credit" | "block" };
+
+export async function getExportQuota(userId: string): Promise<ExportQuota> {
+  const { data, error } = await createAdminClient().rpc("get_export_quota", { p_user_id: userId });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || !Number.isInteger(row.used) || !Number.isInteger(row.limit) || !Number.isInteger(row.remaining)
+    || typeof row.resets_at !== "string" || !["credit", "block"].includes(row.overflow_mode)) {
+    throw new Error("export_quota_invalid");
+  }
+  return { used: row.used, limit: row.limit, remaining: row.remaining, resetsAt: row.resets_at, overflowMode: row.overflow_mode };
+}
+
+export function isExportDailyLimitError(error: unknown) {
+  return hasErrorMessage(error, "export_daily_limit");
+}
 
 export type CurrentUserLookup =
   | { status: "authenticated"; user: User }
@@ -210,12 +226,13 @@ export async function prepareExportJobIdentity({
     .update({ export_name: exportName.slice(0, 120) })
     .eq("id", exportJobId)
     .eq("user_id", userId)
-    .select("export_number,application_id,theme_identifier,export_name")
+    .select("export_number,application_id,theme_identifier,export_name,credit_cost")
     .single();
   if (error) throw error;
   const row = data as ExportIdentityRow;
   return {
     exportNumber: Number(row.export_number),
+    creditCost: row.credit_cost,
     applicationId: row.application_id,
     themeIdentifier: row.theme_identifier,
     exportName: row.export_name,
@@ -312,6 +329,8 @@ export async function requestExportCancellation({ userId, exportJobId }: { userI
 export async function cancelExportJob({ userId, exportJobId, durationMs }: { userId: string; exportJobId: string; durationMs: number }) {
   setObservationStage("settlement", "database", exportJobId);
   const admin = createAdminClient();
+  const { data: job, error: jobError } = await admin.from("export_jobs").select("credit_cost").eq("id", exportJobId).eq("user_id", userId).single();
+  if (jobError || !job || typeof job.credit_cost !== "number") throw jobError ?? new Error("export_credit_cost_unavailable");
   const { data, error } = await admin.rpc("cancel_export_job", {
     p_user_id: userId,
     p_export_job_id: exportJobId,
@@ -330,7 +349,15 @@ export async function cancelExportJob({ userId, exportJobId, durationMs }: { use
     transitioned: row.transitioned,
     status: row.status,
     balance: Number(row.balance ?? 0),
+    creditCost: job.credit_cost as number,
   };
+}
+
+export async function getExportRefundOutcome(userId: string, exportJobId: string) {
+  const { data, error } = await createAdminClient().from("export_jobs").select("status,credit_cost").eq("id", exportJobId).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  if (!data || data.status !== "failed" || typeof data.credit_cost !== "number") return {};
+  return { refunded: data.credit_cost > 0, freeQuotaRestored: data.credit_cost === 0 };
 }
 
 export async function claimExportRecovery({

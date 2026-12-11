@@ -53,7 +53,7 @@ export function MobileSectionNav({
             title={sectionLabels[section]}
           >
             <span className="grid size-5 place-items-center" aria-hidden="true">{getSectionIcon(section)}</span>
-            <span aria-hidden="true" className="max-w-full truncate text-[10.5px] font-bold tracking-[-0.01em]">{mobileSectionLabels[section]}</span>
+            <span aria-hidden="true" className="max-w-full truncate text-[11px] font-bold tracking-[-0.01em]">{mobileSectionLabels[section]}</span>
           </button>
         );
       })}
@@ -70,7 +70,7 @@ export function MobileSectionNav({
           <span className="grid size-5 place-items-center" aria-hidden="true">
             <ClipboardCheck className="h-[18px] w-[18px]" strokeWidth={2.1} />
           </span>
-          <span aria-hidden="true" className="max-w-full truncate text-[10.5px] font-bold tracking-[-0.01em]">검토</span>
+          <span aria-hidden="true" className="max-w-full truncate text-[11px] font-bold tracking-[-0.01em]">검토</span>
         </button>
       ) : null}
     </nav>

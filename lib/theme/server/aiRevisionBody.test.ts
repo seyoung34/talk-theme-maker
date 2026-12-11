@@ -9,4 +9,11 @@ describe("readRevisionBody", () => {
     expect(readRevisionBody({ instruction: " 수정 ", confirmedKinds: ["partner", "partner"], idempotencyKey: "rev-test-key", secret: true })).toEqual({ ok: true, value: { instruction: "수정", confirmedKinds: ["partner"], idempotencyKey: "rev-test-key" } });
   });
   it.each([null, [], { dryRun: "true" }, { dryRun: true, instruction: "x".repeat(501) }, { dryRun: true, selectedKind: "bubble" }, { dryRun: true, confirmedKinds: [] }, { idempotencyKey: "bad key" }])("rejects malformed input %j", (raw) => expect(readRevisionBody(raw).ok).toBe(false));
+  it("accepts tab-icons, profile and lock-screen for selection and confirmation", () => {
+    expect(readRevisionBody({ dryRun: true, selectedKind: "tab-icons" })).toEqual({ ok: true, value: { dryRun: true, selectedKind: "tab-icons" } });
+    const all = ["character", "partner", "background", "tab-icons", "profile", "lock-screen"];
+    expect(readRevisionBody({ dryRun: true, confirmedKinds: all })).toEqual({ ok: true, value: { dryRun: true, confirmedKinds: all } });
+    expect(readRevisionBody({ dryRun: true, confirmedKinds: ["profile", "lock-screen"] }).ok).toBe(true);
+  });
+  it("still rejects unknown kinds in the list", () => expect(readRevisionBody({ dryRun: true, confirmedKinds: ["tab-icons", "main-background"] }).ok).toBe(false));
 });

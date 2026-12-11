@@ -40,7 +40,7 @@ function getCreditLedgerLabel(type: CreditLedgerType, amount: number): string {
   if (type === "refund") return "결제 환불";
   if (type === "generation") return amount < 0 ? "AI 테마 생성" : "AI 생성 실패 환불";
   // `export`는 예약 차감과 되돌림을 함께 쓴다.
-  return amount < 0 ? "테마 파일 내보내기" : "내보내기 취소 환불";
+  return amount < 0 ? "추가 내보내기" : "내보내기 취소 환불";
 }
 
 /** `+3` / `-1`. 0은 나오지 않지만 들어와도 부호 없이 그린다. */

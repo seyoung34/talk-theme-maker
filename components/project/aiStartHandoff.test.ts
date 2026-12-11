@@ -49,3 +49,10 @@ describe("aiStartHandoff", () => {
     expect(takeAiStartHandoff()).toBeNull();
   });
 });
+
+it("preserves a supported style and discards unknown styles", () => {
+  writeAiStartHandoff({ jobId: "j", concept: "cat", platform: "ios", styleTemplateId: "pixel-art" }, 1000);
+  expect(takeAiStartHandoff(1100)?.styleTemplateId).toBe("pixel-art");
+  writeAiStartHandoff({ jobId: "j", concept: "cat", platform: "ios", styleTemplateId: "unknown" }, 1000);
+  expect(takeAiStartHandoff(1100)?.styleTemplateId).toBeUndefined();
+});

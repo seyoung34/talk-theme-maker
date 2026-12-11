@@ -269,7 +269,7 @@ export default function AccountClient() {
 }
 
 function ExportRow({ item, onRefreshed }: { item: AccountExportDto; onRefreshed: () => void }) {
-  const creditLabel = item.status === "failed" ? "차감 없음" : `크레딧 ${item.credit_cost}개`;
+  const creditLabel = item.status === "failed" ? "차감 없음" : item.credit_cost === 0 ? "무료" : `크레딧 ${item.credit_cost}개`;
   const title = item.export_name || item.file_name || "이름 없는 테마";
   const identifier = item.application_id ?? item.theme_identifier;
   return <div className="grid gap-2 bg-white/75 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><strong className="text-sm font-extrabold">{item.export_number ? `#${item.export_number} · ` : ""}{title}</strong>{item.status === "pending" && item.stage ? <span className="rounded-full bg-[var(--tt-surface-quiet)] px-2 py-1 text-[11px] font-bold text-[var(--tt-link)]">{getExportStageLabel(item.stage, item.platform)}</span> : null}</div><p className="mt-1 truncate text-xs font-semibold text-[var(--color-on-surface-variant)]">{getPlatformLabel(item.platform)} · {getExportModeLabel(item.export_mode)}{item.file_name ? ` · ${item.file_name}` : ""}</p>{identifier ? <p className="mt-1 truncate font-mono text-[11px] text-[var(--color-outline)]" title={identifier}>{identifier}</p> : null}<ExportRowAction item={item} onRefreshed={onRefreshed} /></div><div className="flex items-center justify-between gap-4 text-xs font-bold text-[var(--color-on-surface-variant)] sm:block sm:text-right"><span className="sm:block">{creditLabel}</span>{item.duration_ms != null ? <span className="sm:mt-1 sm:block">{formatDuration(item.duration_ms)}</span> : null}<time className="sm:mt-1 sm:block" dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></div></div>;
@@ -360,9 +360,9 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
     return (
       <div className="mt-2">
         {cancelConfirmOpen ? <>
-          <span className="mr-1 text-[11px] font-bold text-[var(--color-outline)]">취소하고 크레딧을 환불할까요?</span>
+          <span className="mr-1 text-[11px] font-bold text-[var(--color-outline)]">{item.credit_cost === 0 ? "취소하고 무료 횟수를 되돌릴까요?" : "취소하고 크레딧을 환불할까요?"}</span>
           <button type="button" className="inline-flex min-h-9 items-center rounded-full border border-[var(--tt-line)] bg-white px-3 text-xs font-extrabold text-[var(--color-on-surface-variant)] disabled:opacity-55" onClick={() => setCancelConfirmOpen(false)} disabled={isWorking}>돌아가기</button>
-          <button type="button" className="ml-1 inline-flex min-h-9 items-center rounded-full bg-[#dc2626] px-3 text-xs font-extrabold text-white disabled:opacity-55" onClick={() => void cancel()} disabled={isWorking}>{isWorking ? "취소 중" : "취소하고 환불"}</button>
+          <button type="button" className="ml-1 inline-flex min-h-9 items-center rounded-full bg-[#dc2626] px-3 text-xs font-extrabold text-white disabled:opacity-55" onClick={() => void cancel()} disabled={isWorking}>{isWorking ? "취소 중" : "작업 취소"}</button>
         </> : <>
           <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-white px-3 text-xs font-extrabold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void refreshStatus()} disabled={isWorking}>
             <RefreshCw size={14} className={isWorking ? "animate-spin" : undefined} aria-hidden="true" />

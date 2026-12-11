@@ -25,7 +25,7 @@ async function handleRequest(request: Request) {
     setObservationStage("settlement", "database", exportJobId);
     const settlement = await cancelExportJob({ userId: user.id, exportJobId, durationMs: 0 });
     if (settlement.transitioned) {
-      return NextResponse.json({ status: "cancelled", cancelled: true, refunded: true, balance: settlement.balance });
+      return NextResponse.json({ status: "cancelled", cancelled: true, refunded: settlement.creditCost > 0, freeQuotaRestored: settlement.creditCost === 0, balance: settlement.balance });
     }
     return settledCancellationResponse(settlement.status);
   } catch (error) {

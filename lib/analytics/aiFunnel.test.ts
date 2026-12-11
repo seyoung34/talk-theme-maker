@@ -1,8 +1,18 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { createFirstPreviewReporter, trackAiResultAppliedOnce, trackAiExportStarted, trackAiGenerationStarted } from "./aiFunnel";
+import { createFirstPreviewReporter, createRevisionResultReporter, trackAiInteraction, trackAiResultAppliedOnce, trackAiExportStarted, trackAiGenerationStarted } from "./aiFunnel";
 import { trackAnalyticsEvent } from "./ga4";
 vi.mock("./ga4", () => ({ trackAnalyticsEvent: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
+it("reports revision terminal outcome once without instruction text", () => {
+  vi.spyOn(Date, "now").mockReturnValueOnce(100).mockReturnValue(450);
+  const report = createRevisionResultReporter(); report("ready"); report("cancelled");
+  expect(trackAnalyticsEvent).toHaveBeenCalledExactlyOnceWith("ai_revision_result", { outcome: "ready", duration_ms: 350 });
+  vi.restoreAllMocks();
+});
+it("passes curated interaction identifiers through the consent-aware boundary", () => {
+  trackAiInteraction("ai_template_card_selected", { template_key: "paper", position: 2, is_repeat: false });
+  expect(trackAnalyticsEvent).toHaveBeenCalledWith("ai_template_card_selected", { template_key: "paper", position: 2, is_repeat: false });
+});
 it("reports one rounded terminal outcome", () => {
   vi.spyOn(Date, "now").mockReturnValue(1000.4);
   const reporter = createFirstPreviewReporter({ entry: "edit_panel", platform: "ios", startedAt: 100 });

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { getCurrentUserOrNull, signupBonusCampaignKey } from "@/lib/billing/credits";
+import { getCurrentUserOrNull, getExportQuota, signupBonusCampaignKey } from "@/lib/billing/credits";
 import { creditLedgerFetchLimit } from "@/lib/billing/creditLedger";
 
 export async function GET() {
   const user = await getCurrentUserOrNull();
-  if (!user) return NextResponse.json({ user: null, profile: null, credits: 0, exports: [], ledger: [], signupBonus: null, isAdmin: false });
+  if (!user) return NextResponse.json({ user: null, profile: null, credits: 0, exports: [], ledger: [], signupBonus: null, exportQuota: null, isAdmin: false });
 
   const admin = createAdminClient();
   const [{ error: profileUpsertError }, { error: balanceUpsertError }] = await Promise.all([
@@ -32,7 +32,15 @@ export async function GET() {
     console.error("Failed to read account data", readError);
     return NextResponse.json({ error: "계정 정보를 불러오지 못했습니다.", reason: "account_read_failed" }, { status: 500 });
   }
+  let exportQuota;
+  try {
+    exportQuota = await getExportQuota(user.id);
+  } catch (error) {
+    console.error("Failed to read export quota", error);
+    return NextResponse.json({ error: "계정 정보를 불러오지 못했습니다.", reason: "account_read_failed" }, { status: 500 });
+  }
   return NextResponse.json({
+    exportQuota,
     user: { id: user.id, email: user.email },
     profile: profileResult.data,
     credits: balanceResult.data?.balance ?? 0,

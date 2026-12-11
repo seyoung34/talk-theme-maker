@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import {
+  getAiJobStatus,
   downloadAiJobResult,
   loadFixtureEngineResult,
   mapStepNameToKoreanLabel,
@@ -135,12 +136,22 @@ describe("engineResult client", () => {
       counts.set(url, count);
       return success && count === 3 ? new Response("asset") : Response.json({}, { status: 504 });
     }));
-    if (success) {
-      await expect(downloadAiJobResult("job")).resolves.toBeDefined();
-      expect([...counts.values()].every((count) => count === 3)).toBe(true);
-    } else {
-      await expect(downloadAiJobResult("job")).rejects.toMatchObject({ status: 504 });
-      expect(Math.max(...counts.values())).toBe(3);
+    // 재시도 백오프(200ms, 400ms)를 실시간으로 기다리지 않도록 가짜 타이머로 진행한다.
+    vi.useFakeTimers();
+    try {
+      if (success) {
+        const assertion = expect(downloadAiJobResult("job")).resolves.toBeDefined();
+        await vi.runAllTimersAsync();
+        await assertion;
+        expect([...counts.values()].every((count) => count === 3)).toBe(true);
+      } else {
+        const assertion = expect(downloadAiJobResult("job")).rejects.toMatchObject({ status: 504 });
+        await vi.runAllTimersAsync();
+        await assertion;
+        expect(Math.max(...counts.values())).toBe(3);
+      }
+    } finally {
+      vi.useRealTimers();
     }
   }, 30000);
 
@@ -195,4 +206,23 @@ describe("incremental preview client", () => {
     await expect(fetchReadyAssets("job", [{ assetPath: "b.png", sha256: sha(2) }], other, controller.signal)).rejects.toThrow("stop");
     expect(other.size).toBe(0);
   });
+});
+
+it.each([{}, { snapshotReady: true, errorCode: "SAFETY_BLOCKED" }, { snapshotReady: "yes", errorCode: 7 }])("reads optional status signals safely: %j", async (extensions) => {
+  const raw = { id: "j", status: "running", done: false, steps: [], issues: [], ...extensions };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(raw)));
+  const job = await getAiJobStatus("j");
+  expect(job.done).toBe(false);
+  expect(job.snapshotReady).toBe(typeof extensions.snapshotReady === "boolean" ? extensions.snapshotReady : undefined);
+  expect(job.errorCode).toBe(typeof extensions.errorCode === "string" ? extensions.errorCode : undefined);
+  vi.unstubAllGlobals();
+});
+
+it("sends a selected engine style in create form data", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ jobId: "j", created: true }));
+  vi.stubGlobal("fetch", fetcher);
+  const { createAiJob } = await import("./client");
+  await createAiJob({ concept: "cat", styleTemplateId: "pixel-art" });
+  expect((fetcher.mock.calls[0][1].body as FormData).get("styleTemplateId")).toBe("pixel-art");
+  vi.unstubAllGlobals();
 });

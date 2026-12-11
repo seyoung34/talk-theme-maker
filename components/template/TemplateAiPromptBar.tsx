@@ -14,6 +14,8 @@ import {
 } from "react";
 import { ArrowUp, LoaderCircle, Plus, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { AiBillingPopover } from "@/components/project/AiBillingPopover";
+import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { spring } from "@/lib/motion";
@@ -43,7 +45,7 @@ export type TemplateAiPromptBarProps = {
   error: string | null;
   suggestions: TemplateAiSuggestion[];
   onConceptChange: (concept: string) => void;
-  onSubmit: (input: { concept: string; files: File[]; quality: number }) => Promise<boolean> | boolean;
+  onSubmit: (input: { concept: string; files: File[]; quality: number; styleTemplateId?: string }) => Promise<boolean> | boolean;
   onOpenSuggestion: (id: string) => void;
 };
 
@@ -63,6 +65,7 @@ function isAllowedReferenceType(type: string): boolean {
 export default function TemplateAiPromptBar({
   templateSelection,
   initialConcept = "",
+  platform,
   busy,
   error,
   suggestions,
@@ -79,6 +82,8 @@ export default function TemplateAiPromptBar({
   const [example, setExample] = useState(0);
   useEffect(() => { setExample(Math.floor(Math.random() * CONCEPT_EXAMPLES.length)); }, []);
   const [concept, setConcept] = useState(initialConcept);
+  const [styleTemplateId, setStyleTemplateId] = useState<string>();
+  const selectedCard = useRef<AiPromptTemplate | undefined>(undefined);
   const conceptRef = useRef(concept);
   conceptRef.current = concept;
   const changeCallback = useRef(onConceptChange);
@@ -165,6 +170,8 @@ export default function TemplateAiPromptBar({
     if (!wasStreaming && conceptRef.current !== promptKo) {
       setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
     }
+    setStyleTemplateId(templateSelection.template.styleTemplateId);
+    selectedCard.current = templateSelection.template;
     setConcept(promptKo);
     changeCallback.current(promptKo);
     setValidationError(null);
@@ -274,9 +281,11 @@ export default function TemplateAiPromptBar({
   }, []);
 
   const clearAllInputs = useCallback(() => {
+    selectedCard.current = undefined;
     cancelArrival();
     arrivalInProgress.current = false;
     setPreviousConcept(null);
+    setStyleTemplateId(undefined);
     setConcept("");
     onConceptChange("");
     setAttachments((prev) => {
@@ -295,6 +304,7 @@ export default function TemplateAiPromptBar({
     arrivalInProgress.current = false;
     setSubjectHint(false);
     const next = event.target.value;
+    if (!next.trim()) setStyleTemplateId(undefined);
     setConcept(next);
     onConceptChange(next);
     if (validationError) setValidationError(null);
@@ -339,10 +349,15 @@ export default function TemplateAiPromptBar({
     setValidationError(null);
     const ok = await onSubmit({
       concept: trimmed,
+      ...(styleTemplateId ? { styleTemplateId } : {}),
       quality: AI_GENERATION_QUALITY,
       files: attachments.map((item) => item.file),
     });
     if (ok) {
+      trackAiInteraction("ai_prompt_submitted", { platform, has_references: attachments.length > 0, reference_count: attachments.length,
+        ...(selectedCard.current ? { template_key: selectedCard.current.id } : {}), ...(styleTemplateId ? { style_template_id: styleTemplateId } : {}),
+        prompt_edited: selectedCard.current ? trimmed !== selectedCard.current.promptKo : false });
+      selectedCard.current = undefined;
       clearAllInputs();
     }
   };
@@ -464,6 +479,7 @@ export default function TemplateAiPromptBar({
             />
             </div>
 
+            <AiBillingPopover fetchOnOpen context="template" />
             <button
               type="submit"
               aria-label="AI로 테마 만들기"
@@ -502,6 +518,9 @@ export default function TemplateAiPromptBar({
             <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => {
               cancelArrival();
               arrivalInProgress.current = false;
+              if (templateSelection) trackAiInteraction("ai_template_prompt_undone", { template_key: templateSelection.template.id });
+              selectedCard.current = undefined;
+              setStyleTemplateId(undefined);
               setConcept(previousConcept);
               changeCallback.current(previousConcept);
               setPreviousConcept(null);

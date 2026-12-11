@@ -22,6 +22,8 @@ import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 
 type Subject = {
   keyword: string;
+  // 받침 유무에 맞춘 조사(캐릭터로·연인으로·반려동물로).
+  josa: string;
   image: string;
 };
 
@@ -29,14 +31,17 @@ type Subject = {
 const subjects: Subject[] = [
   {
     keyword: "캐릭터",
+    josa: "로",
     image: "/landing/character_mockup.webp",
   },
   {
     keyword: "연인",
+    josa: "으로",
     image: "/landing/couple_mockup.webp",
   },
   {
     keyword: "반려동물",
+    josa: "로",
     image: "/landing/pet_mockup.webp",
   },
 ];
@@ -94,18 +99,18 @@ const useCases = [
 const steps = [
   {
     icon: Images,
-    title: "템플릿 선택",
-    body: "처음부터 만들지 않고 원하는 분위기에서 시작합니다.",
+    title: "템플릿 또는 AI로 시작",
+    body: "템플릿을 고르거나 프롬프트와 참고 사진으로 AI 테마를 만들어요.",
   },
   {
     icon: Palette,
     title: "사진과 색상 교체",
-    body: "배경, 프로필, 말풍선, 탭 이미지를 내 취향으로 바꿉니다.",
+    body: "AI 생성 중에도 자유롭게 편집하고, 원하는 부분을 2회 무료로 다시 만들 수 있어요.",
   },
   {
     icon: Smartphone,
     title: "화면별 미리보기",
-    body: "친구 목록과 채팅방에서 실제로 어울리는지 확인합니다.",
+    body: "PC와 모바일에서 편집하며 친구 목록과 채팅방을 미리 확인합니다.",
   },
   {
     icon: Download,
@@ -203,7 +208,7 @@ export default function LandingClient() {
                     {active.keyword}
                   </span>
                 </span>
-                으로
+                {active.josa}
               </span>
               {/* 자동 줄바꿈에 맡기면 끊기는 위치가 화면 폭마다 달라져 "카카오톡 테마를 / 만들어보세요"로 고정한다 */}
               <span className="mt-1 block">
@@ -217,7 +222,7 @@ export default function LandingClient() {
               히어로는 제목·목업·CTA만 남긴다. 가입 혜택과 지원 환경은 하단 SignupOfferSection이 맡는다.
             */}
             <p className="mx-auto mt-5 max-w-xl text-[14px] font-medium leading-7 text-[var(--color-on-surface-variant)] sm:text-[17px] sm:leading-8 lg:mx-0">
-              좋아하는 사진을 고르고 미리보면서, 카카오톡에 그대로 적용할 테마를 만들어보세요.
+              좋아하는 사진이나 AI로 테마를 만들고, PC와 모바일에서 미리보며 편집해 보세요.
             </p>
 
             <div className="hero-anim hero-anim-cta mt-8 hidden lg:block">
@@ -519,7 +524,7 @@ function UseCaseSection() {
                     <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
                   </span>
                   <h3 className="mt-3 text-[15px] font-bold sm:mt-5 sm:text-lg">{item.title}</h3>
-                  <p className="mt-1.5 text-[13px] font-medium leading-6 text-[var(--color-on-surface-variant)] sm:mt-2 sm:text-[14px] sm:leading-7">
+                  <p className="mt-1.5 text-[14px] font-medium leading-6 text-[var(--color-on-surface-variant)] sm:mt-2 sm:text-[14px] sm:leading-7">
                     {item.body}
                   </p>
                 </article>
@@ -724,6 +729,7 @@ function HeroActions({ viewportGroup }: { viewportGroup: "mobile" | "desktop" })
     <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:flex lg:justify-start">
       <Link
         href="/guide"
+        onClick={(event) => preserveUtmNavigation(event, "/guide")}
         className="inline-flex min-w-0 items-center justify-center whitespace-nowrap rounded-full border border-[var(--tt-line)] bg-[color-mix(in_srgb,var(--tt-surface)_85%,transparent)] px-2 py-3.5 text-[14px] font-black text-[var(--tt-link)] backdrop-blur transition hover:-translate-y-0.5 hover:bg-[var(--tt-surface)] focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)] sm:px-4 sm:text-[15px] lg:flex-none lg:px-6 lg:py-4 lg:text-base"
       >
         만드는 법 보기
@@ -789,12 +795,12 @@ function SignupOfferSection() {
                   <span className="relative text-[var(--tt-link)]">크레딧 1개</span>
                 </span>
                 ,
-                <br />첫 테마 파일은 무료예요
+                <br />테마 파일은 매일 1회 무료예요
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-[14px] font-medium leading-7 text-[var(--color-on-surface-variant)] sm:mt-4 sm:text-[16px] sm:leading-8">
-                카카오나 이메일로 가입하면 크레딧 1개가 바로 지급됩니다. 이후 테마 파일은 크레딧 1개부터이고,
-                결제는 크레딧을 충전할 때만 발생해요.
+                로그인하면 매일 테마 파일을 1회 무료로 받을 수 있어요. 무료 횟수는 한국 시간 자정에 초기화되며, 추가 내보내기와 AI 생성 및 무료 횟수를 초과한 AI 부분 수정에 크레딧을 사용해요.
               </p>
+              <Link href="/edit" onClick={(event) => preserveUtmNavigation(event, "/edit")} className="mt-3 inline-flex min-h-[44px] items-center text-sm font-bold text-[var(--tt-link)] underline">직접 에디터 열기</Link>
             </div>
 
             <div className="flex flex-col items-center justify-center gap-3 mt-7 sm:flex-row">
@@ -812,10 +818,25 @@ function SignupOfferSection() {
               {/* 보조 동선이므로 주 버튼보다 한 단계 낮은 무게로 둔다 */}
               <Link
                 href="/credits"
+                onClick={(event) => preserveUtmNavigation(event, "/credits")}
                 className="inline-flex w-full items-center justify-center rounded-full border border-[var(--tt-line)] bg-[color-mix(in_srgb,var(--tt-surface)_85%,transparent)] px-6 py-3 text-[15px] font-black text-[var(--tt-link)] transition hover:-translate-y-0.5 hover:bg-[var(--tt-surface)] focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)] sm:w-auto"
               >
                 가격 보기
               </Link>
+            </div>
+            <div className="mx-auto mt-8 max-w-xl border-t border-[var(--tt-line)] text-left">
+              <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
+                <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">AI로 만든 테마도 직접 수정할 수 있나요?</summary>
+                <p className="mt-3 text-sm leading-6">네. 프롬프트와 참고 사진으로 생성하는 동안에도 편집할 수 있고, 부분 수정은 2회 무료예요.</p>
+              </details>
+              <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
+                <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">AI로 어디까지 바꿀 수 있나요?</summary>
+                <p className="mt-3 text-sm leading-6">캐릭터·상대·배경·탭 아이콘·프로필·잠금화면 6가지를 AI로 수정할 수 있고, 다크 테마도 지원해요.</p>
+              </details>
+              <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
+                <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">무료 내보내기는 언제 초기화되나요?</summary>
+                <p className="mt-3 text-sm leading-6">로그인 시 매일 1회 무료이며 한국 시간 자정에 초기화돼요. 가입 시 크레딧 1개도 제공해요.</p>
+              </details>
             </div>
           </div>
         </Reveal>

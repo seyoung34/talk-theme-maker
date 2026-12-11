@@ -81,11 +81,13 @@ describe("MobileEditActionBar", () => {
       clock.mockRestore();
     });
 
-    it("shows the control under the band and takes it out of the tab order with the band", () => {
+    it("shows the control immediately before AI and takes it out of the tab order with the band", () => {
       const control = <button type="button">토글</button>;
-      const { rerender } = render(<MobileEditActionBar visible {...base} platformControl={control} />);
+      const aiControl = { onOpen: vi.fn(), busy: false, ready: false };
+      const { rerender } = render(<MobileEditActionBar visible {...base} platformControl={control} aiControl={aiControl} />);
       expect(screen.getByRole("button", { name: "토글" }).closest("[inert]")).toBeNull();
-      rerender(<MobileEditActionBar visible={false} {...base} platformControl={control} />);
+      expect(screen.getByRole("button", { name: "토글" }).parentElement?.nextElementSibling).toContainElement(screen.getByRole("button", { name: "AI 열기" }));
+      rerender(<MobileEditActionBar visible={false} {...base} platformControl={control} aiControl={aiControl} />);
       expect(screen.getByRole("button", { name: "토글", hidden: true }).closest("[inert]")).not.toBeNull();
     });
 
@@ -106,6 +108,9 @@ describe("MobileEditActionBar", () => {
       rerender(<MobileEditActionBar visible {...base} aiControl={next} />);
       expect(inner()).not.toHaveClass("overflow-hidden");
       rerender(<MobileEditActionBar visible {...base} aiControl={{ ...next, open: true }} />);
+      expect(screen.getByLabelText("AI 결과 준비됨")).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(screen.getByLabelText("AI 결과 준비됨"));
+      expect(aiControl.onOpen).toHaveBeenCalledOnce();
       expect(inner()).toHaveClass("overflow-hidden");
       rerender(<MobileEditActionBar visible {...base} aiControl={{ ...next, resultKey: undefined }} />);
       expect(inner()).toHaveClass("overflow-hidden");

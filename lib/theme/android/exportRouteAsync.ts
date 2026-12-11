@@ -8,6 +8,7 @@ import {
   isBillingHoldError,
   isExportAlreadyInProgressError,
   isInsufficientCreditsError,
+  isExportDailyLimitError,
   markExportJobBackend,
   prepareExportJobIdentity,
   reserveCreditForExport,
@@ -36,6 +37,7 @@ export async function handleAsyncAndroidExportRequest(
   let mode: AndroidExportMode = options.forcedMode ?? "apk";
   let userId: string | null = null;
   let exportJobId: string | null = null;
+  let creditCost: number | null = null;
 
   try {
     setObservationStage("authentication", "auth");
@@ -88,6 +90,7 @@ export async function handleAsyncAndroidExportRequest(
     await markExportJobBackend({ userId, exportJobId, backend: "cloud_run" });
 
     const identity = await prepareExportJobIdentity({ userId, exportJobId, exportName });
+    creditCost = identity.creditCost;
     if (!identity.applicationId) throw new AndroidExportRequestError("missing_application_id", "Android 앱 식별자를 발급하지 못했습니다.");
     validateAndroidApplicationId(identity.applicationId);
     await updateExportJobStage({ userId, exportJobId, stage: "preparing" });
@@ -138,13 +141,13 @@ export async function handleAsyncAndroidExportRequest(
       durationMs: elapsedMs(startedAt),
     });
     return NextResponse.json(
-      { exportJobId, exportNumber: identity.exportNumber, applicationId: identity.applicationId, status: "queued" },
+      { exportJobId, creditCost, exportNumber: identity.exportNumber, applicationId: identity.applicationId, status: "queued" },
       { status: 202 },
     );
   } catch (error) {
     if (error instanceof AndroidBuildEnqueueError && error.code === "build_cancelled") {
       logAndroidExport("info", "cancelled_during_enqueue", { exportJobId, mode, durationMs: elapsedMs(startedAt) });
-      return NextResponse.json({ exportJobId, status: "cancelled" }, { status: 202 });
+      return NextResponse.json({ exportJobId, creditCost, status: "cancelled" }, { status: 202 });
     }
     if (error instanceof AndroidBuildEnqueueError && error.ambiguous && userId && exportJobId) {
       setObservationStage("jobs_enqueue", "database", exportJobId);
@@ -161,7 +164,7 @@ export async function handleAsyncAndroidExportRequest(
         durationMs: elapsedMs(startedAt),
         errorCode: error.code,
       });
-      return NextResponse.json({ exportJobId, status: "queued", recoveryPending: true }, { status: 202 });
+      return NextResponse.json({ exportJobId, creditCost, status: "queued", recoveryPending: true }, { status: 202 });
     }
     const failure = classifyFailure(error);
     if (failure.status >= 500) recordOperationFailure(error instanceof AndroidBuildEnqueueError ? error.code : failure.code, failure.status, error);
@@ -191,7 +194,7 @@ export async function handleAsyncAndroidExportRequest(
         error: failure.message,
         reason: failure.code,
         ...(failure.details ? { details: failure.details } : {}),
-        ...(refunded ? { refunded: true } : {}),
+        ...(refunded ? { refunded: creditCost !== 0, freeQuotaRestored: creditCost === 0, creditCost } : {}),
       },
       { status: failure.status },
     );
@@ -240,6 +243,7 @@ function classifyFailure(error: unknown): { code: string; message: string; statu
   if (error instanceof AndroidExportRequestError) return { code: error.code, message: error.message, status: error.status, details: error.details };
   if (error instanceof AndroidValidationError) return { code: error.code, message: error.message, status: error.status };
   if (error instanceof CatalogExportResolutionError) return { code: error.code, message: error.message, status: error.status };
+  if (isExportDailyLimitError(error)) return { code: "export_daily_limit", message: "오늘의 무료 내보내기 횟수를 모두 사용했습니다.", status: 429 };
   if (isInsufficientCreditsError(error)) return { code: "insufficient_credits", message: "크레딧이 부족합니다.", status: 402 };
   if (isBillingHoldError(error)) return { code: "billing_hold", message: "환불 조정 중인 계정입니다. 고객지원에 문의해 주세요.", status: 409 };
   if (isExportAlreadyInProgressError(error)) {
