@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const access = await requireAiPilotAccess();
+  const access = await requireAiPilotAccess({ adminOnly: true });
   if (!access.ok) return access.response;
 
   const { baseUrl } = getEngineConfig();

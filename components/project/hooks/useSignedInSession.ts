@@ -15,19 +15,30 @@ export function useSignedInSession(enabled: boolean): boolean {
       return;
     }
     let active = true;
-    fetch("/api/session", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("session request failed");
-        return (await response.json()) as { user?: unknown };
-      })
-      .then((payload) => {
-        if (active) setSignedIn(Boolean(payload.user));
-      })
-      .catch(() => {
-        if (active) setSignedIn(false);
-      });
+    const refresh = () => {
+      fetch("/api/session", { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("session request failed");
+          return (await response.json()) as { user?: unknown };
+        })
+        .then((payload) => {
+          if (active) setSignedIn(Boolean(payload.user));
+        })
+        .catch(() => {
+          if (active) setSignedIn(false);
+        });
+    };
+    // 다른 탭의 로그인·로그아웃이나 세션 만료는 탭으로 돌아올 때 다시 조회해 반영한다.
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       active = false;
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [enabled]);
 

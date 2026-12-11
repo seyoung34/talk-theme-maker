@@ -50,6 +50,27 @@ describe("local AI review proxy routes", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("rejects signed-in non-admin users on review and review-files routes", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "user-1" }, profile: null, configured: true });
+
+    const reviewRes = await getReview(new Request("http://localhost/api/ai/jobs/job-1/review"), {
+      params: Promise.resolve({ id: "job-1" }),
+    });
+    expect(reviewRes.status).toBe(403);
+
+    const fileRes = await getReviewFile(new Request("http://localhost/api/ai/jobs/job-1/review-files/generated/a.png"), {
+      params: Promise.resolve({ id: "job-1", path: ["generated", "a.png"] }),
+    });
+    expect(fileRes.status).toBe(403);
+
+    mocks.getCurrentAdmin.mockResolvedValue({ user: null, profile: null, configured: true });
+    const anonRes = await getReview(new Request("http://localhost/api/ai/jobs/job-1/review"), {
+      params: Promise.resolve({ id: "job-1" }),
+    });
+    expect(anonRes.status).toBe(401);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("returns 400 for invalid job IDs and path traversal", async () => {
     const badJobRes = await getReview(new Request("http://localhost/api/ai/jobs/bad/review"), {
       params: Promise.resolve({ id: "../etc" }),
