@@ -60,15 +60,18 @@ describe("AI engine proxy routes", () => {
     vi.unstubAllGlobals();
   });
 
-  it("blocks unauthenticated or non-admin requests", async () => {
+  it("blocks unauthenticated requests but not signed-in non-admin users", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: null, profile: null, configured: true });
     expect((await getConfig(configRequest())).status).toBe(401);
-
-    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "u1" }, profile: null, configured: true });
-    expect((await getConfig(configRequest())).status).toBe(403);
     expect(
       (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
-    ).toBe(403);
+    ).toBe(401);
+
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "u1" }, profile: null, configured: true });
+    expect((await getConfig(configRequest())).status).toBe(200);
+    expect(
+      (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
+    ).not.toBe(403);
   });
 
   it("rejects generation before reserving credits or calling the engine when AI consent is missing", async () => {

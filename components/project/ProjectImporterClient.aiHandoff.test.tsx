@@ -5,7 +5,8 @@ import { aiStartHandoffKey, writeAiStartHandoff } from "@/components/project/aiS
 
 const harness = vi.hoisted(() => ({
   bootstrap: undefined as undefined | Record<string, (...args: never[]) => unknown>,
-  isAdminSession: true,
+  isAdminSession: false,
+  isSignedIn: true,
   viewport: "desktop" as "desktop" | "mobile" | "pending",
   resume: vi.fn(),
   railOpenRequests: [] as number[],
@@ -27,6 +28,7 @@ vi.mock("@/lib/analytics/ga4", async (importOriginal) => ({
   trackAnalyticsEvent: vi.fn(),
 }));
 vi.mock("@/components/project/hooks/useAdminSession", () => ({ useAdminSession: () => harness.isAdminSession }));
+vi.mock("@/components/project/hooks/useSignedInSession", () => ({ useSignedInSession: () => harness.isSignedIn }));
 vi.mock("@/components/project/hooks/useSingleEditorTab", () => ({ useSingleEditorTab: () => "acquired" }));
 vi.mock("@/components/project/hooks/useViewportMode", () => ({ useViewportMode: () => harness.viewport }));
 vi.mock("@/components/project/hooks/useUnsavedChangesWarning", () => ({ useUnsavedChangesWarning: () => undefined }));
@@ -162,7 +164,8 @@ describe("ProjectImporterClient AI handoff", () => {
   beforeEach(async () => {
     window.sessionStorage.clear();
     harness.bootstrap = undefined;
-    harness.isAdminSession = true;
+    harness.isAdminSession = false;
+    harness.isSignedIn = true;
     harness.viewport = "desktop";
     harness.resume.mockReset();
     harness.railOpenRequests = [];

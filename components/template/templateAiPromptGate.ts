@@ -3,7 +3,7 @@ import { shouldShowAiSettings } from "@/components/project/aiSettingsGate";
 export type TemplateAiPromptGateInput = {
   flagEnabled: boolean;
   roleDraftRead: boolean;
-  isAdminSession: boolean;
+  isSignedIn: boolean;
   devPreview: boolean;
 };
 
@@ -15,7 +15,7 @@ export function shouldShowTemplateAiPrompt(input: TemplateAiPromptGateInput): bo
   return (
     shouldShowAiSettings({
       flagEnabled: input.flagEnabled,
-      isAdminSession: input.isAdminSession,
+      isSignedIn: input.isSignedIn,
       isAdminMode: false,
       devPreview: input.devPreview,
     }) &&
