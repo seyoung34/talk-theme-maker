@@ -136,12 +136,22 @@ describe("engineResult client", () => {
       counts.set(url, count);
       return success && count === 3 ? new Response("asset") : Response.json({}, { status: 504 });
     }));
-    if (success) {
-      await expect(downloadAiJobResult("job")).resolves.toBeDefined();
-      expect([...counts.values()].every((count) => count === 3)).toBe(true);
-    } else {
-      await expect(downloadAiJobResult("job")).rejects.toMatchObject({ status: 504 });
-      expect(Math.max(...counts.values())).toBe(3);
+    // 재시도 백오프(200ms, 400ms)를 실시간으로 기다리지 않도록 가짜 타이머로 진행한다.
+    vi.useFakeTimers();
+    try {
+      if (success) {
+        const assertion = expect(downloadAiJobResult("job")).resolves.toBeDefined();
+        await vi.runAllTimersAsync();
+        await assertion;
+        expect([...counts.values()].every((count) => count === 3)).toBe(true);
+      } else {
+        const assertion = expect(downloadAiJobResult("job")).rejects.toMatchObject({ status: 504 });
+        await vi.runAllTimersAsync();
+        await assertion;
+        expect(Math.max(...counts.values())).toBe(3);
+      }
+    } finally {
+      vi.useRealTimers();
     }
   }, 30000);
 

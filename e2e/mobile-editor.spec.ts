@@ -129,7 +129,6 @@ test.describe("모바일 편집기", () => {
       await ios.click();
       await expect(ios).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator('[data-preview-frame="ios"]:visible')).toHaveCount(1);
-      await page.waitForTimeout(3_500);
       await expectAutosaveSaved(page);
 
       // 플랫폼은 편집 시트 높이와 무관하게 헤더에서 전환한다.
