@@ -33,6 +33,7 @@ import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 import type { ThemeStartPayload } from "@/lib/theme/templates";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
+import { useSignedInSession } from "@/components/project/hooks/useSignedInSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
@@ -99,12 +100,13 @@ export default function TemplateGalleryClient() {
   const toggleFlag = isPlatformToggleFlagEnabled();
   const aiFlag = isAiSettingsFlagEnabled();
   const roleDraftRead = isRoleDraftReadEnabled();
-  const isAdminSession = useAdminSession((toggleFlag || aiFlag) && roleDraftRead);
+  const isAdminSession = useAdminSession(toggleFlag && roleDraftRead);
+  const isSignedIn = useSignedInSession(aiFlag && roleDraftRead);
   const roleStart = shouldShowPlatformToggle({ toggleFlag, roleDraftRead, isAdminSession, isAdminMode: false });
   const showAiPromptBar = shouldShowTemplateAiPrompt({
     flagEnabled: aiFlag,
     roleDraftRead,
-    isAdminSession,
+    isSignedIn,
     devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1",
   });
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);

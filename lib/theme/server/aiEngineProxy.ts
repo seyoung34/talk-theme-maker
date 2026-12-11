@@ -18,10 +18,12 @@ function isDevPreviewBypassEnabled(): boolean {
 
 /**
  * AI 파일럿 기능의 서버 측 접근 제어.
- * - 프로덕션에서는 빌드 플래그(`NEXT_PUBLIC_AI_SETTINGS_ENABLED=1`)와 관리자 세션이 모두 필요하다.
- * - 비프로덕션에서는 관리자 세션 또는 개발 미리보기 플래그(`NEXT_PUBLIC_DEV_ADMIN_PREVIEW=1` / `ADMIN_QA_BYPASS=1`)를 허용한다.
+ * - 프로덕션에서는 빌드 플래그(`NEXT_PUBLIC_AI_SETTINGS_ENABLED=1`)와 로그인 세션이 필요하다. 관리자 권한은 필요 없다.
+ * - 비프로덕션에서는 로그인 세션 또는 개발 미리보기 플래그(`NEXT_PUBLIC_DEV_ADMIN_PREVIEW=1` / `ADMIN_QA_BYPASS=1`)를 허용한다.
+ * - 검토(review) 경로처럼 `adminOnly`를 지정한 호출은 로그인 사용자 중 admin_profiles 관리자만 통과한다.
+ * - 사용자별 허용 여부·한도는 DB `generation_limits`(enabled/allowlist 등)가 예약 단계에서 계속 적용한다.
  */
-export async function requireAiPilotAccess(): Promise<AiPilotAccess> {
+export async function requireAiPilotAccess(options: { adminOnly?: boolean } = {}): Promise<AiPilotAccess> {
   if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED?.trim() !== "1") {
     return {
       ok: false,
@@ -46,7 +48,7 @@ export async function requireAiPilotAccess(): Promise<AiPilotAccess> {
       response: NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 }),
     };
   }
-  if (!admin.profile) {
+  if (options.adminOnly && !admin.profile) {
     return {
       ok: false,
       response: NextResponse.json({ error: "관리자 권한이 필요합니다." }, { status: 403 }),

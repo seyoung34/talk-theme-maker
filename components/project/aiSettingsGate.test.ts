@@ -16,9 +16,9 @@ describe("AI settings gate", () => {
   ];
 
   it.each(truthTable)(
-    "flagEnabled=%s, isAdminSession=%s, isAdminMode=%s -> %s",
-    (flagEnabled, isAdminSession, isAdminMode, expected) => {
-      expect(shouldShowAiSettings({ flagEnabled, isAdminSession, isAdminMode })).toBe(expected);
+    "flagEnabled=%s, isSignedIn=%s, isAdminMode=%s -> %s",
+    (flagEnabled, isSignedIn, isAdminMode, expected) => {
+      expect(shouldShowAiSettings({ flagEnabled, isSignedIn, isAdminMode })).toBe(expected);
     },
   );
 
@@ -34,7 +34,7 @@ describe("AI settings gate", () => {
 });
 
 it("allows only non-production admin preview to bypass the session", () => {
-  const gate = { flagEnabled: true, isAdminSession: false, isAdminMode: false, devPreview: true };
+  const gate = { flagEnabled: true, isSignedIn: false, isAdminMode: false, devPreview: true };
   vi.stubEnv("NODE_ENV", "development");
   expect(shouldShowAiSettings(gate)).toBe(true);
   expect(shouldShowAiSettings({ ...gate, flagEnabled: false })).toBe(false);

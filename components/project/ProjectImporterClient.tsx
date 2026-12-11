@@ -57,6 +57,7 @@ import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
 import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
+import { useSignedInSession } from "@/components/project/hooks/useSignedInSession";
 import { useAiJob } from "@/components/project/hooks/useAiJob";
 import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
@@ -335,8 +336,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && (!isAdminMode || systemAuthorityReady);
   const aiSettingsFlags = isAiSettingsFlagEnabled() && !isAdminMode;
   const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags);
+  const isSignedIn = useSignedInSession(aiSettingsFlags);
   const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
-  const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isAdminSession, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
+  const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isSignedIn, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
   const [aiProject, setAiProject] = useState<AiProjectState>();
   const aiProjectRef = useRef(aiProject);
   const changeAiProject = useCallback((next: AiProjectState | undefined) => { aiProjectRef.current = next; setAiProject(next); }, []);

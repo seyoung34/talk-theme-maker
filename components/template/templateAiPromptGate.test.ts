@@ -11,7 +11,7 @@ describe("shouldShowTemplateAiPrompt", () => {
       shouldShowTemplateAiPrompt({
         flagEnabled: true,
         roleDraftRead: true,
-        isAdminSession: true,
+        isSignedIn: true,
         devPreview: false,
       }),
     ).toBe(true);
@@ -22,7 +22,7 @@ describe("shouldShowTemplateAiPrompt", () => {
       shouldShowTemplateAiPrompt({
         flagEnabled: false,
         roleDraftRead: true,
-        isAdminSession: true,
+        isSignedIn: true,
         devPreview: false,
       }),
     ).toBe(false);
@@ -31,7 +31,7 @@ describe("shouldShowTemplateAiPrompt", () => {
       shouldShowTemplateAiPrompt({
         flagEnabled: true,
         roleDraftRead: false,
-        isAdminSession: true,
+        isSignedIn: true,
         devPreview: false,
       }),
     ).toBe(false);
@@ -43,7 +43,7 @@ describe("shouldShowTemplateAiPrompt", () => {
       shouldShowTemplateAiPrompt({
         flagEnabled: true,
         roleDraftRead: true,
-        isAdminSession: false,
+        isSignedIn: false,
         devPreview: false,
       }),
     ).toBe(false);
@@ -55,7 +55,7 @@ describe("shouldShowTemplateAiPrompt", () => {
       shouldShowTemplateAiPrompt({
         flagEnabled: true,
         roleDraftRead: true,
-        isAdminSession: false,
+        isSignedIn: false,
         devPreview: true,
       }),
     ).toBe(true);
@@ -65,7 +65,7 @@ describe("shouldShowTemplateAiPrompt", () => {
       shouldShowTemplateAiPrompt({
         flagEnabled: true,
         roleDraftRead: true,
-        isAdminSession: false,
+        isSignedIn: false,
         devPreview: true,
       }),
     ).toBe(false);
