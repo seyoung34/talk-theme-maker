@@ -341,6 +341,8 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       else throw new Error("수정 요청이 실행되지 않았어요.");
       return true;
     } catch (cause) {
+      // The paused request was refunded and closed server-side; reusing its key would hit "종료된 요청" (409).
+      if (cause instanceof AiEngineClientError && cause.code === "AI_INTAKE_PAUSED" && lastRevisionRef.current?.key === key) lastRevisionRef.current = { input, opts, key: `rev-${crypto.randomUUID()}` };
       if (epoch === revisionEpoch.current) { const report = revisionReporter.current ?? createRevisionResultReporter(); report("failed", classifyAiFailure(cause instanceof AiEngineClientError ? { code: cause.code, status: cause.status } : { network: true })); }
       if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 요청에 실패했어요." });
       return false;
@@ -658,6 +660,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         if (cause instanceof AiEngineClientError && cause.code === "ENGINE_NOT_CONFIGURED") {
           setConfig({ engineConfigured: false, engineHost: null });
         }
+        if (cause instanceof AiEngineClientError && cause.code === "AI_INTAKE_PAUSED" && lastInputRef.current) lastInputRef.current = { ...lastInputRef.current, idempotencyKey: undefined };
         failGeneration(cause);
         trackAnalyticsEvent("ai_prompt_failed", { code: cause instanceof AiEngineClientError ? cause.code ?? "AI_PROMPT_FAILED" : "AI_PROMPT_FAILED" });
         clearActiveJob();

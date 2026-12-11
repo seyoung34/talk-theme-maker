@@ -7,7 +7,6 @@ import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 
 const styles = [
   { name: "삐뚤빼뚤 손그림 강아지", image: "/images/ai-templates/handdrawn.webp", color: "#f6e9d8", bubble: "#f3d4a5" },
-  { name: "포근한 색종이 고양이", image: "/images/ai-templates/paper.webp", color: "#e8eee1", bubble: "#d3e5c3" },
   { name: "픽셀 아트", image: "/images/ai-templates/pixel.webp", color: "#dfe7f2", bubble: "#c6d9f1" },
 ];
 

@@ -59,3 +59,18 @@ it.each(["running", "settled"])("returns an attached %s revision without rePOST 
   expect(billing.refundGeneration).not.toHaveBeenCalled();
   expect(billing.beginGenerationDispatch).not.toHaveBeenCalled();
 });
+
+it("refunds immediately with AI_INTAKE_PAUSED when the engine intake is paused", async () => {
+  fetchMock.mockResolvedValue(Response.json({ errorCode: "intake_paused" }, { status: 503 }));
+  const response = await post({ idempotencyKey: "rev-client-key" });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: "AI_INTAKE_PAUSED" });
+  expect(billing.refundGeneration).toHaveBeenCalledWith(expect.objectContaining({ id: "db-revision" }), "intake_paused");
+  expect(billing.reconcileGeneration).not.toHaveBeenCalled();
+});
+it("keeps reconciling other 503 responses", async () => {
+  fetchMock.mockResolvedValue(new Response("upstream unavailable", { status: 503 }));
+  expect((await post({ idempotencyKey: "rev-client-key" })).status).toBe(503);
+  expect(billing.reconcileGeneration).toHaveBeenCalled();
+  expect(billing.refundGeneration).not.toHaveBeenCalled();
+});

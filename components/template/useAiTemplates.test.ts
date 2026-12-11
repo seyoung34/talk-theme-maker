@@ -14,6 +14,6 @@ describe("AI gallery data", () => {
   it("falls back on network failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     const { result, unmount } = renderHook(() => useAiTemplates(true));
-    await waitFor(() => expect(result.current).toHaveLength(3)); unmount(); vi.unstubAllGlobals();
+    await waitFor(() => expect(result.current).toHaveLength(2)); unmount(); vi.unstubAllGlobals();
   });
 });

@@ -49,7 +49,8 @@ export async function reserveGeneration(userId: string, key: string, kind: "gene
 export const attachGeneration = (job: GenerationJob, engineId: string) => rpc("attach_generation_engine_job", { p_user_id: job.user_id, p_id: job.id, p_engine_job_id: engineId });
 export async function refundGeneration(job: GenerationJob, code: string) {
   const result = await rpc("refund_generation_job", { p_user_id: job.user_id, p_id: job.id, p_error_code: code });
-  if (result.status === "refunded") notify("generation.failed", job.id);
+  // Intake pauses are expected, self-healing refusals: refund without paging the P2 failure channel.
+  if (result.status === "refunded" && code !== "intake_paused") notify("generation.failed", job.id);
   return result;
 }
 export const settleGeneration = (job: GenerationJob, cost: number | null = null, unpriced: number | null = null) => rpc("settle_generation_job", { p_user_id: job.user_id, p_id: job.id, p_cost_usd: cost, p_unpriced_calls: unpriced });
