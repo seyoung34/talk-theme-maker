@@ -603,7 +603,7 @@ export function AiSidePanel({
               <p>{error}</p>
               {aiJob.generationFailure?.status === 402 && <Link href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</Link>}
               {aiJob.generationFailure && !isGenerating && <div>
-                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
+                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : aiJob.generationFailure.kind === "paused" ? "잠시 쉬고 있어요. 조금 뒤에 같은 내용으로 다시 시도하거나, 그동안 템플릿으로 시작할 수도 있어요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
                 <Link href={buildTemplateHref(aiJob.submittedRequest?.concept, { safety: aiJob.generationFailure.kind === "safety" })} onClick={() => trackAnalyticsEvent("ai_failure_template_clicked", { failure_kind: aiJob.generationFailure!.kind })}>템플릿 둘러보기</Link>
               </div>}
               {(canRetry || concept.trim()) && !isGenerating && (

@@ -75,8 +75,8 @@ describe("TemplateAiPromptBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
     expect(screen.getByRole("textbox")).toHaveValue("내가 쓰던 문장");
     expect(props.onConceptChange).toHaveBeenLastCalledWith("내가 쓰던 문장");
-    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[2], revision: 2 }} />);
-    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[2], revision: 3 }} />);
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 2 }} />);
+    view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 3 }} />);
     fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
     expect(screen.getByRole("textbox")).toHaveValue("내가 쓰던 문장");
     await waitFor(() => expect(screen.getByRole("textbox")).toHaveFocus());
@@ -277,7 +277,7 @@ describe("prompt arrival cancellation", () => {
     expect(input.value).toBe(aiPromptTemplates[1].promptKo);
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ behavior: "instant", block: "center" });
     await advance(32);
-    expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe("고양이");
+    expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe(aiPromptTemplates[1].subjectHighlight);
     expect(document.querySelector(".tt-prompt-particles")).toBeNull();
     expect(document.querySelector(".tt-prompt-catch")).toBeNull();
   });

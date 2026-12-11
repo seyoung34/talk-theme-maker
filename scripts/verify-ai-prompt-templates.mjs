@@ -38,3 +38,21 @@ assert.equal((await db.query("select count(*)::int as n from ai_admin_audit wher
 assert.equal((await db.query("select has_table_privilege('service_role','ai_prompt_templates','SELECT,INSERT,UPDATE,DELETE') as ok")).rows[0].ok,true);
 console.log('PGlite: schema, seeds, CHECK, anon/user/admin RLS, service-role grants and atomic audit passed');
 await db.close();
+
+// Hide-paper migration on a fresh database with no actor, as the real migration runner has none.
+const fresh = new PGlite();
+await fresh.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+create schema auth; create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.test_actor',true),'')::uuid $$;
+create function public.is_admin() returns boolean language sql stable as $$ select false $$;
+create function public.touch_updated_at() returns trigger language plpgsql as $$ begin new.updated_at=now(); return new; end $$;
+create table public.ai_admin_audit(actor_id uuid not null,operation text,details jsonb);
+create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+grant usage on schema auth,public to anon,authenticated,service_role;`);
+await fresh.exec(readFileSync('supabase/migrations/20261211090000_ai_prompt_templates.sql','utf8'));
+await fresh.exec(readFileSync('supabase/migrations/20261211120000_hide_paper_ai_template.sql','utf8'));
+assert.deepEqual((await fresh.query("select slug from ai_prompt_templates where is_public order by slug")).rows.map(r=>r.slug),['handdrawn','pixel']);
+assert.equal((await fresh.query("select is_public from ai_prompt_templates where slug='paper'")).rows[0].is_public,false);
+assert.equal((await fresh.query("select count(*)::int as n from pg_trigger where tgname='audit_ai_prompt_templates' and tgenabled='O'")).rows[0].n,1);
+console.log('PGlite: hide-paper migration leaves only handdrawn and pixel public; audit trigger re-enabled');
+await fresh.close();

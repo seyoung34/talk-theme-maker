@@ -34,6 +34,12 @@ it("alerts when paused health uses HTTP 503", async () => {
   expect(m.enqueue).toHaveBeenCalledWith(expect.objectContaining({ type: "engine.queue_paused", severity: "P1" }));
 });
 
+it("treats engine intake=paused as paused even when the queue is running", async () => {
+  m.fetch.mockResolvedValue(Response.json({ ok: true, intake: "paused", queue: { paused: false }, activeJobs: 0, storage: {} }, { status: 503 }));
+  expect(await observeEngineQueue()).toBe("paused");
+  expect(m.enqueue).toHaveBeenCalledWith(expect.objectContaining({ type: "engine.queue_paused" }));
+});
+
 it("prefers paused boolean over legacy status", async () => {
   m.fetch.mockResolvedValue(Response.json({ queue: { paused: false, status: "paused" } }));
   expect(await observeEngineQueue()).toBe("available");

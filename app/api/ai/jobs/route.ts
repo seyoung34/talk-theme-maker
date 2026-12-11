@@ -5,6 +5,8 @@ import {
   fetchEngine,
   readEngineJson,
   engineStatus,
+  readEngineErrorCode,
+  AI_INTAKE_PAUSED_CODE,
   engineFetchError,
   engineNotConfiguredResponse,
   getEngineConfig,
@@ -110,7 +112,14 @@ export async function POST(request: Request) {
       body: outbound,
     });
     if (!upstream.ok) {
-      // Server errors can follow accepted work. Keep the reservation for reconciliation.
+      // A deliberate intake pause never accepted work: refund at once. Other 5xx may follow accepted work.
+      if (upstream.status === 503 && (await readEngineErrorCode(upstream)) === "intake_paused") {
+        await refundGeneration(reservation, "intake_paused");
+        return NextResponse.json(
+          { error: "지금은 테마 생성을 잠시 쉬고 있어요. 잠시 후 다시 시도해 주세요. 크레딧은 차감되지 않았어요.", code: AI_INTAKE_PAUSED_CODE },
+          { status: 503, headers: { "Cache-Control": "no-store" } },
+        );
+      }
       if (upstream.status >= 500) await reconcileGeneration(reservation);
       else await refundGeneration(reservation, "engine_rejected");
       await upstream.body?.cancel();

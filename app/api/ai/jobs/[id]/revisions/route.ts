@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fetchEngine, readEngineJson, engineStatus, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
+import { fetchEngine, readEngineJson, engineStatus, readEngineErrorCode, AI_INTAKE_PAUSED_CODE, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
 import { readRevisionBody } from "@/lib/theme/server/aiRevisionBody";
 import { revisionEngineKey, revisionLocalId, findGeneration, reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
 
@@ -35,6 +35,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       body: JSON.stringify(body.value), cache: "no-store",
     });
     if (!upstream.ok) {
+      if (upstream.status === 503 && (await readEngineErrorCode(upstream)) === "intake_paused") {
+        if (reservation) await refundGeneration(reservation, "intake_paused");
+        return json({ error: "지금은 테마 수정을 잠시 쉬고 있어요. 잠시 후 다시 시도해 주세요. 크레딧은 차감되지 않았어요.", code: AI_INTAKE_PAUSED_CODE }, 503);
+      }
       if (reservation) {
         if (upstream.status >= 500) await reconcileGeneration(reservation);
         else await refundGeneration(reservation, "engine_rejected");

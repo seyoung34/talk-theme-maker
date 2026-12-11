@@ -188,6 +188,19 @@ export async function readEngineJson(response: Response): Promise<unknown> {
   return JSON.parse(data + decoder.decode());
 }
 
+/** Reads the machine-readable errorCode from a small engine error body; null when absent or unreadable. */
+export async function readEngineErrorCode(response: Response): Promise<string | null> {
+  try {
+    const text = (await response.clone().text()).slice(0, 4096);
+    const code = (JSON.parse(text) as { errorCode?: unknown } | null)?.errorCode;
+    return typeof code === "string" ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+export const AI_INTAKE_PAUSED_CODE = "AI_INTAKE_PAUSED";
+
 export function engineStatus(status: number): number {
   return status === 401 || status === 403 ? 502 : status;
 }

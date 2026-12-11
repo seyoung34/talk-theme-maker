@@ -4,9 +4,10 @@ import { aiPromptTemplates } from "./aiPromptTemplates";
 import { engineStyleTemplateIds, isEngineStyleTemplateId } from "./engineResult/styleTemplates";
 
 describe("AI prompt template catalog", () => {
-  it("provides three unique plain prompt records with local thumbnails and selectable subjects", () => {
-    expect(aiPromptTemplates).toHaveLength(3);
-    expect(new Set(aiPromptTemplates.map((item) => item.id)).size).toBe(3);
+  it("provides two unique (paper is hidden) plain prompt records with local thumbnails and selectable subjects", () => {
+    expect(aiPromptTemplates).toHaveLength(2);
+    expect(new Set(aiPromptTemplates.map((item) => item.id)).size).toBe(2);
+    expect(aiPromptTemplates.map((item) => item.id)).not.toContain("paper");
     for (const item of aiPromptTemplates) {
       expect(item.promptKo.length).toBeGreaterThanOrEqual(40);
       expect(item.promptKo.length).toBeLessThanOrEqual(80);

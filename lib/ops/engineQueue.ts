@@ -24,8 +24,9 @@ export async function observeEngineQueue() {
     }
     const payload = (await readEngineJson(response)) as {
       queue?: { paused?: unknown; status?: unknown };
+      intake?: unknown;
     };
-    if ((typeof payload?.queue?.paused === "boolean" ? payload.queue.paused : payload?.queue?.status === "paused")) {
+    if (payload?.intake === "paused" || (typeof payload?.queue?.paused === "boolean" ? payload.queue.paused : payload?.queue?.status === "paused")) {
       const event = engineAlert("engine.queue_paused", "image_queue");
       await enqueueOpsEvent(event);
       scheduleOpsEvent(event);
