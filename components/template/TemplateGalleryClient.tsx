@@ -38,7 +38,8 @@ import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
 import { rememberSystemStartPlatform, selectStartVariant } from "@/components/template/galleryStart";
 import TemplateAiPromptBar, { type TemplateAiSuggestion } from "@/components/template/TemplateAiPromptBar";
-import { aiPromptTemplates, type AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
+import { type AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
+import { useAiTemplates } from "./useAiTemplates";
 import { shouldShowTemplateAiPrompt } from "@/components/template/templateAiPromptGate";
 import { matchTemplatesByConcept } from "@/components/template/conceptTemplateMatch";
 import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
@@ -107,7 +108,13 @@ export default function TemplateGalleryClient() {
     devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1",
   });
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
-  const [galleryTab, setGalleryTab] = useState<"theme" | "ai" | "personal">("ai");
+  const [galleryTab, setGalleryTab] = useState<"theme" | "ai" | "personal">("theme");
+  const aiPromptTemplates = useAiTemplates(showAiPromptBar);
+  useEffect(() => {
+    const readTab = () => { const tab = new URLSearchParams(window.location.search).get("tab"); setGalleryTab(tab === "ai" || tab === "personal" ? tab : "theme"); };
+    readTab(); window.addEventListener("popstate", readTab);
+    return () => window.removeEventListener("popstate", readTab);
+  }, []);
   const activeGalleryTab = !showAiPromptBar && galleryTab === "ai" ? "theme" : galleryTab;
   const [templateSelection, setTemplateSelection] = useState<{ template: AiPromptTemplate; revision: number; origin?: { x: number; y: number }; source?: { image: HTMLImageElement | null; rect: DOMRect } }>();
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
@@ -784,11 +791,12 @@ export default function TemplateGalleryClient() {
             <div>
               {/* 상단 소개 문구를 없앴으므로 갤러리 제목이 페이지의 h1이다 */}
               <h1 className="sr-only">템플릿 갤러리</h1>
-              <GalleryTabs active={activeGalleryTab} ai={showAiPromptBar} onChange={setGalleryTab} />
+              <GalleryTabs active={activeGalleryTab} ai={showAiPromptBar} onChange={(tab) => { setGalleryTab(tab); const url = new URL(window.location.href); url.searchParams.set("tab", tab); window.history.pushState(null, "", url); }} />
             </div>
           </div>
 
           {showAiPromptBar ? <div id="template-panel-ai" role="tabpanel" aria-labelledby="template-tab-ai" hidden={activeGalleryTab !== "ai"}>
+            {aiPromptTemplates.length === 0 ? <p className="rounded-2xl bg-tt-surface-quiet p-8 text-center text-tt-ink-muted">공개된 AI 템플릿이 아직 없어요.</p> : null}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {aiPromptTemplates.map((template) => (
                 <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={(event) => { const image = event.currentTarget.querySelector("img"); const rect = (image ?? event.currentTarget).getBoundingClientRect(); setTemplateSelection((previous) => ({ template, revision: (previous?.revision ?? 0) + 1, source: { image, rect } })); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
