@@ -97,7 +97,7 @@ jobs:
   # 여기서 잡힌다. PR 단계에서 확인이 필요하면 로컬에서 `npm run test:e2e`를 돌린다.
   e2e:
     name: e2e (main push only)
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
