@@ -98,7 +98,6 @@ jobs:
   e2e:
     name: e2e (main push only)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -117,9 +116,29 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # 두 project(desktop/mobile) 모두 chromium 기반이다.
+      - name: Cache Next.js build
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.ts', '**/*.tsx', '!node_modules/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      # 두 project(desktop/mobile) 모두 chromium 기반이다. 브라우저 캐시가 있으면 시스템 deps만 설치한다.
       - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright system deps
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: E2E
         run: npm run test:e2e

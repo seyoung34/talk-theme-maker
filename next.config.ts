@@ -1,7 +1,14 @@
 import type { NextConfig } from "next";
 
+// Only the Playwright webServer build sets this (see playwright.config.ts). `verify` already runs
+// tsc and eslint, so the e2e build skips its duplicate checks. Never set it for normal/production builds.
+const skipBuildChecks = process.env.E2E_SKIP_BUILD_CHECKS === "1";
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  ...(skipBuildChecks
+    ? { typescript: { ignoreBuildErrors: true }, eslint: { ignoreDuringBuilds: true } }
+    : {}),
   // Inline the e2e-only editor debug flag as a literal ("1" only for the Playwright build) so a normal
   // build constant-folds the `window.__editorDebug` branch away instead of shipping it behind a runtime check.
   env: {

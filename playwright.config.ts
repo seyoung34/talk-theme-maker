@@ -31,6 +31,8 @@ const serverEnv: Record<string, string> = {
   NEXT_PUBLIC_SITE_URL: baseURL,
   // 플랫폼 전환 상태·로직 검증용 `window.__editorDebug`(role 모델 2b-2a). 이 e2e 빌드에만 켠다. 일반 빌드에서는 값이 없어 아무것도 노출하지 않는다.
   NEXT_PUBLIC_E2E_EDITOR_DEBUG: "1",
+  // E2E 전용 빌드에서만 next build의 lint/typecheck 중복을 건너뛴다(CI verify 잡이 이미 수행). next.config.ts 참조.
+  E2E_SKIP_BUILD_CHECKS: "1",
 };
 
 export default defineConfig({

@@ -120,9 +120,10 @@ test.describe("편집기 자동 저장", () => {
   test("아무것도 편집하지 않으면 이어하기 프롬프트를 만들지 않는다", async ({ page }) => {
     // 템플릿 로드와 배경 hydration을 사용자 변경으로 세면, 열어만 두고 나간 사용자에게도
     // 프롬프트가 떠서 신뢰를 잃는다. 코드리뷰에서 실제로 발견됐던 회귀다.
+    await page.clock.install();
     await page.goto("/edit");
     await waitForEditorReady(page);
-    await page.waitForTimeout(5_000);
+    await page.clock.fastForward(5_000);
 
     await page.reload();
 
@@ -292,11 +293,12 @@ test.describe("이탈 경고", () => {
       void dialog.accept();
     });
 
+    await page.clock.install();
     await page.goto("/edit");
     await waitForEditorReady(page);
     // 화면 전환은 편집이 아니다. 사용자 제스처를 만들어 브라우저가 경고를 띄울 수 있는 상태로 둔다.
     await page.getByRole("button", { name: "채팅방", exact: true }).first().click();
-    await page.waitForTimeout(4_000);
+    await page.clock.fastForward(4_000);
 
     await page.close({ runBeforeUnload: true });
     await new Promise((resolve) => setTimeout(resolve, 2_000));
