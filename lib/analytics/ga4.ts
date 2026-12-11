@@ -98,7 +98,7 @@ export type AnalyticsEventMap = {
   ai_compare_applied: { kind: "initial" | "revision"; applied_roles_count: number; overwrite_count: number };
   ai_compare_dismissed: { kind: "initial" | "revision" };
   ai_role_reset_to_default: { section: string; slot_role: string };
-  ai_billing_popover_opened: { context: "template" | "edit"; revision: boolean; credits_remaining: number };
+  ai_billing_popover_opened: { context: "template" | "edit"; revision: boolean; credits_remaining?: number };
   export_blocked_daily_limit: { platform: string; export_mode: string };
   theme_mode_changed: { mode: "light" | "dark"; source: "settings_modal" };
   ai_generation_started: { entry: import("./aiFunnel").AiEntry; platform: string; has_references: boolean; reference_count: number };

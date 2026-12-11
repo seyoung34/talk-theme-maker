@@ -12,7 +12,8 @@ create table public.ai_prompt_templates (
   updated_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (subject_highlight = '' or position(subject_highlight in prompt_ko) > 0)
+  check (subject_highlight = '' or position(subject_highlight in prompt_ko) > 0),
+  check (not is_public or (thumbnail_path is not null and btrim(thumbnail_path) <> ''))
 );
 create index ai_prompt_templates_public_idx on public.ai_prompt_templates(sort_order, created_at) where is_public;
 create trigger touch_ai_prompt_templates before update on public.ai_prompt_templates

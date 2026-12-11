@@ -13,7 +13,7 @@ export function parseTemplateBody(input: unknown, previous?: AiTemplateRow): AiT
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("입력 형식이 올바르지 않습니다.");
   const body = input as Record<string, unknown>;
   const fields = { slug: "slug", title: "title", promptKo: "prompt_ko", subjectHighlight: "subject_highlight", styleTemplateId: "style_template_id", thumbnailPath: "thumbnail_path", is_public: "is_public", sortOrder: "sort_order" };
-  if (Object.keys(body).some(key => !(key in fields))) throw new Error("지원하지 않는 항목입니다.");
+  if (Object.keys(body).some(key => !Object.hasOwn(fields, key))) throw new Error("지원하지 않는 항목입니다.");
   const row = { subject_highlight: "", style_template_id: null, thumbnail_path: null, is_public: false, sort_order: 0, ...previous } as AiTemplateRow;
   for (const [key, column] of Object.entries(fields)) if (key in body) Object.assign(row, { [column]: body[key] });
   if (typeof row.slug !== "string" || !slugPattern.test(row.slug)) throw new Error("슬러그는 영문 소문자·숫자·하이픈 2~40자로 입력해 주세요.");
@@ -23,6 +23,7 @@ export function parseTemplateBody(input: unknown, previous?: AiTemplateRow): AiT
   if (row.style_template_id !== null && !isEngineStyleTemplateId(row.style_template_id)) throw new Error("지원하지 않는 스타일입니다.");
   if (typeof row.is_public !== "boolean" || !Number.isInteger(row.sort_order) || row.sort_order < -2147483648 || row.sort_order > 2147483647) throw new Error("공개 여부 또는 정렬 순서가 올바르지 않습니다.");
   if (row.thumbnail_path !== null && !validThumbnailPath(row.thumbnail_path)) throw new Error("썸네일 경로가 올바르지 않습니다.");
+  if (row.thumbnail_path?.startsWith("ai-templates/") && row.thumbnail_path.split("/")[1] !== row.slug) throw new Error("썸네일 경로의 슬러그가 템플릿과 일치해야 합니다.");
   if (row.is_public && !row.thumbnail_path) throw new Error("공개하려면 썸네일이 필요합니다.");
   return row;
 }

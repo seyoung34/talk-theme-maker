@@ -3,6 +3,17 @@ import { readFileSync } from "node:fs";
 import { parseTemplateBody, publicTemplate, validateWebp } from "./aiTemplates";
 const body = { slug: "sample", title: "강아지", promptKo: "귀여운 강아지", subjectHighlight: "강아지", styleTemplateId: null };
 describe("AI template validation", () => {
+  it.each(["constructor", "toString", "__proto__"])("rejects prototype key %s", key => {
+    expect(() => parseTemplateBody({ ...body, [key]: "unexpected" })).toThrow("지원하지 않는 항목");
+  });
+  it("requires uploaded thumbnails to belong to the merged row slug", () => {
+    const path = `ai-templates/sample/${"a".repeat(64)}.webp`;
+    expect(parseTemplateBody({ ...body, thumbnailPath: path }).thumbnail_path).toBe(path);
+    expect(() => parseTemplateBody({ ...body, thumbnailPath: path.replace("/sample/", "/other/") })).toThrow("슬러그");
+    const previous = parseTemplateBody({ ...body, thumbnailPath: path });
+    expect(() => parseTemplateBody({ slug: "renamed" }, previous)).toThrow("슬러그");
+    expect(parseTemplateBody({ ...body, thumbnailPath: "/images/ai-templates/paper.webp" }).thumbnail_path).toContain("paper.webp");
+  });
   it("permits unspecified styles and private drafts", () => {
     expect(parseTemplateBody(body)).toMatchObject({ is_public: false, style_template_id: null });
   });

@@ -17,6 +17,10 @@ const actor='00000000-0000-0000-0000-000000000001';
 await db.exec(`insert into auth.users values ('${actor}'); set app.test_actor='${actor}';
 insert into ai_prompt_templates(slug,title,prompt_ko,updated_by) values ('private','title','prompt','${actor}');`);
 assert.equal((await db.query("select operation from ai_admin_audit")).rows[0].operation,'prompt_template.created');
+for (const path of [null, '', '   ']) {
+  await assert.rejects(db.query("update ai_prompt_templates set is_public=true,thumbnail_path=$1 where slug='private'", [path]), error => error.code === '23514');
+}
+assert.equal((await db.query("select is_public from ai_prompt_templates where slug='private'")).rows[0].is_public,false);
 await db.exec('set role anon');
 assert.equal((await db.query('select * from ai_prompt_templates')).rows.length,3);
 await assert.rejects(db.exec("delete from ai_prompt_templates"));
@@ -25,7 +29,7 @@ assert.equal((await db.query('select * from ai_prompt_templates')).rows.length,3
 assert.equal((await db.query("delete from ai_prompt_templates where slug='private' returning id")).rows.length,0);
 await db.exec("set app.test_admin='true'");
 assert.equal((await db.query('select * from ai_prompt_templates')).rows.length,4);
-await db.exec("reset role; set role service_role; update ai_prompt_templates set is_public=true where slug='private';");
+await db.exec("reset role; set role service_role; update ai_prompt_templates set is_public=true,thumbnail_path='/images/ai-templates/paper.webp' where slug='private';");
 const id=(await db.query("select id from ai_prompt_templates where slug='private'")).rows[0].id;
 await db.query('select delete_ai_prompt_template($1,$2)',[id,actor]);
 await db.exec('reset role');
