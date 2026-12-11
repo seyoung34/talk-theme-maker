@@ -1,0 +1,34 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { parseTemplateBody, publicTemplate, validateWebp } from "./aiTemplates";
+const body = { slug: "sample", title: "강아지", promptKo: "귀여운 강아지", subjectHighlight: "강아지", styleTemplateId: null };
+describe("AI template validation", () => {
+  it("permits unspecified styles and private drafts", () => {
+    expect(parseTemplateBody(body)).toMatchObject({ is_public: false, style_template_id: null });
+  });
+  it.each([{ styleTemplateId: "removed" }, { subjectHighlight: "고양이" }, { title: " " }, { promptKo: "가".repeat(501) }, { slug: "../bad" }, { sortOrder: 1.5 }, { is_public: "true" }, { is_public: true }, { thumbnailPath: "https://evil.test/a.webp" }])("rejects invalid values %j", change => {
+    expect(() => parseTemplateBody({ ...body, ...change })).toThrow();
+  });
+  it("validates merged state on publish", () => {
+    const previous = parseTemplateBody(body);
+    expect(() => parseTemplateBody({ is_public: true }, previous)).toThrow("썸네일");
+    expect(parseTemplateBody({ is_public: true, thumbnailPath: "/images/ai-templates/paper.webp" }, previous).is_public).toBe(true);
+  });
+  it("preserves cards but drops removed style hints and private fields", () => {
+    const row = { ...parseTemplateBody(body), style_template_id: "removed" };
+    const result = publicTemplate(row, null);
+    expect(result.slug).toBe("sample");
+    expect(result.styleTemplateId).toBeUndefined();
+    expect(result).not.toHaveProperty("is_public");
+  });
+  it("rejects spoofed or oversized uploads", () => {
+    expect(() => validateWebp(new Uint8Array(20), "image/webp")).toThrow();
+    expect(() => validateWebp(new Uint8Array(2097153), "image/webp")).toThrow();
+    expect(() => validateWebp(new Uint8Array(20), "image/png")).toThrow();
+  });
+  it("accepts the existing static WebP thumbnails", () => {
+    for (const name of ["handdrawn", "paper", "pixel"]) {
+      expect(() => validateWebp(readFileSync(`public/images/ai-templates/${name}.webp`), "image/webp")).not.toThrow();
+    }
+  });
+});
