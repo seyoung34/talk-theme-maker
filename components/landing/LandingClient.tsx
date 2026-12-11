@@ -22,6 +22,8 @@ import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 
 type Subject = {
   keyword: string;
+  // 받침 유무에 맞춘 조사(캐릭터로·연인으로·반려동물로).
+  josa: string;
   image: string;
 };
 
@@ -29,14 +31,17 @@ type Subject = {
 const subjects: Subject[] = [
   {
     keyword: "캐릭터",
+    josa: "로",
     image: "/landing/character_mockup.webp",
   },
   {
     keyword: "연인",
+    josa: "으로",
     image: "/landing/couple_mockup.webp",
   },
   {
     keyword: "반려동물",
+    josa: "로",
     image: "/landing/pet_mockup.webp",
   },
 ];
@@ -203,7 +208,7 @@ export default function LandingClient() {
                     {active.keyword}
                   </span>
                 </span>
-                으로
+                {active.josa}
               </span>
               {/* 자동 줄바꿈에 맡기면 끊기는 위치가 화면 폭마다 달라져 "카카오톡 테마를 / 만들어보세요"로 고정한다 */}
               <span className="mt-1 block">
@@ -519,7 +524,7 @@ function UseCaseSection() {
                     <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
                   </span>
                   <h3 className="mt-3 text-[15px] font-bold sm:mt-5 sm:text-lg">{item.title}</h3>
-                  <p className="mt-1.5 text-[13px] font-medium leading-6 text-[var(--color-on-surface-variant)] sm:mt-2 sm:text-[14px] sm:leading-7">
+                  <p className="mt-1.5 text-[14px] font-medium leading-6 text-[var(--color-on-surface-variant)] sm:mt-2 sm:text-[14px] sm:leading-7">
                     {item.body}
                   </p>
                 </article>
@@ -795,7 +800,7 @@ function SignupOfferSection() {
               <p className="mx-auto mt-3 max-w-xl text-[14px] font-medium leading-7 text-[var(--color-on-surface-variant)] sm:mt-4 sm:text-[16px] sm:leading-8">
                 로그인하면 매일 테마 파일을 1회 무료로 받을 수 있어요. 무료 횟수는 한국 시간 자정에 초기화되며, 추가 내보내기와 AI 생성 및 무료 횟수를 초과한 AI 부분 수정에 크레딧을 사용해요.
               </p>
-              <Link href="/edit" onClick={(event) => preserveUtmNavigation(event, "/edit")} className="mt-3 inline-block text-sm font-bold text-[var(--tt-link)] underline">직접 에디터 열기</Link>
+              <Link href="/edit" onClick={(event) => preserveUtmNavigation(event, "/edit")} className="mt-3 inline-flex min-h-[44px] items-center text-sm font-bold text-[var(--tt-link)] underline">직접 에디터 열기</Link>
             </div>
 
             <div className="flex flex-col items-center justify-center gap-3 mt-7 sm:flex-row">
@@ -820,12 +825,16 @@ function SignupOfferSection() {
               </Link>
             </div>
             <div className="mx-auto mt-8 max-w-xl border-t border-[var(--tt-line)] text-left">
-              <details className="border-b border-[var(--tt-line)] py-4">
-                <summary className="cursor-pointer font-bold">AI로 만든 테마도 직접 수정할 수 있나요?</summary>
+              <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
+                <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">AI로 만든 테마도 직접 수정할 수 있나요?</summary>
                 <p className="mt-3 text-sm leading-6">네. 프롬프트와 참고 사진으로 생성하는 동안에도 편집할 수 있고, 부분 수정은 2회 무료예요.</p>
               </details>
-              <details className="border-b border-[var(--tt-line)] py-4">
-                <summary className="cursor-pointer font-bold">무료 내보내기는 언제 초기화되나요?</summary>
+              <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
+                <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">AI로 어디까지 바꿀 수 있나요?</summary>
+                <p className="mt-3 text-sm leading-6">캐릭터·상대·배경·탭 아이콘·프로필·잠금화면 6가지를 AI로 수정할 수 있고, 다크 테마도 지원해요.</p>
+              </details>
+              <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
+                <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">무료 내보내기는 언제 초기화되나요?</summary>
                 <p className="mt-3 text-sm leading-6">로그인 시 매일 1회 무료이며 한국 시간 자정에 초기화돼요. 가입 시 크레딧 1개도 제공해요.</p>
               </details>
             </div>

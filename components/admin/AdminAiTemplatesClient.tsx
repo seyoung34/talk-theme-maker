@@ -1,0 +1,61 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
+import AdminPageHeader, { adminPageClassName, adminPageNarrowClassName } from "./shell/AdminPageHeader";
+import { engineStyleTemplateIds } from "@/lib/theme/engineResult/styleTemplates";
+import type { AiTemplateRow } from "@/lib/admin/aiTemplates";
+const labels: Record<string, string> = { "wobbly-handdrawn": "삐뚤빼뚤 손그림", "soft-paper-cut": "포근한 색종이", "pixel-art": "픽셀 아트" };
+const empty = { id: "", slug: "", title: "", promptKo: "", subjectHighlight: "", styleTemplateId: "", thumbnailPath: "", sortOrder: 0 };
+type Item = AiTemplateRow & { thumbnailUrl: string | null };
+const fieldClass = "mt-1 w-full rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-tt-ink";
+async function api(url: string, init?: RequestInit) {
+  const response = await fetch(url, init); const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "요청을 처리하지 못했습니다.");
+  return data;
+}
+export default function AdminAiTemplatesClient() {
+  const [items, setItems] = useState<Item[]>([]);
+  const [form, setForm] = useState(empty);
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    try { setItems((await api("/api/admin/ai-templates", { cache: "no-store" })).templates); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "목록을 불러오지 못했습니다."); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true); setError("");
+    try { await action(); } catch (cause) { setError(cause instanceof Error ? cause.message : "요청을 처리하지 못했습니다."); }
+    finally { setBusy(false); }
+  };
+  const edit = (item: Item) => { setForm({ id: item.id, slug: item.slug, title: item.title, promptKo: item.prompt_ko, subjectHighlight: item.subject_highlight, styleTemplateId: item.style_template_id ?? "", thumbnailPath: item.thumbnail_path ?? "", sortOrder: item.sort_order }); setEditing(true); };
+  return <main className={adminPageClassName}><div className={adminPageNarrowClassName}>
+    <AdminPageHeader eyebrow="AI Templates" title="AI 템플릿" description="프롬프트와 썸네일을 관리하고 갤러리에 공개합니다." />
+    <p className="my-4 text-sm text-tt-ink-muted">공개 상태 변경은 최대 1분 후 사용자 화면에 반영됩니다.</p>
+    {error ? <p role="alert" className="mb-4 rounded-xl border border-tt-line p-4 text-red-600">{error}</p> : null}
+    <div className="mb-4 flex gap-3"><button disabled={busy} onClick={() => { setForm(empty); setEditing(true); }} className="rounded-xl bg-tt-ink px-4 py-2 text-tt-surface">새 템플릿</button><button disabled={busy} onClick={() => void load()}>새로고침</button></div>
+    {editing ? <form aria-label="AI 템플릿 편집" className="mb-6 grid gap-4 rounded-2xl border border-tt-line bg-tt-surface p-5" onSubmit={event => { event.preventDefault(); void run(async () => {
+      const { id, ...body } = form;
+      await api(id ? `/api/admin/ai-templates/${id}` : "/api/admin/ai-templates", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, styleTemplateId: body.styleTemplateId || null, thumbnailPath: body.thumbnailPath || null }) });
+      setEditing(false); setForm(empty); await load();
+    }); }}>
+      <label>슬러그<input required disabled={!!form.id || busy} pattern="[a-z0-9][a-z0-9-]{1,39}" value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} className={fieldClass} /></label>
+      <label>제목<input required maxLength={40} value={form.title} disabled={busy} onChange={e => setForm({ ...form, title: e.target.value })} className={fieldClass} /></label>
+      <label>프롬프트<textarea required maxLength={500} rows={4} value={form.promptKo} disabled={busy} onChange={e => setForm({ ...form, promptKo: e.target.value })} className={fieldClass} /></label>
+      <label>강조 단어<input value={form.subjectHighlight} disabled={busy} onChange={e => setForm({ ...form, subjectHighlight: e.target.value })} className={fieldClass} /></label>
+      <div className="grid gap-4 sm:grid-cols-2"><label>스타일<select value={form.styleTemplateId} disabled={busy} onChange={e => setForm({ ...form, styleTemplateId: e.target.value })} className={fieldClass}><option value="">스타일 지정 안 함</option>{engineStyleTemplateIds.map(id => <option key={id} value={id}>{labels[id]}</option>)}</select></label><label>순서<input type="number" step={1} required value={form.sortOrder} disabled={busy} onChange={e => setForm({ ...form, sortOrder: Number(e.target.value) })} className={fieldClass} /></label></div>
+      <label>WebP 썸네일<input type="file" accept="image/webp" disabled={busy || !form.slug} className={fieldClass} onChange={event => { const file = event.target.files?.[0]; if (!file) return; void run(async () => { const data = new FormData(); data.set("slug", form.slug); data.set("file", file); const result = await api("/api/admin/ai-templates/thumbnail", { method: "POST", body: data }); setForm(current => ({ ...current, thumbnailPath: result.thumbnailPath })); }); }} /></label>
+      <p className="text-sm text-tt-ink-muted">{form.thumbnailPath ? "썸네일이 준비됐습니다." : "슬러그를 입력한 뒤 2MB 이하 WebP 이미지를 올려 주세요."}</p>
+      <div className="flex gap-4"><button type="submit" disabled={busy} className="rounded-xl bg-tt-ink px-4 py-2 text-tt-surface">{busy ? "처리 중…" : "저장"}</button><button type="button" disabled={busy} onClick={() => setEditing(false)}>취소</button></div>
+    </form> : null}
+    {loading ? <p role="status">불러오는 중…</p> : items.length === 0 ? <p className="rounded-2xl border border-tt-line p-8 text-center">등록된 AI 템플릿이 없습니다.</p> : <ul className="grid gap-3">{items.map(item => <li key={item.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-tt-line bg-tt-surface p-4">
+      <span className="w-8 text-sm text-tt-ink-muted">{item.sort_order}</span>{item.thumbnailUrl ? <Image unoptimized src={item.thumbnailUrl} width={64} height={64} alt="" className="size-16 rounded-xl object-cover" /> : <span className="size-16 rounded-xl bg-tt-surface-quiet" />}
+      <div className="min-w-0 flex-1"><strong>{item.title}</strong><p className="break-all text-sm text-tt-ink-muted">{item.slug} · {item.style_template_id ? labels[item.style_template_id] ?? "지원 종료 스타일" : "스타일 지정 안 함"}</p></div>
+      <button role="switch" aria-checked={item.is_public} aria-label={`${item.title} 공개`} disabled={busy} className="rounded-full border border-tt-line px-3 py-2 text-sm" onClick={() => void run(async () => { await api(`/api/admin/ai-templates/${item.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_public: !item.is_public }) }); await load(); })}>{item.is_public ? "공개" : "비공개"}</button>
+      <button disabled={busy} onClick={() => edit(item)}>수정</button><button disabled={busy} onClick={() => { if (window.confirm(`‘${item.title}’ 템플릿을 삭제할까요?`)) void run(async () => { await api(`/api/admin/ai-templates/${item.id}`, { method: "DELETE" }); if (form.id === item.id) setEditing(false); await load(); }); }}>삭제</button>
+    </li>)}</ul>}
+  </div></main>;
+}

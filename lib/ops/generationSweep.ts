@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/server";
-import { refundGeneration, settleGenerationStatus, type GenerationJob } from "@/lib/billing/generationCredits";
+import { refundGeneration, settleGenerationStatus, revisionEngineKey, type GenerationJob } from "@/lib/billing/generationCredits";
 import { fetchEngine, getEngineConfig, getEngineHeaders, readEngineJson } from "@/lib/theme/server/aiEngineProxy";
 
 // Two engine reads per tick. Unknown dispatches get a 15 minute grace period;
@@ -49,7 +49,7 @@ export async function sweepGenerations() {
       const payload = await readEngineJson(response) as Record<string, unknown>;
       if (job.kind === "revision") {
         const revisions = payload.revisions as { id: string; state: string }[] | undefined;
-        const revision = revisions?.find(r => r.id === job.engine_job_id);
+        const revision = revisions?.find(r => revisionEngineKey(engineId, r.id) === job.engine_job_id);
         if (revision) await settleGenerationStatus(job, { status: revision.state === "failed" ? "failed" : revision.state, done: ["succeeded", "partial"].includes(revision.state) });
       } else await settleGenerationStatus(job, payload);
     } catch { failures++; }

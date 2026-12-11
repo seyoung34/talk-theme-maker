@@ -206,3 +206,9 @@ describe("createEditorSignature", () => {
     expect(createEditorSignature(after, metadata)).not.toBe(createEditorSignature(before, metadata));
   });
 });
+
+it("includes role ownership changes in save signatures", () => {
+  const before = createEmptyThemeDraft();
+  const after = { ...before, setBy: { chat_background_color: "operator" as const } };
+  expect(createThemeDraftSignature(after)).not.toBe(createThemeDraftSignature(before));
+});

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import LandingClient from "./LandingClient";
@@ -19,6 +19,35 @@ describe("landing interactions", () => {
     fireEvent.click(screen.getByRole("link", { name: label }));
     expect(assign).toHaveBeenCalledWith(`${destination}?utm_source=search&utm_medium=cpc`);
     if (destination === "/login") expect(trackAnalyticsEvent).toHaveBeenCalledWith("landing_signup_cta_clicked", { destination: "login" });
+  });
+  it("uses the correct Korean particle for each hero keyword", () => {
+    vi.useFakeTimers();
+    try {
+      render(<LandingClient />);
+      const h1 = screen.getByRole("heading", { level: 1 });
+      expect(h1.textContent).toContain("캐릭터로");
+      act(() => { vi.advanceTimersByTime(3600); });
+      expect(h1.textContent).toContain("연인으로");
+      act(() => { vi.advanceTimersByTime(3600); });
+      expect(h1.textContent).toContain("반려동물로");
+      expect(h1.textContent).not.toMatch(/캐릭터으로|반려동물으로/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("mentions AI editable targets and dark theme without the removed paper copy", () => {
+    const { container } = render(<LandingClient />);
+    const text = container.textContent ?? "";
+    expect(text).toContain("캐릭터·상대·배경·탭 아이콘·프로필·잠금화면");
+    expect(text).toContain("다크 테마");
+    expect(text).not.toContain("포근한 색종이");
+  });
+  it("keeps 44px touch targets for the editor link and FAQ rows", () => {
+    const { container } = render(<LandingClient />);
+    expect(screen.getByRole("link", { name: "직접 에디터 열기" }).className).toContain("min-h-[44px]");
+    const summaries = container.querySelectorAll("summary");
+    expect(summaries.length).toBeGreaterThanOrEqual(3);
+    summaries.forEach((s) => expect(s.className).toContain("min-h-[44px]"));
   });
   it("tracks the primary CTA", () => {
     render(<LandingClient />);

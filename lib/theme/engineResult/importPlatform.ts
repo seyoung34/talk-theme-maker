@@ -1,10 +1,13 @@
-import { ownedId } from "@/lib/theme/role/ownedId";
+import { baseCandidateId, ownedId } from "@/lib/theme/role/ownedId";
 import { withThemeColorAlpha } from "@/lib/theme/color";
-import { getInitialSlotCandidateSelections, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
+import { disabledImageCandidateId, getImageColorFallbackRole, getInitialSlotCandidateSelections, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
+
+import { autoMainPaletteCandidateId, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
+import { darkThemeSurface } from "@/lib/theme/themeMode";
 
 export type EngineImportReport = {
   /** 업로드 항목을 만든 이미지 슬롯 수. */
@@ -41,6 +44,23 @@ export function importEnginePlatform(manifest: EngineResultManifest, platform: T
   const colors: SlotColors = {};
   // 새 프로젝트와 같은 시작 선택에서 출발한다. 엔진이 건드린 슬롯만 아래에서 바꾼다.
   const candidateSelections = getInitialSlotCandidateSelections(slots, "basic", template);
+  const isDark = manifest.plan.mode === "dark";
+  const fixedColors = Object.fromEntries(manifest.slots[platform].flatMap(slot => slot.status === "color" ? [[slot.role, slot.hex]] : []));
+  const fallbackColors = isDark ? buildMainPaletteRecommendations(slots, {
+    themeMode: "dark", fixedColors, imageActive: false, palette: null,
+    currentBackground: fixedColors.main_background_color ?? darkThemeSurface, backgroundIsAuto: false,
+    currentChatBackground: fixedColors.chat_background_color ?? darkThemeSurface,
+    templateAccent: manifest.plan.palette.find(color => /^#[0-9a-f]{6}$/i.test(color)) ?? "#9CA8FF",
+    chatImageActive: false, chatPalette: null, passcodeImageActive: false, passcodePalette: null,
+  }) : {};
+  const fillDarkDefault = (slotId: string) => {
+    const appSlot = slotsById.get(slotId)!;
+    if (!isDark) return;
+    if (appSlot.kind === "color" && fallbackColors[slotId]) {
+      colors[slotId] = fallbackColors[slotId];
+      candidateSelections[slotId] = autoMainPaletteCandidateId;
+    } else if (getImageColorFallbackRole(appSlot.role)) candidateSelections[slotId] = disabledImageCandidateId;
+  };
   const report: EngineImportReport = { uploads: 0, colors: 0, appDefault: 0, bubbleMaterial: 0, missing: [] };
 
   for (const slot of manifest.slots[platform]) {
@@ -69,16 +89,19 @@ export function importEnginePlatform(manifest: EngineResultManifest, platform: T
       case "color": {
         if (appSlot.kind !== "color") { issues.push(`${slot.slotId}: 이미지 슬롯에 색이 지정되었습니다`); break; }
         colors[slot.slotId] = slot.alpha !== undefined && slot.alpha < 1 ? withThemeColorAlpha(slot.hex, slot.alpha) : slot.hex;
+        if (isDark) candidateSelections[slot.slotId] = baseCandidateId(appSlot);
         report.colors += 1;
         break;
       }
       case "app-default":
+        fillDarkDefault(slot.slotId);
         report.appDefault += 1;
         break;
       case "bubble-material":
         report.bubbleMaterial += 1;
         break;
       case "missing":
+        fillDarkDefault(slot.slotId);
         report.missing.push({ slotId: slot.slotId, role: slot.role, reason: slot.reason });
         break;
     }

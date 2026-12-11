@@ -268,6 +268,19 @@ describe("AI engine proxy routes", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("validates and forwards styleTemplateId without changing legacy forms", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ jobId: "job-1" })));
+    for (const style of ["wobbly-handdrawn", "soft-paper-cut", "pixel-art"]) {
+      const form = new FormData(); form.set("concept", "cat"); form.set("styleTemplateId", style);
+      expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
+      expect((fetchSpy.mock.lastCall![1].body as FormData).get("styleTemplateId")).toBe(style);
+    }
+    const invalid = new FormData(); invalid.set("concept", "cat"); invalid.set("styleTemplateId", "../bad");
+    expect((await createJob(new Request("http://localhost", { method: "POST", body: invalid }))).status).toBe(400);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
   it("validates image signatures and size boundaries and forwards idempotency keys", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
@@ -296,6 +309,23 @@ describe("AI engine proxy routes", () => {
     const oversized = new Request("http://localhost", { method: "POST" });
     vi.spyOn(oversized.headers, "get").mockReturnValue(String(42 * 1024 * 1024));
     expect((await createJob(oversized)).status).toBe(413);
+  });
+
+  it("refunds at once and returns AI_INTAKE_PAUSED when the engine intake is paused, but reconciles other 503s", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const submit = () => { const form = new FormData(); form.set("concept", "강아지"); return createJob(new Request("http://localhost", { method: "POST", body: form })); };
+    fetchSpy.mockResolvedValueOnce(Response.json({ errorCode: "intake_paused" }, { status: 503 }));
+    const paused = await submit();
+    expect(paused.status).toBe(503);
+    expect(await paused.json()).toMatchObject({ code: "AI_INTAKE_PAUSED" });
+    expect(billing.refundGeneration).toHaveBeenCalledWith(expect.objectContaining({ id: "db-request" }), "intake_paused");
+    expect(billing.reconcileGeneration).not.toHaveBeenCalled();
+    billing.refundGeneration.mockClear();
+    fetchSpy.mockResolvedValueOnce(Response.json({ errorCode: "upstream_unavailable" }, { status: 503 }));
+    expect((await submit()).status).toBe(503);
+    expect(billing.reconcileGeneration).toHaveBeenCalledTimes(1);
+    expect(billing.refundGeneration).not.toHaveBeenCalled();
   });
 
   it("masks upstream errors and maps timeout to 504", async () => {

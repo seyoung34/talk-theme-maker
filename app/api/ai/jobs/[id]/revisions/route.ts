@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { fetchEngine, readEngineJson, engineStatus, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
+import { fetchEngine, readEngineJson, engineStatus, readEngineErrorCode, AI_INTAKE_PAUSED_CODE, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
 import { readRevisionBody } from "@/lib/theme/server/aiRevisionBody";
-import { findGeneration, reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
+import { revisionEngineKey, revisionLocalId, findGeneration, reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
 
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status: number) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       reservation = await reserveGeneration(access.ownerRef, body.value.idempotencyKey!, "revision", parent.id);
       if (reservation.status === "refunded") return json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, 409);
       if (reservation.engine_job_id) return json({ status: "queued", revision: {
-        id: reservation.engine_job_id, state: reservation.status === "settled" ? "succeeded" : "running",
+        id: revisionLocalId(id, reservation.engine_job_id), state: reservation.status === "settled" ? "succeeded" : "running",
         targets: [], preserved: [], createdAt: reservation.created_at,
         imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: 0,
       } }, 202);
@@ -35,6 +35,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       body: JSON.stringify(body.value), cache: "no-store",
     });
     if (!upstream.ok) {
+      if (upstream.status === 503 && (await readEngineErrorCode(upstream)) === "intake_paused") {
+        if (reservation) await refundGeneration(reservation, "intake_paused");
+        return json({ error: "지금은 테마 수정을 잠시 쉬고 있어요. 잠시 후 다시 시도해 주세요. 크레딧은 차감되지 않았어요.", code: AI_INTAKE_PAUSED_CODE }, 503);
+      }
       if (reservation) {
         if (upstream.status >= 500) await reconcileGeneration(reservation);
         else await refundGeneration(reservation, "engine_rejected");
@@ -44,7 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const payload = await readEngineJson(upstream) as Record<string, unknown>;
     if (reservation) {
       const revision = payload.revision as { id?: string } | undefined;
-      if (payload.status === "queued" && revision?.id) await attachGeneration(reservation, revision.id);
+      if (payload.status === "queued" && revision?.id) await attachGeneration(reservation, revisionEngineKey(id, revision.id));
       else if (["ready", "confirm", "unsupported", "nothing", "busy"].includes(String(payload.status))) await refundGeneration(reservation, "revision_not_queued");
       else throw new Error("invalid_revision_response");
     }

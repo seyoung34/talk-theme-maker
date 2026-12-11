@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import {
+  getAiJobStatus,
   downloadAiJobResult,
   loadFixtureEngineResult,
   mapStepNameToKoreanLabel,
@@ -195,4 +196,23 @@ describe("incremental preview client", () => {
     await expect(fetchReadyAssets("job", [{ assetPath: "b.png", sha256: sha(2) }], other, controller.signal)).rejects.toThrow("stop");
     expect(other.size).toBe(0);
   });
+});
+
+it.each([{}, { snapshotReady: true, errorCode: "SAFETY_BLOCKED" }, { snapshotReady: "yes", errorCode: 7 }])("reads optional status signals safely: %j", async (extensions) => {
+  const raw = { id: "j", status: "running", done: false, steps: [], issues: [], ...extensions };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(raw)));
+  const job = await getAiJobStatus("j");
+  expect(job.done).toBe(false);
+  expect(job.snapshotReady).toBe(typeof extensions.snapshotReady === "boolean" ? extensions.snapshotReady : undefined);
+  expect(job.errorCode).toBe(typeof extensions.errorCode === "string" ? extensions.errorCode : undefined);
+  vi.unstubAllGlobals();
+});
+
+it("sends a selected engine style in create form data", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ jobId: "j", created: true }));
+  vi.stubGlobal("fetch", fetcher);
+  const { createAiJob } = await import("./client");
+  await createAiJob({ concept: "cat", styleTemplateId: "pixel-art" });
+  expect((fetcher.mock.calls[0][1].body as FormData).get("styleTemplateId")).toBe("pixel-art");
+  vi.unstubAllGlobals();
 });

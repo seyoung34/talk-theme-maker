@@ -48,6 +48,7 @@ import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAss
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { buildCandidateSelectedParams } from "@/lib/analytics/assetKey";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
 import { InlineProjectName } from "./InlineProjectName";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
@@ -175,6 +176,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setColors,
     setRemoteUploadRefs,
     setUploads,
+    markUserRole,
   } = useThemeDraft();
   const { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources } = draft;
   useEffect(() => {
@@ -351,6 +353,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [aiScope, aiProjectScope, initialLoadState.status, changeAiProject]);
   const viewportMode = useViewportMode();
   const aiJob = useAiJob({ restoredProject: aiProject, enabled: showAiSettings && roleDraftEnabled, panelOpen: viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed", platform });
+  const panelWasOpen = useRef(false);
+  const panelEntry = useRef<"auto" | "user">("user");
+  const aiPanelVisible = showAiSettings && roleDraftEnabled && (viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed");
+  useEffect(() => {
+    if (aiPanelVisible && !panelWasOpen.current) { trackAiInteraction("ai_panel_opened", { entry: panelEntry.current, platform, has_ai_project: Boolean(aiProject) }); panelEntry.current = "user"; }
+    panelWasOpen.current = aiPanelVisible;
+  }, [aiPanelVisible, platform, aiProject]);
   const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
   useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
@@ -662,6 +671,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     }
     const handoff = takeAiStartHandoff();
     if (!handoff) return;
+    panelEntry.current = "auto";
     setInitialAiQuality(handoff.quality ?? 2);
     aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, quality: handoff.quality, startedAt: handoff.createdAt, entry: "template_prompt" });
     if (viewportMode === "mobile") { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }
@@ -710,6 +720,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setColors,
     slots,
     templateId,
+    themeMode: draft.themeMode,
   });
   // 잠금화면도 함께 센다. 훅 안의 기록 effect는 이미 넷을 다 기다리는데 여기만 셋이면, 분석이
   // 끝나기 전에 벌크 버튼이 눌려 옛 값이 저장되고 곧바로 effect가 덮어쓴다.
@@ -853,6 +864,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
 
   const aiResultApply = useAiResultApply({
+    staged: aiJob.staged,
     aiProject,
     onAiProjectChange: changeAiProject,
     roleDraftEnabled,
@@ -1246,6 +1258,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       }
       if (!uploadRequestTrackerRef.current.isCurrent(slot.id, request)) return;
 
+      markUserRole(slot.role);
       const uploadId = ownedId(slot, "upload", Date.now());
       setUploads((current) => ({
         ...current,
@@ -1266,6 +1279,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const uploadEditedSlot = (slot: ThemeAssetSlot, file: File, editState: ImageEditState, sourceFile: File, target?: ImageEditTarget) => {
+    markUserRole(slot.role);
     clearAutoColorUndo();
     invalidatePendingSlotUpload(slot.id);
     const uploadId = ownedId(slot, "edited", Date.now());
@@ -1336,7 +1350,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       uploadId,
       getDefaultSlotCandidateId(slot, templateId, activeTemplate),
     );
-    if (sourceChanged) setLiveBubblePreview(null);
+    if (sourceChanged) { markUserRole(slot.role); setLiveBubblePreview(null); }
     focusSlot(slot.id);
   };
 
@@ -1347,6 +1361,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
    * 실수로 만진 사용자가 원래 상태로 돌아올 방법이 없다.
    */
   const unlinkColor = (slot: ThemeAssetSlot, preserveUndo = false) => {
+    markUserRole(slot.role);
     if (!preserveUndo) clearAutoColorUndo(slot.id);
     setColors((current) => omitBubbleEditValue(current, slot.id));
     setCandidateSelections((current) => omitBubbleEditValue(current, slot.id));
@@ -1362,6 +1377,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const changeColor = (slot: ThemeAssetSlot, value: string) => {
+    markUserRole(slot.role);
     clearAutoColorUndo(slot.id);
     const wasAuto = isSlotColorLinked(slot, colors, candidateSelections, templateId, activeTemplate, slots);
     setColors((current) => ({ ...current, [slot.id]: value }));
@@ -1395,6 +1411,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (autoColorPending) return;
     const color = mainColorRecommendations[slot.id];
     if (!color) return;
+    markUserRole(slot.role);
     showAutoColorUndo([slot.id], `‘${slot.label}’ 색을 배경에 맞췄어요`);
     setColors((current) => ({ ...current, [slot.id]: color }));
     setCandidateSelections((current) => ({ ...current, [slot.id]: autoMainPaletteCandidateId }));
@@ -1422,6 +1439,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (autoColorPending) return;
     const changed = autoColorEligibleSlots.filter((slot) => candidateSelections[slot.id] !== autoMainPaletteCandidateId);
     if (!changed.length) return;
+    changed.forEach(slot => markUserRole(slot.role));
     showAutoColorUndo(changed.map((slot) => slot.id), `색 ${changed.length}곳을 배경에 맞춰 자동으로 바꿨어요`);
     setColors((current) => Object.fromEntries([...Object.entries(current), ...changed.map((slot) => [slot.id, mainColorRecommendations[slot.id]])]));
     setCandidateSelections((current) => Object.fromEntries([...Object.entries(current), ...changed.map((slot) => [slot.id, autoMainPaletteCandidateId])]));
@@ -1448,6 +1466,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [backgroundNoticePending, autoColorPending]);
 
   const selectCandidate = (slot: ThemeAssetSlot, candidateId: string) => {
+    markUserRole(slot.role);
     if (slot.kind === "color") clearAutoColorUndo(slot.id); else clearAutoColorUndo();
     const wasAuto = slot.kind === "color" && isSlotColorLinked(slot, colors, candidateSelections, templateId, activeTemplate, slots);
     invalidatePendingSlotUpload(slot.id);
@@ -1514,6 +1533,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         throw new Error("복사할 말풍선 후보를 찾지 못했습니다.");
       }
 
+      markUserRole(targetSlot.role);
       setBubbleMarkers((current) => copyBubbleEditValue(current, sourceSlot.id, targetSlot.id));
       setBubbleInsets((current) => copyBubbleEditValue(current, sourceSlot.id, targetSlot.id));
       setBubbleStretch((current) => copyBubbleEditValue(current, sourceSlot.id, targetSlot.id));
@@ -1553,6 +1573,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // multipart 경로로 안전하게 fallback할 수 있게 한다.
     const catalog = getAdminCatalogUploadRef(slot, asset);
     const file = await adminAssetToFile(asset);
+    markUserRole(slot.role);
     setUploads((current) => {
       const entries = current[slot.id] ?? [];
       const nextEntry = {
@@ -1605,7 +1626,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     }
     clearAutoColorUndo();
     invalidatePendingSlotUpload(selectedSlot.id);
-    replaceDraft(applyBubbleDesignToDraft(draft, selectedSlot, slots, result, decorationFiles, Date.now()));
+    const next = applyBubbleDesignToDraft(getDraft(), selectedSlot, slots, result, decorationFiles, Date.now());
+    replaceDraft(next);
+    markUserRole(selectedSlot.role);
+    if (result.spec.design.syncTextColorOnApply) markUserRole(result.spec.side === "me" ? "chat_bubble_me_color" : "chat_bubble_you_color");
     const warningSuffix = result.warnings.length ? ` ${result.warnings[0].message}` : "";
     setNotice({ tone: result.warnings.length ? "warning" : "success", message: `${selectedSlot.label} 슬롯에 말풍선을 적용했습니다.${warningSuffix}` });
     if (selectedSlot) scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "builder" });
@@ -1714,6 +1738,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       flipX={selectedSlot ? bubbleFlipX[selectedSlot.id] : undefined}
       onFlipXChange={(next) => {
         if (!selectedSlot) return;
+        markUserRole(selectedSlot.role);
         setBubbleFlipX((current) => (next ? { ...current, [selectedSlot.id]: true } : omitBubbleEditValue(current, selectedSlot.id)));
         scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "flip" });
       }}
@@ -1723,6 +1748,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       onEditedUpload={uploadEditedSlot}
       onColorChange={changeColor}
       onUnlinkColor={(slot) => {
+        markUserRole(slot.role);
         showAutoColorUndo([slot.id], `‘${slot.label}’ 색을 기준 색에 맞췄어요`);
         unlinkColor(slot, true);
       }}
@@ -1739,10 +1765,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       onSelectCandidate={selectCandidate}
       onSelectAdminAsset={(slot, asset) => void selectAdminAsset(slot, asset)}
       onLoadMoreAdminAssets={() => void loadMoreAdminAssets()}
-      onGeometryChange={(geometry) => { if (!selectedSlot) return; setBubbleGeometry((current) => ({ ...current, [selectedSlot.id]: geometry })); setLiveBubblePreview(null); }}
-      onMarkersChange={(markers) => { if (!selectedSlot) return; setBubbleGeometry((current) => omitBubbleEditValue(current, selectedSlot.id)); setBubbleMarkers((current) => ({ ...current, [selectedSlot.id]: markers })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "markers" }); }}
-      onInsetsChange={(insets) => { if (!selectedSlot) return; setBubbleGeometry((current) => omitBubbleEditValue(current, selectedSlot.id)); setBubbleInsets((current) => ({ ...current, [selectedSlot.id]: insets })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "insets" }); }}
-      onStretchChange={(stretch) => { if (!selectedSlot) return; setBubbleGeometry((current) => omitBubbleEditValue(current, selectedSlot.id)); setBubbleStretch((current) => ({ ...current, [selectedSlot.id]: stretch })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "stretch" }); }}
+      onGeometryChange={(geometry) => { if (!selectedSlot) return; markUserRole(selectedSlot.role); setBubbleGeometry((current) => ({ ...current, [selectedSlot.id]: geometry })); setLiveBubblePreview(null); }}
+      onMarkersChange={(markers) => { if (!selectedSlot) return; markUserRole(selectedSlot.role); setBubbleGeometry((current) => omitBubbleEditValue(current, selectedSlot.id)); setBubbleMarkers((current) => ({ ...current, [selectedSlot.id]: markers })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "markers" }); }}
+      onInsetsChange={(insets) => { if (!selectedSlot) return; markUserRole(selectedSlot.role); setBubbleGeometry((current) => omitBubbleEditValue(current, selectedSlot.id)); setBubbleInsets((current) => ({ ...current, [selectedSlot.id]: insets })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "insets" }); }}
+      onStretchChange={(stretch) => { if (!selectedSlot) return; markUserRole(selectedSlot.role); setBubbleGeometry((current) => omitBubbleEditValue(current, selectedSlot.id)); setBubbleStretch((current) => ({ ...current, [selectedSlot.id]: stretch })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "stretch" }); }}
       candidateOpen={candidateOpen}
       onToggleCandidates={() => setCandidateOpen((current) => !current)}
       onOpenBubbleBuilder={openBubbleBuilder}
@@ -1776,6 +1802,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       flipX={selectedSlot ? bubbleFlipX[selectedSlot.id] : undefined}
       onFlipXChange={(next) => {
         if (!selectedSlot) return;
+        markUserRole(selectedSlot.role);
         setBubbleFlipX((current) => (next ? { ...current, [selectedSlot.id]: true } : omitBubbleEditValue(current, selectedSlot.id)));
         scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "flip" });
       }}
@@ -1796,10 +1823,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       onSelectAdminAsset={(slot, asset) => void selectAdminAsset(slot, asset)}
       onApplyAutoColor={() => selectedSlot && applyAutoColor(selectedSlot)}
       onApplyAutoColorToAll={applyAutoColorToAll}
-      onGeometryChange={(geometry) => { if (!selectedSlot) return; setBubbleGeometry((current) => ({ ...current, [selectedSlot.id]: geometry })); setLiveBubblePreview(null); }}
-      onMarkersChange={(markers) => { if (!selectedSlot) return; setBubbleMarkers((current) => ({ ...current, [selectedSlot.id]: markers })); }}
-      onInsetsChange={(insets) => { if (!selectedSlot) return; setBubbleInsets((current) => ({ ...current, [selectedSlot.id]: insets })); }}
-      onStretchChange={(stretch) => { if (!selectedSlot) return; setBubbleStretch((current) => ({ ...current, [selectedSlot.id]: stretch })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "geometry" }); }}
+      onGeometryChange={(geometry) => { if (!selectedSlot) return; markUserRole(selectedSlot.role); setBubbleGeometry((current) => ({ ...current, [selectedSlot.id]: geometry })); setLiveBubblePreview(null); }}
+      onMarkersChange={(markers) => { if (!selectedSlot) return; markUserRole(selectedSlot.role); setBubbleMarkers((current) => ({ ...current, [selectedSlot.id]: markers })); }}
+      onInsetsChange={(insets) => { if (!selectedSlot) return; markUserRole(selectedSlot.role); setBubbleInsets((current) => ({ ...current, [selectedSlot.id]: insets })); }}
+      onStretchChange={(stretch) => { if (!selectedSlot) return; markUserRole(selectedSlot.role); setBubbleStretch((current) => ({ ...current, [selectedSlot.id]: stretch })); scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "geometry" }); }}
       onOpenBubbleBuilder={openBubbleBuilder}
       onCopyBubbleToPair={requestBubbleCopyToPair}
       onBubblePreviewChange={(edit) => { if (selectedSlot) setLiveBubblePreview({ role: selectedSlot.role, edit }); }}
@@ -2059,7 +2086,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
           {viewportMode === "mobile" ? (
             <div className="flex flex-col h-full min-h-0 overflow-hidden">
-              {showPlatformToggle ? <div className="flex shrink-0 justify-center py-1">{platformToggle("touch")}</div> : null}
               <MobileEditActionBar
                 visible={!mobileSheetRaised}
                 isAdminMode={isAdminMode}
@@ -2070,6 +2096,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 onNameChange={renameProject}
                 autosaveStatus={autosaveStatus}
                 autosaveSavedAt={autosaveSavedAt}
+                platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
                 aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setAiPreview(null); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
                 onBack={requestExit}
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
@@ -2113,7 +2140,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 {mobileSheetSnap === "full" ? <button type="button" className="min-h-11 shrink-0 rounded-xl border border-tt-line bg-tt-surface px-4 text-sm font-bold text-tt-ink" onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("collapsed"); }}>프리뷰 보기</button> : null}
                 {showAiSettings && roleDraftEnabled ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
                   <MobileAiSheetContent onEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }}>
-                    <AiSidePanel initialQuality={initialAiQuality} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
+                    <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
                   </MobileAiSheetContent>
                 </div> : null}
                 {mobileSheetMode === "edit" ? <>
@@ -2197,7 +2224,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   drawerContent={
                     drawerContent ??
                     (showAiSettings && roleDraftEnabled ? (
-                      <AiSidePanel initialQuality={initialAiQuality}
+                      <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality}
                         aiProject={aiProject}
                         currentRoleDraft={roleDraft}
                         selectedSlot={selectedSlotId ? selectedSlot : undefined}

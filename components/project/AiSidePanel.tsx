@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { AiBillingPopover } from "./AiBillingPopover";
+import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { buildTemplateHref } from "@/components/template/conceptHandoff";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { trackAiResultAppliedOnce } from "@/lib/analytics/aiFunnel";
@@ -33,10 +35,10 @@ import {
 } from "@/lib/theme/engineResult/client";
 import { MAX_REFERENCES } from "@/lib/theme/engineResult/referenceLimits";
 
-import { chipForSlot, unsupportedTargetGuide } from "@/lib/theme/engineResult/editTargets";
+import { chipForSlot, editableKindLabels, unsupportedTargetGuide } from "@/lib/theme/engineResult/editTargets";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import type { RoleDraft } from "@/lib/theme/role/projection";
-import type { CanonicalRole } from "@/lib/theme/role/registry";
+import { isCanonicalRole, type CanonicalRole } from "@/lib/theme/role/registry";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
@@ -206,12 +208,15 @@ function getStepStatusLabel(status: string): string {
 }
 
 export type AiSidePanelProps = {
+  analyticsVisible?: boolean;
   presentation?: "desktop" | "mobile";
+  canResetAiRole?: (role: CanonicalRole) => boolean;
+  onResetAiRole?: (role: CanonicalRole) => Promise<UndoAiApplyOutcome>;
   onPromptSubmit?: () => void;
   onDirectEdit?: () => void;
   aiProject?: AiProjectState;
   currentRoleDraft?: RoleDraft;
-  selectedSlot?: { id: string; role: string; kind: string };
+  selectedSlot?: { id: string; role: string; kind: string; section?: string };
   platform?: ThemePlatform;
   templateId?: ThemeTemplateId;
   onPreviewRevision?: (view: ThemeDraft | null) => void;
@@ -226,15 +231,15 @@ export type AiSidePanelProps = {
   onApplyEngineResult: (
     rawManifest: unknown,
     files: ReadonlyMap<string, Blob>,
-    options?: { name?: string; prompt?: string; quality?: number },
+    options?: { name?: string; prompt?: string; quality?: number; overwriteRoles?: readonly CanonicalRole[] },
   ) => Promise<ApplyEngineResultOutcome>;
   onRetryBubbleCompose: () => Promise<RetryBubbleComposeOutcome>;
   onUndoAiApply: () => Promise<UndoAiApplyOutcome>;
 };
 
 export function AiSidePanel({
-  aiProject, currentRoleDraft, selectedSlot, platform, templateId, onPreviewRevision, onApplyEngineRevision,
-  presentation = "desktop", onPromptSubmit, onDirectEdit, initialQuality = AI_GENERATION_QUALITY,
+  canResetAiRole, onResetAiRole, aiProject, currentRoleDraft, selectedSlot, platform, templateId, onPreviewRevision, onApplyEngineRevision,
+  presentation = "desktop", analyticsVisible = true, onPromptSubmit, onDirectEdit, initialQuality = AI_GENERATION_QUALITY,
   aiJob,
   applying,
   canUndoAiApply,
@@ -247,6 +252,7 @@ export function AiSidePanel({
   const conceptId = useId();
   const stepsDetailsId = useId();
   const [concept, setConcept] = useState("");
+  const [initialCompareJob, setInitialCompareJob] = useState<string>();
   const [newGeneration, setNewGeneration] = useState(false);
   const [chooseIntent, setChooseIntent] = useState(false);
   const submitting = useRef(false);
@@ -254,6 +260,18 @@ export function AiSidePanel({
   const [routing, setRouting] = useState(false);
   const [removedChip, setRemovedChip] = useState<string>();
   const chip = selectedSlot && selectedSlot.id !== removedChip ? chipForSlot(selectedSlot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
+  const lastChipEvent = useRef<string | undefined>(undefined);
+  const chipTarget = chip ? chip.kind === "direct" ? "direct" : chip.target : undefined;
+  const chipSupported = chip?.kind === "editable";
+  useEffect(() => {
+    if (!analyticsVisible) return;
+    if (!aiProject || !chipTarget || !selectedSlot) { lastChipEvent.current = undefined; return; }
+    const key = `${selectedSlot.id}:${chipTarget}`;
+    if (lastChipEvent.current === key) return;
+    lastChipEvent.current = key;
+    trackAiInteraction("ai_edit_target_selected", { target: chipTarget, source: "slot_click", supported: chipSupported });
+    if (!chipSupported) trackAiInteraction("ai_edit_target_unsupported", { target: chipTarget as import("@/lib/theme/engineResult/client").UnsupportedTarget | "direct" });
+  }, [aiProject, chipTarget, chipSupported, selectedSlot, analyticsVisible]);
 
   const [bubbleStructure, setBubbleStructure] = useState<AiBubbleStructureOption>("auto");
   const [files, setFiles] = useState<File[]>([]);
@@ -402,30 +420,40 @@ export function AiSidePanel({
     }
   };
 
-  const handleApplyToEditor = async () => {
+  const handleApplyToEditor = async (overwriteRoles?: readonly CanonicalRole[]) => {
     if (!staged) return;
     setError(null);
     setNotice(null);
-    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality });
+    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { overwriteRoles, name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality });
+    if (!outcome.ok && outcome.reason === "autosave") {
+      // 화면에는 이미 적용됐다. 적용됨 상태는 유지하고 저장 실패만 알린다.
+      setInitialCompareJob(undefined);
+      markApplied();
+      setError(`적용했지만 저장하지 못했어요. ${outcome.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`);
+      return true;
+    }
     if (!outcome.ok) {
+      if (outcome.reason === "comparison") { setInitialCompareJob(staged.jobId); return; }
       const detail = outcome.issues?.[0];
       setError(detail ? `적용하지 못했습니다: ${detail}` : `적용하지 못했습니다 (${outcome.reason}).`);
       return;
     }
     if (staged.source === "engine") trackAiResultAppliedOnce(staged.jobId, { platform: platform ?? "unknown", applied_revision: staged.manifest.revision, has_bubble_fallback: Boolean(outcome.summary.bubbleFallback) });
+    setInitialCompareJob(undefined);
     markApplied();
     setNotice(
       outcome.summary.bubbleFallback
         ? "테마를 적용했습니다. 말풍선 합성은 실패해 기본 말풍선을 유지했습니다."
         : `테마("${outcome.summary.name}")를 /edit에 적용했습니다.`,
     );
+    return true;
   };
 
   const handleUndo = async () => {
     setError(null);
     const outcome = await onUndoAiApply();
     if (!outcome.ok) {
-      setError("이전 상태로 되돌리지 못했습니다.");
+      setError(outcome.issues?.[0] ?? "이전 상태로 되돌리지 못했습니다.");
       return;
     }
     setNotice("AI 적용 직전 상태로 되돌렸습니다.");
@@ -435,6 +463,7 @@ export function AiSidePanel({
     setError(null);
     const outcome = await onRetryBubbleCompose();
     if (!outcome.ok) {
+
       const detail = outcome.issues?.[0];
       setError(detail ? `말풍선 재합성 실패: ${detail}` : "말풍선을 다시 합성하지 못했습니다.");
       return;
@@ -574,7 +603,7 @@ export function AiSidePanel({
               <p>{error}</p>
               {aiJob.generationFailure?.status === 402 && <Link href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</Link>}
               {aiJob.generationFailure && !isGenerating && <div>
-                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
+                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : aiJob.generationFailure.kind === "paused" ? "잠시 쉬고 있어요. 조금 뒤에 같은 내용으로 다시 시도하거나, 그동안 템플릿으로 시작할 수도 있어요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
                 <Link href={buildTemplateHref(aiJob.submittedRequest?.concept, { safety: aiJob.generationFailure.kind === "safety" })} onClick={() => trackAnalyticsEvent("ai_failure_template_clicked", { failure_kind: aiJob.generationFailure!.kind })}>템플릿 둘러보기</Link>
               </div>}
               {(canRetry || concept.trim()) && !isGenerating && (
@@ -598,13 +627,8 @@ export function AiSidePanel({
         <button type="button" onClick={() => { setNewGeneration(true); document.getElementById(conceptId)?.focus(); }}>새 테마로 만들기</button>
       </div>}
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
-      {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupPanel ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} />}
+      {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupPanel analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} />}
       <form onSubmit={handleSubmit} className="tt-ai-composer">
-        {config?.billing && (presentation === "mobile" ? <div aria-label="크레딧 요약" className="grid gap-1 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs text-tt-ink">
-          <span>{aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null ? "수정 비용 확인 중" : `수정 예상 ${config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost}크레딧` : `생성 예상 ${config.billing.generateCost}크레딧`} · 보유 {config.billing.credits}크레딧</span>
-          {aiProject && !newGeneration && config.billing.freeRevisionsRemaining !== null ? <span>무료 수정 {config.billing.freeRevisionsRemaining}회 남음</span> : null}
-          {config.billing.credits < (aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null || config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost : config.billing.generateCost) ? <span role="status">크레딧이 부족해요. 충전 후 요청해 주세요.</span> : null}
-        </div> : <p className="text-xs">{aiProject && !newGeneration ? config.billing.freeRevisionsRemaining === null ? `수정 비용 확인 중` : `수정 예상 ${config.billing.freeRevisionsRemaining > 0 ? 0 : config.billing.revisionCost}크레딧 · 무료 수정 ${config.billing.freeRevisionsRemaining}회 남음` : `생성 예상 ${config.billing.generateCost}크레딧`} · 보유 {config.billing.credits}크레딧</p>)}
         {previews.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {previews.map((src, index) => (
@@ -648,6 +672,7 @@ export function AiSidePanel({
             maxLength={500}
             placeholder="어떤 테마를 만들까요?"
           />
+          <AiBillingPopover billing={config?.billing} revision={Boolean(aiProject && !newGeneration)} />
           <button
             type="submit"
             aria-label="생성 요청"
@@ -829,6 +854,13 @@ export function AiSidePanel({
         </section>
       )}
 
+      {staged && initialCompareJob === staged.jobId && currentRoleDraft && platform && templateId && onPreviewRevision && <AiRevisionCompare analyticsVisible={analyticsVisible} staged={staged} current={currentRoleDraft} ai={aiProject} platform={platform} templateId={templateId} applying={applying} onPreview={onPreviewRevision} onApply={async roles => !!(await handleApplyToEditor(roles))} onDismiss={() => setInitialCompareJob(undefined)} />}
+      {selectedSlot && isCanonicalRole(selectedSlot.role) && canResetAiRole?.(selectedSlot.role) && onResetAiRole && <button type="button" disabled={applying} onClick={async () => {
+        if (!isCanonicalRole(selectedSlot.role)) return;
+        const result = await onResetAiRole(selectedSlot.role);
+        if (result.ok) { trackAiInteraction("ai_role_reset_to_default", { section: selectedSlot.section ?? "ai", slot_role: selectedSlot.role }); setNotice("AI 기본값으로 되돌렸어요."); }
+        else setError(result.issues?.[0] ?? "AI 기본값으로 되돌리지 못했습니다.");
+      }}>AI 기본값으로 되돌리기</button>}
       <footer className="sticky bottom-0 z-10 mt-auto bg-tt-surface py-3">
             <button
               type="button"
@@ -845,21 +877,28 @@ export function AiSidePanel({
   );
 }
 
-function AiFollowupPanel({ ai, current, platform, templateId, aiJob, applying, onPreview, onApply, onDirectEdit }: {
-  ai: AiProjectState; current: RoleDraft; platform: ThemePlatform; templateId: ThemeTemplateId; aiJob: UseAiJobReturn; applying: boolean;
+function AiFollowupPanel({ analyticsVisible, ai, current, platform, templateId, aiJob, applying, onPreview, onApply, onDirectEdit }: {
+  analyticsVisible: boolean; ai: AiProjectState; current: RoleDraft; platform: ThemePlatform; templateId: ThemeTemplateId; aiJob: UseAiJobReturn; applying: boolean;
   onDirectEdit?: () => void; onPreview: (view: ThemeDraft | null) => void; onApply: NonNullable<AiSidePanelProps["onApplyEngineRevision"]>;
 }) {
   const [confirmed,setConfirmed] = useState<EditableKind[]>([]);
-  const targetLabels = { character: "캐릭터", partner: "상대", background: "채팅 배경" };
+  const targetLabels = editableKindLabels;
   const phase = aiJob.revisionPhase;
+  const lastUnsupported = useRef<string>("");
+  useEffect(() => {
+    if (!analyticsVisible) return;
+    const targets = phase.phase === "confirm" ? phase.response.unsupported : phase.phase === "answered" && phase.response.status === "unsupported" ? phase.response.unsupported : [];
+    const key = targets.join(",");
+    if (lastUnsupported.current !== key) { lastUnsupported.current = key; for (const target of targets) trackAiInteraction("ai_edit_target_unsupported", { target }); }
+  }, [phase, analyticsVisible]);
   const resumeRevision = aiJob.resumeRevision;
   useEffect(() => { if (phase.phase === "confirm") setConfirmed(phase.response.suggested); }, [phase]);
   useEffect(() => { if (ai.pendingRevisionId && phase.phase === "idle") resumeRevision(ai.jobId, ai.pendingRevisionId, ai.appliedRevision); }, [ai.pendingRevisionId, ai.jobId, ai.appliedRevision, resumeRevision, phase.phase]);
   return <section aria-label="AI 수정" className="grid gap-3">
-    {phase.phase === "confirm" && <div><p>이 이미지들을 바꿀까요?</p>{phase.response.options.map(k => <label key={k} className="block"><input type="checkbox" checked={confirmed.includes(k)} onChange={e => setConfirmed(prev => e.target.checked ? [...prev,k] : prev.filter(x => x !== k))} />{targetLabels[k]} {phase.response.wording[k]}</label>)}<p>그대로 둘 것: {phase.response.preserved.map(k => targetLabels[k]).join(", ")}</p>{phase.response.unsupported.map(k => <p key={k}>{unsupportedTargetGuide(k)}</p>)}<button disabled={!confirmed.length} onClick={() => void aiJob.confirmRevision(confirmed)}>바꾸기</button><button onClick={aiJob.clearRevision}>취소</button></div>}
-    {phase.phase === "answered" && <p>{phase.response.status === "unsupported" ? phase.response.unsupported.map(unsupportedTargetGuide).join(" ") : phase.response.status === "nothing" ? "바꿀 대상을 찾지 못했어요. 바꿀 요소를 미리보기에서 눌러 주세요." : "캐릭터를 바꾸는 중이에요. 끝난 뒤 다시 요청해 주세요."}</p>}
+    {phase.phase === "confirm" && <div><p>이 이미지들을 바꿀까요?</p>{phase.response.options.map(k => <label key={k} className="block"><input type="checkbox" checked={confirmed.includes(k)} onChange={e => { if (e.target.checked) trackAiInteraction("ai_edit_target_selected", { target: k, source: "chip", supported: true }); setConfirmed(prev => e.target.checked ? [...prev,k] : prev.filter(x => x !== k)); }} />{targetLabels[k]} {phase.response.wording[k]}</label>)}<p>그대로 둘 것: {phase.response.preserved.map(k => targetLabels[k]).join(", ")}</p>{phase.response.unsupported.map(k => <p key={k}>{unsupportedTargetGuide(k)}</p>)}<button disabled={!confirmed.length} onClick={() => void aiJob.confirmRevision(confirmed)}>바꾸기</button><button onClick={aiJob.clearRevision}>취소</button></div>}
+    {phase.phase === "answered" && <p>{phase.response.status === "unsupported" ? phase.response.unsupported.map(unsupportedTargetGuide).join(" ") : phase.response.status === "nothing" ? "바꿀 대상을 찾지 못했어요. 바꿀 요소를 미리보기에서 눌러 주세요." : "이미지를 바꾸는 중이에요. 끝난 뒤 다시 요청해 주세요."}</p>}
     {(phase.phase === "asking" || phase.phase === "running" || phase.phase === "downloading") && <p role="status">{phase.phase === "running" ? phase.revision.targets.map(k => targetLabels[k]).join(", ") + " 다시 그리는 중" : "수정 결과 준비 중"}</p>}
     {phase.phase === "failed" && <p role="alert">{phase.message}{phase.status === 402 && <Link href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</Link>}<button onClick={() => void aiJob.retryRevision()}>다시 시도</button>{onDirectEdit && <button onClick={onDirectEdit}>직접 편집</button>}<a href="/template">템플릿 둘러보기</a></p>}
-    {phase.phase === "staged" && <AiRevisionCompare staged={phase.staged} current={current} ai={ai} platform={platform} templateId={templateId} applying={applying} onPreview={onPreview} onDismiss={aiJob.clearRevision} onApply={async roles => { const result = await onApply(phase.staged, { overwriteRoles: roles }); if (result.ok) { aiJob.clearRevision(); aiJob.setNotice("적용했어요."); } else aiJob.setError("수정 결과를 적용하지 못했어요."); }} />}
+    {phase.phase === "staged" && <AiRevisionCompare analyticsVisible={analyticsVisible} staged={phase.staged} current={current} ai={ai} platform={platform} templateId={templateId} applying={applying} onPreview={onPreview} onDismiss={aiJob.clearRevision} onApply={async roles => { const result = await onApply(phase.staged, { overwriteRoles: roles }); if (result.ok) { aiJob.clearRevision(); aiJob.setNotice("적용했어요."); return true; } else if (result.reason === "autosave") { aiJob.clearRevision(); aiJob.setError(`적용했지만 저장하지 못했어요. ${result.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`); } else aiJob.setError(result.issues?.[0] ?? "수정 결과를 적용하지 못했어요."); return result.reason === "autosave"; }} />}
   </section>;
 }

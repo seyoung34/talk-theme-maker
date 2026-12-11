@@ -1,6 +1,19 @@
 import { trackAnalyticsEvent } from "./ga4";
+import type { AnalyticsEventMap } from "./ga4";
 import type { AiFailureKind } from "@/lib/theme/engineResult/failureKind";
 export type AiEntry = "template_prompt" | "edit_panel";
+type AiInteractionEvent = Extract<keyof AnalyticsEventMap, `ai_${string}`> | "gallery_viewed" | "template_tab_changed" | "theme_mode_changed";
+/** Typed interaction boundary; call sites pass only curated identifiers and counts. */
+export function trackAiInteraction<E extends AiInteractionEvent>(name: E, params: AnalyticsEventMap[E]) {
+  trackAnalyticsEvent(name, params);
+}
+export function createRevisionResultReporter() {
+  const startedAt = Date.now(); let reported = false;
+  return (outcome: "ready" | "failed" | "cancelled", failure_kind?: AiFailureKind) => {
+    if (reported) return; reported = true;
+    trackAiInteraction("ai_revision_result", { outcome, ...(failure_kind ? { failure_kind } : {}), duration_ms: Math.max(0, Math.min(3600000, Date.now() - startedAt)) });
+  };
+}
 const appliedJobs = new Set<string>();
 export function trackAiGenerationStarted(params: { entry: AiEntry; platform: string; has_references: boolean; reference_count: number }) {
   if (!Number.isInteger(params.reference_count) || params.reference_count < 0) return;

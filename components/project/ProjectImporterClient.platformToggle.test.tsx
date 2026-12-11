@@ -251,7 +251,7 @@ describe("플랫폼 토글 노출 조건", () => {
     expect(previewProps().deviceFrame).toBe(true);
     cleanup();
     await renderEditor();
-    expect(screen.getByTestId("mobile-action-bar").querySelector("[data-platform-toggle]")).toBeNull();
+    expect(screen.getByTestId("mobile-action-bar").querySelector("[data-platform-toggle]")).not.toBeNull();
     expect(toggleGroup()).not.toBeNull();
     expect(previewProps().deviceFrame).toBe(true);
     expect(screen.getByTestId("mobile-scaled").getAttribute("data-framed")).toBe("true");

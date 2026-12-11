@@ -8,6 +8,7 @@ import { autoMainPaletteCandidateId, buildBubbleTextRecommendations, buildMainPa
 import { extractThemeImagePalette, type ImageColorPalette } from "@/lib/theme/colorPalette";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
+import type { ThemeMode } from "@/lib/theme/themeMode";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 type UseProjectAutoColorsOptions = {
@@ -20,6 +21,8 @@ type UseProjectAutoColorsOptions = {
   setColors: Dispatch<SetStateAction<SlotColors>>;
   slots: ThemeAssetSlot[];
   templateId: ThemeTemplateId;
+  /** 다크 테마(`ThemeDraft.themeMode`)면 자동 배색이 어두운 표면 기준 폴백을 쓴다. */
+  themeMode?: ThemeMode;
 };
 
 /**
@@ -49,6 +52,7 @@ export function useProjectAutoColors({
   setColors,
   slots,
   templateId,
+  themeMode,
 }: UseProjectAutoColorsOptions) {
   const mainBackgroundFile = useMemo(() => findBestFile(analysis, "main_background"), [analysis]);
   // 배경 이미지가 있었는지. 아래 연동 해제가 "지웠다"와 "처음부터 없었다"를 구분하는 데 쓴다.
@@ -84,8 +88,23 @@ export function useProjectAutoColors({
     [activeBubbleMePalette, activeBubbleYouPalette, activeTemplate.defaults.friendBubble, activeTemplate.defaults.myBubble, slots],
   );
 
+  // 다크: 사용자가 직접 정한(자동 연동이 아닌) 표면색은 파생 슬롯의 입력이 된다.
+  const darkFixedColors = useMemo(() => {
+    if (themeMode !== "dark") return undefined;
+    const roles = ["main_header_color", "tab_background", "chat_input_background_color", "passcode_background_color", "feature_primary_color"];
+    const fixed: Partial<Record<string, string>> = {};
+    for (const slot of slots) {
+      if (slot.kind !== "color" || !roles.includes(slot.role) || candidateSelections[slot.id] === autoMainPaletteCandidateId) continue;
+      const value = getResolvedColor(slot, colors, candidateSelections, templateId, activeTemplate, slots);
+      if (value) fixed[slot.role] = value;
+    }
+    return fixed;
+  }, [activeTemplate, candidateSelections, colors, slots, templateId, themeMode]);
+
   const mainColorRecommendations = useMemo(
     () => ({ ...buildMainPaletteRecommendations(slots, {
+      themeMode,
+      fixedColors: themeMode === "dark" ? darkFixedColors : undefined,
       imageActive: Boolean(mainBackgroundFile),
       palette: activeImageColorPalette,
       currentBackground: resolvedMainBackground,
@@ -97,7 +116,7 @@ export function useProjectAutoColors({
       passcodeImageActive: Boolean(passcodeBackgroundFile),
       passcodePalette: activePasscodeImagePalette,
     }), ...bubbleColorRecommendations }),
-    [activeChatImagePalette, activeImageColorPalette, activePasscodeImagePalette, activeTemplate.accent, bubbleColorRecommendations, candidateSelections, chatBackgroundFile, mainBackgroundColorSlot, mainBackgroundFile, passcodeBackgroundFile, resolvedChatBackground, resolvedMainBackground, slots],
+    [activeChatImagePalette, activeImageColorPalette, activePasscodeImagePalette, activeTemplate.accent, bubbleColorRecommendations, candidateSelections, chatBackgroundFile, darkFixedColors, mainBackgroundColorSlot, mainBackgroundFile, passcodeBackgroundFile, resolvedChatBackground, resolvedMainBackground, slots, themeMode],
   );
 
   const contrastWarnings = useMemo(

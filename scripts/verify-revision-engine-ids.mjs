@@ -1,0 +1,17 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const db = new PGlite();
+await db.exec("create table generation_jobs (id uuid primary key,user_id uuid,kind text,parent_job_id uuid,engine_job_id text unique,status text,updated_at timestamptz)");
+const u='00000000-0000-0000-0000-000000000001';
+const ids=[2,3,4,5].map(n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0'));
+await db.query("insert into generation_jobs values ($1,$5,'generate',null,'engine-a','running',now()),($2,$5,'generate',null,'engine-b','running',now()),($3,$5,'revision',$1,'rev-1','running',now()),($4,$5,'revision',$2,null,'reserved',now())",[...ids,u]);
+const sql=readFileSync('supabase/migrations/20261210140000_scope_revision_engine_ids.sql','utf8');
+await db.exec(sql);
+assert.equal((await db.query("select engine_job_id from generation_jobs where id=$1",[ids[2]])).rows[0].engine_job_id,'engine-a:rev-1');
+await db.query("select attach_generation_engine_job($1,$2,'rev-1')",[u,ids[3]]);
+await db.query("select attach_generation_engine_job($1,$2,'engine-b:rev-1')",[u,ids[3]]);
+assert.equal((await db.query("select engine_job_id from generation_jobs where id=$1",[ids[3]])).rows[0].engine_job_id,'engine-b:rev-1');
+await db.exec(sql);
+console.log('PGlite migration backfill, two-parent uniqueness, legacy/scoped RPC idempotency passed');
+await db.close();
