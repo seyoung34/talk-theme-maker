@@ -25,7 +25,7 @@ import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
 
 import { classifyAiFailure, type AiFailureKind } from "@/lib/theme/engineResult/failureKind";
 import { editableKindLabels } from "@/lib/theme/engineResult/editTargets";
-import { createFirstPreviewReporter, trackAiGenerationStarted, type AiEntry } from "@/lib/analytics/aiFunnel";
+import { createFirstPreviewReporter, createRevisionResultReporter, trackAiInteraction, trackAiGenerationStarted, type AiEntry } from "@/lib/analytics/aiFunnel";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 export type AiJobRequestMode = "create" | "followup";
 export type AiRevisionInput = { jobId: string; instruction: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[] };
@@ -253,6 +253,9 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const revisionCache = useRef<{ jobId: string; files: Map<string, Blob> } | null>(null);
   const revisionEpoch = useRef(0);
   const revisionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const revisionReporter = useRef<ReturnType<typeof createRevisionResultReporter> | undefined>(undefined);
+  const reportedRevisionIds = useRef(new Set<string>());
+  const revisionReporters = useRef(new Map<string, ReturnType<typeof createRevisionResultReporter>>());
   const lastRevisionRef = useRef<{ input: AiRevisionInput; key: string; opts: RevisionOptions } | null>(null);
   const cancelRevisionPolling = useCallback(() => {
     revisionEpoch.current += 1;
@@ -262,6 +265,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, []);
   useEffect(() => cancelRevisionPolling, [cancelRevisionPolling]);
   const clearRevision = useCallback(() => {
+    revisionReporter.current?.("cancelled"); revisionReporter.current = undefined;
     cancelRevisionPolling(); lastRevisionRef.current = null;
     setRevisionPhase({ phase: "idle" });
   }, [cancelRevisionPolling]);
@@ -275,6 +279,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         const revision = status.revisions?.find((r) => r.id === revisionId);
         if (!revision) throw new Error("수정 기록을 찾지 못했어요.");
         if (revision.state === "failed") {
+          revisionReporter.current?.("failed");
           setRevisionPhase({ phase: "failed", message: `${revision.failures[0]?.whatKo ?? "수정에 실패했어요."} 사용한 크레딧이 있다면 자동 환불됩니다.`, revision }); return;
         }
         if ((revision.state === "succeeded" || revision.state === "partial") && revision.links?.manifest) {
@@ -297,6 +302,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
             if (blob) cached.set(asset.sha256, blob);
           }
           revisionCache.current = { jobId, files: cached };
+          revisionReporter.current?.("ready");
           setRevisionPhase({ phase: "staged", staged: { jobId, revision, manifest: result.manifest, files: result.files, changedSlotIds: result.changes.slotIds, since: result.changes.since } });
           setUnreadReady(!panelOpenRef.current); return;
         }
@@ -304,6 +310,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         const delay = Math.min(5000, 3000 + Math.floor(++attempt / 3) * 1000) * (document.hidden ? 2 : 1);
         revisionTimer.current = setTimeout(() => { void poll(); }, delay);
       } catch (cause) {
+        if (epoch === revisionEpoch.current) revisionReporter.current?.("failed", classifyAiFailure(cause instanceof AiEngineClientError ? { code: cause.code, status: cause.status } : { network: true }));
         if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 상태를 확인하지 못했어요." });
       }
     };
@@ -322,12 +329,19 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       if (epoch !== revisionEpoch.current) return false;
       if (response.status === "confirm") setRevisionPhase({ phase: "confirm", input, response });
       else if (response.status === "queued") {
+        if (!reportedRevisionIds.current.has(response.revision.id)) {
+          reportedRevisionIds.current.add(response.revision.id);
+          revisionReporter.current = revisionReporters.current.get(response.revision.id) ?? createRevisionResultReporter();
+          revisionReporters.current.set(response.revision.id, revisionReporter.current);
+          for (const target of response.revision.targets.length ? response.revision.targets : ["auto" as const]) trackAiInteraction("ai_revision_submitted", { target, platform: platformRef.current, has_references: false, revision_index: opts.appliedRevision + 1 });
+        }
         setRevisionPhase({ phase: "running", revision: response.revision });
         pollRevision(jobId, response.revision.id, opts);
       } else if (response.status !== "ready") setRevisionPhase({ phase: "answered", response });
       else throw new Error("수정 요청이 실행되지 않았어요.");
       return true;
     } catch (cause) {
+      if (epoch === revisionEpoch.current) { const report = revisionReporter.current ?? createRevisionResultReporter(); report("failed", classifyAiFailure(cause instanceof AiEngineClientError ? { code: cause.code, status: cause.status } : { network: true })); }
       if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 요청에 실패했어요." });
       return false;
     }
@@ -342,6 +356,8 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     return last ? sendRevision(last.input, last.opts, last.key) : Promise.resolve(false);
   }, [sendRevision]);
   const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number) => {
+    revisionReporter.current = revisionReporters.current.get(revisionId) ?? createRevisionResultReporter();
+    revisionReporters.current.set(revisionId, revisionReporter.current);
     cancelRevisionPolling(); hydrationController.current?.abort(); pollRevision(jobId, revisionId, { appliedRevision });
   }, [cancelRevisionPolling, pollRevision]);
   const pauseRevisionPolling = useCallback(() => {

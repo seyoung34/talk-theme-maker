@@ -53,6 +53,17 @@ function AiSidePanelHarness(props: Omit<AiSidePanelProps, "aiJob">) {
 }
 
 describe("AiSidePanel", () => {
+  it("does not report hidden mobile target selection and deduplicates visible selections", () => {
+    const track = vi.spyOn(analytics, "trackAnalyticsEvent").mockImplementation(() => {});
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const props = createProps({ aiProject: { schema: 1, jobId: "j", appliedRevision: 1, baseline: {}, appliedAt: "" }, selectedSlot: { id: "background", role: "chat_background", kind: "image" } });
+    const view = render(<AiSidePanel {...props} aiJob={result.current} analyticsVisible={false} />);
+    expect(track).not.toHaveBeenCalled();
+    view.rerender(<AiSidePanel {...props} aiJob={result.current} analyticsVisible />);
+    view.rerender(<AiSidePanel {...props} aiJob={result.current} analyticsVisible />);
+    expect(track).toHaveBeenCalledExactlyOnceWith("ai_edit_target_selected", { target: "background", source: "slot_click", supported: true });
+    track.mockRestore();
+  });
   it.each([true, false])("reports the first successful engine application with bubble fallback %s", async fallback => {
     const track = vi.spyOn(analytics, "trackAnalyticsEvent").mockImplementation(() => {});
     const { result } = renderHook(() => useAiJob({ enabled: false }));

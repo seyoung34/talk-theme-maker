@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Moon, Sun, X } from "lucide-react";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
+import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 
 export const AI_PROVIDER_PROFILE_KEY = "tt-ai-provider-profile";
 
@@ -157,6 +158,7 @@ export function AiSettingsModal({
   };
 
   const selectThemeMode = (next: "light" | "dark") => {
+    if (next !== theme) trackAiInteraction("theme_mode_changed", { mode: next, source: "settings_modal" });
     setTheme(next);
     document.documentElement.dataset.theme = next;
     try {

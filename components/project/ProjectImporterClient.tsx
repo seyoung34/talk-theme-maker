@@ -48,6 +48,7 @@ import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAss
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { buildCandidateSelectedParams } from "@/lib/analytics/assetKey";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
 import { InlineProjectName } from "./InlineProjectName";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
@@ -352,6 +353,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [aiScope, aiProjectScope, initialLoadState.status, changeAiProject]);
   const viewportMode = useViewportMode();
   const aiJob = useAiJob({ restoredProject: aiProject, enabled: showAiSettings && roleDraftEnabled, panelOpen: viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed", platform });
+  const panelWasOpen = useRef(false);
+  const panelEntry = useRef<"auto" | "user">("user");
+  const aiPanelVisible = showAiSettings && roleDraftEnabled && (viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed");
+  useEffect(() => {
+    if (aiPanelVisible && !panelWasOpen.current) { trackAiInteraction("ai_panel_opened", { entry: panelEntry.current, platform, has_ai_project: Boolean(aiProject) }); panelEntry.current = "user"; }
+    panelWasOpen.current = aiPanelVisible;
+  }, [aiPanelVisible, platform, aiProject]);
   const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
   useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
@@ -663,6 +671,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     }
     const handoff = takeAiStartHandoff();
     if (!handoff) return;
+    panelEntry.current = "auto";
     setInitialAiQuality(handoff.quality ?? 2);
     aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, quality: handoff.quality, startedAt: handoff.createdAt, entry: "template_prompt" });
     if (viewportMode === "mobile") { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }
@@ -2131,7 +2140,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 {mobileSheetSnap === "full" ? <button type="button" className="min-h-11 shrink-0 rounded-xl border border-tt-line bg-tt-surface px-4 text-sm font-bold text-tt-ink" onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("collapsed"); }}>프리뷰 보기</button> : null}
                 {showAiSettings && roleDraftEnabled ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
                   <MobileAiSheetContent onEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }}>
-                    <AiSidePanel canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
+                    <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
                   </MobileAiSheetContent>
                 </div> : null}
                 {mobileSheetMode === "edit" ? <>
@@ -2215,7 +2224,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   drawerContent={
                     drawerContent ??
                     (showAiSettings && roleDraftEnabled ? (
-                      <AiSidePanel canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality}
+                      <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality}
                         aiProject={aiProject}
                         currentRoleDraft={roleDraft}
                         selectedSlot={selectedSlotId ? selectedSlot : undefined}

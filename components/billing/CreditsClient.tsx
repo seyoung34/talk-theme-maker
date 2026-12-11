@@ -223,7 +223,8 @@ export default function CreditsClient() {
   }, [refreshMe, restoreCheckoutSession]);
 
   useEffect(() => {
-    trackAnalyticsEvent("credit_purchase_viewed", { entry_point: searchParams.get("entry") === "export_block" ? "export_block" : "menu", provider: "groble" });
+    const entry = searchParams.get("entry");
+    trackAnalyticsEvent("credit_purchase_viewed", { entry_point: entry === "export_block" || entry === "ai_popover" ? entry : "menu", provider: "groble" });
   }, [searchParams]);
 
   const chargeCredits = async () => {
