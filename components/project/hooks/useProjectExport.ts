@@ -230,6 +230,7 @@ export function useProjectExport({
           throw new Error("크레딧이 부족합니다. 크레딧 충전 후 다시 시도해 주세요.");
         }
         if (response.status === 429 && errorBody?.reason === "export_daily_limit") {
+          trackAnalyticsEvent("export_blocked_daily_limit", { platform, export_mode: exportMode });
           await refreshAccountState();
           throw new Error("오늘 무료 횟수를 모두 사용했어요 (내일 0시 초기화)");
         }
@@ -240,7 +241,7 @@ export function useProjectExport({
 
       // 202: 비동기(Cloud Run Job) 큐잉 경로. 완료/실패까지 status를 폴링한 뒤 서명 URL로 다운로드한다.
       if (response.status === 202) {
-        const queued = await readJsonResponse<{ exportJobId: string; exportNumber?: number; error?: string }>(response);
+        const queued = await readJsonResponse<{ exportJobId: string; exportNumber?: number; error?: string; creditCost?: number }>(response);
         setIsExportQueued(true);
         setExportJobId(queued.exportJobId);
         const pollAbortController = new AbortController();
@@ -275,7 +276,7 @@ export function useProjectExport({
         await refreshAccountState();
         await onExportCompleted?.();
         setExportDownloadResult({ platform, mode: exportMode, fileName: outcome.fileName });
-        trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode });
+        trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode, ...(typeof queued.creditCost === "number" ? { charge_kind: queued.creditCost === 0 ? "free" as const : "credit" as const } : {}) });
         setNotice({ tone: "success", message: `${queued.exportNumber ? `내보내기 #${queued.exportNumber} · ` : ""}${outcome.fileName} 파일을 생성했습니다.` });
         return;
       }
@@ -299,7 +300,9 @@ export function useProjectExport({
       const exportNumber = response.headers.get("X-Export-Number");
       await onExportCompleted?.();
       setExportDownloadResult({ platform, mode: exportMode, fileName });
-      trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode });
+      const creditCostHeader = response.headers.get("X-Credit-Cost");
+      const creditCost = creditCostHeader === null ? null : Number(creditCostHeader);
+      trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode, ...(creditCost !== null && Number.isFinite(creditCost) ? { charge_kind: creditCost === 0 ? "free" as const : "credit" as const } : {}) });
       setNotice({ tone: "success", message: `${exportNumber ? `내보내기 #${exportNumber} · ` : ""}${fileName} 파일을 생성했습니다.` });
     } catch (error) {
       // 준비 단계 오류는 화면에 보일 수 없는 진단을 따로 들고 온다. 콘솔에는 그쪽을 남긴다.

@@ -15,6 +15,7 @@ import {
 import { ArrowUp, LoaderCircle, Plus, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { AiBillingPopover } from "@/components/project/AiBillingPopover";
+import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { spring } from "@/lib/motion";
@@ -64,6 +65,7 @@ function isAllowedReferenceType(type: string): boolean {
 export default function TemplateAiPromptBar({
   templateSelection,
   initialConcept = "",
+  platform,
   busy,
   error,
   suggestions,
@@ -81,6 +83,7 @@ export default function TemplateAiPromptBar({
   useEffect(() => { setExample(Math.floor(Math.random() * CONCEPT_EXAMPLES.length)); }, []);
   const [concept, setConcept] = useState(initialConcept);
   const [styleTemplateId, setStyleTemplateId] = useState<string>();
+  const selectedCard = useRef<AiPromptTemplate | undefined>(undefined);
   const conceptRef = useRef(concept);
   conceptRef.current = concept;
   const changeCallback = useRef(onConceptChange);
@@ -168,6 +171,7 @@ export default function TemplateAiPromptBar({
       setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
     }
     setStyleTemplateId(templateSelection.template.styleTemplateId);
+    selectedCard.current = templateSelection.template;
     setConcept(promptKo);
     changeCallback.current(promptKo);
     setValidationError(null);
@@ -277,6 +281,7 @@ export default function TemplateAiPromptBar({
   }, []);
 
   const clearAllInputs = useCallback(() => {
+    selectedCard.current = undefined;
     cancelArrival();
     arrivalInProgress.current = false;
     setPreviousConcept(null);
@@ -349,6 +354,10 @@ export default function TemplateAiPromptBar({
       files: attachments.map((item) => item.file),
     });
     if (ok) {
+      trackAiInteraction("ai_prompt_submitted", { platform, has_references: attachments.length > 0, reference_count: attachments.length,
+        ...(selectedCard.current ? { template_key: selectedCard.current.id } : {}), ...(styleTemplateId ? { style_template_id: styleTemplateId } : {}),
+        prompt_edited: selectedCard.current ? trimmed !== selectedCard.current.promptKo : false });
+      selectedCard.current = undefined;
       clearAllInputs();
     }
   };
@@ -470,7 +479,7 @@ export default function TemplateAiPromptBar({
             />
             </div>
 
-            <AiBillingPopover fetchOnOpen />
+            <AiBillingPopover fetchOnOpen context="template" />
             <button
               type="submit"
               aria-label="AI로 테마 만들기"
@@ -509,6 +518,8 @@ export default function TemplateAiPromptBar({
             <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => {
               cancelArrival();
               arrivalInProgress.current = false;
+              if (templateSelection) trackAiInteraction("ai_template_prompt_undone", { template_key: templateSelection.template.id });
+              selectedCard.current = undefined;
               setStyleTemplateId(undefined);
               setConcept(previousConcept);
               changeCallback.current(previousConcept);

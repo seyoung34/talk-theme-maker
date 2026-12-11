@@ -36,6 +36,7 @@ export const adminConsoleNavGroups: AdminConsoleNavGroup[] = [
     label: "콘텐츠",
     items: [
       { href: "/admin/templates", label: "시스템 템플릿", icon: "templates" },
+      { href: "/admin/ai-templates", label: "AI 템플릿", icon: "templates" },
       { href: "/admin/assets", label: "에셋", icon: "assets" },
       { href: "/admin/notices", label: "공지", icon: "notices" },
     ],

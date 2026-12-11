@@ -84,7 +84,23 @@ type AnalyticsEventParams = Record<string, AnalyticsPrimitive | AnalyticsItem[]>
 type AcquisitionContext = Partial<Record<"landing_page" | "referrer_host" | "utm_source" | "utm_medium" | "utm_campaign", string>>;
 type FunnelContext = Partial<Record<"template_key" | "template_source" | "platform", string>>;
 
-type AnalyticsEventMap = {
+export type AnalyticsEventMap = {
+  gallery_viewed: { ai_tab_available: boolean };
+  template_tab_changed: { tab: "theme" | "ai" | "personal"; from_tab: "theme" | "ai" | "personal"; method: "click" | "keyboard" };
+  ai_template_card_selected: { template_key: string; style_template_id?: string; position: number; is_repeat: boolean };
+  ai_template_prompt_undone: { template_key: string };
+  ai_panel_opened: { entry: "auto" | "user"; platform: string; has_ai_project: boolean };
+  ai_edit_target_selected: { target: import("@/lib/theme/engineResult/client").EditableKind | import("@/lib/theme/engineResult/client").UnsupportedTarget | "direct"; source: "slot_click" | "chip"; supported: boolean };
+  ai_edit_target_unsupported: { target: import("@/lib/theme/engineResult/client").UnsupportedTarget | "direct" };
+  ai_revision_submitted: { target: import("@/lib/theme/engineResult/client").EditableKind | "auto"; platform: string; has_references: boolean; revision_index: number };
+  ai_revision_result: { outcome: "ready" | "failed" | "cancelled"; failure_kind?: import("@/lib/theme/engineResult/failureKind").AiFailureKind; duration_ms?: number };
+  ai_compare_viewed: { kind: "initial" | "revision" };
+  ai_compare_applied: { kind: "initial" | "revision"; applied_roles_count: number; overwrite_count: number };
+  ai_compare_dismissed: { kind: "initial" | "revision" };
+  ai_role_reset_to_default: { section: string; slot_role: string };
+  ai_billing_popover_opened: { context: "template" | "edit"; revision: boolean; credits_remaining?: number };
+  export_blocked_daily_limit: { platform: string; export_mode: string };
+  theme_mode_changed: { mode: "light" | "dark"; source: "settings_modal" };
   ai_generation_started: { entry: import("./aiFunnel").AiEntry; platform: string; has_references: boolean; reference_count: number };
   ai_first_preview_ready: { entry: import("./aiFunnel").AiEntry; platform: string; ttfp_ms: number; outcome: "ready" | "failed" | "cancelled"; failure_kind?: import("@/lib/theme/engineResult/failureKind").AiFailureKind };
   ai_result_applied: { platform: string; applied_revision: number; has_bubble_fallback: boolean; ready_to_apply_ms?: number };
@@ -118,7 +134,7 @@ type AnalyticsEventMap = {
   bubble_edit_completed: { slot_role: string; section: string; edit_type?: string };
   template_save_completed: { save_mode: string; platform: string };
   export_started: { platform: string; export_mode: string };
-  export_completed: { platform: string; export_mode: string };
+  export_completed: { platform: string; export_mode: string; charge_kind?: "free" | "credit" };
   // failure_reason은 자유 문자열이 아니다. 서버 원문·파일명이 분석 축으로 새지 않도록 허용 목록 타입으로 묶는다.
   export_failed: { platform: string; export_mode: string; failure_reason: ExportFailureReason };
   export_blocked_insufficient_credits: { platform: string; export_mode: string; credits_remaining: number };
@@ -128,7 +144,7 @@ type AnalyticsEventMap = {
   credit_redeem_completed: { credits_granted: number; source: string };
   ai_prompt_suggestions_shown: { count: number };
   ai_prompt_suggestion_opened: { template_key: string };
-  ai_prompt_submitted: { has_references: boolean; reference_count: number; platform: string };
+  ai_prompt_submitted: { has_references: boolean; reference_count: number; platform: string; template_key?: string; style_template_id?: string; prompt_edited?: boolean };
   ai_prompt_failed: { code: string };
 };
 
