@@ -3,7 +3,8 @@
 import { InlineProjectName } from "./InlineProjectName";
 import { AiReadyCallout } from "./AiReadyCallout";
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, Download, Save, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
+import { MobileEditorMenu } from "./MobileEditorMenu";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
 
@@ -73,30 +74,8 @@ export function MobileEditActionBar({
           </div>
 
           <div className="flex min-w-0 shrink-0 justify-end gap-1.5">
-            {platformControl ? <div className="flex items-center" inert={!visible}>{platformControl}</div> : null}
-            {aiControl ? <div className="relative"><AiReadyCallout onVisibilityChange={setCalloutVisible} placement="below" resultKey={visible ? aiControl.resultKey : undefined} open={Boolean(aiControl.open)} onOpen={aiControl.onOpen} /><button type="button" onClick={aiControl.onOpen} aria-pressed={Boolean(aiControl.open)} data-active={Boolean(aiControl.open)} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} tabIndex={hiddenTabIndex} className="data-[active=true]:bg-tt-surface-quiet data-[active=true]:text-tt-link relative grid size-11 shrink-0 place-items-center rounded-xl text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button></div> : null}
-            <button
-              type="button"
-              className="tt-press inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-faint disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
-              onClick={onSave}
-              disabled={isSaving}
-              tabIndex={hiddenTabIndex}
-              aria-label={isSaving ? "저장 중" : isAdminMode ? "시스템 템플릿 저장" : "템플릿 저장"}
-            >
-              {isAdminMode ? <ShieldCheck size={15} strokeWidth={2.2} aria-hidden="true" /> : <Save size={15} strokeWidth={2.2} aria-hidden="true" />}
-
-            </button>
-            <button
-              type="button"
-              className="tt-press inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-tt-ink transition hover:bg-tt-ink-soft disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
-              onClick={onExport}
-              disabled={isPreparingExport || isExporting}
-              tabIndex={hiddenTabIndex}
-              aria-label={isExporting ? "다운로드 준비 중" : isPreparingExport ? "다운로드 준비 중" : "테마 다운로드"}
-            >
-              <Download size={15} strokeWidth={2.2} aria-hidden="true" />
-
-            </button>
+            {aiControl ? <div className="relative"><AiReadyCallout onVisibilityChange={setCalloutVisible} placement="below" resultKey={visible ? aiControl.resultKey : undefined} open={Boolean(aiControl.open)} onOpen={aiControl.onOpen} /><button type="button" onClick={aiControl.onOpen} aria-pressed={Boolean(aiControl.open)} data-active={Boolean(aiControl.open)} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} tabIndex={hiddenTabIndex} className="data-[active=true]:bg-tt-ink data-[active=true]:text-tt-surface relative grid size-11 shrink-0 place-items-center rounded-xl text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button></div> : null}
+            <MobileEditorMenu platformControl={platformControl} isAdminMode={isAdminMode} isSaving={isSaving} isExporting={isPreparingExport || isExporting} onSave={onSave} onExport={onExport} tabIndex={hiddenTabIndex} />
           </div>
         </div>
       </div>

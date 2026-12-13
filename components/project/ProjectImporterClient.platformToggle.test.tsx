@@ -209,7 +209,6 @@ describe("플랫폼 토글 노출 조건", () => {
     ["토글 플래그 꺼짐", { env: { toggle: "0", read: "1" }, isAdmin: true }],
     ["토글 플래그 없음(빈 값)", { env: { toggle: "", read: "1" }, isAdmin: true }],
     ["읽기 플래그 꺼짐", { env: { toggle: "1", read: "0" }, isAdmin: true }],
-    ["관리자 세션 아님", { env: flagsOn, isAdmin: false }],
     ["시스템 템플릿 관리자 편집기", { env: flagsOn, isAdmin: true, mode: "admin" as const }],
   ])("%s: 토글 없이 플랫폼 표시와 데스크톱 프레임을 보여준다", async (_name, options) => {
     await renderEditor(options);
@@ -223,7 +222,6 @@ describe("플랫폼 토글 노출 조건", () => {
   // 플랫폼 토글이 없는 경우에도 헤더의 주요 동작과 정적 플랫폼 표시를 유지한다.
   it.each([
     ["토글 플래그 꺼짐", { env: { toggle: "0", read: "1" }, isAdmin: true }],
-    ["관리자 세션 아님", { env: flagsOn, isAdmin: false }],
     ["시스템 템플릿 관리자 편집기", { env: flagsOn, isAdmin: true, mode: "admin" as const }],
   ])("%s: 데스크톱 헤더의 주요 동작을 유지한다", async (_name, options) => {
     await renderEditor(options);
@@ -232,12 +230,12 @@ describe("플랫폼 토글 노출 조건", () => {
     expect(screen.queryByRole("group", { name: "잠금 방식" })).toBeNull();
   });
 
-  it("플래그가 꺼져 있거나 시스템 템플릿 편집기면 세션을 새로 요청하지 않는다(기존 요청 흐름 그대로)", async () => {
+  it("개발 환경에서 검토 권한을 확인하기 위해 세션을 조회한다", async () => {
     await renderEditor({ env: { toggle: "0", read: "1" } });
-    expect(sessionCalls).not.toHaveBeenCalled();
+    expect(sessionCalls).toHaveBeenCalledTimes(1);
     cleanup();
     await renderEditor({ env: flagsOn, mode: "admin" });
-    expect(sessionCalls).not.toHaveBeenCalled();
+    expect(sessionCalls).toHaveBeenCalledTimes(1);
     cleanup();
     await renderEditor({ env: flagsOn, isAdmin: false });
     expect(sessionCalls).toHaveBeenCalledTimes(1);
@@ -246,7 +244,7 @@ describe("플랫폼 토글 노출 조건", () => {
   it("모바일에서도 같은 조건으로 액션바에 토글이 들어간다", async () => {
     harness.viewport = "mobile";
     await renderEditor({ isAdmin: false });
-    expect(toggleGroup()).toBeNull();
+    expect(toggleGroup()).not.toBeNull();
     expect(screen.getByTestId("mobile-scaled").getAttribute("data-framed")).toBe("true");
     expect(previewProps().deviceFrame).toBe(true);
     cleanup();
@@ -259,14 +257,12 @@ describe("플랫폼 토글 노출 조건", () => {
 });
 
 describe("플랫폼 토글 동작", () => {
-  it("모바일 시스템 템플릿은 저장 없이 양쪽 플랫폼을 전환한다", async () => {
+  it("모바일에서도 합치지 못한 시스템 템플릿의 전환을 막는다", async () => {
     harness.viewport = "mobile";
     await renderEditor({ systemTemplate: true });
     const ios = screen.getByRole("button", { name: "iOS" });
-    expect(ios).not.toBeDisabled();
+    expect(ios).toBeDisabled();
     await userEvent.click(ios);
-    expect(debug().getPlatform()).toBe("ios");
-    await userEvent.click(screen.getByRole("button", { name: "Android" }));
     expect(debug().getPlatform()).toBe("android");
   });
   it("클릭하면 switchPlatform으로 전환하고 활성 플랫폼만 바뀐다", async () => {

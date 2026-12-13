@@ -1,9 +1,9 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { History, Images, Palette, MessageSquare, X } from "lucide-react";
+import { History, X } from "lucide-react";
 import { formatRelativeSavedAt } from "@/components/project/autosaveStatus";
-import { describeAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
+import { type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 
 /**
  * 자동 저장된 초안을 이어할지 묻는다.
@@ -28,13 +28,6 @@ export function AutosaveResumeDialog({
   onDiscard: () => void;
   onClose: () => void;
 }) {
-  const summary = describeAutosaveDraft(record);
-  const items = [
-    { icon: Images, label: "이미지", count: summary.uploadCount },
-    { icon: Palette, label: "색상", count: summary.colorCount },
-    { icon: MessageSquare, label: "말풍선 편집", count: summary.bubbleEditCount },
-  ].filter((item) => item.count > 0);
-
   return (
     <Dialog.Root open>
       <Dialog.Portal>
@@ -66,21 +59,7 @@ export function AutosaveResumeDialog({
             <p className="mt-1 text-xs font-bold text-[var(--tt-ink-muted)]">
               {record.source.platform === "android" ? "Android" : "iOS"} · 마지막 편집 {formatRelativeSavedAt(record.updatedAt)}
             </p>
-            {items.length > 0 ? (
-              <ul className="mt-3 flex flex-wrap gap-1.5">
-                {items.map((item) => (
-                  <li
-                    key={item.label}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-white px-2.5 py-1 text-[11px] font-black text-[var(--tt-ink-soft)]"
-                  >
-                    <item.icon size={13} aria-hidden="true" />
-                    {item.label} {item.count}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-xs font-semibold text-[var(--tt-ink-muted)]">색상과 후보 선택만 바뀐 상태입니다.</p>
-            )}
+
           </div>
 
           <div className="mt-5 grid gap-2 sm:grid-cols-2">

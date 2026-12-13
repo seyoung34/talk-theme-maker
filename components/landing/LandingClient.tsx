@@ -805,7 +805,7 @@ function SignupOfferSection() {
 
             <div className="flex flex-col items-center justify-center gap-3 mt-7 sm:flex-row">
               <Link
-                href="/login"
+                href="/login?returnTo=%2F"
                 onClick={(event) => {
                   preserveUtmNavigation(event, "/login");
                   trackAnalyticsEvent("landing_signup_cta_clicked", { destination: "login" });
