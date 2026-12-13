@@ -13,7 +13,7 @@ import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleB
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { validateTemplateName } from "@/lib/theme/templateName";
 import { resolveWorkOriginBundleId } from "@/lib/theme/templateOrigin";
-import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
+import { isAdminRoleAuthorityEnabled, isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
 import type { SystemRoleSaveResult } from "@/lib/theme/systemTemplates/types";
 import { RoleAuthorityCancelledError, RoleAuthorityConflictError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 
@@ -148,7 +148,8 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       const uploads = await options.ensureSystemTemplateUploadsHydrated();
       const baseline = options.activeSystemTemplate?.roleMerge?.editorBaseline;
       const bundleId = options.activeSystemTemplate?.bundleId;
-      const editorRoleDraft = process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isRoleDraftReadEnabled() && isSystemTemplateSwitchEnabled() && baseline ? options.getRoleDraft?.({ uploads }) : undefined;
+      const roleAuthorityAllowed = isAdminRoleAuthorityEnabled() && (options.isAdminMode || (isRoleDraftReadEnabled() && isSystemTemplateSwitchEnabled()));
+      const editorRoleDraft = roleAuthorityAllowed && baseline ? options.getRoleDraft?.({ uploads }) : undefined;
       let roleResult: SystemRoleSaveResult | undefined;
       setSystemRoleSaveError(null);
       const savedTemplate = await systemTemplateRepository.save({

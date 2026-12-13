@@ -120,8 +120,7 @@ describe("시스템 role 저장 연결", () => {
     expect(notice.message).toContain("이전 형식 편집은 저장할 수 없습니다");
     vi.unstubAllEnvs();
   });
-  it.each([["0", "1"], ["1", "0"]])("읽기=%s 전환=%s이면 쓰기 플래그와 기준선이 있어도 새 필드를 넘기지 않는다", async (read, toggle) => {
-    vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
+  it.each([["0", "1"], ["1", "0"]])("관리자 모드에서는 일반 사용자 플래그(읽기=%s 전환=%s)와 무관하게 기준선이 있으면 role 필드를 전달한다", async (read, toggle) => {
     vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", read);
     vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", toggle);
     const saveSystem = vi.mocked(systemTemplateRepository.save);
@@ -130,9 +129,9 @@ describe("시스템 role 저장 연결", () => {
     const hook = renderHook(() => useTemplatePersistence(options as never));
     await act(async () => { await hook.result.current.saveSystemTemplate(); });
     expect(saveSystem).toHaveBeenCalledOnce();
-    expect(saveSystem.mock.lastCall?.[0]).not.toHaveProperty("editorRoleDraft");
-    expect(saveSystem.mock.lastCall?.[0]).not.toHaveProperty("editorBaseline");
-    expect(saveSystem.mock.lastCall?.[0]).not.toHaveProperty("onSaveResult");
+    expect(saveSystem.mock.lastCall?.[0]).toHaveProperty("editorRoleDraft");
+    expect(saveSystem.mock.lastCall?.[0]).toHaveProperty("editorBaseline");
+    expect(saveSystem.mock.lastCall?.[0]).toHaveProperty("onSaveResult");
     vi.unstubAllEnvs();
   });
 

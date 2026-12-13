@@ -16,7 +16,7 @@ import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
-import { isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
+import { isAdminRoleAuthorityEnabled, isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
 import { createRoleDraftFromView, prepareRestoredEditorState } from "@/lib/theme/role/editorState";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { mergeSystemVariantViews, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
@@ -331,8 +331,16 @@ export function useEditorBootstrap({
           // 읽기 플래그(`seedRoleDraft` 있음)와 시스템 템플릿 전환 플래그가 모두 켜져 있으면 같은 bundle의 반대 플랫폼 variant를 함께 읽어
           // role 하나로 합친다(role 모델 3a). 둘 중 하나라도 꺼져 있으면 반대 variant를 조회·수화·합침하지 않는다(이전과 같다).
           // 반대 variant가 없거나 읽기·합치기가 실패하거나 시간이 넘으면 null이다.
-          const merged = seedRoleDraft && isSystemTemplateSwitchEnabled() && payload.platform === savedTemplate.platform
-            ? await mergeCounterpartSystemVariant({ saved: savedTemplate, activeView: variantDraft, hydratePreviewUploads, timeoutMs: systemVariantTimeoutMs })
+          const adminRoleAuthority = mode === "admin" && isAdminRoleAuthorityEnabled();
+          const merged = seedRoleDraft && (adminRoleAuthority || isSystemTemplateSwitchEnabled()) && payload.platform === savedTemplate.platform
+            ? await mergeCounterpartSystemVariant({
+                saved: savedTemplate,
+                activeView: variantDraft,
+                hydratePreviewUploads,
+                timeoutMs: systemVariantTimeoutMs,
+                includeEditorBaseline: adminRoleAuthority || process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1",
+                useFreshRoleViews: adminRoleAuthority,
+              })
             : null;
           if (!active) return;
           setInitialLoadState(createInitialLoadProgress("편집 화면을 구성하는 중입니다.", progressTotal - 1, progressTotal));
@@ -492,11 +500,15 @@ async function mergeCounterpartSystemVariant({
   activeView,
   hydratePreviewUploads,
   timeoutMs,
+  includeEditorBaseline = false,
+  useFreshRoleViews = false,
 }: {
   saved: SystemTemplateMetadataRecord;
   activeView: ThemeDraft;
   hydratePreviewUploads: UseEditorBootstrapOptions["hydratePreviewUploads"];
   timeoutMs: number;
+  includeEditorBaseline?: boolean;
+  useFreshRoleViews?: boolean;
 }): Promise<{ roleDraft: RoleDraft; view: ThemeDraft; roleMerge: SystemTemplateRoleMerge } | null> {
   const bundleId = saved.bundleId;
   if (!bundleId) return null;
@@ -504,7 +516,7 @@ async function mergeCounterpartSystemVariant({
   const load = async () => {
     const other = await systemTemplateRepository.getVariantMetadataByBundle(bundleId, otherPlatform);
     if (!other || other.platform !== otherPlatform || other.baseTemplateId !== saved.baseTemplateId) return null;
-    const canonical = process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED === "1"
+    const canonical = (useFreshRoleViews || process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED === "1")
       ? await systemTemplateRepository.getFreshRoleViews(bundleId).catch(() => null)
       : null;
     const validCanonical = canonical?.[saved.platform] && canonical[otherPlatform] ? canonical : null;
@@ -526,7 +538,7 @@ async function mergeCounterpartSystemVariant({
       roleDraft: merged.roleDraft,
       view: merged.view,
       roleMerge: {
-        ...(process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" ? { editorBaseline: structuredClone(merged.roleDraft) } : {}),
+        ...(includeEditorBaseline ? { editorBaseline: structuredClone(merged.roleDraft) } : {}),
         variantIds: { [saved.platform]: saved.id, [other.platform]: other.id },
         conflicts: merged.conflicts,
         needsResize: merged.needsResize,

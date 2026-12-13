@@ -65,12 +65,20 @@ describe("save() role authority flag branch", () => {
     vi.restoreAllMocks();
   });
 
-  it.each([["unset", undefined], ["0", "0"], ["empty", ""]])("flag %s keeps the current save and never loads the orchestrator", async (_name, value) => {
-    if (value !== undefined) vi.stubEnv(flag, value);
+  it("flag 0 (kill-switch) keeps the current save and never loads the orchestrator", async () => {
+    vi.stubEnv(flag, "0");
     const repository = await load();
     await expect(repository.save(input(existing))).rejects.toBe(insertError);
     expect(loaded).not.toHaveBeenCalled();
     expect(runRoleAuthoritySave).not.toHaveBeenCalled();
+  });
+
+  it("default (unset flag) uses the role authority orchestrator when both editor fields are provided", async () => {
+    const repository = await load();
+    const record = await repository.save(input(existing));
+    expect(record).toMatchObject({ id: variantId, bundleId, platform: "android", title: "테스트 템플릿" });
+    expect(runRoleAuthoritySave).toHaveBeenCalledTimes(1);
+    expect(legacyBundleWrites).toEqual([]);
   });
 
   it("flag on with only one editor field keeps the current save", async () => {

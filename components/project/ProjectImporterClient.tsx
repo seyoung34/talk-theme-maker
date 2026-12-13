@@ -70,7 +70,7 @@ import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { buildLocalReviewReport, isLocalReviewEnabled } from "@/components/project/localReview";
 import { LocalReviewPanel } from "@/components/project/LocalReviewPanel";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
-import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
+import { isAdminRoleAuthorityEnabled, isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
 import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
 import { useSingleEditorTab } from "@/components/project/hooks/useSingleEditorTab";
 import { useUnsavedChangesWarning } from "@/components/project/hooks/useUnsavedChangesWarning";
@@ -309,9 +309,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     skipDefaultSelectionResetRef.current = true;
   }, []);
 
-  // 편집기 상태의 정본(RoleDraft)과 플랫폼 전환. 읽기 플래그(NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED)가 꺼져 있으면 정본은 만들지 않고 전환은 거부한다.
+  // 편집기 상태의 정본(RoleDraft)과 플랫폼 전환. 일반 사용자는 읽기 플래그를 따르고,
+  // 관리자(`/admin/edit`)는 role 통합 편집이 기본 활성화된다(kill-switch=0일 때만 비활성).
   // 저장·내보내기 훅은 이 아래에 선언되어(서로 순환 의존) 진행 여부를 ref로 넘긴다.
-  const roleDraftEnabled = isRoleDraftReadEnabled();
+  const adminRoleAuthorityEnabled = isAdminMode && isAdminRoleAuthorityEnabled();
+  const roleDraftEnabled = isRoleDraftReadEnabled() || adminRoleAuthorityEnabled;
   const platformSwitchBusyRef = useRef(false);
   const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
   // 슬롯 키로 결과를 쓰는데 await가 끼는 작업(말풍선 짝 복사의 fetch, 추천 에셋 파일 변환). 끝나기 전에 플랫폼이 바뀌면 이전 플랫폼의
@@ -332,12 +334,12 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const handlePlatformSwitchBlocked = useCallback((reason: string) => {
     if (reason === "materialization-pending") blockWhileMaterializationPending();
   }, [blockWhileMaterializationPending]);
-  const systemAuthorityReady = process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge?.editorBaseline && activeSystemTemplate.bundleId && activeSystemTemplate.roleMerge.variantIds.android && activeSystemTemplate.roleMerge.variantIds.ios);
-  const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && (!isAdminMode || systemAuthorityReady);
+  const systemAuthorityReady = (adminRoleAuthorityEnabled || (process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isSystemTemplateSwitchEnabled())) && Boolean(activeSystemTemplate?.roleMerge?.editorBaseline && activeSystemTemplate.bundleId && activeSystemTemplate.roleMerge.variantIds.android && activeSystemTemplate.roleMerge.variantIds.ios);
+  const platformToggleFlags = (isPlatformToggleFlagEnabled() && roleDraftEnabled && (!isAdminMode || systemAuthorityReady)) || (adminRoleAuthorityEnabled && systemAuthorityReady);
   const aiSettingsFlags = isAiSettingsFlagEnabled() && !isAdminMode;
   const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags);
   const isSignedIn = useSignedInSession(aiSettingsFlags);
-  const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
+  const showPlatformToggle = (adminRoleAuthorityEnabled && systemAuthorityReady) || shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
   const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isSignedIn, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
   const [aiProject, setAiProject] = useState<AiProjectState>();
   const aiProjectRef = useRef(aiProject);
@@ -401,7 +403,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     getDraft,
     replaceDraft,
     // 모바일은 현재 role 초안을 바로 재투영한다. 저장 여부로 플랫폼 탐색을 막지 않는다.
-    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: viewportMode !== "mobile" && Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate), roleMerged: isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge) },
+    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: viewportMode !== "mobile" && Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate), roleMerged: (adminRoleAuthorityEnabled || isSystemTemplateSwitchEnabled()) && Boolean(activeSystemTemplate?.roleMerge) },
     isBusy: isPlatformSwitchBusy,
     isMaterializationPending,
     onSwitchBlocked: handlePlatformSwitchBlocked,

@@ -42,4 +42,22 @@ describe("applyEditToStored", () => {
     expect(apply(edit).changes).toEqual([]);
     expect(apply(edit).after).toEqual({ base: before.base, overrides: before.overrides });
   });
+  it("writes newly customized shared roles on an empty bundle to base so both platforms receive them", () => {
+    const emptyRows = [makeRow("android"), makeRow("ios")];
+    const emptyBefore = buildSystemRoleDraft(bundleOf(), emptyRows).draft;
+    const emptyBaseline = composeRoleDraft(emptyBefore.base, emptyBefore.overrides.android);
+    const edit = structuredClone(emptyBaseline);
+    edit.colors.chat_background_color = "#FF224466";
+    edit.uploads.main_background = [{ id: "main_background:upload:1", file: new File(["x"], "coin_1.png", { type: "image/png" }) }];
+    edit.selections.main_background = "main_background:upload:1";
+    const result = applyEditToStored({ before: emptyBefore, editorBaseline: emptyBaseline, editorRoleDraft: edit, active: "android" });
+    expect(result.after.base.colors.chat_background_color).toBe("#FF224466");
+    expect(result.after.base.uploads.main_background?.[0]?.file?.name).toBe("coin_1.png");
+    expect(result.changes).toEqual(expect.arrayContaining([
+      { platform: "android", role: "chat_background_color" },
+      { platform: "ios", role: "chat_background_color" },
+      { platform: "android", role: "main_background" },
+      { platform: "ios", role: "main_background" },
+    ]));
+  });
 });
