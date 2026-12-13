@@ -334,6 +334,7 @@ export function useEditorBootstrap({
           // role 하나로 합친다(role 모델 3a). 둘 중 하나라도 꺼져 있으면 반대 variant를 조회·수화·합침하지 않는다(이전과 같다).
           // 반대 variant가 없거나 읽기·합치기가 실패하거나 시간이 넘으면 null이다.
           const adminRoleAuthority = mode === "admin" && isAdminRoleAuthorityEnabled();
+          let mergeUnavailableReason: string | undefined;
           const merged = seedRoleDraft && (adminRoleAuthority || isSystemTemplateSwitchEnabled()) && payload.platform === savedTemplate.platform
             ? await mergeCounterpartSystemVariant({
                 saved: savedTemplate,
@@ -342,6 +343,8 @@ export function useEditorBootstrap({
                 timeoutMs: systemVariantTimeoutMs,
                 includeEditorBaseline: adminRoleAuthority || process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1",
                 useFreshRoleViews: adminRoleAuthority,
+                resilientHydration: adminRoleAuthority,
+                onUnavailable: (reason) => { mergeUnavailableReason = reason; },
               })
             : null;
           if (!active) return;
@@ -357,7 +360,12 @@ export function useEditorBootstrap({
           }
           setActiveSystemTemplate({ ...(merged ? { roleMerge: merged.roleMerge } : {}), id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt });
           const mergeMessage = systemTemplateMergeMessage(merged?.roleMerge);
-          setNotice(mergeMessage ? { tone: "warning", message: mergeMessage } : { tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
+          const adminSingleMessage = adminRoleAuthority && !merged
+            ? mergeUnavailableReason === "base-mismatch"
+              ? `${savedTemplate.title}의 Android/iOS 기반 템플릿이 달라 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다.`
+              : `${savedTemplate.title}의 반대 플랫폼 버전이 없어 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다. 관리자 목록에서 반대 버전을 먼저 추가해 주세요.`
+            : null;
+          setNotice(mergeMessage ? { tone: "warning", message: mergeMessage } : adminSingleMessage ? { tone: "warning", message: adminSingleMessage } : { tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
           setInitialLoadState({ status: "ready" });
         } catch (error) {
           console.error(error);
@@ -504,6 +512,8 @@ async function mergeCounterpartSystemVariant({
   timeoutMs,
   includeEditorBaseline = false,
   useFreshRoleViews = false,
+  resilientHydration = false,
+  onUnavailable,
 }: {
   saved: SystemTemplateMetadataRecord;
   activeView: ThemeDraft;
@@ -511,20 +521,28 @@ async function mergeCounterpartSystemVariant({
   timeoutMs: number;
   includeEditorBaseline?: boolean;
   useFreshRoleViews?: boolean;
+  resilientHydration?: boolean;
+  onUnavailable?: (reason: "missing-bundle" | "missing-counterpart" | "base-mismatch" | "error") => void;
 }): Promise<{ roleDraft: RoleDraft; view: ThemeDraft; roleMerge: SystemTemplateRoleMerge } | null> {
   const bundleId = saved.bundleId;
-  if (!bundleId) return null;
+  if (!bundleId) { onUnavailable?.("missing-bundle"); return null; }
   const otherPlatform: ThemePlatform = saved.platform === "android" ? "ios" : "android";
   const load = async () => {
     const other = await systemTemplateRepository.getVariantMetadataByBundle(bundleId, otherPlatform);
-    if (!other || other.platform !== otherPlatform || other.baseTemplateId !== saved.baseTemplateId) return null;
+    if (!other || other.platform !== otherPlatform) { onUnavailable?.("missing-counterpart"); return null; }
+    if (other.baseTemplateId !== saved.baseTemplateId) { onUnavailable?.("base-mismatch"); return null; }
     const canonical = (useFreshRoleViews || process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED === "1")
       ? await systemTemplateRepository.getFreshRoleViews(bundleId).catch(() => null)
       : null;
     const validCanonical = canonical?.[saved.platform] && canonical[otherPlatform] ? canonical : null;
     const unhydrated = validCanonical?.[otherPlatform] ?? systemVariantToThemeDraft(other, {});
     const slotIds = getInitialPreviewSlotIds(other.platform, other.overrides.uploadRefs, unhydrated.candidateSelections);
-    const uploads = await hydratePreviewUploads(other.overrides.uploadRefs, slotIds, () => {});
+    const uploads = resilientHydration
+      ? await Promise.race([
+          hydratePreviewUploads(other.overrides.uploadRefs, slotIds, () => {}).catch(() => ({})),
+          new Promise<SlotUploads>((resolve) => setTimeout(() => resolve({}), timeoutMs)),
+        ])
+      : await hydratePreviewUploads(other.overrides.uploadRefs, slotIds, () => {});
     const merge = (active: ThemeDraft, counterpart: ThemeDraft) => mergeSystemVariantViews({
       templateId: saved.baseTemplateId,
       active: { platform: saved.platform, view: active },
