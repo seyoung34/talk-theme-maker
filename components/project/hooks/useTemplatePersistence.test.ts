@@ -186,9 +186,9 @@ describe("시스템 role 저장 연결", () => {
     vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", "1");
     const saveSystem = vi.mocked(systemTemplateRepository.save);
     saveSystem.mockResolvedValue({ ...systemTemplate(bundleA), baseTemplateId: "basic", platform: "android" } as never);
-    for (const flag of ["0", "1"]) {
-      vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", flag);
-      const options = createOptions({ isAdminMode: true, systemTitle: "원본", activeSystemTemplate: { ...systemTemplate(bundleA), roleMerge: { variantIds: {}, ...(flag === "0" ? { editorBaseline: createEmptyRoleDraft() } : {}) } }, getRoleDraft: createEmptyRoleDraft });
+    for (const disabled of ["1", "0"]) {
+      vi.stubEnv("NEXT_PUBLIC_ADMIN_ROLE_EDITOR_DISABLED", disabled);
+      const options = createOptions({ isAdminMode: true, systemTitle: "원본", activeSystemTemplate: { ...systemTemplate(bundleA), roleMerge: { variantIds: {}, ...(disabled === "1" ? { editorBaseline: createEmptyRoleDraft() } : {}) } }, getRoleDraft: createEmptyRoleDraft });
       const hook = renderHook(() => useTemplatePersistence(options as never));
       await act(async () => { await hook.result.current.saveSystemTemplate(); });
       expect(saveSystem.mock.lastCall?.[0]).not.toHaveProperty("editorRoleDraft");
