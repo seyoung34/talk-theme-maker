@@ -9,16 +9,16 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); window.hi
 
 describe("landing interactions", () => {
   it.each([
-    ["직접 에디터 열기", "/edit"],
-    ["무료로 가입하고 크레딧 1개 받기", "/login"],
-    ["가격 보기", "/credits"],
+    ["직접 에디터 열기", "/edit?utm_source=search&utm_medium=cpc"],
+    ["무료로 가입하고 크레딧 1개 받기", "/login?returnTo=%2F&utm_source=search&utm_medium=cpc"],
+    ["가격 보기", "/credits?utm_source=search&utm_medium=cpc"],
   ])("preserves UTM parameters from %s", (label, destination) => {
     window.history.replaceState({}, "", "/?utm_source=search&utm_medium=cpc&other=ignored");
     const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
     render(<LandingClient />);
     fireEvent.click(screen.getByRole("link", { name: label }));
-    expect(assign).toHaveBeenCalledWith(`${destination}?utm_source=search&utm_medium=cpc`);
-    if (destination === "/login") expect(trackAnalyticsEvent).toHaveBeenCalledWith("landing_signup_cta_clicked", { destination: "login" });
+    expect(assign).toHaveBeenCalledWith(destination);
+    if (destination.startsWith("/login?")) expect(trackAnalyticsEvent).toHaveBeenCalledWith("landing_signup_cta_clicked", { destination: "login" });
   });
   it("uses the correct Korean particle for each hero keyword", () => {
     vi.useFakeTimers();
