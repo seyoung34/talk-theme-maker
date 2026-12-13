@@ -56,7 +56,7 @@ test.describe("공개 페이지", () => {
     const signupCta = page.getByRole("link", { name: /무료로 가입하고 크레딧 1개 받기/ });
     await signupCta.scrollIntoViewIfNeeded();
     await expect(signupCta).toBeVisible();
-    await expect(signupCta).toHaveAttribute("href", "/login");
+    await expect(signupCta).toHaveAttribute("href", "/login?returnTo=%2F");
 
     const hero = page.getByRole("heading", { level: 1 });
     const [heroBox, signupBox] = await Promise.all([hero.boundingBox(), signupCta.boundingBox()]);
@@ -72,6 +72,15 @@ test.describe("공개 페이지", () => {
       return Boolean(h1.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     expect(heroIsBefore).toBe(true);
+  });
+
+  test("가입 링크는 유입 정보와 로그인 후 복귀 경로를 함께 유지한다", async ({ page }) => {
+    await page.goto("/?utm_source=e2e");
+    await page.getByRole("link", { name: /무료로 가입하고 크레딧 1개 받기/ }).click();
+    await expect(page).toHaveURL(/\/login\?/);
+    const url = new URL(page.url());
+    expect(url.searchParams.get("returnTo")).toBe("/");
+    expect(url.searchParams.get("utm_source")).toBe("e2e");
   });
 
   test("가이드와 정책 페이지가 열린다", async ({ page }) => {

@@ -7,8 +7,8 @@ test("gallery preserves tab links and browser history", async ({ page }) => {
   await page.goBack();
   await expect(page.getByRole("tab", { name: "내 템플릿" })).toHaveAttribute("aria-selected", "true");
 });
-test("unavailable AI tab falls back to theme", async ({ page }) => {
+test("AI tab deep link selects the public AI tab", async ({ page }) => {
   await page.goto("/template?tab=ai");
-  await expect(page.getByRole("tab", { name: "테마 템플릿", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tab", { name: "AI 테마 생성 템플릿" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "AI 테마 생성 템플릿" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "AI 테마 생성 템플릿" })).toBeVisible();
 });

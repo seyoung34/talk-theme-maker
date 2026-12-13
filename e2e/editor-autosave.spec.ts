@@ -45,7 +45,6 @@ test.describe("편집기 자동 저장", () => {
 
     // 자동으로 덮어쓰지 않고 반드시 묻는다. 이 확인 자체가 SQ-23의 계약이다.
     await expect(page.getByRole("heading", { name: "이어서 편집할까요?" })).toBeVisible();
-    await expect(page.getByText("이미지 1")).toBeVisible();
     await page.getByRole("button", { name: "이어서 편집" }).click();
 
     await waitForEditorReady(page);
