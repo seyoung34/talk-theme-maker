@@ -237,12 +237,14 @@ export function useEditorBootstrap({
         }
       }
 
-      // 여기까지 왔다면 resumeToken 복구는 적용되지 않았다. 자동 저장 초안이 있으면 사용자에게 먼저 묻는다.
-      // 묻기 전에 템플릿을 불러오면 이어하기를 골랐을 때 그 로딩이 통째로 낭비된다.
-      const autosave = await readAutosaveDraft(mode).catch((error) => {
-        console.error(error);
-        return null;
-      });
+      // 관리자 시스템 템플릿 편집(`/admin/edit`)은 명시적 저장만 사용한다.
+      // 로컬 IndexedDB 자동저장 복원은 서버 기준선(`editorBaseline`)을 잃게 하고 의도치 않은 초안을 되살리므로 비활성화한다.
+      const autosave = mode === "admin"
+        ? (void clearAutosaveDraft(mode).catch(() => undefined), null)
+        : await readAutosaveDraft(mode).catch((error) => {
+            console.error(error);
+            return null;
+          });
       if (!active) return;
       if (autosave) {
         // 편집 중 새로고침은 같은 작업을 계속하려는 의도가 명확하다. 이 경우에는

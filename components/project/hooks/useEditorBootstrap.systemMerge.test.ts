@@ -257,6 +257,15 @@ describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽�
 });
 
 describe("useEditorBootstrap: 합쳐 연 시스템 템플릿의 자동 저장 복원", () => {
+  it("관리자 모드에서는 자동 저장 초안을 읽거나 복원하지 않는다", async () => {
+    takeTemplateStartPayload.mockReturnValue(null);
+    const options = createOptions({ mode: "admin" });
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(options.setInitialLoadState).toHaveBeenLastCalledWith({ status: "ready" }));
+    expect(readAutosaveDraft).not.toHaveBeenCalled();
+    expect(options.onAutosaveRestored).not.toHaveBeenCalled();
+  });
+
   it.each(["autosave", "recovery"])("%s 복원 시 저장된 기준선을 제거하고 이전 저장 경로를 쓴다", async (kind) => {
     vi.stubEnv("NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED", "1");
     vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
@@ -264,14 +273,15 @@ describe("useEditorBootstrap: 합쳐 연 시스템 템플릿의 자동 저장 �
     const roleDraft = liftDraftFromPlatform(draft, "android").draft;
     const template = { id: "v-android", bundleId: "bundle-1", title: "봄", tags: [], status: "published", visibility: "public", pricingType: "free", createdAt: 1, roleMerge: { variantIds: { android: "v-android", ios: "v-ios" }, editorBaseline: roleDraft } };
     const fields = buildRoleDraftFields(draft, "android", roleDraft);
+    const mode = kind === "autosave" ? "user" : "admin";
     if (kind === "autosave") {
-      takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", autosaveAction: "resume", editMode: "admin" });
-      readAutosaveDraft.mockResolvedValue({ id: "editor-autosave:admin", version: 1, mode: "admin", createdAt: 1, updatedAt: 2, expiresAt: 9999999999999, source: { templateId: "basic", platform: "android", activeSystemTemplate: template }, editor: { activeSection: "main", activeGroup: "background" }, draft, ...fields });
+      takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", autosaveAction: "resume", editMode: "user" });
+      readAutosaveDraft.mockResolvedValue({ id: "editor-autosave:user", version: 1, mode: "user", createdAt: 1, updatedAt: 2, expiresAt: 9999999999999, source: { templateId: "basic", platform: "android", activeSystemTemplate: template }, editor: { activeSection: "main", activeGroup: "background" }, draft, ...fields });
     } else {
       takeTemplateStartPayload.mockReturnValue(null);
       readRecoveryDraft.mockResolvedValue({ id: "editor-recovery:admin", version: 1, createdAt: 1, updatedAt: 2, expiresAt: 9999999999999, resume: { reason: "login_required", token: "token", reopenExportDialog: true }, editor: { mode: "admin", templateId: "basic", platform: "android", activeSection: "main", activeGroup: "background", activeSystemTemplate: template }, exportOptions: { exportMode: "apk", name: "테마" }, draft, ...fields });
     }
-    const options = createOptions({ mode: "admin", resumeToken: kind === "recovery" ? "token" : null });
+    const options = createOptions({ mode, resumeToken: kind === "recovery" ? "token" : null });
     renderHook(() => useEditorBootstrap(options as never));
     await waitFor(() => expect(kind === "autosave" ? options.onAutosaveRestored : options.onRecoveryRestored).toHaveBeenCalled());
     const restored = options.setActiveSystemTemplate.mock.lastCall?.[0];

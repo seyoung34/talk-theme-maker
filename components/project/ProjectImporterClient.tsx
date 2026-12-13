@@ -564,7 +564,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // 활성 플랫폼은 변경 감지(draftSignature)에는 넣지 않지만, 새로고침 뒤에 같은 플랫폼으로 돌아오도록 자동 저장 시점에는 반영한다.
   const autosaveSignature = roleDraft ? `${draftSignature}|${platform}` : draftSignature;
   const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave } = useEditorAutosave({
-    arm: autosaveArm,
+    // 관리자 시스템 템플릿 편집은 자동저장하지 않고 명시적 저장만 허용한다.
+    arm: isAdminMode ? { state: "pending" } : autosaveArm,
     mode,
     draftSignature: `${autosaveSignature}|${displayTemplateName}|${JSON.stringify(aiProject)}`,
     getSnapshot: () => ({
@@ -2061,7 +2062,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                     {platform === "android" ? "Android" : "iOS"}
                   </div>
                 ) : null}
-                <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" />
+                {!isAdminMode ? <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="hidden shrink-0 !text-tt-ink-soft md:inline-flex" /> : null}
               </div>
 
               <div className="pointer-events-none flex min-w-0 flex-1 justify-center px-2">

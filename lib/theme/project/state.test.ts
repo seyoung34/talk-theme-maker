@@ -55,11 +55,12 @@ describe("getInheritedSourceSlot", () => {
     expect(getResolvedAssetUrl(focused, {}, selections, template.id, template, slots)).not.toBe(getResolvedAssetUrl(base, {}, selections, template.id, template, slots));
   });
 
-  it("일반 아이콘 변경은 자동 연동하고 기본 선택 후보를 누르면 독립한다", () => {
+  it("일반 아이콘이 변경되면 선택 아이콘이 기본값(미선택 또는 :base)일 때 자동으로 따라간다", () => {
     const selections = { ...getInitialSlotCandidateSelections(slots, template.id, template), [base.id]: "custom" };
     expect(getInheritedSourceSlot(focused, {}, selections, template.id, template, slots)?.id).toBe(base.id);
+    // 기존 시스템 템플릿처럼 선택 아이콘에 기본 후보 ID(:base)가 저장되어 있어도 일반 아이콘을 따라간다.
     selections[focused.id] = getSlotCandidates(focused, template.id, template)[0].id;
-    expect(getInheritedSourceSlot(focused, {}, selections, template.id, template, slots)).toBeUndefined();
+    expect(getInheritedSourceSlot(focused, {}, selections, template.id, template, slots)?.id).toBe(base.id);
   });
 
   it("선택 아이콘을 다른 candidate로 직접 지정하면 상속하지 않는다", () => {
