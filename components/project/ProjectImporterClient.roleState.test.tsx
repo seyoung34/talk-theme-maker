@@ -287,7 +287,12 @@ describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플�
 
   it("말풍선 짝 복사의 fetch가 진행 중이면 전환을 막고, 끝난 뒤 복사본은 원래 플랫폼 슬롯에 쓰인다", async () => {
     const deferred = defer<Response>();
-    vi.stubGlobal("fetch", vi.fn(() => deferred.promise));
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      if (String(input).includes("/api/session")) {
+        return Promise.resolve(new Response(JSON.stringify({ authenticated: false, isAdmin: false }), { status: 200 }));
+      }
+      return deferred.promise;
+    }));
     render(<ProjectImporterClient mode="user" />);
     await loadPlatform("android");
     const source = androidSlot("bubble_me_1");

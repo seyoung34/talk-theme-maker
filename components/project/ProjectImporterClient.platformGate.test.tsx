@@ -143,14 +143,11 @@ describe("게이트가 닫히면 토글은 없고 데스크톱 프레임은 표�
   });
 });
 
-describe("관리자 세션이 아니면 토글이 없다", () => {
-  for (const viewport of ["desktop", "mobile"] as const) {
-    it(`${viewport}: isAdminSession=false`, async () => {
-      harness.viewport = viewport;
-      const { container } = await renderEditor({ isAdminSession: false });
-      expect(frameTraces(container)).toEqual(viewport === "desktop" ? desktopTraces : mobileTraces);
-    });
-  }
+describe("일반 사용자도 플랫폼 전환을 사용할 수 있다", () => {
+  it("desktop: 관리자 세션 없이 토글을 표시한다", async () => {
+    const { container } = await renderEditor({ isAdminSession: false });
+    expect(frameTraces(container).toggle).toBeGreaterThan(0);
+  });
 });
 
 describe("추천 선택 사전 정리의 편집 모드 경계", () => {
@@ -186,7 +183,7 @@ describe("모든 조건을 만족하면 토글과 프레임이 함께 나온다(
     harness.viewport = "mobile";
     const { container } = await renderEditor();
     const traces = frameTraces(container);
-    expect(traces.toggle).toBeGreaterThan(0);
+    expect(traces.toggle).toBe(0); // 접힌 메뉴 안에서 표시
     expect(traces.frameMarker).toBeGreaterThan(0);
     expect(traces.mobileFramed).toBe(true);
   });

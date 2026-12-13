@@ -16,7 +16,7 @@ import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
-import { isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
+import { isAdminRoleAuthorityEnabled, isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
 import { createRoleDraftFromView, prepareRestoredEditorState } from "@/lib/theme/role/editorState";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { mergeSystemVariantViews, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
@@ -237,12 +237,14 @@ export function useEditorBootstrap({
         }
       }
 
-      // 여기까지 왔다면 resumeToken 복구는 적용되지 않았다. 자동 저장 초안이 있으면 사용자에게 먼저 묻는다.
-      // 묻기 전에 템플릿을 불러오면 이어하기를 골랐을 때 그 로딩이 통째로 낭비된다.
-      const autosave = await readAutosaveDraft(mode).catch((error) => {
-        console.error(error);
-        return null;
-      });
+      // 관리자 시스템 템플릿 편집(`/admin/edit`)은 명시적 저장만 사용한다.
+      // 로컬 IndexedDB 자동저장 복원은 서버 기준선(`editorBaseline`)을 잃게 하고 의도치 않은 초안을 되살리므로 비활성화한다.
+      const autosave = mode === "admin"
+        ? (void clearAutosaveDraft(mode).catch(() => undefined), null)
+        : await readAutosaveDraft(mode).catch((error) => {
+            console.error(error);
+            return null;
+          });
       if (!active) return;
       if (autosave) {
         // 편집 중 새로고침은 같은 작업을 계속하려는 의도가 명확하다. 이 경우에는
@@ -331,8 +333,19 @@ export function useEditorBootstrap({
           // 읽기 플래그(`seedRoleDraft` 있음)와 시스템 템플릿 전환 플래그가 모두 켜져 있으면 같은 bundle의 반대 플랫폼 variant를 함께 읽어
           // role 하나로 합친다(role 모델 3a). 둘 중 하나라도 꺼져 있으면 반대 variant를 조회·수화·합침하지 않는다(이전과 같다).
           // 반대 variant가 없거나 읽기·합치기가 실패하거나 시간이 넘으면 null이다.
-          const merged = seedRoleDraft && isSystemTemplateSwitchEnabled() && payload.platform === savedTemplate.platform
-            ? await mergeCounterpartSystemVariant({ saved: savedTemplate, activeView: variantDraft, hydratePreviewUploads, timeoutMs: systemVariantTimeoutMs })
+          const adminRoleAuthority = mode === "admin" && isAdminRoleAuthorityEnabled();
+          let mergeUnavailableReason: string | undefined;
+          const merged = seedRoleDraft && (adminRoleAuthority || isSystemTemplateSwitchEnabled()) && payload.platform === savedTemplate.platform
+            ? await mergeCounterpartSystemVariant({
+                saved: savedTemplate,
+                activeView: variantDraft,
+                hydratePreviewUploads,
+                timeoutMs: systemVariantTimeoutMs,
+                includeEditorBaseline: adminRoleAuthority || process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1",
+                useFreshRoleViews: adminRoleAuthority,
+                resilientHydration: adminRoleAuthority,
+                onUnavailable: (reason) => { mergeUnavailableReason = reason; },
+              })
             : null;
           if (!active) return;
           setInitialLoadState(createInitialLoadProgress("편집 화면을 구성하는 중입니다.", progressTotal - 1, progressTotal));
@@ -347,7 +360,12 @@ export function useEditorBootstrap({
           }
           setActiveSystemTemplate({ ...(merged ? { roleMerge: merged.roleMerge } : {}), id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt });
           const mergeMessage = systemTemplateMergeMessage(merged?.roleMerge);
-          setNotice(mergeMessage ? { tone: "warning", message: mergeMessage } : { tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
+          const adminSingleMessage = adminRoleAuthority && !merged
+            ? mergeUnavailableReason === "base-mismatch"
+              ? `${savedTemplate.title}의 Android/iOS 기반 템플릿이 달라 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다.`
+              : `${savedTemplate.title}의 반대 플랫폼 버전이 없어 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다. 관리자 목록에서 반대 버전을 먼저 추가해 주세요.`
+            : null;
+          setNotice(mergeMessage ? { tone: "warning", message: mergeMessage } : adminSingleMessage ? { tone: "warning", message: adminSingleMessage } : { tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
           setInitialLoadState({ status: "ready" });
         } catch (error) {
           console.error(error);
@@ -492,25 +510,39 @@ async function mergeCounterpartSystemVariant({
   activeView,
   hydratePreviewUploads,
   timeoutMs,
+  includeEditorBaseline = false,
+  useFreshRoleViews = false,
+  resilientHydration = false,
+  onUnavailable,
 }: {
   saved: SystemTemplateMetadataRecord;
   activeView: ThemeDraft;
   hydratePreviewUploads: UseEditorBootstrapOptions["hydratePreviewUploads"];
   timeoutMs: number;
+  includeEditorBaseline?: boolean;
+  useFreshRoleViews?: boolean;
+  resilientHydration?: boolean;
+  onUnavailable?: (reason: "missing-bundle" | "missing-counterpart" | "base-mismatch" | "error") => void;
 }): Promise<{ roleDraft: RoleDraft; view: ThemeDraft; roleMerge: SystemTemplateRoleMerge } | null> {
   const bundleId = saved.bundleId;
-  if (!bundleId) return null;
+  if (!bundleId) { onUnavailable?.("missing-bundle"); return null; }
   const otherPlatform: ThemePlatform = saved.platform === "android" ? "ios" : "android";
   const load = async () => {
     const other = await systemTemplateRepository.getVariantMetadataByBundle(bundleId, otherPlatform);
-    if (!other || other.platform !== otherPlatform || other.baseTemplateId !== saved.baseTemplateId) return null;
-    const canonical = process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED === "1"
+    if (!other || other.platform !== otherPlatform) { onUnavailable?.("missing-counterpart"); return null; }
+    if (other.baseTemplateId !== saved.baseTemplateId) { onUnavailable?.("base-mismatch"); return null; }
+    const canonical = (useFreshRoleViews || process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED === "1")
       ? await systemTemplateRepository.getFreshRoleViews(bundleId).catch(() => null)
       : null;
     const validCanonical = canonical?.[saved.platform] && canonical[otherPlatform] ? canonical : null;
     const unhydrated = validCanonical?.[otherPlatform] ?? systemVariantToThemeDraft(other, {});
     const slotIds = getInitialPreviewSlotIds(other.platform, other.overrides.uploadRefs, unhydrated.candidateSelections);
-    const uploads = await hydratePreviewUploads(other.overrides.uploadRefs, slotIds, () => {});
+    const uploads = resilientHydration
+      ? await Promise.race([
+          hydratePreviewUploads(other.overrides.uploadRefs, slotIds, () => {}).catch(() => ({})),
+          new Promise<SlotUploads>((resolve) => setTimeout(() => resolve({}), timeoutMs)),
+        ])
+      : await hydratePreviewUploads(other.overrides.uploadRefs, slotIds, () => {});
     const merge = (active: ThemeDraft, counterpart: ThemeDraft) => mergeSystemVariantViews({
       templateId: saved.baseTemplateId,
       active: { platform: saved.platform, view: active },
@@ -526,7 +558,7 @@ async function mergeCounterpartSystemVariant({
       roleDraft: merged.roleDraft,
       view: merged.view,
       roleMerge: {
-        ...(process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" ? { editorBaseline: structuredClone(merged.roleDraft) } : {}),
+        ...(includeEditorBaseline ? { editorBaseline: structuredClone(merged.roleDraft) } : {}),
         variantIds: { [saved.platform]: saved.id, [other.platform]: other.id },
         conflicts: merged.conflicts,
         needsResize: merged.needsResize,

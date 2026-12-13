@@ -21,6 +21,7 @@ import { parseBubbleGeometryMap } from "@/lib/theme/bubbleGeometry";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 import { computeVariantSig, isRoleDraftFresh } from "@/lib/theme/role/systemStore/signature";
+import { isAdminRoleAuthorityEnabled } from "@/lib/theme/role/persistence";
 import { buildSystemRoleDraft } from "@/lib/theme/role/systemStore/draft";
 import { composeRoleDraft, type SystemVariantRow } from "@/lib/theme/role/systemStore/classify";
 import { isRoleDraftShape } from "@/lib/theme/role/persistence";
@@ -181,7 +182,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
   },
 
   async save(input) {
-    if (process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && input.editorRoleDraft && input.editorBaseline) { const record = await saveViaRoleAuthority(input); if (record) return record; }
+    if (isAdminRoleAuthorityEnabled() && input.editorRoleDraft && input.editorBaseline) { const record = await saveViaRoleAuthority(input); if (record) return record; }
     const supabase = createClient();
     const now = Date.now();
     const title = assertValidTemplateName(input.title, input.legacyTitle);

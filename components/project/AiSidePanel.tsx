@@ -31,7 +31,6 @@ import {
   requestAiRevision,
   mapStepNameToKoreanLabel,
   summarizeJobProgress,
-  type AiBubbleStructureOption,
 } from "@/lib/theme/engineResult/client";
 import { MAX_REFERENCES } from "@/lib/theme/engineResult/referenceLimits";
 
@@ -51,11 +50,7 @@ const SCROLLBAR_IDLE_MS = 850;
 import { aiGalleryImages } from "./aiGalleryImages";
 import { AI_GENERATION_QUALITY } from "./aiQuality";
 
-const BUBBLE_OPTIONS: ReadonlyArray<{ value: AiBubbleStructureOption; label: string }> = [
-  { value: "auto", label: "자동" },
-  { value: "separated", label: "분리형" },
-  { value: "integrated", label: "일체형" },
-];
+
 
 const ROLE_LABELS: Record<string, string> = {
   bubble_me_1: "나의 첫 말풍선",
@@ -227,7 +222,6 @@ export type AiSidePanelProps = {
   canUndoAiApply: boolean;
   bubbleFallback: BubbleComposeFallback | null;
   lastSummary: EngineApplySummary | null;
-  showBubbleStructureOption?: boolean;
   onApplyEngineResult: (
     rawManifest: unknown,
     files: ReadonlyMap<string, Blob>,
@@ -244,7 +238,6 @@ export function AiSidePanel({
   applying,
   canUndoAiApply,
   bubbleFallback,
-  showBubbleStructureOption = false,
   onApplyEngineResult,
   onRetryBubbleCompose,
   onUndoAiApply,
@@ -273,7 +266,6 @@ export function AiSidePanel({
     if (!chipSupported) trackAiInteraction("ai_edit_target_unsupported", { target: chipTarget as import("@/lib/theme/engineResult/client").UnsupportedTarget | "direct" });
   }, [aiProject, chipTarget, chipSupported, selectedSlot, analyticsVisible]);
 
-  const [bubbleStructure, setBubbleStructure] = useState<AiBubbleStructureOption>("auto");
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
 
@@ -286,7 +278,6 @@ export function AiSidePanel({
 
   const {
     config,
-    configError,
     submittedRequest,
     pollingJobId,
     jobStatus,
@@ -298,7 +289,6 @@ export function AiSidePanel({
     submit,
     retry,
     cancel,
-    loadFixture,
     markApplied,
     setError,
     setNotice,
@@ -375,7 +365,7 @@ export function AiSidePanel({
       if (!(await ensureConsent())) return;
       const ok = await submit({
         concept: pendingConcept, quality: AI_GENERATION_QUALITY,
-        bubbleStructure: showBubbleStructureOption ? bubbleStructure : "auto",
+        bubbleStructure: "auto",
         files, mode: "create",
       });
       if (ok) {
@@ -688,34 +678,9 @@ export function AiSidePanel({
             )}
           </button>
         </div>
-          {showBubbleStructureOption && (
-            <select
-              aria-label="말풍선 구조"
-              value={bubbleStructure}
-              onChange={(event) => setBubbleStructure(event.target.value as AiBubbleStructureOption)}
-              className="tt-ai-composer-select"
-            >
-              {BUBBLE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          )}
 
       </form>
 
-      {process.env.NODE_ENV !== "production" && config && !config.engineConfigured && (
-        <button
-          type="button"
-          onClick={loadFixture}
-          title={configError ?? undefined}
-          disabled={applying || isGenerating}
-          className="tt-press mt-3 self-start text-xs font-medium text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50"
-        >
-          테스트 픽스처 불러오기
-        </button>
-      )}
 
       <hr className="tt-ai-divider" />
 

@@ -7,6 +7,7 @@ import { showLocalTemplate } from "./localTemplate";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import * as Dialog from "@radix-ui/react-dialog";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
 import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
@@ -33,7 +34,6 @@ import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 import type { ThemeStartPayload } from "@/lib/theme/templates";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
-import { useSignedInSession } from "@/components/project/hooks/useSignedInSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
@@ -41,7 +41,6 @@ import { rememberSystemStartPlatform, selectStartVariant } from "@/components/te
 import TemplateAiPromptBar, { type TemplateAiSuggestion } from "@/components/template/TemplateAiPromptBar";
 import { type AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
 import { useAiTemplates } from "./useAiTemplates";
-import { shouldShowTemplateAiPrompt } from "@/components/template/templateAiPromptGate";
 import { matchTemplatesByConcept } from "@/components/template/conceptTemplateMatch";
 import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
 import { writeAiStartHandoff } from "@/components/project/aiStartHandoff";
@@ -98,17 +97,11 @@ export default function TemplateGalleryClient() {
   const { ensureConsent, consentDialog } = useAiConsent();
   const router = useRouter();
   const toggleFlag = isPlatformToggleFlagEnabled();
-  const aiFlag = isAiSettingsFlagEnabled();
   const roleDraftRead = isRoleDraftReadEnabled();
   const isAdminSession = useAdminSession(toggleFlag && roleDraftRead);
-  const isSignedIn = useSignedInSession(aiFlag && roleDraftRead);
   const roleStart = shouldShowPlatformToggle({ toggleFlag, roleDraftRead, isAdminSession, isAdminMode: false });
-  const showAiPromptBar = shouldShowTemplateAiPrompt({
-    flagEnabled: aiFlag,
-    roleDraftRead,
-    isSignedIn,
-    devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1",
-  });
+  const showAiPromptBar = true;
+  const [aiLoginOpen, setAiLoginOpen] = useState(false);
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
   const [galleryTab, setGalleryTab] = useState<"theme" | "ai" | "personal">("theme");
   const aiPromptTemplates = useAiTemplates(showAiPromptBar);
@@ -507,7 +500,9 @@ export default function TemplateGalleryClient() {
       trackAnalyticsEvent("ai_prompt_failed", { code });
       // Refunded and closed server-side: the next attempt must use a fresh key, not hit a 409.
       if (code === "AI_INTAKE_PAUSED") aiIdempotencyRef.current = null;
-      if (cause instanceof AiEngineClientError && (cause.code === "ENGINE_NOT_CONFIGURED" || (cause.status === 403 && cause.code !== "AI_CONSENT_REQUIRED"))) {
+      if (cause instanceof AiEngineClientError && cause.status === 401) {
+        setAiLoginOpen(true);
+      } else if (cause instanceof AiEngineClientError && (cause.code === "ENGINE_NOT_CONFIGURED" || (cause.status === 403 && cause.code !== "AI_CONSENT_REQUIRED"))) {
         setAiPromptError("지금은 사용할 수 없어요.");
       } else {
         setAiPromptError(cause instanceof Error ? cause.message : "AI 테마 생성 요청에 실패했습니다.");
@@ -518,7 +513,25 @@ export default function TemplateGalleryClient() {
     }
   };
 
-  const handleAiPromptSubmit = (input: { concept: string; files: File[]; quality?: number; styleTemplateId?: string }): Promise<boolean> => {
+  const handleAiPromptSubmit = async (input: { concept: string; files: File[]; quality?: number; styleTemplateId?: string }): Promise<boolean> => {
+    if (isSubmittingAiPrompt) return false;
+    setIsSubmittingAiPrompt(true);
+    try {
+      const response = await fetch("/api/session", { cache: "no-store" });
+      if (!response.ok) throw new Error("session request failed");
+      const session = await response.json() as { user?: unknown };
+      if (!session.user) { setAiLoginOpen(true); return false; }
+    } catch {
+      setAiPromptError("로그인 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      return false;
+    } finally {
+      setIsSubmittingAiPrompt(false);
+    }
+    // 결과를 이어받을 편집기 기능이 꺼진 빌드에서는 작업을 생성하지 않는다.
+    if (!roleDraftRead || !isAiSettingsFlagEnabled()) {
+      setAiPromptError("지금은 사용할 수 없어요.");
+      return false;
+    }
     if (recentWork) {
       return new Promise<boolean>((resolve) => {
         setPendingAiSubmission({ concept: input.concept, files: input.files, quality: input.quality, styleTemplateId: input.styleTemplateId, resolve });
@@ -887,6 +900,19 @@ export default function TemplateGalleryClient() {
           }}
         />
       ) : null}
+      <Dialog.Root open={aiLoginOpen} onOpenChange={setAiLoginOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[110] bg-black/40" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[111] w-[calc(100%-32px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-tt-surface p-6 shadow-tt-dialog">
+            <Dialog.Title className="text-lg font-bold">로그인이 필요해요</Dialog.Title>
+            <Dialog.Description className="mt-2 text-sm leading-6 text-tt-ink-muted">AI 테마를 만들려면 로그인해 주세요. 로그인 후 입력한 내용을 다시 작성해 주세요.</Dialog.Description>
+            <div className="mt-5 flex justify-end gap-2">
+              <Dialog.Close asChild><button type="button" className="min-h-11 rounded-xl px-4 text-sm font-bold">취소</button></Dialog.Close>
+              <button type="button" className="min-h-11 rounded-xl bg-tt-ink px-4 text-sm font-bold text-tt-surface" onClick={() => router.push(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)}>로그인</button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </main>
   );
 }

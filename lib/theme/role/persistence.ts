@@ -62,6 +62,15 @@ export function isSystemTemplateSwitchEnabled(): boolean {
   return process.env.NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED?.trim() === "1";
 }
 
+/**
+ * 관리자(`/admin/edit`) 역할 기반 통합 편집·양 플랫폼 동시 저장(`saveRoleAuthority`) 활성화 여부.
+ * 기본값은 항상 켜짐이며, 구형 `NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED=0` 빌드 변수에 막히지 않는다.
+ * 비상 비활성화가 필요할 때만 `NEXT_PUBLIC_ADMIN_ROLE_EDITOR_DISABLED=1`을 사용한다.
+ */
+export function isAdminRoleAuthorityEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_ADMIN_ROLE_EDITOR_DISABLED?.trim() !== "1";
+}
+
 // ---------------------------------------------------------------------------
 // 서명
 // ---------------------------------------------------------------------------

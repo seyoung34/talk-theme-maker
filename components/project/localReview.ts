@@ -8,6 +8,10 @@ export function isLocalReviewEnabled(env: string | undefined = process.env.NODE_
   return env !== "production";
 }
 
+export function shouldShowLocalReview(isAdmin: boolean, env: string | undefined = process.env.NODE_ENV): boolean {
+  return isAdmin && isLocalReviewEnabled(env);
+}
+
 export type ReviewSeverity = "blocker" | "warn" | "info";
 
 export type ReviewItem = {

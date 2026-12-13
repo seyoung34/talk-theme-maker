@@ -136,26 +136,6 @@ describe("AiSidePanel", () => {
     } finally { vi.unstubAllEnvs(); }
   });
 
-  it("does not render old header copy and applies local fixture to /edit", async () => {
-    const props = createProps();
-    render(<AiSidePanelHarness {...props} />);
-
-    expect(screen.queryByText("AI 테마 생성")).toBeNull();
-    expect(screen.queryByText(/로컬 시험 모드/)).toBeNull();
-
-    const fixtureButton = await screen.findByRole("button", { name: "테스트 픽스처 불러오기" });
-    fireEvent.click(fixtureButton);
-
-    expect(screen.getByRole("heading", { name: "나만의 테마 에셋" })).toBeTruthy();
-
-    const applyButton = await screen.findByRole("button", { name: "테마에 적용하기" });
-    fireEvent.click(applyButton);
-
-    await waitFor(() => {
-      expect(props.onApplyEngineResult).toHaveBeenCalledTimes(1);
-    });
-  });
-
   it("clears concept on submit, hides 4-phase pills, and auto-expands steps while running", async () => {
     vi.stubGlobal(
       "fetch",
@@ -256,16 +236,10 @@ describe("AiSidePanel", () => {
     expect(textarea.value).toBe("지워지면 안 됨");
   });
 
-  it("hides quality selection and gates bubble structure select", () => {
-    const props = createProps();
-    const { rerender } = render(<AiSidePanelHarness {...props} showBubbleStructureOption={false} />);
-
+  it("hides quality and bubble structure selection", () => {
+    render(<AiSidePanelHarness {...createProps()} />);
     expect(screen.queryByLabelText("말풍선 구조")).toBeNull();
-
     expect(screen.queryByRole("button", { name: "품질" })).toBeNull();
-
-    rerender(<AiSidePanelHarness {...props} showBubbleStructureOption />);
-    expect(screen.getByLabelText("말풍선 구조")).toBeTruthy();
   });
 
   it("keeps undo and retry without an apply report", async () => {

@@ -708,7 +708,6 @@ export function getInheritedSourceSlot(
   const defaultCandidate = getDefaultSelectedCandidate(slot, templateId, template);
   if (selectedId && defaultCandidate && selectedId !== defaultCandidate.id) return undefined;
   if (slot.role.startsWith("tab_icon_") && slot.role.endsWith("_focused")) {
-    if (selectedId) return undefined;
     const source = allSlots.find((candidate) => candidate.role === fallbackRole && candidate.platform === slot.platform);
     if (!source) return undefined;
     const sourceDefault = getDefaultSelectedCandidate(source, templateId, template);

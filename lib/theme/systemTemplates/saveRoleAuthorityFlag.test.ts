@@ -3,7 +3,7 @@ import type { RoleDraft } from "@/lib/theme/role/projection";
 import type { SystemRoleSaveResult, SystemTemplateSaveInput } from "@/lib/theme/systemTemplates/types";
 import { RoleAuthorityConflictError, RoleAuthorityUnavailableError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 
-const flag = "NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED";
+const disableFlag = "NEXT_PUBLIC_ADMIN_ROLE_EDITOR_DISABLED";
 const bundleId = "22222222-3333-4444-8555-666666666666";
 const variantId = "11111111-3333-4444-8555-666666666666";
 const insertError = { message: "legacy-path-reached" };
@@ -65,16 +65,23 @@ describe("save() role authority flag branch", () => {
     vi.restoreAllMocks();
   });
 
-  it.each([["unset", undefined], ["0", "0"], ["empty", ""]])("flag %s keeps the current save and never loads the orchestrator", async (_name, value) => {
-    if (value !== undefined) vi.stubEnv(flag, value);
+  it("disable flag 1 (kill-switch) keeps the current save and never loads the orchestrator", async () => {
+    vi.stubEnv(disableFlag, "1");
     const repository = await load();
     await expect(repository.save(input(existing))).rejects.toBe(insertError);
     expect(loaded).not.toHaveBeenCalled();
     expect(runRoleAuthoritySave).not.toHaveBeenCalled();
   });
 
+  it("default (unset flag) uses the role authority orchestrator when both editor fields are provided", async () => {
+    const repository = await load();
+    const record = await repository.save(input(existing));
+    expect(record).toMatchObject({ id: variantId, bundleId, platform: "android", title: "테스트 템플릿" });
+    expect(runRoleAuthoritySave).toHaveBeenCalledTimes(1);
+    expect(legacyBundleWrites).toEqual([]);
+  });
+
   it("flag on with only one editor field keeps the current save", async () => {
-    vi.stubEnv(flag, "1");
     const repository = await load();
     await expect(repository.save(input({ editorRoleDraft: roleDraft }))).rejects.toBe(insertError);
     await expect(repository.save(input({ editorBaseline: roleDraft }))).rejects.toBe(insertError);
@@ -82,7 +89,6 @@ describe("save() role authority flag branch", () => {
   });
 
   it("flag on with both editor fields saves through the orchestrator, returns the record and reports the rest via onSaveResult", async () => {
-    vi.stubEnv(flag, "1");
     const repository = await load();
     const onSaveResult = vi.fn();
     const record = await repository.save(input({ ...existing, onSaveResult }));
@@ -96,7 +102,6 @@ describe("save() role authority flag branch", () => {
   });
 
   it("falls back to the current save when the template is new (no module load) or the baseline is unavailable", async () => {
-    vi.stubEnv(flag, "1");
     const repository = await load();
     await expect(repository.save(input({ editorRoleDraft: roleDraft, editorBaseline: roleDraft }))).rejects.toBe(insertError);
     expect(loaded).not.toHaveBeenCalled();
@@ -106,7 +111,6 @@ describe("save() role authority flag branch", () => {
   });
 
   it("surfaces a conflict instead of falling back", async () => {
-    vi.stubEnv(flag, "1");
     const repository = await load();
     runRoleAuthoritySave.mockRejectedValueOnce(new RoleAuthorityConflictError());
     await expect(repository.save(input(existing))).rejects.toBeInstanceOf(RoleAuthorityConflictError);

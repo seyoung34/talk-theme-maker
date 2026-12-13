@@ -349,7 +349,7 @@ export function ChatroomPreview({
   const sendIconSlot = slotByRole.chat_send_icon_color;
   const menuIconSlot = isIos ? slotByRole.chat_button_foreground_color : slotByRole.chat_menu_icon_color;
   const menuButtonSlot = isIos ? slotByRole.chat_button_background_color : slotByRole.chat_menu_button_color;
-  const headerButtonBackground = "rgba(255, 255, 255, 0.72)"; // v2-ext: iOS header capsules are always translucent white
+  const headerButtonBackground = "rgba(255, 255, 255, 0.10)"; // v2-ext: iOS header capsules are always translucent white
   const selectHeaderIcon = () => {
     if (menuIconSlot) onSelectSlot?.(menuIconSlot.id);
   };
@@ -539,9 +539,9 @@ export function ChatroomPreview({
 
         .chatroom-header--ios .chatroom-header__capsule {
           height: 92%;
-          border: 1px solid rgba(255, 255, 255, 0.5);
+          border: 1px solid rgba(255, 255, 255, 0.12);
           border-radius: 999px;
-          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1), inset 0 1px rgba(255, 255, 255, 0.35);
+          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1), inset 0 1px rgba(255, 255, 255, 0.08);
           backdrop-filter: blur(12px);
         }
 

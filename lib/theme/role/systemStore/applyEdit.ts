@@ -46,8 +46,11 @@ export function applyEditToStored({ before, editorRoleDraft, editorBaseline, act
       }
       if (equal(previous, value)) continue;
       const inBase = baseMaps.some(map => Object.hasOwn(map, role));
+      const inOverrides = platforms.some(p => maps(after.overrides[p]).some(map => Object.hasOwn(map, role)));
+      const sharedRole = platforms.every(p => rolesVisibleOn(p).has(aliasKeyToPlatformRole(role as CanonicalRole, p)));
       const propagate = propagateRoles.includes(role) && !isKindMismatchRole(role);
-      const targets = propagate ? [maps(after.overrides.android)[i], maps(after.overrides.ios)[i]] : [inBase && !isKindMismatchRole(role) ? baseMaps[i] : overrideMaps[i]];
+      const writeToBase = (inBase || (sharedRole && !inOverrides)) && !isKindMismatchRole(role);
+      const targets = propagate ? [maps(after.overrides.android)[i], maps(after.overrides.ios)[i]] : [writeToBase ? baseMaps[i] : overrideMaps[i]];
       for (const target of targets) {
         if (value === undefined) delete target[role]; else target[role] = value;
       }

@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import * as Popover from "@radix-ui/react-popover";
-import { ArrowRight, ChevronDown, Plus, RefreshCw, Save, Smartphone, Trash2, X } from "lucide-react";
+import { ArrowRight, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import AdminCreateRoleTemplate from "@/components/admin/AdminCreateRoleTemplate";
 import AdminPageHeader from "@/components/admin/shell/AdminPageHeader";
 import TemplateCard from "@/components/template/TemplateCard";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
@@ -112,19 +112,7 @@ export default function AdminSystemTemplateList() {
     router.push("/admin/edit");
   };
 
-  const startNewSystemTemplate = (platform: ThemePlatform) => {
-    localStorage.setItem(
-      templateStartStorageKey,
-      JSON.stringify({
-        templateId: "basic",
-        platform,
-        editMode: "admin",
-      }),
-    );
-    router.push("/admin/edit");
-  };
-
-  const createVariant =(bundle: SystemTemplateBundle, platform: ThemePlatform) => {
+  const createVariant = (bundle: SystemTemplateBundle, platform: ThemePlatform) => {
     const fallback = bundle.variants.android ?? bundle.variants.ios;
     localStorage.setItem(
       templateStartStorageKey,
@@ -258,7 +246,7 @@ export default function AdminSystemTemplateList() {
               <RefreshCw className={`size-4 ${isRegenerating ? "animate-spin" : ""}`} aria-hidden="true" />
               {isRegenerating ? "재생성 중" : "프리뷰 재생성"}
             </button>
-            <CreateSystemTemplateMenu onCreate={startNewSystemTemplate} />
+            <AdminCreateRoleTemplate />
           </>
         )}
       />
@@ -635,42 +623,62 @@ function SystemTemplateManageModal({
               </div>
             </section>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(["android", "ios"] as const).map((platform) => {
-                const variant = bundle.variants[platform];
-                return (
-                  <section key={platform} className="grid gap-3 rounded-[20px] border border-[var(--color-outline-variant)] bg-[var(--color-surface-low)] p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <strong className="text-sm font-black uppercase text-[var(--color-on-surface)]">{platformLabel(platform)}</strong>
-                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-black ${variant ? "bg-emerald-50 text-emerald-700" : "bg-white text-[var(--color-on-surface-variant)]"}`}>{variant ? "저장됨" : "없음"}</span>
-                    </div>
-                    {variant ? (
-                      <div className="grid gap-2 text-xs font-bold text-[var(--color-on-surface-variant)]">
-                        <span>이미지: {variant.uploadCount}개</span>
+            {bundle.variants.android && bundle.variants.ios ? (
+              <section className="grid gap-3 rounded-[20px] border border-[var(--color-outline-variant)] bg-[var(--color-surface-low)] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <strong className="text-sm font-black text-[var(--color-on-surface)]">통합 템플릿 편집</strong>
+                    <p className="mt-0.5 text-xs font-semibold text-[var(--color-on-surface-variant)]">
+                      Android(이미지 {bundle.variants.android.uploadCount}개) · iOS(이미지 {bundle.variants.ios.uploadCount}개)를 하나의 role 편집기에서 함께 관리합니다.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="rounded-full bg-[var(--color-inverse-surface)] px-4 py-2 text-xs font-black text-[var(--color-inverse-on-surface)]"
+                    onClick={() => onEdit(bundle.variants.android!)}
+                  >
+                    템플릿 편집
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(["android", "ios"] as const).map((platform) => {
+                  const variant = bundle.variants[platform];
+                  return (
+                    <section key={platform} className="grid gap-3 rounded-[20px] border border-[var(--color-outline-variant)] bg-[var(--color-surface-low)] p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <strong className="text-sm font-black uppercase text-[var(--color-on-surface)]">{platformLabel(platform)}</strong>
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-black ${variant ? "bg-emerald-50 text-emerald-700" : "bg-white text-[var(--color-on-surface-variant)]"}`}>{variant ? "저장됨" : "없음"}</span>
                       </div>
-                    ) : (
-                      <p className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">다른 플랫폼 variant에서 설정을 변환해 추가합니다.</p>
-                    )}
-                    <div className="flex flex-wrap gap-2">
                       {variant ? (
-                        <>
-                          <button type="button" className="rounded-full bg-[var(--color-inverse-surface)] px-4 py-2 text-xs font-black text-[var(--color-inverse-on-surface)]" onClick={() => onEdit(variant)}>
-                            편집
-                          </button>
-                          <button type="button" className="rounded-full border border-red-100 bg-red-50 px-4 py-2 text-xs font-black text-red-700" onClick={() => onDelete(platform)}>
-                            삭제
-                          </button>
-                        </>
+                        <div className="grid gap-2 text-xs font-bold text-[var(--color-on-surface-variant)]">
+                          <span>이미지: {variant.uploadCount}개</span>
+                        </div>
                       ) : (
-                        <button type="button" className="rounded-full bg-[var(--color-primary-container)] px-4 py-2 text-xs font-black text-[var(--color-on-primary-container)]" onClick={() => onCreateVariant(bundle, platform)}>
-                          추가
-                        </button>
+                        <p className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">다른 플랫폼 variant에서 설정을 변환해 추가합니다.</p>
                       )}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
+                      <div className="flex flex-wrap gap-2">
+                        {variant ? (
+                          <>
+                            <button type="button" className="rounded-full bg-[var(--color-inverse-surface)] px-4 py-2 text-xs font-black text-[var(--color-inverse-on-surface)]" onClick={() => onEdit(variant)}>
+                              편집
+                            </button>
+                            <button type="button" className="rounded-full border border-red-100 bg-red-50 px-4 py-2 text-xs font-black text-red-700" onClick={() => onDelete(platform)}>
+                              삭제
+                            </button>
+                          </>
+                        ) : (
+                          <button type="button" className="rounded-full bg-[var(--color-primary-container)] px-4 py-2 text-xs font-black text-[var(--color-on-primary-container)]" onClick={() => onCreateVariant(bundle, platform)}>
+                            추가
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
             <button type="button" className="inline-flex w-fit items-center gap-2 rounded-full border border-red-100 bg-red-50 px-4 py-2 text-sm font-black text-red-700 transition hover:bg-red-100" onClick={onDeleteBundle}>
               전체 삭제
               <Trash2 className="h-4 w-4" />
@@ -697,59 +705,6 @@ function SystemTemplateManageModal({
 }
 
 const secondaryButtonClassName = "inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--color-outline-variant)] bg-white px-3 text-sm font-semibold text-[var(--color-on-surface)] transition hover:bg-[var(--color-surface-container)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-info)] disabled:cursor-not-allowed disabled:opacity-50";
-
-const createOptions: { platform: ThemePlatform; label: string; description: string }[] = [
-  { platform: "android", label: "Android 템플릿", description: "기본 템플릿에서 시작" },
-  { platform: "ios", label: "iOS 템플릿", description: "기본 템플릿에서 시작" },
-];
-
-/**
- * 새 시스템 템플릿 시작 버튼.
- *
- * 플랫폼별 강조 버튼 두 개를 나란히 두면 화면에서 가장 강한 색이 반복돼 주 작업이 흐려진다.
- * 기본 버튼 하나에서 플랫폼을 고르게 한다.
- */
-function CreateSystemTemplateMenu({ onCreate }: { onCreate: (platform: ThemePlatform) => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--color-info)] pl-3 pr-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--color-info-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-info)]"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          새 템플릿
-          <ChevronDown className={`size-4 transition ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} className="z-[60] w-64 rounded-xl border border-[var(--color-outline-variant)] bg-white p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.14)]">
-          <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-black uppercase tracking-[0.08em] text-[var(--color-on-surface-variant)]">플랫폼 선택</p>
-          {createOptions.map((option) => (
-            <button
-              key={option.platform}
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onCreate(option.platform);
-              }}
-              className="flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-[var(--color-surface-container)] focus-visible:bg-[var(--color-surface-container)] focus-visible:outline-none"
-            >
-              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-[var(--color-info-container)] text-[var(--color-info)]">
-                <Smartphone className="size-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-[var(--color-on-surface)]">{option.label}</span>
-                <span className="block text-xs font-semibold leading-5 text-[var(--color-on-surface-variant)]">{option.description}</span>
-              </span>
-            </button>
-          ))}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
 
 /**
  * 프리뷰 일괄 재생성 확인.

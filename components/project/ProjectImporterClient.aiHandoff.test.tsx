@@ -9,12 +9,14 @@ const harness = vi.hoisted(() => ({
   isSignedIn: true,
   viewport: "desktop" as "desktop" | "mobile" | "pending",
   resume: vi.fn(),
+  resumeExport: vi.fn(),
+  query: "",
   railOpenRequests: [] as number[],
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(harness.query),
 }));
 vi.mock("next/link", () => ({
   default: ({ children, href, ...rest }: { children: ReactNode; href: string }) => (
@@ -76,7 +78,7 @@ vi.mock("@/components/project/hooks/useProjectExport", () => ({
     isExportQueued: false,
     isPreparingExport: false,
     openExportDialog: vi.fn(),
-    resumeExportDialog: vi.fn(),
+    resumeExportDialog: harness.resumeExport,
     exportPreparationError: null,
     setExportDialogOpen: vi.fn(),
     setExportMode: vi.fn(),
@@ -168,6 +170,8 @@ describe("ProjectImporterClient AI handoff", () => {
     harness.isSignedIn = true;
     harness.viewport = "desktop";
     harness.resume.mockReset();
+    harness.resumeExport.mockReset();
+    harness.query = "";
     harness.railOpenRequests = [];
     await clearAutosaveDraft("user");
     await clearRecoveryDraft("user");
@@ -220,9 +224,21 @@ describe("ProjectImporterClient AI handoff", () => {
     renderResult.rerender(<ProjectImporterClient mode="user" />);
     await waitFor(() => expect(harness.resume).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("sheet")).toHaveAttribute("data-snap", "half");
-    expect(screen.getByRole("button", { name: "편집 패널로 돌아가기" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "편집 패널로 돌아가기" })).toBeNull();
     renderResult.rerender(<ProjectImporterClient mode="user" />);
     expect(harness.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns to AI without opening export after login recovery", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AI_SETTINGS_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    harness.viewport = "mobile";
+    harness.query = "resume=token&entry=ai";
+    await renderReadyEditor();
+    act(() => { harness.bootstrap!.onRecoveryRestored({ exportMode: "project", name: "" } as never); });
+    expect(harness.resumeExport).not.toHaveBeenCalled();
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-snap", "half");
+    expect(screen.getByText("이전 편집 내용을 복원했어요.")).toBeInTheDocument();
   });
 
 });
