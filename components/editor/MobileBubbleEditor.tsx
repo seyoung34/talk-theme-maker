@@ -23,14 +23,6 @@ type DragKind = "content-left" | "content-right" | "content-top" | "content-bott
 const bubbleEditorFitPadding = 32;
 const bubbleEditorMaxFitScale = 6;
 
-export function stepBubbleGeometry(geometry: BubbleGeometry, group: "stretch" | "contentInsets", key: string, delta: number, width: number, height: number, flipX: boolean) {
-  const display = structuredClone(flipX ? flipBubbleGeometryHorizontally(geometry, width) : geometry);
-  if (group === "stretch") display.stretch[key as "x" | "y"] += delta;
-  else display.contentInsets[key as keyof Insets] += delta;
-  const normalized = normalizeBubbleGeometry(display, width, height);
-  return flipX ? flipBubbleGeometryHorizontally(normalized, width) : normalized;
-}
-
 export function getBubbleEditorFitScale(stageWidth: number, stageHeight: number, artworkWidth: number, artworkHeight: number) {
   if (![stageWidth, stageHeight, artworkWidth, artworkHeight].every((value) => Number.isFinite(value) && value > 0)) return 1;
   const availableWidth = stageWidth - bubbleEditorFitPadding * 2;
@@ -410,29 +402,7 @@ export function MobileBubbleEditor({
         </div>
         <BubbleValueFeedback geometry={displayGeometry} activeKind={activeDragKind} />
       </div>
-      <div className="grid gap-2 lg:hidden" aria-label="말풍선 정밀 조정">
-        {([
-          ["왼쪽 여백", "contentInsets", "left"], ["오른쪽 여백", "contentInsets", "right"],
-          ["위 여백", "contentInsets", "top"], ["아래 여백", "contentInsets", "bottom"],
-          ["늘어나는 위치 X", "stretch", "x"], ["늘어나는 위치 Y", "stretch", "y"],
-        ] as const).map(([label, group, key]) => {
-          const value = group === "stretch" ? displayGeometry.stretch[key as "x" | "y"] : displayGeometry.contentInsets[key as keyof Insets];
-          const step = (delta: number) => {
-            const next = { ...draft, geometry: stepBubbleGeometry(draft.geometry, group, key, delta, artwork.width, artwork.height, flipX) };
-            draftRef.current = next;
-            setDraft(next);
-            void applyDraft(next, true);
-          };
-          return <div key={label} className="flex items-center justify-between gap-2 text-xs text-tt-ink">
-            <span>{label}</span>
-            <div className="flex items-center gap-1">
-              <button type="button" aria-label={`${label} 1px 줄이기`} disabled={loading} onClick={() => step(-1)} className="grid size-11 place-items-center rounded-lg border border-tt-line bg-tt-surface"><Minus size={16} /></button>
-              <output className="w-14 text-center tabular-nums" aria-label={label}>{value}px</output>
-              <button type="button" aria-label={`${label} 1px 늘리기`} disabled={loading} onClick={() => step(1)} className="grid size-11 place-items-center rounded-lg border border-tt-line bg-tt-surface"><Plus size={16} /></button>
-            </div>
-          </div>;
-        })}
-      </div>
+
       {error ? <p className="rounded-xl border border-[#fecaca] bg-[#fff1f2] px-3 py-2 text-xs font-bold text-[#be123c]" role="alert">{error}</p> : null}
     </section>
   );

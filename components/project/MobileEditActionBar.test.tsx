@@ -27,8 +27,10 @@ describe("MobileEditActionBar", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "편집 종료" }));
-    fireEvent.click(screen.getByRole("button", { name: "템플릿 저장" }));
-    fireEvent.click(screen.getByRole("button", { name: "테마 다운로드" }));
+    fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
+    fireEvent.click(screen.getByRole("button", { name: "내 템플릿으로 저장" }));
+    fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
+    fireEvent.click(screen.getByRole("button", { name: "내보내기" }));
 
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -53,7 +55,7 @@ describe("MobileEditActionBar", () => {
       />,
     );
 
-    for (const name of ["편집 종료", "템플릿 저장", "테마 다운로드"]) {
+    for (const name of ["편집 종료", "편집 메뉴"]) {
       expect(screen.getByRole("button", { name, hidden: true })).toHaveAttribute("tabindex", "-1");
     }
   });
@@ -71,24 +73,11 @@ describe("MobileEditActionBar", () => {
       onExport: vi.fn(),
     };
 
-    it("renders nothing extra when no control is given (existing markup)", () => {
-      const clock = vi.spyOn(Date, "now").mockReturnValue(20787 * 86400000 + 1);
-      const { container } = render(<MobileEditActionBar visible {...base} />);
-      // 토글이 없을 때 액션바 마크업을 유지한다.
-      expect(container.innerHTML).toMatchSnapshot();
-      expect(container.querySelector("[inert]")).toBeNull();
-      expect(container.querySelectorAll("button")).toHaveLength(3);
-      clock.mockRestore();
-    });
-
-    it("shows the control immediately before AI and takes it out of the tab order with the band", () => {
-      const control = <button type="button">토글</button>;
-      const aiControl = { onOpen: vi.fn(), busy: false, ready: false };
-      const { rerender } = render(<MobileEditActionBar visible {...base} platformControl={control} aiControl={aiControl} />);
-      expect(screen.getByRole("button", { name: "토글" }).closest("[inert]")).toBeNull();
-      expect(screen.getByRole("button", { name: "토글" }).parentElement?.nextElementSibling).toContainElement(screen.getByRole("button", { name: "AI 열기" }));
-      rerender(<MobileEditActionBar visible={false} {...base} platformControl={control} aiControl={aiControl} />);
-      expect(screen.getByRole("button", { name: "토글", hidden: true }).closest("[inert]")).not.toBeNull();
+    it("places the platform control inside the menu", () => {
+      render(<MobileEditActionBar visible {...base} platformControl={<button type="button">토글</button>} />);
+      expect(screen.queryByRole("button", { name: "토글" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
+      expect(screen.getByRole("button", { name: "토글" })).toBeInTheDocument();
     });
 
     it("allows overflow only while the ready callout is displayed", () => {

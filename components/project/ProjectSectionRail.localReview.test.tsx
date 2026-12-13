@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectSectionRail } from "@/components/project/ProjectSectionRail";
-import { isLocalReviewEnabled } from "@/components/project/localReview";
+import { isLocalReviewEnabled, shouldShowLocalReview } from "@/components/project/localReview";
 import { getThemeSlots } from "@/lib/theme/templates";
 
 afterEach(() => {
@@ -11,6 +11,12 @@ afterEach(() => {
 
 describe("ProjectSectionRail localReview", () => {
   const slots = getThemeSlots("android");
+
+  it("requires an administrator session in development", () => {
+    expect(shouldShowLocalReview(false, "development")).toBe(false);
+    expect(shouldShowLocalReview(true, "development")).toBe(true);
+    expect(shouldShowLocalReview(true, "production")).toBe(false);
+  });
 
   it("renders the review button after common resources when localReview prop is provided", () => {
     const onSelect = vi.fn();

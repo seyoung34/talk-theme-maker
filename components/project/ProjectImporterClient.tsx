@@ -1,5 +1,4 @@
 "use client";
-import { systemTemplateMergeMessage } from "./systemTemplateMergeNotice";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
 import { saveLastPlatform } from "@/components/project/lastPlatform";
@@ -67,7 +66,7 @@ import { AiSettingsModal } from "@/components/project/AiSettingsModal";
 import { AiSidePanel } from "@/components/project/AiSidePanel";
 import { isAiSettingsFlagEnabled, shouldShowAiSettings } from "@/components/project/aiSettingsGate";
 import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
-import { buildLocalReviewReport, isLocalReviewEnabled } from "@/components/project/localReview";
+import { buildLocalReviewReport, isLocalReviewEnabled, shouldShowLocalReview } from "@/components/project/localReview";
 import { LocalReviewPanel } from "@/components/project/LocalReviewPanel";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
@@ -152,7 +151,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [activeSection, setActiveSection] = useState<ThemeSection>("main");
   const [previewSection, setPreviewSection] = useState<ThemeSection>("main");
   useEffect(() => setPreviewSection(activeSection), [activeSection]);
-  const showLocalReview = process.env.NODE_ENV !== "production" && isLocalReviewEnabled();
   const [localReviewOpen, setLocalReviewOpen] = useState(false);
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   const [drawerOpenRequest, setDrawerOpenRequest] = useState(0);
@@ -335,9 +333,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const systemAuthorityReady = process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge?.editorBaseline && activeSystemTemplate.bundleId && activeSystemTemplate.roleMerge.variantIds.android && activeSystemTemplate.roleMerge.variantIds.ios);
   const platformToggleFlags = isPlatformToggleFlagEnabled() && roleDraftEnabled && (!isAdminMode || systemAuthorityReady);
   const aiSettingsFlags = isAiSettingsFlagEnabled() && !isAdminMode;
-  const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags);
+  const isAdminSession = useAdminSession(platformToggleFlags || aiSettingsFlags || isLocalReviewEnabled());
+  const showLocalReview = shouldShowLocalReview(isAdminSession);
   const isSignedIn = useSignedInSession(aiSettingsFlags);
   const showPlatformToggle = shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
+  const showAiEntry = isAiSettingsFlagEnabled() && roleDraftEnabled && !isAdminMode;
   const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isSignedIn, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
   const [aiProject, setAiProject] = useState<AiProjectState>();
   const aiProjectRef = useRef(aiProject);
@@ -377,7 +377,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (aiProjectRef.current && (phase.phase === "running" || phase.phase === "downloading") && aiProjectRef.current.pendingRevisionId !== phase.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: phase.revision.id });
   }, [aiJob.revisionPhase, changeAiProject]);
   const lastAiJobId = aiJob.lastJobId;
-  const showBubbleStructureOption = process.env.NODE_ENV !== "production" || isAdminMode || isAdminSession;
   const readyResultKey = aiJob.revisionPhase.phase === "staged"
     ? `${aiJob.revisionPhase.staged.jobId}:${aiJob.revisionPhase.staged.manifest.revision}`
     : aiJob.staged && aiJob.progress.hasUnreadReady ? `${aiJob.staged.jobId}:${aiJob.staged.manifest.revision}` : undefined;
@@ -400,8 +399,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     draft,
     getDraft,
     replaceDraft,
-    // 모바일은 현재 role 초안을 바로 재투영한다. 저장 여부로 플랫폼 탐색을 막지 않는다.
-    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: viewportMode !== "mobile" && Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate), roleMerged: isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge) },
+    guard: { ready: initialLoadState.status === "ready", activeSystemTemplate: Boolean(activeSystemTemplate), activeUserTemplate: Boolean(activeUserTemplate), roleMerged: isSystemTemplateSwitchEnabled() && Boolean(activeSystemTemplate?.roleMerge) },
     isBusy: isPlatformSwitchBusy,
     isMaterializationPending,
     onSwitchBlocked: handlePlatformSwitchBlocked,
@@ -619,6 +617,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     reason: "login_required" | "insufficient_credits",
     destination: "login" | "credits",
     exportOptions: RecoveryExportOptions,
+    entry: "export" | "ai" = "export",
   ) => {
     // export dialog 안에서도 붙여넣기 입력이 들어올 수 있다. 복구 초안을 먼저 직렬화하면
     // 아직 materialize되지 않은 File이 빠진 채 이동하므로, pending read 동안에는 이동하지 않는다.
@@ -643,9 +642,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         roleDraft,
         exportOptions,
       });
-      const returnTo = `/edit?resume=${encodeURIComponent(recovery.resume.token)}`;
+      const returnTo = `/edit?resume=${encodeURIComponent(recovery.resume.token)}${entry === "ai" ? "&entry=ai" : ""}`;
       router.push(destination === "login"
-        ? `/login?returnTo=${encodeURIComponent(returnTo)}&reason=export`
+        ? `/login?returnTo=${encodeURIComponent(returnTo)}&reason=${entry}`
         : `/credits?entry=export_block&returnTo=${encodeURIComponent(returnTo)}`);
     } catch (error) {
       console.error(error);
@@ -1005,8 +1004,15 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const handleRecoveryRestored = useCallback((exportOptions: RecoveryExportOptions) => {
+    if (searchParams.get("entry") === "ai") {
+      setNotice({ tone: "success", message: "이전 편집 내용을 복원했어요." });
+      setMobileSheetMode("ai");
+      setMobileSheetSnap("half");
+      setDrawerOpenRequest((current) => current + 1);
+      return;
+    }
     void resumeExportDialog(exportOptions);
-  }, [resumeExportDialog]);
+  }, [resumeExportDialog, searchParams]);
   const handleAutosaveRestored = useCallback(() => {
     trackAnalyticsEvent("autosave_recovered", { mode });
   }, [mode]);
@@ -1878,7 +1884,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 슬롯·섹션·편집 컨트롤의 첫 상호작용을 캡처해 미리보기 힌트를 영구 숨긴다.
     <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden lg:pl-0">
       {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign?.design.variants ? undefined : selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
-      {systemTemplateMergeMessage(activeSystemTemplate?.roleMerge) ? <p role="status" className="px-4 py-1 text-xs text-amber-800">{systemTemplateMergeMessage(activeSystemTemplate?.roleMerge)}</p> : null}
       {notice ? <HeaderNotice notice={notice} onDismiss={dismissNotice} /> : null}
       {pendingAutosave ? (
         <AutosaveResumeDialog
@@ -2099,12 +2104,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 autosaveStatus={autosaveStatus}
                 autosaveSavedAt={autosaveSavedAt}
                 platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
-                aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setAiPreview(null); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+                aiControl={showAiEntry ? { onOpen: () => { setAiPreview(null); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
                 onBack={requestExit}
                 onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
                 onExport={() => requestExport()}
               />
-              {activeSection === "passcode" && platform === "android" ? <div className="absolute inset-x-16 top-14 z-20 flex justify-center"><PasscodeModeControls mobile visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
               <div
                 className="relative flex-1 min-h-0 overflow-hidden"
                 style={{
@@ -2116,10 +2120,12 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetLiveHeight != null}>
                   <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} deviceFrame className="w-full h-full" />
                 </MobileScaledPreview>
+                {activeSection === "passcode" && platform === "android" ? <div className="absolute left-1 z-20" style={{ bottom: `calc(${mobilePreviewClearance} + 0.5rem)` }}><PasscodeModeControls mobile visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
                 {mobileActionRailVisible ? (
                   <MobileEditActionRail
                     snap={mobileSheetSnap}
-                    aiControl={showAiSettings && roleDraftEnabled ? { onOpen: () => { setAiPreview(null); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+                    platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
+                    aiControl={showAiEntry ? { onOpen: () => { setAiPreview(null); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
                     isAdminMode={isAdminMode}
                     isSaving={isAdminMode ? isSavingSystemTemplate : isSavingTemplate}
                     isExporting={isExporting}
@@ -2139,10 +2145,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                 onLiveHeightChange={setMobileSheetLiveHeight}
                 ariaLabel={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
               >
-                {mobileSheetSnap === "full" ? <button type="button" className="min-h-11 shrink-0 rounded-xl border border-tt-line bg-tt-surface px-4 text-sm font-bold text-tt-ink" onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("collapsed"); }}>프리뷰 보기</button> : null}
-                {showAiSettings && roleDraftEnabled ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
-                  <MobileAiSheetContent onEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }}>
-                    <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} showBubbleStructureOption={showBubbleStructureOption} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} />
+                {showAiEntry ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
+                  <MobileAiSheetContent>
+                    {isSignedIn ? <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} /> : <div className="p-5 text-sm"><p>AI 기능을 사용하려면 로그인이 필요해요.</p><button type="button" className="mt-4 min-h-11 rounded-xl bg-tt-ink px-4 font-bold text-tt-surface" onClick={() => void persistRecoveryThenNavigate("login_required", "login", { exportMode, name: exportName }, "ai")}>로그인</button></div>}
                   </MobileAiSheetContent>
                 </div> : null}
                 {mobileSheetMode === "edit" ? <>
@@ -2225,8 +2230,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   openRequest={drawerOpenRequest}
                   drawerContent={
                     drawerContent ??
-                    (showAiSettings && roleDraftEnabled ? (
-                      <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality}
+                    (showAiEntry ? (
+                      isSignedIn ? <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality}
                         aiProject={aiProject}
                         currentRoleDraft={roleDraft}
                         selectedSlot={selectedSlotId ? selectedSlot : undefined}
@@ -2239,11 +2244,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                         canUndoAiApply={aiResultApply.canUndoAiApply}
                         bubbleFallback={aiResultApply.bubbleFallback}
                         lastSummary={aiResultApply.lastSummary}
-                        showBubbleStructureOption={showBubbleStructureOption}
                         onApplyEngineResult={aiResultApply.applyEngineResult}
                         onRetryBubbleCompose={aiResultApply.retryBubbleCompose}
                         onUndoAiApply={aiResultApply.undoAiApply}
-                      />
+                      /> : <div className="p-5 text-sm"><p>AI 기능을 사용하려면 로그인이 필요해요.</p><button type="button" className="mt-4 min-h-11 rounded-xl bg-tt-ink px-4 font-bold text-tt-surface" onClick={() => void persistRecoveryThenNavigate("login_required", "login", { exportMode, name: exportName }, "ai")}>로그인</button></div>
                     ) : undefined)
                   }
                   devPreview={process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1"}

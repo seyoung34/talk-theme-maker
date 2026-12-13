@@ -11,6 +11,22 @@ import { createSolidPng } from "./fixtures/image";
  * 데스크톱 스펙이 담당한다.
  */
 test.describe("모바일 편집기", () => {
+  test("비로그인 사용자에게 AI 입력을 보여주고 요청 시 로그인을 안내한다", async ({ page }) => {
+    let jobs = 0;
+    await page.route("**/api/ai/jobs", async (route) => { jobs += 1; await route.abort(); });
+    await page.goto("/template");
+    const input = page.getByRole("textbox", { name: "테마 컨셉" });
+    await expect(input).toBeVisible();
+    await input.fill("따뜻한 고양이 테마");
+    await page.getByRole("button", { name: "AI로 테마 만들기" }).click();
+    await expect(page.getByRole("dialog", { name: "로그인이 필요해요" })).toBeVisible();
+    expect(jobs).toBe(0);
+    await page.getByRole("button", { name: "취소" }).click();
+    await expect(input).toHaveValue("따뜻한 고양이 테마");
+    await page.getByRole("button", { name: "AI로 테마 만들기" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "로그인" }).click();
+    await expect(page).toHaveURL(/\/login\?returnTo=%2Ftemplate/);
+  });
   test("full 시트에서 한 번에 프리뷰로 돌아간다", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/edit");
@@ -21,9 +37,9 @@ test.describe("모바일 편집기", () => {
     await page.mouse.down();
     await page.mouse.move(box!.x + box!.width / 2, 140, { steps: 15 });
     await page.mouse.up();
-    await page.getByRole("button", { name: "프리뷰 보기", exact: true }).click();
+    await expect(page.getByRole("button", { name: "프리뷰 보기", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "편집 패널 접기" }).click();
     await expect(page.getByRole("button", { name: "편집 패널 펼치기" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "프리뷰 보기", exact: true })).toBeHidden();
   });
   test("합성 레시피를 다시 편집하지 않고 새 말풍선으로 시작한다", async ({ page }) => {
     await page.goto("/edit");
@@ -102,11 +118,11 @@ test.describe("모바일 편집기", () => {
   test("좁은 화면에서 편집기가 열리고 핵심 동작이 가려지지 않는다", async ({ page }) => {
     await page.goto("/edit");
 
-    // 모바일 액션바 버튼은 보이는 글자("저장"·"다운로드")와 접근성 이름이 다르다.
-    // 접근성 이름 쪽이 계약이므로 그것으로 찾는다.
     await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "템플릿 저장", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "테마 다운로드", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "편집 메뉴" }).click();
+    await expect(page.getByRole("button", { name: "내 템플릿으로 저장", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "내보내기", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
 
     // 편집 시트는 섹션 선택 상태로 접혀 시작한다.
     await expect(page.getByRole("button", { name: "친구·메인", exact: true })).toBeVisible();
@@ -121,6 +137,7 @@ test.describe("모바일 편집기", () => {
     test("관리자 세션은 헤더 토글로 전환하고, 시트를 올려도 토글을 유지한다", async ({ page }) => {
       await page.route("**/api/session", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { email: "admin@example.test" }, isAdmin: true }) }));
       await page.goto("/edit");
+      await page.getByRole("button", { name: "편집 메뉴" }).click();
       const toggle = page.getByRole("group", { name: "편집 플랫폼" });
       const ios = toggle.getByRole("button", { name: "iOS" });
       const android = toggle.getByRole("button", { name: "Android" });
@@ -131,19 +148,22 @@ test.describe("모바일 편집기", () => {
       await expect(page.locator('[data-preview-frame="ios"]:visible')).toHaveCount(1);
       await expectAutosaveSaved(page);
 
-      // 플랫폼은 편집 시트 높이와 무관하게 헤더에서 전환한다.
+      await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
+      await page.getByRole("button", { name: "편집 메뉴" }).click();
       await expect(toggle).toBeVisible();
 
       await page.reload();
       await page.getByRole("button", { name: "이어서 편집" }).click();
+      await page.getByRole("button", { name: "편집 메뉴" }).click();
       await expect(page.getByRole("group", { name: "편집 플랫폼" }).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
     });
 
-    test("일반 세션에는 토글 없이 모바일 기기 프레임을 유지한다", async ({ page }) => {
+    test("비로그인 사용자도 플랫폼 토글을 사용한다", async ({ page }) => {
       await page.goto("/edit");
       await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
-      await expect(page.getByRole("group", { name: "편집 플랫폼" })).toHaveCount(0);
+      await page.getByRole("button", { name: "편집 메뉴" }).click();
+      await expect(page.getByRole("group", { name: "편집 플랫폼" })).toBeVisible();
       await expect(page.locator('[data-preview-frame="android"]:visible')).toHaveCount(1);
     });
   });

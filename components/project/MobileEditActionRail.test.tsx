@@ -27,8 +27,10 @@ describe("MobileEditActionRail", () => {
     const props = renderRail();
 
     fireEvent.click(screen.getByRole("button", { name: "편집 종료" }));
-    fireEvent.click(screen.getByRole("button", { name: "템플릿 저장" }));
-    fireEvent.click(screen.getByRole("button", { name: "테마 다운로드" }));
+    fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
+    fireEvent.click(screen.getByRole("button", { name: "내 템플릿으로 저장" }));
+    fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
+    fireEvent.click(screen.getByRole("button", { name: "내보내기" }));
 
     expect(props.onBack).toHaveBeenCalledTimes(1);
     expect(props.onSave).toHaveBeenCalledTimes(1);
@@ -38,7 +40,7 @@ describe("MobileEditActionRail", () => {
   it("keeps 44px touch targets and lets pointer events through outside the buttons", () => {
     renderRail();
 
-    for (const name of ["편집 종료", "템플릿 저장", "테마 다운로드"]) {
+    for (const name of ["편집 종료", "편집 메뉴"]) {
       expect(screen.getByRole("button", { name })).toHaveClass("size-11");
     }
     expect(screen.getByRole("button", { name: "편집 종료" }).parentElement).toHaveClass("pointer-events-auto");
@@ -55,27 +57,21 @@ describe("MobileEditActionRail", () => {
     expect(status).toHaveClass("sr-only");
   });
 
-  it("stacks vertically at half snap and horizontally at full snap", () => {
-    renderRail();
-    expect(screen.getByRole("button", { name: "템플릿 저장" }).parentElement).toHaveClass("flex-col");
-
-    cleanup();
-    renderRail({ snap: "full" });
-    expect(screen.getByRole("button", { name: "템플릿 저장" }).parentElement).not.toHaveClass("flex-col");
-  });
-
   it("labels the admin save action separately", () => {
     renderRail({ isAdminMode: true });
 
+    fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
     expect(screen.getByRole("button", { name: "시스템 템플릿 저장" })).toBeInTheDocument();
   });
 });
 
-it.each(["half", "full"] as const)("shows AI beside exit in %s", (snap) => {
+it.each(["half", "full"] as const)("shows AI beside menu in %s", (snap) => {
   const onOpen = vi.fn();
   renderRail({ snap, aiControl: { onOpen, busy: false, ready: true } });
   const button = screen.getByRole("button", { name: "AI 결과 준비됨" });
-  expect(button.parentElement?.parentElement).toBe(screen.getByRole("button", { name: "편집 종료" }).parentElement);
+  expect(button.parentElement?.parentElement).toBe(screen.getByRole("button", { name: "편집 메뉴" }).parentElement);
+  expect(screen.getByRole("button", { name: "편집 메뉴" }).parentElement).toHaveClass("flex-col");
+  expect(screen.getByRole("button", { name: "편집 메뉴" }).nextElementSibling).toContainElement(button);
   expect(button).toHaveClass("size-11");
   expect(button.querySelector("span")).not.toHaveClass("motion-safe:animate-pulse");
   fireEvent.click(button);
