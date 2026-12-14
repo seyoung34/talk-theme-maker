@@ -171,3 +171,5 @@ export function useEditorNavigation({ slots, authoringSlots, adminCompatibilityS
     requestMobileSlotChange,
   };
 }
+
+export type EditorNavigation = ReturnType<typeof useEditorNavigation>;
