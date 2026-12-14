@@ -120,7 +120,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
     <div className="grid gap-3">
       {!backgroundSourcePair ? <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <strong className="block truncate text-[15px] font-bold text-tt-ink sm:text-base lg:text-[18px]">{slot.label}</strong>
+          <strong className="block truncate text-[18px] font-bold text-tt-ink">{slot.label}</strong>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {props.contrastWarning ? (
@@ -198,7 +198,7 @@ export function BackgroundSourceControls({
   return (
     <div className={`grid min-w-0 ${inlineHeader ? "gap-3" : "gap-6 lg:gap-8"}`}>
       <div className={inlineHeader ? "flex min-w-0 items-center gap-2" : ""}>
-      {inlineHeader ? <strong className="min-w-0 flex-1 truncate text-[15px] font-bold text-tt-ink sm:text-base lg:text-[18px]">{props.slot?.label}</strong> : null}
+      {inlineHeader ? <strong className="min-w-0 flex-1 truncate text-[18px] font-bold text-tt-ink">{props.slot?.label}</strong> : null}
       <div className={`relative grid grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1 ${inlineHeader ? "shrink-0" : ""}`} role="group" aria-label="배경 설정 방식">
         <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-tt-surface shadow-sm" />
         <button
