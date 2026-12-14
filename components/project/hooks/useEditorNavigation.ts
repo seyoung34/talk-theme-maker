@@ -146,9 +146,7 @@ export function useEditorNavigation({ slots, authoringSlots, adminCompatibilityS
 
   return {
     activeSection,
-    setActiveSection,
     activeGroup,
-    setActiveGroup,
     previewSection,
     setPreviewSection,
     selectedSlotId,

@@ -9,6 +9,8 @@ import { useEditorNavigation } from "@/components/project/hooks/useEditorNavigat
 import { useSlotMutations } from "@/components/project/hooks/useSlotMutations";
 import { useAutoColorActions } from "@/components/project/hooks/useAutoColorActions";
 import { useInteractionAnalytics } from "@/components/project/hooks/useInteractionAnalytics";
+import { buildEditorSnapshot, toAutosaveInput, toRecoveryInput } from "@/components/project/editorSnapshot";
+import { useLatestCallback } from "@/components/project/hooks/useLatestCallback";
 import { useAiEditorBridge } from "@/components/project/hooks/useAiEditorBridge";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import { removeDeniedSelections, useCatalogSelectionValidation, type DeniedSelection } from "@/components/project/hooks/useCatalogSelectionValidation";
@@ -24,7 +26,7 @@ import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResum
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
 import { persistEditorSession } from "@/components/project/editorSession";
-import type { ActiveSystemTemplate, ActiveUserTemplate, InitialLoadState, ProjectNotice as Notice } from "@/components/project/editorTypes";
+import type { ActiveSystemTemplate, ActiveUserTemplate, EditorRestoredState, InitialLoadState, ProjectNotice as Notice } from "@/components/project/editorTypes";
 import { ExitConfirmDialog } from "@/components/project/dialogs/ExitConfirmDialog";
 import { ExportDialog } from "@/components/project/dialogs/ExportDialog";
 import { InAppBrowserExportGate } from "@/components/project/dialogs/InAppBrowserExportGate";
@@ -177,9 +179,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   );
   const {
     activeSection,
-    setActiveSection,
     activeGroup,
-    setActiveGroup,
     previewSection,
     setPreviewSection,
     selectedSlotId,
@@ -218,6 +218,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [saveName, setSaveName] = useState("");
   const {
     metadata: systemTemplateMetadata,
+    applyMetadata: applySystemTemplateMetadata,
     initializedRef: systemTemplateMetadataInitializedRef,
     resetToDefault: resetSystemTemplateForm,
     initializeForDialog: initializeSystemTemplateDialog,
@@ -387,25 +388,23 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     arm: isAdminMode ? { state: "pending" } : autosaveArm,
     mode,
     draftSignature: `${autosaveSignature}|${displayTemplateName}|${aiProjectSignature}`,
-    getSnapshot: () => ({
-      aiProject: aiProjectRef.current,
+    getSnapshot: () => toAutosaveInput(buildEditorSnapshot({
       mode,
-      source: {
-        templateId,
-        platform,
-        templateName: displayTemplateName,
-        activeUserTemplate: activeUserTemplate ?? undefined,
-        // 편집기 상태에서는 bundleId가 선택이지만 저장 계약에서는 항상 필요하다.
-        activeSystemTemplate: activeSystemTemplate
-          ? { ...activeSystemTemplate, bundleId: activeSystemTemplate.bundleId ?? activeSystemTemplate.id }
-          : undefined,
-        systemTemplateBundleId: systemTemplateBundleId ?? undefined,
-        sourceSystemTemplateBundleId: sourceSystemTemplateBundleId ?? undefined,
-      },
-      editor: { activeSection, activeGroup, selectedSlotId, systemTemplateMetadata: systemTemplateMetadata ?? undefined },
+      templateId,
+      platform,
+      templateName: displayTemplateName,
+      activeUserTemplate,
+      activeSystemTemplate,
+      systemTemplateBundleId,
+      sourceSystemTemplateBundleId,
+      activeSection,
+      activeGroup,
+      selectedSlotId,
+      systemTemplateMetadata,
       draft,
       roleDraft,
-    }),
+      aiProject: aiProjectRef.current,
+    })),
     onSaved: handleAutosaveSaved,
   });
 
@@ -445,28 +444,23 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 아직 materialize되지 않은 File이 빠진 채 이동하므로, pending read 동안에는 이동하지 않는다.
     if (blockWhileMaterializationPending()) return;
     try {
-      // 복구 레코드에는 편집 값 11개만 싣는다(저장 포맷 불변). themeMode·setBy는 role 쪽 정본이 따로 싣는다.
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { themeMode: _themeMode, setBy: _setBy, ...recoveryDraft } = getDraft();
-      const recovery = await saveRecoveryDraft({
-        aiProject: aiProjectRef.current,
-        resume: { reason },
-        editor: {
-          mode,
-          templateId,
-          platform,
-          activeUserTemplate: activeUserTemplate ?? undefined,
-          activeSystemTemplate: activeSystemTemplate ? { ...activeSystemTemplate, bundleId: activeSystemTemplate.bundleId ?? activeSystemTemplate.id } : undefined,
-          systemTemplateBundleId: systemTemplateBundleId ?? undefined,
-          sourceSystemTemplateBundleId: sourceSystemTemplateBundleId ?? undefined,
-          activeSection,
-          activeGroup,
-          selectedSlotId,
-        },
-        draft: recoveryDraft,
+      const recovery = await saveRecoveryDraft(toRecoveryInput(buildEditorSnapshot({
+        mode,
+        templateId,
+        platform,
+        templateName: "",
+        activeUserTemplate,
+        activeSystemTemplate,
+        systemTemplateBundleId,
+        sourceSystemTemplateBundleId,
+        activeSection,
+        activeGroup,
+        selectedSlotId,
+        systemTemplateMetadata: null,
+        draft: getDraft(),
         roleDraft,
-        exportOptions,
-      });
+        aiProject: aiProjectRef.current,
+      }), reason, exportOptions));
       const returnTo = `/edit?resume=${encodeURIComponent(recovery.resume.token)}${entry === "ai" ? "&entry=ai" : ""}`;
       router.push(destination === "login"
         ? `/login?returnTo=${encodeURIComponent(returnTo)}&reason=${entry}`
@@ -723,38 +717,35 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     trackAnalyticsEvent("autosave_recovered", { mode });
   }, [mode]);
 
+  // 부트스트랩 효과의 의존성이므로 참조가 바뀌면 안 된다. 최신 값은 `useLatestCallback`이 읽는다.
+  const handleRestored = useLatestCallback((state: EditorRestoredState) => {
+    setTemplateId(state.templateId);
+    setPlatform(state.platform);
+    if (state.navigation) restoreNavigation(state.navigation);
+    replaceDraft(state.draft);
+    if (roleDraftEnabled) seedRoleDraft(state.roleDraft);
+    if (state.projectName !== undefined) setProjectName(state.projectName);
+    if (state.activeUserTemplate !== undefined) setActiveUserTemplate(state.activeUserTemplate);
+    if (state.activeSystemTemplate !== undefined) setActiveSystemTemplate(state.activeSystemTemplate);
+    if (state.systemTemplateBundleId !== undefined) setSystemTemplateBundleId(state.systemTemplateBundleId);
+    if (state.sourceSystemTemplateBundleId !== undefined) setSourceSystemTemplateBundleId(state.sourceSystemTemplateBundleId);
+    if (state.systemTemplateMetadata) applySystemTemplateMetadata(state.systemTemplateMetadata);
+    if (state.aiProject !== undefined) changeAiProject(state.aiProject ?? undefined);
+  });
+
   useEditorBootstrap({
-    onAiProjectRestore: changeAiProject,
-    onProjectNameRestore: setProjectName,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
     mode,
+    onRestored: handleRestored,
     onAutosaveArmed: armAutosave,
     onAutosaveRestored: handleAutosaveRestored,
     onRecoveryRestored: handleRecoveryRestored,
     requestAutosaveDecision,
     resumeToken,
-    setActiveGroup,
-    setActiveSection,
-    setActiveSystemTemplate,
-    setActiveUserTemplate,
     setInitialLoadState,
     setNotice,
-    setPlatform,
-    setSelectedSlotId,
-    setSystemCreditCost,
-    setSystemDescription,
-    setSystemPriceAmount,
-    setSystemPricingType,
-    setSystemStatus,
-    setSystemTags,
-    setSystemTemplateBundleId,
-    setSourceSystemTemplateBundleId,
-    setSystemTitle,
-    setSystemVisibility,
-    setTemplateId,
-    replaceDraft,
-    seedRoleDraft: roleDraftEnabled ? seedRoleDraft : undefined,
+    roleDraftEnabled,
   });
 
   // 기준선은 부트스트랩이 끝난 뒤에 잡는다. 템플릿을 불러오는 동안의 초안 변경은 사용자 편집이 아니므로

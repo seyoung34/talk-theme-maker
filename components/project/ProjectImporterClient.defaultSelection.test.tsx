@@ -97,9 +97,7 @@ describe("ProjectImporterClient: 기본 선택", () => {
     const restored = createInitialThemeDraft("ios", "basic");
     restored.candidateSelections[iosBubble.id] = `${iosBubble.id}:upload:restored`;
     await act(async () => {
-      harness.bootstrap!.setTemplateId("basic" as never);
-      harness.bootstrap!.setPlatform("ios" as never);
-      harness.bootstrap!.replaceDraft(restored as never);
+      harness.bootstrap!.onRestored({ templateId: "basic", platform: "ios", draft: restored } as never);
       harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
     });
     expect(quickProps().selections[iosBubble.id]).toBe(`${iosBubble.id}:upload:restored`);

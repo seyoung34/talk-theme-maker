@@ -46,3 +46,26 @@ export function createDefaultSystemTemplateMetadata(title: string): EditorSystem
     creditCost: "",
   };
 }
+
+/** 저장된 시스템 템플릿 값으로 저장 폼 값을 만든다. 입력칸 값은 모두 문자열이다. */
+export function metadataFromSystemTemplate(template: {
+  title: string;
+  description?: string;
+  tags: string[];
+  status: EditorSystemTemplateMetadata["status"];
+  visibility: EditorSystemTemplateMetadata["visibility"];
+  pricingType: EditorSystemTemplateMetadata["pricingType"];
+  priceAmount?: number;
+  creditCost?: number;
+}): EditorSystemTemplateMetadata {
+  return {
+    title: template.title,
+    description: template.description ?? "",
+    tags: template.tags.join(", "),
+    status: template.status,
+    visibility: template.visibility,
+    pricingType: template.pricingType,
+    priceAmount: template.priceAmount ? String(template.priceAmount) : "",
+    creditCost: template.creditCost ? String(template.creditCost) : "",
+  };
+}

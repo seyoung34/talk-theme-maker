@@ -76,7 +76,7 @@ describe("useEditorNavigation", () => {
     const mainGroups = getSectionGroups("main", authoringSlots);
     const foreign = getSectionGroups("chatroom", authoringSlots).find((group) => !mainGroups.includes(group))!;
     expect(foreign).toBeDefined();
-    act(() => view.result.current.setActiveGroup(foreign));
+    act(() => view.result.current.restoreNavigation({ activeGroup: foreign }));
     expect(view.result.current.activeGroup).toBe(mainGroups[0]);
   });
 
