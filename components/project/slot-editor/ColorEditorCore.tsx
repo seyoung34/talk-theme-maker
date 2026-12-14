@@ -400,4 +400,3 @@ function ColorControls({
     </div>
   );
 }
-
