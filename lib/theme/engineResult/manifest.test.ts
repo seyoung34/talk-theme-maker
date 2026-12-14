@@ -15,6 +15,22 @@ function issuesOf(value: unknown, expected = themeExpectedEngineSlots()) {
 }
 
 describe("parseEngineResultManifest", () => {
+  it("accepts optional background candidates and checks their asset references", () => {
+    const value = sample();
+    const asset = value.assets.find((entry: { kind: string }) => entry.kind === "background");
+    value.plan.backgroundDefault = "background-1";
+    value.backgroundCandidates = [
+      { id: "background-1", source: "code", status: "ready", assetPath: asset.path },
+      { id: "background-2", source: "ai", status: "failed", mode: "dark" },
+    ];
+    const parsed = parseEngineResultManifest(value);
+    expect(parsed.ok && parsed.manifest.backgroundCandidates).toEqual(value.backgroundCandidates);
+    expect(parsed.ok && parsed.manifest.plan.backgroundDefault).toBe("background-1");
+    value.backgroundCandidates[0].assetPath = "../escape.png";
+    expect(issuesOf(value).join()).toContain("assetPath");
+    value.backgroundCandidates[0].assetPath = "missing.png";
+    expect(issuesOf(value).join()).toContain("assets에 없는 경로");
+  });
   it("accepts a manifest the engine produced for the real app slot list", () => {
     const result = parseEngineResultManifest(sample());
     expect(result.ok).toBe(true);

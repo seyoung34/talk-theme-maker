@@ -53,6 +53,30 @@ function AiSidePanelHarness(props: Omit<AiSidePanelProps, "aiJob">) {
 }
 
 describe("AiSidePanel", () => {
+  it.each(["light", "dark"] as const)("shows selectable background candidates in %s mode", async mode => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const fixture = loadFixtureEngineResult();
+    const path = fixture.manifest.assets.find(asset => asset.kind === "background")!.path;
+    const manifest = { ...fixture.manifest, plan: { ...fixture.manifest.plan, mode, backgroundDefault: "background-1" }, backgroundCandidates: [
+      { id: "background-1", source: "code" as const, status: "ready" as const, assetPath: path },
+      { id: "background-2", source: "ai" as const, status: "ready" as const, assetPath: path },
+    ] };
+    const select = vi.fn(async () => ({ ok: true as const }));
+    const props = createProps({ aiProject: { schema: 1, jobId: manifest.jobId, appliedRevision: 1, baseline: {}, appliedAt: "", applied: { background: "background-1" } }, onSelectBackground: select });
+    render(<AiSidePanel {...props} presentation="mobile" aiJob={{ ...result.current, staged: { source: "engine", jobId: manifest.jobId, title: "test", manifest, files: fixture.files } }} />);
+    expect(screen.getByRole("button", { name: "코드 배경" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "AI 배경" }));
+    await waitFor(() => expect(select).toHaveBeenCalledWith("background-2"));
+  });
+
+  it("shows AI background pending and failed states without failing the job", () => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const partial = { ready: [], files: new Map(), aiBackground: "pending" as const };
+    const view = render(<AiSidePanel {...createProps()} aiJob={{ ...result.current, partial }} />);
+    expect(screen.getByText("AI 배경 만드는 중")).toBeTruthy();
+    view.rerender(<AiSidePanel {...createProps()} aiJob={{ ...result.current, partial: { ...partial, aiBackground: "failed" } }} />);
+    expect(screen.getByText("AI 배경을 만들지 못했어요")).toBeTruthy();
+  });
   it("shows the composed separated bubble in the gallery", async () => {
     const composer = await import("@/lib/theme/engineResult/compose/dom/composeEngineBubbles");
     const compose = vi.spyOn(composer, "composeEngineBubbles").mockResolvedValue({ ok: true, planned: { preset: "rounded" }, platforms: { ios: { bubbles: [{ role: "bubble_me_1", file: new File(["bubble"], "bubble.png") }] } }, diagnostics: [] } as never);

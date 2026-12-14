@@ -66,6 +66,7 @@ export type EngineProgressReady = {
 export type EngineProgress = {
   seq: number;
   planReady: boolean;
+  aiBackground?: "pending" | "ready" | "failed";
   plan?: EngineResultManifest["plan"];
   ready: EngineProgressReady[];
   bubbles?: {
@@ -251,6 +252,9 @@ export async function getAiJobStatus(jobId: string, options?: { progress?: boole
   const job = { ...raw } as EngineJobStatus;
   if (typeof raw.snapshotReady !== "boolean") delete job.snapshotReady;
   if (typeof raw.errorCode !== "string") delete job.errorCode;
+  if (job.progress && typeof job.progress === "object") {
+    if (!["pending", "ready", "failed"].includes(job.progress.aiBackground ?? "")) delete job.progress.aiBackground;
+  } else delete job.progress;
   return job;
 }
 
@@ -339,6 +343,7 @@ export async function downloadAiJobResult(
     ...listSlotAssetPaths(parsed.manifest, "ios"),
     ...listSlotAssetPaths(parsed.manifest, "android"),
     ...listBubbleMaterialPaths(parsed.manifest),
+    ...(parsed.manifest.backgroundCandidates ?? []).flatMap(candidate => candidate.status === "ready" && candidate.assetPath ? [candidate.assetPath] : []),
   ]);
 
   const manifest = parsed.manifest;

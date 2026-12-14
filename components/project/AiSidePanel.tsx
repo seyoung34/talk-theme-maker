@@ -216,6 +216,7 @@ export type AiSidePanelProps = {
   templateId?: ThemeTemplateId;
   onPreviewRevision?: (view: ThemeDraft | null) => void;
   onApplyEngineRevision?: (staged: AiRevisionStaged, options: { overwriteRoles: readonly CanonicalRole[] }) => Promise<ApplyEngineResultOutcome>;
+  onSelectBackground?: (id: string) => Promise<UndoAiApplyOutcome>;
   initialQuality?: number;
   aiJob: UseAiJobReturn;
   applying: boolean;
@@ -232,7 +233,7 @@ export type AiSidePanelProps = {
 };
 
 export function AiSidePanel({
-  canResetAiRole, onResetAiRole, aiProject, currentRoleDraft, selectedSlot, platform, templateId, onPreviewRevision, onApplyEngineRevision,
+  canResetAiRole, onResetAiRole, aiProject, currentRoleDraft, selectedSlot, platform, templateId, onPreviewRevision, onApplyEngineRevision, onSelectBackground,
   presentation = "desktop", analyticsVisible = true, onPromptSubmit, onDirectEdit, initialQuality = AI_GENERATION_QUALITY,
   aiJob,
   applying,
@@ -347,6 +348,13 @@ export function AiSidePanel({
 
   // Preview-only layer for a running job: never touches the editor draft, autosave or the AI baseline.
   const partial = aiJob.partial;
+  const backgroundCandidates = staged?.manifest.backgroundCandidates;
+  const backgroundExposure = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!analyticsVisible || !staged || !backgroundCandidates || backgroundExposure.current === staged.jobId) return;
+    backgroundExposure.current = staged.jobId;
+    trackAnalyticsEvent("ai_background_candidates_viewed", { mode: staged.manifest.plan.mode ?? "light" });
+  }, [analyticsVisible, staged, backgroundCandidates]);
   const [partialUrls, setPartialUrls] = useState<Map<string, string>>(new Map());
   useEffect(() => {
     if (!partial) {
@@ -707,6 +715,27 @@ export function AiSidePanel({
 
       <section className="tt-ai-gallery" aria-label="나만의 테마 에셋">
         <h3 className="tt-ai-gallery-heading">나만의 테마 에셋</h3>
+
+        {partial?.aiBackground === "pending" && <p role="status">AI 배경 만드는 중</p>}
+        {partial?.aiBackground === "failed" && <p role="status">AI 배경을 만들지 못했어요</p>}
+        {backgroundCandidates && <div className="grid grid-cols-2 gap-2" aria-label="채팅 배경 후보">
+          {backgroundCandidates.map(candidate => candidate.status === "failed" ? (candidate.source === "ai" ? <p key={candidate.id} role="status">AI 배경을 만들지 못했어요</p> : null) : (
+            <button key={candidate.id} type="button" className="rounded-xl border border-tt-line-strong p-2 text-left" aria-pressed={(aiProject?.applied?.background ?? staged?.manifest.plan.backgroundDefault) === candidate.id} disabled={applying || !onSelectBackground || aiProject?.jobId !== staged?.jobId || !candidate.assetPath || !stagedFileUrls.has(candidate.assetPath)} onClick={async () => {
+              const result = await onSelectBackground?.(candidate.id);
+              if (result?.ok || (result && "applied" in result && result.applied)) {
+                trackAnalyticsEvent("ai_background_selected", { source: candidate.source, mode: staged?.manifest.plan.mode ?? "light" });
+                if (!result.ok) setError(result.issues?.[0] ?? "배경을 저장하지 못했어요.");
+              } else setError("배경을 적용하지 못했어요.");
+            }}>
+              {candidate.assetPath && stagedFileUrls.get(candidate.assetPath) && <span className="tt-ai-gallery-thumb">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={stagedFileUrls.get(candidate.assetPath)} alt="" />
+              </span>}
+              <span>{candidate.source === "code" ? "코드 배경" : "AI 배경"}</span>
+            </button>
+          ))}
+        </div>}
+        {backgroundCandidates && aiProject?.jobId !== staged?.jobId && <p className="tt-ai-hint">테마를 적용한 뒤 배경을 선택할 수 있어요.</p>}
 
         {staged ? (
           <>
