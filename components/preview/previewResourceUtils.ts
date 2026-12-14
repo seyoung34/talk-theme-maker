@@ -1,3 +1,4 @@
+import { resolveDisplaySource } from "@/lib/theme/project/uploadEntrySource";
 import { useEffect, useRef, useState } from "react";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import { isAndroidNinePatchSourceName } from "@/lib/theme/sourceImage";
@@ -54,14 +55,14 @@ export async function imageUrlForThemeFile(
   file: ThemeProjectFile,
   stripNinePatch = isAndroidNinePatchSourceName(getThemeFileSourceName(file)),
 ) {
-  const sourceUrl = file.previewUrl ?? file.sourceUrl;
+  const source = resolveDisplaySource(file);
   const previewIsNinePatch = file.previewUrl
     ? isAndroidNinePatchSourceName(file.previewName ?? file.previewUrl)
     : stripNinePatch;
-  if (file.file) return imageUrlForPreview(file.file, previewIsNinePatch);
-  if (sourceUrl) {
-    if (!previewIsNinePatch) return sourceUrl;
-    return stripNinePatchUrl(sourceUrl);
+  if (source.kind === "file") return imageUrlForPreview(source.file, previewIsNinePatch);
+  if (source.kind === "url") {
+    if (!previewIsNinePatch) return source.url;
+    return stripNinePatchUrl(source.url);
   }
   return "";
 }

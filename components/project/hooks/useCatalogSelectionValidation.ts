@@ -1,5 +1,6 @@
 "use client";
 
+import { getCatalogAssetId } from "@/lib/theme/project/uploadEntrySource";
 import { useEffect, useRef } from "react";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploads } from "@/lib/theme/project/state";
@@ -9,9 +10,12 @@ export type DeniedSelection = { slotId: string; assetId: string };
 
 type CatalogSelectionItem = { slotId: string; assetId: string };
 
-/** 업로드 항목의 catalog 에셋 ID. `RemoteUploadEntry`는 모양이 달라 `removeDeniedSelections`에서 따로 읽는다. */
+/** Collect both catalog shapes through the shared reader. */
 function collectCatalogSelections(uploads: SlotUploads): CatalogSelectionItem[] {
-  return Object.entries(uploads).flatMap(([slotId, entries]) => (entries ?? []).flatMap((entry) => entry.catalog ? [{ slotId, assetId: entry.catalog.selection.assetId }] : []));
+  return Object.entries(uploads).flatMap(([slotId, entries]) => (entries ?? []).flatMap((entry) => {
+    const assetId = getCatalogAssetId(entry);
+    return assetId === undefined ? [] : [{ slotId, assetId }];
+  }));
 }
 
 /**
@@ -26,9 +30,9 @@ export function catalogSelectionKey(uploads: SlotUploads): string {
 export function removeDeniedSelections(draft: ThemeDraft, denied: readonly DeniedSelection[]): Pick<ThemeDraft, "remoteUploadRefs" | "uploads" | "candidateSelections"> {
   const isDenied = (slotId: string, assetId: string | undefined) => denied.some((item) => item.slotId === slotId && item.assetId === assetId);
   return {
-    remoteUploadRefs: Object.fromEntries(Object.entries(draft.remoteUploadRefs).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !isDenied(slotId, entry.catalog?.assetId))])),
-    uploads: Object.fromEntries(Object.entries(draft.uploads).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !isDenied(slotId, entry.catalog?.selection.assetId))])),
-    candidateSelections: Object.fromEntries(Object.entries(draft.candidateSelections).filter(([slotId, id]) => !draft.uploads[slotId]?.some((entry) => entry.id === id && isDenied(slotId, entry.catalog?.selection.assetId)))),
+    remoteUploadRefs: Object.fromEntries(Object.entries(draft.remoteUploadRefs).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !isDenied(slotId, getCatalogAssetId(entry)))])),
+    uploads: Object.fromEntries(Object.entries(draft.uploads).map(([slotId, entries]) => [slotId, entries?.filter((entry) => !isDenied(slotId, getCatalogAssetId(entry)))])),
+    candidateSelections: Object.fromEntries(Object.entries(draft.candidateSelections).filter(([slotId, id]) => !draft.uploads[slotId]?.some((entry) => entry.id === id && isDenied(slotId, getCatalogAssetId(entry))))),
   };
 }
 

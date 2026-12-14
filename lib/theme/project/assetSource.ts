@@ -1,3 +1,4 @@
+import { describeUploadEntry } from "@/lib/theme/project/uploadEntrySource";
 import { getDerivedAssetSourceRole } from "@/lib/theme/project/authoringPolicy";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import {
@@ -64,9 +65,10 @@ export function resolveProjectImageSource(
     : undefined;
   const sourceSlot = inheritedSource ?? (derivedSource && getInheritedSourceSlot(derivedSource, uploads, selections, templateId, template, allSlots)) ?? derivedSource ?? slot;
   const selectedUpload = getSelectedUpload(sourceSlot, uploads, selections, allSlots);
-  const upload = selectedUpload?.file;
+  const view = selectedUpload ? describeUploadEntry(selectedUpload) : undefined;
+  const upload = view?.display.kind === "file" ? view.display.file : undefined;
   const sourceUrl = getResolvedAssetUrl(sourceSlot, uploads, selections, templateId, template, allSlots);
-  const previewUrl = upload ? undefined : selectedUpload?.catalog?.previewUrl ?? getSelectedCandidate(sourceSlot, selections, templateId, template)?.previewUrl;
+  const previewUrl = upload ? undefined : (view?.display.kind === "url" ? view.display.url : undefined) ?? getSelectedCandidate(sourceSlot, selections, templateId, template)?.previewUrl;
 
   return { sourceSlot, selectedUpload, upload, sourceUrl, previewUrl };
 }
@@ -103,10 +105,11 @@ export function resolveActiveEditableSource(
   const { selectedUpload, sourceUrl, previewUrl } = resolveProjectImageSource(slot, uploads, selections, templateId, template, allSlots);
 
   if (selectedUpload) {
-    const file = selectedUpload.imageEdit?.originalFile ?? selectedUpload.file ?? null;
+    const view = describeUploadEntry(selectedUpload);
+    const file = view.editSource;
     if (file) return { kind: "upload", entry: selectedUpload, file };
     const pickerUrl = picker?.selectedId === selectedUpload.id ? picker.previewUrl : undefined;
-    return { kind: "upload", entry: selectedUpload, file: null, url: selectedUpload.catalog?.previewUrl ?? pickerUrl };
+    return { kind: "upload", entry: selectedUpload, file: null, url: (view.display.kind === "url" ? view.display.url : undefined) ?? pickerUrl };
   }
 
   const url = sourceUrl ?? previewUrl ?? picker?.previewUrl;

@@ -1,5 +1,6 @@
 "use client";
 
+import { describeUploadEntry } from "@/lib/theme/project/uploadEntrySource";
 import { useEffect, useRef, useState } from "react";
 import type { SlotUploads } from "@/components/project/projectModel";
 
@@ -42,7 +43,8 @@ export function useUploadPreviewUrls(uploads: SlotUploads) {
     const nextBySource = new Map<File | string, PreviewUrlEntry>();
     for (const entry of Object.values(uploads).flatMap((items) => items ?? [])) {
       // File이 있으면 그것이 정본이다. hydrate된 항목은 원격 preview 대신 실제 바이트를 그린다.
-      const source = entry.file ?? entry.catalog?.previewUrl;
+      const display = describeUploadEntry(entry).display;
+      const source = display.kind === "file" ? display.file : display.kind === "url" ? display.url : undefined;
       // 그릴 것이 없는 항목은 URL을 만들지 않는다. 화면은 후보/템플릿 기본값으로 떨어진다.
       if (!source) continue;
 
