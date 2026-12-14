@@ -11,11 +11,11 @@ import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPrevie
 import { isOwnCandidate, ownedId } from "@/lib/theme/role/ownedId";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import * as Dialog from "@radix-ui/react-dialog";
 import { Download, LoaderCircle, Save } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowser";
+import { BubbleCopyConfirmDialog, type PendingBubbleCopy } from "@/components/project/dialogs/BubbleCopyConfirmDialog";
 import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResumeDialog";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
@@ -122,11 +122,6 @@ const LocalReviewPanel = dynamic(() => import("@/components/project/LocalReviewP
 type ProjectImporterClientProps = {
   mode?: "user" | "admin";
   drawerContent?: ReactNode;
-};
-
-type PendingBubbleCopy = {
-  sourceSlot: ThemeAssetSlot;
-  targetSlot: ThemeAssetSlot;
 };
 
 const shownAutoColorNotices = new Set<string>();
@@ -1657,21 +1652,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           }}
         />
       ) : null}
-      <Dialog.Root open={Boolean(pendingBubbleCopy)} onOpenChange={(open) => { if (!open) setPendingBubbleCopy(null); }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[110] bg-slate-950/40 backdrop-blur-[2px]" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-[111] w-[calc(100vw-32px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[24px] border border-[#dbe3ed] bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,0.24)] outline-none">
-            <Dialog.Title className="text-lg font-black text-[#0f172a]">말풍선 설정을 덮어쓸까요?</Dialog.Title>
-            <Dialog.Description className="mt-2 text-sm font-semibold leading-6 text-[#64748b]">
-              {pendingBubbleCopy ? <><strong className="font-black text-[#334155]">{pendingBubbleCopy.targetSlot.label}</strong>에 선택한 말풍선 이미지와 조절값을 적용합니다. 기존 설정은 바뀝니다.</> : null}
-            </Dialog.Description>
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <Dialog.Close asChild><button type="button" className="min-h-11 rounded-xl border border-[#d1d5db] bg-white px-3 text-sm font-black text-[#475569] transition hover:bg-[#f8fafc]">취소</button></Dialog.Close>
-              <button type="button" className="min-h-11 rounded-xl bg-[#0f172a] px-3 text-sm font-black text-white transition hover:bg-[#1e293b]" onClick={() => { if (!pendingBubbleCopy) return; const copy = pendingBubbleCopy; setPendingBubbleCopy(null); void copyBubbleToPair(copy.sourceSlot, copy.targetSlot); }}>적용하기</button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <BubbleCopyConfirmDialog pending={pendingBubbleCopy} onCancel={() => setPendingBubbleCopy(null)} onConfirm={(copy) => { setPendingBubbleCopy(null); void copyBubbleToPair(copy.sourceSlot, copy.targetSlot); }} />
       {saveDialogOpen ? (
         <SaveTemplateDialog
           activeUserTemplate={activeUserTemplate}
