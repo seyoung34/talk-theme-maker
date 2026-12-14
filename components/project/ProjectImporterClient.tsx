@@ -3,9 +3,10 @@ import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
 import { getSlotCapabilities } from "@/components/project/slotCapabilities";
 import { saveLastPlatform } from "@/components/project/lastPlatform";
-import { bubbleVariantFromRole, isBubbleImageRole } from "@/components/project/slotRoles";
+import { bubbleVariantFromRole } from "@/components/project/slotRoles";
 import type { SlotColorState, SlotEditorSharedProps } from "@/components/project/slot-editor/types";
 import { UploadPreviewUrlsProvider } from "@/components/project/slot-editor/UploadPreviewUrlsContext";
+import { useEditorNavigation } from "@/components/project/hooks/useEditorNavigation";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import { removeDeniedSelections, useCatalogSelectionValidation, type DeniedSelection } from "@/components/project/hooks/useCatalogSelectionValidation";
 
@@ -78,15 +79,12 @@ import { useUnsavedChangesWarning } from "@/components/project/hooks/useUnsavedC
 import {
   bubbleSlotFromRole,
   getDerivedColorLink,
-  getSectionGroups,
   getSelectedCandidate,
   getSharedUploadPeers,
   getSharedSlotUploadEntries,
   planSharedUploadCopy,
   planUploadRemoval,
   getSlotFile,
-  isSlotVisibleInGroup,
-  isSlotVisibleInSection,
   type AutoColorLinkSummary,
   type BubbleEditState,
 } from "@/components/project/projectModel";
@@ -110,7 +108,7 @@ import {
   type ThemeAssetSlot,
   type ThemeTemplateId,
 } from "@/lib/theme/templates";
-import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeResourceRole, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
+import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeResourceRole, ThemeSection } from "@/lib/theme/types";
 import dynamic from "next/dynamic";
 
 // 열 때만 쓰는 무거운 대화상자·패널은 편집기 첫 렌더 번들에서 뺀다.
@@ -148,15 +146,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [initialLoadState, setInitialLoadState] = useState<InitialLoadState>({ status: "idle" });
   const [platform, setPlatform] = useState<ThemePlatform>("android");
   const [passcodeMode, setPasscodeMode] = useState<"number" | "pattern">("number");
-  const [activeSection, setActiveSection] = useState<ThemeSection>("main");
-  const [previewSection, setPreviewSection] = useState<ThemeSection>("main");
-  useEffect(() => setPreviewSection(activeSection), [activeSection]);
-  const [localReviewOpen, setLocalReviewOpen] = useState(false);
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   const [drawerOpenRequest, setDrawerOpenRequest] = useState(0);
-  const [activeGroup, setActiveGroup] = useState<ThemeSlotGroup>("background");
-  const [selectedSlotId, setSelectedSlotId] = useState<string | undefined>();
-  const [selectionPulseKey, setSelectionPulseKey] = useState(0);
   // 첫 마운트의 기본 선택(자동 색 연동 등)은 초안이 처음부터 들고 시작한다. 부트스트랩이 초안을 채우면 그 값으로 통째로 바뀐다.
   const {
     draft,
@@ -187,12 +178,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const noticeDeniedCatalogSelections = useCallback(() => setNotice({ tone: "info", message: "현재 대상에 사용할 수 없는 추천 에셋을 해제했어요." }), [setNotice]);
   useCatalogSelectionValidation({ enabled: !isAdminMode, platform, uploads, getDraft, apply: applyDeniedCatalogSelections, onDenied: noticeDeniedCatalogSelections });
   const [candidateOpen, setCandidateOpen] = useState(false);
-  const sectionMemory = useRef<Partial<Record<ThemeSection, ThemeSlotGroup>>>({});
-  const slotMemory = useRef<Record<string, string | undefined>>({});
-  const resetSelectionMemory = useCallback(() => {
-    sectionMemory.current = {};
-    slotMemory.current = {};
-  }, []);
   const projectLocationKey = searchParams.toString();
   // 인앱 브라우저에서 다운로드를 누르면 빌드 전에 한 번 안내한다. 계속을 고르면 이 세션에서는 다시 묻지 않는다.
   const [inAppBrowser, setInAppBrowser] = useState<InAppBrowser | null>(null);
@@ -206,9 +191,50 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const mobilePreviewAreaRef = useRef<HTMLDivElement | null>(null);
   const [liveBubblePreview, setLiveBubblePreview] = useState<{ role: ThemeResourceRole; edit: BubbleEditState } | null>(null);
   const [pendingBubbleCopy, setPendingBubbleCopy] = useState<PendingBubbleCopy | null>(null);
-  useEffect(() => {
-    resetSelectionMemory();
-  }, [projectLocationKey, templateId, mode, initialLoadState.status, activeUserTemplate?.id, activeSystemTemplate?.id, resetSelectionMemory]);
+  const viewportMode = useViewportMode();
+  const activeTemplate = getThemeTemplate(templateId);
+  const slots = useMemo(() => getThemeSlots(platform), [platform]);
+  // 기본 편집 surface는 일반·관리자 모드가 같다. 관리자는 필요한 경우에만 원본 호환 슬롯을
+  // 별도 접기 영역에서 연다.
+  const authoringSlots = useMemo(() => getAuthoringSlots(slots, platform), [platform, slots]);
+  const adminCompatibilitySlots = useMemo(
+    () => (isAdminMode ? getAdminCompatibilitySlots(slots, platform) : []),
+    [isAdminMode, platform, slots],
+  );
+  const {
+    activeSection,
+    setActiveSection,
+    activeGroup,
+    setActiveGroup,
+    previewSection,
+    setPreviewSection,
+    selectedSlotId,
+    setSelectedSlotId,
+    selectionPulseKey,
+    pulseSelection,
+    localReviewOpen,
+    setLocalReviewOpen,
+    groups,
+    visibleSlots,
+    visibleCompatibilitySlots,
+    selectedSlot,
+    resetSelectionMemory,
+    restoreNavigation,
+    selectSection,
+    selectGroup,
+    selectPreviewSlot,
+    selectRailSlot,
+    revealSlot,
+    focusSlot,
+    requestMobileSlotChange,
+  } = useEditorNavigation({
+    slots,
+    authoringSlots,
+    adminCompatibilitySlots,
+    viewportMode,
+    setMobileSheetSnap,
+    memoryResetKey: `${projectLocationKey}|${templateId}|${mode}|${initialLoadState.status}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`,
+  });
   const [systemTemplateBundleId, setSystemTemplateBundleId] = useState<string | null>(null);
   // 내 템플릿 작업이 시작된 시스템 템플릿(집계용 출처). systemTemplateBundleId와 섞지 않는다 — 그쪽은
   // 편집 중인 시스템 템플릿의 저장·직접 사용 export가 읽는다.
@@ -290,7 +316,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (aiProjectScopeRef.current !== aiProjectScope) { aiProjectScopeRef.current = aiProjectScope; if (aiReadyRef.current) changeAiProject(undefined); }
     aiReadyRef.current = initialLoadState.status === "ready";
   }, [aiScope, aiProjectScope, initialLoadState.status, changeAiProject]);
-  const viewportMode = useViewportMode();
   const aiJob = useAiJob({ restoredProject: aiProject, enabled: showAiSettings && roleDraftEnabled, panelOpen: viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed", platform });
   const panelWasOpen = useRef(false);
   const panelEntry = useRef<"auto" | "user">("user");
@@ -327,7 +352,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setPendingBubbleCopy(null);
     setBubbleBuilderOpen(false);
     setCandidateOpen(false);
-  }, [showPlatformToggle]);
+  }, [setSelectedSlotId, showPlatformToggle]);
   const { roleDraft, seedRoleDraft, getRoleDraft, getSwitchBlock, switchPlatform } = useRoleEditorState({
     enabled: roleDraftEnabled,
     platform,
@@ -391,7 +416,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setInAppBrowser(detectInAppBrowser(navigator.userAgent));
   }, []);
 
-  const activeTemplate = getThemeTemplate(templateId);
   const [projectName, setProjectName] = useState<string | null>(null);
   const renameProject = (name: string) => {
     setProjectName(name);
@@ -399,18 +423,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (isAdminMode) setSystemTitle(name);
   };
   const displayTemplateName = projectName ?? activeUserTemplate?.name ?? activeSystemTemplate?.title ?? activeTemplate.name;
-  const slots = useMemo(() => getThemeSlots(platform), [platform]);
-  // 기본 편집 surface는 일반·관리자 모드가 같다. 관리자는 필요한 경우에만 원본 호환 슬롯을
-  // 별도 접기 영역에서 연다.
-  const authoringSlots = useMemo(() => getAuthoringSlots(slots, platform), [platform, slots]);
-  const adminCompatibilitySlots = useMemo(
-    () => (isAdminMode ? getAdminCompatibilitySlots(slots, platform) : []),
-    [isAdminMode, platform, slots],
-  );
-  const selectableSlots = useMemo(
-    () => [...authoringSlots, ...adminCompatibilitySlots],
-    [adminCompatibilitySlots, authoringSlots],
-  );
   const handleAutosaveSaved = useCallback(() => {
     setNotice((current) => current?.message === "이 템플릿을 변경하면 기존 최근 작업이 새 작업으로 교체됩니다." ? null : current);
     persistEditorSession(mode, {
@@ -537,7 +549,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [aiJob, initialLoadState.status, roleDraftEnabled, showAiSettings, viewportMode]);
 
   useEffect(() => { if (viewportMode !== "mobile" || mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed") setAiPreview(null); }, [viewportMode, mobileSheetMode, mobileSheetSnap]);
-  const groups = useMemo(() => getSectionGroups(activeSection, authoringSlots), [activeSection, authoringSlots]);
   const analysis = useMemo(
     () => createThemeProjectAnalysis(activeTemplate, platform, slots, uploads, colors, candidateSelections),
     [activeTemplate, platform, slots, uploads, colors, candidateSelections],
@@ -584,19 +595,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // 끝나기 전에 벌크 버튼이 눌려 옛 값이 저장되고 곧바로 effect가 덮어쓴다.
   const autoColorPending = mainPalettePending || chatPalettePending || bubblePalettePending || passcodePalettePending;
 
-  useEffect(() => {
-    if (!groups.includes(activeGroup)) {
-      setActiveGroup(groups[0] ?? "background");
-    }
-  }, [activeGroup, groups]);
-
-  const visibleSlots = useMemo(() => authoringSlots.filter((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, activeGroup) && !(slot.kind === "color" && getBackgroundSourcePair(slot, authoringSlots))), [activeGroup, activeSection, authoringSlots]);
-  const visibleCompatibilitySlots = useMemo(
-    () => adminCompatibilitySlots.filter((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, activeGroup)),
-    [activeGroup, activeSection, adminCompatibilitySlots],
-  );
-  const rawSelectedSlot = selectableSlots.find((slot) => slot.id === selectedSlotId) ?? visibleSlots[0] ?? authoringSlots[0];
-  const selectedSlot = (rawSelectedSlot && getBackgroundSourcePair(rawSelectedSlot, slots)?.imageSlot) ?? rawSelectedSlot;
   // 고급 호환 슬롯은 명시적으로 선택했을 때만 공통 리소스 미리보기에 더한다. 기본 미리보기의
   // 정보 밀도는 일반 편집기와 같게 유지한다.
   const previewEditorSlots = useMemo(
@@ -890,9 +888,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });
     setTemplateId("basic");
     setPlatform("android");
-    setActiveSection("main");
-    setActiveGroup("background");
-    setSelectedSlotId(undefined);
+    restoreNavigation({ activeSection: "main", activeGroup: "background", selectedSlotId: undefined });
     const defaultDraft = createInitialThemeDraft("android", "basic");
     replaceDraft(defaultDraft);
     // 숨겨진 role 값까지 새로 시작한다. 자동 저장·복구 초안도 아래에서 지운다(내 템플릿은 그대로).
@@ -910,70 +906,12 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setInitialLoadState({ status: "ready" });
   };
 
-  const selectSection = (section: ThemeSection) => {
-    sectionMemory.current[activeSection] = activeGroup;
-    slotMemory.current[`${activeSection}:${activeGroup}`] = selectedSlotId;
-    setLocalReviewOpen(false);
-    setActiveSection(section);
-    setPreviewSection(section);
-    const nextGroups = getSectionGroups(section, authoringSlots);
-    const remembered = sectionMemory.current[section];
-    const nextGroup = remembered && nextGroups.includes(remembered) ? remembered : nextGroups[0];
-    if (nextGroup) setActiveGroup(nextGroup);
-    const eligible = authoringSlots.filter((slot) => isSlotVisibleInSection(slot, section) && (!nextGroup || isSlotVisibleInGroup(slot, nextGroup)));
-    const firstSlot = eligible.find((slot) => slot.id === slotMemory.current[`${section}:${nextGroup}`]) ?? eligible[0];
-    setSelectedSlotId(firstSlot?.id);
-    if (firstSlot) setSelectionPulseKey((current) => current + 1);
-  };
-
-  const selectGroup = (group: ThemeSlotGroup) => {
-    slotMemory.current[`${activeSection}:${activeGroup}`] = selectedSlotId;
-    setPreviewSection(activeSection);
-    setActiveGroup(group);
-    const eligible = authoringSlots.filter((slot) => isSlotVisibleInSection(slot, activeSection) && isSlotVisibleInGroup(slot, group));
-    const firstSlot = eligible.find((slot) => slot.id === slotMemory.current[`${activeSection}:${group}`]) ?? eligible[0];
-    setSelectedSlotId(firstSlot?.id);
-    if (firstSlot) setSelectionPulseKey((current) => current + 1);
-    if (viewportMode === "mobile") setMobileSheetSnap("half");
-  };
-
-  const selectPreviewSlot = (slotId: string | undefined) => {
-    focusSlot(slotId);
-    const slot = slots.find((item) => item.id === slotId);
-    if (!slot) return;
-    setPreviewSection(isSlotVisibleInSection(slot, activeSection) ? activeSection : slot.section);
-    revealSlot(slot);
-    if (viewportMode === "mobile") setMobileSheetSnap("half");
-  };
-
-  const revealSlot = (slot: ThemeAssetSlot) => {
-    if (!isSlotVisibleInSection(slot, activeSection)) setActiveSection(slot.section);
-    if (!isSlotVisibleInGroup(slot, activeGroup)) setActiveGroup(slot.group);
-  };
-
-  const focusSlot = (slotId: string | undefined) => {
-    setLocalReviewOpen(false);
-    setSelectedSlotId(slotId);
-    if (slotId) setSelectionPulseKey((current) => current + 1);
-  };
-
-  const applyMobileSlotChange = (slot: ThemeAssetSlot) => {
-    focusSlot(slot.id);
-    revealSlot(slot);
-    setMobileSheetSnap((current) => current === "collapsed" ? "half" : current);
-  };
-
   const toggleMobileCandidateGrid = () => {
     const nextExpanded = !mobileCandidateGridExpanded;
     setMobileCandidateGridExpanded(nextExpanded);
     // 4×4 후보 페이지를 처음 열 때만 필요한 공간을 확보한다. 이후 시트 드래그나
     // 간단히 보기 전환은 서로의 상태를 바꾸지 않는다.
     if (nextExpanded) setMobileSheetSnap("full");
-  };
-
-  const requestMobileSlotChange = (slot: ThemeAssetSlot) => {
-    if (slot.id === selectedSlot?.id) return;
-    applyMobileSlotChange(slot);
   };
 
   // 초안 변경 규칙은 `lib/theme/project/draftCommands`가 가진다. 여기서는 명령 하나를 부르고, 결과의 사실(`effects`)에 UI가 반응한다.
@@ -1132,7 +1070,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     runCommand({ type: "apply-auto-colors", values: { [slot.id]: color } }, commandContext());
     scheduleInteractionEvent("color_changed", slot, { asset_source: "auto" });
     trackFirstValueReached("color");
-    if (selectedSlot?.id === slot.id) setSelectionPulseKey((current) => current + 1);
+    if (selectedSlot?.id === slot.id) pulseSelection();
   };
   applyAutoColorRef.current = applyAutoColor;
 
@@ -1331,7 +1269,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const selectPreviewSlotRef = useRef(selectPreviewSlot);
   selectPreviewSlotRef.current = selectPreviewSlot;
   const handlePreviewSelectSlot = useCallback((slotId: string | undefined) => selectPreviewSlotRef.current(slotId), []);
-  const handlePreviewNavigate = useCallback((section: ThemeSection) => setPreviewSection(section), []);
+  const handlePreviewNavigate = useCallback((section: ThemeSection) => setPreviewSection(section), [setPreviewSection]);
   const previewColors = aiPreview?.colors ?? colors;
   const previewSelections = aiPreview?.candidateSelections ?? candidateSelections;
   const previewPasscodeMode = platform === "android" ? passcodeMode : "number" as const;
@@ -1893,11 +1831,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   templateId={templateId}
                   template={activeTemplate}
                   contrastWarnings={contrastWarnings}
-                  onSelectSlot={(slot) => {
-                    focusSlot(slot.id);
-                    setPreviewSection(isSlotVisibleInSection(slot, activeSection) ? activeSection : slot.section);
-                    revealSlot(slot);
-                  }}
+                  onSelectSlot={selectRailSlot}
                 />
 
                 <div className="grid h-full max-h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden">
