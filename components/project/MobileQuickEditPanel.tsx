@@ -207,7 +207,7 @@ export function BackgroundSourceControls({
           aria-pressed={mode === "image"}
           onClick={selectImageMode}
         >
-          이미지로 설정
+          {inlineHeader ? "이미지" : "이미지로 설정"}
         </button>
         <button
           type="button"
@@ -216,18 +216,23 @@ export function BackgroundSourceControls({
           aria-pressed={mode === "color"}
           onClick={selectColorMode}
         >
-          색상으로 설정
+          {inlineHeader ? "색상" : "색상으로 설정"}
         </button>
       </div>
+      {inlineHeader && mode === "image" && props.onToggleCandidateGrid ? <CandidateGridToggle expanded={Boolean(props.candidateGridExpanded)} onToggle={props.onToggleCandidateGrid} /> : null}
       </div>
 
       {mode === "image" ? (
-        imageContent ?? <ImageControls {...props} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
+        imageContent ?? <ImageControls {...props} onToggleCandidateGrid={inlineHeader ? undefined : props.onToggleCandidateGrid} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
       ) : (
         <ColorControls {...props} slot={colorSlot} candidates={colorCandidates} />
       )}
     </div>
   );
+}
+
+function CandidateGridToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+  return <button type="button" className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onToggle} aria-pressed={expanded} aria-label={expanded ? "후보 간단히 보기" : "후보 펼쳐 보기"} title={expanded ? "간단히 보기" : "펼쳐 보기"}><span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet" aria-hidden="true">{expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</span></button>;
 }
 
 function ColorControls({
@@ -609,7 +614,7 @@ function ImageControls({
           추천 에셋 불러오는 중
         </div>
       ) : null}
-      <div className="flex min-w-0 items-start gap-1">
+      <div className={onToggleCandidateGrid ? "flex min-w-0 items-start gap-1" : "min-w-0"}>
       <div className="min-w-0 flex-1">
       {usePagedCandidateGrid ? (
         <div className="grid gap-2">
@@ -654,7 +659,7 @@ function ImageControls({
         </div>
       )}
       </div>
-      {onToggleCandidateGrid ? <button type="button" className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onToggleCandidateGrid} aria-pressed={candidateGridExpanded} aria-label={candidateGridExpanded ? "후보 간단히 보기" : "후보 펼쳐 보기"} title={candidateGridExpanded ? "간단히 보기" : "펼쳐 보기"}><span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet" aria-hidden="true">{candidateGridExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</span></button> : null}
+      {onToggleCandidateGrid ? <CandidateGridToggle expanded={candidateGridExpanded} onToggle={onToggleCandidateGrid} /> : null}
       </div>
 
       <input

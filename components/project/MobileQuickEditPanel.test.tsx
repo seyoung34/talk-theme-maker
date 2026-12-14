@@ -116,9 +116,9 @@ it.each(slots.filter((slot) => slot.kind !== "color" && getBackgroundSourcePair(
   delete imageSelections[slot.id];
   const { rerender } = renderPanel({ slot, selections: imageSelections });
   expect(screen.getByRole("group", { name: "배경 설정 방식" }).parentElement?.textContent).toContain(slot.label);
-  expect(screen.getByRole("button", { name: "후보 펼쳐 보기" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "배경 설정 방식" }).parentElement).toContainElement(screen.getByRole("button", { name: "후보 펼쳐 보기" }));
   rerender({ selections: { ...selections, [slot.id]: disabledImageCandidateId } });
-  expect(screen.getByRole("button", { name: "색상으로 설정" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "색상" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.queryByRole("button", { name: "후보 펼쳐 보기" })).toBeNull();
   cleanup();
 });
