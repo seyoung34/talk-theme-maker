@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ImageOff, LoaderCircle, Maximize2, Minimize2, Plus, Sliders, X } from "lucide-react";
+import { ImageOff, LoaderCircle, Plus, Sliders, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { LazyMobileBubbleEditor } from "@/components/project/slot-editor/LazyBubbleEditor";
 import { SplashComposeControl } from "./SplashComposeControl";
 import { getMobileCandidatePageCount, getMobileCandidatePageIndex, mobileCandidatePageSize } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
+import { CandidateGridToggle } from "@/components/project/slot-editor/CandidateGridToggle";
 import { BackgroundSourceControls } from "@/components/project/slot-editor/BackgroundSourceControls";
 import { getSlotColorState } from "@/components/project/slot-editor/colorState";
 import { useSlotEditorController } from "@/components/project/slot-editor/useSlotEditorController";
@@ -44,31 +45,17 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-start justify-between gap-2">
+      {!backgroundPair ? <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <strong className="block truncate text-[14px] font-bold text-tt-ink">{slot.label}</strong>
+          <strong className="block truncate text-[18px] font-bold text-tt-ink">{slot.label}</strong>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {/* 펼친 뒤에도 계속 보여야 접을 수 있다. 예전에는 펼침 상태에서 버튼이 사라져 돌아갈 길이 없었다. */}
-          {showHeaderExpandToggle ? (
-            <button
-              type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
-              onClick={props.onToggleCandidateGrid}
-              aria-pressed={Boolean(props.candidateGridExpanded)}
-              aria-label={props.candidateGridExpanded ? "후보 간단히 보기" : "후보 펼쳐 보기"}
-              title={props.candidateGridExpanded ? "간단히 보기" : "펼쳐 보기"}
-            >
-              <span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet transition hover:bg-tt-stage" aria-hidden="true">
-                {props.candidateGridExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              </span>
-            </button>
-          ) : null}
           {props.contrastWarning ? (
             <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">대비 확인</span>
           ) : null}
+          {showHeaderExpandToggle ? <CandidateGridToggle expanded={Boolean(props.candidateGridExpanded)} onToggle={props.onToggleCandidateGrid!} /> : null}
         </div>
-      </div>
+      </div> : null}
 
       {backgroundPair ? (
         <BackgroundSourceControls
@@ -76,6 +63,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
           {...props}
           imageSlot={backgroundPair.imageSlot}
           colorSlot={backgroundPair.colorSlot}
+          inlineLabel={slot.label}
           expandToggle={props.onToggleCandidateGrid ? { expanded: Boolean(props.candidateGridExpanded), onToggle: props.onToggleCandidateGrid } : undefined}
           renderImage={({ onCandidateApplied }) => (
             <ImageControls {...props} slot={backgroundPair.imageSlot} file={backgroundPair.imageSlot.id === slot.id ? file : undefined} onCandidateApplied={onCandidateApplied} />
@@ -369,7 +357,7 @@ function ImageControls({
     const preview = candidate.thumbnailUrl ?? candidate.previewUrl ?? (candidate.id.startsWith(slot.id) ? uploadPreviewUrls[candidate.id] : undefined);
     const removable = isRemovableUploadCandidate(candidate, { allowTemplateAssetRemoval }) && removableUploadIds.has(candidate.id);
     return (
-      <div key={candidate.id} className={`relative min-w-0 ${expanded ? "h-full" : hideTitle ? "w-[104px] shrink-0" : compactCardClassName}`}>
+      <div key={candidate.id} className={`relative min-w-0 ${expanded ? "h-full" : compactCardClassName}`}>
         <button
           type="button"
           aria-pressed={candidate.selected}

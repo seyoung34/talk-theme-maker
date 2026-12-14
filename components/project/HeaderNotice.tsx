@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion, useIsPresent, useReducedMotion } from "motion/react";
 import type { ProjectNotice } from "@/components/project/editorTypes";
 
 export const noticeAutoDismissMs = 2500;
@@ -17,6 +18,8 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
   const dismissRef = useRef(onDismiss);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const isPresent = useIsPresent();
   const remainingRef = useRef(notice.autoDismissMs ?? noticeAutoDismissMs);
 
   useEffect(() => {
@@ -25,7 +28,7 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
 
   useEffect(() => { remainingRef.current = notice.autoDismissMs ?? noticeAutoDismissMs; }, [notice]);
   useEffect(() => {
-    if (notice.persistent || (notice.action && notice.autoDismissMs === undefined) || hovered || focused) return;
+    if (notice.persistent || hovered || focused) return;
     const started = Date.now();
     const timeout = window.setTimeout(() => dismissRef.current(), remainingRef.current);
     return () => {
@@ -45,7 +48,7 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
           : "border-l-tt-ink-muted";
 
   return (
-    <div onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }} className={`tt-toast pointer-events-auto fixed left-1/2 top-tt-4 z-[90] flex w-[min(92vw,460px)] -translate-x-1/2 items-center gap-tt-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-tt-4 py-tt-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
+    <motion.div aria-hidden={!isPresent || undefined} inert={!isPresent || undefined} initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }} transition={reducedMotion ? { duration: 0.12 } : { type: "spring", stiffness: 450, damping: 27, mass: 0.8 }} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }} className={`tt-toast pointer-events-auto flex w-full items-center gap-tt-3 rounded-tt-panel border border-l-4 border-tt-line bg-tt-surface px-tt-4 py-tt-3 text-sm font-semibold text-tt-ink shadow-tt-panel ${noticeToneClass}`}>
       {/* 자르지 않는다. 어느 슬롯이 막고 있는지 같은 정보가 잘리면 알림의 쓸모가 없어진다. */}
       {/* 줄바꿈이 있는 안내(예: 용량이 큰 이미지 목록)를 그대로 그린다. 줄바꿈이 없는 알림에는 영향이 없다. */}
       <span className="min-w-0 flex-1 whitespace-pre-line">{notice.message}</span>
@@ -64,6 +67,6 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
       <button type="button" className="shrink-0 text-tt-ink-muted hover:text-tt-ink" onClick={onDismiss} aria-label="알림 닫기">
         닫기
       </button>
-    </div>
+    </motion.div>
   );
 }

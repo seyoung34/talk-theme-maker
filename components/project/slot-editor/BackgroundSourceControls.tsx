@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { CandidateGridToggle } from "@/components/project/slot-editor/CandidateGridToggle";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { useSharedUploadPreviewUrls } from "@/components/project/slot-editor/UploadPreviewUrlsContext";
 import { buildSlotCandidates, disabledImageCandidateId, type SlotCandidate } from "@/components/project/projectModel";
@@ -28,6 +28,8 @@ type BackgroundSourceControlsProps = Pick<
    * 색상 모드에는 펼칠 후보 그리드가 없어서, 예전처럼 헤더에 두면 누를 수는 있어도 아무것도 바뀌지 않았다.
    */
   expandToggle?: { expanded: boolean; onToggle: () => void };
+  /** 주어지면 슬롯 이름을 전환 바와 같은 줄에 두고 버튼 문구를 줄인다(모바일 시트처럼 세로 공간이 좁을 때). */
+  inlineLabel?: string;
 };
 
 /**
@@ -48,6 +50,7 @@ export function BackgroundSourceControls({
   renderImage,
   renderColor,
   expandToggle,
+  inlineLabel,
 }: BackgroundSourceControlsProps) {
   const [modeOverride, setModeOverride] = useState<BackgroundSourceMode | null>(null);
   const previousImage = useRef<string | null>(null);
@@ -86,44 +89,31 @@ export function BackgroundSourceControls({
   };
 
   return (
-    <div className="grid min-w-0 gap-6 lg:gap-8">
-      <div className="flex items-center gap-2">
-        <div className="relative grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1" role="group" aria-label="배경 설정 방식">
+    <div className={`grid min-w-0 ${inlineLabel ? "gap-3" : "gap-6 lg:gap-8"}`}>
+      <div className="flex min-w-0 items-center gap-2">
+        {inlineLabel ? <strong className="min-w-0 flex-1 truncate text-[18px] font-bold text-tt-ink">{inlineLabel}</strong> : null}
+        <div className={`relative grid min-w-0 grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1 ${inlineLabel ? "shrink-0" : "flex-1"}`} role="group" aria-label="배경 설정 방식">
           <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-tt-surface shadow-sm" />
           <button
             type="button"
             data-indicator-active={mode === "image" ? "" : undefined}
-            className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "text-tt-ink" : "text-tt-ink-soft"}`}
+            className={`relative min-h-11 whitespace-nowrap rounded-full ${inlineLabel ? "px-2 text-[11px]" : "px-3 text-[13px]"} font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "text-tt-ink" : "text-tt-ink-soft"}`}
             aria-pressed={mode === "image"}
             onClick={selectImageMode}
           >
-            이미지로 설정
+            {inlineLabel ? "이미지" : "이미지로 설정"}
           </button>
           <button
             type="button"
             data-indicator-active={mode === "color" ? "" : undefined}
-            className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "color" ? "text-tt-ink" : "text-tt-ink-soft"}`}
+            className={`relative min-h-11 whitespace-nowrap rounded-full ${inlineLabel ? "px-2 text-[11px]" : "px-3 text-[13px]"} font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "color" ? "text-tt-ink" : "text-tt-ink-soft"}`}
             aria-pressed={mode === "color"}
             onClick={selectColorMode}
           >
-            색상으로 설정
+            {inlineLabel ? "색상" : "색상으로 설정"}
           </button>
         </div>
-        {expandToggle ? (
-          <button
-            type="button"
-            className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-40"
-            onClick={expandToggle.onToggle}
-            disabled={mode === "color"}
-            aria-pressed={expandToggle.expanded}
-            aria-label={expandToggle.expanded ? "후보 간단히 보기" : "후보 펼쳐 보기"}
-            title={expandToggle.expanded ? "간단히 보기" : "펼쳐 보기"}
-          >
-            <span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet transition hover:bg-tt-stage" aria-hidden="true">
-              {expandToggle.expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            </span>
-          </button>
-        ) : null}
+        {expandToggle ? <CandidateGridToggle expanded={expandToggle.expanded} onToggle={expandToggle.onToggle} disabled={mode === "color"} /> : null}
       </div>
 
       {mode === "image" ? renderImage({ onCandidateApplied: () => setModeOverride(null) }) : renderColor()}
