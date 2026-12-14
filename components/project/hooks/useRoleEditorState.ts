@@ -55,7 +55,6 @@ type UseRoleEditorStateOptions = {
   /** 전환이 끝난 뒤 화면 상태(선택 슬롯, 열린 시트 등)를 정리한다. */
   onPlatformSwitched?: (next: ThemePlatform) => void;
   /** 슬롯이 바뀌어도 후보 선택을 기본값으로 되돌리지 않게 한다(`ProjectImporterClient`의 슬롯 변경 effect). */
-  skipDefaultSelectionReset?: () => void;
 };
 
 export function useRoleEditorState({
@@ -70,7 +69,6 @@ export function useRoleEditorState({
   isMaterializationPending,
   onSwitchBlocked,
   onPlatformSwitched,
-  skipDefaultSelectionReset,
 }: UseRoleEditorStateOptions) {
   const [seed, setSeed] = useState<RoleDraft | undefined>(undefined);
   // 전환·새로 시작처럼 렌더 전에 곧바로 다음 값을 읽는 곳을 위한 사본.
@@ -126,13 +124,12 @@ export function useRoleEditorState({
       seedRef.current = switched.roleDraft;
       setSeed(switched.roleDraft);
       // 슬롯 목록이 바뀌어도 후보 선택을 기본값으로 되돌리지 않는다. 선택은 정본에서 투영한 값이다.
-      skipDefaultSelectionReset?.();
       replaceDraft(switched.view);
       setPlatform(next);
       onPlatformSwitched?.(next);
       return { ok: true };
     },
-    [getDraft, getSwitchBlock, onPlatformSwitched, onSwitchBlocked, platform, replaceDraft, setPlatform, skipDefaultSelectionReset],
+    [getDraft, getSwitchBlock, onPlatformSwitched, onSwitchBlocked, platform, replaceDraft, setPlatform],
   );
 
   return { roleDraft, seedRoleDraft, getRoleDraft, getSwitchBlock, switchPlatform };

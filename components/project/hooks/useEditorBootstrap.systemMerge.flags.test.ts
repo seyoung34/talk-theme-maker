@@ -64,7 +64,7 @@ function createOptions(overrides: Record<string, unknown> = {}) {
     setSystemCreditCost: vi.fn(), setSystemDescription: vi.fn(), setSystemPriceAmount: vi.fn(), setSystemPricingType: vi.fn(),
     setSystemStatus: vi.fn(), setSystemTags: vi.fn(), setSystemTemplateBundleId: vi.fn(), setSourceSystemTemplateBundleId: vi.fn(),
     setSystemTitle: vi.fn(), setSystemVisibility: vi.fn(), setTemplateId: vi.fn(),
-    replaceDraft: vi.fn(), seedRoleDraft: vi.fn(), skipDefaultSelectionReset: vi.fn(),
+    replaceDraft: vi.fn(), seedRoleDraft: vi.fn(),
     ...overrides,
   };
 }

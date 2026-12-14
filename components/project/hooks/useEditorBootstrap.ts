@@ -65,7 +65,6 @@ type UseEditorBootstrapOptions = {
    * `replaceDraft`와 같은 시점에 불러야 한다. 반대 플랫폼 role은 값이 비어 있고 시작 선택만 채워진다.
    */
   seedRoleDraft?: (roleDraft: RoleDraft | undefined) => void;
-  skipDefaultSelectionReset: () => void;
   /** 반대 variant 조회·수화·합침을 기다릴 최대 시간(ms). 넘기면 이 variant만 연다. 테스트가 줄여 쓴다. */
   systemVariantTimeoutMs?: number;
 };
@@ -105,7 +104,6 @@ export function useEditorBootstrap({
   setTemplateId,
   replaceDraft,
   seedRoleDraft,
-  skipDefaultSelectionReset,
   systemVariantTimeoutMs = defaultSystemVariantTimeoutMs,
 }: UseEditorBootstrapOptions) {
   useEffect(() => {
@@ -132,7 +130,6 @@ export function useEditorBootstrap({
       // 다시 수화되지만 일반 프로젝트에는 그 경로가 없어, 여기서 채우지 않으면 이어하기 직후
       // catalog 타일이 빈 채로 열린다.
       const prepared = await prepareRestoredEditorState(restored, record.source.platform, record.source.templateId, hydrateCatalogPreviewUrls);
-      skipDefaultSelectionReset();
       setTemplateId(record.source.templateId);
       setPlatform(record.source.platform);
       setActiveSection(record.editor.activeSection);
@@ -309,7 +306,6 @@ export function useEditorBootstrap({
             return;
           }
 
-          skipDefaultSelectionReset();
           const normalizedOverrides = normalizeLegacyColorOverrides(savedTemplate.platform, savedTemplate.overrides.colors, savedTemplate.overrides.candidateSelections, {
             templateId: savedTemplate.baseTemplateId,
             template: getThemeTemplate(savedTemplate.baseTemplateId),
@@ -385,7 +381,6 @@ export function useEditorBootstrap({
 
           const baseTemplate = getThemeTemplate(sourceTemplate.baseTemplateId);
           const converted = convertSystemTemplateOverridesByRole({ sourceOverrides: sourceTemplate.overrides, sourceSlots: getThemeSlots(sourceTemplate.platform), targetSlots: getThemeSlots(payload.platform), templateId: sourceTemplate.baseTemplateId, template: baseTemplate });
-          skipDefaultSelectionReset();
           setTemplateId(sourceTemplate.baseTemplateId);
           setPlatform(payload.platform);
           const normalizedOverrides = normalizeLegacyColorOverrides(payload.platform, converted.colors, converted.candidateSelections, {
@@ -446,7 +441,6 @@ export function useEditorBootstrap({
         const prepared = await prepareRestoredEditorState(resolved, startPlatform, savedTemplate.templateId, hydrateCatalogPreviewUrls);
         if (!active) return;
         const restoredDraft = normalizeThemeDraft(prepared.draft);
-        skipDefaultSelectionReset();
         const normalizedOverrides = normalizeLegacyColorOverrides(startPlatform, restoredDraft.colors, restoredDraft.candidateSelections, {
           templateId: savedTemplate.templateId,
           template: getThemeTemplate(savedTemplate.templateId),
@@ -494,7 +488,7 @@ export function useEditorBootstrap({
     setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform,
     setSelectedSlotId, setSystemCreditCost, setSystemDescription, setSystemPriceAmount, setSystemPricingType,
     setSourceSystemTemplateBundleId, setSystemStatus, setSystemTags, setSystemTemplateBundleId, setSystemTitle, setSystemVisibility, setTemplateId,
-    replaceDraft, seedRoleDraft, skipDefaultSelectionReset, systemVariantTimeoutMs,
+    replaceDraft, seedRoleDraft, systemVariantTimeoutMs,
   ]);
 }
 

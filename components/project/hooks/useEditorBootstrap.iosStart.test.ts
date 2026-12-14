@@ -71,7 +71,6 @@ function setupEditor() {
       setSystemTitle: noop, setSystemVisibility: noop, setTemplateId: setTemplateId as never,
       replaceDraft: theme.replaceDraft,
       seedRoleDraft: role.seedRoleDraft,
-      skipDefaultSelectionReset: noop,
     });
     return { platform, templateId, theme, role };
   });
