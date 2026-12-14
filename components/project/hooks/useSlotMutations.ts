@@ -20,7 +20,7 @@ import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } fro
 import type { GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
-import type { BubbleCopyPlan, BubbleEditPatch, DraftCommand, DraftCommandContext, DraftCommandEffect, DraftCommandResult } from "@/lib/theme/project/draftCommands";
+import type { BubbleCopyPlan, DraftCommand, DraftCommandContext, DraftCommandEffect, DraftCommandResult } from "@/lib/theme/project/draftCommands";
 import { materializeFile, type createLatestRequestTracker } from "@/lib/theme/project/materializeFile";
 import { getBubblePairRole, getSlotCandidates } from "@/lib/theme/project/state";
 import { isOwnCandidate, ownedId } from "@/lib/theme/role/ownedId";
@@ -311,23 +311,17 @@ export function useSlotMutations(options: SlotMutationsOptions) {
     return true;
   };
 
-  /** 마커·인셋·스트레치는 레거시 좌표라 쓰면 `bubbleGeometry`를 지운다. 데스크톱·모바일이 같은 규칙을 쓴다. */
-  const commitLegacyBubbleEdit = (editType: string, edit: BubbleEditPatch) => {
-    if (!selectedSlot) return;
-    runCommand({ type: "set-bubble-edit", slotId: selectedSlot.id, edit }, commandContext());
-    scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: editType });
-  };
-
   const changeBubbleFlipX = (next: boolean) => {
     if (!selectedSlot) return;
-    runCommand({ type: "set-bubble-edit", slotId: selectedSlot.id, edit: { kind: "flip-x", value: next } }, commandContext());
+    runCommand({ type: "set-bubble-edit", slotId: selectedSlot.id, edit: { flipX: next } }, commandContext());
     scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "flip" });
   };
 
   const changeBubbleGeometry = (geometry: BubbleGeometry) => {
     if (!selectedSlot) return;
-    const result = runCommand({ type: "set-bubble-edit", slotId: selectedSlot.id, edit: { kind: "geometry", geometry } }, commandContext());
+    const result = runCommand({ type: "set-bubble-edit", slotId: selectedSlot.id, edit: { geometry } }, commandContext());
     reactToDraftEffects(selectedSlot, result.effects);
+    scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "geometry" });
   };
 
   return {
@@ -340,7 +334,6 @@ export function useSlotMutations(options: SlotMutationsOptions) {
     requestBubbleCopyToPair,
     selectAdminAsset,
     applyBubbleDesign,
-    commitLegacyBubbleEdit,
     changeBubbleFlipX,
     changeBubbleGeometry,
   };

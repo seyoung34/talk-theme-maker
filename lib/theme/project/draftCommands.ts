@@ -57,15 +57,15 @@ export type BubbleCopyPlan =
   | { kind: "fetched-upload"; entry: SlotUploadEntry };
 
 /**
- * 말풍선 좌표 한 종류를 쓴다. 마커·인셋·스트레치는 레거시 좌표라 쓰면 `bubbleGeometry`를 지운다
- * (geometry가 있으면 레거시 값은 읽히지 않기 때문). geometry와 flip은 서로 건드리지 않는다.
+ * 말풍선 편집 결과. 편집기는 `bubbleGeometry`(+`bubbleFlipX`)만 쓴다.
+ *
+ * - `geometry`를 쓰면 같은 슬롯의 레거시 `bubbleMarkers/Insets/Stretch`를 같은 transition에서 지운다
+ *   (geometry가 있으면 레거시 값은 읽히지 않고, 남겨 두면 geometry를 지울 때 옛 값이 되살아난다).
+ * - `geometry: null`은 이 슬롯의 말풍선 좌표(geometry·레거시)를 모두 비운다. 반전은 건드리지 않는다.
+ * - `flipX`는 좌표와 독립이다. 같은 patch에 함께 실을 수 있다.
+ * - 레거시 3종은 읽기 호환 전용이다. 이미 저장된 값은 사용자가 수정·적용하기 전까지 그대로 둔다.
  */
-export type BubbleEditPatch =
-  | { kind: "geometry"; geometry: BubbleGeometry }
-  | { kind: "markers"; markers: Markers }
-  | { kind: "insets"; insets: Insets }
-  | { kind: "stretch"; stretch: StretchPoint }
-  | { kind: "flip-x"; value: boolean };
+export type BubbleEditPatch = { geometry?: BubbleGeometry | null; flipX?: boolean };
 
 export type DraftCommand =
   /** `uploadSlot`/`uploadEditedSlot`. 새 업로드를 붙이고 바로 선택한다. */
@@ -418,23 +418,23 @@ export function applyDraftCommand(draft: ThemeDraft, command: DraftCommand, ctx:
       const { edit } = command;
       let next = draft;
       const effects: DraftCommandEffect[] = [];
-      switch (edit.kind) {
-        case "geometry":
-          next = { ...next, bubbleGeometry: { ...next.bubbleGeometry, [slot.id]: edit.geometry } };
-          effects.push("bubble-source-changed");
-          break;
-        case "markers":
-          next = { ...next, bubbleGeometry: omitSlotValue(next.bubbleGeometry, slot.id), bubbleMarkers: { ...next.bubbleMarkers, [slot.id]: edit.markers } };
-          break;
-        case "insets":
-          next = { ...next, bubbleGeometry: omitSlotValue(next.bubbleGeometry, slot.id), bubbleInsets: { ...next.bubbleInsets, [slot.id]: edit.insets } };
-          break;
-        case "stretch":
-          next = { ...next, bubbleGeometry: omitSlotValue(next.bubbleGeometry, slot.id), bubbleStretch: { ...next.bubbleStretch, [slot.id]: edit.stretch } };
-          break;
-        case "flip-x":
-          next = { ...next, bubbleFlipX: edit.value ? { ...next.bubbleFlipX, [slot.id]: true } : omitSlotValue(next.bubbleFlipX, slot.id) };
-          break;
+      if (edit.geometry !== undefined) {
+        const legacyCleared = {
+          bubbleMarkers: omitSlotValue(next.bubbleMarkers, slot.id),
+          bubbleInsets: omitSlotValue(next.bubbleInsets, slot.id),
+          bubbleStretch: omitSlotValue(next.bubbleStretch, slot.id),
+        };
+        next = {
+          ...next,
+          ...legacyCleared,
+          bubbleGeometry: edit.geometry === null
+            ? omitSlotValue(next.bubbleGeometry, slot.id)
+            : { ...next.bubbleGeometry, [slot.id]: edit.geometry },
+        };
+        effects.push("bubble-source-changed");
+      }
+      if (edit.flipX !== undefined) {
+        next = { ...next, bubbleFlipX: edit.flipX ? { ...next.bubbleFlipX, [slot.id]: true } : omitSlotValue(next.bubbleFlipX, slot.id) };
       }
       return withTouched(next, [slot.role], effects);
     }
