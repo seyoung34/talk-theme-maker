@@ -153,10 +153,7 @@ async function renderReadyEditor() {
   const view = createInitialThemeDraft("ios", "basic");
   renderResult = render(<ProjectImporterClient mode="user" />);
   await act(async () => {
-    harness.bootstrap!.setTemplateId("basic" as never);
-    harness.bootstrap!.setPlatform("ios" as never);
-    harness.bootstrap!.replaceDraft(view as never);
-    harness.bootstrap!.seedRoleDraft?.(createRoleDraftFromView(view, "ios", "basic") as never);
+    harness.bootstrap!.onRestored({ templateId: "basic", platform: "ios", draft: view, roleDraft: createRoleDraftFromView(view, "ios", "basic") } as never);
     harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
     harness.bootstrap!.onAutosaveArmed(null as never);
   });

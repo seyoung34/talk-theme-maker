@@ -95,6 +95,12 @@ function stubSession(isAdmin: boolean) {
   }));
 }
 
+/** 부트스트랩이 복원 결과를 넘기는 것과 같은 모양으로 상태를 바꾼다. 안 넘긴 필드는 기본 Android 초안이다. */
+function restoreState(state: Record<string, unknown>) {
+  const platform = (state.platform as ThemePlatform | undefined) ?? "android";
+  harness.bootstrap!.onRestored({ templateId: "basic", platform, draft: createInitialThemeDraft(platform, "basic"), ...state } as never);
+}
+
 async function renderEditor({
   env = flagsOn,
   isAdmin = true,
@@ -110,15 +116,15 @@ async function renderEditor({
   render(<ProjectImporterClient mode={mode} />);
   const view = createInitialThemeDraft(platform, "basic");
   await act(async () => {
-    harness.bootstrap!.setTemplateId("basic" as never);
-    harness.bootstrap!.setPlatform(platform as never);
-    harness.bootstrap!.replaceDraft(view as never);
-    harness.bootstrap!.seedRoleDraft?.(createRoleDraftFromView(view, platform, "basic") as never);
-    if (systemTemplate) {
-      // "merged": 양쪽 variant를 합쳐 연 경우(3a). 합침 표시가 있어야 저장 없이 전환할 수 있다.
-      const roleMerge = systemTemplate === "merged" ? { roleMerge: { variantIds: { android: "system-template:x", ios: "system-template:y" } } } : {};
-      harness.bootstrap!.setActiveSystemTemplate({ id: "system-template:x", title: "x", tags: [], status: "published", visibility: "public", pricingType: "free", ...roleMerge } as never);
-    }
+    // "merged": 양쪽 variant를 합쳐 연 경우(3a). 합침 표시가 있어야 저장 없이 전환할 수 있다.
+    const roleMerge = systemTemplate === "merged" ? { roleMerge: { variantIds: { android: "system-template:x", ios: "system-template:y" } } } : {};
+    harness.bootstrap!.onRestored({
+      templateId: "basic",
+      platform,
+      draft: view,
+      roleDraft: createRoleDraftFromView(view, platform, "basic"),
+      ...(systemTemplate ? { activeSystemTemplate: { id: "system-template:x", title: "x", tags: [], status: "published", visibility: "public", pricingType: "free", ...roleMerge } } : {}),
+    } as never);
     harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
     harness.bootstrap!.onAutosaveArmed(null as never);
   });
@@ -181,12 +187,12 @@ describe("플랫폼 토글 노출 조건", () => {
   it("keeps restored AI provenance across platform toggles and clears it on template changes", async () => {
     await renderEditor();
     const provenance = { schema: 1, jobId: "restored", appliedRevision: 2, baseline: {}, appliedAt: new Date().toISOString() };
-    act(() => harness.bootstrap!.onAiProjectRestore(provenance as never));
+    act(() => restoreState({ aiProject: provenance }));
     const aiExport = () => harness.exportOptions as { aiProvenance?: { appliedRevision: number } | null };
     expect(aiExport().aiProvenance?.appliedRevision).toBe(2);
     await userEvent.click(screen.getByRole("button", { name: "iOS" }));
     expect(aiExport().aiProvenance?.appliedRevision).toBe(2);
-    act(() => harness.bootstrap!.setActiveSystemTemplate({ id: "system-template:changed", title: "changed", tags: [], status: "published", visibility: "public", pricingType: "free" } as never));
+    act(() => restoreState({ platform: "ios", activeSystemTemplate: { id: "system-template:changed", title: "changed", tags: [], status: "published", visibility: "public", pricingType: "free" } }));
     expect(aiExport().aiProvenance).toBeNull();
   });
   it("Android 패턴 선택 뒤 iOS 미리보기는 숫자 모드를 받는다", async () => {
@@ -312,7 +318,7 @@ describe("플랫폼 토글 동작", () => {
 
   it("내 템플릿으로 저장한 뒤에는 시스템 템플릿에서 시작했어도 전환할 수 있다", async () => {
     await renderEditor({ systemTemplate: true });
-    await act(async () => { harness.bootstrap!.setActiveUserTemplate({ id: "u1", name: "mine", createdAt: 1 } as never); });
+    await act(async () => { restoreState({ activeUserTemplate: { id: "u1", name: "mine", createdAt: 1 } }); });
     expect((screen.getByRole("button", { name: "iOS" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByRole("status")).toBeNull();
   });

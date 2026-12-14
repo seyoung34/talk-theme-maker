@@ -1,0 +1,183 @@
+"use client";
+
+import type { ComponentProps, Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import dynamic from "next/dynamic";
+import { MobileAiSheetContent } from "@/components/project/MobileAiSheetContent";
+import { MobileEditActionBar } from "@/components/project/MobileEditActionBar";
+import { MobileEditActionRail } from "@/components/project/MobileEditActionRail";
+import { MobileEditSheet, type MobileSheetSnap } from "@/components/project/MobileEditSheet";
+import { MobileGroupSlotList } from "@/components/project/MobileGroupSlotList";
+import { MobileScaledPreview } from "@/components/project/MobileScaledPreview";
+import { MobileSectionNav } from "@/components/project/MobileSectionNav";
+import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
+import { ProjectPreviewPanel } from "@/components/project/ProjectPreviewPanel";
+import type { EditorNavigation } from "@/components/project/hooks/useEditorNavigation";
+import type { EditorAiBindings, EditorHeaderBindings, EditorListBindings, EditorReviewBindings } from "@/components/project/layout/editorLayoutTypes";
+
+const AiSidePanel = dynamic(() => import("@/components/project/AiSidePanel").then((module) => module.AiSidePanel), { ssr: false, loading: () => null });
+const LocalReviewPanel = dynamic(() => import("@/components/project/LocalReviewPanel").then((module) => module.LocalReviewPanel), { ssr: false, loading: () => null });
+
+/** 모바일 하단 시트와 프리뷰 영역이 함께 읽는 시트 상태. */
+export type EditorMobileSheetBindings = {
+  mode: "edit" | "ai";
+  setMode: Dispatch<SetStateAction<"edit" | "ai">>;
+  snap: MobileSheetSnap;
+  setSnap: Dispatch<SetStateAction<MobileSheetSnap>>;
+  dragging: boolean;
+  setDragging: (dragging: boolean) => void;
+  /** 시트가 올라와 가로 헤더 밴드를 접었는가. */
+  raised: boolean;
+  /** rail은 스냅이 확정된 뒤에만 띄운다. */
+  actionRailVisible: boolean;
+  previewClearance: string;
+  previewAreaRef: RefObject<HTMLDivElement | null>;
+};
+
+export type EditorMobileLayoutProps = {
+  nav: EditorNavigation;
+  header: EditorHeaderBindings;
+  ai: EditorAiBindings;
+  list: EditorListBindings;
+  review: EditorReviewBindings;
+  sheet: EditorMobileSheetBindings;
+  previewProps: ComponentProps<typeof ProjectPreviewPanel>;
+  passcodeMode: "number" | "pattern";
+  setPasscodeMode: (mode: "number" | "pattern") => void;
+  /** 모바일 편집 패널(`MobileQuickEditPanel`). */
+  mobileEditPanel: ReactNode;
+};
+
+/** 모바일 레이아웃: 액션 바 + 프리뷰 + 하단 편집 시트. 상태는 모두 호출부가 가진다. */
+export function EditorMobileLayout({ nav, header: headerBindings, ai, list, review, sheet, previewProps, passcodeMode, setPasscodeMode, mobileEditPanel }: EditorMobileLayoutProps) {
+  const { activeSection, activeGroup, previewSection, setPreviewSection, groups, visibleSlots, visibleCompatibilitySlots, localReviewOpen, setLocalReviewOpen, selectedSlot, selectSection, selectGroup, selectPreviewSlot, requestMobileSlotChange } = nav;
+  const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport } = headerBindings;
+  const { aiJob, readyResultKey, lastAiJobId, aiSummary, showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn, sidePanelProps: aiSidePanelProps, loginRequired: aiLoginRequired, clearPreview } = ai;
+  const { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings, adminAssetsWithPreview } = list;
+  const { showLocalReview, localReviewReport } = review;
+  const { mode: mobileSheetMode, setMode: setMobileSheetMode, snap: mobileSheetSnap, setSnap: setMobileSheetSnap, dragging: mobileSheetDragging, setDragging: setMobileSheetDragging, raised: mobileSheetRaised, actionRailVisible: mobileActionRailVisible, previewClearance: mobilePreviewClearance, previewAreaRef: mobilePreviewAreaRef } = sheet;
+  return (
+    <div className="flex flex-col h-full min-h-0 overflow-hidden">
+      <MobileEditActionBar
+        visible={!mobileSheetRaised}
+        isAdminMode={isAdminMode}
+        isSaving={isAdminMode ? isSavingSystemTemplate : isSavingTemplate}
+        isExporting={isExporting}
+        isPreparingExport={isPreparingExport}
+        templateName={displayTemplateName}
+        onNameChange={renameProject}
+        autosaveStatus={autosaveStatus}
+        autosaveSavedAt={autosaveSavedAt}
+        platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
+        aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+        onBack={requestExit}
+        onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
+        onExport={() => requestExport()}
+      />
+      <div
+        ref={mobilePreviewAreaRef}
+        className="relative flex-1 min-h-0 overflow-hidden"
+        style={{
+          paddingBottom: mobilePreviewClearance,
+          transition: mobileSheetDragging ? "none" : "padding-bottom var(--tt-time-panel-enter) var(--tt-ease-layout)",
+        }}
+      >
+        {showAiSettings && roleDraftEnabled && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? <div className="pointer-events-none absolute inset-x-16 top-1 z-10 text-center" aria-live="polite"><span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>{aiJob.progress.busy ? <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text}><span className="tt-header-generation-bar" /></span> : null}</div> : null}
+        <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetDragging}>
+          <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} deviceFrame className="w-full h-full" />
+        </MobileScaledPreview>
+        {activeSection === "passcode" && platform === "android" ? <div className="absolute left-1 z-20" style={{ bottom: `calc(${mobilePreviewClearance} + 0.5rem)` }}><PasscodeModeControls mobile visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
+        {mobileActionRailVisible ? (
+          <MobileEditActionRail
+            snap={mobileSheetSnap}
+            platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
+            aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+            isAdminMode={isAdminMode}
+            isSaving={isAdminMode ? isSavingSystemTemplate : isSavingTemplate}
+            isExporting={isExporting}
+            isPreparingExport={isPreparingExport}
+            autosaveStatus={autosaveStatus}
+            autosaveSavedAt={autosaveSavedAt}
+            onBack={requestExit}
+            onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
+            onExport={() => requestExport()}
+          />
+        ) : null}
+      </div>
+      <MobileEditSheet
+        snap={mobileSheetSnap}
+        aiMode={mobileSheetMode === "ai"}
+        onSnapChange={setMobileSheetSnap}
+        liveHeightTargetRef={mobilePreviewAreaRef}
+        onDraggingChange={setMobileSheetDragging}
+        ariaLabel={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
+      >
+        {showAiEntry ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
+          <MobileAiSheetContent>
+            {isSignedIn ? <AiSidePanel {...aiSidePanelProps} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { clearPreview(); setMobileSheetMode("edit"); }} /> : aiLoginRequired}
+          </MobileAiSheetContent>
+        </div> : null}
+        {mobileSheetMode === "edit" ? <>
+        <div className="shrink-0">
+          <MobileSectionNav
+            activeSection={activeSection}
+            slots={authoringSlots}
+            onSelectSection={selectSection}
+            localReview={
+              showLocalReview
+                ? {
+                    active: localReviewOpen,
+                    onSelect: () => {
+                      setLocalReviewOpen(true);
+                      setMobileSheetSnap((current) => (current === "collapsed" ? "half" : current));
+                    },
+                  }
+                : undefined
+            }
+          />
+        </div>
+        {mobileSheetSnap !== "collapsed" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
+            {showLocalReview && localReviewOpen && localReviewReport ? (
+              <LocalReviewPanel
+                report={localReviewReport}
+                aiSummary={aiSummary}
+                lastAiJobId={lastAiJobId}
+                previewSection={previewSection}
+                onPreviewSection={setPreviewSection}
+                onGoToSlot={selectPreviewSlot}
+              />
+            ) : (
+            <div className="grid gap-3 pb-2">
+              <MobileGroupSlotList
+                groups={groups}
+                activeGroup={activeGroup}
+                onSelectGroup={selectGroup}
+                slots={visibleSlots}
+                compatibilitySlots={visibleCompatibilitySlots}
+                allSlots={slots}
+                selectedSlotId={selectedSlot?.id}
+                uploads={uploads}
+                colors={colors}
+                selections={candidateSelections}
+                templateId={templateId}
+                template={activeTemplate}
+                adminAssets={adminAssetsWithPreview}
+                contrastWarnings={contrastWarnings}
+                onSelectSlot={requestMobileSlotChange}
+              />
+              {selectedSlot ? (
+                <div className="border-t border-tt-line py-3">{mobileEditPanel}</div>
+              ) : null}
+            </div>
+            )}
+          </div>
+        ) : (
+          <div className="sr-only" aria-live="polite">
+            편집 패널이 섹션 선택 상태로 접혔습니다.
+          </div>
+        )}
+        </> : null}
+      </MobileEditSheet>
+    </div>
+  );
+}

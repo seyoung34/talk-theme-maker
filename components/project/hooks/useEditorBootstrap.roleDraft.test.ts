@@ -22,6 +22,7 @@ vi.mock("@/lib/theme/userTemplates", () => ({ getUserTemplate: (...args: unknown
 vi.mock("@/lib/theme/project/catalogPreviewHydration", () => ({ hydrateCatalogPreviewUrls: vi.fn(async (uploads: unknown) => uploads) }));
 vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { getMetadata: vi.fn(), get: vi.fn() } }));
 
+import type { EditorRestoredState } from "@/components/project/editorTypes";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { buildRoleDraftFields } from "@/lib/theme/role/persistence";
@@ -42,12 +43,9 @@ function createOptions() {
     onAutosaveArmed: vi.fn(),
     onAutosaveRestored: vi.fn(),
     resumeToken: null as string | null,
-    setActiveGroup: vi.fn(), setActiveSection: vi.fn(), setActiveSystemTemplate: vi.fn(), setActiveUserTemplate: vi.fn(),
-    setInitialLoadState: vi.fn(), setNotice: vi.fn(), setPlatform: vi.fn(), setSelectedSlotId: vi.fn(),
-    setSystemCreditCost: vi.fn(), setSystemDescription: vi.fn(), setSystemPriceAmount: vi.fn(), setSystemPricingType: vi.fn(),
-    setSystemStatus: vi.fn(), setSystemTags: vi.fn(), setSystemTemplateBundleId: vi.fn(), setSourceSystemTemplateBundleId: vi.fn(),
-    setSystemTitle: vi.fn(), setSystemVisibility: vi.fn(), setTemplateId: vi.fn(),
-    replaceDraft: vi.fn(), seedRoleDraft: vi.fn(),
+    onRestored: vi.fn(),
+    setInitialLoadState: vi.fn(), setNotice: vi.fn(),
+    roleDraftEnabled: true,
   };
 }
 
@@ -59,8 +57,9 @@ function androidRecordFields() {
   return { draft, ...buildRoleDraftFields(draft, "android", base) };
 }
 
-const seededRoleDraft = (options: ReturnType<typeof createOptions>) => options.seedRoleDraft.mock.calls.at(-1)?.[0] as RoleDraft | undefined;
-const replacedDraft = (options: ReturnType<typeof createOptions>) => options.replaceDraft.mock.calls.at(-1)?.[0] as ThemeDraft;
+const lastRestored = (options: ReturnType<typeof createOptions>) => options.onRestored.mock.calls.at(-1)?.[0] as EditorRestoredState;
+const seededRoleDraft = (options: ReturnType<typeof createOptions>) => lastRestored(options).roleDraft as RoleDraft | undefined;
+const replacedDraft = (options: ReturnType<typeof createOptions>) => lastRestored(options).draft as ThemeDraft;
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
@@ -93,7 +92,7 @@ describe("useEditorBootstrap: 정본(RoleDraft) 불러오기 (읽기 플래그 �
     const iosSlotIds = new Set(getThemeSlots("ios").map((slot) => slot.id));
     expect(Object.keys(view.candidateSelections).length).toBeGreaterThan(0);
     expect(Object.keys(view.candidateSelections).every((id) => iosSlotIds.has(id))).toBe(true);
-    expect(options.setPlatform).toHaveBeenCalledWith("ios");
+    expect(lastRestored(options).platform).toBe("ios");
 
     // Seed selections match the iOS view, including shared automatic roles.
     const expected = createRoleDraftFromView(createInitialThemeDraft("ios", "basic"), "ios", "basic");
@@ -114,7 +113,7 @@ describe("useEditorBootstrap: 정본(RoleDraft) 불러오기 (읽기 플래그 �
     });
     const options = createOptions();
     renderHook(() => useEditorBootstrap(options as never));
-    await waitFor(() => expect(options.setActiveUserTemplate).toHaveBeenCalled());
+    await waitFor(() => expect(options.onRestored).toHaveBeenCalledWith(expect.objectContaining({ activeUserTemplate: expect.anything() })));
     expect(seededRoleDraft(options)?.colors[iosOnlyColorRole]).toBe("#FF123456");
     const iosSlot = roleToSlot(iosOnlyColorRole, "ios")!;
     expect(Object.keys(replacedDraft(options).colors)).not.toContain(iosSlot.id);
@@ -164,14 +163,14 @@ describe("useEditorBootstrap: 정본(RoleDraft) 불러오기 (읽기 플래그 �
     expect(seededRoleDraft(options)?.colors[iosOnlyColorRole]).toBeUndefined();
   });
 
-  it("seedRoleDraft를 넘기지 않으면(플래그 꺼짐) 지금과 같이 정본 없이 뷰만 바꾼다", async () => {
+  it("roleDraftEnabled가 꺼져 있으면(플래그 꺼짐) 지금과 같이 정본 없이 뷰만 바꾼다", async () => {
     vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "0");
     takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", editMode: "user" });
     const options = createOptions();
-    const withoutSeed: Omit<typeof options, "seedRoleDraft"> & { seedRoleDraft?: undefined } = { ...options, seedRoleDraft: undefined };
-    renderHook(() => useEditorBootstrap(withoutSeed as never));
+    const withoutRoleDraft = { ...options, roleDraftEnabled: false };
+    renderHook(() => useEditorBootstrap(withoutRoleDraft as never));
     await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
-    expect(options.replaceDraft).toHaveBeenCalled();
-    expect(options.seedRoleDraft).not.toHaveBeenCalled();
+    expect(options.onRestored).toHaveBeenCalled();
+    expect(options.onRestored.mock.calls.every(([state]) => !("roleDraft" in state))).toBe(true);
   });
 });

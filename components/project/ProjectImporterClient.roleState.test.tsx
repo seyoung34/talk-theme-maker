@@ -106,10 +106,7 @@ const debug = () => (window as unknown as { __editorDebug: Debug }).__editorDebu
 async function loadPlatform(platform: ThemePlatform) {
   const view = createInitialThemeDraft(platform, "basic");
   await act(async () => {
-    harness.bootstrap!.setTemplateId("basic" as never);
-    harness.bootstrap!.setPlatform(platform as never);
-    harness.bootstrap!.replaceDraft(view as never);
-    harness.bootstrap!.seedRoleDraft!(createRoleDraftFromView(view, platform, "basic") as never);
+    harness.bootstrap!.onRestored({ templateId: "basic", platform: platform, draft: view, roleDraft: createRoleDraftFromView(view, platform, "basic") } as never);
     harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
     harness.bootstrap!.onAutosaveArmed(null as never);
   });
@@ -122,10 +119,7 @@ async function loadIosStateWithHiddenAndroidValue() {
   const roleDraft: RoleDraft = createRoleDraftFromView(iosView, "ios", "basic");
   roleDraft.colors[androidOnlyRole] = "#FF334455";
   await act(async () => {
-    harness.bootstrap!.setTemplateId("basic" as never);
-    harness.bootstrap!.setPlatform("ios" as never);
-    harness.bootstrap!.replaceDraft(iosView as never);
-    harness.bootstrap!.seedRoleDraft!(roleDraft as never);
+    harness.bootstrap!.onRestored({ templateId: "basic", platform: "ios", draft: iosView, roleDraft: roleDraft } as never);
     harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
     harness.bootstrap!.onAutosaveArmed(null as never);
   });

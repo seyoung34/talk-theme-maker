@@ -30,6 +30,7 @@ vi.mock("@/lib/theme/systemTemplates", () => ({
   },
 }));
 
+import type { EditorRestoredState } from "@/components/project/editorTypes";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
@@ -70,20 +71,18 @@ function createOptions(overrides: Record<string, unknown> = {}) {
     onAutosaveArmed: vi.fn(),
     onAutosaveRestored: vi.fn(),
     resumeToken: null as string | null,
-    setActiveGroup: vi.fn(), setActiveSection: vi.fn(), setActiveSystemTemplate: vi.fn(), setActiveUserTemplate: vi.fn(),
-    setInitialLoadState: vi.fn(), setNotice: vi.fn(), setPlatform: vi.fn(), setSelectedSlotId: vi.fn(),
-    setSystemCreditCost: vi.fn(), setSystemDescription: vi.fn(), setSystemPriceAmount: vi.fn(), setSystemPricingType: vi.fn(),
-    setSystemStatus: vi.fn(), setSystemTags: vi.fn(), setSystemTemplateBundleId: vi.fn(), setSourceSystemTemplateBundleId: vi.fn(),
-    setSystemTitle: vi.fn(), setSystemVisibility: vi.fn(), setTemplateId: vi.fn(),
-    replaceDraft: vi.fn(), seedRoleDraft: vi.fn(),
+    onRestored: vi.fn(),
+    setInitialLoadState: vi.fn(), setNotice: vi.fn(),
+    roleDraftEnabled: true,
     ...overrides,
   };
 }
 type Options = ReturnType<typeof createOptions>;
 
-const seeded = (options: Options) => options.seedRoleDraft.mock.calls.at(-1)?.[0] as RoleDraft | undefined;
-const replaced = (options: Options) => options.replaceDraft.mock.calls.at(-1)?.[0] as ThemeDraft;
-const activeSystemTemplate = (options: Options) => options.setActiveSystemTemplate.mock.calls.at(-1)?.[0] as { roleMerge?: { variantIds: Record<string, string> } } | null;
+const lastRestored = (options: Options) => options.onRestored.mock.calls.at(-1)?.[0] as EditorRestoredState;
+const seeded = (options: Options) => lastRestored(options).roleDraft as RoleDraft | undefined;
+const replaced = (options: Options) => lastRestored(options).draft as ThemeDraft;
+const activeSystemTemplate = (options: Options) => lastRestored(options).activeSystemTemplate as { roleMerge?: { variantIds: Record<string, string> } } | null;
 
 async function open(platform: ThemePlatform, options: Options) {
   takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform, systemTemplateId: platform === "android" ? "v-android" : "v-ios", systemTemplateBundleId: "bundle-1", editMode: "user" });
@@ -121,10 +120,9 @@ describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽�
   });
 
   it("Android variant를 열면 같은 bundle의 iOS variant를 읽어 합치고, iOS 전용 값은 숨겨진 채 보존된다", async () => {
-    const onProjectNameRestore = vi.fn();
-    const options = createOptions({ onProjectNameRestore });
+    const options = createOptions();
     await open("android", options);
-    expect(onProjectNameRestore).toHaveBeenCalledWith(null);
+    expect(options.onRestored).toHaveBeenCalledWith(expect.objectContaining({ projectName: null }));
 
     expect(getVariantMetadataByBundle).toHaveBeenCalledWith("bundle-1", "ios");
     const roleDraft = seeded(options)!;
@@ -162,8 +160,8 @@ describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽�
     expect(activeSystemTemplate(options)?.roleMerge?.variantIds).toEqual({ android: "v-android", ios: "v-ios" });
   });
 
-  it("읽기 플래그가 꺼져 있으면(seedRoleDraft 없음) 반대 variant를 조회하지 않고 이전과 같은 뷰를 쓴다", async () => {
-    const options = createOptions({ seedRoleDraft: undefined });
+  it("읽기 플래그가 꺼져 있으면(roleDraftEnabled 꺼짐) 반대 variant를 조회하지 않고 이전과 같은 뷰를 쓴다", async () => {
+    const options = createOptions({ roleDraftEnabled: false });
     await open("android", options);
     expect(getVariantMetadataByBundle).not.toHaveBeenCalled();
     expect(options.hydratePreviewUploads).toHaveBeenCalledTimes(1);
@@ -284,9 +282,9 @@ describe("useEditorBootstrap: 합쳐 연 시스템 템플릿의 자동 저장 �
     const options = createOptions({ mode, resumeToken: kind === "recovery" ? "token" : null });
     renderHook(() => useEditorBootstrap(options as never));
     await waitFor(() => expect(kind === "autosave" ? options.onAutosaveRestored : options.onRecoveryRestored).toHaveBeenCalled());
-    const restored = options.setActiveSystemTemplate.mock.lastCall?.[0];
-    expect(restored.roleMerge.editorBaseline).toBeUndefined();
-    expect(restored.roleMerge.variantIds).toEqual(template.roleMerge.variantIds);
+    const restored = lastRestored(options).activeSystemTemplate!;
+    expect(restored.roleMerge!.editorBaseline).toBeUndefined();
+    expect(restored.roleMerge!.variantIds).toEqual(template.roleMerge.variantIds);
     const persistence = renderHook(() => useTemplatePersistence({ ...options, activeSystemTemplate: restored, activeUserTemplate: null, bubbleGeometry: {}, bubbleInsets: {}, bubbleMarkers: {}, bubbleStretch: {}, bubbleFlipX: {}, bubbleDesigns: {}, bubbleDecorationSources: {}, candidateSelections: {}, colors: {}, ensureSystemTemplateUploadsHydrated: async () => ({}), getRoleDraft: () => roleDraft, isAdminMode: true, platform: "android", saveMode: "overwrite", saveName: "", setSaveDialogOpen: vi.fn(), setSystemSaveDialogOpen: vi.fn(), sourceSystemTemplateBundleId: null, systemCreditCost: "", systemDescription: "", systemPriceAmount: "", systemPricingType: "free", systemStatus: "draft", systemTags: "", systemTemplateBundleId: "bundle-1", systemTitle: "봄", systemVisibility: "private", templateId: "basic" } as never));
     await act(async () => { await persistence.result.current.saveSystemTemplate(); });
     expect(saveSystem).toHaveBeenCalledOnce();
@@ -318,8 +316,7 @@ describe("useEditorBootstrap: 합쳐 연 시스템 템플릿의 자동 저장 �
 });
 
 it("resets an inline name override when restoring a recovery template", async () => {
-  const onProjectNameRestore = vi.fn();
-  const options = createOptions({ resumeToken: "recovery", onProjectNameRestore });
+  const options = createOptions({ resumeToken: "recovery" });
   readRecoveryDraft.mockResolvedValue({
     editor: { templateId: "basic", platform: "android", activeSection: "main", activeGroup: "background", activeUserTemplate: { id: "saved", name: "복구 이름", createdAt: 1 } },
     draft: createInitialThemeDraft("android", "basic"),
@@ -327,6 +324,6 @@ it("resets an inline name override when restoring a recovery template", async ()
   });
   renderHook(() => useEditorBootstrap(options as never));
   await waitFor(() => expect(options.onRecoveryRestored).toHaveBeenCalled());
-  expect(onProjectNameRestore).toHaveBeenCalledWith(null);
-  expect(options.setActiveUserTemplate).toHaveBeenCalledWith(expect.objectContaining({ name: "복구 이름" }));
+  expect(options.onRestored).toHaveBeenCalledWith(expect.objectContaining({ projectName: null }));
+  expect(options.onRestored).toHaveBeenCalledWith(expect.objectContaining({ activeUserTemplate: expect.objectContaining({ name: "복구 이름" }) }));
 });

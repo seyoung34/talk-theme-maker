@@ -73,6 +73,7 @@ export function useAdminTemplateForm({ isAdminMode }: { isAdminMode: boolean }) 
 
   return {
     metadata,
+    applyMetadata,
     initializedRef,
     resetToDefault,
     initializeForDialog,

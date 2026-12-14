@@ -36,12 +36,8 @@ function createOptions() {
     onAutosaveArmed: vi.fn(),
     onAutosaveRestored: vi.fn(),
     resumeToken: null,
-    setActiveGroup: vi.fn(), setActiveSection: vi.fn(), setActiveSystemTemplate: vi.fn(), setActiveUserTemplate: vi.fn(),
-    setInitialLoadState: vi.fn(), setNotice: vi.fn(), setPlatform: vi.fn(), setSelectedSlotId: vi.fn(),
-    setSystemCreditCost: vi.fn(), setSystemDescription: vi.fn(), setSystemPriceAmount: vi.fn(), setSystemPricingType: vi.fn(),
-    setSystemStatus: vi.fn(), setSystemTags: vi.fn(), setSystemTemplateBundleId: vi.fn(), setSourceSystemTemplateBundleId: vi.fn(),
-    setSystemTitle: vi.fn(), setSystemVisibility: vi.fn(), setTemplateId: vi.fn(),
-    replaceDraft: vi.fn(),
+    onRestored: vi.fn(),
+    setInitialLoadState: vi.fn(), setNotice: vi.fn(),
   };
 }
 
@@ -84,7 +80,8 @@ function recoveryRecord(sourceSystemTemplateBundleId?: string) {
 }
 
 function lastOrigin(options: ReturnType<typeof createOptions>) {
-  return options.setSourceSystemTemplateBundleId.mock.calls.at(-1)?.[0];
+  const origins = options.onRestored.mock.calls.map(([state]) => state.sourceSystemTemplateBundleId).filter((value) => value !== undefined);
+  return origins.at(-1);
 }
 
 beforeEach(() => {
@@ -101,7 +98,7 @@ describe("useEditorBootstrap 시스템 템플릿 출처 복원", () => {
     const options = createOptions();
     renderHook(() => useEditorBootstrap(options as never));
 
-    await waitFor(() => expect(options.setActiveUserTemplate).toHaveBeenCalledWith(expect.objectContaining({ id: "user-template:1" })));
+    await waitFor(() => expect(options.onRestored).toHaveBeenCalledWith(expect.objectContaining({ activeUserTemplate: expect.objectContaining({ id: "user-template:1" }) })));
     expect(lastOrigin(options)).toBe(bundleA);
   });
 
@@ -111,7 +108,7 @@ describe("useEditorBootstrap 시스템 템플릿 출처 복원", () => {
     const options = createOptions();
     renderHook(() => useEditorBootstrap(options as never));
 
-    await waitFor(() => expect(options.setActiveUserTemplate).toHaveBeenCalled());
+    await waitFor(() => expect(options.onRestored).toHaveBeenCalledWith(expect.objectContaining({ activeUserTemplate: expect.anything() })));
     expect(lastOrigin(options)).toBeNull();
   });
 
@@ -121,7 +118,7 @@ describe("useEditorBootstrap 시스템 템플릿 출처 복원", () => {
     renderHook(() => useEditorBootstrap(options as never));
 
     await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
-    expect(options.setSourceSystemTemplateBundleId).toHaveBeenCalledWith(null);
+    expect(options.onRestored).toHaveBeenCalledWith(expect.objectContaining({ sourceSystemTemplateBundleId: null }));
     expect(lastOrigin(options)).toBeNull();
   });
 
