@@ -271,6 +271,7 @@ export function AiSidePanel({
 
   const [stepsExpanded, setStepsExpanded] = useState(aiJob.isGenerating);
   const [stagedFileUrls, setStagedFileUrls] = useState<Map<string, string>>(new Map());
+  const [composedBubbleUrls, setComposedBubbleUrls] = useState<Record<string, string>>({});
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
 
   const prevGeneratingRef = useRef(aiJob.isGenerating);
@@ -322,6 +323,26 @@ export function AiSidePanel({
     return () => {
       for (const url of urls.values()) URL.revokeObjectURL(url);
     };
+  }, [staged]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const urls: string[] = [];
+    setComposedBubbleUrls({});
+    if (staged?.manifest.bubbles.mode === "separated") {
+      void import("@/lib/theme/engineResult/compose/dom/composeEngineBubbles").then(async ({ composeEngineBubbles }) => {
+        const result = await composeEngineBubbles(staged.manifest, async (path) => staged.files.get(path), { platforms: ["ios"] });
+        if (cancelled || !result.ok) return;
+        const images: Record<string, string> = {};
+        for (const bubble of result.platforms.ios?.bubbles ?? []) {
+          const url = URL.createObjectURL(bubble.file);
+          urls.push(url);
+          images[bubble.role] = url;
+        }
+        setComposedBubbleUrls(images);
+      }).catch(() => { /* Other generated assets remain available if composition fails. */ });
+    }
+    return () => { cancelled = true; for (const url of urls) URL.revokeObjectURL(url); };
   }, [staged]);
 
   // Preview-only layer for a running job: never touches the editor draft, autosave or the AI baseline.
@@ -462,8 +483,8 @@ export function AiSidePanel({
   };
 
   const generatedImages = useMemo(() => {
-    return aiGalleryImages(staged?.manifest, stagedFileUrls, platform ?? "ios");
-  }, [staged, stagedFileUrls, platform]);
+    return { ...composedBubbleUrls, ...aiGalleryImages(staged?.manifest, stagedFileUrls, platform ?? "ios") };
+  }, [staged, stagedFileUrls, platform, composedBubbleUrls]);
 
   const visibleBubbles = BUBBLE_ROLES.filter((role) => generatedImages[role]);
   const hasTabs = TAB_NAMES.some((name) => generatedImages[`tab_icon_${name}`]);

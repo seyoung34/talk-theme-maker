@@ -53,6 +53,17 @@ function AiSidePanelHarness(props: Omit<AiSidePanelProps, "aiJob">) {
 }
 
 describe("AiSidePanel", () => {
+  it("shows the composed separated bubble in the gallery", async () => {
+    const composer = await import("@/lib/theme/engineResult/compose/dom/composeEngineBubbles");
+    const compose = vi.spyOn(composer, "composeEngineBubbles").mockResolvedValue({ ok: true, planned: { preset: "rounded" }, platforms: { ios: { bubbles: [{ role: "bubble_me_1", file: new File(["bubble"], "bubble.png") }] } }, diagnostics: [] } as never);
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const fixture = loadFixtureEngineResult();
+    const staged = { source: "fixture" as const, jobId: fixture.manifest.jobId, title: "test", ...fixture, manifest: { ...fixture.manifest, bubbles: { ...fixture.manifest.bubbles, mode: "separated" as const } } };
+    render(<AiSidePanel {...createProps()} aiJob={{ ...result.current, staged }} platform="ios" />);
+    await waitFor(() => expect(screen.getByText("나의 첫 말풍선")).toBeTruthy());
+    expect(compose).toHaveBeenCalled();
+    compose.mockRestore();
+  });
   it("does not report hidden mobile target selection and deduplicates visible selections", () => {
     const track = vi.spyOn(analytics, "trackAnalyticsEvent").mockImplementation(() => {});
     const { result } = renderHook(() => useAiJob({ enabled: false }));

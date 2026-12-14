@@ -15,6 +15,16 @@ export function applyBubbleDesignToDraft(draft: ThemeDraft, slot: ThemeAssetSlot
     bubbleDesigns: { ...draft.bubbleDesigns, [slot.role]: result.spec },
     bubbleDecorationSources: { ...draft.bubbleDecorationSources }, colors: { ...draft.colors },
   };
+  const previousId = draft.candidateSelections[slot.id];
+  const previousGeometry = draft.bubbleGeometry[slot.id];
+  if (previousId && previousGeometry) {
+    for (const [owner, entries] of Object.entries(next.uploads)) {
+      if (!entries?.some((entry) => entry.id === previousId && entry.source !== "admin" && entry.source !== "template")) continue;
+      next.uploads[owner] = entries.map((entry) => entry.id === previousId && entry.source !== "admin" && entry.source !== "template"
+        ? { ...entry, bubbleGeometryByRole: { ...entry.bubbleGeometryByRole, [slot.role]: previousGeometry } }
+        : entry);
+    }
+  }
   next.uploads[slot.id] = [...(next.uploads[slot.id] ?? []), { id: uploadId, file: result.asset.file, source: "user" }];
   delete next.remoteUploadRefs[slot.id];
   next.candidateSelections[slot.id] = uploadId;
