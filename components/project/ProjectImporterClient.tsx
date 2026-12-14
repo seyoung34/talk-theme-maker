@@ -1,5 +1,4 @@
 "use client";
-import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
 import { getSlotCapabilities } from "@/components/project/slotCapabilities";
 import { saveLastPlatform } from "@/components/project/lastPlatform";
@@ -10,6 +9,7 @@ import { useEditorNavigation } from "@/components/project/hooks/useEditorNavigat
 import { useSlotMutations } from "@/components/project/hooks/useSlotMutations";
 import { useAutoColorActions } from "@/components/project/hooks/useAutoColorActions";
 import { useInteractionAnalytics } from "@/components/project/hooks/useInteractionAnalytics";
+import { useAiEditorBridge } from "@/components/project/hooks/useAiEditorBridge";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import { removeDeniedSelections, useCatalogSelectionValidation, type DeniedSelection } from "@/components/project/hooks/useCatalogSelectionValidation";
 
@@ -54,7 +54,6 @@ import { useProjectAutoColors } from "@/components/project/hooks/useProjectAutoC
 import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAssetUploads";
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
-import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { createInitialThemeDraft, getSystemVariantIdForPlatform, type ThemeDraft } from "@/lib/theme/project/draft";
 import { InlineProjectName } from "./InlineProjectName";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
@@ -64,13 +63,11 @@ import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorStat
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { useSignedInSession } from "@/components/project/hooks/useSignedInSession";
-import { useAiJob } from "@/components/project/hooks/useAiJob";
 import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
 import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isAiSettingsFlagEnabled, shouldShowAiSettings } from "@/components/project/aiSettingsGate";
-import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { buildLocalReviewReport, isLocalReviewEnabled, shouldShowLocalReview } from "@/components/project/localReview";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isAdminRoleAuthorityEnabled, isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
@@ -275,47 +272,22 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const showPlatformToggle = (adminRoleAuthorityEnabled && systemAuthorityReady) || shouldShowPlatformToggle({ toggleFlag: isPlatformToggleFlagEnabled(), roleDraftRead: roleDraftEnabled, isAdminSession, isAdminMode, systemAuthorityReady });
   const showAiEntry = isAiSettingsFlagEnabled() && roleDraftEnabled && !isAdminMode;
   const showAiSettings = shouldShowAiSettings({ flagEnabled: isAiSettingsFlagEnabled(), isSignedIn, isAdminMode, devPreview: process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1" });
-  const [aiProject, setAiProject] = useState<AiProjectState>();
-  const aiProjectRef = useRef(aiProject);
-  const changeAiProject = useCallback((next: AiProjectState | undefined) => { aiProjectRef.current = next; setAiProject(next); }, []);
-  const [aiPreview, setAiPreview] = useState<ReturnType<typeof getDraft> | null>(null);
-  const aiProjectScope = `${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`;
-  const aiScope = `${platform}|${aiProjectScope}`;
-  const aiProjectScopeRef = useRef(aiProjectScope);
-  const aiScopeRef = useRef(aiScope);
-  const aiReadyRef = useRef(false);
-  useEffect(() => {
-    if (aiScopeRef.current !== aiScope) { aiScopeRef.current = aiScope; setAiPreview(null); }
-    if (aiProjectScopeRef.current !== aiProjectScope) { aiProjectScopeRef.current = aiProjectScope; if (aiReadyRef.current) changeAiProject(undefined); }
-    aiReadyRef.current = initialLoadState.status === "ready";
-  }, [aiScope, aiProjectScope, initialLoadState.status, changeAiProject]);
-  const aiJob = useAiJob({ restoredProject: aiProject, enabled: showAiSettings && roleDraftEnabled, panelOpen: viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed", platform });
-  const panelWasOpen = useRef(false);
-  const panelEntry = useRef<"auto" | "user">("user");
-  const aiPanelVisible = showAiSettings && roleDraftEnabled && (viewportMode === "desktop" ? sidePanelOpen : viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed");
-  useEffect(() => {
-    if (aiPanelVisible && !panelWasOpen.current) { trackAiInteraction("ai_panel_opened", { entry: panelEntry.current, platform, has_ai_project: Boolean(aiProject) }); panelEntry.current = "user"; }
-    panelWasOpen.current = aiPanelVisible;
-  }, [aiPanelVisible, platform, aiProject]);
-  const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
-  useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
-  useEffect(() => {
-    if (revisionPhase.phase === "failed" && revisionPhase.status === 404) {
-      changeAiProject(undefined); setAiPreview(null);
-      setAiNotice("이 AI 작업을 더 이상 찾을 수 없어요. 직접 편집은 그대로 할 수 있어요.");
-      clearRevision();
-    }
-  }, [revisionPhase, setAiNotice, clearRevision, changeAiProject]);
-  useEffect(() => {
-    const phase = aiJob.revisionPhase;
-    if (phase.phase === "staged" && aiProjectRef.current?.pendingRevisionId) { const { pendingRevisionId: _pending, ...rest } = aiProjectRef.current; void _pending; changeAiProject(rest); }
-    if (aiProjectRef.current && (phase.phase === "running" || phase.phase === "downloading") && aiProjectRef.current.pendingRevisionId !== phase.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: phase.revision.id });
-  }, [aiJob.revisionPhase, changeAiProject]);
-  const lastAiJobId = aiJob.lastJobId;
-  const readyResultKey = aiJob.revisionPhase.phase === "staged"
-    ? `${aiJob.revisionPhase.staged.jobId}:${aiJob.revisionPhase.staged.manifest.revision}`
-    : aiJob.staged && aiJob.progress.hasUnreadReady ? `${aiJob.staged.jobId}:${aiJob.staged.manifest.revision}` : undefined;
-  const [initialAiQuality, setInitialAiQuality] = useState(2);
+  const requestDrawerOpen = useCallback(() => setDrawerOpenRequest((count) => count + 1), []);
+  const { aiProject, aiProjectRef, changeAiProject, aiPreview, setAiPreview, aiJob, aiPanelVisible, initialAiQuality, lastAiJobId, readyResultKey } = useAiEditorBridge({
+    platform,
+    projectScope: `${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`,
+    loadReady: initialLoadState.status === "ready",
+    enabled: showAiSettings && roleDraftEnabled,
+    showAiSettings,
+    roleDraftEnabled,
+    viewportMode,
+    sidePanelOpen,
+    mobileSheetMode,
+    mobileSheetSnap,
+    setMobileSheetMode,
+    setMobileSheetSnap,
+    requestDrawerOpen,
+  });
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
     if (showPlatformToggle) saveLastPlatform(next);
@@ -505,22 +477,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       if (!continueWithoutRecovery) return;
       router.push(destination === "login" ? "/login?returnTo=%2Fedit&reason=export" : "/credits?entry=export_block&returnTo=%2Fedit");
     }
-  }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, blockWhileMaterializationPending, getDraft, mode, platform, roleDraft, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId]);
+  }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, aiProjectRef, blockWhileMaterializationPending, getDraft, mode, platform, roleDraft, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId]);
 
-  useEffect(() => {
-    if (initialLoadState.status !== "ready" || !showAiSettings || !roleDraftEnabled || viewportMode === "pending") {
-      return;
-    }
-    const handoff = takeAiStartHandoff();
-    if (!handoff) return;
-    panelEntry.current = "auto";
-    setInitialAiQuality(handoff.quality ?? 2);
-    aiJob.resume({ jobId: handoff.jobId, concept: handoff.concept, quality: handoff.quality, startedAt: handoff.createdAt, entry: "template_prompt" });
-    if (viewportMode === "mobile") { setMobileSheetMode("ai"); setMobileSheetSnap("half"); }
-    else setDrawerOpenRequest((count) => count + 1);
-  }, [aiJob, initialLoadState.status, roleDraftEnabled, showAiSettings, viewportMode]);
-
-  useEffect(() => { if (viewportMode !== "mobile" || mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed") setAiPreview(null); }, [viewportMode, mobileSheetMode, mobileSheetSnap]);
   const analysis = useMemo(
     () => createThemeProjectAnalysis(activeTemplate, platform, slots, uploads, colors, candidateSelections),
     [activeTemplate, platform, slots, uploads, colors, candidateSelections],
