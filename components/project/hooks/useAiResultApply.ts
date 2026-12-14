@@ -64,7 +64,6 @@ export type UseAiResultApplyOptions = {
   seedRoleDraft: (next: RoleDraft | undefined) => void;
   replaceDraft: (next: ThemeDraft) => void;
   flushAutosave: () => Promise<unknown>;
-  skipDefaultSelectionReset?: () => void;
   composeBubbles?: ComposeRoleBubblesFn;
 };
 
@@ -85,7 +84,6 @@ export function useAiResultApply({
   seedRoleDraft,
   replaceDraft,
   flushAutosave,
-  skipDefaultSelectionReset,
   composeBubbles,
 }: UseAiResultApplyOptions) {
   const originalRef = useRef<RoleDraft | null>(null);
@@ -160,7 +158,6 @@ export function useAiResultApply({
         undoSnapshotRef.current = snapshot;
         setUndoSnapshot(snapshot);
 
-        skipDefaultSelectionReset?.();
         seedRoleDraft(next);
         replaceDraft(projectDraftToPlatform(next, platform).draft);
         const defaultBackground = assembled.manifest.plan.backgroundDefault ?? assembled.manifest.backgroundCandidates?.find(candidate => candidate.source === "code" && candidate.status === "ready")?.id;
@@ -192,7 +189,6 @@ export function useAiResultApply({
       replaceDraft,
       roleDraftEnabled,
       seedRoleDraft,
-      skipDefaultSelectionReset,
       templateId,
     ],
   );
@@ -218,7 +214,7 @@ export function useAiResultApply({
       }
       const snapshot = { roleDraft: latest ?? initial, view: getDraft(), platform, aiProject, originalRoleDraft: originalRef.current ?? undefined };
       undoSnapshotRef.current = snapshot; setUndoSnapshot(snapshot);
-      skipDefaultSelectionReset?.(); seedRoleDraft(assembled.roleDraft); replaceDraft(assembled.platformView);
+      seedRoleDraft(assembled.roleDraft); replaceDraft(assembled.platformView);
       const baseline = { ...aiProject.baseline };
       for (const role of assembled.appliedRoles) baseline[role] = roleFingerprint(assembled.roleDraft, role);
       const chatSlot = assembled.manifest.slots[platform].find(slot => slot.role === "chat_background");
@@ -231,7 +227,7 @@ export function useAiResultApply({
       if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true, summary: assembled.summary };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getDraft, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, skipDefaultSelectionReset, templateId]);
+  }, [aiProject, composeBubbles, flushAutosave, getDraft, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, templateId]);
 
   const selectBackground = useCallback(async (candidateId: string): Promise<UndoAiApplyOutcome> => {
     if (!roleDraftEnabled || !staged || !aiProject || staged.jobId !== aiProject.jobId) return { ok: false, reason: "disabled" };
@@ -246,14 +242,13 @@ export function useAiResultApply({
       const id = ownedId("chat_background", "upload", `engine-${staged.jobId}-${candidate.id}`);
       const file = new File([blob], `${candidate.id}.png`, { type: "image/png" });
       const next: RoleDraft = { ...current, uploads: { ...current.uploads, chat_background: [{ id, file, source: "user" }] }, selections: { ...current.selections, chat_background: id }, remoteUploadRefs: { ...current.remoteUploadRefs, chat_background: [] }, setBy: { ...current.setBy, chat_background: "auto" } };
-      skipDefaultSelectionReset?.();
       seedRoleDraft(next);
       replaceDraft(projectDraftToPlatform(next, platform).draft);
       onAiProjectChange?.({ ...aiProject, applied: { background: candidate.id }, baseline: { ...aiProject.baseline, chat_background: roleFingerprint(next, "chat_background") } });
       const issues = await flushIssue(flushAutosave);
       return issues ? { ok: false, reason: "autosave", applied: true, issues } : { ok: true };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, staged, roleDraftEnabled, isBusy, getRoleDraft, skipDefaultSelectionReset, seedRoleDraft, replaceDraft, platform, onAiProjectChange, flushAutosave]);
+  }, [aiProject, staged, roleDraftEnabled, isBusy, getRoleDraft, seedRoleDraft, replaceDraft, platform, onAiProjectChange, flushAutosave]);
 
   const retryBubbleCompose = useCallback(async (): Promise<RetryBubbleComposeOutcome> => {
     if (!roleDraftEnabled) return { ok: false, reason: "disabled" };
@@ -285,7 +280,6 @@ export function useAiResultApply({
         for (const role of roles ?? (["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const)) baseline[role] = roleFingerprint(next, role);
         onAiProjectChange?.({ ...aiProject, baseline });
       }
-      skipDefaultSelectionReset?.();
       seedRoleDraft(next);
       replaceDraft(projected.draft);
       retryContextRef.current = null;
@@ -310,7 +304,6 @@ export function useAiResultApply({
     replaceDraft,
     roleDraftEnabled,
     seedRoleDraft,
-    skipDefaultSelectionReset,
   ]);
 
   const undoAiApply = useCallback(async (): Promise<UndoAiApplyOutcome> => {
@@ -329,7 +322,6 @@ export function useAiResultApply({
       setBubbleFallback(null);
       setLastSummary(null);
 
-      skipDefaultSelectionReset?.();
       seedRoleDraft(snapshot.roleDraft);
       replaceDraft(snapshot.view);
       onAiProjectChange?.(snapshot.aiProject);
@@ -349,7 +341,6 @@ export function useAiResultApply({
     replaceDraft,
     roleDraftEnabled,
     seedRoleDraft,
-    skipDefaultSelectionReset,
   ]);
 
   const restorableStaged = staged && staged.jobId === aiProject?.jobId && staged.manifest.revision === aiProject.appliedRevision ? staged : null;
@@ -370,12 +361,12 @@ export function useAiResultApply({
       }
       if (!original) return { ok: false, reason: "disabled" };
       const next = mergeRevisionIntoDraft(getRoleDraft() ?? current, original, [role]);
-      skipDefaultSelectionReset?.(); seedRoleDraft(next); replaceDraft(projectDraftToPlatform(next, platform).draft);
+      seedRoleDraft(next); replaceDraft(projectDraftToPlatform(next, platform).draft);
       onAiProjectChange?.({ ...aiProject, baseline: { ...aiProject.baseline, [role]: roleFingerprint(next, role) } });
       const issues = await flushIssue(flushAutosave);
       return issues ? { ok: false, reason: "autosave", applied: true, issues } : { ok: true };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, setOriginal, skipDefaultSelectionReset, templateId]);
+  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, setOriginal, templateId]);
 
   return {
     canResetAiRole,

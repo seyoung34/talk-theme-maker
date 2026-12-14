@@ -120,11 +120,6 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
   const setUploads = useCallback<Dispatch<SetStateAction<SlotUploads>>>((updater) => {
     dispatchDraft({ type: "set-uploads", updater });
   }, [dispatchDraft]);
-  const removeUploadCandidate = useCallback((slotId: string, ownerSlotId: string, uploadId: string, fallbackCandidateId: string | undefined) => {
-    const sourceChanged = draftRef.current.candidateSelections[slotId] === uploadId;
-    dispatchDraft({ type: "remove-upload-candidate", slotId, ownerSlotId, uploadId, fallbackCandidateId });
-    return sourceChanged;
-  }, [dispatchDraft]);
   const setRemoteUploadRefs = useCallback<Dispatch<SetStateAction<RemoteSlotUploads>>>((updater) => {
     dispatchDraft({ type: "set-remote-upload-refs", updater });
   }, [dispatchDraft]);
@@ -133,9 +128,6 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
   }, [dispatchDraft]);
   const setCandidateSelections = useCallback<Dispatch<SetStateAction<SlotCandidateSelections>>>((updater) => {
     dispatchDraft({ type: "set-candidate-selections", updater });
-  }, [dispatchDraft]);
-  const selectBubbleCandidate = useCallback((slotId: string, role: string, candidateId: string) => {
-    dispatchDraft({ type: "select-bubble-candidate", slotId, role, candidateId });
   }, [dispatchDraft]);
   const setBubbleGeometry = useCallback<Dispatch<SetStateAction<ThemeDraft["bubbleGeometry"]>>>((updater) => {
     dispatchDraft({ type: "set-bubble-geometry", updater });
@@ -219,10 +211,8 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
     getDraft,
     hydratePreviewUploads,
     hydrateSystemTemplateUploads,
-    removeUploadCandidate,
     replaceDraft,
     runCommand,
-    selectBubbleCandidate,
     setBubbleFlipX,
     setBubbleGeometry,
     setBubbleInsets,

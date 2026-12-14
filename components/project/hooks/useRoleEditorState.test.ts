@@ -32,7 +32,7 @@ type Setup = {
 
 /** `ProjectImporterClient`가 훅을 엮는 방식 그대로: 초안 reducer + 플랫폼 상태 + 정본 훅. */
 function setupEditor(options: Setup = {}) {
-  const callbacks = { onSwitchBlocked: vi.fn(), onPlatformSwitched: vi.fn(), skipDefaultSelectionReset: vi.fn() };
+  const callbacks = { onSwitchBlocked: vi.fn(), onPlatformSwitched: vi.fn() };
   const flags = { busy: options.busy ?? false, materializationPending: options.materializationPending ?? false };
   const startPlatform = options.startPlatform ?? "android";
   const guard: RoleEditorSwitchGuard = { ready: true, activeSystemTemplate: false, activeUserTemplate: false, ...options.guard };
@@ -132,10 +132,9 @@ describe("useRoleEditorState", () => {
     expect(colorOf(view, manualCommonColor, "ios")).toBe("#FF424242");
   });
 
-  it("전환 때 화면 상태 정리와 후보 선택 기본값 초기화 건너뛰기를 호출한다", () => {
+  it("전환 때 화면 상태 정리를 호출한다", () => {
     const { view, callbacks } = setupEditor();
     act(() => { view.result.current.role.switchPlatform("ios"); });
-    expect(callbacks.skipDefaultSelectionReset).toHaveBeenCalledTimes(1);
     expect(callbacks.onPlatformSwitched).toHaveBeenCalledWith("ios");
   });
 

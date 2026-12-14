@@ -15,7 +15,6 @@ import {
   type SlotUploads,
 } from "@/lib/theme/project/state";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
-import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { mixThemeColors, parseThemeColor, themeColorRgbHex } from "@/lib/theme/color";
 import { describeAdminAssetAnalysis, getAdminAssetKindLabel, inferAdminAssetKind, type AdminAssetCandidate, type AdminAssetKind } from "@/lib/theme/adminAssets";
 import { getAdminAssetRecommendationPool } from "@/lib/theme/adminAssetWorkspace";
