@@ -632,7 +632,7 @@ export function AiSidePanel({
                   type="button"
                   aria-label={`${files[index]?.name ?? "이미지"} 삭제`}
                   onClick={() => setFiles((prev) => prev.filter((_, itemIndex) => itemIndex !== index))}
-                  className="absolute right-0.5 top-0.5 grid size-4 tt-ai-reference-remove place-items-center rounded-full bg-tt-surface/90 text-tt-ink shadow-sm hover:bg-tt-surface"
+                  className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] tt-ai-reference-remove place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444]"
                 >
                   <X size={10} aria-hidden="true" />
                 </button>

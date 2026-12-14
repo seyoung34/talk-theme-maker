@@ -427,7 +427,7 @@ export default function TemplateAiPromptBar({
                     aria-label={`${item.file.name} 제거`}
                     onClick={() => removeAttachment(item.id)}
                     disabled={busy}
-                    className="absolute right-1 top-1 grid size-11 sm:size-5 place-items-center rounded-full bg-[var(--tt-ink)] text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-50"
+                    className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444] disabled:opacity-50"
                   >
                     <X className="size-3" aria-hidden="true" />
                   </button>

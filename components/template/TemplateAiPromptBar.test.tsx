@@ -188,6 +188,9 @@ describe("TemplateAiPromptBar", () => {
     );
     fireEvent.change(fileInput, { target: { files: validFiles } });
     expect(screen.queryByRole("alert")).toBeNull();
+    const removeButton = screen.getByRole("button", { name: "img1.png 제거" });
+    expect(removeButton).toHaveClass("size-5", "bg-[#ef4444]");
+    expect(removeButton).not.toHaveClass("size-11", "sm:size-5");
 
     const fifthFile = new File(["x"], "img5.png", { type: "image/png" });
     fireEvent.change(fileInput, { target: { files: [fifthFile] } });
