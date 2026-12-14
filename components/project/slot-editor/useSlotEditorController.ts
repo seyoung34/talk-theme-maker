@@ -37,6 +37,29 @@ export type BubbleEditApplyResult = {
  * 두 패널은 `candidates`, 삭제 가능 업로드, 선택 업로드, 편집 소스, 후보 적용을 각자 구현해
  * 규칙이 어긋났다(삭제 가능 집합, 비활성 이미지 후보 필터). 레이아웃만 패널이 맡는다.
  */
+export type SlotCandidateInputs = Pick<SlotEditorSharedProps, "slots" | "uploads" | "colors" | "selections" | "adminAssets" | "templateId" | "template">;
+
+export function useSlotCandidates(slot: SlotEditorSharedProps["slot"], props: SlotCandidateInputs): SlotCandidate[] {
+  return useSlotCandidateData(slot, props).candidates;
+}
+
+function useSlotCandidateData(slot: SlotEditorSharedProps["slot"], props: SlotCandidateInputs) {
+  const { slots, uploads, colors, selections, adminAssets, templateId, template } = props;
+  const uploadPreviewUrls = useSharedUploadPreviewUrls(uploads);
+  const hasBackgroundPair = Boolean(slot && getSlotCapabilities(slot, slots).backgroundPair);
+  const candidates = useMemo(
+    () => {
+      if (!slot) return [] as SlotCandidate[];
+      const built = buildSlotCandidates(slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls);
+      // 배경 짝의 "사용 안 함"은 이미지|색상 전환이 맡는다. 후보 카드로 두면 같은 동작이 두 군데가 된다.
+      return hasBackgroundPair ? built.filter((candidate) => candidate.id !== disabledImageCandidateId) : built;
+    },
+    [slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls, hasBackgroundPair],
+  );
+
+  return { candidates, uploadPreviewUrls };
+}
+
 export function useSlotEditorController(
   slot: SlotEditorSharedProps["slot"],
   props: Pick<
@@ -47,21 +70,11 @@ export function useSlotEditorController(
   >,
   { onCandidateApplied }: { onCandidateApplied?: () => void } = {},
 ) {
-  const { slots, uploads, colors, selections, adminAssets, templateId, template } = props;
+  const { slots, uploads, colors, selections, templateId, template } = props;
   const { onColorChange, onSelectCandidate, onSelectAdminAsset, onEditedUpload, onGeometryChange, onMarkersChange, onInsetsChange, onStretchChange } = props;
-  const uploadPreviewUrls = useSharedUploadPreviewUrls(uploads);
   const capabilities = useMemo(() => (slot ? getSlotCapabilities(slot, slots) : undefined), [slot, slots]);
-  const hasBackgroundPair = Boolean(capabilities?.backgroundPair);
 
-  const candidates = useMemo(
-    () => {
-      if (!slot) return [] as SlotCandidate[];
-      const built = buildSlotCandidates(slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls);
-      // 배경 짝의 "사용 안 함"은 이미지|색상 전환이 맡는다. 후보 카드로 두면 같은 동작이 두 군데가 된다.
-      return hasBackgroundPair ? built.filter((candidate) => candidate.id !== disabledImageCandidateId) : built;
-    },
-    [slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls, hasBackgroundPair],
-  );
+  const { candidates, uploadPreviewUrls } = useSlotCandidateData(slot, props);
 
   /**
    * 이 슬롯에서 실제로 지울 수 있는 업로드 id.
