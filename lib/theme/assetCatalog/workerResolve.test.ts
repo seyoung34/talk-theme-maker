@@ -181,8 +181,8 @@ describe("resolveCatalogManifestForExport", () => {
     expect(findTemplateAssetExportAccess).toHaveBeenCalledTimes(1);
   });
 
-  // 템플릿 멤버십도 플랫폼 단위다. Android 템플릿에만 있는 자산을 iOS 내보내기가 쓰지 못한다.
-  it("템플릿 멤버십이 다른 플랫폼이면 여전히 막는다", async () => {
+  // 다른 플랫폼 variant에만 기록된 템플릿 자산은 호환 role로만 쓸 수 있다. 말풍선 자산이 배경 슬롯으로 넘어가는 경로는 계속 막는다.
+  it("다른 플랫폼 variant의 말풍선 멤버십은 비호환 슬롯에서 여전히 막는다", async () => {
     await expect(resolveCatalogManifestForExport({
       manifest: [{ path: "Images/main@3x.png", catalogAsset: selection, resourceRole: "main_background" }],
       uploadedInputBytes: 0,
@@ -190,7 +190,7 @@ describe("resolveCatalogManifestForExport", () => {
       store: {
         findActiveByKeys: async () => [record()],
         findAdminAssetExportAccess: async () => [],
-        findTemplateAssetExportAccess: async () => [{ logicalAssetId: selection.assetId, platform: "android" as const, resourceRoles: ["main_background" as const] }],
+        findTemplateAssetExportAccess: async () => [{ logicalAssetId: selection.assetId, platform: "android" as const, resourceRoles: ["bubble_me_1" as const] }],
       },
     })).rejects.toMatchObject({ code: "catalog_asset_not_allowed", status: 403 });
   });
@@ -225,15 +225,22 @@ describe("resolveCatalogManifestForExport", () => {
     expect(result.manifest[0]).toHaveProperty("catalogObject.objectKey");
   });
 
-  it("template ref의 platform 정책이 맞지 않으면 차단한다", async () => {
+  it("template ref가 Android variant에만 기록돼도 iOS 호환 말풍선 슬롯에서는 통과하고 비호환 슬롯에서는 차단한다", async () => {
+    const store = {
+      findActiveByKeys: async () => [record({ logical_asset_id: `tpl:${templateUploadEntryId}` })],
+      findTemplateAssetExportAccess: async () => [{ logicalAssetId: `tpl:${templateUploadEntryId}`, platform: "android" as const, resourceRoles: ["bubble_me_1" as const] }],
+    };
     await expect(resolveCatalogManifestForExport({
-      manifest: [{ path: "Images/bubble@3x.png", catalogAsset: { ...templateSelection, variantKey: "canonical" }, resourceRole: "bubble_me_1" }],
+      manifest: [{ path: "Images/bubble@3x.png", catalogAsset: { ...templateSelection, variantKey: "canonical" }, resourceRole: "bubble_you_2" }],
       uploadedInputBytes: 0,
       platform: "ios",
-      store: {
-        findActiveByKeys: async () => [record({ logical_asset_id: `tpl:${templateUploadEntryId}` })],
-        findTemplateAssetExportAccess: async () => [{ logicalAssetId: `tpl:${templateUploadEntryId}`, platform: "android" as const, resourceRoles: ["bubble_me_1" as const] }],
-      },
+      store,
+    })).resolves.toBeDefined();
+    await expect(resolveCatalogManifestForExport({
+      manifest: [{ path: "Images/main@3x.png", catalogAsset: { ...templateSelection, variantKey: "canonical" }, resourceRole: "main_background" }],
+      uploadedInputBytes: 0,
+      platform: "ios",
+      store,
     })).rejects.toMatchObject({ code: "catalog_asset_not_allowed", status: 403 });
   });
 

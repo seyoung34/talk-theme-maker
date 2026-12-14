@@ -121,15 +121,28 @@ export function themeDraftReducer(state: ThemeDraft, action: ThemeDraftAction): 
       if (previousId === candidateId) return state;
       const geometry = state.bubbleGeometry[slotId];
       let restored: typeof geometry;
-      const uploads = Object.fromEntries(Object.entries(state.uploads).map(([owner, entries]) => [owner, entries?.map((entry) => {
-        if (entry.source === "admin" || entry.source === "template") return entry;
-        if (entry.id === candidateId) restored = entry.bubbleGeometryByRole?.[role];
-        if (entry.id !== previousId) return entry;
-        const byRole = { ...entry.bubbleGeometryByRole };
-        if (geometry) byRole[role] = geometry;
-        else delete byRole[role];
-        return { ...entry, bubbleGeometryByRole: byRole };
-      })]));
+      // entry가 실제로 바뀐 owner bucket만 새 배열로 만든다. 바뀐 게 없으면 `uploads` 참조를 그대로
+      // 유지해 validate-selections·미리보기 URL 훅이 말풍선을 누를 때마다 다시 돌지 않게 한다.
+      let uploadsChanged = false;
+      const nextUploads: typeof state.uploads = {};
+      for (const [owner, entries] of Object.entries(state.uploads)) {
+        if (!entries) { nextUploads[owner] = entries; continue; }
+        let bucketChanged = false;
+        const nextEntries = entries.map((entry) => {
+          if (entry.source === "admin" || entry.source === "template") return entry;
+          if (entry.id === candidateId) restored = entry.bubbleGeometryByRole?.[role];
+          if (entry.id !== previousId) return entry;
+          const byRole = { ...entry.bubbleGeometryByRole };
+          if (geometry) byRole[role] = geometry;
+          else delete byRole[role];
+          if (sameGeometryByRole(entry.bubbleGeometryByRole, byRole)) return entry;
+          bucketChanged = true;
+          return { ...entry, bubbleGeometryByRole: byRole };
+        });
+        if (bucketChanged) uploadsChanged = true;
+        nextUploads[owner] = bucketChanged ? nextEntries : entries;
+      }
+      const uploads = uploadsChanged ? nextUploads : state.uploads;
       return {
         ...state, uploads,
         candidateSelections: { ...state.candidateSelections, [slotId]: candidateId },
@@ -155,6 +168,16 @@ export function themeDraftReducer(state: ThemeDraft, action: ThemeDraftAction): 
     case "set-bubble-decoration-sources":
       return { ...state, bubbleDecorationSources: resolveUpdate(state.bubbleDecorationSources, action.updater) };
   }
+}
+
+function sameGeometryByRole(
+  previous: Record<string, unknown> | undefined,
+  next: Record<string, unknown>,
+) {
+  const previousKeys = Object.keys(previous ?? {});
+  const nextKeys = Object.keys(next);
+  if (previousKeys.length !== nextKeys.length) return false;
+  return nextKeys.every((key) => previous?.[key] === next[key]);
 }
 
 function resolveUpdate<T>(current: T, updater: DraftUpdater<T>) {

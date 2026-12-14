@@ -15,6 +15,7 @@ import {
   type SlotCandidate,
 } from "@/components/project/projectModel";
 import { setThemeColorRgb } from "@/lib/theme/color";
+import { resolveActiveEditableSource } from "@/lib/theme/project/assetSource";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
 import type { BubbleGeometry, Insets, Markers, StretchPoint } from "@/lib/theme/types";
 import type { SlotEditorSharedProps } from "@/components/project/slot-editor/types";
@@ -40,13 +41,13 @@ export function useSlotEditorController(
   slot: SlotEditorSharedProps["slot"],
   props: Pick<
     SlotEditorSharedProps,
-    | "slots" | "file" | "uploads" | "colors" | "selections" | "adminAssets" | "templateId" | "template"
+    | "slots" | "uploads" | "colors" | "selections" | "adminAssets" | "templateId" | "template"
     | "onColorChange" | "onSelectCandidate" | "onSelectAdminAsset"
     | "onEditedUpload" | "onGeometryChange" | "onMarkersChange" | "onInsetsChange" | "onStretchChange"
   >,
   { onCandidateApplied }: { onCandidateApplied?: () => void } = {},
 ) {
-  const { slots, file, uploads, colors, selections, adminAssets, templateId, template } = props;
+  const { slots, uploads, colors, selections, adminAssets, templateId, template } = props;
   const { onColorChange, onSelectCandidate, onSelectAdminAsset, onEditedUpload, onGeometryChange, onMarkersChange, onInsetsChange, onStretchChange } = props;
   const uploadPreviewUrls = useSharedUploadPreviewUrls(uploads);
   const capabilities = useMemo(() => (slot ? getSlotCapabilities(slot, slots) : undefined), [slot, slots]);
@@ -79,11 +80,18 @@ export function useSlotEditorController(
   const selectedUploadEntry = useMemo(() => (slot ? getSelectedUpload(slot, uploads, selections, slots) : undefined), [slot, uploads, selections, slots]);
   const selectedPickerCandidate = useMemo(() => candidates.find((candidate) => candidate.selected), [candidates]);
   const imageEditTarget = selectedUploadEntry?.imageEdit?.target ?? getImageEditTarget(selectedCandidate);
-  const directEditableSourceFile = selectedUploadEntry?.imageEdit?.originalFile ?? selectedUploadEntry?.file ?? file?.file ?? null;
-  // 카탈로그 전용 항목은 File이 없으므로 선택된 항목의 URL을 먼저 쓴다.
-  const editableSourceUrl = !directEditableSourceFile
-    ? selectedUploadEntry?.catalog?.previewUrl ?? file?.sourceUrl ?? file?.previewUrl ?? selectedCandidate?.assetUrl ?? selectedPickerCandidate?.previewUrl ?? selectedCandidate?.previewUrl
-    : undefined;
+  // 편집창이 읽는 원본은 프리뷰·내보내기와 같은 해석으로 정한 "활성 에셋 1개"뿐이다.
+  const activeSource = useMemo(
+    () => (slot
+      ? resolveActiveEditableSource(slot, uploads, selections, templateId, template, slots, {
+        selectedId: selectedPickerCandidate?.id,
+        previewUrl: selectedPickerCandidate?.previewUrl,
+      })
+      : undefined),
+    [slot, uploads, selections, templateId, template, slots, selectedPickerCandidate],
+  );
+  const directEditableSourceFile = activeSource?.file ?? null;
+  const editableSourceUrl = directEditableSourceFile ? undefined : activeSource?.url;
 
   const applyCandidate = useCallback((candidate: SlotCandidate) => {
     if (!slot) return;

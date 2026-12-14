@@ -8,6 +8,7 @@ import {
   getSelectedUpload,
   isImageSlotDisabled,
   type SlotCandidateSelections,
+  type SlotUploadEntry,
   type SlotUploads,
 } from "@/lib/theme/project/state";
 
@@ -68,6 +69,48 @@ export function resolveProjectImageSource(
   const previewUrl = upload ? undefined : selectedUpload?.catalog?.previewUrl ?? getSelectedCandidate(sourceSlot, selections, templateId, template)?.previewUrl;
 
   return { sourceSlot, selectedUpload, upload, sourceUrl, previewUrl };
+}
+
+/**
+ * 편집창이 읽는 "지금 활성화된 에셋 1개"의 원본.
+ *
+ * 프리뷰·내보내기와 같은 `resolveProjectImageSource`로 활성 에셋을 한 번만 정하고, 그 에셋의 바이트만
+ * 돌려준다. 추천·템플릿·내 업로드·기본값을 따로 `??`로 이어 붙이면 업로드/템플릿 에셋을 골랐는데
+ * 아직 URL이 없는 순간(hydrate 전, 서명 URL 실패)에 기본 후보 URL이 편집창에 섞여 들어온다.
+ * 그래서 업로드가 활성이면 기본 후보로는 절대 내려가지 않는다.
+ *
+ * `pickerPreviewUrl`은 피커가 선택 표시한 카드의 미리보기이며, 그 카드가 활성 업로드 자신일 때만 쓴다.
+ */
+export type ActiveEditableSource = {
+  kind: "upload" | "candidate" | "none";
+  /** 활성 업로드 항목(공유 말풍선 풀의 peer bucket 항목 포함). */
+  entry?: SlotUploadEntry;
+  /** 편집 기준 원본 파일. 편집 전 원본이 있으면 그것을 쓴다. */
+  file: File | null;
+  /** 파일이 없는 활성 에셋(카탈로그·기본 후보)의 원본 URL. */
+  url?: string;
+};
+
+export function resolveActiveEditableSource(
+  slot: ThemeAssetSlot,
+  uploads: SlotUploads,
+  selections: SlotCandidateSelections,
+  templateId: ThemeTemplateId,
+  template: ThemeTemplate,
+  allSlots: ThemeAssetSlot[],
+  picker?: { selectedId?: string; previewUrl?: string },
+): ActiveEditableSource {
+  const { selectedUpload, sourceUrl, previewUrl } = resolveProjectImageSource(slot, uploads, selections, templateId, template, allSlots);
+
+  if (selectedUpload) {
+    const file = selectedUpload.imageEdit?.originalFile ?? selectedUpload.file ?? null;
+    if (file) return { kind: "upload", entry: selectedUpload, file };
+    const pickerUrl = picker?.selectedId === selectedUpload.id ? picker.previewUrl : undefined;
+    return { kind: "upload", entry: selectedUpload, file: null, url: selectedUpload.catalog?.previewUrl ?? pickerUrl };
+  }
+
+  const url = sourceUrl ?? previewUrl ?? picker?.previewUrl;
+  return url ? { kind: "candidate", file: null, url } : { kind: "none", file: null };
 }
 
 function hasExplicitImageSource(

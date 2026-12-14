@@ -50,6 +50,65 @@ describe("useSlotEditorController", () => {
     expect(result.current.directEditableSourceFile).toBeNull();
     expect(result.current.editableSourceUrl).toBeTruthy();
   });
+  describe.each(["android", "ios"] as const)("활성 에셋 1개를 편집창 소스로 읽는다 (%s)", (platform) => {
+    const platformSlots = getThemeSlots(platform);
+    const platformSelections = getInitialSlotCandidateSelections(platformSlots, "basic", template);
+    const handlers = { onColorChange: vi.fn(), onSelectCandidate: vi.fn(), onSelectAdminAsset: vi.fn(), onEditedUpload: vi.fn(), onMarkersChange: vi.fn(), onInsetsChange: vi.fn(), onStretchChange: vi.fn(), onGeometryChange: vi.fn() };
+    const slot = platformSlots.find((item) => item.role === "bubble_me_1")!;
+    const peer = platformSlots.find((item) => item.role === "bubble_you_2")!;
+    const defaultId = platformSelections[slot.id]!;
+    const catalog = (url: string) => ({ previewUrl: url, selection: { kind: "catalog", assetId: url } }) as never;
+    const recommended = { id: "admin:rec", source: "admin" as const, catalog: catalog("https://example.test/recommended.png") };
+    const templateAsset = { id: "tpl:android-bubble-a", source: "template" as const, catalog: catalog("https://example.test/template.png") };
+    const file = new File(["mine"], "mine.png", { type: "image/png" });
+    const mine = { id: "mine", source: "user" as const, file };
+    const uploads = { [slot.id]: [recommended, mine], [peer.id]: [templateAsset] };
+
+    function render(selected: string, nextUploads: typeof uploads | Record<string, never[]> = uploads) {
+      return renderHook(({ id }) => useSlotEditorController(slot, { slots: platformSlots, uploads: nextUploads as never, colors: {}, selections: { ...platformSelections, [slot.id]: id }, adminAssets: [], templateId: "basic", template, ...handlers }), { initialProps: { id: selected } });
+    }
+
+    it("추천·다른 슬롯의 템플릿 에셋·내 업로드·기본값 사이를 오가도 클릭한 것만 소스가 된다", () => {
+      const { result, rerender } = render(recommended.id);
+      expect(result.current.directEditableSourceFile).toBeNull();
+      expect(result.current.editableSourceUrl).toBe("https://example.test/recommended.png");
+
+      rerender({ id: templateAsset.id });
+      expect(result.current.selectedUploadEntry).toBe(templateAsset);
+      expect(result.current.directEditableSourceFile).toBeNull();
+      expect(result.current.editableSourceUrl).toBe("https://example.test/template.png");
+
+      rerender({ id: mine.id });
+      expect(result.current.directEditableSourceFile).toBe(file);
+      expect(result.current.editableSourceUrl).toBeUndefined();
+
+      rerender({ id: defaultId });
+      expect(result.current.selectedUploadEntry).toBeUndefined();
+      expect(result.current.directEditableSourceFile).toBeNull();
+      const defaultUrl = result.current.editableSourceUrl;
+      expect(defaultUrl).toBeTruthy();
+      expect(defaultUrl).not.toMatch(/recommended|template\.png/);
+
+      rerender({ id: templateAsset.id });
+      expect(result.current.editableSourceUrl).toBe("https://example.test/template.png");
+    });
+
+    it("활성 업로드에 아직 URL이 없어도 기본 후보 URL을 섞지 않는다", () => {
+      const pending = { id: "tpl:pending", source: "template" as const, catalog: { selection: { kind: "catalog", assetId: "tpl:pending" } } as never };
+      const { result } = render(pending.id, { [peer.id]: [pending] } as never);
+      expect(result.current.selectedUploadEntry).toBe(pending);
+      expect(result.current.directEditableSourceFile).toBeNull();
+      expect(result.current.editableSourceUrl).toBeUndefined();
+    });
+
+    it("편집을 거친 업로드는 편집 전 원본을 소스로 쓴다", () => {
+      const original = new File(["orig"], "orig.png", { type: "image/png" });
+      const edited = { ...mine, imageEdit: { originalFile: original } as never };
+      const { result } = render(mine.id, { [slot.id]: [edited] } as never);
+      expect(result.current.directEditableSourceFile).toBe(original);
+    });
+  });
+
   it("말풍선 편집 적용은 geometry를 마지막에 써서 레거시 좌표 핸들러가 지우지 못하게 한다", () => {
     const { result, calls, handlers, slot } = setup("bubble_me_1");
     const file = new File(["x"], "a.png");
