@@ -39,4 +39,16 @@ describe("추천 에셋 사전 검증", () => {
     expect(await (await POST(request([templateItem]))).json()).toEqual({ denied: matching ? [] : [templateItem] });
     expect(mocks.templates).toHaveBeenCalledExactlyOnceWith({ uploadEntryIds: ["entry"], userId: "user" });
   });
+  it("Android variant에만 기록된 템플릿 말풍선 에셋은 iOS 말풍선에서 유지하고 다른 슬롯에서는 해제한다", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/theme/assetCatalog/workerResolve")>("@/lib/theme/assetCatalog/workerResolve");
+    mocks.read.mockImplementation(actual.readCatalogAssetAccess);
+    mocks.templates.mockResolvedValue([{ logicalAssetId: "tpl:entry", platform: "android", resourceRoles: ["bubble_me_1"] }]);
+    const iosSlots = getThemeSlots("ios");
+    const bubble = iosSlots.find((candidate) => candidate.role === "bubble_you_2")!;
+    const background = iosSlots.find((candidate) => candidate.role === "main_background")!;
+    const ok = { slotId: bubble.id, assetId: "tpl:entry" };
+    const bad = { slotId: background.id, assetId: "tpl:entry" };
+    const req = new Request("http://localhost", { method: "POST", body: JSON.stringify({ platform: "ios", items: [ok, bad] }) });
+    expect(await (await POST(req)).json()).toEqual({ denied: [bad] });
+  });
 });

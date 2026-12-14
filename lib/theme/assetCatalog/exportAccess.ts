@@ -117,19 +117,25 @@ const allowedAssetKinds = new Set<AdminAssetKind>([
  * 그 밖의 슬롯은 막는다. 말풍선용 에셋이 탭 바로 넘어가는 경로를 닫는 것이 이 함수의 목적이다.
  */
 function isTemplateRoleAllowed(
-  recorded: readonly ThemeResourceRole[] | undefined,
+  recordedByPlatform: Partial<Record<ThemePlatform, readonly ThemeResourceRole[]>>,
   platform: ThemePlatform,
   requested: ThemeResourceRole,
 ) {
-  if (!recorded?.length) return false;
-  if (recorded.includes(requested)) return true;
-
+  const requestedGroup = shareGroupOfRole(platform, requested);
   const inherited = getImageAssetFallbackRole(requested);
-  if (inherited && recorded.includes(inherited)) return true;
 
-  const group = shareGroupOfRole(platform, requested);
-  if (!group) return false;
-  return recorded.some((role) => shareGroupOfRole(platform, role) === group);
+  // RoleDraft 통합 모델에서는 한 플랫폼 variant에만 기록된 템플릿 에셋이 다른 플랫폼 편집기로
+  // 그대로 투영된다. 그래서 현재 플랫폼의 기록이 없어도 다른 플랫폼 variant가 보증한 role이
+  // 요청 role과 호환되면 허용한다. 호환 판정(동일 role·상속·공유 그룹)은 그대로이고, 기록된
+  // role의 공유 그룹은 그 role이 기록된 플랫폼의 슬롯 기준으로 읽는다.
+  for (const [recordedPlatform, recorded] of Object.entries(recordedByPlatform) as [ThemePlatform, readonly ThemeResourceRole[] | undefined][]) {
+    if (!recorded?.length) continue;
+    if (recorded.includes(requested)) return true;
+    if (inherited && recorded.includes(inherited)) return true;
+    if (!requestedGroup) continue;
+    if (recorded.some((role) => shareGroupOfRole(recordedPlatform, role) === requestedGroup)) return true;
+  }
+  return false;
 }
 
 function shareGroupOfRole(platform: ThemePlatform, role: ThemeResourceRole) {
@@ -219,7 +225,7 @@ export function isCatalogAssetAllowedForExport(input: {
   resourceRole: ThemeResourceRole;
 }) {
   if (input.access.kind === "template") {
-    return isTemplateRoleAllowed(input.access.rolesByPlatform[input.platform], input.platform, input.resourceRole);
+    return isTemplateRoleAllowed(input.access.rolesByPlatform, input.platform, input.resourceRole);
   }
   return isAdminAssetAllowedForExport({
     asset: input.access.asset,

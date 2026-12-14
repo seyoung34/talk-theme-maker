@@ -330,7 +330,29 @@ describe("템플릿 멤버십의 role 경계", () => {
     expect(isCatalogAssetAllowedForExport({ access: profileAccess, platform: "android", resourceRole: "main_background" })).toBe(false);
   });
 
-  it("다른 플랫폼에는 보증이 없다", () => {
-    expect(isCatalogAssetAllowedForExport({ access: bubbleAccess, platform: "ios", resourceRole: "bubble_me_1" })).toBe(false);
+  // RoleDraft 통합 모델은 Android variant에만 기록된 템플릿 에셋(`tpl:android-bubble-…`)을 iOS로
+  // 그대로 투영한다. iOS 기록이 없다고 거부하면 validate-selections가 그 선택을 해제한다.
+  it("다른 플랫폼 variant에만 기록된 말풍선 에셋은 iOS 말풍선 4칸에서 허용한다", () => {
+    for (const role of ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const) {
+      expect(isCatalogAssetAllowedForExport({ access: bubbleAccess, platform: "ios", resourceRole: role })).toBe(true);
+    }
+  });
+
+  it("다른 플랫폼에만 기록된 말풍선 에셋도 비호환 슬롯으로는 넘어가지 못한다", () => {
+    for (const role of ["main_background", "tab_background", "tab_background_image", "tab_icon_friends", "splash_image"] as const) {
+      const allowed = isCatalogAssetAllowedForExport({ access: bubbleAccess, platform: "ios", resourceRole: role as never });
+      expect(allowed, role).toBe(false);
+    }
+  });
+
+  it("iOS에만 기록된 말풍선 에셋도 Android 말풍선에서 허용하고 비호환 슬롯은 막는다", () => {
+    const iosAccess = { kind: "template" as const, rolesByPlatform: { ios: ["bubble_you_2"] as const } };
+    expect(isCatalogAssetAllowedForExport({ access: iosAccess, platform: "android", resourceRole: "bubble_me_1" })).toBe(true);
+    expect(isCatalogAssetAllowedForExport({ access: iosAccess, platform: "android", resourceRole: "main_background" })).toBe(false);
+  });
+
+  it("기록이 전혀 없으면 어느 플랫폼에서도 거부한다", () => {
+    const empty = { kind: "template" as const, rolesByPlatform: {} };
+    expect(isCatalogAssetAllowedForExport({ access: empty, platform: "ios", resourceRole: "bubble_me_1" })).toBe(false);
   });
 });
