@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import { getInheritedSourceSlot, getInitialSlotCandidateSelections, slotStatusLabel } from "./state";
 import { resolveProjectImageSource, shouldUseDerivedAssetSource } from "./assetSource";
-import { getDesktopBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
+import { getBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
 import { getCandidateCardWidthClass } from "@/components/project/candidateLayout";
 
 const template = getThemeTemplate("basic");
@@ -17,9 +17,9 @@ describe("QA round 5 shared sources", () => {
     ]) {
       const image = slots.find(s => s.role === role)!;
       const color = slots.find(s => s.role === colorRole)!;
-      if (platform === "ios" && role === "main_background") expect(getDesktopBackgroundSourcePair(color, slots)).toBeNull();
-      else expect(getDesktopBackgroundSourcePair(color, slots)?.imageSlot).toBe(image);
-      expect(getDesktopBackgroundSourcePair(image, slots)?.colorSlot).toBe(color);
+      if (platform === "ios" && role === "main_background") expect(getBackgroundSourcePair(color, slots)).toBeNull();
+      else expect(getBackgroundSourcePair(color, slots)?.imageSlot).toBe(image);
+      expect(getBackgroundSourcePair(image, slots)?.colorSlot).toBe(color);
     }
   });
   it.each(["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"])("inherits %s until explicitly selected", role => {

@@ -49,3 +49,52 @@ describe("MobileGroupSlotList", () => {
     expect(screen.getAllByText("모바일 호환 테스트 에셋")).toHaveLength(2);
   });
 });
+
+describe("MobileGroupSlotList 슬롯 규칙(레일과 공유)", () => {
+  afterEach(cleanup);
+  const androidSlots = getThemeSlots("android");
+  const androidSelections = getInitialSlotCandidateSelections(androidSlots, "basic", template);
+  const renderAndroid = (groupSlots: typeof androidSlots, selectedSlotId?: string) => render(
+    <MobileGroupSlotList
+      groups={["background"]}
+      activeGroup="background"
+      onSelectGroup={vi.fn()}
+      slots={groupSlots}
+      allSlots={androidSlots}
+      selectedSlotId={selectedSlotId}
+      uploads={{}}
+      colors={{}}
+      selections={androidSelections}
+      templateId="basic"
+      template={template}
+      onSelectSlot={vi.fn()}
+    />,
+  );
+
+  it("탭 아이콘은 펼친 목록에서도 일반/선택됨 배지를 보여 준다", () => {
+    const icons = androidSlots.filter((slot) => slot.role.startsWith("tab_icon_")).slice(0, 4);
+    renderAndroid(icons, icons[0].id);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`${icons[0].label}.*${icons.length}개`) }));
+    const focused = icons.find((slot) => slot.role.endsWith("_focused"));
+    expect(screen.getAllByText("일반").length).toBeGreaterThan(1);
+    if (focused) expect(screen.getAllByText("선택됨").length).toBeGreaterThan(0);
+  });
+
+  it("배경 짝은 라벨의 이미지 접미사를 떼고 색상 슬롯 행과 선택기를 숨긴다", () => {
+    const image = androidSlots.find((slot) => slot.role === "chat_background")!;
+    const color = androidSlots.find((slot) => slot.role === "chat_background_color")!;
+    renderAndroid([image, color], image.id);
+    expect(screen.queryByRole("button", { name: /개$/ })).toBeNull();
+    expect(screen.queryByText(color.label)).toBeNull();
+  });
+
+  it("배경 짝 색상 슬롯은 선택기가 열려도 목록과 개수에 들어가지 않는다", () => {
+    const image = androidSlots.find((slot) => slot.role === "chat_background")!;
+    const color = androidSlots.find((slot) => slot.role === "chat_background_color")!;
+    const other = androidSlots.find((slot) => slot.role === "main_title_color")!;
+    renderAndroid([image, color, other], other.id);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`${other.label}.*2개`) }));
+    expect(screen.queryByRole("button", { name: new RegExp(`^${color.label}`) })).toBeNull();
+    expect(screen.getByText(image.label.replace(/ 이미지$/, ""))).toBeTruthy();
+  });
+});

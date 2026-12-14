@@ -1,142 +1,69 @@
 "use client";
 
-import { BackgroundSourceControls } from "@/components/project/MobileQuickEditPanel";
+import { BackgroundSourceControls } from "@/components/project/slot-editor/BackgroundSourceControls";
+import { getSlotColorState } from "@/components/project/slot-editor/colorState";
+import { useSlotEditorController } from "@/components/project/slot-editor/useSlotEditorController";
+import type { SlotColorState, SlotEditorSharedProps } from "@/components/project/slot-editor/types";
 import { SplashComposeControl } from "./SplashComposeControl";
-import { getDesktopBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
+import { getSlotCapabilities } from "@/components/project/slotCapabilities";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 
-import { useEffect, useId, useState, type DragEvent, type MutableRefObject, type ReactNode } from "react";
+import { useEffect, useId, useState, type DragEvent, type ReactNode } from "react";
 import { Check, ImagePlus, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
+import { LazyMobileBubbleEditor } from "@/components/project/slot-editor/LazyBubbleEditor";
 import { getCandidateCardWidthClass, getCandidateLayoutKind, type CandidateLayoutKind } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
-import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
 import { autoColorCopy, countUnlinked } from "@/components/project/autoColorCopy";
-import { buildSlotCandidates, getResolvedColor, getSharedSlotUploadEntries, isRemovableUploadCandidate, getDerivedColorLink, disabledImageCandidateId, type AutoColorLinkSummary, type DerivedColorLink, getDefaultColor, getSelectedCandidate, getSelectedUpload, type BubbleEditState, type SlotCandidate, type SlotCandidateSelections, type SlotColors, type SlotUploads, getCandidateAccessibleName} from "@/components/project/projectModel";
+import { getResolvedColor, isRemovableUploadCandidate, getDerivedColorLink, disabledImageCandidateId, type AutoColorLinkSummary, type DerivedColorLink, getDefaultColor, type SlotCandidate, getCandidateAccessibleName } from "@/components/project/projectModel";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
-import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
-import type { ImageColorPalette } from "@/lib/theme/colorPalette";
-import { getImageEditTarget } from "@/components/project/projectImporterHelpers";
-import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
-import type { ThemeProjectFile } from "@/lib/theme/project/types";
-import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
-import type { BubbleGeometry, BubbleSlot, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
+import type { ThemeAssetSlot } from "@/lib/theme/templates";
+import type { ThemePlatform } from "@/lib/theme/types";
 import { readableThemeForeground, setThemeColorAlpha, setThemeColorRgb, themeColorAlphaPercent, themeColorRgbHex, themeColorToCss } from "@/lib/theme/color";
 
+export type ProjectQuickEditPanelProps = SlotEditorSharedProps & {
+  candidateOpen: boolean;
+  onToggleCandidates: () => void;
+};
+
 export function ProjectQuickEditPanel(props: ProjectQuickEditPanelProps) {
-  const pair = props.slot && getDesktopBackgroundSourcePair(props.slot, props.slots);
-  const uploadPreviewUrls = useUploadPreviewUrls(props.uploads);
-  if (pair) return <BackgroundSourceControls key={pair.imageSlot.id} {...props} imageSlot={pair.imageSlot} colorSlot={pair.colorSlot} uploadPreviewUrls={uploadPreviewUrls} imageContent={<StandaloneQuickEditPanel {...props} slot={pair.imageSlot} />} />;
+  const pair = props.slot ? getSlotCapabilities(props.slot, props.slots).backgroundPair : null;
+  if (pair) {
+    return (
+      <BackgroundSourceControls
+        key={pair.imageSlot.id}
+        {...props}
+        imageSlot={pair.imageSlot}
+        colorSlot={pair.colorSlot}
+        renderImage={({ onCandidateApplied }) => <StandaloneQuickEditPanel {...props} slot={pair.imageSlot} onCandidateApplied={onCandidateApplied} />}
+        // 색상 모드도 데스크톱 `ColorEditor`를 그린다. 예전에는 모바일 `ColorControls`가 끼어들어
+        // 제목·자동/직접 전환·투명도 입력·오류 문구가 사라졌다.
+        renderColor={() => <StandaloneQuickEditPanel {...props} slot={pair.colorSlot} colorState={getSlotColorState(props, pair.colorSlot, pair)} />}
+      />
+    );
+  }
   return <StandaloneQuickEditPanel {...props} />;
 }
 
-type ProjectQuickEditPanelProps = Parameters<typeof StandaloneQuickEditPanel>[0];
-
 function StandaloneQuickEditPanel({
-  slot,
-  slots,
-  file,
-  uploads,
-  colors,
-  selections,
-  adminAssets,
-  hasMoreAdminAssets,
-  isLoadingAdminAssets,
-  allowTemplateAssetRemoval,
-  templateId,
-  template,
-  platform,
-  selectedBubbleSlot,
-  pairedBubbleSlot,
-  geometry,
-  markers,
-  insets,
-  stretch,
-  fileInputRefs,
-  onUpload,
-  onRemoveUpload,
-  onEditedUpload,
-  onColorChange,
-  onUnlinkColor,
-  recommendedColor,
-  contrastWarning,
-  isAutoColor,
-  canApplyAutoColor,
-  canApplyAutoColorToAll,
-  autoColorSummary,
-  onApplyAutoColor,
-  onApplyAutoColorToAll,
-  onSelectCandidate,
-  onSelectAdminAsset,
-  onLoadMoreAdminAssets,
-  onGeometryChange,
-  onMarkersChange,
-  onInsetsChange,
-  onStretchChange,
-  flipX,
-  onFlipXChange,
-  candidateOpen,
-  onToggleCandidates,
-  onOpenBubbleBuilder,
-  onCopyBubbleToPair,
-  onBubblePreviewChange,
-}: {
-  slot?: ThemeAssetSlot;
-  slots: ThemeAssetSlot[];
-  file?: ThemeProjectFile;
-  uploads: SlotUploads;
-  colors: SlotColors;
-  selections: SlotCandidateSelections;
-  adminAssets: Array<AdminAssetCandidate & { previewUrl?: string }>;
-  hasMoreAdminAssets: boolean;
-  isLoadingAdminAssets: boolean;
-  allowTemplateAssetRemoval: boolean;
-  templateId: ThemeTemplateId;
-  template: ThemeTemplate;
-  platform: ThemePlatform;
-  selectedBubbleSlot: BubbleSlot | null;
-  pairedBubbleSlot?: ThemeAssetSlot;
-  geometry?: BubbleGeometry;
-  markers?: Markers;
-  insets?: Insets;
-  stretch?: StretchPoint;
-  fileInputRefs: MutableRefObject<Record<string, HTMLInputElement | null>>;
-  onUpload: (slot: ThemeAssetSlot, files: FileList | readonly File[] | null) => void;
-  onRemoveUpload: (slot: ThemeAssetSlot, uploadId: string) => void;
-  onEditedUpload: (slot: ThemeAssetSlot, file: File, editState: ImageEditState, sourceFile: File, target?: ImageEditTarget) => void;
-  onColorChange: (slot: ThemeAssetSlot, value: string) => void;
-  onUnlinkColor: (slot: ThemeAssetSlot) => void;
-  imageColorPalette: ImageColorPalette | null;
-  imageColorPaletteError: string | null;
-  recommendedColor?: string;
-  contrastWarning?: SlotContrastWarning;
-  isAutoColor: boolean;
-  canApplyAutoColor: boolean;
-  canApplyAutoColorToAll: boolean;
-  autoColorSummary: AutoColorLinkSummary;
-  onApplyAutoColor: () => void;
-  onApplyAutoColorToAll: () => void;
-  onSelectCandidate: (slot: ThemeAssetSlot, candidateId: string) => void;
-  onSelectAdminAsset: (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => void;
-  onLoadMoreAdminAssets: () => void;
-  onGeometryChange: (geometry: BubbleGeometry) => void;
-  onMarkersChange: (markers: Markers) => void;
-  onInsetsChange: (insets: Insets) => void;
-  onStretchChange: (stretch: StretchPoint) => void;
-  flipX?: boolean;
-  onFlipXChange: (next: boolean) => void;
-  candidateOpen: boolean;
-  onToggleCandidates: () => void;
-  onOpenBubbleBuilder: () => void;
-  onCopyBubbleToPair: (slot: ThemeAssetSlot) => void;
-  onBubblePreviewChange?: (edit: BubbleEditState) => void;
-}) {
+  colorState,
+  onCandidateApplied,
+  ...props
+}: ProjectQuickEditPanelProps & { colorState?: SlotColorState; onCandidateApplied?: () => void }) {
+  const {
+    slot, slots, uploads, colors, selections, adminAssets, hasMoreAdminAssets, isLoadingAdminAssets, allowTemplateAssetRemoval,
+    templateId, template, platform, selectedBubbleSlot, pairedBubbleSlot, geometry, markers, insets, stretch, flipX, onFlipXChange,
+    fileInputRefs, onUpload, onRemoveUpload, onColorChange, onUnlinkColor, canApplyAutoColorToAll, autoColorSummary, onApplyAutoColorToAll,
+    onBubblePreviewChange, onOpenBubbleBuilder, onCopyBubbleToPair, candidateOpen, onToggleCandidates, onLoadMoreAdminAssets,
+  } = props;
+  const { recommendedColor, contrastWarning, isAutoColor, canApplyAutoColor, onApplyAutoColor } = colorState ?? getSlotColorState(props, slot, null);
   const [dragActive, setDragActive] = useState(false);
   const [pasteFeedback, setPasteFeedback] = useState(false);
-  const uploadPreviewUrls = useUploadPreviewUrls(uploads);
-
+  const {
+    capabilities, candidates, removableUploadIds, selectedPickerCandidate, selectedUploadEntry,
+    imageEditTarget, directEditableSourceFile, editableSourceUrl, applyCandidate, applyBubbleEdit,
+  } = useSlotEditorController(slot, props, { onCandidateApplied });
 
   useEffect(() => {
     if (!slot || slot.kind === "color") return;
@@ -167,22 +94,6 @@ function StandaloneQuickEditPanel({
 
   if (!slot) return null;
 
-  const candidates = buildSlotCandidates(slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls).filter((candidate) => !getDesktopBackgroundSourcePair(slot, slots) || candidate.id !== disabledImageCandidateId);
-  /**
-   * 이 슬롯에서 실제로 지울 수 있는 업로드 id.
-   *
-   * 후보 목록에는 이 슬롯이 소유하지 않은 항목도 섞인다. 말풍선 공유 풀(peer 소유)은 지울 수
-   * 있지만, 파생 슬롯이 기본 슬롯의 선택을 읽어 오는 경우(탭 선택 아이콘 등)는 그 슬롯의
-   * bucket에 entry가 없어 삭제가 아무 동작도 하지 않는다. 삭제 핸들러가 owner를 찾는 기준과
-   * 같은 집합을 써서 "눌러도 안 되는 버튼"이 생기지 않게 한다. 모바일 패널과 같은 규칙이다.
-   */
-  const removableUploadIds = new Set(getSharedSlotUploadEntries(slot, uploads, slots).map(({ entry }) => entry.id));
-  const selectedCandidate = getSelectedCandidate(slot, selections, templateId, template);
-  const selectedUploadEntry = getSelectedUpload(slot, uploads, selections, slots);
-  const imageEditTarget = selectedUploadEntry?.imageEdit?.target ?? getImageEditTarget(selectedCandidate);
-  const selectedPickerCandidate = candidates.find((candidate) => candidate.selected);
-  const directEditableSourceFile = selectedUploadEntry?.imageEdit?.originalFile ?? selectedUploadEntry?.file ?? file?.file ?? null;
-  const editableSourceUrl = !directEditableSourceFile ? getEditableSourceUrl(file, selectedPickerCandidate, selectedCandidate) : undefined;
   const handleDrop = (event: DragEvent<HTMLButtonElement | HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -199,18 +110,7 @@ function StandaloneQuickEditPanel({
         selectedCandidate={selectedPickerCandidate}
         isOpen={candidateOpen}
         onToggle={onToggleCandidates}
-        onApplyCandidate={(candidate) => {
-          if (slot.kind === "color" && candidate.source === "palette" && candidate.colorValue) {
-            const current = getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
-            onColorChange(slot, setThemeColorRgb(current, candidate.colorValue));
-            return;
-          }
-          if (candidate.source === "admin" && candidate.adminAsset) {
-            onSelectAdminAsset(slot, candidate.adminAsset);
-            return;
-          }
-          onSelectCandidate(slot, candidate.id);
-        }}
+        onApplyCandidate={applyCandidate}
         hasMoreAdminAssets={hasMoreAdminAssets}
         isLoadingAdminAssets={isLoadingAdminAssets}
         onLoadMoreAdminAssets={onLoadMoreAdminAssets}
@@ -221,7 +121,7 @@ function StandaloneQuickEditPanel({
   );
 
   return (
-    <div key={slot.group === "icons" ? "icons" : slot.id} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0" : "gap-tt-6"}`}>
+    <div key={capabilities?.candidateContextKey} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0" : "gap-tt-6"}`}>
       {slot.kind !== "color" ? candidatePicker : null}
 
       <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "" : "rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
@@ -229,7 +129,7 @@ function StandaloneQuickEditPanel({
           <ColorEditor slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} palette={candidatePicker} />
         ) : (
           <>
-            <SplashComposeControl {...{ slot, slots, uploads, colors, selections, templateId, template, adminAssets, onUpload }} />
+            {capabilities?.canComposeSplash ? <SplashComposeControl {...{ slot, slots, uploads, colors, selections, templateId, template, adminAssets, onUpload }} /> : null}
             <input
               ref={(node) => {
                 fileInputRefs.current[slot.id] = node;
@@ -277,7 +177,7 @@ function StandaloneQuickEditPanel({
 
               {/* 편집은 업로드 영역 밖에서 현재 이미지에 적용한다. */}
               <div className="flex flex-wrap gap-3">
-                {slot.editableInBubbleEditor ? <button
+                {capabilities?.editableInBubbleEditor ? <button
                   type="button"
                   className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
                   onClick={(event) => {
@@ -288,7 +188,7 @@ function StandaloneQuickEditPanel({
                 >
                   <Edit3 size={16} aria-hidden="true" />나만의 말풍선 만들기
                 </button> : null}
-                {slot.editableInBubbleEditor && pairedBubbleSlot ? (
+                {capabilities?.editableInBubbleEditor && pairedBubbleSlot ? (
                   <button
                     type="button"
                     className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-3 py-2 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
@@ -302,8 +202,8 @@ function StandaloneQuickEditPanel({
                 ) : null}
               </div>
 
-            {slot.editableInBubbleEditor && selectedBubbleSlot ? (
-              <MobileBubbleEditor
+            {capabilities?.editableInBubbleEditor && selectedBubbleSlot ? (
+              <LazyMobileBubbleEditor
                 slot={slot}
                 bubbleSlot={selectedBubbleSlot}
                 platform={platform}
@@ -317,13 +217,7 @@ function StandaloneQuickEditPanel({
                 stretch={stretch}
                 flipX={flipX}
                 onFlipXChange={onFlipXChange}
-                onApply={({ editedFile, sourceFile, imageState, target, geometry: nextGeometry, markers: nextMarkers, insets: nextInsets, stretch: nextStretch }) => {
-                  if (editedFile) onEditedUpload(slot, editedFile, imageState, sourceFile, target);
-                  onMarkersChange(nextMarkers);
-                  onInsetsChange(nextInsets);
-                  onStretchChange(nextStretch);
-                  onGeometryChange(nextGeometry);
-                }}
+                onApply={applyBubbleEdit}
                 onPreviewChange={onBubblePreviewChange}
               />
             ) : null}
@@ -334,27 +228,6 @@ function StandaloneQuickEditPanel({
       </section>
     </div>
   );
-}
-
-function getEditableSourceUrl(file: ThemeProjectFile | undefined, selectedPickerCandidate: SlotCandidate | undefined, selectedCandidate: ReturnType<typeof getSelectedCandidate>) {
-  return file?.sourceUrl ?? selectedCandidate?.assetUrl ?? selectedPickerCandidate?.previewUrl ?? selectedCandidate?.previewUrl;
-}
-
-
-
-function inferImageMimeType(fileName: string) {
-  const lower = fileName.toLowerCase();
-  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-  if (lower.endsWith(".webp")) return "image/webp";
-  if (lower.endsWith(".png") || lower.endsWith(".9.png")) return "image/png";
-  return undefined;
-}
-
-function ensureImageFileExtension(fileName: string, mimeType: string) {
-  if (/\.(png|jpe?g|webp)$/i.test(fileName)) return fileName;
-  if (mimeType === "image/jpeg") return `${fileName}.jpg`;
-  if (mimeType === "image/webp") return `${fileName}.webp`;
-  return `${fileName}.png`;
 }
 
 function CandidatePicker({
@@ -828,8 +701,4 @@ function InfoTooltip({ label, content, triggerClassName }: { label: string; cont
 
 function BellPreviewIcon() {
   return <span aria-hidden="true">●</span>;
-}
-
-function isTextColorSlot(slot: ThemeAssetSlot) {
-  return ["main_header_foreground_color", "main_title_color", "main_description_color", "tab_paragraph_color", "chat_bubble_me_color", "chat_bubble_you_color", "chat_input_text_color", "direct_share_text_color", "notification_text_color"].includes(slot.role);
 }
