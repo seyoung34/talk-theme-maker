@@ -80,9 +80,9 @@ export function useSlotEditorController(
   const selectedPickerCandidate = useMemo(() => candidates.find((candidate) => candidate.selected), [candidates]);
   const imageEditTarget = selectedUploadEntry?.imageEdit?.target ?? getImageEditTarget(selectedCandidate);
   const directEditableSourceFile = selectedUploadEntry?.imageEdit?.originalFile ?? selectedUploadEntry?.file ?? file?.file ?? null;
-  // 타일은 축소본을 우선한다. 원본은 편집기를 열 때만 받는다.
+  // 카탈로그 전용 항목은 File이 없으므로 선택된 항목의 URL을 먼저 쓴다.
   const editableSourceUrl = !directEditableSourceFile
-    ? file?.sourceUrl ?? selectedCandidate?.assetUrl ?? selectedPickerCandidate?.previewUrl ?? selectedCandidate?.previewUrl
+    ? selectedUploadEntry?.catalog?.previewUrl ?? file?.sourceUrl ?? file?.previewUrl ?? selectedCandidate?.assetUrl ?? selectedPickerCandidate?.previewUrl ?? selectedCandidate?.previewUrl
     : undefined;
 
   const applyCandidate = useCallback((candidate: SlotCandidate) => {

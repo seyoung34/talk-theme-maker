@@ -26,6 +26,30 @@ function setup(role: string) {
 }
 
 describe("useSlotEditorController", () => {
+  it.each(["android", "ios"] as const)("uses the selected catalog artwork for every bubble on %s", (platform) => {
+    const platformSlots = getThemeSlots(platform);
+    for (const role of ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"]) {
+      const slot = platformSlots.find((item) => item.role === role)!;
+      const entry = { id: "catalog-choice", source: "template" as const, catalog: { previewUrl: "https://example.test/pudding.png" } as never };
+      const handlers = { onColorChange: vi.fn(), onSelectCandidate: vi.fn(), onSelectAdminAsset: vi.fn(), onEditedUpload: vi.fn(), onMarkersChange: vi.fn(), onInsetsChange: vi.fn(), onStretchChange: vi.fn(), onGeometryChange: vi.fn() };
+      const { result, unmount } = renderHook(() => useSlotEditorController(slot, { slots: platformSlots, uploads: { [slot.id]: [entry] }, colors: {}, selections: { [slot.id]: entry.id }, adminAssets: [], templateId: "basic", template, ...handlers }));
+      expect(result.current.directEditableSourceFile).toBeNull();
+      expect(result.current.editableSourceUrl).toBe("https://example.test/pudding.png");
+      unmount();
+    }
+  });
+
+  it("switches between uploaded artwork and the default source", () => {
+    const slot = slots.find((item) => item.role === "bubble_me_1")!;
+    const file = new File(["image"], "custom.png", { type: "image/png" });
+    const entry = { id: "custom", source: "user" as const, file };
+    const handlers = { onColorChange: vi.fn(), onSelectCandidate: vi.fn(), onSelectAdminAsset: vi.fn(), onEditedUpload: vi.fn(), onMarkersChange: vi.fn(), onInsetsChange: vi.fn(), onStretchChange: vi.fn(), onGeometryChange: vi.fn() };
+    const { result, rerender } = renderHook(({ selected }) => useSlotEditorController(slot, { slots, uploads: { [slot.id]: [entry] }, colors: {}, selections: { ...selections, [slot.id]: selected }, adminAssets: [], templateId: "basic", template, ...handlers }), { initialProps: { selected: entry.id } });
+    expect(result.current.directEditableSourceFile).toBe(file);
+    rerender({ selected: selections[slot.id]! });
+    expect(result.current.directEditableSourceFile).toBeNull();
+    expect(result.current.editableSourceUrl).toBeTruthy();
+  });
   it("말풍선 편집 적용은 geometry를 마지막에 써서 레거시 좌표 핸들러가 지우지 못하게 한다", () => {
     const { result, calls, handlers, slot } = setup("bubble_me_1");
     const file = new File(["x"], "a.png");
