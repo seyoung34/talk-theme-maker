@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MobileScaledPreview } from "./MobileScaledPreview";
 import { PreviewPhoneFrame } from "./PreviewPhoneFrame";
 
 afterEach(cleanup);
@@ -27,5 +28,22 @@ describe("PreviewPhoneFrame", () => {
   it("labels the frame with the platform", () => {
     const { container } = render(<PreviewPhoneFrame platform="android"><div /></PreviewPhoneFrame>);
     expect(container.querySelector('[data-preview-frame="android"]')).not.toBeNull();
+  });
+
+  it("overrides the 100dvh max-height cap with max-h-full when rendered inside MobileScaledPreview", () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
+    try {
+      const { container } = render(
+        <MobileScaledPreview section="main" framed>
+          <PreviewPhoneFrame platform="ios"><div /></PreviewPhoneFrame>
+        </MobileScaledPreview>,
+      );
+      const scaledRoot = container.querySelector("[data-mobile-scaled-preview]");
+      const frame = container.querySelector<HTMLElement>("[data-preview-frame]")!;
+      expect(scaledRoot).not.toBeNull();
+      expect(frame).toHaveClass("aspect-[1080/2340]", "max-h-[min(100%,calc(100dvh-100px))]", "[[data-mobile-scaled-preview]_&]:max-h-full");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

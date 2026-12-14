@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MobileQuickEditPanel } from "@/components/project/MobileQuickEditPanel";
-import { getDerivedColorLink } from "@/components/project/projectModel";
+import { disabledImageCandidateId, getDerivedColorLink } from "@/components/project/projectModel";
+import { getBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
@@ -53,6 +54,7 @@ type Overrides = {
   onApplyAutoColor?: () => void;
   onUnlinkColor?: (slot: typeof tabIconSlot) => void;
   canApplyAutoColor?: boolean;
+  selections?: typeof selections;
 };
 
 function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
@@ -62,7 +64,7 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       slots={slots}
       uploads={{}}
       colors={overrides.colors ?? {}}
-      selections={selections}
+      selections={overrides.selections ?? selections}
       adminAssets={overrides.adminAssets ?? []}
       hasMoreAdminAssets={overrides.hasMoreAdminAssets ?? true}
       isLoadingAdminAssets={overrides.isLoadingAdminAssets ?? false}
@@ -108,6 +110,26 @@ function renderPanel(overrides: Overrides = {}) {
     rerender: (next: Overrides) => view.rerender(panelElement({ ...overrides, ...next }, onLoadMoreAdminAssets)),
   };
 }
+
+it.each(slots.filter((slot) => slot.kind !== "color" && getBackgroundSourcePair(slot, slots)).map((slot) => [slot.role, slot] as const))("%s 배경 설정에서 색상 모드에는 펼침 버튼을 비활성화한다", (_role, slot) => {
+  const imageSelections = { ...selections };
+  delete imageSelections[slot.id];
+  const { rerender } = renderPanel({ slot, selections: imageSelections });
+  expect(screen.getByRole("group", { name: "배경 설정 방식" }).parentElement?.textContent).toContain(slot.label);
+  expect(screen.getByRole("group", { name: "배경 설정 방식" }).parentElement).toContainElement(screen.getByRole("button", { name: "후보 펼쳐 보기" }));
+  rerender({ selections: { ...selections, [slot.id]: disabledImageCandidateId } });
+  expect(screen.getByRole("button", { name: "색상" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "후보 펼쳐 보기" })).toBeDisabled();
+  cleanup();
+});
+
+it("이미지 전용 슬롯의 펼침 버튼은 제목 행에 있다", () => {
+  renderPanel({ slot: tabIconSlot });
+  const button = screen.getByRole("button", { name: "후보 펼쳐 보기" });
+  expect(button.parentElement?.parentElement?.textContent).toContain(tabIconSlot.label);
+  expect(button).toBeEnabled();
+  cleanup();
+});
 
 const loadMoreTile = () => screen.queryByRole("button", { name: "추천 에셋 더 보기" });
 it("keeps partial hex edits local and commits only a complete RGB code", () => {

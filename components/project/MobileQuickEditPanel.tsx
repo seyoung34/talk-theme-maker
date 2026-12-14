@@ -118,40 +118,26 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-start justify-between gap-2">
+      {!backgroundSourcePair ? <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <strong className="block truncate text-[14px] font-bold text-tt-ink">{slot.label}</strong>
+          <strong className="block truncate text-[18px] font-bold text-tt-ink">{slot.label}</strong>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {/* 펼친 뒤에도 계속 보여야 접을 수 있다. 예전에는 펼침 상태에서 버튼이 사라져 돌아갈 길이 없었다. */}
-          {slot.kind !== "color" && props.onToggleCandidateGrid ? (
-            <button
-              type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
-              onClick={props.onToggleCandidateGrid}
-              aria-pressed={Boolean(props.candidateGridExpanded)}
-              aria-label={props.candidateGridExpanded ? "후보 간단히 보기" : "후보 펼쳐 보기"}
-              title={props.candidateGridExpanded ? "간단히 보기" : "펼쳐 보기"}
-            >
-              <span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet transition hover:bg-tt-stage" aria-hidden="true">
-                {props.candidateGridExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-              </span>
-            </button>
-          ) : null}
           {props.contrastWarning ? (
             <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">대비 확인</span>
           ) : null}
+          {slot.kind !== "color" && props.onToggleCandidateGrid ? <CandidateGridToggle expanded={Boolean(props.candidateGridExpanded)} onToggle={props.onToggleCandidateGrid} /> : null}
         </div>
-      </div>
+      </div> : null}
 
       {slot.kind === "color" ? (
         backgroundSourcePair ? (
-          <BackgroundSourceControls {...props} imageSlot={backgroundSourcePair.imageSlot} colorSlot={backgroundSourcePair.colorSlot} file={backgroundSourcePair.imageSlot.id === slot.id ? file : undefined} uploadPreviewUrls={uploadPreviewUrls} />
+          <BackgroundSourceControls {...props} inlineHeader imageSlot={backgroundSourcePair.imageSlot} colorSlot={backgroundSourcePair.colorSlot} file={backgroundSourcePair.imageSlot.id === slot.id ? file : undefined} uploadPreviewUrls={uploadPreviewUrls} />
         ) : (
           <ColorControls {...props} slot={slot} candidates={candidates} />
         )
       ) : backgroundSourcePair ? (
-        <BackgroundSourceControls {...props} imageSlot={backgroundSourcePair.imageSlot} colorSlot={backgroundSourcePair.colorSlot} file={file} uploadPreviewUrls={uploadPreviewUrls} />
+        <BackgroundSourceControls {...props} inlineHeader imageSlot={backgroundSourcePair.imageSlot} colorSlot={backgroundSourcePair.colorSlot} file={file} uploadPreviewUrls={uploadPreviewUrls} />
       ) : (
         <ImageControls {...props} slot={slot} file={file} candidates={candidates} applyCandidate={applyCandidate} uploadPreviewUrls={uploadPreviewUrls} />
       )}
@@ -165,6 +151,7 @@ export function BackgroundSourceControls({
   file,
   uploadPreviewUrls,
   imageContent,
+  inlineHeader = false,
   ...props
 }: MobileQuickEditPanelProps & {
   imageSlot: ThemeAssetSlot;
@@ -172,6 +159,7 @@ export function BackgroundSourceControls({
   file?: ThemeProjectFile;
   uploadPreviewUrls: Record<string, string>;
   imageContent?: ReactNode;
+  inlineHeader?: boolean;
 }) {
   const [modeOverride, setModeOverride] = useState<"image" | "color" | null>(null);
   const previousImage = useRef<string | null>(null);
@@ -208,36 +196,44 @@ export function BackgroundSourceControls({
   };
 
   return (
-    <div className="grid min-w-0 gap-6 lg:gap-8">
-      <div className="relative grid grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1" role="group" aria-label="배경 설정 방식">
+    <div className={`grid min-w-0 ${inlineHeader ? "gap-3" : "gap-6 lg:gap-8"}`}>
+      <div className={inlineHeader ? "flex min-w-0 items-center gap-2" : ""}>
+      {inlineHeader ? <strong className="min-w-0 flex-1 truncate text-[18px] font-bold text-tt-ink">{props.slot?.label}</strong> : null}
+      <div className={`relative grid grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1 ${inlineHeader ? "shrink-0" : ""}`} role="group" aria-label="배경 설정 방식">
         <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-tt-surface shadow-sm" />
         <button
           type="button"
           data-indicator-active={mode === "image" ? "" : undefined}
-          className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "text-tt-ink" : "text-tt-ink-soft"}`}
+          className={`relative min-h-11 whitespace-nowrap rounded-full ${inlineHeader ? "px-2 text-[11px]" : "px-3 text-[13px]"} font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "text-tt-ink" : "text-tt-ink-soft"}`}
           aria-pressed={mode === "image"}
           onClick={selectImageMode}
         >
-          이미지로 설정
+          {inlineHeader ? "이미지" : "이미지로 설정"}
         </button>
         <button
           type="button"
           data-indicator-active={mode === "color" ? "" : undefined}
-          className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "color" ? "text-tt-ink" : "text-tt-ink-soft"}`}
+          className={`relative min-h-11 whitespace-nowrap rounded-full ${inlineHeader ? "px-2 text-[11px]" : "px-3 text-[13px]"} font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "color" ? "text-tt-ink" : "text-tt-ink-soft"}`}
           aria-pressed={mode === "color"}
           onClick={selectColorMode}
         >
-          색상으로 설정
+          {inlineHeader ? "색상" : "색상으로 설정"}
         </button>
+      </div>
+      {inlineHeader && props.onToggleCandidateGrid ? <CandidateGridToggle expanded={Boolean(props.candidateGridExpanded)} onToggle={props.onToggleCandidateGrid} disabled={mode === "color"} /> : null}
       </div>
 
       {mode === "image" ? (
-        imageContent ?? <ImageControls {...props} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
+        imageContent ?? <ImageControls {...props} onToggleCandidateGrid={inlineHeader ? undefined : props.onToggleCandidateGrid} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
       ) : (
         <ColorControls {...props} slot={colorSlot} candidates={colorCandidates} />
       )}
     </div>
   );
+}
+
+function CandidateGridToggle({ expanded, onToggle, disabled = false }: { expanded: boolean; onToggle: () => void; disabled?: boolean }) {
+  return <button type="button" disabled={disabled} className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-35" onClick={onToggle} aria-pressed={expanded} aria-label={expanded ? "후보 간단히 보기" : "후보 펼쳐 보기"} title={expanded ? "간단히 보기" : "펼쳐 보기"}><span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet" aria-hidden="true">{expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</span></button>;
 }
 
 function ColorControls({
@@ -573,7 +569,7 @@ function ImageControls({
     const preview = candidate.thumbnailUrl ?? candidate.previewUrl ?? (candidate.id.startsWith(slot.id) ? uploadPreviewUrls[candidate.id] : undefined);
     const removable = isRemovableUploadCandidate(candidate, { allowTemplateAssetRemoval }) && removableUploadIds.has(candidate.id);
     return (
-      <div key={candidate.id} className={`relative min-w-0 ${expanded ? "h-full" : hideTitle ? "w-[104px] shrink-0" : compactCardClassName}`}>
+      <div key={candidate.id} className={`relative min-w-0 ${expanded ? "h-full" : compactCardClassName}`}>
         <button
           type="button"
           aria-pressed={candidate.selected}
@@ -618,6 +614,7 @@ function ImageControls({
           추천 에셋 불러오는 중
         </div>
       ) : null}
+      <div className="min-w-0">
       {usePagedCandidateGrid ? (
         <div className="grid gap-2">
           <div
@@ -660,6 +657,7 @@ function ImageControls({
           {hasMoreAdminAssets ? renderLoadMoreTile(candidateGridExpanded) : null}
         </div>
       )}
+      </div>
 
       <input
         ref={(node) => {
