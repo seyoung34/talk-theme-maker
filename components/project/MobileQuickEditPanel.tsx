@@ -402,6 +402,7 @@ function ImageControls({
           추천 에셋 불러오는 중
         </div>
       ) : null}
+      <div className="min-w-0">
       {usePagedCandidateGrid ? (
         <div className="grid gap-2">
           <div
@@ -444,6 +445,7 @@ function ImageControls({
           {hasMoreAdminAssets ? renderLoadMoreTile(candidateGridExpanded) : null}
         </div>
       )}
+      </div>
 
       <input
         ref={(node) => {
