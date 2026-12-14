@@ -4,9 +4,11 @@ import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { getSlotCapabilities } from "@/components/project/slotCapabilities";
 import { saveLastPlatform } from "@/components/project/lastPlatform";
 import { bubbleVariantFromRole } from "@/components/project/slotRoles";
-import type { SlotColorState, SlotEditorSharedProps } from "@/components/project/slot-editor/types";
+import type { SlotEditorSharedProps } from "@/components/project/slot-editor/types";
 import { UploadPreviewUrlsProvider } from "@/components/project/slot-editor/UploadPreviewUrlsContext";
 import { useEditorNavigation } from "@/components/project/hooks/useEditorNavigation";
+import { useAutoColorActions } from "@/components/project/hooks/useAutoColorActions";
+import { useInteractionAnalytics } from "@/components/project/hooks/useInteractionAnalytics";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import { removeDeniedSelections, useCatalogSelectionValidation, type DeniedSelection } from "@/components/project/hooks/useCatalogSelectionValidation";
 
@@ -30,7 +32,7 @@ import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/compon
 import { SaveTemplateDialog } from "@/components/project/dialogs/SaveTemplateDialog";
 import { HeaderNotice } from "@/components/project/HeaderNotice";
 import { AnimatePresence } from "motion/react";
-import { getBackgroundSourcePair, getSlotPaletteError } from "@/components/project/projectImporterHelpers";
+import { getBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
 import { ProjectGroupRail } from "@/components/project/ProjectGroupRail";
 import { MobileAiSheetContent } from "@/components/project/MobileAiSheetContent";
 import { MobileEditActionBar } from "@/components/project/MobileEditActionBar";
@@ -78,14 +80,12 @@ import { useSingleEditorTab } from "@/components/project/hooks/useSingleEditorTa
 import { useUnsavedChangesWarning } from "@/components/project/hooks/useUnsavedChangesWarning";
 import {
   bubbleSlotFromRole,
-  getDerivedColorLink,
   getSelectedCandidate,
   getSharedUploadPeers,
   getSharedSlotUploadEntries,
   planSharedUploadCopy,
   planUploadRemoval,
   getSlotFile,
-  type AutoColorLinkSummary,
   type BubbleEditState,
 } from "@/components/project/projectModel";
 import { adminAssetToFile, type AdminAssetCandidate } from "@/lib/theme/adminAssets";
@@ -93,8 +93,6 @@ import { getAdminCatalogUploadRef } from "@/lib/theme/assetCatalog/clientRef";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { getBubblePairRole, getSlotCandidates } from "@/lib/theme/project/state";
 import { getAdminCompatibilitySlots, getAuthoringSlots } from "@/lib/theme/project/authoringPolicy";
-import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
-import { captureAutoColorSnapshot, restoreAutoColorSnapshot } from "@/lib/theme/project/autoColorUndo";
 import { clearRecoveryDraft, saveRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import type { EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import type { BubbleCopyPlan, BubbleEditPatch, DraftCommandContext, DraftCommandEffect } from "@/lib/theme/project/draftCommands";
@@ -122,18 +120,6 @@ type ProjectImporterClientProps = {
   mode?: "user" | "admin";
   drawerContent?: ReactNode;
 };
-
-const shownAutoColorNotices = new Set<string>();
-function markAutoColorNoticeSeen(kind: "background" | "manual") {
-  const key = `talktheme:auto-color-notice:${kind}`;
-  if (shownAutoColorNotices.has(key)) return false;
-  try {
-    if (window.localStorage.getItem(key)) return false;
-    window.localStorage.setItem(key, "1");
-  } catch { /* 저장이 불가능한 브라우저에서는 현재 탭에서만 중복을 막는다. */ }
-  shownAutoColorNotices.add(key);
-  return true;
-}
 
 export default function ProjectImporterClient({ mode = "user", drawerContent }: ProjectImporterClientProps) {
   const isAdminMode = mode === "admin";
@@ -267,10 +253,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setSystemCreditCost,
   } = useAdminTemplateForm({ isAdminMode });
   const [bubbleBuilderOpen, setBubbleBuilderOpen] = useState(false);
-  const [backgroundNoticePending, setBackgroundNoticePending] = useState(false);
-  const backgroundNoticeRef = useRef<() => void>(() => {});
-  const applyAutoColorRef = useRef<(slot: ThemeAssetSlot) => void>(() => {});
-  const applyAutoColorToAllRef = useRef<() => void>(() => {});
   const autosaveNoticeRef = useRef<Notice | null>(null);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const {
@@ -370,8 +352,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // 플랫폼 토글·기기 프레임은 기능 플래그 + 읽기 플래그 + 관리자 세션 + 일반 사용자 편집기에서만 보인다(`platformToggleGate.ts`). 아니면 기존 화면 그대로다.
 
   const analyticsEditorReadyRef = useRef<string | null>(null);
-  const analyticsInteractionTimerRef = useRef<number | null>(null);
-  const firstValueReachedRef = useRef(false);
+  const { scheduleInteractionEvent, trackFirstValueReached } = useInteractionAnalytics();
 
   // 저장하지 않은 변경 추적. 부트스트랩이 끝난 시점을 기준선으로 잡고, 이후 내용이 달라지면
   // 이탈 경고를 켠다. 내 템플릿으로 저장하면 그 시점을 새 기준선으로 삼는다.
@@ -861,24 +842,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     trackAnalyticsEvent("editor_ready", { template_key: templateKey, template_source: templateSource, platform });
   }, [activeSystemTemplate, activeUserTemplate, initialLoadState.status, platform, templateId]);
 
-  useEffect(() => () => {
-    if (analyticsInteractionTimerRef.current) window.clearTimeout(analyticsInteractionTimerRef.current);
-  }, []);
-
-  const scheduleInteractionEvent = useCallback((name: "color_changed" | "bubble_edit_completed", slot: ThemeAssetSlot, extra: Record<string, string> = {}) => {
-    if (analyticsInteractionTimerRef.current) window.clearTimeout(analyticsInteractionTimerRef.current);
-    analyticsInteractionTimerRef.current = window.setTimeout(() => {
-      trackAnalyticsEvent(name, { slot_role: slot.role, section: slot.section, ...extra });
-      analyticsInteractionTimerRef.current = null;
-    }, 500);
-  }, []);
-
-  const trackFirstValueReached = useCallback((action: "upload" | "candidate" | "color") => {
-    if (firstValueReachedRef.current) return;
-    firstValueReachedRef.current = true;
-    trackAnalyticsEvent("first_value_reached", { action });
-  }, []);
-
   const startDefaultTemplate = () => {
     resetSelectionMemory();
     clearAutoColorUndo();
@@ -912,14 +875,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 4×4 후보 페이지를 처음 열 때만 필요한 공간을 확보한다. 이후 시트 드래그나
     // 간단히 보기 전환은 서로의 상태를 바꾸지 않는다.
     if (nextExpanded) setMobileSheetSnap("full");
-  };
-
-  // 초안 변경 규칙은 `lib/theme/project/draftCommands`가 가진다. 여기서는 명령 하나를 부르고, 결과의 사실(`effects`)에 UI가 반응한다.
-  const commandContext = (): DraftCommandContext => ({ slots, templateId, template: activeTemplate, platform, now: Date.now() });
-  const reactToDraftEffects = (slot: ThemeAssetSlot, effects: DraftCommandEffect[]) => {
-    if (effects.includes("background-source-changed")) setBackgroundNoticePending(true);
-    if (effects.includes("bubble-source-changed")) setLiveBubblePreview(null);
-    if (effects.includes("color-unlinked-from-auto")) showManualColorNotice(slot);
   };
 
   const uploadSlot = (slot: ThemeAssetSlot, fileList: FileList | readonly File[] | null) => {
@@ -1016,105 +971,55 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     focusSlot(slot.id);
   };
 
-  /**
-   * 눌림·선택 색의 직접 지정을 해제해 기준 색 연동으로 되돌린다.
-   *
-   * 피커를 한 번 만지면 `colors[slot.id]`에 값이 써져 연동이 끊긴다. 이 경로가 없으면
-   * 실수로 만진 사용자가 원래 상태로 돌아올 방법이 없다.
-   */
-  const unlinkColor = (slot: ThemeAssetSlot, preserveUndo = false) => {
-    if (!preserveUndo) clearAutoColorUndo(slot.id);
-    runCommand({ type: "unlink-color", slotId: slot.id }, commandContext());
-    setSelectedSlotId(slot.id);
-  };
-
-  const showManualColorNotice = (slot: ThemeAssetSlot) => {
-    if (!markAutoColorNoticeSeen("manual")) return;
-    setNotice({ tone: "info", message: "이 색은 이제 직접 고른 색이에요. 배경이 바뀌어도 그대로 유지돼요", action: { label: "다시 자동으로", onAct: () => {
-      if (getDerivedColorLink(slot, colors, candidateSelections, templateId, activeTemplate, slots)) unlinkColor(slot);
-      else applyAutoColorRef.current(slot);
-    } } });
-  };
-
-  const changeColor = (slot: ThemeAssetSlot, value: string) => {
-    clearAutoColorUndo(slot.id);
-    const result = runCommand({ type: "set-color", slotId: slot.id, value }, commandContext());
-    setSelectedSlotId(slot.id);
-    scheduleInteractionEvent("color_changed", slot);
-    trackFirstValueReached("color");
-    reactToDraftEffects(slot, result.effects);
-  };
-
-  const showAutoColorUndo = (slotIds: string[], message: string) => {
-    clearAutoColorUndo();
-    const draft = getDraft();
-    const snapshot = captureAutoColorSnapshot(slotIds, draft.colors, draft.candidateSelections);
-    const nextNotice: Notice = { tone: "success", message, autoDismissMs: 6000, action: { label: "실행 취소", onAct: () => {
-      if (undoRef.current?.notice !== nextNotice) return;
-      undoRef.current = null;
-      const draft = getDraft();
-      const restored = restoreAutoColorSnapshot(snapshot, draft.colors, draft.candidateSelections);
-      setColors(restored.colors);
-      setCandidateSelections(restored.selections);
-      setNotice({ tone: "success", message: "되돌렸어요" });
-    } } };
-    undoRef.current = { snapshot, notice: nextNotice };
-    setNotice(nextNotice);
-  };
-
-  const applyAutoColor = (slot: ThemeAssetSlot) => {
-    if (autoColorPending) return;
-    const color = mainColorRecommendations[slot.id];
-    if (!color) return;
-    showAutoColorUndo([slot.id], `‘${slot.label}’ 색을 배경에 맞췄어요`);
-    runCommand({ type: "apply-auto-colors", values: { [slot.id]: color } }, commandContext());
-    scheduleInteractionEvent("color_changed", slot, { asset_source: "auto" });
-    trackFirstValueReached("color");
-    if (selectedSlot?.id === slot.id) pulseSelection();
-  };
-  applyAutoColorRef.current = applyAutoColor;
-
-  const selectedSlotPaletteError = getSlotPaletteError(selectedSlot, {
-    main: imageColorPaletteError,
-    chat: chatImageColorPaletteError,
-    bubble: bubbleImageColorPaletteError,
-    passcode: passcodeImageColorPaletteError,
+  // 초안 변경 규칙은 `lib/theme/project/draftCommands`가 가진다. 여기서는 명령 하나를 부르고, 결과의 사실(`effects`)에 UI가 반응한다.
+  const commandContext = (): DraftCommandContext => ({ slots, templateId, template: activeTemplate, platform, now: Date.now() });
+  const {
+    notifyBackgroundSourceChanged,
+    showManualColorNotice,
+    changeColor,
+    unlinkColor,
+    showAutoColorUndo,
+    applyAutoColor,
+    applyAutoColorToAll,
+    autoColorSummary,
+    getColorState,
+    selectedColorState,
+    canApplyAutoColorToAll,
+  } = useAutoColorActions({
+    slots,
+    templateId,
+    activeTemplate,
+    colors,
+    candidateSelections,
+    selectedSlot,
+    autoColors: {
+      mainColorRecommendations,
+      mainBackgroundFile,
+      autoColorPending,
+      contrastWarnings,
+      paletteErrors: { main: imageColorPaletteError, chat: chatImageColorPaletteError, bubble: bubbleImageColorPaletteError, passcode: passcodeImageColorPaletteError },
+    },
+    getDraft,
+    setColors,
+    setCandidateSelections,
+    runCommand,
+    commandContext,
+    setNotice,
+    undoRef,
+    clearAutoColorUndo,
+    setSelectedSlotId,
+    pulseSelection,
+    revealSlot,
+    focusSlot,
+    setMobileSheetSnap,
+    scheduleInteractionEvent,
+    trackFirstValueReached,
   });
-
-  // 벌크 버튼과 상태 요약이 "무엇을 연동 대상으로 볼지" 같은 기준을 쓰게 필터를 하나로 둔다.
-  const autoColorEligibleSlots = slots.filter((slot) => slot.autoColorRecipe && mainColorRecommendations[slot.id] && (mainBackgroundFile || slot.role !== "main_background_color"));
-  const autoColorSummary: AutoColorLinkSummary = {
-    linked: autoColorEligibleSlots.filter((slot) => candidateSelections[slot.id] === autoMainPaletteCandidateId).length,
-    total: autoColorEligibleSlots.length,
+  const reactToDraftEffects = (slot: ThemeAssetSlot, effects: DraftCommandEffect[]) => {
+    if (effects.includes("background-source-changed")) notifyBackgroundSourceChanged();
+    if (effects.includes("bubble-source-changed")) setLiveBubblePreview(null);
+    if (effects.includes("color-unlinked-from-auto")) showManualColorNotice(slot);
   };
-
-  const applyAutoColorToAll = () => {
-    if (autoColorPending) return;
-    const changed = autoColorEligibleSlots.filter((slot) => candidateSelections[slot.id] !== autoMainPaletteCandidateId);
-    if (!changed.length) return;
-    showAutoColorUndo(changed.map((slot) => slot.id), `색 ${changed.length}곳을 배경에 맞춰 자동으로 바꿨어요`);
-    runCommand({ type: "apply-auto-colors", values: Object.fromEntries(changed.map((slot) => [slot.id, mainColorRecommendations[slot.id]])) }, commandContext());
-  };
-  applyAutoColorToAllRef.current = applyAutoColorToAll;
-
-  backgroundNoticeRef.current = () => {
-    if (!autoColorSummary.total) return;
-    if (!markAutoColorNoticeSeen("background")) return;
-    const unlinked = autoColorSummary.total - autoColorSummary.linked;
-    if (unlinked > 0) {
-      setNotice({ tone: "info", message: `직접 정한 색 ${unlinked}곳은 그대로 뒀어요`, action: { label: "배경에 맞추기", onAct: () => applyAutoColorToAllRef.current() } });
-    } else if (autoColorSummary.linked > 0) {
-      setNotice({ tone: "info", message: `배경에 맞춰 색 ${autoColorSummary.linked}곳이 자동으로 바뀌었어요`, action: { label: "자세히", onAct: () => {
-        const target = autoColorEligibleSlots[0];
-        if (target) { revealSlot(target); focusSlot(target.id); setMobileSheetSnap("half"); }
-      } } });
-    }
-  };
-  useEffect(() => {
-    if (!backgroundNoticePending || autoColorPending) return;
-    setBackgroundNoticePending(false);
-    backgroundNoticeRef.current();
-  }, [backgroundNoticePending, autoColorPending]);
 
   const selectCandidate = (slot: ThemeAssetSlot, candidateId: string) => {
     if (slot.kind === "color") clearAutoColorUndo(slot.id); else clearAutoColorUndo();
@@ -1300,23 +1205,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // 좌우 여백이 25px밖에 없어, 드래그 내내 버튼이 프리뷰를 덮는다.
   const mobileActionRailVisible = mobileSheetSnap !== "collapsed";
 
-  // 편집 패널이 쓰는 값은 선택 슬롯 하나 기준이다. 배경 짝의 색상 모드는 색상 슬롯 기준 상태를 따로 받는다.
-  const getColorState = (target: ThemeAssetSlot): SlotColorState => ({
-    recommendedColor: mainColorRecommendations[target.id],
-    contrastWarning: contrastWarnings[target.id],
-    imageColorPaletteError: getSlotPaletteError(target, {
-      main: imageColorPaletteError,
-      chat: chatImageColorPaletteError,
-      bubble: bubbleImageColorPaletteError,
-      passcode: passcodeImageColorPaletteError,
-    }),
-    isAutoColor: candidateSelections[target.id] === autoMainPaletteCandidateId,
-    canApplyAutoColor: Boolean(target.autoColorRecipe && mainColorRecommendations[target.id] && !autoColorPending && (mainBackgroundFile || target.role !== "main_background_color")),
-    onApplyAutoColor: () => applyAutoColor(target),
-  });
-  const selectedColorState: SlotColorState = selectedSlot
-    ? getColorState(selectedSlot)
-    : { imageColorPaletteError: selectedSlotPaletteError, isAutoColor: false, canApplyAutoColor: false, onApplyAutoColor: () => undefined };
   const selectedBackgroundPair = selectedSlot ? getBackgroundSourcePair(selectedSlot, slots) : null;
 
   /** 마커·인셋·스트레치는 레거시 좌표라 쓰면 `bubbleGeometry`를 지운다. 데스크톱·모바일이 같은 규칙을 쓴다. */
@@ -1356,7 +1244,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     imageColorPalette: activeImageColorPalette,
     ...selectedColorState,
     pairColorState: selectedBackgroundPair ? getColorState(selectedBackgroundPair.colorSlot) : undefined,
-    canApplyAutoColorToAll: Boolean(!autoColorPending && Object.keys(mainColorRecommendations).length),
+    canApplyAutoColorToAll,
     autoColorSummary,
     fileInputRefs,
     onUpload: uploadSlot,
