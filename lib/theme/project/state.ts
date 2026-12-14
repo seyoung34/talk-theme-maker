@@ -48,6 +48,8 @@ export type CatalogUploadRef = {
  */
 export type SlotUploadEntry = {
   id: string;
+  /** Geometry belongs to the artwork and the role using it, not the active slot. */
+  bubbleGeometryByRole?: Partial<Record<string, BubbleGeometry>>;
   file?: File;
   catalog?: CatalogUploadRef;
   source?: SlotUploadSource;

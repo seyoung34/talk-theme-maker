@@ -184,6 +184,7 @@ function normalizeIndexedDbOnlyUploadEntry(entry: SlotUploadEntry): SlotUploadEn
     ...(file ? { file } : {}),
     ...(catalog ? { catalog } : {}),
     ...(isSlotUploadSource(entry.source) ? { source: entry.source } : {}),
+    ...(entry.bubbleGeometryByRole ? { bubbleGeometryByRole: parseBubbleGeometryMap(entry.bubbleGeometryByRole) } : {}),
   };
 
   if (entry.imageEdit) {

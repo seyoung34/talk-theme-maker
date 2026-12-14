@@ -45,6 +45,11 @@ beforeEach(async () => {
 });
 
 describe("saveUserTemplate 업로드 정규화", () => {
+  it("keeps each upload's bubble geometry through IndexedDB", async () => {
+    const geometry = { stretch: { x: 10, y: 20 }, contentInsets: { top: 1, right: 2, bottom: 3, left: 4 } };
+    const saved = await saveUserTemplate(baseRecord({ "slot-a": [{ id: "u1", catalog: catalogRef, source: "user", bubbleGeometryByRole: { bubble_me_1: geometry } }] }));
+    expect((await getUserTemplate(saved.id))?.uploads["slot-a"]?.[0].bubbleGeometryByRole).toEqual({ bubble_me_1: geometry });
+  });
   it("catalog 참조만 있는 항목을 보존한다", async () => {
     const saved = await saveUserTemplate(baseRecord({ "slot-a": [{ id: "u1", catalog: catalogRef, source: "admin" }] }));
 

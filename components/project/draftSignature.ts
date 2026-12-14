@@ -58,7 +58,7 @@ export function createThemeDraftSignature(draft: ThemeDraft): string {
 function collectUserAuthoredUploadIds(uploads: ThemeDraft["uploads"]) {
   const next: Record<string, string[]> = {};
   for (const [slotId, entries] of Object.entries(uploads)) {
-    const ids = (entries ?? []).filter((entry) => entry.source !== "template").map((entry) => entry.id);
+    const ids = (entries ?? []).filter((entry) => entry.source !== "template").map((entry) => entry.bubbleGeometryByRole ? `${entry.id}:${stableStringify(entry.bubbleGeometryByRole)}` : entry.id);
     if (ids.length) next[slotId] = ids;
   }
   return next;

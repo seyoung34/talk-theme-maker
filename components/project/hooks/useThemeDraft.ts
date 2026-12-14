@@ -54,6 +54,7 @@ export type ThemeDraftAction =
   | { type: "set-remote-upload-refs"; updater: DraftUpdater<RemoteSlotUploads> }
   | { type: "set-colors"; updater: DraftUpdater<SlotColors> }
   | { type: "set-candidate-selections"; updater: DraftUpdater<SlotCandidateSelections> }
+  | { type: "select-bubble-candidate"; slotId: string; role: string; candidateId: string }
   | { type: "set-bubble-geometry"; updater: DraftUpdater<ThemeDraft["bubbleGeometry"]> }
   | { type: "set-bubble-markers"; updater: DraftUpdater<ThemeDraft["bubbleMarkers"]> }
   | { type: "set-bubble-insets"; updater: DraftUpdater<ThemeDraft["bubbleInsets"]> }
@@ -114,6 +115,31 @@ export function themeDraftReducer(state: ThemeDraft, action: ThemeDraftAction): 
       return { ...state, colors: resolveUpdate(state.colors, action.updater) };
     case "set-candidate-selections":
       return { ...state, candidateSelections: resolveUpdate(state.candidateSelections, action.updater) };
+    case "select-bubble-candidate": {
+      const { slotId, role, candidateId } = action;
+      const previousId = state.candidateSelections[slotId];
+      if (previousId === candidateId) return state;
+      const geometry = state.bubbleGeometry[slotId];
+      let restored: typeof geometry;
+      const uploads = Object.fromEntries(Object.entries(state.uploads).map(([owner, entries]) => [owner, entries?.map((entry) => {
+        if (entry.source !== "user") return entry;
+        if (entry.id === candidateId) restored = entry.bubbleGeometryByRole?.[role];
+        if (entry.id !== previousId) return entry;
+        const byRole = { ...entry.bubbleGeometryByRole };
+        if (geometry) byRole[role] = geometry;
+        else delete byRole[role];
+        return { ...entry, bubbleGeometryByRole: byRole };
+      })]));
+      return {
+        ...state, uploads,
+        candidateSelections: { ...state.candidateSelections, [slotId]: candidateId },
+        bubbleGeometry: restored ? { ...state.bubbleGeometry, [slotId]: restored } : omitSlotValue(state.bubbleGeometry, slotId),
+        bubbleMarkers: omitSlotValue(state.bubbleMarkers, slotId),
+        bubbleInsets: omitSlotValue(state.bubbleInsets, slotId),
+        bubbleStretch: omitSlotValue(state.bubbleStretch, slotId),
+        bubbleFlipX: omitSlotValue(state.bubbleFlipX, slotId),
+      };
+    }
     case "set-bubble-geometry":
       return { ...state, bubbleGeometry: resolveUpdate(state.bubbleGeometry, action.updater) };
     case "set-bubble-markers":
@@ -166,6 +192,9 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
   }, [dispatchDraft]);
   const setCandidateSelections = useCallback<Dispatch<SetStateAction<SlotCandidateSelections>>>((updater) => {
     dispatchDraft({ type: "set-candidate-selections", updater });
+  }, [dispatchDraft]);
+  const selectBubbleCandidate = useCallback((slotId: string, role: string, candidateId: string) => {
+    dispatchDraft({ type: "select-bubble-candidate", slotId, role, candidateId });
   }, [dispatchDraft]);
   const setBubbleGeometry = useCallback<Dispatch<SetStateAction<ThemeDraft["bubbleGeometry"]>>>((updater) => {
     dispatchDraft({ type: "set-bubble-geometry", updater });
@@ -263,6 +292,7 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
     setBubbleDesigns,
     setBubbleDecorationSources,
     setCandidateSelections,
+    selectBubbleCandidate,
     setColors,
     setRemoteUploadRefs,
     setUploads,

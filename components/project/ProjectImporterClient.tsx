@@ -159,6 +159,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [selectionPulseKey, setSelectionPulseKey] = useState(0);
   const {
     clearBubbleEdits,
+    selectBubbleCandidate,
     draft,
     ensureSystemTemplateUploadsHydrated,
     getDraft,
@@ -1276,10 +1277,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         [slot.id]: [...(current[slot.id] ?? []), { id: uploadId, file, source: "user" as const }],
       }));
       dropRemoteUploadRef(slot.id);
-      // 말풍선 편집값은 이전 이미지의 픽셀 좌표라 새 그림에는 의미가 없다. 지우지 않으면
-      // 편집창이 저장값을 그대로 복원해서 텍스트 상자와 stretch 선이 엉뚱한 곳에 놓인다.
-      clearBubbleEdits(slot.id);
-      setCandidateSelections((current) => ({ ...current, [slot.id]: uploadId }));
+      // 이전 말풍선 좌표는 해당 업로드에 보관하고 새 그림에는 적용하지 않는다.
+      if (/^bubble_(me|you)_[12]$/.test(slot.role)) selectBubbleCandidate(slot.id, slot.role, uploadId);
+      else { clearBubbleEdits(slot.id); setCandidateSelections((current) => ({ ...current, [slot.id]: uploadId })); }
       if (["main_background", "chat_background", "passcode_background"].includes(slot.role)) setBackgroundNoticePending(true);
       focusSlot(slot.id);
       revealSlot(slot);
@@ -1314,7 +1314,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       ],
     }));
     dropRemoteUploadRef(slot.id);
-    setCandidateSelections((current) => ({ ...current, [slot.id]: uploadId }));
+    if (/^bubble_(me|you)_[12]$/.test(slot.role)) selectBubbleCandidate(slot.id, slot.role, uploadId);
+    else setCandidateSelections((current) => ({ ...current, [slot.id]: uploadId }));
     if (["main_background", "chat_background", "passcode_background"].includes(slot.role)) setBackgroundNoticePending(true);
     focusSlot(slot.id);
     revealSlot(slot);
@@ -1482,7 +1483,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     const wasAuto = slot.kind === "color" && isSlotColorLinked(slot, colors, candidateSelections, templateId, activeTemplate, slots);
     invalidatePendingSlotUpload(slot.id);
     const candidateChanged = candidateSelections[slot.id] !== candidateId;
-    setCandidateSelections((current) => ({ ...current, [slot.id]: candidateId }));
+    if (/^bubble_(me|you)_[12]$/.test(slot.role)) selectBubbleCandidate(slot.id, slot.role, candidateId);
+    else setCandidateSelections((current) => ({ ...current, [slot.id]: candidateId }));
     if (candidateChanged && ["main_background", "chat_background", "passcode_background"].includes(slot.role)) setBackgroundNoticePending(true);
     focusSlot(slot.id);
     trackFirstValueReached("candidate");
@@ -1497,9 +1499,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       delete nextColors[slot.id];
       if (wasAuto && !isSlotColorLinked(slot, nextColors, { ...candidateSelections, [slot.id]: candidateId }, templateId, activeTemplate, slots)) showManualColorNotice(slot);
     } else if (candidateChanged) {
-      // geometry/markers/inset/stretch는 이미지 픽셀 좌표다. 다른 후보를 고르면
-      // 이전 이미지의 좌표를 새 이미지에 재사용하지 않고 기본 marker에서 다시 시작한다.
-      clearBubbleEdits(slot.id);
+      // 말풍선은 업로드별 좌표를 복원하고 그 외 이미지는 이전 편집값을 지운다.
+      if (!/^bubble_(me|you)_[12]$/.test(slot.role)) clearBubbleEdits(slot.id);
       setLiveBubblePreview(null);
     }
     const assetSource = isOwnCandidate(slot, candidateId) ? "user" : adminAssetsWithPreview.some((asset) => asset.id === candidateId) ? "admin" : "template";
@@ -1526,11 +1527,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         if (uploadPlan.kind === "duplicate") {
           setUploads((current) => ({ ...current, [targetSlot.id]: [...(current[targetSlot.id] ?? []), uploadPlan.entry] }));
         }
-        setCandidateSelections((current) => ({ ...current, [targetSlot.id]: uploadPlan.uploadId }));
+        selectBubbleCandidate(targetSlot.id, targetSlot.role, uploadPlan.uploadId);
       } else if (sourceCandidate?.assetUrl) {
         const matchingTargetCandidate = getSlotCandidates(targetSlot, templateId, activeTemplate).find((candidate) => candidate.assetUrl === sourceCandidate.assetUrl);
         if (matchingTargetCandidate) {
-          setCandidateSelections((current) => ({ ...current, [targetSlot.id]: matchingTargetCandidate.id }));
+          selectBubbleCandidate(targetSlot.id, targetSlot.role, matchingTargetCandidate.id);
         } else {
           const response = await fetch(sourceCandidate.assetUrl);
           if (!response.ok) throw new Error("선택한 말풍선 이미지를 복사하지 못했습니다.");
@@ -1538,7 +1539,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           const copiedId = ownedId(targetSlot, "bubble-copy", copiedAt);
           const file = new File([blob], targetSlot.fileName ?? `${targetSlot.id}.png`, { type: blob.type || "image/png" });
           setUploads((current) => ({ ...current, [targetSlot.id]: [...(current[targetSlot.id] ?? []), { id: copiedId, file, source: "user" }] }));
-          setCandidateSelections((current) => ({ ...current, [targetSlot.id]: copiedId }));
+          selectBubbleCandidate(targetSlot.id, targetSlot.role, copiedId);
         }
       } else {
         throw new Error("복사할 말풍선 후보를 찾지 못했습니다.");
@@ -1602,6 +1603,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       return { ...current, [slot.id]: nextEntries };
     });
     dropRemoteUploadRef(slot.id);
+    if (/^bubble_(me|you)_[12]$/.test(slot.role)) selectBubbleCandidate(slot.id, slot.role, asset.id);
     const bubbleAdjustment = asset.bubbleAdjustment;
     if (bubbleAdjustment || asset.bubbleSpec) {
       const platformGeometry = asset.bubbleSpec?.geometry?.[platform];
@@ -1623,7 +1625,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         setBubbleStretch((current) => ({ ...current, [slot.id]: bubbleAdjustment.stretch }));
       }
     }
-    setCandidateSelections((current) => ({ ...current, [slot.id]: asset.id }));
+    if (!/^bubble_(me|you)_[12]$/.test(slot.role)) setCandidateSelections((current) => ({ ...current, [slot.id]: asset.id }));
     if (["main_background", "chat_background", "passcode_background"].includes(slot.role)) setBackgroundNoticePending(true);
     focusSlot(slot.id);
     revealSlot(slot);

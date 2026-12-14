@@ -8,6 +8,26 @@ const { hydrateUploads, prewarmUploads } = vi.hoisted(() => ({ hydrateUploads: v
 vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { hydrateUploads, prewarmUploads } }));
 
 describe("themeDraftReducer", () => {
+  it("restores geometry per uploaded artwork and role after switching and serialization", () => {
+    const a = { stretch: { x: 10, y: 20 }, contentInsets: { top: 1, right: 2, bottom: 3, left: 4 } };
+    const b = { stretch: { x: 30, y: 40 }, contentInsets: { top: 5, right: 6, bottom: 7, left: 8 } };
+    let state = { ...createEmptyThemeDraft(), uploads: { owner: [{ id: "ai", source: "user" as const }, { id: "mine", source: "user" as const }] }, candidateSelections: { slot: "ai" }, bubbleGeometry: { slot: a } };
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "mine" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toBeUndefined();
+    state = themeDraftReducer(state, { type: "set-bubble-geometry", updater: { slot: b } }) as typeof state;
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "default" }) as typeof state;
+    state = JSON.parse(JSON.stringify(state));
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "ai" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toEqual(a);
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "mine" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toEqual(b);
+    state = themeDraftReducer(state, { type: "set-bubble-geometry", updater: {} }) as typeof state;
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "ai" }) as typeof state;
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "mine" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toBeUndefined();
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_you_1", candidateId: "ai" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toBeUndefined();
+  });
   it("updates one draft field without changing the remaining fields", () => {
     const initial = {
       ...createEmptyThemeDraft(),
