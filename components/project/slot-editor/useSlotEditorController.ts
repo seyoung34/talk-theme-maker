@@ -66,12 +66,12 @@ export function useSlotEditorController(
     SlotEditorSharedProps,
     | "slots" | "uploads" | "colors" | "selections" | "adminAssets" | "templateId" | "template"
     | "onColorChange" | "onSelectCandidate" | "onSelectAdminAsset"
-    | "onEditedUpload" | "onGeometryChange" | "onMarkersChange" | "onInsetsChange" | "onStretchChange"
+    | "onEditedUpload" | "onGeometryChange"
   >,
   { onCandidateApplied }: { onCandidateApplied?: () => void } = {},
 ) {
   const { slots, uploads, colors, selections, templateId, template } = props;
-  const { onColorChange, onSelectCandidate, onSelectAdminAsset, onEditedUpload, onGeometryChange, onMarkersChange, onInsetsChange, onStretchChange } = props;
+  const { onColorChange, onSelectCandidate, onSelectAdminAsset, onEditedUpload, onGeometryChange } = props;
   const capabilities = useMemo(() => (slot ? getSlotCapabilities(slot, slots) : undefined), [slot, slots]);
 
   const { candidates, uploadPreviewUrls } = useSlotCandidateData(slot, props);
@@ -125,17 +125,14 @@ export function useSlotEditorController(
   /**
    * 말풍선 편집기 적용 결과를 초안에 반영한다.
    *
-   * 마커·인셋·스트레치 핸들러는 레거시 `bubbleGeometry`를 지우므로 geometry를 **마지막에** 쓴다.
-   * 순서가 패널마다 달라 모바일에서는 방금 적용한 geometry가 지워졌다.
+   * 편집기는 `geometry`만 커밋한다. 같은 슬롯의 레거시 마커·인셋·스트레치는 `set-bubble-edit`가
+   * 같은 transition에서 지우므로 쓰기 순서에 의존하지 않는다. `result.markers/insets/stretch`는 소비하지 않는다.
    */
   const applyBubbleEdit = useCallback((result: BubbleEditApplyResult) => {
     if (!slot) return;
     if (result.editedFile) onEditedUpload(slot, result.editedFile, result.imageState, result.sourceFile, result.target);
-    onMarkersChange(result.markers);
-    onInsetsChange(result.insets);
-    onStretchChange(result.stretch);
     onGeometryChange(result.geometry);
-  }, [slot, onEditedUpload, onMarkersChange, onInsetsChange, onStretchChange, onGeometryChange]);
+  }, [slot, onEditedUpload, onGeometryChange]);
 
   return {
     capabilities,

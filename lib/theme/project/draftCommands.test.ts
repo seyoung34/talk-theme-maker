@@ -472,35 +472,65 @@ describe("applyDraftCommand — 골든(기존 setter 경로와 deep-equal)", () 
   });
 
   describe("말풍선 편집", () => {
-    it("geometry는 쓰고 라이브 미리보기를 비운다", () => {
+    it("geometry는 쓰고 같은 슬롯의 레거시 마커·인셋·스트레치를 같은 transition에서 지운다", () => {
       const draft = seedDraft();
-      const result = run(draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { kind: "geometry", geometry: geometryA } });
-      expect(result.draft).toStrictEqual(r(mark(draft, bubbleMe1.role), { type: "set-bubble-geometry", updater: (current) => ({ ...current, [bubbleMe1.id]: geometryA }) }));
+      expect(draft.bubbleMarkers[bubbleMe1.id]).toBeDefined();
+      const result = run(draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { geometry: geometryA } });
+      let expected = mark(draft, bubbleMe1.role);
+      expected = r(expected, { type: "set-bubble-geometry", updater: (current) => ({ ...current, [bubbleMe1.id]: geometryA }) });
+      expected = r(expected, { type: "set-bubble-markers", updater: (current) => omit(current, bubbleMe1.id) });
+      expected = r(expected, { type: "set-bubble-insets", updater: (current) => omit(current, bubbleMe1.id) });
+      expected = r(expected, { type: "set-bubble-stretch", updater: (current) => omit(current, bubbleMe1.id) });
+      expect(result.draft).toStrictEqual(expected);
+      expect(result.draft.bubbleGeometry[bubbleMe1.id]).toBe(geometryA);
+      expect(result.draft.bubbleMarkers[bubbleMe1.id]).toBeUndefined();
+      expect(result.draft.bubbleInsets[bubbleMe1.id]).toBeUndefined();
+      expect(result.draft.bubbleStretch[bubbleMe1.id]).toBeUndefined();
       expect(result.effects).toEqual(["bubble-source-changed"]);
     });
 
-    it.each([
-      ["markers", { kind: "markers", markers } as const, "set-bubble-markers"],
-      ["insets", { kind: "insets", insets } as const, "set-bubble-insets"],
-      ["stretch", { kind: "stretch", stretch } as const, "set-bubble-stretch"],
-    ])("레거시 %s는 geometry를 지우고 값을 쓴다", (_name, edit, actionType) => {
-      const draft = seedDraft();
-      const value = edit.kind === "markers" ? edit.markers : edit.kind === "insets" ? edit.insets : edit.stretch;
-      let expected = mark(draft, bubbleMe1.role);
-      expected = r(expected, { type: "set-bubble-geometry", updater: (current) => omit(current, bubbleMe1.id) });
-      expected = r(expected, { type: actionType, updater: (current: Record<string, unknown>) => ({ ...current, [bubbleMe1.id]: value }) } as ThemeDraftAction);
-      const result = run(draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit });
-      expect(result.draft).toStrictEqual(expected);
-      expect(result.draft.bubbleGeometry[bubbleMe1.id]).toBeUndefined();
-      expect(result.effects).toEqual([]);
+    it("geometry 커밋은 다른 슬롯의 좌표와 반전을 건드리지 않는다", () => {
+      const draft = {
+        ...seedDraft(),
+        bubbleMarkers: { [bubbleMe1.id]: markers, [bubbleMe2.id]: markers },
+        bubbleInsets: { [bubbleMe2.id]: insets },
+        bubbleStretch: { [bubbleMe2.id]: stretch },
+      };
+      const result = run(draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { geometry: geometryA } });
+      expect(result.draft.bubbleMarkers[bubbleMe2.id]).toBe(markers);
+      expect(result.draft.bubbleInsets[bubbleMe2.id]).toBe(insets);
+      expect(result.draft.bubbleStretch[bubbleMe2.id]).toBe(stretch);
+      expect(result.draft.bubbleGeometry[bubbleMe2.id]).toBe(geometryA);
+      expect(result.draft.bubbleFlipX).toBe(draft.bubbleFlipX);
     });
 
-    it("flip-x는 켜면 true, 끄면 키를 지운다", () => {
+    it("geometry: null은 이 슬롯의 geometry와 레거시 좌표를 모두 비우고 반전은 둔다", () => {
+      const draft = seedDraft();
+      const result = run(draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { geometry: null } });
+      expect(result.draft.bubbleGeometry[bubbleMe1.id]).toBeUndefined();
+      expect(result.draft.bubbleMarkers[bubbleMe1.id]).toBeUndefined();
+      expect(result.draft.bubbleInsets[bubbleMe1.id]).toBeUndefined();
+      expect(result.draft.bubbleStretch[bubbleMe1.id]).toBeUndefined();
+      expect(result.draft.bubbleFlipX[bubbleMe1.id]).toBe(true);
+      expect(result.draft.bubbleGeometry[bubbleMe2.id]).toBe(geometryA);
+    });
+
+    it("flipX는 켜면 true, 끄면 키를 지우고 좌표(레거시 포함)는 건드리지 않는다", () => {
       const draft = { ...seedDraft(), bubbleFlipX: {} };
-      const on = run(draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { kind: "flip-x", value: true } });
+      const on = run(draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { flipX: true } });
       expect(on.draft).toStrictEqual(r(mark(draft, bubbleMe1.role), { type: "set-bubble-flip-x", updater: (current) => ({ ...current, [bubbleMe1.id]: true }) }));
-      const off = run(on.draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { kind: "flip-x", value: false } });
+      expect(on.draft.bubbleMarkers).toBe(draft.bubbleMarkers);
+      expect(on.effects).toEqual([]);
+      const off = run(on.draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { flipX: false } });
       expect(off.draft.bubbleFlipX[bubbleMe1.id]).toBeUndefined();
+    });
+
+    it("geometry와 flipX를 한 patch로 같이 쓸 수 있다", () => {
+      const draft = { ...seedDraft(), bubbleFlipX: {} };
+      const result = run(draft, { type: "set-bubble-edit", slotId: bubbleMe1.id, edit: { geometry: geometryA, flipX: true } });
+      expect(result.draft.bubbleGeometry[bubbleMe1.id]).toBe(geometryA);
+      expect(result.draft.bubbleFlipX[bubbleMe1.id]).toBe(true);
+      expect(result.draft.bubbleMarkers[bubbleMe1.id]).toBeUndefined();
     });
 
     it("clear-bubble-edits는 한 슬롯의 편집값 5종을 모두 비운다", () => {

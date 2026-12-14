@@ -22,7 +22,7 @@ function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "androi
     recommendedColor="#123456" isAutoColor={isAutoColor} canApplyAutoColor canApplyAutoColorToAll
     autoColorSummary={{ linked: 1, total: 3 }} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll}
     onSelectCandidate={onSelectCandidate} onSelectAdminAsset={vi.fn()} onLoadMoreAdminAssets={vi.fn()}
-    onGeometryChange={vi.fn()} onMarkersChange={vi.fn()} onInsetsChange={vi.fn()} onStretchChange={vi.fn()}
+    onGeometryChange={vi.fn()}
     onFlipXChange={vi.fn()} candidateOpen={false} onToggleCandidates={vi.fn()} onOpenBubbleBuilder={vi.fn()} onCopyBubbleToPair={vi.fn()}
   />);
   return { onSelectCandidate, ...view, slot: platformSlot, onColorChange, onApplyAutoColor, onApplyAutoColorToAll };
@@ -118,7 +118,7 @@ it("background color mode reads auto-color state of the color slot, not of the i
     pairColorState={{ isAutoColor: false, canApplyAutoColor: true, recommendedColor: "#654321", onApplyAutoColor: pairApply }}
     autoColorSummary={{ linked: 0, total: 1 }} onApplyAutoColorToAll={vi.fn()}
     onSelectCandidate={vi.fn()} onSelectAdminAsset={vi.fn()} onLoadMoreAdminAssets={vi.fn()}
-    onGeometryChange={vi.fn()} onMarkersChange={vi.fn()} onInsetsChange={vi.fn()} onStretchChange={vi.fn()}
+    onGeometryChange={vi.fn()}
     onFlipXChange={vi.fn()} candidateOpen={false} onToggleCandidates={vi.fn()} onOpenBubbleBuilder={vi.fn()} onCopyBubbleToPair={vi.fn()}
   />);
   expect(screen.getByRole("radiogroup", { name: `${color.label} 색상 모드` })).toBeTruthy();
