@@ -106,6 +106,23 @@ describe("AiSidePanel", () => {
     expect(onPromptSubmit).toHaveBeenCalledOnce();
   });
 
+  it("uses the compact red remove badge for reference photos", () => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:photo");
+    render(<AiSidePanel {...createProps()} presentation="mobile" aiJob={result.current} />);
+    fireEvent.change(screen.getByLabelText("참고 사진 첨부"), {
+      target: { files: [new File(["x"], "photo.png", { type: "image/png" })] },
+    });
+
+    try {
+      const removeButton = screen.getByRole("button", { name: "photo.png 삭제" });
+      expect(removeButton).toHaveClass("size-5", "bg-[#ef4444]");
+      expect(removeButton).not.toHaveClass("size-11");
+    } finally {
+      createObjectURL.mockRestore();
+    }
+  });
+
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
