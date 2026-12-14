@@ -209,7 +209,7 @@ export function ChatroomPreview({
     return () => {
       cancelled = true;
     };
-  }, [profileImageUrl]);
+  }, [profileImageUrl, profileFileSignature]);
 
   useEffect(() => {
     let cancelled = false;
