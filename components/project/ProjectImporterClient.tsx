@@ -24,6 +24,7 @@ import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/compon
 import { SaveTemplateDialog } from "@/components/project/dialogs/SaveTemplateDialog";
 import { SystemTemplateSaveDialog } from "@/components/project/dialogs/SystemTemplateSaveDialog";
 import { HeaderNotice } from "@/components/project/HeaderNotice";
+import { AnimatePresence } from "motion/react";
 import { getDesktopBackgroundSourcePair, getBackgroundSourcePair, getDefaultSlotCandidateId, getSlotPaletteError } from "@/components/project/projectImporterHelpers";
 import { ProjectGroupRail } from "@/components/project/ProjectGroupRail";
 import { MobileAiSheetContent } from "@/components/project/MobileAiSheetContent";
@@ -1889,9 +1890,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 슬롯·섹션·편집 컨트롤의 첫 상호작용을 캡처해 미리보기 힌트를 영구 숨긴다.
     <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden lg:pl-0">
       {selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? <BubbleBuilderDialog open={bubbleBuilderOpen} side={selectedBubbleSlot} variant={selectedBubbleVariant} slotLabel={selectedSlot.label} platform={platform} initialSpec={selectedBubbleDesign?.design.variants ? undefined : selectedBubbleDesign} initialDecorationFiles={bubbleDecorationSources} onOpenChange={setBubbleBuilderOpen} onApply={applyBubbleDesign} onDecorationReadPendingChange={handleBubbleDecorationReadPendingChange} /> : null}
-      {notice && (initialLoadState.status !== "ready" || viewportMode !== "desktop") ? (
-        <div className={`fixed left-1/2 z-[90] w-[min(92vw,460px)] -translate-x-1/2 ${initialLoadState.status === "ready" && viewportMode === "mobile" && !mobileSheetRaised ? "top-20" : "top-3"}`}>
-          <HeaderNotice notice={notice} onDismiss={dismissNotice} />
+      {initialLoadState.status !== "ready" || viewportMode !== "desktop" ? (
+        <div className={`pointer-events-none fixed left-1/2 z-[90] w-[min(92vw,460px)] -translate-x-1/2 ${initialLoadState.status === "ready" && viewportMode === "mobile" && !mobileSheetRaised ? "top-20" : "top-3"}`}>
+          <AnimatePresence>{notice ? <HeaderNotice key="notice" notice={notice} onDismiss={dismissNotice} /> : null}</AnimatePresence>
         </div>
       ) : null}
       {pendingAutosave ? (
@@ -2072,9 +2073,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               </div>
 
               <div className="relative flex h-10 min-w-0 flex-1 items-center justify-center px-2">
-                {notice ? (
-                  <div className="absolute top-1/2 z-[90] w-[min(100%,460px)] -translate-y-1/2"><HeaderNotice notice={notice} onDismiss={dismissNotice} /></div>
-                ) : aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? (
+                <div className="pointer-events-none absolute top-1/2 z-[90] w-[min(100%,460px)] -translate-y-1/2"><AnimatePresence>{notice ? <HeaderNotice key="notice" notice={notice} onDismiss={dismissNotice} /> : null}</AnimatePresence></div>
+                {!notice && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? (
                   <span className="tt-header-generation" role="status" aria-live="polite">
                     <span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>
                     {aiJob.progress.busy ? (
