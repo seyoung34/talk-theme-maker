@@ -173,7 +173,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     const { data, error } = await supabase
       .from("system_template_variants")
       .select(
-        "id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs,preview_metadata,created_at,updated_at,system_template_bundles!inner(id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,created_at,updated_at)",
+        "id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs,preview_metadata,created_at,updated_at,system_template_bundles!inner(id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,sort_order,created_at,updated_at)",
       )
       .eq("id", id)
       .maybeSingle();

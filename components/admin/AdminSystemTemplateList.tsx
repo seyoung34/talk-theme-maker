@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
@@ -11,6 +11,7 @@ import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { createSystemTemplatePreviewUrls, createSystemTemplatePreviewVisual, type SignedUrlCache, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import { regenerateSystemTemplatePreviews } from "@/lib/theme/systemTemplates/regenerateAll";
 import { systemTemplateRepository, type SystemTemplateDeleteResult, type SystemTemplateStatus, type SystemTemplateSummary, type SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
+import { isDefaultSystemTemplate } from "@/lib/theme/systemTemplates/types";
 import { templateStartStorageKey, themeTemplates } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -34,6 +35,7 @@ export default function AdminSystemTemplateList() {
   const [isLoading, setIsLoading] = useState(true);
   const [orderChanged, setOrderChanged] = useState(false);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const savingOrderRef = useRef(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
@@ -76,13 +78,15 @@ export default function AdminSystemTemplateList() {
   const moveBundle = (index: number, delta: number) => {
     const ids = bundles.map((bundle) => bundle.id);
     const target = index + delta;
-    if (target < 0 || target >= ids.length || bundles[index].tags.includes("default") || bundles[target].tags.includes("default")) return;
+    if (target < 0 || target >= ids.length || isDefaultSystemTemplate(bundles[index].tags) || isDefaultSystemTemplate(bundles[target].tags)) return;
     [ids[index], ids[target]] = [ids[target], ids[index]];
     setTemplates((current) => [...current].sort((a, b) => ids.indexOf(a.bundleId ?? a.id) - ids.indexOf(b.bundleId ?? b.id)));
     setOrderChanged(true);
   };
 
   const saveOrder = async () => {
+    if (savingOrderRef.current) return;
+    savingOrderRef.current = true;
     try {
       setIsSavingOrder(true);
       setError(null);
@@ -92,7 +96,7 @@ export default function AdminSystemTemplateList() {
     } catch (saveError) {
       console.error(saveError);
       setError("순서를 저장하지 못했습니다. 목록을 새로고침한 뒤 다시 시도해 주세요.");
-    } finally { setIsSavingOrder(false); }
+    } finally { savingOrderRef.current = false; setIsSavingOrder(false); }
   };
 
   useEffect(() => {
@@ -278,9 +282,9 @@ export default function AdminSystemTemplateList() {
           {bundles.map((bundle, index) => (
             <div key={bundle.id} className="grid gap-2">
               <div className="flex items-center gap-2 text-sm">
-                {bundle.tags.includes("default") ? <span>기본 템플릿 · 최상단 고정</span> : null}
-                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 위로 이동`} disabled={isSavingOrder || bundle.tags.includes("default") || index === 0 || bundles[index - 1].tags.includes("default")} onClick={() => moveBundle(index, -1)}>↑</button>
-                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 아래로 이동`} disabled={isSavingOrder || bundle.tags.includes("default") || index === bundles.length - 1} onClick={() => moveBundle(index, 1)}>↓</button>
+                {isDefaultSystemTemplate(bundle.tags) ? <span>기본 템플릿 · 최상단 고정</span> : null}
+                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 위로 이동`} disabled={isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === 0 || isDefaultSystemTemplate(bundles[index - 1].tags)} onClick={() => moveBundle(index, -1)}>↑</button>
+                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 아래로 이동`} disabled={isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === bundles.length - 1} onClick={() => moveBundle(index, 1)}>↓</button>
               </div>
               <SystemTemplateCard bundle={bundle} onOpen={setSelectedBundleId} />
             </div>
@@ -870,7 +874,7 @@ function createBundles(templates: SystemTemplateSummary[], uploadPreviewUrls: Si
   }
 
   return Array.from(map.values())
-    .sort((a, b) => Number((b.variants.android ?? b.variants.ios)?.tags.includes("default")) - Number((a.variants.android ?? a.variants.ios)?.tags.includes("default")))
+    .sort((a, b) => Number(isDefaultSystemTemplate((b.variants.android ?? b.variants.ios)?.tags)) - Number(isDefaultSystemTemplate((a.variants.android ?? a.variants.ios)?.tags)))
     .map((bundle) => {
       const previewTemplate = bundle.variants.android ?? bundle.variants.ios!;
       const baseTemplate = themeTemplates.find((template) => template.id === previewTemplate.baseTemplateId) ?? themeTemplates[0];

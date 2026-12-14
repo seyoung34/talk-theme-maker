@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ reorder: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -14,6 +14,7 @@ vi.mock("@/components/template/TemplateCard", () => ({ default: ({ title }: { ti
 import AdminSystemTemplateList from "./AdminSystemTemplateList";
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
+beforeEach(() => { mocks.reorder.mockReset().mockResolvedValue(undefined); });
 describe("system template ordering", () => {
   it("pins default and saves the reordered unified list", async () => {
     render(<AdminSystemTemplateList />);
@@ -23,5 +24,25 @@ describe("system template ordering", () => {
     fireEvent.click(screen.getByRole("button", { name: "b 위로 이동" }));
     fireEvent.click(screen.getByRole("button", { name: "순서 저장" }));
     await waitFor(() => expect(mocks.reorder).toHaveBeenCalledWith(["default", "b", "a"]));
+  });
+  it("disables order controls while saving and permits retry after failure", async () => {
+    let reject!: (error: Error) => void;
+    mocks.reorder.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(<AdminSystemTemplateList />);
+      fireEvent.click(await screen.findByRole("button", { name: "b 위로 이동" }));
+      const save = screen.getByRole("button", { name: "순서 저장" }) as HTMLButtonElement;
+      fireEvent.click(save);
+      expect(save.disabled).toBe(true);
+      expect((screen.getByRole("button", { name: "b 아래로 이동" }) as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(save);
+      expect(mocks.reorder).toHaveBeenCalledTimes(1);
+      await act(async () => { reject(new Error("failed")); });
+      expect(await screen.findByText("순서를 저장하지 못했습니다. 목록을 새로고침한 뒤 다시 시도해 주세요.")).toBeTruthy();
+      expect(save.disabled).toBe(false);
+      fireEvent.click(save);
+      await waitFor(() => expect(mocks.reorder).toHaveBeenCalledTimes(2));
+    } finally { errorLog.mockRestore(); }
   });
 });
