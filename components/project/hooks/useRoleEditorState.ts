@@ -8,6 +8,7 @@ import {
   type PlatformSwitchBlock,
   type PlatformSwitchContext,
 } from "@/lib/theme/role/editorState";
+import { liftDraftIncremental, type LiftCache } from "@/lib/theme/role/incrementalLift";
 import { liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -80,10 +81,15 @@ export function useRoleEditorState({
     setSeed(next);
   }, []);
 
-  const roleDraft = useMemo(
-    () => (enabled ? liftDraftFromPlatform(draft, platform, seed).draft : undefined),
-    [draft, enabled, platform, seed],
-  );
+  // 색상 드래그처럼 프레임 단위로 들어오는 편집마다 전체 role을 다시 lift하지 않도록, 참조가 바뀐 bucket만 다시 lift한다.
+  // 캐시는 최적화일 뿐이라 결과는 `liftDraftFromPlatform`과 같다(`incrementalLift.test.ts`). 렌더 중 갱신해도 같은 입력이면 같은 결과다.
+  const liftCacheRef = useRef<LiftCache | undefined>(undefined);
+  const roleDraft = useMemo(() => {
+    if (!enabled) return undefined;
+    const next = liftDraftIncremental(liftCacheRef.current, draft, platform, seed);
+    liftCacheRef.current = next;
+    return next.output;
+  }, [draft, enabled, platform, seed]);
 
   /**
    * 지금 이 순간의 정본. 저장 직전처럼 상태 갱신을 기다릴 수 없는 곳에서 쓴다.
