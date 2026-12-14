@@ -11,6 +11,7 @@ export type SystemTemplateDeleteResult = {
 export type SystemTemplateRepository = {
   list(): Promise<SystemTemplateSummary[]>;
   listPage(options?: { cursor?: string; limit?: number; publicOnly?: boolean }): Promise<SystemTemplatePage>;
+  reorder(bundleIds: string[]): Promise<void>;
   getMetadata(id: string): Promise<SystemTemplateMetadataRecord | null>;
   getFreshRoleViews(bundleId: string): Promise<Partial<Record<ThemePlatform, ThemeDraft>> | null>;
   /**

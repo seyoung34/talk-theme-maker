@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
@@ -11,6 +11,7 @@ import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { createSystemTemplatePreviewUrls, createSystemTemplatePreviewVisual, type SignedUrlCache, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import { regenerateSystemTemplatePreviews } from "@/lib/theme/systemTemplates/regenerateAll";
 import { systemTemplateRepository, type SystemTemplateDeleteResult, type SystemTemplateStatus, type SystemTemplateSummary, type SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
+import { isDefaultSystemTemplate } from "@/lib/theme/systemTemplates/types";
 import { templateStartStorageKey, themeTemplates } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -32,8 +33,9 @@ export default function AdminSystemTemplateList() {
   const [templates, setTemplates] = useState<SystemTemplateSummary[]>([]);
   const [uploadPreviewUrls, setUploadPreviewUrls] = useState<SignedUrlCache>({});
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string>();
+  const [orderChanged, setOrderChanged] = useState(false);
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const savingOrderRef = useRef(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
@@ -46,10 +48,10 @@ export default function AdminSystemTemplateList() {
     try {
       setIsLoading(true);
       setError(null);
-      const page = await systemTemplateRepository.listPage({ limit: 12 });
-      setTemplates(page.items);
-      setNextCursor(page.nextCursor);
-      setUploadPreviewUrls(await createSystemTemplatePreviewUrls(page.items, uploadPreviewUrls));
+      const items = await systemTemplateRepository.list();
+      setTemplates(items);
+      setOrderChanged(false);
+      setUploadPreviewUrls(await createSystemTemplatePreviewUrls(items, uploadPreviewUrls));
       return true;
     } catch (loadError) {
       console.error(loadError);
@@ -57,22 +59,6 @@ export default function AdminSystemTemplateList() {
       return false;
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const loadMoreTemplates = async () => {
-    if (!nextCursor || isLoadingMore) return;
-    try {
-      setIsLoadingMore(true);
-      const page = await systemTemplateRepository.listPage({ cursor: nextCursor, limit: 12 });
-      setTemplates((current) => [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))]);
-      setNextCursor(page.nextCursor);
-      setUploadPreviewUrls(await createSystemTemplatePreviewUrls(page.items, uploadPreviewUrls));
-    } catch (loadError) {
-      console.error(loadError);
-      setError("템플릿을 더 불러오지 못했습니다.");
-    } finally {
-      setIsLoadingMore(false);
     }
   };
 
@@ -88,6 +74,30 @@ export default function AdminSystemTemplateList() {
 
   const bundles = useMemo(() => createBundles(templates, uploadPreviewUrls), [templates, uploadPreviewUrls]);
   const selectedBundle = bundles.find((bundle) => bundle.id === selectedBundleId) ?? null;
+
+  const moveBundle = (index: number, delta: number) => {
+    const ids = bundles.map((bundle) => bundle.id);
+    const target = index + delta;
+    if (target < 0 || target >= ids.length || isDefaultSystemTemplate(bundles[index].tags) || isDefaultSystemTemplate(bundles[target].tags)) return;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    setTemplates((current) => [...current].sort((a, b) => ids.indexOf(a.bundleId ?? a.id) - ids.indexOf(b.bundleId ?? b.id)));
+    setOrderChanged(true);
+  };
+
+  const saveOrder = async () => {
+    if (savingOrderRef.current) return;
+    savingOrderRef.current = true;
+    try {
+      setIsSavingOrder(true);
+      setError(null);
+      await systemTemplateRepository.reorder(bundles.map((bundle) => bundle.id));
+      setOrderChanged(false);
+      setNotice("템플릿 순서를 저장했습니다.");
+    } catch (saveError) {
+      console.error(saveError);
+      setError("순서를 저장하지 못했습니다. 목록을 새로고침한 뒤 다시 시도해 주세요.");
+    } finally { savingOrderRef.current = false; setIsSavingOrder(false); }
+  };
 
   useEffect(() => {
     if (!selectedBundle) return;
@@ -247,6 +257,7 @@ export default function AdminSystemTemplateList() {
               {isRegenerating ? "재생성 중" : "프리뷰 재생성"}
             </button>
             <AdminCreateRoleTemplate />
+            <button type="button" className={secondaryButtonClassName} onClick={() => void saveOrder()} disabled={!orderChanged || isSavingOrder}>순서 저장</button>
           </>
         )}
       />
@@ -268,8 +279,15 @@ export default function AdminSystemTemplateList() {
         </div>
       ) : bundles.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {bundles.map((bundle) => (
-            <SystemTemplateCard key={bundle.id} bundle={bundle} onOpen={setSelectedBundleId} />
+          {bundles.map((bundle, index) => (
+            <div key={bundle.id} className="grid gap-2">
+              <div className="flex items-center gap-2 text-sm">
+                {isDefaultSystemTemplate(bundle.tags) ? <span>기본 템플릿 · 최상단 고정</span> : null}
+                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 위로 이동`} disabled={isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === 0 || isDefaultSystemTemplate(bundles[index - 1].tags)} onClick={() => moveBundle(index, -1)}>↑</button>
+                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 아래로 이동`} disabled={isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === bundles.length - 1} onClick={() => moveBundle(index, 1)}>↓</button>
+              </div>
+              <SystemTemplateCard bundle={bundle} onOpen={setSelectedBundleId} />
+            </div>
           ))}
         </div>
       ) : (
@@ -277,12 +295,6 @@ export default function AdminSystemTemplateList() {
           저장된 시스템 템플릿이 없습니다.
         </div>
       )}
-
-      {nextCursor && !isLoading ? (
-        <button type="button" className="mx-auto min-h-11 rounded-full border border-[var(--color-outline-variant)] bg-white px-5 text-sm font-black text-[var(--color-on-surface)] transition hover:bg-[var(--color-surface-low)] disabled:opacity-50" onClick={() => void loadMoreTemplates()} disabled={isLoadingMore}>
-          {isLoadingMore ? "불러오는 중" : "템플릿 더 보기"}
-        </button>
-      ) : null}
 
       {selectedBundle ? (
         <SystemTemplateManageModal
@@ -862,7 +874,7 @@ function createBundles(templates: SystemTemplateSummary[], uploadPreviewUrls: Si
   }
 
   return Array.from(map.values())
-    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .sort((a, b) => Number(isDefaultSystemTemplate((b.variants.android ?? b.variants.ios)?.tags)) - Number(isDefaultSystemTemplate((a.variants.android ?? a.variants.ios)?.tags)))
     .map((bundle) => {
       const previewTemplate = bundle.variants.android ?? bundle.variants.ios!;
       const baseTemplate = themeTemplates.find((template) => template.id === previewTemplate.baseTemplateId) ?? themeTemplates[0];
