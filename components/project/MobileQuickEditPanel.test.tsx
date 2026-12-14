@@ -111,7 +111,7 @@ function renderPanel(overrides: Overrides = {}) {
   };
 }
 
-it.each(slots.filter((slot) => slot.kind !== "color" && getBackgroundSourcePair(slot, slots)).map((slot) => [slot.role, slot] as const))("%s 배경 설정에서 색상 모드에는 펼침 버튼을 숨긴다", (_role, slot) => {
+it.each(slots.filter((slot) => slot.kind !== "color" && getBackgroundSourcePair(slot, slots)).map((slot) => [slot.role, slot] as const))("%s 배경 설정에서 색상 모드에는 펼침 버튼을 비활성화한다", (_role, slot) => {
   const imageSelections = { ...selections };
   delete imageSelections[slot.id];
   const { rerender } = renderPanel({ slot, selections: imageSelections });
@@ -119,7 +119,15 @@ it.each(slots.filter((slot) => slot.kind !== "color" && getBackgroundSourcePair(
   expect(screen.getByRole("group", { name: "배경 설정 방식" }).parentElement).toContainElement(screen.getByRole("button", { name: "후보 펼쳐 보기" }));
   rerender({ selections: { ...selections, [slot.id]: disabledImageCandidateId } });
   expect(screen.getByRole("button", { name: "색상" }).getAttribute("aria-pressed")).toBe("true");
-  expect(screen.queryByRole("button", { name: "후보 펼쳐 보기" })).toBeNull();
+  expect(screen.getByRole("button", { name: "후보 펼쳐 보기" })).toBeDisabled();
+  cleanup();
+});
+
+it("이미지 전용 슬롯의 펼침 버튼은 제목 행에 있다", () => {
+  renderPanel({ slot: tabIconSlot });
+  const button = screen.getByRole("button", { name: "후보 펼쳐 보기" });
+  expect(button.parentElement?.parentElement?.textContent).toContain(tabIconSlot.label);
+  expect(button).toBeEnabled();
   cleanup();
 });
 

@@ -126,6 +126,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
           {props.contrastWarning ? (
             <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">대비 확인</span>
           ) : null}
+          {slot.kind !== "color" && props.onToggleCandidateGrid ? <CandidateGridToggle expanded={Boolean(props.candidateGridExpanded)} onToggle={props.onToggleCandidateGrid} /> : null}
         </div>
       </div> : null}
 
@@ -219,7 +220,7 @@ export function BackgroundSourceControls({
           {inlineHeader ? "색상" : "색상으로 설정"}
         </button>
       </div>
-      {inlineHeader && mode === "image" && props.onToggleCandidateGrid ? <CandidateGridToggle expanded={Boolean(props.candidateGridExpanded)} onToggle={props.onToggleCandidateGrid} /> : null}
+      {inlineHeader && props.onToggleCandidateGrid ? <CandidateGridToggle expanded={Boolean(props.candidateGridExpanded)} onToggle={props.onToggleCandidateGrid} disabled={mode === "color"} /> : null}
       </div>
 
       {mode === "image" ? (
@@ -231,8 +232,8 @@ export function BackgroundSourceControls({
   );
 }
 
-function CandidateGridToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
-  return <button type="button" className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onToggle} aria-pressed={expanded} aria-label={expanded ? "후보 간단히 보기" : "후보 펼쳐 보기"} title={expanded ? "간단히 보기" : "펼쳐 보기"}><span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet" aria-hidden="true">{expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</span></button>;
+function CandidateGridToggle({ expanded, onToggle, disabled = false }: { expanded: boolean; onToggle: () => void; disabled?: boolean }) {
+  return <button type="button" disabled={disabled} className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-not-allowed disabled:opacity-35" onClick={onToggle} aria-pressed={expanded} aria-label={expanded ? "후보 간단히 보기" : "후보 펼쳐 보기"} title={expanded ? "간단히 보기" : "펼쳐 보기"}><span className="grid size-8 place-items-center rounded-full border border-tt-line-strong bg-tt-surface-quiet" aria-hidden="true">{expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</span></button>;
 }
 
 function ColorControls({
@@ -443,7 +444,6 @@ function ImageControls({
   hasMoreAdminAssets,
   isLoadingAdminAssets,
   onLoadMoreAdminAssets,
-  onToggleCandidateGrid,
 }: MobileQuickEditPanelProps & {
   slot: ThemeAssetSlot;
   candidates: SlotCandidate[];
@@ -614,8 +614,7 @@ function ImageControls({
           추천 에셋 불러오는 중
         </div>
       ) : null}
-      <div className={onToggleCandidateGrid ? "flex min-w-0 items-start gap-1" : "min-w-0"}>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
       {usePagedCandidateGrid ? (
         <div className="grid gap-2">
           <div
@@ -658,8 +657,6 @@ function ImageControls({
           {hasMoreAdminAssets ? renderLoadMoreTile(candidateGridExpanded) : null}
         </div>
       )}
-      </div>
-      {onToggleCandidateGrid ? <CandidateGridToggle expanded={candidateGridExpanded} onToggle={onToggleCandidateGrid} /> : null}
       </div>
 
       <input
