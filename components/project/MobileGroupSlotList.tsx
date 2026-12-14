@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, ImageOff, Info } from "lucide-react";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
 import { buildSlotCandidates, groupLabels, isSlotColorLinked, slotStatusLabel, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/components/project/projectModel";
 import { getStatusColorPreview } from "@/components/project/projectImporterHelpers";
+import { getSlotCapabilities } from "@/components/project/slotCapabilities";
+import { getListSlots, getSlotThumbnailUrl, splitSlotsByLevel } from "@/components/project/slotListModel";
+import { useSharedUploadPreviewUrls } from "@/components/project/slot-editor/UploadPreviewUrlsContext";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 
@@ -24,7 +27,6 @@ export function MobileGroupSlotList({
   template,
   adminAssets = [],
   contrastWarnings = {},
-  hideSlotPicker = false,
   onSelectSlot,
 }: {
   groups: ThemeSlotGroup[];
@@ -44,15 +46,18 @@ export function MobileGroupSlotList({
   template: ThemeTemplate;
   adminAssets?: AdminAssetCandidate[];
   contrastWarnings?: Record<string, SlotContrastWarning>;
-  hideSlotPicker?: boolean;
   onSelectSlot: (slot: ThemeAssetSlot) => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [compatibilityOpen, setCompatibilityOpen] = useState(false);
-  const basicSlots = slots.filter((slot) => slot.optionLevel !== "advanced");
-  const advancedSlots = slots.filter((slot) => slot.optionLevel === "advanced");
-  const selectedSlot = [...slots, ...compatibilitySlots].find((slot) => slot.id === selectedSlotId);
+  const uploadPreviewUrls = useSharedUploadPreviewUrls(uploads);
+  // 배경 짝의 색상 슬롯은 이미지 행의 색상 모드로 합쳐진다. 데스크톱 레일과 같은 규칙을 쓴다.
+  const listSlots = useMemo(() => getListSlots(slots, allSlots), [slots, allSlots]);
+  const { basicSlots, advancedSlots } = useMemo(() => splitSlotsByLevel(listSlots), [listSlots]);
+  const selectedSlot = [...listSlots, ...compatibilitySlots].find((slot) => slot.id === selectedSlotId);
+  // 배경 짝은 슬롯 하나가 이미지|색상 전환을 품고 있어 고를 대상이 따로 없다.
+  const hideSlotPicker = Boolean(selectedSlot && getSlotCapabilities(selectedSlot, allSlots).backgroundPair);
   const selectedStatus = selectedSlot ? slotStatusLabel(selectedSlot, uploads, colors, selections, templateId, template, allSlots) : undefined;
   const selectedWarning = selectedSlot ? contrastWarnings[selectedSlot.id] : undefined;
 
@@ -90,7 +95,7 @@ export function MobileGroupSlotList({
             onClick={() => setPickerOpen((current) => !current)}
           >
             {selectedSlot ? (
-              <SlotPreviewChip slot={selectedSlot} status={selectedStatus ?? ""} />
+              <SlotPreviewChip slot={selectedSlot} allSlots={allSlots} status={selectedStatus ?? ""} thumbnailUrl={getSlotThumbnailUrl(selectedSlot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} />
             ) : (
               <span className="min-w-0 flex-1 text-[13px] font-semibold text-tt-ink-soft">슬롯을 선택하세요</span>
             )}
@@ -100,7 +105,7 @@ export function MobileGroupSlotList({
                 대비
               </span>
             ) : null}
-            <span className="shrink-0 text-[12px] font-bold text-tt-ink-soft">{slots.length + compatibilitySlots.length}개</span>
+            <span className="shrink-0 text-[12px] font-bold text-tt-ink-soft">{listSlots.length + compatibilitySlots.length}개</span>
             <ChevronDown size={16} className={`shrink-0 text-tt-ink transition-transform ${pickerOpen ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
 
@@ -109,6 +114,7 @@ export function MobileGroupSlotList({
               {basicSlots.map((slot) => (
                 <MobileSlotOption
                   key={slot.id}
+                  allSlots={allSlots}
                   slot={slot}
                   selected={selectedSlotId === slot.id}
                   status={slotStatusLabel(slot, uploads, colors, selections, templateId, template, allSlots)}
@@ -135,6 +141,7 @@ export function MobileGroupSlotList({
                   {advancedOpen ? advancedSlots.map((slot) => (
                     <MobileSlotOption
                       key={slot.id}
+                      allSlots={allSlots}
                       slot={slot}
                       selected={selectedSlotId === slot.id}
                       status={slotStatusLabel(slot, uploads, colors, selections, templateId, template, allSlots)}
@@ -166,6 +173,7 @@ export function MobileGroupSlotList({
                       {compatibilitySlots.map((slot) => (
                         <MobileSlotOption
                           key={slot.id}
+                          allSlots={allSlots}
                           slot={slot}
                           selected={selectedSlotId === slot.id}
                           status={slotStatusLabel(slot, uploads, colors, selections, templateId, template, allSlots)}
@@ -190,23 +198,25 @@ export function MobileGroupSlotList({
   );
 }
 
-function SlotPreviewChip({ slot, status }: { slot: ThemeAssetSlot; status: string }) {
+function SlotPreviewChip({ slot, allSlots, status, thumbnailUrl }: { slot: ThemeAssetSlot; allSlots: ThemeAssetSlot[]; status: string; thumbnailUrl?: string }) {
   const colorPreview = slot.kind === "color" ? getStatusColorPreview(status) : null;
+  const { displayLabel, badge } = getSlotCapabilities(slot, allSlots);
   return (
     <span className="flex items-center flex-1 min-w-0 gap-2">
       <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-md border border-black/10 bg-tt-surface-faint" aria-hidden="true">
-        {colorPreview ? <span className="block h-full w-full" style={{ backgroundColor: colorPreview }} /> : <ImageOff size={11} className="text-tt-ink-muted" />}
+        {colorPreview ? <span className="block h-full w-full" style={{ backgroundColor: colorPreview }} /> : thumbnailUrl ? <span className="block h-full w-full bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${thumbnailUrl})` }} /> : <ImageOff size={11} className="text-tt-ink-muted" />}
       </span>
       <span className="flex-1 min-w-0">
-        <span className="block truncate text-[13px] font-bold text-[#111827]">{slot.label}{slot.role.startsWith("tab_icon_") ? <span className="ml-2 text-[11px] text-tt-ink-muted">{slot.role.endsWith("_focused") ? "선택됨" : "일반"}</span> : null}</span>
+        <span className="block truncate text-[13px] font-bold text-[#111827]">{displayLabel}{badge ? <span className="ml-2 text-[11px] text-tt-ink-muted">{badge}</span> : null}</span>
       </span>
     </span>
   );
 }
 
-function MobileSlotOption({ slot, selected, status, appliedTitle, warning, linked, onSelect }: { slot: ThemeAssetSlot; selected: boolean; status: string; appliedTitle?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
+function MobileSlotOption({ allSlots, slot, selected, status, appliedTitle, warning, linked, onSelect }: { allSlots: ThemeAssetSlot[]; slot: ThemeAssetSlot; selected: boolean; status: string; appliedTitle?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const { displayLabel, badge } = getSlotCapabilities(slot, allSlots);
   const isColor = slot.kind === "color";
   const colorPreview = isColor ? getStatusColorPreview(status) : null;
 
@@ -231,7 +241,8 @@ function MobileSlotOption({ slot, selected, status, appliedTitle, warning, linke
         aria-pressed={selected}
         onClick={onSelect}
       >
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{slot.label}</span>
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{displayLabel}</span>
+        {badge ? <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-tt-ink-muted">{badge}</span> : null}
         {linked ? <span className="shrink-0 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[11px] font-bold text-tt-ink-soft">자동</span> : null}
         {warning ? <AlertTriangle size={12} className="shrink-0 text-amber-600" aria-hidden="true" /> : null}
         {isColor ? (

@@ -7,29 +7,15 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
 import { disabledImageCandidateId, groupLabels, isSlotColorLinked, slotStatusLabel, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/components/project/projectModel";
-import { getInheritedSourceSlot, getResolvedAssetUrl, getSelectedUpload, isImageSlotDisabled } from "@/lib/theme/project/state";
-import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
+import { getInheritedSourceSlot, getSelectedUpload, isImageSlotDisabled } from "@/lib/theme/project/state";
+import { useSharedUploadPreviewUrls } from "@/components/project/slot-editor/UploadPreviewUrlsContext";
 import { getStatusColorPreview, getBackgroundSourcePair } from "@/components/project/projectImporterHelpers";
+import { getSlotCapabilities } from "@/components/project/slotCapabilities";
+import { getListSlots, getSlotThumbnailUrl, splitSlotsByLevel } from "@/components/project/slotListModel";
+import { isBubbleFamilyRole } from "@/components/project/slotRoles";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
-
-// 이미지 슬롯의 현재 적용 미리보기 URL(상속 반영). 색상 슬롯은 대상이 아니다.
-function getSlotThumbnailUrl(
-  slot: ThemeAssetSlot,
-  uploads: SlotUploads,
-  selections: SlotCandidateSelections,
-  templateId: ThemeTemplateId,
-  template: ThemeTemplate,
-  allSlots: ThemeAssetSlot[],
-  uploadPreviewUrls: Record<string, string>,
-): string | undefined {
-  if (slot.kind === "color" || isImageSlotDisabled(slot, selections)) return undefined;
-  const sourceSlot = getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots) ?? slot;
-  const upload = getSelectedUpload(sourceSlot, uploads, selections, allSlots);
-  if (upload) return uploadPreviewUrls[upload.id];
-  return getResolvedAssetUrl(sourceSlot, uploads, selections, templateId, template, allSlots);
-}
 
 export function ProjectGroupRail({
   groups,
@@ -75,10 +61,9 @@ export function ProjectGroupRail({
 }) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [compatibilityOpen, setCompatibilityOpen] = useState(false);
-  const uploadPreviewUrls = useUploadPreviewUrls(uploads);
-  const visibleSlots = useMemo(() => slots.filter((slot) => slot.kind !== "color" || !getBackgroundSourcePair(slot, allSlots)), [slots, allSlots]);
-  const basicSlots = useMemo(() => visibleSlots.filter((slot) => slot.optionLevel !== "advanced"), [visibleSlots]);
-  const advancedSlots = useMemo(() => visibleSlots.filter((slot) => slot.optionLevel === "advanced"), [visibleSlots]);
+  const uploadPreviewUrls = useSharedUploadPreviewUrls(uploads);
+  const visibleSlots = useMemo(() => getListSlots(slots, allSlots), [slots, allSlots]);
+  const { basicSlots, advancedSlots } = useMemo(() => splitSlotsByLevel(visibleSlots), [visibleSlots]);
   const modifiedAdvancedCount = advancedSlots.filter((slot) => {
     if (selections[slot.id] === autoMainPaletteCandidateId) return false;
     if (colors[slot.id]) return true;
@@ -116,7 +101,7 @@ export function ProjectGroupRail({
         <div className="h-px bg-[#e5e7eb]" />
         <div className="grid min-w-0 content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
         {basicSlots.map((slot) => (
-          <SlotRailItem desktop={variant === "panel"}
+          <SlotRailItem desktop={variant === "panel"} allSlots={allSlots}
             key={slot.id}
             slot={slot}
             selected={selectedSlotId === slot.id || allSlots.some((item) => item.id === selectedSlotId && getBackgroundSourcePair(item, allSlots)?.imageSlot.id === slot.id)}
@@ -140,7 +125,7 @@ export function ProjectGroupRail({
               <span className="rounded-full bg-[#e2e8f0] px-1.5 py-0.5 text-[10px] text-[#334155]">{modifiedAdvancedCount}/{advancedSlots.length}</span>
               <ChevronDown size={14} className={`transition-transform ${advancedOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
-            {advancedOpen ? advancedSlots.map((slot) => <SlotRailItem desktop={variant === "panel"} key={slot.id} slot={slot} selected={selectedSlotId === slot.id} status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)} thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} warning={contrastWarnings[slot.id]} linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)} onSelect={() => onSelectSlot(slot)} />) : null}
+            {advancedOpen ? advancedSlots.map((slot) => <SlotRailItem desktop={variant === "panel"} allSlots={allSlots} key={slot.id} slot={slot} selected={selectedSlotId === slot.id} status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)} thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} warning={contrastWarnings[slot.id]} linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)} onSelect={() => onSelectSlot(slot)} />) : null}
           </div>
         ) : null}
         {compatibilitySlots.length > 0 ? (
@@ -160,7 +145,7 @@ export function ProjectGroupRail({
               <>
                 <p className="px-2 text-[11px] font-medium leading-relaxed text-[#64748b]">시스템 템플릿의 이전 Android 리소스와 개별 호환 출력을 점검할 때만 수정하세요.</p>
                 {compatibilitySlots.map((slot) => (
-                  <SlotRailItem desktop={variant === "panel"}
+                  <SlotRailItem desktop={variant === "panel"} allSlots={allSlots}
                     key={slot.id}
                     slot={slot}
                     selected={selectedSlotId === slot.id}
@@ -198,12 +183,13 @@ function getSlotDisplayStatus(
   if (slot.kind === "color") return slotStatusLabel(slot, uploads, colors, selections, templateId, template, allSlots);
   if (isImageSlotDisabled(slot, selections)) return "이미지 사용 안 함";
   const inheritedSource = getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots);
-  if (inheritedSource) return slot.role.startsWith("bubble_") ? "기본 말풍선과 동일(연동)" : "기본 이미지와 연결됨";
+  if (inheritedSource) return isBubbleFamilyRole(slot.role) ? "기본 말풍선과 동일(연동)" : "기본 이미지와 연결됨";
   return getSelectedUpload(slot, uploads, selections, allSlots) ? "내 업로드" : "기본 이미지";
 }
 
-function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, linked, onSelect }: { desktop: boolean; slot: ThemeAssetSlot; selected: boolean; status: string; thumbnailUrl?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
+function SlotRailItem({ desktop, allSlots, slot, selected, status, thumbnailUrl, warning, linked, onSelect }: { desktop: boolean; allSlots: ThemeAssetSlot[]; slot: ThemeAssetSlot; selected: boolean; status: string; thumbnailUrl?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
   const helpText = getSlotHelpText(slot);
+  const { displayLabel, badge } = getSlotCapabilities(slot, allSlots);
   const colorPreview = slot.kind === "color" || status.startsWith("색상 ·") ? getStatusColorPreview(status) : null;
   const isImageSlot = slot.kind !== "color";
   return (
@@ -211,8 +197,8 @@ function SlotRailItem({ desktop, slot, selected, status, thumbnailUrl, warning, 
       <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press ${desktop ? "tt-slot-choice" : "bg-white"} w-full rounded-xl px-3 py-3 pr-10 text-left`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
           {desktop && selected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-tt-ink" /> : null}
-          <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${desktop && selected ? "font-bold" : "font-semibold"}`}>{["main_background", "chat_background", "passcode_background", "tab_background_image"].includes(slot.role) ? slot.label.replace(/ 이미지$/, "") : slot.label}</span>
-          {slot.role.startsWith("tab_icon_") ? <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-tt-ink-muted">{slot.role.endsWith("_focused") ? "선택됨" : "일반"}</span> : null}
+          <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${desktop && selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
+          {badge ? <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-tt-ink-muted">{badge}</span> : null}
           {linked ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-ink-soft">
               자동

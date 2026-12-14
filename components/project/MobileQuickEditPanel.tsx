@@ -1,120 +1,46 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ImageOff, LoaderCircle, Maximize2, Minimize2, Plus, Sliders, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { SplashComposeControl } from "./SplashComposeControl";
-import { getCandidateLayoutKind, getMobileCandidatePageCount, getMobileCandidatePageIndex, mobileCandidatePageSize } from "@/components/project/candidateLayout";
+import { getMobileCandidatePageCount, getMobileCandidatePageIndex, mobileCandidatePageSize } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
-import { SelectionIndicator } from "@/components/common/SelectionIndicator";
-import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
+import { BackgroundSourceControls } from "@/components/project/slot-editor/BackgroundSourceControls";
+import { getSlotColorState } from "@/components/project/slot-editor/colorState";
+import { useSlotEditorController } from "@/components/project/slot-editor/useSlotEditorController";
+import type { SlotColorState, SlotEditorSharedProps } from "@/components/project/slot-editor/types";
 import {
-  buildSlotCandidates,
-  disabledImageCandidateId,
   getDefaultColor,
   getResolvedColor,
-  getSelectedCandidate,
-  getSelectedUpload,
-  getSharedSlotUploadEntries,
   isRemovableUploadCandidate,
   getDerivedColorLink,
-  type AutoColorLinkSummary,
   type SlotCandidate,
-  type SlotCandidateSelections,
-  type SlotColors,
-  type SlotUploads,
-  type BubbleEditState,
   getCandidateAccessibleName,
 } from "@/components/project/projectModel";
-import type { SlotContrastWarning } from "@/components/project/slotContrast";
-import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
+import { getSlotCapabilities } from "@/components/project/slotCapabilities";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
 import { autoColorAllLabel, autoColorCopy, autoColorDescription, autoColorSummaryText, autoColorTitle, countUnlinked } from "@/components/project/autoColorCopy";
-import { getBackgroundSourcePair, getImageEditTarget } from "@/components/project/projectImporterHelpers";
-import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
-import type { ThemeProjectFile } from "@/lib/theme/project/types";
-import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
-import type { BubbleGeometry, BubbleSlot, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
+import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import { readableThemeForeground, setThemeColorAlpha, setThemeColorRgb, themeColorAlphaPercent, themeColorRgbHex, themeColorToCss } from "@/lib/theme/color";
 
-type MobileQuickEditPanelProps = {
-  slot?: ThemeAssetSlot;
-  slots: ThemeAssetSlot[];
-  file?: ThemeProjectFile;
-  uploads: SlotUploads;
-  colors: SlotColors;
-  selections: SlotCandidateSelections;
-  adminAssets: Array<AdminAssetCandidate & { previewUrl?: string }>;
-  /** 추천 에셋 다음 페이지 커서가 남아 있는지. 없으면 "더 보기" 타일을 그리지 않는다. */
-  hasMoreAdminAssets: boolean;
-  isLoadingAdminAssets: boolean;
-  onLoadMoreAdminAssets: () => void;
-  allowTemplateAssetRemoval: boolean;
-  templateId: ThemeTemplateId;
-  template: ThemeTemplate;
-  platform: ThemePlatform;
-  selectedBubbleSlot: BubbleSlot | null;
-  pairedBubbleSlot?: ThemeAssetSlot;
-  geometry?: BubbleGeometry;
-  markers?: Markers;
-  insets?: Insets;
-  stretch?: StretchPoint;
-  contrastWarning?: SlotContrastWarning;
-  imageColorPaletteError?: string | null;
-  recommendedColor?: string;
-  isAutoColor: boolean;
-  canApplyAutoColor: boolean;
-  canApplyAutoColorToAll: boolean;
-  autoColorSummary: AutoColorLinkSummary;
-  fileInputRefs: MutableRefObject<Record<string, HTMLInputElement | null>>;
-  onUpload: (slot: ThemeAssetSlot, files: FileList | readonly File[] | null) => void;
-  onEditedUpload: (slot: ThemeAssetSlot, file: File, editState: ImageEditState, sourceFile: File, target?: ImageEditTarget) => void;
-  onRemoveUpload: (slot: ThemeAssetSlot, uploadId: string) => void;
-  onColorChange: (slot: ThemeAssetSlot, value: string) => void;
-  /** 직접 지정을 해제해 기준 색 연동으로 되돌린다. */
-  onUnlinkColor: (slot: ThemeAssetSlot) => void;
-  onSelectCandidate: (slot: ThemeAssetSlot, candidateId: string) => void;
-  onSelectAdminAsset: (slot: ThemeAssetSlot, asset: AdminAssetCandidate) => void;
-  onApplyAutoColor: () => void;
-  onApplyAutoColorToAll: () => void;
-  onGeometryChange: (geometry: BubbleGeometry) => void;
-  onMarkersChange: (markers: Markers) => void;
-  onInsetsChange: (insets: Insets) => void;
-  onStretchChange: (stretch: StretchPoint) => void;
-  flipX?: boolean;
-  onFlipXChange: (next: boolean) => void;
-  onOpenBubbleBuilder: () => void;
-  onCopyBubbleToPair: (slot: ThemeAssetSlot) => void;
-  onBubblePreviewChange?: (edit: BubbleEditState) => void;
+export type MobileQuickEditPanelProps = SlotEditorSharedProps & {
+  /** 후보 펼쳐 보기 상태. 시트 높이와 독립이다. */
   candidateGridExpanded?: boolean;
   onToggleCandidateGrid?: () => void;
 };
 
 export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
-  const { slot, slots, file, uploads, colors, selections, adminAssets, templateId, template } = props;
-  const uploadPreviewUrls = useUploadPreviewUrls(uploads);
+  const { slot, slots, file } = props;
 
   if (!slot) {
     return <p className="px-1 py-6 text-center text-[13px] font-medium text-tt-ink-muted">편집할 슬롯을 선택하세요.</p>;
   }
 
-  const candidates = buildSlotCandidates(slot, uploads, colors, selections, templateId, template, slots, adminAssets, uploadPreviewUrls);
-  const backgroundSourcePair = getBackgroundSourcePair(slot, slots);
-
-  const applyCandidate = (candidate: SlotCandidate) => {
-    // "기본 색상 따라가기"는 색을 정하는 게 아니라 직접 지정을 해제하는 동작이다.
-    if (slot.kind === "color" && candidate.source === "palette" && candidate.colorValue) {
-      const current = getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
-      props.onColorChange(slot, setThemeColorRgb(current, candidate.colorValue));
-      return;
-    }
-    if (candidate.source === "admin" && candidate.adminAsset) {
-      props.onSelectAdminAsset(slot, candidate.adminAsset);
-      return;
-    }
-    props.onSelectCandidate(slot, candidate.id);
-  };
+  const { backgroundPair } = getSlotCapabilities(slot, slots);
+  // 배경 짝은 전환 바 옆에 펼쳐 보기를 고정한다. 색상 모드에서는 비활성이라 헤더에 둘 이유가 없다.
+  const showHeaderExpandToggle = slot.kind !== "color" && !backgroundPair && Boolean(props.onToggleCandidateGrid);
 
   return (
     <div className="grid gap-3">
@@ -124,7 +50,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {/* 펼친 뒤에도 계속 보여야 접을 수 있다. 예전에는 펼침 상태에서 버튼이 사라져 돌아갈 길이 없었다. */}
-          {slot.kind !== "color" && props.onToggleCandidateGrid ? (
+          {showHeaderExpandToggle ? (
             <button
               type="button"
               className="grid size-11 shrink-0 place-items-center rounded-full text-tt-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
@@ -144,97 +70,24 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
         </div>
       </div>
 
-      {slot.kind === "color" ? (
-        backgroundSourcePair ? (
-          <BackgroundSourceControls {...props} imageSlot={backgroundSourcePair.imageSlot} colorSlot={backgroundSourcePair.colorSlot} file={backgroundSourcePair.imageSlot.id === slot.id ? file : undefined} uploadPreviewUrls={uploadPreviewUrls} />
-        ) : (
-          <ColorControls {...props} slot={slot} candidates={candidates} />
-        )
-      ) : backgroundSourcePair ? (
-        <BackgroundSourceControls {...props} imageSlot={backgroundSourcePair.imageSlot} colorSlot={backgroundSourcePair.colorSlot} file={file} uploadPreviewUrls={uploadPreviewUrls} />
+      {backgroundPair ? (
+        <BackgroundSourceControls
+          key={backgroundPair.imageSlot.id}
+          {...props}
+          imageSlot={backgroundPair.imageSlot}
+          colorSlot={backgroundPair.colorSlot}
+          expandToggle={props.onToggleCandidateGrid ? { expanded: Boolean(props.candidateGridExpanded), onToggle: props.onToggleCandidateGrid } : undefined}
+          renderImage={({ onCandidateApplied }) => (
+            <ImageControls {...props} slot={backgroundPair.imageSlot} file={backgroundPair.imageSlot.id === slot.id ? file : undefined} onCandidateApplied={onCandidateApplied} />
+          )}
+          renderColor={() => (
+            <ColorControls {...props} slot={backgroundPair.colorSlot} colorState={getSlotColorState(props, backgroundPair.colorSlot, backgroundPair)} />
+          )}
+        />
+      ) : slot.kind === "color" ? (
+        <ColorControls {...props} slot={slot} colorState={getSlotColorState(props, slot, null)} />
       ) : (
-        <ImageControls {...props} slot={slot} file={file} candidates={candidates} applyCandidate={applyCandidate} uploadPreviewUrls={uploadPreviewUrls} />
-      )}
-    </div>
-  );
-}
-
-export function BackgroundSourceControls({
-  imageSlot,
-  colorSlot,
-  file,
-  uploadPreviewUrls,
-  imageContent,
-  ...props
-}: MobileQuickEditPanelProps & {
-  imageSlot: ThemeAssetSlot;
-  colorSlot: ThemeAssetSlot;
-  file?: ThemeProjectFile;
-  uploadPreviewUrls: Record<string, string>;
-  imageContent?: ReactNode;
-}) {
-  const [modeOverride, setModeOverride] = useState<"image" | "color" | null>(null);
-  const previousImage = useRef<string | null>(null);
-  const imageDisabled = props.selections[imageSlot.id] === disabledImageCandidateId;
-  const mode = modeOverride ?? (imageDisabled ? "color" : "image");
-  const imageCandidates = buildSlotCandidates(imageSlot, props.uploads, props.colors, props.selections, props.templateId, props.template, props.slots, props.adminAssets, uploadPreviewUrls).filter((candidate) => candidate.id !== disabledImageCandidateId);
-  const colorCandidates = buildSlotCandidates(colorSlot, props.uploads, props.colors, props.selections, props.templateId, props.template, props.slots, props.adminAssets, uploadPreviewUrls);
-
-  useEffect(() => {
-    setModeOverride(null);
-    previousImage.current = null;
-  }, [imageSlot.id, colorSlot.id]);
-
-  const applyImageCandidate = (candidate: SlotCandidate) => {
-    setModeOverride(null);
-    if (candidate.source === "admin" && candidate.adminAsset) {
-      props.onSelectAdminAsset(imageSlot, candidate.adminAsset);
-      return;
-    }
-    props.onSelectCandidate(imageSlot, candidate.id);
-  };
-
-  const selectImageMode = () => {
-    setModeOverride("image");
-    const selectedCandidate = imageCandidates.find((candidate) => candidate.selected);
-    const restored = selectedCandidate ?? imageCandidates.find((candidate) => candidate.id === previousImage.current) ?? imageCandidates[0];
-    if (restored) applyImageCandidate(restored);
-  };
-
-  const selectColorMode = () => {
-    if (!imageDisabled) previousImage.current = props.selections[imageSlot.id] ?? null;
-    setModeOverride(null);
-    props.onSelectCandidate(imageSlot, disabledImageCandidateId);
-  };
-
-  return (
-    <div className="grid min-w-0 gap-6 lg:gap-8">
-      <div className="relative grid grid-cols-2 gap-1 rounded-full bg-tt-surface-quiet p-1" role="group" aria-label="배경 설정 방식">
-        <SelectionIndicator activeKey={mode} className="rounded-full border border-tt-line bg-tt-surface shadow-sm" />
-        <button
-          type="button"
-          data-indicator-active={mode === "image" ? "" : undefined}
-          className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "image" ? "text-tt-ink" : "text-tt-ink-soft"}`}
-          aria-pressed={mode === "image"}
-          onClick={selectImageMode}
-        >
-          이미지로 설정
-        </button>
-        <button
-          type="button"
-          data-indicator-active={mode === "color" ? "" : undefined}
-          className={`relative min-h-11 rounded-full px-3 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${mode === "color" ? "text-tt-ink" : "text-tt-ink-soft"}`}
-          aria-pressed={mode === "color"}
-          onClick={selectColorMode}
-        >
-          색상으로 설정
-        </button>
-      </div>
-
-      {mode === "image" ? (
-        imageContent ?? <ImageControls {...props} slot={imageSlot} file={file} candidates={imageCandidates} applyCandidate={applyImageCandidate} uploadPreviewUrls={uploadPreviewUrls} />
-      ) : (
-        <ColorControls {...props} slot={colorSlot} candidates={colorCandidates} />
+        <ImageControls {...props} slot={slot} file={file} />
       )}
     </div>
   );
@@ -242,25 +95,12 @@ export function BackgroundSourceControls({
 
 function ColorControls({
   slot,
-  colors,
-  selections,
-  templateId,
-  template,
-  platform,
-  slots,
-  candidates,
-  contrastWarning,
-  imageColorPaletteError,
-  recommendedColor,
-  isAutoColor,
-  canApplyAutoColor,
-  canApplyAutoColorToAll,
-  autoColorSummary,
-  onColorChange,
-  onUnlinkColor,
-  onApplyAutoColor,
-  onApplyAutoColorToAll,
-}: MobileQuickEditPanelProps & { slot: ThemeAssetSlot; candidates: SlotCandidate[] }) {
+  colorState,
+  ...props
+}: MobileQuickEditPanelProps & { slot: ThemeAssetSlot; colorState: SlotColorState }) {
+  const { colors, selections, templateId, template, platform, slots, canApplyAutoColorToAll, autoColorSummary, onColorChange, onUnlinkColor, onApplyAutoColorToAll } = props;
+  const { contrastWarning, imageColorPaletteError, recommendedColor, isAutoColor, canApplyAutoColor, onApplyAutoColor } = colorState;
+  const { candidates } = useSlotEditorController(slot, props);
   // 연동 중이면 기준 색에서 파생된 실제 값이 나와야 한다. 파생 슬롯 자기 기본값을 보여 주면
   // 프리뷰·내보내기와 어긋나고, 그 값에서 편집을 시작하는 순간 연동이 끊긴다.
   const value = getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
@@ -412,65 +252,21 @@ function ColorControls({
 
 function ImageControls({
   slot,
-  slots,
-  uploads,
-  candidates,
-  applyCandidate,
-  uploadPreviewUrls,
-  fileInputRefs,
-  onUpload,
-  onEditedUpload,
-  onRemoveUpload,
-  platform,
-  selectedBubbleSlot,
-  geometry,
-  markers,
-  insets,
-  stretch,
-  onGeometryChange,
-  onMarkersChange,
-  onInsetsChange,
-  onStretchChange,
-  flipX,
-  onFlipXChange,
-  onOpenBubbleBuilder,
-  pairedBubbleSlot,
-  onCopyBubbleToPair,
-  onBubblePreviewChange,
-  file,
-  selections,
-  allowTemplateAssetRemoval,
-  templateId,
-  template,
-  candidateGridExpanded = false,
-  colors,
-  adminAssets,
-  hasMoreAdminAssets,
-  isLoadingAdminAssets,
-  onLoadMoreAdminAssets,
-}: MobileQuickEditPanelProps & {
-  slot: ThemeAssetSlot;
-  candidates: SlotCandidate[];
-  applyCandidate: (candidate: SlotCandidate) => void;
-  uploadPreviewUrls: Record<string, string>;
-}) {
-  // 공유 풀이라 다른 말풍선 슬롯이 owner인 업로드도 여기에 들어온다. 실제 삭제 가능 여부는
-  // 후보의 ownerSlotId와 역참조로 판정하므로 이 집합은 "지울 수 있는 종류인가"만 본다.
-  //
-  // `template`은 관리자 시스템 템플릿 편집에서만 삭제 버튼을 보여 준다. 일반 편집에서는
-  // 시스템 템플릿에 포함된 에셋을 보호한다. admin 에셋은 공용 라이브러리라 여기서 다루지 않는다.
-  const removableUploadIds = new Set(
-    getSharedSlotUploadEntries(slot, uploads, slots)
-      .filter(({ entry }) => (entry.source ?? "user") !== "admin")
-      .map(({ entry }) => entry.id),
-  );
-  const selectedCandidate = getSelectedCandidate(slot, selections, templateId, template);
-  const selectedUploadEntry = getSelectedUpload(slot, uploads, selections, slots);
-  const selectedPickerCandidate = candidates.find((candidate) => candidate.selected);
-  const directEditableSourceFile = selectedUploadEntry?.imageEdit?.originalFile ?? selectedUploadEntry?.file ?? file?.file ?? null;
-  const editableSourceUrl = !directEditableSourceFile ? file?.sourceUrl ?? selectedCandidate?.assetUrl ?? selectedPickerCandidate?.previewUrl ?? selectedCandidate?.previewUrl : undefined;
-  const imageEditTarget = selectedUploadEntry?.imageEdit?.target ?? getImageEditTarget(selectedCandidate);
-  const layoutKind = getCandidateLayoutKind(slot);
+  onCandidateApplied,
+  ...props
+}: MobileQuickEditPanelProps & { slot: ThemeAssetSlot; onCandidateApplied?: () => void }) {
+  const {
+    slots, uploads, colors, selections, adminAssets, templateId, template, platform,
+    selectedBubbleSlot, pairedBubbleSlot, geometry, markers, insets, stretch, flipX, onFlipXChange,
+    fileInputRefs, onUpload, onRemoveUpload, onOpenBubbleBuilder, onCopyBubbleToPair, onBubblePreviewChange,
+    allowTemplateAssetRemoval, hasMoreAdminAssets, isLoadingAdminAssets, onLoadMoreAdminAssets,
+    candidateGridExpanded = false,
+  } = props;
+  const {
+    capabilities, uploadPreviewUrls, candidates, removableUploadIds, selectedPickerCandidate, selectedUploadEntry,
+    imageEditTarget, directEditableSourceFile, editableSourceUrl, applyCandidate, applyBubbleEdit,
+  } = useSlotEditorController(slot, props, { onCandidateApplied });
+  const layoutKind = capabilities?.candidateLayout ?? "image";
   const expandedCollectionClassName = layoutKind === "wallpaper"
     ? "grid grid-cols-3 gap-2 min-[430px]:grid-cols-4"
     : "grid grid-cols-4 gap-2 min-[430px]:grid-cols-5";
@@ -486,7 +282,7 @@ function ImageControls({
    *
    * 그래서 이 분기는 "말풍선 그룹인가"가 아니라 **"아래에 편집 UI가 붙는가"** 를 뜻한다.
    */
-  const usePagedCandidateGrid = candidateGridExpanded && slot.editableInBubbleEditor;
+  const usePagedCandidateGrid = candidateGridExpanded && Boolean(capabilities?.editableInBubbleEditor);
   // "더 보기"도 페이저 항목으로 넣는다. 페이지 수 계산이 항목 개수만 보므로 마지막 페이지가
   // 가득 찼을 때 새 페이지가 자동으로 생긴다.
   const candidatePagerItems: Array<{ kind: "upload" } | { kind: "candidate"; candidate: SlotCandidate } | { kind: "loadMore" }> = [
@@ -671,7 +467,7 @@ function ImageControls({
         onChange={(event) => onUpload(slot, event.currentTarget.files)}
       />
 
-      {slot.editableInBubbleEditor ? (
+      {capabilities?.editableInBubbleEditor ? (
         <>
         <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onOpenBubbleBuilder}>
           <Sliders size={17} aria-hidden="true" />나만의 말풍선 만들기
@@ -693,13 +489,7 @@ function ImageControls({
           stretch={stretch}
           flipX={flipX}
           onFlipXChange={onFlipXChange}
-          onApply={({ editedFile, sourceFile, imageState, target, geometry, markers, insets, stretch }) => {
-            if (editedFile) onEditedUpload(slot, editedFile, imageState, sourceFile, target);
-            onGeometryChange(geometry);
-            onMarkersChange(markers);
-            onInsetsChange(insets);
-            onStretchChange(stretch);
-          }}
+          onApply={applyBubbleEdit}
           onPreviewChange={onBubblePreviewChange}
         /> : null}
         </>
