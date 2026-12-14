@@ -42,10 +42,9 @@ import { MobileQuickEditPanel } from "@/components/project/MobileQuickEditPanel"
 import { MobileSectionNav } from "@/components/project/MobileSectionNav";
 import { MobileGroupSlotList } from "@/components/project/MobileGroupSlotList";
 import { MobileScaledPreview } from "@/components/project/MobileScaledPreview";
-import {
-  createDefaultSystemTemplateMetadata,
-  getSystemTemplateDialogInitialization,
-} from "@/components/project/systemTemplateMetadata";
+import { useEditorExitGuard } from "@/components/project/hooks/useEditorExitGuard";
+import { useEditorNotice } from "@/components/project/hooks/useEditorNotice";
+import { useAdminTemplateForm } from "@/components/project/hooks/useAdminTemplateForm";
 import { useViewportMode } from "@/components/project/hooks/useViewportMode";
 import { useProjectAutoColors } from "@/components/project/hooks/useProjectAutoColors";
 import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAssetUploads";
@@ -101,14 +100,14 @@ import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { getBubblePairRole, getSlotCandidates } from "@/lib/theme/project/state";
 import { getAdminCompatibilitySlots, getAuthoringSlots } from "@/lib/theme/project/authoringPolicy";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
-import { captureAutoColorSnapshot, restoreAutoColorSnapshot, type AutoColorSnapshot } from "@/lib/theme/project/autoColorUndo";
+import { captureAutoColorSnapshot, restoreAutoColorSnapshot } from "@/lib/theme/project/autoColorUndo";
 import { clearRecoveryDraft, saveRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import type { EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
-import { createLatestRequestTracker, materializeFile } from "@/lib/theme/project/materializeFile";
+import { materializeFile } from "@/lib/theme/project/materializeFile";
+import { useMaterializationTracker } from "@/components/project/hooks/useMaterializationTracker";
 import type { BubbleBuilderSide, BubbleDesigns, BubbleFamilyDesignSpec, GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
-import { type SystemTemplatePricingType, type SystemTemplateStatus, type SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 import {
   getThemeSlots,
   getThemeTemplate,
@@ -198,7 +197,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       setNotice({ tone: "info", message: "현재 대상에 사용할 수 없는 추천 에셋을 해제했어요." });
     }).catch(() => { /* 일시적 통신 실패는 저장된 선택을 지우지 않는다. */ });
     return () => { cancelled = true; };
-  }, [isAdminMode, platform, uploads, setUploads, setCandidateSelections, setRemoteUploadRefs]);
+  }, [isAdminMode, platform, uploads, setUploads, setCandidateSelections, setRemoteUploadRefs, setNotice]);
   const [candidateOpen, setCandidateOpen] = useState(false);
   const sectionMemory = useRef<Partial<Record<ThemeSection, ThemeSlotGroup>>>({});
   const slotMemory = useRef<Record<string, string | undefined>>({});
@@ -229,84 +228,51 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [saveMode, setSaveMode] = useState<"overwrite" | "saveAs">("saveAs");
   const [saveName, setSaveName] = useState("");
-  const [systemSaveDialogOpen, setSystemSaveDialogOpen] = useState(false);
-  const [systemTitle, setSystemTitle] = useState("");
-  const [systemDescription, setSystemDescription] = useState("");
-  const [systemTags, setSystemTags] = useState("");
-  const [systemStatus, setSystemStatus] = useState<SystemTemplateStatus>("draft");
-  const [systemVisibility, setSystemVisibility] = useState<SystemTemplateVisibility>("private");
-  const [systemPricingType, setSystemPricingType] = useState<SystemTemplatePricingType>("free");
-  const [systemPriceAmount, setSystemPriceAmount] = useState("");
-  const [systemCreditCost, setSystemCreditCost] = useState("");
-  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
-  const [exitSaveState, setExitSaveState] = useState<"idle" | "saving" | "error">("idle");
+  const {
+    metadata: systemTemplateMetadata,
+    initializedRef: systemTemplateMetadataInitializedRef,
+    resetToDefault: resetSystemTemplateForm,
+    initializeForDialog: initializeSystemTemplateDialog,
+    systemSaveDialogOpen,
+    setSystemSaveDialogOpen,
+    systemTitle,
+    systemDescription,
+    systemTags,
+    systemStatus,
+    systemVisibility,
+    systemPricingType,
+    systemPriceAmount,
+    systemCreditCost,
+    setSystemTitle,
+    setSystemDescription,
+    setSystemTags,
+    setSystemStatus,
+    setSystemVisibility,
+    setSystemPricingType,
+    setSystemPriceAmount,
+    setSystemCreditCost,
+  } = useAdminTemplateForm({ isAdminMode });
   const [bubbleBuilderOpen, setBubbleBuilderOpen] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const { notice, setNotice, undoRef, clearAutoColorUndo, dismissNotice } = useEditorNotice(`${platform}|${templateId}|${activeSystemTemplate?.id ?? ""}|${activeUserTemplate?.id ?? ""}`);
   const [backgroundNoticePending, setBackgroundNoticePending] = useState(false);
   const backgroundNoticeRef = useRef<() => void>(() => {});
   const applyAutoColorRef = useRef<(slot: ThemeAssetSlot) => void>(() => {});
   const applyAutoColorToAllRef = useRef<() => void>(() => {});
-  const undoRef = useRef<{ snapshot: AutoColorSnapshot; notice: Notice } | null>(null);
-  const clearAutoColorUndo = useCallback((slotId?: string) => {
-    const undo = undoRef.current;
-    if (!undo || (slotId && !(slotId in undo.snapshot))) return;
-    undoRef.current = null;
-    setNotice((current) => current === undo.notice ? null : current);
-  }, []);
-  const dismissNotice = useCallback(() => {
-    if (undoRef.current?.notice === notice) undoRef.current = null;
-    setNotice((current) => current === notice ? null : current);
-  }, [notice]);
-  useEffect(() => { clearAutoColorUndo(); }, [platform, templateId, activeSystemTemplate?.id, activeUserTemplate?.id, clearAutoColorUndo]);
-  useEffect(() => { if (undoRef.current && notice !== undoRef.current.notice) undoRef.current = null; }, [notice]);
   const autosaveNoticeRef = useRef<Notice | null>(null);
-  const shouldConfirmExitRef = useRef(false);
-  // leaveEditor()가 history.back()으로 유발한 popstate인지, 사용자가 실제로 누른 뒤로가기인지 구분한다.
-  const programmaticExitRef = useRef(false);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const skipDefaultSelectionResetRef = useRef(false);
-  const uploadRequestTrackerRef = useRef(createLatestRequestTracker());
-  // 파일 선택 직후에는 아직 초안에 File이 없으므로, 저장·내보내기·이탈이 그 빈 초안을 소비하지
-  // 않도록 실제 materialize 작업을 별도로 추적한다.
-  const pendingSlotReadTasksRef = useRef(new Map<string, Set<Promise<void>>>());
-  const pendingSlotReadCountRef = useRef(0);
-  const [pendingSlotReadCount, setPendingSlotReadCount] = useState(0);
-  const updatePendingSlotReadCount = useCallback(() => {
-    const count = [...pendingSlotReadTasksRef.current.values()].reduce((total, tasks) => total + tasks.size, 0);
-    pendingSlotReadCountRef.current = count;
-    setPendingSlotReadCount(count);
-  }, []);
-  const invalidatePendingSlotUpload = useCallback((slotId: string) => {
-    uploadRequestTrackerRef.current.invalidate(slotId);
-    pendingSlotReadTasksRef.current.delete(slotId);
-    updatePendingSlotReadCount();
-  }, [updatePendingSlotReadCount]);
-  const pendingBubbleDecorationReadsRef = useRef(false);
-  const [pendingBubbleDecorationReads, setPendingBubbleDecorationReads] = useState(false);
-  const handleBubbleDecorationReadPendingChange = useCallback((pending: boolean) => {
-    pendingBubbleDecorationReadsRef.current = pending;
-    setPendingBubbleDecorationReads(pending);
-  }, []);
-  const trackPendingSlotRead = useCallback((slotId: string, task: Promise<void>) => {
-    const tasks = pendingSlotReadTasksRef.current.get(slotId) ?? new Set<Promise<void>>();
-    tasks.add(task);
-    pendingSlotReadTasksRef.current.set(slotId, tasks);
-    updatePendingSlotReadCount();
-    const settle = () => {
-      const currentTasks = pendingSlotReadTasksRef.current.get(slotId);
-      if (currentTasks) {
-        currentTasks.delete(task);
-        if (currentTasks.size === 0) pendingSlotReadTasksRef.current.delete(slotId);
-        updatePendingSlotReadCount();
-      }
-    };
-    void task.then(settle, settle);
-  }, [updatePendingSlotReadCount]);
-  const blockWhileMaterializationPending = useCallback(() => {
-    if (pendingSlotReadCountRef.current === 0 && !pendingBubbleDecorationReadsRef.current) return false;
-    setNotice({ tone: "warning", message: "선택한 이미지를 준비 중입니다. 완료된 뒤 다시 시도해 주세요." });
-    return true;
-  }, []);
+  const {
+    uploadRequestTrackerRef,
+    hasPendingMaterialization,
+    hasPendingMaterializationReads,
+    invalidatePendingSlotUpload,
+    handleBubbleDecorationReadPendingChange,
+    trackPendingSlotRead,
+    blockWhileMaterializationPending,
+    runPlatformBound,
+    isMaterializationPending,
+    handlePlatformSwitchBlocked,
+  } = useMaterializationTracker({ setNotice });
   const skipDefaultSelectionReset = useCallback(() => {
     skipDefaultSelectionResetRef.current = true;
   }, []);
@@ -318,24 +284,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const roleDraftEnabled = isRoleDraftReadEnabled() || adminRoleAuthorityEnabled;
   const platformSwitchBusyRef = useRef(false);
   const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
-  // 슬롯 키로 결과를 쓰는데 await가 끼는 작업(말풍선 짝 복사의 fetch, 추천 에셋 파일 변환). 끝나기 전에 플랫폼이 바뀌면 이전 플랫폼의
-  // 슬롯 키가 새 뷰에 써진다. 저장·내보내기 차단(`blockWhileMaterializationPending`)과는 따로 세어, 그쪽 동작은 바꾸지 않고 전환만 막는다.
-  const platformBoundInflightRef = useRef(0);
-  const runPlatformBound = useCallback(async <T,>(task: () => Promise<T>): Promise<T> => {
-    platformBoundInflightRef.current += 1;
-    try {
-      return await task();
-    } finally {
-      platformBoundInflightRef.current -= 1;
-    }
-  }, []);
-  const isMaterializationPending = useCallback(
-    () => pendingSlotReadCountRef.current > 0 || pendingBubbleDecorationReadsRef.current || platformBoundInflightRef.current > 0,
-    [],
-  );
-  const handlePlatformSwitchBlocked = useCallback((reason: string) => {
-    if (reason === "materialization-pending") blockWhileMaterializationPending();
-  }, [blockWhileMaterializationPending]);
   const systemAuthorityReady = (adminRoleAuthorityEnabled || (process.env.NEXT_PUBLIC_SYSTEM_ROLE_AUTHORITY_WRITE_ENABLED?.trim() === "1" && isSystemTemplateSwitchEnabled())) && Boolean(activeSystemTemplate?.roleMerge?.editorBaseline && activeSystemTemplate.bundleId && activeSystemTemplate.roleMerge.variantIds.android && activeSystemTemplate.roleMerge.variantIds.ios);
   const platformToggleFlags = (isPlatformToggleFlagEnabled() && roleDraftEnabled && (!isAdminMode || systemAuthorityReady)) || (adminRoleAuthorityEnabled && systemAuthorityReady);
   const aiSettingsFlags = isAiSettingsFlagEnabled() && !isAdminMode;
@@ -417,26 +365,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const analyticsEditorReadyRef = useRef<string | null>(null);
   const analyticsInteractionTimerRef = useRef<number | null>(null);
   const firstValueReachedRef = useRef(false);
-  // 자동 저장에서 복원한 폼과 한 번이라도 열었던 폼은 저장된 메타데이터로 다시 초기화하지 않는다.
-  const systemTemplateMetadataInitializedRef = useRef(false);
-
-  // 관리자 메타데이터는 초안 바깥의 폼 상태지만 저장 전까지 메모리에만 있으므로 함께 추적한다.
-  const systemTemplateMetadata = useMemo(
-    () =>
-      isAdminMode
-        ? {
-            title: systemTitle,
-            description: systemDescription,
-            tags: systemTags,
-            status: systemStatus,
-            visibility: systemVisibility,
-            pricingType: systemPricingType,
-            priceAmount: systemPriceAmount,
-            creditCost: systemCreditCost,
-          }
-        : null,
-    [isAdminMode, systemCreditCost, systemDescription, systemPriceAmount, systemPricingType, systemStatus, systemTags, systemTitle, systemVisibility],
-  );
 
   // 저장하지 않은 변경 추적. 부트스트랩이 끝난 시점을 기준선으로 잡고, 이후 내용이 달라지면
   // 이탈 경고를 켠다. 내 템플릿으로 저장하면 그 시점을 새 기준선으로 삼는다.
@@ -475,7 +403,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     const resolve = autosaveDecisionRef.current;
     autosaveDecisionRef.current = null;
     resolve?.(decision);
-  }, [isAdminMode, pendingAutosave]);
+  }, [isAdminMode, pendingAutosave, systemTemplateMetadataInitializedRef]);
 
   useEffect(() => {
     setInAppBrowser(detectInAppBrowser(navigator.userAgent));
@@ -511,7 +439,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       systemTemplateBundleId: systemTemplateBundleId ?? activeSystemTemplate?.bundleId,
       editMode: mode,
     });
-  }, [activeSystemTemplate, activeUserTemplate, mode, platform, systemTemplateBundleId, templateId]);
+  }, [activeSystemTemplate, activeUserTemplate, mode, platform, setNotice, systemTemplateBundleId, templateId]);
 
   // 활성 플랫폼은 변경 감지(draftSignature)에는 넣지 않지만, 새로고침 뒤에 같은 플랫폼으로 돌아오도록 자동 저장 시점에는 반영한다.
   const autosaveSignature = roleDraft ? `${draftSignature}|${platform}` : draftSignature;
@@ -549,7 +477,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     const notice: Notice = { tone: autosaveStatus === "conflict" ? "warning" : "error", message: autosaveMessage, persistent: true };
     autosaveNoticeRef.current = notice;
     setNotice(notice);
-  }, [autosaveMessage, autosaveStatus]);
+  }, [autosaveMessage, autosaveStatus, setNotice]);
 
   // 다시 저장에 성공하면 걷는다. 스스로 사라지지 않으므로 띄운 쪽이 지워야 한다.
   // 다른 알림이 이미 덮었으면 건드리지 않도록 객체 동일성으로 확인한다.
@@ -559,7 +487,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     const restored = autosaveNoticeRef.current;
     autosaveNoticeRef.current = null;
     setNotice((current) => (current === restored ? null : current));
-  }, [autosaveStatus]);
+  }, [autosaveStatus, setNotice]);
 
   const markDraftSaved = useCallback(() => {
     savedSignatureRef.current = draftSignatureRef.current;
@@ -852,12 +780,18 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   );
 
   const exportExitGuardActive = isExporting && !isExportQueued;
+  const { exitConfirmOpen, exitSaveState, leaveEditor, requestExit, cancelExit, confirmExit, navigateAfterExit } = useEditorExitGuard({
+    router,
+    exitDestination,
+    shouldConfirmExit: hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization,
+    hasUnsavedChanges,
+    flushAutosave,
+    blockWhileMaterializationPending,
+    hasPendingMaterializationReads,
+  });
   // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
   // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
   platformSwitchBusyRef.current = isSavingTemplate || isSavingSystemTemplate || isExporting || isPreparingExport || exportDialogOpen || saveDialogOpen || systemSaveDialogOpen || exitConfirmOpen || bubbleBuilderOpen || aiResultApply.applying;
-  const hasPendingSlotReads = pendingSlotReadCount > 0;
-  const hasPendingMaterialization = hasPendingSlotReads || pendingBubbleDecorationReads;
-  shouldConfirmExitRef.current = hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization;
 
   /**
    * 다운로드의 단일 입구. 인앱 브라우저면 빌드가 시작되기 전에 한 번 안내한다.
@@ -874,89 +808,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     void openExportDialog();
   }, [blockWhileMaterializationPending, inAppBrowser, openExportDialog]);
 
-  /**
-   * `/edit`을 벗어나는 모든 경로(뒤로가기, 종료 확인, 헤더/액션바 종료 버튼, 탭 차단 화면)가 공유하는
-   * 단일 출구.
-   *
-   * 그냥 `router.push(exitDestination)`을 부르면 아래 popstate 가드가 쌓아 둔 히스토리 엔트리(또는
-   * 그 아래 원래 `/edit` 진입 엔트리)가 스택에 그대로 남는다. 그러면 이탈 직후 뒤로가기를 한 번 더
-   * 누르면 `/edit`으로 재진입한다 — 브라우저 뒤로가기뿐 아니라 버튼 클릭으로 바로 나가는 경로도
-   * 가드 엔트리를 소비한 적이 없어서 같은 문제가 생긴다. `history.back()`으로 가드 엔트리를 실제로
-   * 소비한 뒤에만 `replace`로 목적지로 이동해야 스택이 새지 않는다. `programmaticExitRef`로 이
-   * 함수가 유발한 popstate와 사용자가 실제로 누른 뒤로가기를 구분한다.
-   */
-  const leaveEditor = () => {
-    if (blockWhileMaterializationPending()) return;
-    if (typeof window === "undefined") {
-      router.replace(exitDestination);
-      return;
-    }
-    programmaticExitRef.current = true;
-    window.history.back();
-  };
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.history.pushState({ kakaoThemeEditorExitGuard: true }, "", window.location.href);
-    const handlePopState = () => {
-      const wasProgrammaticExit = programmaticExitRef.current;
-      programmaticExitRef.current = false;
-      if (pendingSlotReadCountRef.current > 0 || pendingBubbleDecorationReadsRef.current) {
-        // 뒤로가기는 이미 guard entry를 하나 소비했으므로 즉시 되살리고, 파일이 초안에 들어갈
-        // 때까지는 이탈을 허용하지 않는다.
-        window.history.pushState({ kakaoThemeEditorExitGuard: true }, "", window.location.href);
-        blockWhileMaterializationPending();
-        return;
-      }
-      if (wasProgrammaticExit || !shouldConfirmExitRef.current) {
-        // leaveEditor()가 소비시킨 경우거나, 실제 뒤로가기인데 저장할 게 없는 경우 — 두 경우 모두
-        // 가드 엔트리는 이미 소비됐으므로 새 엔트리를 추가하지 않는 replace로 목적지에 안착시킨다.
-        router.replace(exitDestination);
-        return;
-      }
-      // 저장할 내용이 있는 상태에서 사용자가 실제로 뒤로가기를 눌렀다. 가드를 다시 장전하고 확인창을 띄운다.
-      window.history.pushState({ kakaoThemeEditorExitGuard: true }, "", window.location.href);
-      setExitSaveState("idle");
-      setExitConfirmOpen(true);
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [blockWhileMaterializationPending, exitDestination, router]);
-
-  const navigateAfterExit = () => {
-    setExitConfirmOpen(false);
-    setExitSaveState("idle");
-    leaveEditor();
-  };
-  const requestExit = () => {
-    if (blockWhileMaterializationPending()) return;
-    if (!shouldConfirmExitRef.current) {
-      leaveEditor();
-      return;
-    }
-    setExitSaveState("idle");
-    setExitConfirmOpen(true);
-  };
-  const cancelExit = () => {
-    setExitConfirmOpen(false);
-    setExitSaveState("idle");
-  };
-  const confirmExit = async () => {
-    if (blockWhileMaterializationPending()) return;
-    if (!hasUnsavedChanges) {
-      navigateAfterExit();
-      return;
-    }
-
-    setExitSaveState("saving");
-    const result = await flushAutosave();
-    if (result === "saved" || result === "unchanged") {
-      navigateAfterExit();
-      return;
-    }
-    setExitSaveState("error");
-  };
-
   const handleRecoveryRestored = useCallback((exportOptions: RecoveryExportOptions) => {
     if (searchParams.get("entry") === "ai") {
       setNotice({ tone: "success", message: "이전 편집 내용을 복원했어요." });
@@ -966,7 +817,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       return;
     }
     void resumeExportDialog(exportOptions);
-  }, [resumeExportDialog, searchParams]);
+  }, [resumeExportDialog, searchParams, setNotice]);
   const handleAutosaveRestored = useCallback(() => {
     trackAnalyticsEvent("autosave_recovered", { mode });
   }, [mode]);
@@ -1088,22 +939,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 숨겨진 role 값까지 새로 시작한다. 자동 저장·복구 초안도 아래에서 지운다(내 템플릿은 그대로).
     const defaultRoleDraft = roleDraftEnabled ? createRoleDraftFromView(defaultDraft, "android", "basic") : undefined;
     seedRoleDraft(defaultRoleDraft);
-    const defaultSystemMetadata = isAdminMode
-      ? createDefaultSystemTemplateMetadata(getThemeTemplate("basic").name)
-      : null;
-    if (defaultSystemMetadata) {
-      setSystemTitle(defaultSystemMetadata.title);
-      setSystemDescription(defaultSystemMetadata.description);
-      setSystemTags(defaultSystemMetadata.tags);
-      setSystemStatus(defaultSystemMetadata.status);
-      setSystemVisibility(defaultSystemMetadata.visibility);
-      setSystemPricingType(defaultSystemMetadata.pricingType);
-      setSystemPriceAmount(defaultSystemMetadata.priceAmount);
-      setSystemCreditCost(defaultSystemMetadata.creditCost);
-      systemTemplateMetadataInitializedRef.current = true;
-    } else {
-      systemTemplateMetadataInitializedRef.current = false;
-    }
+    const defaultSystemMetadata = resetSystemTemplateForm(getThemeTemplate("basic").name);
     // 새 작업이므로 잃을 것이 없다. 상태가 반영되기를 기다리지 않고 이 초안을 바로 기준선으로 삼는다.
     savedSignatureRef.current = defaultRoleDraft ? createRoleEditorSignature(defaultRoleDraft, defaultSystemMetadata) : createEditorSignature(defaultDraft, defaultSystemMetadata);
     setHasUnsavedChanges(false);
@@ -1602,32 +1438,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       return;
     }
 
-    const initialMetadata = getSystemTemplateDialogInitialization({
-      activeSystemTemplate,
-      current: {
-        title: systemTitle,
-        description: systemDescription,
-        tags: systemTags,
-        status: systemStatus,
-        visibility: systemVisibility,
-        pricingType: systemPricingType,
-        priceAmount: systemPriceAmount,
-        creditCost: systemCreditCost,
-      },
-      fallbackTitle: displayTemplateName,
-      initialized: systemTemplateMetadataInitializedRef.current,
-    });
-    if (initialMetadata) {
-      setSystemTitle(initialMetadata.title);
-      setSystemDescription(initialMetadata.description);
-      setSystemTags(initialMetadata.tags);
-      setSystemStatus(initialMetadata.status);
-      setSystemVisibility(initialMetadata.visibility);
-      setSystemPricingType(initialMetadata.pricingType);
-      setSystemPriceAmount(initialMetadata.priceAmount);
-      setSystemCreditCost(initialMetadata.creditCost);
-      systemTemplateMetadataInitializedRef.current = true;
-    }
+    initializeSystemTemplateDialog(activeSystemTemplate, displayTemplateName);
     setSystemSaveDialogOpen(true);
   };
 
