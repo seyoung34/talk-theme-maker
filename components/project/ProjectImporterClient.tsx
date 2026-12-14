@@ -1612,6 +1612,30 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   //
   // #eef1f5는 휘도 241로 패널과 14단계를 벌리면서 채도는 2.7%다 — 위에서 경계한 #e8f1ff의
   // 1/3이라 색상 밀림은 일어나지 않는다. 면끼리의 차이라 축소에도 그대로 남는다.
+  const aiSidePanelProps = {
+    analyticsVisible: aiPanelVisible,
+    canResetAiRole: aiResultApply.canResetAiRole,
+    onResetAiRole: aiResultApply.resetAiRole,
+    initialQuality: initialAiQuality,
+    aiProject,
+    currentRoleDraft: roleDraft,
+    selectedSlot: selectedSlotId ? selectedSlot : undefined,
+    platform,
+    templateId,
+    onPreviewRevision: setAiPreview,
+    onApplyEngineRevision: aiResultApply.applyEngineRevision,
+    onSelectBackground: aiResultApply.selectBackground,
+    aiJob,
+    applying: aiResultApply.applying,
+    canUndoAiApply: aiResultApply.canUndoAiApply,
+    bubbleFallback: aiResultApply.bubbleFallback,
+    lastSummary: aiResultApply.lastSummary,
+    onApplyEngineResult: aiResultApply.applyEngineResult,
+    onRetryBubbleCompose: aiResultApply.retryBubbleCompose,
+    onUndoAiApply: aiResultApply.undoAiApply,
+  };
+  const aiLoginRequired = <div className="p-5 text-sm"><p>AI 기능을 사용하려면 로그인이 필요해요.</p><button type="button" className="mt-4 min-h-11 rounded-xl bg-tt-ink px-4 font-bold text-tt-surface" onClick={() => void persistRecoveryThenNavigate("login_required", "login", { exportMode, name: exportName }, "ai")}>로그인</button></div>;
+
   return (
     // 슬롯·섹션·편집 컨트롤의 첫 상호작용을 캡처해 미리보기 힌트를 영구 숨긴다.
     <UploadPreviewUrlsProvider value={uploadPreviewUrls}>
@@ -1880,7 +1904,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
               >
                 {showAiEntry ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
                   <MobileAiSheetContent>
-                    {isSignedIn ? <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} aiProject={aiProject} currentRoleDraft={roleDraft} selectedSlot={selectedSlotId ? selectedSlot : undefined} platform={platform} templateId={templateId} onPreviewRevision={setAiPreview} onApplyEngineRevision={aiResultApply.applyEngineRevision} onSelectBackground={aiResultApply.selectBackground} aiJob={aiJob} applying={aiResultApply.applying} canUndoAiApply={aiResultApply.canUndoAiApply} bubbleFallback={aiResultApply.bubbleFallback} lastSummary={aiResultApply.lastSummary} onApplyEngineResult={aiResultApply.applyEngineResult} onRetryBubbleCompose={aiResultApply.retryBubbleCompose} onUndoAiApply={aiResultApply.undoAiApply} /> : <div className="p-5 text-sm"><p>AI 기능을 사용하려면 로그인이 필요해요.</p><button type="button" className="mt-4 min-h-11 rounded-xl bg-tt-ink px-4 font-bold text-tt-surface" onClick={() => void persistRecoveryThenNavigate("login_required", "login", { exportMode, name: exportName }, "ai")}>로그인</button></div>}
+                    {isSignedIn ? <AiSidePanel {...aiSidePanelProps} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { setAiPreview(null); setMobileSheetMode("edit"); }} /> : aiLoginRequired}
                   </MobileAiSheetContent>
                 </div> : null}
                 {mobileSheetMode === "edit" ? <>
@@ -1963,24 +1987,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
                   drawerContent={
                     drawerContent ??
                     (showAiEntry ? (
-                      isSignedIn ? <AiSidePanel analyticsVisible={aiPanelVisible} canResetAiRole={aiResultApply.canResetAiRole} onResetAiRole={aiResultApply.resetAiRole} initialQuality={initialAiQuality}
-                        aiProject={aiProject}
-                        currentRoleDraft={roleDraft}
-                        selectedSlot={selectedSlotId ? selectedSlot : undefined}
-                        platform={platform}
-                        templateId={templateId}
-                        onPreviewRevision={setAiPreview}
-                        onApplyEngineRevision={aiResultApply.applyEngineRevision}
-                        onSelectBackground={aiResultApply.selectBackground}
-                        aiJob={aiJob}
-                        applying={aiResultApply.applying}
-                        canUndoAiApply={aiResultApply.canUndoAiApply}
-                        bubbleFallback={aiResultApply.bubbleFallback}
-                        lastSummary={aiResultApply.lastSummary}
-                        onApplyEngineResult={aiResultApply.applyEngineResult}
-                        onRetryBubbleCompose={aiResultApply.retryBubbleCompose}
-                        onUndoAiApply={aiResultApply.undoAiApply}
-                      /> : <div className="p-5 text-sm"><p>AI 기능을 사용하려면 로그인이 필요해요.</p><button type="button" className="mt-4 min-h-11 rounded-xl bg-tt-ink px-4 font-bold text-tt-surface" onClick={() => void persistRecoveryThenNavigate("login_required", "login", { exportMode, name: exportName }, "ai")}>로그인</button></div>
+                      isSignedIn ? <AiSidePanel {...aiSidePanelProps} /> : aiLoginRequired
                     ) : undefined)
                   }
                   devPreview={process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_ADMIN_PREVIEW === "1"}
