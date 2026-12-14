@@ -64,6 +64,7 @@ export type AiStagedResult = {
  */
 export type AiPartialPreview = {
   plan?: EngineProgress["plan"];
+  aiBackground?: EngineProgress["aiBackground"];
   ready: EngineProgressReady[];
   files: Map<string, Blob>;
   /** Set once, the first time the engine reports `bubbles.final === true`; the bubble compose input is frozen from then on. */
@@ -470,7 +471,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         const blob = cache.get(item.sha256);
         if (blob) files.set(item.assetPath, blob);
       }
-      setPartial({ plan: latest.plan, ready: latest.ready, files, bubbles });
+      setPartial({ plan: latest.plan, aiBackground: latest.aiBackground, ready: latest.ready, files, bubbles });
     };
     const applyProgress = (progress: EngineProgress | undefined) => {
       if (!progress || !Array.isArray(progress.ready) || progress.seq === lastSeq) return;
