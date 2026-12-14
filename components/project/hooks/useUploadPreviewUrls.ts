@@ -34,24 +34,34 @@ export function useUploadPreviewUrls(uploads: SlotUploads) {
 
   useEffect(() => {
     const nextEntries: Record<string, PreviewUrlEntry> = {};
+    // source → 항목. 같은 source를 가진 항목끼리는 같은 PreviewUrlEntry 객체를 공유한다.
+    const previousBySource = new Map<File | string, PreviewUrlEntry>();
+    for (const item of Object.values(entriesRef.current)) {
+      if (item.source !== undefined && !previousBySource.has(item.source)) previousBySource.set(item.source, item);
+    }
+    const nextBySource = new Map<File | string, PreviewUrlEntry>();
     for (const entry of Object.values(uploads).flatMap((items) => items ?? [])) {
       // File이 있으면 그것이 정본이다. hydrate된 항목은 원격 preview 대신 실제 바이트를 그린다.
       const source = entry.file ?? entry.catalog?.previewUrl;
       // 그릴 것이 없는 항목은 URL을 만들지 않는다. 화면은 후보/템플릿 기본값으로 떨어진다.
       if (!source) continue;
 
-      const current = Object.values(nextEntries).find((item) => item.source === source) ?? Object.values(entriesRef.current).find((item) => item.source === source);
-      if (current && current.source === source) {
+      const current = nextBySource.get(source) ?? previousBySource.get(source);
+      if (current) {
         nextEntries[entry.id] = current;
+        nextBySource.set(source, current);
         continue;
       }
-      nextEntries[entry.id] = typeof source === "string"
+      const created: PreviewUrlEntry = typeof source === "string"
         ? { source, url: source, owned: false }
         : { source, url: URL.createObjectURL(source), owned: true };
+      nextEntries[entry.id] = created;
+      nextBySource.set(source, created);
     }
 
+    const nextUrlSet = new Set(Object.values(nextEntries).map((next) => next.url));
     for (const entry of new Set(Object.values(entriesRef.current))) {
-      if (!Object.values(nextEntries).some((next) => next.url === entry.url) && entry.owned) retiredUrlsRef.current.push(entry.url);
+      if (!nextUrlSet.has(entry.url) && entry.owned) retiredUrlsRef.current.push(entry.url);
     }
 
     entriesRef.current = nextEntries;

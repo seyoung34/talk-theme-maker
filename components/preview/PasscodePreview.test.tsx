@@ -4,7 +4,7 @@ import { PasscodePreview } from "./PasscodePreview";
 
 const color = vi.hoisted(() => ({ value: undefined as string | undefined }));
 vi.mock("@/components/project/projectModel", () => ({ getResolvedColor: () => color.value }));
-vi.mock("@/components/preview/previewResourceUtils", () => ({ findBestFile: () => undefined, previewRoleFilesSignature: () => "", imageUrlForThemeFile: vi.fn() }));
+vi.mock("@/components/preview/previewResourceUtils", () => ({ findBestFile: () => undefined, previewRoleFilesSignature: () => "", imageUrlForThemeFile: vi.fn(), usePreviewRoleUrls: () => ({}) }));
 afterEach(() => { cleanup(); });
 
 it("resets entered digits when the controlled mode changes", () => {

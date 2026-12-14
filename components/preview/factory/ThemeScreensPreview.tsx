@@ -2,9 +2,9 @@
 
 import { applyPlatformColorAlpha, applySplitAlpha, getPreviewColorRole, getSplitAlphaSourceRole } from "@/lib/theme/project/platformColor";
 import { Bell, CalendarCheck2, CalendarClock, ChevronRight, Cloud, Gamepad2, Gift, IdCard, ListPlus, MessageCirclePlus, PackageOpen, PawPrint, Percent, Radio, Scan, Search, Settings, Share2, Smile, Store, UserPlus } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { getResolvedColor, type SlotCandidateSelections } from "@/components/project/projectModel";
-import { findBestFile, imageUrlForThemeFile, previewRoleFilesSignature } from "@/components/preview/previewResourceUtils";
+import { findBestFile, usePreviewRoleUrls } from "@/components/preview/previewResourceUtils";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole, ThemeSection } from "@/lib/theme/types";
@@ -67,7 +67,7 @@ export function ThemeScreensPreview({
   onSelectSlot?: (slotId: string) => void;
 }) {
   const files = useMemo(() => selectRoleFiles(analysis), [analysis]);
-  const urls = useRoleUrls(files);
+  const urls = usePreviewRoleUrls(files);
   const platform = analysis.summary.platform;
   const slotByRole = useMemo(
     () => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>,
@@ -822,35 +822,6 @@ function selectRoleFiles(analysis: ThemeProjectAnalysis): RoleFiles {
   ];
 
   return Object.fromEntries(roles.map((role) => [role, findBestFile(analysis, role)])) as RoleFiles;
-}
-
-function useRoleUrls(files: RoleFiles): RoleUrls {
-  const fileSignature = previewRoleFilesSignature(files);
-  const [urls, setUrls] = useState<RoleUrls>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    const objectUrls: string[] = [];
-
-    async function load() {
-      const nextUrls: RoleUrls = {};
-      for (const [role, file] of Object.entries(files) as Array<[ThemeResourceRole, ThemeProjectFile | undefined]>) {
-        if (!file) continue;
-        const nextUrl = await imageUrlForThemeFile(file);
-        nextUrls[role] = nextUrl;
-        if (nextUrl.startsWith("blob:")) objectUrls.push(nextUrl);
-      }
-      if (!cancelled) setUrls(nextUrls);
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-      for (const url of objectUrls) URL.revokeObjectURL(url);
-    };
-  }, [fileSignature]);
-
-  return urls;
 }
 
 function getProfilePreviewUrls(urls: RoleUrls) {
