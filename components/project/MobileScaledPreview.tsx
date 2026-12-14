@@ -84,7 +84,7 @@ export function MobileScaledPreview({
   const noTransition = isResizing || sectionSwitching;
 
   return (
-    <div ref={containerRef} className={`flex h-full w-full justify-center overflow-hidden ${placement === "raised" ? "items-start" : "items-center"}`}>
+    <div ref={containerRef} data-mobile-scaled-preview="" className={`flex h-full w-full justify-center overflow-hidden ${placement === "raised" ? "items-start" : "items-center"}`}>
       <div
         className="relative shrink-0"
         style={{
