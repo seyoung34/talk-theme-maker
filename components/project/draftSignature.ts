@@ -115,31 +115,96 @@ function stableStringify(value: unknown): string {
  * 자동 팔레트가 쓴 색은 사용자 편집이 아니다(그 role의 선택이 자동 후보일 때). 활성 플랫폼을 서명에 넣지 않는 것이 이 함수의 요점이다.
  */
 export function createRoleDraftSignature(draft: RoleDraft): string {
-  const userAuthoredColors = Object.fromEntries(
-    Object.entries(draft.colors).filter(([role]) => draft.selections[role as CanonicalRole] !== autoMainPaletteCandidateId),
-  );
+  return composeRoleDraftSignature(draft, undefined);
+}
 
-  return stableStringify({
-    setBy: draft.setBy ?? {},
-    ...(draft.themeMode ? { themeMode: draft.themeMode } : {}),
-    uploads: collectUserAuthoredUploadIds(draft.uploads as ThemeDraft["uploads"]),
-    remoteUploadRefs: mapRecord(draft.remoteUploadRefs as Record<string, RemoteUploadEntry[] | undefined>, (entries) =>
-      entries.map((entry) => (entry.catalog ? `${entry.id}:${entry.catalog.revision}:${entry.catalog.variantKey}` : entry.id)),
-    ),
-    colors: userAuthoredColors,
-    selections: draft.selections,
-    bubbleGeometry: draft.bubble.geometry,
+/**
+ * 서명 bucket 캐시. 입력 bucket 참조(여러 개일 수 있다)가 모두 같으면 그 bucket의 직렬화 결과를 다시 쓴다.
+ * 리듀서와 증분 lift(`incrementalLift.ts`)가 바뀌지 않은 bucket의 참조를 보존하므로, 색상 드래그 한 프레임에는 색 bucket 하나만 다시 직렬화된다.
+ *
+ * 입력 bucket은 불변으로 다룬다(같은 참조 = 같은 내용). 제자리 변경하는 호출자에게는 쓰지 않는다.
+ * 한 편집기 세션이 캐시 하나를 들고 쓴다(`createSignatureCache`).
+ */
+export type SignatureCache = {
+  buckets: Map<string, { deps: readonly unknown[]; value: string }>;
+  metadata?: { ref: EditorSystemTemplateMetadata | null; value: string };
+};
+
+export function createSignatureCache(): SignatureCache {
+  return { buckets: new Map() };
+}
+
+function cachedBucket(cache: SignatureCache | undefined, name: string, deps: readonly unknown[], compute: () => string): string {
+  if (!cache) return compute();
+  const hit = cache.buckets.get(name);
+  if (hit && hit.deps.length === deps.length && hit.deps.every((dep, index) => dep === deps[index])) return hit.value;
+  const value = compute();
+  cache.buckets.set(name, { deps, value });
+  return value;
+}
+
+const compareKeys = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * `createRoleDraftSignature`의 본문. 최상위 bucket마다 `stableStringify`한 문자열을 키 순서대로 이어 붙인다.
+ * `stableStringify({ … })`가 만드는 문자열과 글자 하나까지 같다(키를 정렬하고 `JSON.stringify(key):값`을 쉼표로 잇는다).
+ * 캐시 유무와 상관없이 한 정의만 쓰므로 캐시된 서명이 원본과 어긋날 수 없다.
+ */
+function composeRoleDraftSignature(draft: RoleDraft, cache: SignatureCache | undefined): string {
+  const fields: [string, string][] = [
+    ["setBy", cachedBucket(cache, "setBy", [draft.setBy], () => stableStringify(draft.setBy ?? {}))],
+    [
+      "uploads",
+      cachedBucket(cache, "uploads", [draft.uploads], () => stableStringify(collectUserAuthoredUploadIds(draft.uploads as ThemeDraft["uploads"]))),
+    ],
+    [
+      "remoteUploadRefs",
+      cachedBucket(cache, "remoteUploadRefs", [draft.remoteUploadRefs], () =>
+        stableStringify(
+          mapRecord(draft.remoteUploadRefs as Record<string, RemoteUploadEntry[] | undefined>, (entries) =>
+            entries.map((entry) => (entry.catalog ? `${entry.id}:${entry.catalog.revision}:${entry.catalog.variantKey}` : entry.id)),
+          ),
+        ),
+      ),
+    ],
+    [
+      "colors",
+      // 자동 팔레트가 쓴 색은 사용자 편집이 아니다(그 role의 선택이 자동 후보일 때). 선택도 입력이다.
+      cachedBucket(cache, "colors", [draft.colors, draft.selections], () =>
+        stableStringify(Object.fromEntries(Object.entries(draft.colors).filter(([role]) => draft.selections[role as CanonicalRole] !== autoMainPaletteCandidateId))),
+      ),
+    ],
+    ["selections", cachedBucket(cache, "selections", [draft.selections], () => stableStringify(draft.selections))],
+    ["bubbleGeometry", cachedBucket(cache, "bubbleGeometry", [draft.bubble.geometry], () => stableStringify(draft.bubble.geometry))],
     // geometry 없이 남은 옛 편집값(`legacy`)과 반전·디자인은 슬롯 키 서명의 markers/insets/stretch/flipX/designs 자리다.
-    bubbleLegacy: draft.bubble.legacy ?? {},
-    bubbleFlipX: draft.bubble.flipX,
-    bubbleDesigns: draft.bubble.designs,
-    bubbleDecorationSources: mapRecord(draft.bubble.decorationSources, (file) => `${file.name}:${file.size}:${file.lastModified}`),
+    ["bubbleLegacy", cachedBucket(cache, "bubbleLegacy", [draft.bubble.legacy], () => stableStringify(draft.bubble.legacy ?? {}))],
+    ["bubbleFlipX", cachedBucket(cache, "bubbleFlipX", [draft.bubble.flipX], () => stableStringify(draft.bubble.flipX))],
+    ["bubbleDesigns", cachedBucket(cache, "bubbleDesigns", [draft.bubble.designs], () => stableStringify(draft.bubble.designs))],
+    [
+      "bubbleDecorationSources",
+      cachedBucket(cache, "bubbleDecorationSources", [draft.bubble.decorationSources], () =>
+        stableStringify(mapRecord(draft.bubble.decorationSources, (file) => `${file.name}:${file.size}:${file.lastModified}`)),
+      ),
+    ],
     // 충돌에서 밀려난 반대 플랫폼 색. 사용자에게 보이지 않지만 저장 내용이다.
-    shadow: draft.shadow ?? {},
-  });
+    ["shadow", cachedBucket(cache, "shadow", [draft.shadow], () => stableStringify(draft.shadow ?? {}))],
+  ];
+  if (draft.themeMode) fields.push(["themeMode", JSON.stringify(draft.themeMode)]);
+  fields.sort(([a], [b]) => compareKeys(a, b));
+  return `{${fields.map(([key, value]) => `${JSON.stringify(key)}:${value}`).join(",")}}`;
 }
 
 /** `createEditorSignature`의 `RoleDraft` 판. 관리자 메타데이터 서명을 같은 방식으로 합친다. */
 export function createRoleEditorSignature(draft: RoleDraft, metadata: EditorSystemTemplateMetadata | null): string {
   return `${createRoleDraftSignature(draft)}|${createSystemTemplateMetadataSignature(metadata)}`;
+}
+
+/**
+ * `createRoleEditorSignature`와 문자열이 같은 서명을 bucket 캐시로 계산한다. 편집 한 번에 바뀐 bucket만 다시 직렬화하므로
+ * 프레임 단위 편집(색상 드래그)에서 전체 초안을 매번 직렬화하지 않는다. 자동 저장·이탈 경고·내 템플릿 저장이 같은 기준을 쓰도록
+ * 문자열은 캐시 없는 판과 100% 같아야 한다(`draftSignature.role.test.ts`).
+ */
+export function createRoleEditorSignatureCached(draft: RoleDraft, metadata: EditorSystemTemplateMetadata | null, cache: SignatureCache): string {
+  if (!cache.metadata || cache.metadata.ref !== metadata) cache.metadata = { ref: metadata, value: createSystemTemplateMetadataSignature(metadata) };
+  return `${composeRoleDraftSignature(draft, cache)}|${cache.metadata.value}`;
 }

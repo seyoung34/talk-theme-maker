@@ -225,4 +225,17 @@ describe("useRoleEditorState", () => {
     const roleDraft = view.result.current.role.getRoleDraft({ uploads: { [bg]: [upload] } });
     expect(roleDraft?.uploads.chat_background?.[0]?.id).toBe("chat_background:upload:1");
   });
+
+  it("색상 편집은 바뀐 bucket만 다시 만들고 정본은 전체 lift와 같다", () => {
+    const { view } = setupEditor();
+    const before = view.result.current.role.roleDraft!;
+    act(() => view.result.current.theme.setColors((colors) => ({ ...colors, [slotId(manualCommonColor, "android")]: "#FF010203" })));
+    const after = view.result.current.role.roleDraft!;
+    expect(after.colors[manualCommonColor]).toBe("#FF010203");
+    expect(after).not.toBe(before);
+    expect(after.uploads).toBe(before.uploads);
+    expect(after.bubble.geometry).toBe(before.bubble.geometry);
+    // 증분 결과는 `getRoleDraft`(전체 lift)와 같아야 한다.
+    expect(after).toEqual(view.result.current.role.getRoleDraft());
+  });
 });

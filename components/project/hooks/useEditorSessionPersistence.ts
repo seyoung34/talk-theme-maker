@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
-import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
+import { createEditorSignature, createRoleEditorSignatureCached, createSignatureCache } from "@/components/project/draftSignature";
 import { buildEditorSnapshot, toAutosaveInput, toRecoveryInput } from "@/components/project/editorSnapshot";
 import { persistEditorSession } from "@/components/project/editorSession";
 import type { ActiveSystemTemplate, ActiveUserTemplate, ProjectNotice as Notice } from "@/components/project/editorTypes";
@@ -55,8 +55,10 @@ export function useEditorSessionPersistence({
   // 저장하지 않은 변경 추적. 부트스트랩이 끝난 시점을 기준선으로 잡고, 이후 내용이 달라지면
   // 이탈 경고를 켠다. 내 템플릿으로 저장하면 그 시점을 새 기준선으로 삼는다.
   // 정본이 있으면(읽기 플래그 켬) role 키로 계산해 플랫폼을 바꿔도 서명이 바뀌지 않는다. 없으면 지금과 같은 슬롯 키 서명이다.
+  // 정본 서명은 bucket별 캐시로 계산한다. 프레임 단위 편집에서 바뀐 bucket만 다시 직렬화하고, 문자열은 캐시 없는 판과 같다.
+  const signatureCacheRef = useRef(createSignatureCache());
   const draftSignature = useMemo(
-    () => (roleDraft ? createRoleEditorSignature(roleDraft, systemTemplateMetadata) : createEditorSignature(draft, systemTemplateMetadata)),
+    () => (roleDraft ? createRoleEditorSignatureCached(roleDraft, systemTemplateMetadata, signatureCacheRef.current) : createEditorSignature(draft, systemTemplateMetadata)),
     [draft, roleDraft, systemTemplateMetadata],
   );
   const draftSignatureRef = useRef(draftSignature);

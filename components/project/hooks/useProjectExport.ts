@@ -9,24 +9,23 @@ import { cancelAsyncExport, createExportFormData, getDownloadFileName, getExport
 import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
 import { getExportFailureReasonFromStatus, isNetworkError, toExportFailureReason, type ExportFailureReason } from "@/lib/theme/export/failureReason";
 import { UploadSourceUnavailableError } from "@/lib/theme/project/state";
-import type { SlotCandidateSelections, SlotColors, SlotUploads } from "@/components/project/projectModel";
+import type { SlotUploads } from "@/components/project/projectModel";
 import type { AccountState, ExportDownloadResult, ExportErrorResponse, ExportMode } from "@/components/project/exportModel";
 import type { ProjectNotice } from "@/components/project/editorTypes";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
-import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
+import type { ThemePlatform } from "@/lib/theme/types";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 
 import { trackAiExportStarted } from "@/lib/analytics/aiFunnel";
 type UseProjectExportOptions = {
   aiProvenance?: { appliedRevision: number } | null;
   activeTemplate: ThemeTemplate;
-  bubbleGeometry: Partial<Record<string, BubbleGeometry>>;
-  bubbleInsets: Partial<Record<string, Insets>>;
-  bubbleMarkers: Partial<Record<string, Markers>>;
-  bubbleStretch: Partial<Record<string, StretchPoint>>;
-  bubbleFlipX: Partial<Record<string, boolean>>;
-  candidateSelections: SlotCandidateSelections;
-  colors: SlotColors;
+  /**
+   * 내보내기를 시작하는 순간의 최신 초안(`useThemeDraft().getDraft`). 색·선택·말풍선 값은 여기서 한 번에 읽는다.
+   * 업로드는 시스템 템플릿 수화가 끝난 `ensureSystemTemplateUploadsHydrated()` 결과를 따로 쓴다.
+   */
+  getDraft: () => ThemeDraft;
   displayTemplateName: string;
   ensureSystemTemplateUploadsHydrated: () => Promise<SlotUploads>;
   onExportCompleted?: () => Promise<void> | void;
@@ -43,13 +42,7 @@ type UseProjectExportOptions = {
 export function useProjectExport({
   aiProvenance,
   activeTemplate,
-  bubbleGeometry,
-  bubbleInsets,
-  bubbleMarkers,
-  bubbleStretch,
-  bubbleFlipX,
-  candidateSelections,
-  colors,
+  getDraft,
   displayTemplateName,
   ensureSystemTemplateUploadsHydrated,
   onExportCompleted,
@@ -186,6 +179,8 @@ export function useProjectExport({
       }, 1000);
 
       const hydratedUploads = await ensureSystemTemplateUploadsHydrated();
+      // 수화가 끝난 직후의 초안을 한 번 읽어 한 요청 안에서 값이 섞이지 않게 한다.
+      const { colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX } = getDraft();
       setExportProgressStep(platform === "ios" ? 1 : 0);
       const hydratedAnalysis = createThemeProjectAnalysis(activeTemplate, platform, slots, hydratedUploads, colors, candidateSelections);
       const formData = await createExportFormData({
@@ -340,13 +335,7 @@ export function useProjectExport({
     accountState?.signupBonus,
     accountState?.user,
     activeTemplate,
-    bubbleGeometry,
-    bubbleInsets,
-    bubbleMarkers,
-    bubbleStretch,
-    bubbleFlipX,
-    candidateSelections,
-    colors,
+    getDraft,
     ensureSystemTemplateUploadsHydrated,
     exportMode,
     exportName,

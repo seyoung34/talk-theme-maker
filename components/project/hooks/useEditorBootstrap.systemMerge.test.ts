@@ -33,7 +33,7 @@ vi.mock("@/lib/theme/systemTemplates", () => ({
 import type { EditorRestoredState } from "@/components/project/editorTypes";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
-import { createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
+import { createEmptyThemeDraft, createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { buildRoleDraftFields } from "@/lib/theme/role/persistence";
 import { liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
@@ -285,7 +285,7 @@ describe("useEditorBootstrap: 합쳐 연 시스템 템플릿의 자동 저장 �
     const restored = lastRestored(options).activeSystemTemplate!;
     expect(restored.roleMerge!.editorBaseline).toBeUndefined();
     expect(restored.roleMerge!.variantIds).toEqual(template.roleMerge.variantIds);
-    const persistence = renderHook(() => useTemplatePersistence({ ...options, activeSystemTemplate: restored, activeUserTemplate: null, bubbleGeometry: {}, bubbleInsets: {}, bubbleMarkers: {}, bubbleStretch: {}, bubbleFlipX: {}, bubbleDesigns: {}, bubbleDecorationSources: {}, candidateSelections: {}, colors: {}, ensureSystemTemplateUploadsHydrated: async () => ({}), getRoleDraft: () => roleDraft, isAdminMode: true, platform: "android", saveMode: "overwrite", saveName: "", setSaveDialogOpen: vi.fn(), setSystemSaveDialogOpen: vi.fn(), sourceSystemTemplateBundleId: null, systemCreditCost: "", systemDescription: "", systemPriceAmount: "", systemPricingType: "free", systemStatus: "draft", systemTags: "", systemTemplateBundleId: "bundle-1", systemTitle: "봄", systemVisibility: "private", templateId: "basic" } as never));
+    const persistence = renderHook(() => useTemplatePersistence({ ...options, activeSystemTemplate: restored, activeUserTemplate: null, getDraft: () => createEmptyThemeDraft(), ensureSystemTemplateUploadsHydrated: async () => ({}), getRoleDraft: () => roleDraft, isAdminMode: true, platform: "android", saveMode: "overwrite", saveName: "", setSaveDialogOpen: vi.fn(), setSystemSaveDialogOpen: vi.fn(), sourceSystemTemplateBundleId: null, systemCreditCost: "", systemDescription: "", systemPriceAmount: "", systemPricingType: "free", systemStatus: "draft", systemTags: "", systemTemplateBundleId: "bundle-1", systemTitle: "봄", systemVisibility: "private", templateId: "basic" } as never));
     await act(async () => { await persistence.result.current.saveSystemTemplate(); });
     expect(saveSystem).toHaveBeenCalledOnce();
     expect(saveSystem.mock.lastCall?.[0]).not.toHaveProperty("editorRoleDraft");
