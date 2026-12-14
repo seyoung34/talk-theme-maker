@@ -51,6 +51,7 @@ export type SystemTemplateRecord = {
   creditCost?: number;
   overrides: ThemeEditOverrides;
   tags: string[];
+  sortOrder?: number;
   createdAt: number;
   updatedAt: number;
 };
@@ -179,7 +180,7 @@ export type R2PreviewRef = {
   readonly sha256: string;
 };
 
-export type SystemTemplateSummary = Pick<SystemTemplateRecord, "id" | "bundleId" | "title" | "description" | "baseTemplateId" | "platform" | "status" | "visibility" | "pricingType" | "priceAmount" | "creditCost" | "tags" | "createdAt" | "updatedAt"> & {
+export type SystemTemplateSummary = Pick<SystemTemplateRecord, "id" | "bundleId" | "title" | "description" | "baseTemplateId" | "platform" | "status" | "visibility" | "pricingType" | "priceAmount" | "creditCost" | "tags" | "sortOrder" | "createdAt" | "updatedAt"> & {
   uploadCount: number;
   colorCount: number;
   colors: SlotColors;

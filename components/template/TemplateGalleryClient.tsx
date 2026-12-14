@@ -943,7 +943,7 @@ function createGalleryTemplates(systemTemplates: SystemTemplateSummary[], upload
   });
 
   // 유저용 기본(default 태그) 템플릿을 목록 최상단으로 올린다. 정렬은 안정적이라
-  // 나머지 항목은 기존 순서(최근 수정순)를 유지한다.
+  // 나머지 항목은 저장된 순서를 유지한다.
   systemItems.sort((a, b) => Number(isDefaultGalleryItem(b)) - Number(isDefaultGalleryItem(a)));
 
   // 코드 base 템플릿은 시스템 템플릿을 구성하는 내부 기준값일 뿐 갤러리 상품이 아니다.
@@ -1843,7 +1843,7 @@ function PreviewMessage({ visual, mine, text }: { visual: TemplatePreviewVisual;
   );
 }
 
-function groupSystemTemplateRecords(templates: SystemTemplateSummary[]) {
+export function groupSystemTemplateRecords(templates: SystemTemplateSummary[]) {
   const map = new Map<string, { id: string; variants: Partial<Record<ThemePlatform, SystemTemplateSummary>>; updatedAt: number }>();
 
   for (const template of templates) {
@@ -1861,7 +1861,7 @@ function groupSystemTemplateRecords(templates: SystemTemplateSummary[]) {
     });
   }
 
-  return Array.from(map.values()).sort((left, right) => right.updatedAt - left.updatedAt);
+  return Array.from(map.values());
 }
 
 function formatDate(timestamp: number) {
