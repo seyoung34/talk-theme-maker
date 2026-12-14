@@ -1,8 +1,8 @@
 "use client";
 
 import { ImageIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { findBestFile, imageUrlForThemeFile, previewRoleFilesSignature } from "@/components/preview/previewResourceUtils";
+import { useMemo } from "react";
+import { findBestFile, usePreviewRoleUrls } from "@/components/preview/previewResourceUtils";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import type { ThemeResourceRole, ThemeSlotGroup } from "@/lib/theme/types";
@@ -34,7 +34,7 @@ export function CommonAssetsPreview({
   const groupSlots = useMemo(() => sortSlots(slots.filter((slot) => slot.group === activeGroup)), [slots, activeGroup]);
   const activeSlot = groupSlots.find((slot) => slot.id === selectedSlotId) ?? groupSlots[0];
   const files = useMemo(() => selectRoleFiles(analysis, groupSlots), [analysis, groupSlots]);
-  const urls = useRoleUrls(files);
+  const urls = usePreviewRoleUrls(files, { stripNinePatch: false });
 
   if (!activeSlot) return null;
 
@@ -83,33 +83,4 @@ function sortSlots(slots: ThemeAssetSlot[]) {
 
 function selectRoleFiles(analysis: ThemeProjectAnalysis, groupSlots: ThemeAssetSlot[]): Partial<Record<ThemeResourceRole, ThemeProjectFile>> {
   return Object.fromEntries(groupSlots.map((slot) => [slot.role, findBestFile(analysis, slot.role)]));
-}
-
-function useRoleUrls(files: Partial<Record<ThemeResourceRole, ThemeProjectFile>>): RoleUrls {
-  const fileSignature = previewRoleFilesSignature(files);
-  const [urls, setUrls] = useState<RoleUrls>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    const objectUrls: string[] = [];
-
-    async function load() {
-      const nextUrls: RoleUrls = {};
-      for (const [role, file] of Object.entries(files) as Array<[ThemeResourceRole, ThemeProjectFile | undefined]>) {
-        if (!file) continue;
-        const nextUrl = await imageUrlForThemeFile(file, false);
-        nextUrls[role] = nextUrl;
-        if (nextUrl.startsWith("blob:")) objectUrls.push(nextUrl);
-      }
-      if (!cancelled) setUrls(nextUrls);
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-      for (const url of objectUrls) URL.revokeObjectURL(url);
-    };
-  }, [fileSignature]);
-
-  return urls;
 }

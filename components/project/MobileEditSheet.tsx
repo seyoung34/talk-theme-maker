@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { mobileSheetLiveVar } from "@/components/project/mobileSheetLiveVar";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 
 export type MobileSheetSnap = "collapsed" | "half" | "full";
 
@@ -39,14 +40,18 @@ export function MobileEditSheet({
   snap,
   aiMode = false,
   onSnapChange,
-  onLiveHeightChange,
+  liveHeightTargetRef,
+  onDraggingChange,
   ariaLabel,
   children,
 }: {
   snap: MobileSheetSnap;
   aiMode?: boolean;
   onSnapChange: (snap: MobileSheetSnap) => void;
-  onLiveHeightChange?: (height: number | null) => void;
+  /** 드래그 중 `--tt-mobile-sheet-live`를 직접 쓸 요소(프리뷰 영역 컨테이너). */
+  liveHeightTargetRef?: RefObject<HTMLElement | null>;
+  /** 드래그 시작·끝에서만 호출된다(프레임마다 호출하지 않는다). */
+  onDraggingChange?: (dragging: boolean) => void;
   ariaLabel?: string;
   children: ReactNode;
 }) {
@@ -55,6 +60,23 @@ export function MobileEditSheet({
   const contentId = useId();
   const [liveHeight, setLiveHeight] = useState<number | null>(null);
   const [isInteracting, setIsInteracting] = useState(false);
+  const draggingNotifiedRef = useRef(false);
+
+  const writeLiveHeight = (heightPx: number | null) => {
+    const target = liveHeightTargetRef?.current;
+    if (!target) return;
+    if (heightPx == null) target.style.removeProperty(mobileSheetLiveVar);
+    else target.style.setProperty(mobileSheetLiveVar, `min(${Math.round(heightPx)}px, ${mobileSheetHeight.half})`);
+  };
+  const finishLiveDrag = () => {
+    writeLiveHeight(null);
+    if (draggingNotifiedRef.current) { draggingNotifiedRef.current = false; onDraggingChange?.(false); }
+  };
+
+  // 드래그 도중 언마운트돼도 부모 요소에 변수가 남지 않게 한다.
+  useEffect(() => () => {
+    liveHeightTargetRef?.current?.style.removeProperty(mobileSheetLiveVar);
+  }, [liveHeightTargetRef]);
 
   const [viewport, setViewport] = useState<{ height: number; bottom: number } | null>(null);
   useEffect(() => {
@@ -105,7 +127,8 @@ export function MobileEditSheet({
     const nextHeight = Math.min(max, Math.max(min, state.startHeight + delta));
     state.currentHeight = nextHeight;
     setLiveHeight(nextHeight);
-    onLiveHeightChange?.(nextHeight);
+    writeLiveHeight(nextHeight);
+    if (!draggingNotifiedRef.current) { draggingNotifiedRef.current = true; onDraggingChange?.(true); }
   };
 
   const handlePointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -119,14 +142,14 @@ export function MobileEditSheet({
     // 뒤늦게 도착하는 click을 눌러 둘 필요가 없다.
     onSnapChange(state.moved ? nearestSnap(state.currentHeight) : getTappedSnap(snap));
     setLiveHeight(null);
-    onLiveHeightChange?.(null);
+    finishLiveDrag();
   };
 
   const handlePointerCancel = (event: React.PointerEvent<HTMLButtonElement>) => {
     dragState.current = null;
     setIsInteracting(false);
     setLiveHeight(null);
-    onLiveHeightChange?.(null);
+    finishLiveDrag();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { PreviewHint } from "./PreviewHint";
 import { ChatroomPreview } from "@/components/preview/ChatroomPreview";
 import { CommonAssetsPreview } from "@/components/preview/CommonAssetsPreview";
@@ -10,7 +10,7 @@ import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeResourceRole, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
-export function ProjectPreviewPanel({
+export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   analysis,
   activeSection,
   template,
@@ -95,7 +95,7 @@ export function ProjectPreviewPanel({
       ) : null}
     </aside>
   );
-}
+});
 
 function getCommonActiveGroup(slots: ThemeAssetSlot[], selectedSlotId?: string): Extract<ThemeSlotGroup, "icon" | "profiles" | "launcher"> {
   const selected = slots.find((slot) => slot.section === "common" && slot.id === selectedSlotId);
