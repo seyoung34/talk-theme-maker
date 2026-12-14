@@ -16,7 +16,6 @@ import { Download, LoaderCircle, Save } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowser";
-import { BubbleBuilderDialog } from "@/components/editor/BubbleBuilderDialog";
 import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResumeDialog";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
@@ -27,7 +26,6 @@ import { ExportDialog } from "@/components/project/dialogs/ExportDialog";
 import { InAppBrowserExportGate } from "@/components/project/dialogs/InAppBrowserExportGate";
 import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/components/project/dialogs/InitialTemplatePanels";
 import { SaveTemplateDialog } from "@/components/project/dialogs/SaveTemplateDialog";
-import { SystemTemplateSaveDialog } from "@/components/project/dialogs/SystemTemplateSaveDialog";
 import { HeaderNotice } from "@/components/project/HeaderNotice";
 import { getBackgroundSourcePair, getDefaultSlotCandidateId, getSlotPaletteError } from "@/components/project/projectImporterHelpers";
 import { ProjectGroupRail } from "@/components/project/ProjectGroupRail";
@@ -66,12 +64,9 @@ import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { PlatformToggle } from "@/components/project/PlatformToggle";
 import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
-import { AiSettingsModal } from "@/components/project/AiSettingsModal";
-import { AiSidePanel } from "@/components/project/AiSidePanel";
 import { isAiSettingsFlagEnabled, shouldShowAiSettings } from "@/components/project/aiSettingsGate";
 import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { buildLocalReviewReport, isLocalReviewEnabled, shouldShowLocalReview } from "@/components/project/localReview";
-import { LocalReviewPanel } from "@/components/project/LocalReviewPanel";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isAdminRoleAuthorityEnabled, isRoleDraftReadEnabled, isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
 import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
@@ -115,6 +110,14 @@ import {
   type ThemeTemplateId,
 } from "@/lib/theme/templates";
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform, ThemeResourceRole, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
+import dynamic from "next/dynamic";
+
+// 열 때만 쓰는 무거운 대화상자·패널은 편집기 첫 렌더 번들에서 뺀다.
+const BubbleBuilderDialog = dynamic(() => import("@/components/editor/BubbleBuilderDialog").then((module) => module.BubbleBuilderDialog), { ssr: false, loading: () => null });
+const SystemTemplateSaveDialog = dynamic(() => import("@/components/project/dialogs/SystemTemplateSaveDialog").then((module) => module.SystemTemplateSaveDialog), { ssr: false, loading: () => null });
+const AiSettingsModal = dynamic(() => import("@/components/project/AiSettingsModal").then((module) => module.AiSettingsModal), { ssr: false, loading: () => null });
+const AiSidePanel = dynamic(() => import("@/components/project/AiSidePanel").then((module) => module.AiSidePanel), { ssr: false, loading: () => null });
+const LocalReviewPanel = dynamic(() => import("@/components/project/LocalReviewPanel").then((module) => module.LocalReviewPanel), { ssr: false, loading: () => null });
 
 type ProjectImporterClientProps = {
   mode?: "user" | "admin";

@@ -317,6 +317,8 @@ describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플�
     const bubble = androidSlot("bubble_me_1");
     act(() => previewProps().onSelectSlot(bubble.id));
     act(() => quickProps().onOpenBubbleBuilder());
+    // 빌더 대화상자는 next/dynamic으로 지연 로딩되므로 로드가 끝날 때까지 기다린다.
+    await waitFor(() => expect(harness.bubbleDialogProps).toBeTruthy());
     const dialog = () => harness.bubbleDialogProps as { open: boolean; onOpenChange: (open: boolean) => void };
     expect(dialog().open).toBe(true);
 

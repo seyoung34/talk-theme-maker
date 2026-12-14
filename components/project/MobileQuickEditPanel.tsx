@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ImageOff, LoaderCircle, Maximize2, Minimize2, Plus, Sliders, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
+import { LazyMobileBubbleEditor } from "@/components/project/slot-editor/LazyBubbleEditor";
 import { SplashComposeControl } from "./SplashComposeControl";
 import { getMobileCandidatePageCount, getMobileCandidatePageIndex, mobileCandidatePageSize } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
@@ -475,7 +475,7 @@ function ImageControls({
         {pairedBubbleSlot ? <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-black text-tt-link transition hover:bg-tt-stage" onClick={() => onCopyBubbleToPair(slot)}>
           같은 말풍선 적용
         </button> : null}
-        {selectedBubbleSlot ? <MobileBubbleEditor
+        {selectedBubbleSlot ? <LazyMobileBubbleEditor
           slot={slot}
           bubbleSlot={selectedBubbleSlot}
           platform={platform}

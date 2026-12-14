@@ -11,7 +11,7 @@ import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { useEffect, useId, useState, type DragEvent, type ReactNode } from "react";
 import { Check, ImagePlus, Edit3, ImageOff, Info, Link2, LoaderCircle, Maximize2, Minimize2, X } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
+import { LazyMobileBubbleEditor } from "@/components/project/slot-editor/LazyBubbleEditor";
 import { getCandidateCardWidthClass, getCandidateLayoutKind, type CandidateLayoutKind } from "@/components/project/candidateLayout";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
 import { supportsColorAlpha } from "@/lib/theme/project/platformColor";
@@ -203,7 +203,7 @@ function StandaloneQuickEditPanel({
               </div>
 
             {capabilities?.editableInBubbleEditor && selectedBubbleSlot ? (
-              <MobileBubbleEditor
+              <LazyMobileBubbleEditor
                 slot={slot}
                 bubbleSlot={selectedBubbleSlot}
                 platform={platform}
