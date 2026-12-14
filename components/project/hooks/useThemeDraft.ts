@@ -122,7 +122,7 @@ export function themeDraftReducer(state: ThemeDraft, action: ThemeDraftAction): 
       const geometry = state.bubbleGeometry[slotId];
       let restored: typeof geometry;
       const uploads = Object.fromEntries(Object.entries(state.uploads).map(([owner, entries]) => [owner, entries?.map((entry) => {
-        if (entry.source !== "user") return entry;
+        if (entry.source === "admin" || entry.source === "template") return entry;
         if (entry.id === candidateId) restored = entry.bubbleGeometryByRole?.[role];
         if (entry.id !== previousId) return entry;
         const byRole = { ...entry.bubbleGeometryByRole };

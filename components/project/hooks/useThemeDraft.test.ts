@@ -11,7 +11,7 @@ describe("themeDraftReducer", () => {
   it("restores geometry per uploaded artwork and role after switching and serialization", () => {
     const a = { stretch: { x: 10, y: 20 }, contentInsets: { top: 1, right: 2, bottom: 3, left: 4 } };
     const b = { stretch: { x: 30, y: 40 }, contentInsets: { top: 5, right: 6, bottom: 7, left: 8 } };
-    let state = { ...createEmptyThemeDraft(), uploads: { owner: [{ id: "ai", source: "user" as const }, { id: "mine", source: "user" as const }] }, candidateSelections: { slot: "ai" }, bubbleGeometry: { slot: a } };
+    let state = { ...createEmptyThemeDraft(), uploads: { owner: [{ id: "ai", source: "user" as const }, { id: "mine", source: undefined }] }, candidateSelections: { slot: "ai" }, bubbleGeometry: { slot: a } };
     state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "mine" }) as typeof state;
     expect(state.bubbleGeometry.slot).toBeUndefined();
     state = themeDraftReducer(state, { type: "set-bubble-geometry", updater: { slot: b } }) as typeof state;

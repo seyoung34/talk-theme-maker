@@ -19,8 +19,8 @@ export function applyBubbleDesignToDraft(draft: ThemeDraft, slot: ThemeAssetSlot
   const previousGeometry = draft.bubbleGeometry[slot.id];
   if (previousId && previousGeometry) {
     for (const [owner, entries] of Object.entries(next.uploads)) {
-      if (!entries?.some((entry) => entry.id === previousId && entry.source === "user")) continue;
-      next.uploads[owner] = entries.map((entry) => entry.id === previousId && entry.source === "user"
+      if (!entries?.some((entry) => entry.id === previousId && entry.source !== "admin" && entry.source !== "template")) continue;
+      next.uploads[owner] = entries.map((entry) => entry.id === previousId && entry.source !== "admin" && entry.source !== "template"
         ? { ...entry, bubbleGeometryByRole: { ...entry.bubbleGeometryByRole, [slot.role]: previousGeometry } }
         : entry);
     }
