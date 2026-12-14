@@ -180,6 +180,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     markUserRole,
   } = useThemeDraft();
   const { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources } = draft;
+  const [activeUserTemplate, setActiveUserTemplate] = useState<ActiveUserTemplate | null>(null);
+  const [activeSystemTemplate, setActiveSystemTemplate] = useState<ActiveSystemTemplate | null>(null);
+  const { notice, setNotice, undoRef, clearAutoColorUndo, dismissNotice } = useEditorNotice(`${platform}|${templateId}|${activeSystemTemplate?.id ?? ""}|${activeUserTemplate?.id ?? ""}`);
   // 업로드 미리보기 blob URL은 여기서 한 번만 만들어 그룹 레일·편집 패널이 함께 쓴다.
   const uploadPreviewUrls = useUploadPreviewUrls(uploads);
   useEffect(() => {
@@ -216,8 +219,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [mobileSheetLiveHeight, setMobileSheetLiveHeight] = useState<number | null>(null);
   const [liveBubblePreview, setLiveBubblePreview] = useState<{ role: ThemeResourceRole; edit: BubbleEditState } | null>(null);
   const [pendingBubbleCopy, setPendingBubbleCopy] = useState<PendingBubbleCopy | null>(null);
-  const [activeUserTemplate, setActiveUserTemplate] = useState<ActiveUserTemplate | null>(null);
-  const [activeSystemTemplate, setActiveSystemTemplate] = useState<ActiveSystemTemplate | null>(null);
   useEffect(() => {
     resetSelectionMemory();
   }, [projectLocationKey, templateId, mode, initialLoadState.status, activeUserTemplate?.id, activeSystemTemplate?.id, resetSelectionMemory]);
@@ -253,7 +254,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setSystemCreditCost,
   } = useAdminTemplateForm({ isAdminMode });
   const [bubbleBuilderOpen, setBubbleBuilderOpen] = useState(false);
-  const { notice, setNotice, undoRef, clearAutoColorUndo, dismissNotice } = useEditorNotice(`${platform}|${templateId}|${activeSystemTemplate?.id ?? ""}|${activeUserTemplate?.id ?? ""}`);
   const [backgroundNoticePending, setBackgroundNoticePending] = useState(false);
   const backgroundNoticeRef = useRef<() => void>(() => {});
   const applyAutoColorRef = useRef<(slot: ThemeAssetSlot) => void>(() => {});
