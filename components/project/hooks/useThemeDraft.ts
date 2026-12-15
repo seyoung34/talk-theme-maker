@@ -7,9 +7,17 @@ import { mapWithConcurrency } from "@/lib/shared/concurrency";
 import { systemTemplateRepository, type RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 // 초안의 형태 자체는 지속·내보내기 계약이라 lib/theme/project가 소유한다.
 // 이 파일은 그 형태를 다루는 React 상태 기계만 담당한다.
-import { isCanonicalRole } from "@/lib/theme/role/registry";
-import { resolveRoleAlias } from "@/lib/theme/role/aliases";
 import { createEmptyThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
+import {
+  applyDraftCommand,
+  clearBubbleEditsInDraft,
+  markUserRoleInDraft,
+  removeUploadFromDraft,
+  selectBubbleCandidateInDraft,
+  type DraftCommand,
+  type DraftCommandContext,
+  type DraftCommandResult,
+} from "@/lib/theme/project/draftCommands";
 
 type DraftUpdater<T> = SetStateAction<T>;
 
@@ -22,38 +30,18 @@ type DraftUpdater<T> = SetStateAction<T>;
  */
 const previewHydrationConcurrency = 6;
 
-function omitSlotValue<T>(values: Partial<Record<string, T>>, slotId: string) {
-  if (!(slotId in values)) return values;
-  const next = { ...values };
-  delete next[slotId];
-  return next;
-}
-
-/**
- * 원격 ref 하나만 끊는다.
- *
- * 슬롯 단위로 통째 비우는 경로(`dropRemoteUploadRef`)는 새 이미지를 올려 기존 것을 대체할 때
- * 쓴다. 여러 후보 중 하나만 지울 때는 나머지 ref가 남아 있어야 하므로 entry 단위로 끊는다.
- */
-function omitRemoteUploadRef(refs: RemoteSlotUploads, slotId: string, uploadId: string): RemoteSlotUploads {
-  const entries = refs[slotId];
-  if (!entries?.some((entry) => entry.id === uploadId)) return refs;
-
-  const remaining = entries.filter((entry) => entry.id !== uploadId);
-  const next = { ...refs };
-  if (remaining.length > 0) next[slotId] = remaining;
-  else delete next[slotId];
-  return next;
-}
-
 export type ThemeDraftAction =
   | { type: "mark-user-role"; role: string }
   | { type: "replace"; draft: ThemeDraft }
+  /** `applyDraftCommand`가 계산한 결과 초안. `setBy` 표시까지 이미 반영돼 있다. */
+  | { type: "apply-command"; draft: ThemeDraft }
   | { type: "set-uploads"; updater: DraftUpdater<SlotUploads> }
   | { type: "remove-upload-candidate"; slotId: string; ownerSlotId: string; uploadId: string; fallbackCandidateId: string | undefined }
   | { type: "set-remote-upload-refs"; updater: DraftUpdater<RemoteSlotUploads> }
   | { type: "set-colors"; updater: DraftUpdater<SlotColors> }
   | { type: "set-candidate-selections"; updater: DraftUpdater<SlotCandidateSelections> }
+  | { type: "select-bubble-candidate"; slotId: string; role: string; candidateId: string }
+  | { type: "clear-bubble-edits"; slotId: string }
   | { type: "set-bubble-geometry"; updater: DraftUpdater<ThemeDraft["bubbleGeometry"]> }
   | { type: "set-bubble-markers"; updater: DraftUpdater<ThemeDraft["bubbleMarkers"]> }
   | { type: "set-bubble-insets"; updater: DraftUpdater<ThemeDraft["bubbleInsets"]> }
@@ -64,56 +52,25 @@ export type ThemeDraftAction =
 
 export function themeDraftReducer(state: ThemeDraft, action: ThemeDraftAction): ThemeDraft {
   switch (action.type) {
-    case "mark-user-role": {
-      if (!isCanonicalRole(action.role)) return state;
-      const role = resolveRoleAlias(action.role).canonical;
-      return { ...state, setBy: { ...state.setBy, [role]: "operator" } };
-    }
+    case "mark-user-role":
+      return markUserRoleInDraft(state, action.role);
     case "replace":
+    case "apply-command":
       return action.draft;
     case "set-uploads":
       return { ...state, uploads: resolveUpdate(state.uploads, action.updater) };
-    case "remove-upload-candidate": {
-      // 업로드는 owner bucket에만 들어 있다. 말풍선 공유 풀에서는 지금 보고 있는 슬롯과
-      // owner가 다를 수 있으므로 bucket은 owner, 선택 해제는 요청한 슬롯 기준으로 처리한다.
-      const nextEntries = (state.uploads[action.ownerSlotId] ?? []).filter((entry) => entry.id !== action.uploadId);
-      const uploads = { ...state.uploads };
-      if (nextEntries.length > 0) uploads[action.ownerSlotId] = nextEntries;
-      else delete uploads[action.ownerSlotId];
-
-      // 원격 ref도 같은 transition에서 끊는다. `uploads`에서만 지우면 다음 hydration이
-      // ref를 기준으로 파일을 다시 채워 넣어 삭제가 되돌아간다. 저장 직전에도 hydration이
-      // 돌기 때문에(`ensureSystemTemplateUploadsHydrated`) 화면에서 지운 에셋이 그대로 저장된다.
-      // 두 번의 dispatch로 나누면 그 사이에 hydration이 끼어들 수 있어 한 번에 처리한다.
-      const remoteUploadRefs = omitRemoteUploadRef(state.remoteUploadRefs, action.ownerSlotId, action.uploadId);
-
-      const sourceChanged = state.candidateSelections[action.slotId] === action.uploadId;
-      if (!sourceChanged) return { ...state, uploads, remoteUploadRefs };
-
-      return {
-        ...state,
-        uploads,
-        remoteUploadRefs,
-        candidateSelections: {
-          ...state.candidateSelections,
-          [action.slotId]: action.fallbackCandidateId,
-        },
-        // geometry/legacy edit 값은 삭제한 source의 픽셀 좌표다. fallback 이미지에
-        // 재사용하지 않고 한 reducer transition에서 함께 비운다. flip도 "지금 선택한 그림을
-        // 뒤집는다"는 뜻이므로 그림이 바뀌면 함께 사라져야 한다.
-        bubbleGeometry: omitSlotValue(state.bubbleGeometry, action.slotId),
-        bubbleMarkers: omitSlotValue(state.bubbleMarkers, action.slotId),
-        bubbleInsets: omitSlotValue(state.bubbleInsets, action.slotId),
-        bubbleStretch: omitSlotValue(state.bubbleStretch, action.slotId),
-        bubbleFlipX: omitSlotValue(state.bubbleFlipX, action.slotId),
-      };
-    }
+    case "remove-upload-candidate":
+      return removeUploadFromDraft(state, action.slotId, action.ownerSlotId, action.uploadId, action.fallbackCandidateId);
     case "set-remote-upload-refs":
       return { ...state, remoteUploadRefs: resolveUpdate(state.remoteUploadRefs, action.updater) };
     case "set-colors":
       return { ...state, colors: resolveUpdate(state.colors, action.updater) };
     case "set-candidate-selections":
       return { ...state, candidateSelections: resolveUpdate(state.candidateSelections, action.updater) };
+    case "select-bubble-candidate":
+      return selectBubbleCandidateInDraft(state, action.slotId, action.role, action.candidateId);
+    case "clear-bubble-edits":
+      return clearBubbleEditsInDraft(state, action.slotId);
     case "set-bubble-geometry":
       return { ...state, bubbleGeometry: resolveUpdate(state.bubbleGeometry, action.updater) };
     case "set-bubble-markers":
@@ -150,13 +107,18 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
     dispatchDraft({ type: "replace", draft: nextDraft });
   }, [dispatchDraft]);
 
+  /**
+   * 사용자 의도 하나를 초안에 한 번에 적용한다. 렌더를 기다리지 않는 최신 초안(`draftRef`) 기준이라
+   * 비동기 준비 뒤 호출해도 그 사이의 편집을 덮어쓰지 않는다. 결과의 `effects`로 UI가 반응한다.
+   */
+  const runCommand = useCallback((command: DraftCommand, ctx: DraftCommandContext): DraftCommandResult => {
+    const result = applyDraftCommand(draftRef.current, command, ctx);
+    if (result.draft !== draftRef.current) dispatchDraft({ type: "apply-command", draft: result.draft });
+    return result;
+  }, [dispatchDraft]);
+
   const setUploads = useCallback<Dispatch<SetStateAction<SlotUploads>>>((updater) => {
     dispatchDraft({ type: "set-uploads", updater });
-  }, [dispatchDraft]);
-  const removeUploadCandidate = useCallback((slotId: string, ownerSlotId: string, uploadId: string, fallbackCandidateId: string | undefined) => {
-    const sourceChanged = draftRef.current.candidateSelections[slotId] === uploadId;
-    dispatchDraft({ type: "remove-upload-candidate", slotId, ownerSlotId, uploadId, fallbackCandidateId });
-    return sourceChanged;
   }, [dispatchDraft]);
   const setRemoteUploadRefs = useCallback<Dispatch<SetStateAction<RemoteSlotUploads>>>((updater) => {
     dispatchDraft({ type: "set-remote-upload-refs", updater });
@@ -196,12 +158,8 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
    * 남겨 둘 근거가 없다. 남기면 새로 올린 이미지가 이유 없이 뒤집혀 보인다.
    */
   const clearBubbleEdits = useCallback((slotId: string) => {
-    setBubbleGeometry((current) => omitSlotValue(current, slotId));
-    setBubbleMarkers((current) => omitSlotValue(current, slotId));
-    setBubbleInsets((current) => omitSlotValue(current, slotId));
-    setBubbleStretch((current) => omitSlotValue(current, slotId));
-    setBubbleFlipX((current) => omitSlotValue(current, slotId));
-  }, [setBubbleFlipX, setBubbleGeometry, setBubbleInsets, setBubbleMarkers, setBubbleStretch]);
+    dispatchDraft({ type: "clear-bubble-edits", slotId });
+  }, [dispatchDraft]);
   const setBubbleDecorationSources = useCallback<Dispatch<SetStateAction<ThemeDraft["bubbleDecorationSources"]>>>((updater) => {
     dispatchDraft({ type: "set-bubble-decoration-sources", updater });
   }, [dispatchDraft]);
@@ -253,8 +211,8 @@ export function useThemeDraft(initialDraft: ThemeDraft = createEmptyThemeDraft()
     getDraft,
     hydratePreviewUploads,
     hydrateSystemTemplateUploads,
-    removeUploadCandidate,
     replaceDraft,
+    runCommand,
     setBubbleFlipX,
     setBubbleGeometry,
     setBubbleInsets,

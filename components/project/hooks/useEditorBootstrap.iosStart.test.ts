@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const takeTemplateStartPayload = vi.fn();
@@ -11,6 +11,7 @@ vi.mock("@/components/project/editorSession", () => ({
 vi.mock("@/lib/theme/project/catalogPreviewHydration", () => ({ hydrateCatalogPreviewUrls: vi.fn(async (uploads: unknown) => uploads) }));
 vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { getMetadata: vi.fn(), get: vi.fn(), hydrateUploads: vi.fn(), prewarmUploads: vi.fn(async () => {}) } }));
 
+import type { EditorRestoredState } from "@/components/project/editorTypes";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
 import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
@@ -60,18 +61,20 @@ function setupEditor() {
       replaceDraft: theme.replaceDraft,
       guard: { ready: true, activeSystemTemplate: false, activeUserTemplate: false },
     });
+    // 편집기 루트의 복원 처리와 같은 순서로 상태에 반영한다.
+    const onRestored = useCallback((state: EditorRestoredState) => {
+      setTemplateId(state.templateId as "basic");
+      setPlatform(state.platform);
+      theme.replaceDraft(state.draft);
+      role.seedRoleDraft(state.roleDraft);
+    }, [theme.replaceDraft, role.seedRoleDraft]); // eslint-disable-line react-hooks/exhaustive-deps
     useEditorBootstrap({
       ...spies,
       mode: "user",
       resumeToken: null,
-      setActiveGroup: noop, setActiveSection: noop, setActiveSystemTemplate: noop, setActiveUserTemplate: noop,
-      setInitialLoadState: noop, setNotice: noop, setPlatform: setPlatform as never, setSelectedSlotId: noop,
-      setSystemCreditCost: noop, setSystemDescription: noop, setSystemPriceAmount: noop, setSystemPricingType: noop,
-      setSystemStatus: noop, setSystemTags: noop, setSystemTemplateBundleId: noop, setSourceSystemTemplateBundleId: noop,
-      setSystemTitle: noop, setSystemVisibility: noop, setTemplateId: setTemplateId as never,
-      replaceDraft: theme.replaceDraft,
-      seedRoleDraft: role.seedRoleDraft,
-      skipDefaultSelectionReset: noop,
+      setInitialLoadState: noop, setNotice: noop,
+      onRestored,
+      roleDraftEnabled: true,
     });
     return { platform, templateId, theme, role };
   });

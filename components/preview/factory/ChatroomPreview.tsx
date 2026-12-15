@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveDisplaySource } from "@/lib/theme/project/uploadEntrySource";
 import { applyPlatformColorAlpha } from "@/lib/theme/project/platformColor";
 import { ArrowLeft, Hash, SendHorizontal, Menu, Phone, Plus, Search, Smile } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -160,8 +161,9 @@ export function ChatroomPreview({
       return;
     }
 
-    if (backgroundFile.file) {
-      const objectUrl = URL.createObjectURL(backgroundFile.file);
+    const source = resolveDisplaySource(backgroundFile);
+    if (source.kind === "file") {
+      const objectUrl = URL.createObjectURL(source.file);
       setBackgroundImage(null);
       setBackgroundImageUrl(objectUrl);
       return () => URL.revokeObjectURL(objectUrl);
@@ -171,7 +173,7 @@ export function ChatroomPreview({
     // catalog 참조 슬롯에는 `sourceUrl`이 없다 — 바이트를 내려받지 않는 것이 그 최적화의 목적이고,
     // 업로드를 고른 상태라 template 기본 URL도 잡히지 않는다. 남는 서명된 `previewUrl`을 쓰지 않으면
     // 채팅방 배경만 빈 채로 남는다. 우선순위는 `imageUrlForThemeFile`과 같게 둔다.
-    setBackgroundImageUrl(backgroundFile.previewUrl ?? backgroundFile.sourceUrl ?? null);
+    setBackgroundImageUrl(source.kind === "url" ? source.url : null);
   }, [backgroundFileSignature]);
 
   useLayoutEffect(() => {
@@ -181,15 +183,16 @@ export function ChatroomPreview({
       return;
     }
 
-    if (profileFile.file) {
-      const objectUrl = URL.createObjectURL(profileFile.file);
+    const source = resolveDisplaySource(profileFile);
+    if (source.kind === "file") {
+      const objectUrl = URL.createObjectURL(source.file);
       setProfileImage(null);
       setProfileImageUrl(objectUrl);
       return () => URL.revokeObjectURL(objectUrl);
     }
 
     setProfileImage(null);
-    setProfileImageUrl(profileFile.previewUrl ?? profileFile.sourceUrl ?? null);
+    setProfileImageUrl(source.kind === "url" ? source.url : null);
   }, [profileFileSignature]);
 
   useEffect(() => {
@@ -209,7 +212,7 @@ export function ChatroomPreview({
     return () => {
       cancelled = true;
     };
-  }, [profileImageUrl]);
+  }, [profileImageUrl, profileFileSignature]);
 
   useEffect(() => {
     let cancelled = false;

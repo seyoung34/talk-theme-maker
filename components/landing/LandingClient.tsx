@@ -764,7 +764,9 @@ function preserveUtmNavigation(event: MouseEvent<HTMLAnchorElement>, destination
   const value = query.toString();
   if (!value) return;
   event.preventDefault();
-  window.location.assign(`${destination}?${value}`);
+  const target = new URL(destination, window.location.origin);
+  query.forEach((entry, key) => target.searchParams.set(key, entry));
+  window.location.assign(`${target.pathname}${target.search}${target.hash}`);
 }
 
 /**
@@ -807,7 +809,7 @@ function SignupOfferSection() {
               <Link
                 href="/login?returnTo=%2F"
                 onClick={(event) => {
-                  preserveUtmNavigation(event, "/login");
+                  preserveUtmNavigation(event, "/login?returnTo=%2F");
                   trackAnalyticsEvent("landing_signup_cta_clicked", { destination: "login" });
                 }}
                 className="tt-press group inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 py-4 text-[15px] font-black sm:gap-2 sm:px-7 sm:text-base text-[var(--tt-on-ink)] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] hover:shadow-[0_10px_24px_rgba(0,0,0,0.14)] focus:outline-none focus:ring-4 focus:ring-[var(--tt-focus-ring)] sm:w-auto"

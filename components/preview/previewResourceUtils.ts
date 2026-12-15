@@ -1,3 +1,5 @@
+import { resolveDisplaySource } from "@/lib/theme/project/uploadEntrySource";
+import { useEffect, useRef, useState } from "react";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import { isAndroidNinePatchSourceName } from "@/lib/theme/sourceImage";
 import type { ThemeResourceRole } from "@/lib/theme/types";
@@ -53,14 +55,14 @@ export async function imageUrlForThemeFile(
   file: ThemeProjectFile,
   stripNinePatch = isAndroidNinePatchSourceName(getThemeFileSourceName(file)),
 ) {
-  const sourceUrl = file.previewUrl ?? file.sourceUrl;
+  const source = resolveDisplaySource(file);
   const previewIsNinePatch = file.previewUrl
     ? isAndroidNinePatchSourceName(file.previewName ?? file.previewUrl)
     : stripNinePatch;
-  if (file.file) return imageUrlForPreview(file.file, previewIsNinePatch);
-  if (sourceUrl) {
-    if (!previewIsNinePatch) return sourceUrl;
-    return stripNinePatchUrl(sourceUrl);
+  if (source.kind === "file") return imageUrlForPreview(source.file, previewIsNinePatch);
+  if (source.kind === "url") {
+    if (!previewIsNinePatch) return source.url;
+    return stripNinePatchUrl(source.url);
   }
   return "";
 }
@@ -159,4 +161,90 @@ export function loadCrossOriginImage(src: string): Promise<HTMLImageElement> {
     image.onerror = () => reject(new Error("Image load failed."));
     image.src = src;
   });
+}
+
+type PreviewRoleUrlEntry = { key: string; url: string; owned: boolean };
+
+/** role 하나의 URL을 다시 만들어야 하는지 가르는 키. 이미지 원본·나인패치 처리 방식이 같으면 같다. */
+function previewRoleUrlKey(file: ThemeProjectFile, stripNinePatch: boolean | undefined) {
+  return `${themeFileCacheKey(file)}|${file.previewName ?? ""}|${stripNinePatch === undefined ? "auto" : stripNinePatch ? "strip" : "keep"}`;
+}
+
+/**
+ * 프리뷰 화면이 쓰는 role별 이미지 URL.
+ *
+ * role 단위로 캐시한다. 파일이 바뀐 role만 다시 만들고(`Promise.all` 병렬) 나머지 URL은 그대로 쓰므로,
+ * role 하나를 바꿔도 다른 role의 이미지가 깜박이지 않는다. 우리가 만든 blob URL은 더 이상 쓰지 않을 때만
+ * revoke하고, 원격 URL은 빌린 주소라 건드리지 않는다.
+ *
+ * @param stripNinePatch `undefined`면 파일 이름으로 판별한다(`imageUrlForThemeFile` 기본 동작).
+ */
+export function usePreviewRoleUrls<R extends ThemeResourceRole>(
+  files: Partial<Record<R, ThemeProjectFile>>,
+  options: { stripNinePatch?: boolean } = {},
+): Partial<Record<R, string>> {
+  const { stripNinePatch } = options;
+  const keys = (Object.entries(files) as Array<[R, ThemeProjectFile | undefined]>)
+    .filter((entry): entry is [R, ThemeProjectFile] => Boolean(entry[1]))
+    .map(([role, file]) => [role, previewRoleUrlKey(file, stripNinePatch)] as const)
+    .sort(([left], [right]) => left.localeCompare(right));
+  const signature = keys.map(([role, key]) => `${role}=${key}`).join("|");
+
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const entriesRef = useRef(new Map<R, PreviewRoleUrlEntry>());
+  const retiredRef = useRef<string[]>([]);
+  const [urls, setUrls] = useState<Partial<Record<R, string>>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const previous = entriesRef.current;
+    const next = new Map<R, PreviewRoleUrlEntry>();
+    const pending: Array<{ role: R; file: ThemeProjectFile; key: string }> = [];
+    for (const [role, file] of Object.entries(filesRef.current) as Array<[R, ThemeProjectFile | undefined]>) {
+      if (!file) continue;
+      const key = previewRoleUrlKey(file, stripNinePatch);
+      const cached = previous.get(role);
+      if (cached?.key === key) next.set(role, cached);
+      else pending.push({ role, file, key });
+    }
+
+    void Promise.all(pending.map(async ({ role, file, key }) => {
+      try {
+        const url = await imageUrlForThemeFile(file, stripNinePatch);
+        return { role, entry: { key, url, owned: url.startsWith("blob:") } satisfies PreviewRoleUrlEntry };
+      } catch {
+        // 한 role의 로딩 실패가 나머지 role의 갱신을 막지 않는다. 그 role은 이미지 없이 그려진다.
+        return null;
+      }
+    })).then((loaded) => {
+      const created = loaded.filter((item): item is { role: R; entry: PreviewRoleUrlEntry } => item !== null);
+      if (cancelled) {
+        // 더 새 요청이 이 결과를 대체했다. 아직 아무도 쓰지 않은 blob URL만 정리한다.
+        for (const { entry } of created) if (entry.owned) URL.revokeObjectURL(entry.url);
+        return;
+      }
+      for (const { role, entry } of created) next.set(role, entry);
+      const kept = new Set(next.values());
+      for (const entry of previous.values()) if (!kept.has(entry) && entry.owned) retiredRef.current.push(entry.url);
+      entriesRef.current = next;
+      setUrls(Object.fromEntries([...next].map(([role, entry]) => [role, entry.url])) as Partial<Record<R, string>>);
+    });
+
+    return () => { cancelled = true; };
+    // files는 ref로 읽는다. signature가 같으면 이미지 입력이 같다.
+  }, [signature, stripNinePatch]);
+
+  // 새 URL이 화면에 반영된 뒤에 이전 blob URL을 해제한다.
+  useEffect(() => {
+    retiredRef.current.splice(0).forEach((url) => URL.revokeObjectURL(url));
+  }, [urls]);
+
+  useEffect(() => () => {
+    for (const entry of entriesRef.current.values()) if (entry.owned) URL.revokeObjectURL(entry.url);
+    retiredRef.current.splice(0).forEach((url) => URL.revokeObjectURL(url));
+    entriesRef.current = new Map();
+  }, []);
+
+  return urls;
 }

@@ -10,6 +10,7 @@ vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { save
 
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
+import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
 import { RoleAuthorityCancelledError, RoleAuthorityConflictError, RoleAuthorityUnsupportedEditError } from "@/lib/theme/systemTemplates/saveRoleAuthorityErrors";
 
@@ -20,9 +21,7 @@ function createOptions(overrides: Record<string, unknown> = {}) {
   return {
     activeSystemTemplate: null,
     activeUserTemplate: null,
-    bubbleGeometry: {}, bubbleInsets: {}, bubbleMarkers: {}, bubbleStretch: {}, bubbleFlipX: {},
-    bubbleDesigns: {}, bubbleDecorationSources: {},
-    candidateSelections: {}, colors: {},
+    getDraft: () => createEmptyThemeDraft(),
     ensureSystemTemplateUploadsHydrated: vi.fn(async () => ({})),
     isAdminMode: false,
     mode: "user" as const,
@@ -63,6 +62,34 @@ beforeEach(() => {
     ...record, id: (record.id as string | undefined) ?? "user-template:1", name: "내 템플릿", createdAt: 1, updatedAt: 2, templateId: "basic", platform: "android",
     sourceSystemTemplateBundleId: record.sourceSystemTemplateBundleId ?? null,
   }));
+});
+
+describe("내 템플릿 저장은 getDraft의 최신 초안을 싣는다", () => {
+  it("색·선택·말풍선·장식·디자인을 모두 getDraft에서 읽는다", async () => {
+    const geometry = { stretch: { x: 1, y: 2 }, contentInsets: { top: 1, right: 2, bottom: 3, left: 4 } };
+    const draft = {
+      ...createEmptyThemeDraft(),
+      colors: { main_title_color: "#111111" },
+      candidateSelections: { main_title_color: "main_title_color:base" },
+      bubbleGeometry: { bubble_me_1: geometry },
+      bubbleMarkers: { bubble_me_1: { left: 1 } },
+      bubbleInsets: { bubble_me_1: { top: 1 } },
+      bubbleStretch: { bubble_me_1: { x: 1 } },
+      bubbleFlipX: { bubble_me_1: true },
+      bubbleDesigns: { bubble_me_1: { id: "d" } },
+      bubbleDecorationSources: { deco: new File(["x"], "deco.png") },
+    };
+    const getDraft = vi.fn(() => draft);
+    await save(createOptions({ getDraft }) as never);
+    expect(getDraft).toHaveBeenCalled();
+    expect(saveUserTemplate).toHaveBeenCalledWith(expect.objectContaining({
+      colors: draft.colors,
+      candidateSelections: draft.candidateSelections,
+      bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch, flipX: draft.bubbleFlipX },
+      bubbleDesigns: draft.bubbleDesigns,
+      bubbleDecorationSources: draft.bubbleDecorationSources,
+    }));
+  });
 });
 
 describe("시스템 role 저장 연결", () => {

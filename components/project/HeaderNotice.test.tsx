@@ -79,20 +79,15 @@ describe("HeaderNotice", () => {
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
-  /**
-   * 행동이 붙은 알림.
-   *
-   * "왜 안 되는지"만 알려 주고 사라지면 사용자가 갈 곳을 스스로 찾아야 한다. 그래서 행동이 있는
-   * 알림은 남아 있어야 하고, 누르면 그 행동과 닫기가 함께 일어나야 한다.
-   */
-  it("행동이 있는 알림은 스스로 사라지지 않는다", () => {
+  // 지속 표시가 필요한 알림은 persistent를 명시한다.
+  it("일반 행동 알림은 스스로 사라진다", () => {
     const onDismiss = vi.fn();
     const onAct = vi.fn();
     render(<HeaderNotice notice={{ tone: "warning", message: "채팅방 배경에서 사용 중입니다.", action: { label: "바꾸러 가기", onAct } }} onDismiss={onDismiss} />);
 
     act(() => { vi.advanceTimersByTime(noticeAutoDismissMs * 4); });
 
-    expect(onDismiss).not.toHaveBeenCalled();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it("시간이 지정된 행동 알림은 마우스와 포커스 동안 시간을 멈춘다", () => {

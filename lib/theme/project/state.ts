@@ -48,6 +48,8 @@ export type CatalogUploadRef = {
  */
 export type SlotUploadEntry = {
   id: string;
+  /** Geometry belongs to the artwork and the role using it, not the active slot. */
+  bubbleGeometryByRole?: Partial<Record<string, BubbleGeometry>>;
   file?: File;
   catalog?: CatalogUploadRef;
   source?: SlotUploadSource;
@@ -248,6 +250,25 @@ export function getInheritedColorSourceSlot(
   const rule = getDerivedColorRule(slot.role);
   if (!rule) return undefined;
   return allSlots.find((candidate) => candidate.role === rule.baseRole && candidate.platform === slot.platform);
+}
+
+/**
+ * 색상 슬롯이 지금 배경/기준 슬롯에 연동돼 있는지 하나로 합쳐 판정한다.
+ *
+ * 연동 경로가 둘이라(배경 팔레트를 받는 `autoColorRecipe`, 다른 슬롯을 따라가는 파생 규칙)
+ * 목록·배지처럼 "연동 여부"만 필요한 자리에서 매번 두 판정을 따로 조합하지 않게 한다.
+ */
+export function isSlotColorLinked(
+  slot: ThemeAssetSlot,
+  colors: SlotColors,
+  selections: SlotCandidateSelections,
+  templateId: ThemeTemplateId,
+  template: ThemeTemplate,
+  allSlots: ThemeAssetSlot[],
+): boolean {
+  if (slot.kind !== "color") return false;
+  if (slot.autoColorRecipe && selections[slot.id] === autoMainPaletteCandidateId) return true;
+  return Boolean(getInheritedColorSourceSlot(slot, colors, selections, templateId, template, allSlots));
 }
 
 export function canDisableImageSlot(slot: ThemeAssetSlot | undefined) {

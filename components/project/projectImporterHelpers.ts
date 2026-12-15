@@ -1,9 +1,11 @@
-import { getInitialSlotCandidateSelections, type getSelectedCandidate, type SlotUploads } from "@/components/project/projectModel";
+import { getInitialSlotCandidateSelections, type BubbleEditState, type getSelectedCandidate, type SlotUploads } from "@/components/project/projectModel";
 import { normalizeThemeColor, themeColorToCss } from "@/lib/theme/color";
 import type { ImageEditTarget } from "@/lib/theme/imageEdit";
 import { canRenderUploadEntry, getImageColorFallbackRole, type SlotUploadEntry } from "@/lib/theme/project/state";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
+import type { BubbleBuilderSide, BubbleDesigns, BubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
+import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemeResourceRole } from "@/lib/theme/types";
 
 /**
  * 이 슬롯이 색을 받는 이미지의 분석 실패를 고른다.
@@ -123,14 +125,36 @@ export function getBackgroundSourcePair(slot: ThemeAssetSlot, slots: ThemeAssetS
   return colorSlot ? { imageSlot, colorSlot } : null;
 }
 
-/** Desktop and mobile share the same safe background pairs. */
-export function getDesktopBackgroundSourcePair(slot: ThemeAssetSlot, slots: ThemeAssetSlot[]) {
-  const pair = getBackgroundSourcePair(slot, slots);
-  return pair;
-}
-
 /** 슬롯 상태 문구에 색상 코드가 들어 있으면 칩으로 보여줄 CSS 색상을 뽑는다. */
 export function getStatusColorPreview(status: string) {
   const color = status.match(/#[0-9a-f]{8}|#[0-9a-f]{6}/i)?.[0];
   return color && normalizeThemeColor(color) ? themeColorToCss(color) : null;
+}
+
+export function getBubbleDesign(designs: BubbleDesigns, role: ThemeResourceRole, legacySide: BubbleBuilderSide): BubbleFamilyDesignSpec | undefined {
+  return designs[role] ?? (designs as Record<string, BubbleFamilyDesignSpec | undefined>)[legacySide];
+}
+
+export function slotEditFromRole(
+  role: ThemeResourceRole,
+  slots: ThemeAssetSlot[],
+  bubbleGeometry: Partial<Record<string, BubbleGeometry>>,
+  bubbleMarkers: Partial<Record<string, Markers>>,
+  bubbleInsets: Partial<Record<string, Insets>>,
+  bubbleStretch: Partial<Record<string, StretchPoint>>,
+  bubbleFlipX: Partial<Record<string, boolean>>,
+): BubbleEditState | undefined {
+  const slot = slots.find((item) => item.role === role);
+  if (!slot) return undefined;
+
+  const next = {
+    geometry: bubbleGeometry[slot.id],
+    markers: bubbleMarkers[slot.id],
+    insets: bubbleInsets[slot.id],
+    stretch: bubbleStretch[slot.id],
+    flipX: bubbleFlipX[slot.id],
+  };
+
+  // 반전만 있고 좌표 편집이 없는 슬롯도 편집 상태다. flipX를 빼면 하류가 반전을 못 본다.
+  return next.geometry || next.markers || next.insets || next.stretch || next.flipX ? next : undefined;
 }

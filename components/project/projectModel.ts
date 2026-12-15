@@ -1,4 +1,5 @@
 import { ownedId } from "@/lib/theme/role/ownedId";
+import { isBubbleFamilyRole } from "@/components/project/slotRoles";
 import {
   getInheritedSourceSlot,
   getDefaultColor,
@@ -14,7 +15,6 @@ import {
   type SlotUploads,
 } from "@/lib/theme/project/state";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
-import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { mixThemeColors, parseThemeColor, themeColorRgbHex } from "@/lib/theme/color";
 import { describeAdminAssetAnalysis, getAdminAssetKindLabel, inferAdminAssetKind, type AdminAssetCandidate, type AdminAssetKind } from "@/lib/theme/adminAssets";
 import { getAdminAssetRecommendationPool } from "@/lib/theme/adminAssetWorkspace";
@@ -105,6 +105,7 @@ export {
   getInheritedColorSourceSlot,
   getSharedUploadPeers,
   getSharedSlotUploadEntries,
+  isSlotColorLinked,
   isSlotReady,
   planSharedUploadCopy,
   planUploadRemoval,
@@ -271,7 +272,7 @@ export function buildSlotCandidates(
 
   const allItems = [...templateItems, ...uploadItems, ...adminItems, ...paletteItems, ...baseItems];
   // 연동(기본 슬롯 상속) 중이면 선택 표시된 항목은 읽기 전용 상속 항목으로 표시한다.
-  if (inheritedSource) return allItems.map((item) => (item.selected ? { ...item, inherited: true, ...(slot.role.startsWith("bubble_") ? { title: "기본 말풍선과 동일(연동)" } : {}) } : item));
+  if (inheritedSource) return allItems.map((item) => (item.selected ? { ...item, inherited: true, ...(isBubbleFamilyRole(slot.role) ? { title: "기본 말풍선과 동일(연동)" } : {}) } : item));
   return allItems;
 }
 
@@ -318,25 +319,6 @@ function buildAdminCandidates(slot: ThemeAssetSlot, selectedUploadId: string | u
       ...(asset.thumbnailUrl ? { thumbnailUrl: asset.thumbnailUrl } : {}),
       adminAsset: asset,
     }));
-}
-
-/**
- * 색상 슬롯이 지금 배경/기준 슬롯에 연동돼 있는지 하나로 합쳐 판정한다.
- *
- * 연동 경로가 둘이라(배경 팔레트를 받는 `autoColorRecipe`, 다른 슬롯을 따라가는 파생 규칙)
- * 목록·배지처럼 "연동 여부"만 필요한 자리에서 매번 두 판정을 따로 조합하지 않게 한다.
- */
-export function isSlotColorLinked(
-  slot: ThemeAssetSlot,
-  colors: SlotColors,
-  selections: SlotCandidateSelections,
-  templateId: ThemeTemplateId,
-  template: ThemeTemplate,
-  allSlots: ThemeAssetSlot[],
-): boolean {
-  if (slot.kind !== "color") return false;
-  if (slot.autoColorRecipe && selections[slot.id] === autoMainPaletteCandidateId) return true;
-  return Boolean(getInheritedColorSourceSlot(slot, colors, selections, templateId, template, allSlots));
 }
 
 /**

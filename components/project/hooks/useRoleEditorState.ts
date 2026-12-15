@@ -8,6 +8,7 @@ import {
   type PlatformSwitchBlock,
   type PlatformSwitchContext,
 } from "@/lib/theme/role/editorState";
+import { liftDraftIncremental, type LiftCache } from "@/lib/theme/role/incrementalLift";
 import { liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -55,7 +56,6 @@ type UseRoleEditorStateOptions = {
   /** 전환이 끝난 뒤 화면 상태(선택 슬롯, 열린 시트 등)를 정리한다. */
   onPlatformSwitched?: (next: ThemePlatform) => void;
   /** 슬롯이 바뀌어도 후보 선택을 기본값으로 되돌리지 않게 한다(`ProjectImporterClient`의 슬롯 변경 effect). */
-  skipDefaultSelectionReset?: () => void;
 };
 
 export function useRoleEditorState({
@@ -70,7 +70,6 @@ export function useRoleEditorState({
   isMaterializationPending,
   onSwitchBlocked,
   onPlatformSwitched,
-  skipDefaultSelectionReset,
 }: UseRoleEditorStateOptions) {
   const [seed, setSeed] = useState<RoleDraft | undefined>(undefined);
   // 전환·새로 시작처럼 렌더 전에 곧바로 다음 값을 읽는 곳을 위한 사본.
@@ -82,10 +81,15 @@ export function useRoleEditorState({
     setSeed(next);
   }, []);
 
-  const roleDraft = useMemo(
-    () => (enabled ? liftDraftFromPlatform(draft, platform, seed).draft : undefined),
-    [draft, enabled, platform, seed],
-  );
+  // 색상 드래그처럼 프레임 단위로 들어오는 편집마다 전체 role을 다시 lift하지 않도록, 참조가 바뀐 bucket만 다시 lift한다.
+  // 캐시는 최적화일 뿐이라 결과는 `liftDraftFromPlatform`과 같다(`incrementalLift.test.ts`). 렌더 중 갱신해도 같은 입력이면 같은 결과다.
+  const liftCacheRef = useRef<LiftCache | undefined>(undefined);
+  const roleDraft = useMemo(() => {
+    if (!enabled) return undefined;
+    const next = liftDraftIncremental(liftCacheRef.current, draft, platform, seed);
+    liftCacheRef.current = next;
+    return next.output;
+  }, [draft, enabled, platform, seed]);
 
   /**
    * 지금 이 순간의 정본. 저장 직전처럼 상태 갱신을 기다릴 수 없는 곳에서 쓴다.
@@ -126,13 +130,12 @@ export function useRoleEditorState({
       seedRef.current = switched.roleDraft;
       setSeed(switched.roleDraft);
       // 슬롯 목록이 바뀌어도 후보 선택을 기본값으로 되돌리지 않는다. 선택은 정본에서 투영한 값이다.
-      skipDefaultSelectionReset?.();
       replaceDraft(switched.view);
       setPlatform(next);
       onPlatformSwitched?.(next);
       return { ok: true };
     },
-    [getDraft, getSwitchBlock, onPlatformSwitched, onSwitchBlocked, platform, replaceDraft, setPlatform, skipDefaultSelectionReset],
+    [getDraft, getSwitchBlock, onPlatformSwitched, onSwitchBlocked, platform, replaceDraft, setPlatform],
   );
 
   return { roleDraft, seedRoleDraft, getRoleDraft, getSwitchBlock, switchPlatform };

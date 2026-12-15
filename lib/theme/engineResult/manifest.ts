@@ -75,6 +75,7 @@ export type EngineGenerationMode = "separated" | "integrated";
 /** 원본이 필요한 기획 값만. 영어 생성 프롬프트와 운영자 메모는 엔진 밖으로 나오지 않는다. */
 export type EngineResultPlan = {
   mode?: "light" | "dark";
+  backgroundDefault?: string;
   artStyleKo?: string;
   titleKo?: string;
   summaryKo?: string;
@@ -160,6 +161,17 @@ export type EngineResultManifest = {
   slots: Record<ThemePlatform, EngineResultSlot[]>;
   bubbles: EngineBubbleMaterials;
   assets: EngineResultAsset[];
+  backgroundCandidates?: EngineBackgroundCandidate[];
+};
+
+export type EngineBackgroundCandidate = {
+  id: string;
+  source: "code" | "ai";
+  status: "ready" | "failed";
+  assetPath?: string;
+  legible?: boolean;
+  mode?: "light" | "dark";
+  note?: string;
 };
 
 /** 원본 매니페스트(`lib/theme/manifest/*.slots.json`)에서 온 슬롯 목록. 검증이 이 목록과 대조한다. */
@@ -334,6 +346,21 @@ function readManifest(input: unknown, issues: IssueList): EngineResultManifest |
   const bubbles = readBubbles(raw.bubbles, issues);
   const assetsRaw = readArray(raw.assets, "assets", issues, engineManifestLimits.assets);
   const assets = assetsRaw?.map((asset, index) => readAsset(asset, `assets[${index}]`, issues));
+  const backgroundCandidates = raw.backgroundCandidates === undefined ? undefined : readArray(raw.backgroundCandidates, "backgroundCandidates", issues, 16)?.map((value, index) => {
+    const path = `backgroundCandidates[${index}]`;
+    const candidate = readObject(value, path, issues);
+    if (!candidate) return undefined;
+    const id = readString(candidate.id, `${path}.id`, issues, { nonEmpty: true, max: engineManifestLimits.assetId });
+    const source = readEnum(candidate.source, ["code", "ai"] as const, `${path}.source`, issues);
+    const status = readEnum(candidate.status, ["ready", "failed"] as const, `${path}.status`, issues);
+    const assetPath = readOptionalJobPath(candidate, "assetPath", path, issues);
+    const legible = candidate.legible === undefined ? undefined : readBoolean(candidate.legible, `${path}.legible`, issues);
+    const mode = readOptionalEnum(candidate, "mode", ["light", "dark"] as const, path, issues);
+    const note = readOptionalString(candidate, "note", path, issues);
+    if (status === "ready" && !assetPath) issues.add(`${path}.assetPath`, "준비된 후보에는 파일이 필요합니다");
+    if (!id || !source || !status) return undefined;
+    return { id, source, status, ...(assetPath !== undefined ? { assetPath } : {}), ...(legible !== undefined ? { legible } : {}), ...(mode !== undefined ? { mode } : {}), ...(note !== undefined ? { note } : {}) };
+  });
 
   if (issues.count || !plan || !slots?.ios || !slots.android || !bubbles || !assets || jobId === undefined || revision === undefined || createdAt === undefined) return undefined;
   return {
@@ -345,6 +372,7 @@ function readManifest(input: unknown, issues: IssueList): EngineResultManifest |
     slots: { ios: slots.ios as EngineResultSlot[], android: slots.android as EngineResultSlot[] },
     bubbles,
     assets: assets as EngineResultAsset[],
+    ...(backgroundCandidates !== undefined ? { backgroundCandidates: backgroundCandidates as EngineBackgroundCandidate[] } : {}),
   };
 }
 
@@ -390,8 +418,10 @@ function readPlan(value: unknown, issues: IssueList): EngineResultPlan | undefin
   const bubbleBorder = readOptionalEnum(raw, "bubbleBorder", ["tonal", "none", "palette"] as const, "plan", issues);
   const backgroundDecoration = readOptionalEnum(raw, "backgroundDecoration", ["auto", "none"] as const, "plan", issues);
   const bodyRole = readOptionalEnum(raw, "bodyRole", bodyRoles, "plan", issues);
+  const backgroundDefault = readOptionalString(raw, "backgroundDefault", "plan", issues);
   return {
     palette, generationMode,
+    ...(backgroundDefault !== undefined ? { backgroundDefault } : {}),
     ...(raw.mode === "light" || raw.mode === "dark" ? { mode: raw.mode } : {}),
     ...(typeof raw.artStyleKo === "string" ? { artStyleKo: raw.artStyleKo } : {}),
     ...(titleKo !== undefined ? { titleKo } : {}),
@@ -603,6 +633,12 @@ function checkReferences(manifest: EngineResultManifest, issues: IssueList) {
   const need = (path: string, target: string | undefined) => {
     if (target !== undefined && !assetsByPath.has(target)) issues.add(path, `assets에 없는 경로: ${target}`);
   };
+
+  manifest.backgroundCandidates?.forEach((candidate, index) => {
+    need(`backgroundCandidates[${index}].assetPath`, candidate.assetPath);
+    const asset = candidate.assetPath && assetsByPath.get(candidate.assetPath);
+    if (asset && (asset.kind !== "background" || asset.mediaType !== "image/png")) issues.add(`backgroundCandidates[${index}].assetPath`, "배경 PNG여야 합니다");
+  });
 
   for (const platform of platforms) {
     const ids = new Set<string>();

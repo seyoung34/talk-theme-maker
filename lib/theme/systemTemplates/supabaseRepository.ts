@@ -39,6 +39,8 @@ type BundleRow = {
   price_amount?: number | null;
   credit_cost?: number | null;
   tags: string[] | null;
+  sort_order: number;
+  is_default: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -92,15 +94,14 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     } catch { return null; }
   },
   async list() {
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("system_template_variants")
-      .select(
-        "id,bundle_id,platform,base_template_id,colors,candidate_selections,upload_refs,preview_metadata,created_at,updated_at,system_template_bundles!inner(id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,created_at,updated_at)",
-      )
-      .order("updated_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []).map((row) => toSummary(row as unknown as VariantRow));
+    const items: SystemTemplateSummary[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.listPage({ cursor, limit: 30 });
+      items.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return items;
   },
 
   async listPage(options = {}): Promise<SystemTemplatePage> {
@@ -108,29 +109,36 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     const limit = Math.min(30, Math.max(1, options.limit ?? 12));
     const cursor = decodeCursor(options.cursor);
     let query = supabase
-      .from("system_template_variants")
+      .from("system_template_bundles")
       .select(
-        "id,bundle_id,platform,base_template_id,colors,candidate_selections,upload_refs,preview_metadata,created_at,updated_at,system_template_bundles!inner(id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,created_at,updated_at)",
+        "id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,sort_order,is_default,created_at,updated_at,system_template_variants(id,bundle_id,platform,base_template_id,colors,candidate_selections,upload_refs,preview_metadata,created_at,updated_at)",
       )
-      .order("updated_at", { ascending: false })
+      .order("is_default", { ascending: false })
+      .order("sort_order", { ascending: true })
       .order("id", { ascending: false })
       .limit(limit + 1);
     if (options.publicOnly) {
-      query = query.eq("system_template_bundles.status", "published").eq("system_template_bundles.visibility", "public");
+      query = query.eq("status", "published").eq("visibility", "public");
     }
     if (cursor) {
-      query = query.or(`updated_at.lt.${cursor.updatedAt},and(updated_at.eq.${cursor.updatedAt},id.lt.${cursor.id})`);
+      const after = `and(is_default.eq.${cursor.isDefault},sort_order.gt.${cursor.sortOrder}),and(is_default.eq.${cursor.isDefault},sort_order.eq.${cursor.sortOrder},id.lt.${cursor.id})`;
+      query = query.or(cursor.isDefault ? `is_default.eq.false,${after}` : after);
     }
     const { data, error } = await query;
     if (error) throw error;
-    const rows = (data ?? []) as unknown as VariantRow[];
+    const rows = (data ?? []) as unknown as (BundleRow & { system_template_variants: VariantRow[] })[];
     const hasMore = rows.length > limit;
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
     const last = pageRows.at(-1);
     return {
-      items: pageRows.map(toSummary),
-      nextCursor: hasMore && last ? encodeCursor(last.updated_at, last.id) : undefined,
+      items: pageRows.flatMap((bundle) => bundle.system_template_variants.map((row) => toSummary({ ...row, system_template_bundles: bundle }))),
+      nextCursor: hasMore && last ? `${last.is_default}|${last.sort_order}|${last.id}` : undefined,
     };
+  },
+
+  async reorder(bundleIds) {
+    const { error } = await createClient().rpc("reorder_system_templates", { p_ids: bundleIds });
+    if (error) throw error;
   },
 
   async getMetadata(id) {
@@ -165,7 +173,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     const { data, error } = await supabase
       .from("system_template_variants")
       .select(
-        "id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs,preview_metadata,created_at,updated_at,system_template_bundles!inner(id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,created_at,updated_at)",
+        "id,bundle_id,platform,base_template_id,colors,candidate_selections,bubble_edits,upload_refs,preview_metadata,created_at,updated_at,system_template_bundles!inner(id,title,description,status,visibility,pricing_type,price_amount,credit_cost,tags,sort_order,created_at,updated_at)",
       )
       .eq("id", id)
       .maybeSingle();
@@ -934,6 +942,7 @@ async function toRecord(row: VariantRow): Promise<SystemTemplateRecord> {
       bubbleEdits: normalizeBubbleEdits(row.bubble_edits),
     },
     tags: bundle.tags ?? [],
+    sortOrder: bundle.sort_order,
     createdAt: dateToMs(row.created_at),
     updatedAt: dateToMs(row.updated_at),
   };
@@ -1073,6 +1082,7 @@ function toSummary(row: VariantRow): SystemTemplateSummary {
     priceAmount: bundle.price_amount ?? undefined,
     creditCost: bundle.credit_cost ?? undefined,
     tags: bundle.tags ?? [],
+    sortOrder: bundle.sort_order,
     createdAt: dateToMs(row.created_at),
     updatedAt: dateToMs(row.updated_at),
     uploadCount: Object.values(row.upload_refs ?? {}).reduce((count, entries) => count + (entries?.length ?? 0), 0),
@@ -1537,15 +1547,10 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function encodeCursor(updatedAt: string, id: string) {
-  return `${updatedAt}|${id}`;
-}
-
 function decodeCursor(value?: string) {
   if (!value) return null;
-  const separator = value.lastIndexOf("|");
-  if (separator < 1) return null;
-  const updatedAt = value.slice(0, separator);
-  const id = value.slice(separator + 1);
-  return isUuid(id) && Number.isFinite(new Date(updatedAt).getTime()) ? { updatedAt, id } : null;
+  const [flag, order, id] = value.split("|");
+  const sortOrder = Number(order);
+  return (flag === "true" || flag === "false") && /^-?\d+$/.test(order ?? "") && Number.isSafeInteger(sortOrder) && isUuid(id ?? "")
+    ? { isDefault: flag === "true", sortOrder, id } : null;
 }

@@ -10,18 +10,20 @@ export const localSystemTemplateRepository: SystemTemplateRepository = {
   async getFreshRoleViews() { return null; },
   async list() {
     const records = await withThemeDatabaseStore<SystemTemplateRecord[]>(storeName, "readonly", (store) => store.getAll());
-    return records.map(toSummary).sort((a, b) => b.updatedAt - a.updatedAt);
+    return records.map(toSummary).sort(compareTemplates);
   },
 
   async listPage(options = {}) {
     const records = (await withThemeDatabaseStore<SystemTemplateRecord[]>(storeName, "readonly", (store) => store.getAll()))
       .filter((record) => !options.publicOnly || (record.status === "published" && record.visibility === "public"))
       .map(toSummary)
-      .sort((a, b) => b.updatedAt - a.updatedAt);
+      .sort(compareTemplates);
     const start = Math.max(0, Number(options.cursor) || 0);
     const limit = Math.min(30, Math.max(1, options.limit ?? 12));
-    const items = records.slice(start, start + limit);
-    return { items, nextCursor: start + limit < records.length ? String(start + limit) : undefined };
+    const bundleIds = [...new Set(records.map((record) => record.bundleId ?? record.id))];
+    const selected = new Set(bundleIds.slice(start, start + limit));
+    const items = records.filter((record) => selected.has(record.bundleId ?? record.id));
+    return { items, nextCursor: start + limit < bundleIds.length ? String(start + limit) : undefined };
   },
 
   async getMetadata(id: string) {
@@ -51,6 +53,8 @@ export const localSystemTemplateRepository: SystemTemplateRepository = {
 
   async save(input: SystemTemplateSaveInput) {
     const now = Date.now();
+    const existing = await withThemeDatabaseStore<SystemTemplateRecord[]>(storeName, "readonly", (store) => store.getAll());
+    const sameBundle = existing.find((record) => (record.bundleId ?? record.id) === (input.bundleId ?? input.id));
     const { legacyTitle, ...recordInput } = input;
     const record: SystemTemplateRecord = {
       ...recordInput,
@@ -59,9 +63,17 @@ export const localSystemTemplateRepository: SystemTemplateRepository = {
       bundleId: input.bundleId ?? input.id ?? `system-template-bundle:${now}:${Math.random().toString(36).slice(2, 8)}`,
       createdAt: input.createdAt ?? now,
       updatedAt: now,
+      sortOrder: sameBundle ? (sameBundle.sortOrder ?? -sameBundle.updatedAt) : Math.min(0, ...existing.map((record) => record.sortOrder ?? -record.updatedAt)) - 1,
     };
     await withThemeDatabaseStore(storeName, "readwrite", (store) => store.put(record));
     return record;
+  },
+
+  async reorder(bundleIds) {
+    const records = await withThemeDatabaseStore<SystemTemplateRecord[]>(storeName, "readonly", (store) => store.getAll());
+    const ids = new Set(records.map((record) => record.bundleId ?? record.id));
+    if (ids.size !== bundleIds.length || new Set(bundleIds).size !== ids.size || bundleIds.some((id) => !ids.has(id))) throw new Error("Template list changed.");
+    await Promise.all(records.map((record) => withThemeDatabaseStore(storeName, "readwrite", (store) => store.put({ ...record, sortOrder: bundleIds.indexOf(record.bundleId ?? record.id) }))));
   },
 
   async updatePublication(bundleId, input) {
@@ -135,6 +147,7 @@ function toSummary(record: SystemTemplateRecord): SystemTemplateSummary {
     priceAmount: record.priceAmount,
     creditCost: record.creditCost,
     tags: record.tags,
+    sortOrder: record.sortOrder,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     uploadCount: Object.values(record.overrides.uploads).reduce((count, entries) => count + (entries?.length ?? 0), 0),
@@ -144,6 +157,12 @@ function toSummary(record: SystemTemplateRecord): SystemTemplateSummary {
     uploadRefs: {},
     previewMetadata: { colors: {}, refs: {} },
   };
+}
+
+function compareTemplates(a: SystemTemplateSummary, b: SystemTemplateSummary) {
+  return Number(b.tags.includes("default")) - Number(a.tags.includes("default"))
+    || (a.sortOrder ?? -a.updatedAt) - (b.sortOrder ?? -b.updatedAt)
+    || (b.bundleId ?? b.id).localeCompare(a.bundleId ?? a.id);
 }
 
 function toMetadataRecord(record: SystemTemplateRecord): SystemTemplateMetadataRecord {

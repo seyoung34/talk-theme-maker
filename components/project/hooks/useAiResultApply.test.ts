@@ -10,6 +10,7 @@ import { bubbleRole, type GeneratedBubble, type GeneratedBubbleSet } from "@/lib
 import { listSlotAssetPaths, parseEngineResultManifest, type EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { createEmptyThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
+import { projectDraftToPlatform } from "@/lib/theme/role/projection";
 import { getThemeSlots, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, ThemePlatform } from "@/lib/theme/types";
 import { useRoleEditorState } from "./useRoleEditorState";
@@ -159,6 +160,36 @@ function renderApplyHarness(options?: {
 }
 
 describe("useAiResultApply (S2 + S3)", () => {
+  it("switches only the chat background using staged files and persists the selected id", async () => {
+    const manifest = loadFixtureManifest();
+    const original = manifest.slots.ios.find(slot => slot.role === "chat_background" && "assetPath" in slot);
+    if (!original || !("assetPath" in original)) throw new Error("missing background");
+    manifest.plan.backgroundDefault = "background-1";
+    manifest.backgroundCandidates = [
+      { id: "background-1", source: "code", status: "ready", assetPath: original.assetPath },
+      { id: "background-2", source: "ai", status: "ready", assetPath: "ai.png" },
+    ];
+    manifest.assets.push({ ...manifest.assets.find(asset => asset.path === original.assetPath)!, path: "ai.png" });
+    const files = filesOf(manifest);
+    files.set("ai.png", new Blob(["ai"], { type: "image/png" }));
+    const staged = { source: "engine" as const, jobId: manifest.jobId, title: "test", manifest, files };
+    const { result } = renderApplyHarness({ staged, composeBubbles: async draft => ({ ok: true, draft }) });
+    await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files); });
+    const main = result.current.roleDraft?.uploads.main_background;
+    await act(async () => { expect(await result.current.aiApply.selectBackground("background-2")).toEqual({ ok: true }); });
+    expect(result.current.roleDraft?.uploads.main_background).toEqual(main);
+    expect(result.current.roleDraft?.uploads.chat_background?.[0].file?.name).toBe("background-2.png");
+    for (const platform of ["ios", "android"] as const) {
+      const projected = projectDraftToPlatform(result.current.roleDraft!, platform).draft;
+      const slot = getThemeSlots(platform).find(item => item.role === "chat_background")!;
+      const upload = projected.uploads[slot.id]?.find(entry => entry.id === projected.candidateSelections[slot.id]);
+      expect(upload?.file?.name).toBe("background-2.png");
+    }
+    expect(result.current.aiProject?.applied?.background).toBe("background-2");
+    await act(async () => { expect(await result.current.aiApply.selectBackground("background-1")).toEqual({ ok: true }); });
+    expect(result.current.roleDraft?.uploads.main_background).toEqual(main);
+    expect(result.current.aiProject?.applied?.background).toBe("background-1");
+  });
   it("applies engine result via seedRoleDraft + replaceDraft + flushAutosave and preserves values across iOS <-> Android roundtrip", async () => {
     const manifest = loadFixtureManifest();
     const files = filesOf(manifest);

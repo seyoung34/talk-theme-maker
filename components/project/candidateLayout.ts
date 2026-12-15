@@ -1,14 +1,13 @@
+import { isWallpaperRole } from "@/components/project/slotRoles";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 
 export type CandidateLayoutKind = "wallpaper" | "image" | "color";
 
 export const mobileCandidatePageSize = 16;
 
-const wallpaperRoles = new Set(["main_background", "chat_background", "passcode_background"]);
-
 export function getCandidateLayoutKind(slot: ThemeAssetSlot): CandidateLayoutKind {
   if (slot.kind === "color") return "color";
-  if (wallpaperRoles.has(slot.role)) return "wallpaper";
+  if (isWallpaperRole(slot.role)) return "wallpaper";
 
   const aspectRatio = slot.constraints?.aspectRatio;
   const recommendedSize = slot.constraints?.recommendedSize;

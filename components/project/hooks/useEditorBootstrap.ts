@@ -1,11 +1,11 @@
 "use client";
 import { systemTemplateMergeMessage } from "../systemTemplateMergeNotice";
-import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession, takeTemplateStartPayload } from "@/components/project/editorSession";
 import { clearAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
-import type { ActiveSystemTemplate, ActiveUserTemplate, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
+import type { ActiveSystemTemplate, EditorRestoredState, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
+import { metadataFromSystemTemplate } from "@/components/project/systemTemplateMetadata";
 import { createInitialThemeDraft, normalizeThemeDraft, getSystemVariantIdForPlatform, type SystemTemplateRoleMerge, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploads } from "@/components/project/projectModel";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
@@ -22,16 +22,19 @@ import type { RoleDraft } from "@/lib/theme/role/projection";
 import { mergeSystemVariantViews, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
 import type { SystemTemplateMetadataRecord } from "@/lib/theme/systemTemplates/types";
 import { hydrateCatalogPreviewUrls } from "@/lib/theme/project/catalogPreviewHydration";
-import { getThemeSlots, getThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
+import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
-import type { ThemePlatform, ThemeResourceRole, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
+import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
 type UseEditorBootstrapOptions = {
-  onProjectNameRestore?: (name: string | null) => void;
-  onAiProjectRestore?: (ai: AiProjectState | undefined) => void;
   enabled?: boolean;
   hydratePreviewUploads: (uploadRefs: RemoteSlotUploads, slotIds: string[], onProgress: (completed: number, total: number) => void) => Promise<SlotUploads>;
   mode: "user" | "admin";
+  /**
+   * 복원 결과를 편집기에 한 번에 넘긴다. 신규 시작·자동 저장·복구·내 템플릿·시스템 템플릿이 모두 이 콜백 하나로 끝난다.
+   * 시스템 템플릿처럼 오래 걸리는 경로는 먼저 시작 상태를 한 번, 불러온 뒤 완성된 상태를 한 번 넘긴다.
+   */
+  onRestored: (state: EditorRestoredState) => void;
   onRecoveryRestored: (options: RecoveryExportOptions) => void;
   /** 자동 저장 초안이 있을 때 이어할지 사용자에게 묻는다. 답을 받기 전에는 부트스트랩이 진행되지 않는다. */
   requestAutosaveDecision: (record: EditorAutosaveDraft) => Promise<"resume" | "discard">;
@@ -39,33 +42,13 @@ type UseEditorBootstrapOptions = {
   onAutosaveArmed: (expectedUpdatedAt: number | null) => void;
   onAutosaveRestored: () => void;
   resumeToken: string | null;
-  setActiveGroup: Dispatch<SetStateAction<ThemeSlotGroup>>;
-  setActiveSection: Dispatch<SetStateAction<ThemeSection>>;
-  setActiveSystemTemplate: Dispatch<SetStateAction<ActiveSystemTemplate | null>>;
-  setActiveUserTemplate: Dispatch<SetStateAction<ActiveUserTemplate | null>>;
   setInitialLoadState: Dispatch<SetStateAction<InitialLoadState>>;
   setNotice: Dispatch<SetStateAction<ProjectNotice | null>>;
-  setPlatform: Dispatch<SetStateAction<ThemePlatform>>;
-  setSelectedSlotId: Dispatch<SetStateAction<string | undefined>>;
-  setSystemCreditCost: Dispatch<SetStateAction<string>>;
-  setSystemDescription: Dispatch<SetStateAction<string>>;
-  setSystemPriceAmount: Dispatch<SetStateAction<string>>;
-  setSystemPricingType: Dispatch<SetStateAction<"free" | "paid" | "credit">>;
-  setSystemStatus: Dispatch<SetStateAction<"draft" | "published" | "archived">>;
-  setSystemTags: Dispatch<SetStateAction<string>>;
-  setSystemTemplateBundleId: Dispatch<SetStateAction<string | null>>;
-  /** 내 템플릿 작업의 시작 시스템 템플릿(집계용 출처). 근거가 없으면 null이다. */
-  setSourceSystemTemplateBundleId: Dispatch<SetStateAction<string | null>>;
-  setSystemTitle: Dispatch<SetStateAction<string>>;
-  setSystemVisibility: Dispatch<SetStateAction<"private" | "public">>;
-  setTemplateId: Dispatch<SetStateAction<ThemeTemplateId>>;
-  replaceDraft: (draft: ThemeDraft) => void;
   /**
-   * 편집기 상태의 정본(`RoleDraft`)을 불러온 값으로 바꾼다. 읽기 플래그가 꺼져 있으면 넘기지 않는다(그 경우 전부 지금과 같다).
-   * `replaceDraft`와 같은 시점에 불러야 한다. 반대 플랫폼 role은 값이 비어 있고 시작 선택만 채워진다.
+   * 편집기 상태의 정본(`RoleDraft`)을 읽는 플래그. 꺼져 있으면 `EditorRestoredState.roleDraft`를 만들지 않고
+   * 시스템 템플릿의 반대 플랫폼 variant도 합치지 않는다(그 경우 전부 지금과 같다).
    */
-  seedRoleDraft?: (roleDraft: RoleDraft | undefined) => void;
-  skipDefaultSelectionReset: () => void;
+  roleDraftEnabled?: boolean;
   /** 반대 variant 조회·수화·합침을 기다릴 최대 시간(ms). 넘기면 이 variant만 연다. 테스트가 줄여 쓴다. */
   systemVariantTimeoutMs?: number;
 };
@@ -74,38 +57,18 @@ type UseEditorBootstrapOptions = {
 export const defaultSystemVariantTimeoutMs = 8000;
 
 export function useEditorBootstrap({
-  onAiProjectRestore,
-  onProjectNameRestore,
   enabled = true,
   hydratePreviewUploads,
   mode,
+  onRestored,
   onRecoveryRestored,
   requestAutosaveDecision,
   onAutosaveArmed,
   onAutosaveRestored,
   resumeToken,
-  setActiveGroup,
-  setActiveSection,
-  setActiveSystemTemplate,
-  setActiveUserTemplate,
   setInitialLoadState,
   setNotice,
-  setPlatform,
-  setSelectedSlotId,
-  setSystemCreditCost,
-  setSystemDescription,
-  setSystemPriceAmount,
-  setSystemPricingType,
-  setSystemStatus,
-  setSystemTags,
-  setSystemTemplateBundleId,
-  setSourceSystemTemplateBundleId,
-  setSystemTitle,
-  setSystemVisibility,
-  setTemplateId,
-  replaceDraft,
-  seedRoleDraft,
-  skipDefaultSelectionReset,
+  roleDraftEnabled = false,
   systemVariantTimeoutMs = defaultSystemVariantTimeoutMs,
 }: UseEditorBootstrapOptions) {
   useEffect(() => {
@@ -132,44 +95,25 @@ export function useEditorBootstrap({
       // 다시 수화되지만 일반 프로젝트에는 그 경로가 없어, 여기서 채우지 않으면 이어하기 직후
       // catalog 타일이 빈 채로 열린다.
       const prepared = await prepareRestoredEditorState(restored, record.source.platform, record.source.templateId, hydrateCatalogPreviewUrls);
-      skipDefaultSelectionReset();
-      setTemplateId(record.source.templateId);
-      setPlatform(record.source.platform);
-      setActiveSection(record.editor.activeSection);
-      setActiveGroup(record.editor.activeGroup);
-      setSelectedSlotId(record.editor.selectedSlotId);
-      replaceDraft(normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, prepared.draft));
-      seedRoleDraft?.(prepared.roleDraft);
-      onProjectNameRestore?.(record.source.templateName);
-      setActiveUserTemplate(record.source.activeUserTemplate ?? null);
-      // 복구 초안에는 서버 기준선이 없으므로 기존 저장 경로만 사용한다.
-      setActiveSystemTemplate(withoutEditorBaseline(record.source.activeSystemTemplate));
-      setSystemTemplateBundleId(record.source.systemTemplateBundleId ?? record.source.activeSystemTemplate?.bundleId ?? null);
-      // 필드가 없는 기존 자동 저장은 출처 미기록이다. 다른 상태에서 추정해 채우지 않는다.
-      setSourceSystemTemplateBundleId(normalizeSourceSystemTemplateBundleId(record.source.sourceSystemTemplateBundleId));
-      const systemTemplate = record.source.activeSystemTemplate;
-      if (systemTemplate) {
-        setSystemTitle(systemTemplate.title);
-        setSystemDescription(systemTemplate.description ?? "");
-        setSystemTags(systemTemplate.tags.join(", "));
-        setSystemStatus(systemTemplate.status);
-        setSystemVisibility(systemTemplate.visibility);
-        setSystemPricingType(systemTemplate.pricingType);
-        setSystemPriceAmount(systemTemplate.priceAmount ? String(systemTemplate.priceAmount) : "");
-        setSystemCreditCost(systemTemplate.creditCost ? String(systemTemplate.creditCost) : "");
-      }
       // 저장 전 입력값이 남아 있으면 마지막으로 저장된 값보다 우선한다. 복원의 목적이 그쪽이다.
-      const metadata = record.editor.systemTemplateMetadata;
-      if (metadata) {
-        setSystemTitle(metadata.title);
-        setSystemDescription(metadata.description);
-        setSystemTags(metadata.tags);
-        setSystemStatus(metadata.status);
-        setSystemVisibility(metadata.visibility);
-        setSystemPricingType(metadata.pricingType);
-        setSystemPriceAmount(metadata.priceAmount);
-        setSystemCreditCost(metadata.creditCost);
-      }
+      const systemTemplate = record.source.activeSystemTemplate;
+      const systemTemplateMetadata = record.editor.systemTemplateMetadata ?? (systemTemplate ? metadataFromSystemTemplate(systemTemplate) : undefined);
+      onRestored({
+        templateId: record.source.templateId,
+        platform: record.source.platform,
+        draft: normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, prepared.draft),
+        ...(roleDraftEnabled ? { roleDraft: prepared.roleDraft } : {}),
+        navigation: { activeSection: record.editor.activeSection, activeGroup: record.editor.activeGroup, selectedSlotId: record.editor.selectedSlotId },
+        projectName: record.source.templateName,
+        activeUserTemplate: record.source.activeUserTemplate ?? null,
+        // 복구 초안에는 서버 기준선이 없으므로 기존 저장 경로만 사용한다.
+        activeSystemTemplate: withoutEditorBaseline(record.source.activeSystemTemplate),
+        systemTemplateBundleId: record.source.systemTemplateBundleId ?? record.source.activeSystemTemplate?.bundleId ?? null,
+        // 필드가 없는 기존 자동 저장은 출처 미기록이다. 다른 상태에서 추정해 채우지 않는다.
+        sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(record.source.sourceSystemTemplateBundleId),
+        ...(systemTemplateMetadata ? { systemTemplateMetadata } : {}),
+        aiProject: record.aiProject ?? null,
+      });
       // 다음 새로고침에서 자동 저장을 지웠더라도 같은 템플릿으로 돌아오게 한다.
       persistEditorSession(mode, {
         templateId: record.source.templateId,
@@ -181,7 +125,6 @@ export function useEditorBootstrap({
       });
       setInitialLoadState({ status: "ready" });
       setNotice({ tone: "success", message: "저장하지 않았던 편집 내용을 복원했어요." });
-      onAiProjectRestore?.(record.aiProject);
       onAutosaveRestored();
       return true;
     };
@@ -199,30 +142,20 @@ export function useEditorBootstrap({
             if (!restored.ok) throw new Error(`unsupported recovery schema ${restored.schema}`);
             const prepared = await prepareRestoredEditorState(restored, recovery.editor.platform, recovery.editor.templateId, hydrateCatalogPreviewUrls);
             if (!active) return;
-            onAiProjectRestore?.(recovery.aiProject);
-            setTemplateId(recovery.editor.templateId);
-            setPlatform(recovery.editor.platform);
-            setActiveSection(recovery.editor.activeSection);
-            setActiveGroup(recovery.editor.activeGroup);
-            setSelectedSlotId(recovery.editor.selectedSlotId);
-            replaceDraft(normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, prepared.draft));
-            seedRoleDraft?.(prepared.roleDraft);
-            onProjectNameRestore?.(null);
-            setActiveUserTemplate(recovery.editor.activeUserTemplate ?? null);
-            setActiveSystemTemplate(withoutEditorBaseline(recovery.editor.activeSystemTemplate));
-            setSystemTemplateBundleId(recovery.editor.systemTemplateBundleId ?? recovery.editor.activeSystemTemplate?.bundleId ?? null);
-            setSourceSystemTemplateBundleId(normalizeSourceSystemTemplateBundleId(recovery.editor.sourceSystemTemplateBundleId));
-            if (recovery.editor.activeSystemTemplate) {
-              const systemTemplate = recovery.editor.activeSystemTemplate;
-              setSystemTitle(systemTemplate.title);
-              setSystemDescription(systemTemplate.description ?? "");
-              setSystemTags(systemTemplate.tags.join(", "));
-              setSystemStatus(systemTemplate.status);
-              setSystemVisibility(systemTemplate.visibility);
-              setSystemPricingType(systemTemplate.pricingType);
-              setSystemPriceAmount(systemTemplate.priceAmount ? String(systemTemplate.priceAmount) : "");
-              setSystemCreditCost(systemTemplate.creditCost ? String(systemTemplate.creditCost) : "");
-            }
+            onRestored({
+              templateId: recovery.editor.templateId,
+              platform: recovery.editor.platform,
+              draft: normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, prepared.draft),
+              ...(roleDraftEnabled ? { roleDraft: prepared.roleDraft } : {}),
+              navigation: { activeSection: recovery.editor.activeSection, activeGroup: recovery.editor.activeGroup, selectedSlotId: recovery.editor.selectedSlotId },
+              projectName: null,
+              activeUserTemplate: recovery.editor.activeUserTemplate ?? null,
+              activeSystemTemplate: withoutEditorBaseline(recovery.editor.activeSystemTemplate),
+              systemTemplateBundleId: recovery.editor.systemTemplateBundleId ?? recovery.editor.activeSystemTemplate?.bundleId ?? null,
+              sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(recovery.editor.sourceSystemTemplateBundleId),
+              ...(recovery.editor.activeSystemTemplate ? { systemTemplateMetadata: metadataFromSystemTemplate(recovery.editor.activeSystemTemplate) } : {}),
+              aiProject: recovery.aiProject ?? null,
+            });
             setInitialLoadState({ status: "ready" });
             setNotice({ tone: "success", message: "이전 내보내기 준비 작업을 복원했어요. 내용을 확인한 뒤 내보내세요." });
             onRecoveryRestored(recovery.exportOptions);
@@ -283,21 +216,21 @@ export function useEditorBootstrap({
       if (!resumeToken) void clearRecoveryDraft(mode).catch((error) => console.error(error));
       const requiresSystemTemplateLoad = Boolean(payload.systemTemplateId || (payload.sourceSystemTemplateId && payload.systemTemplateBundleId));
       setInitialLoadState(requiresSystemTemplateLoad ? createInitialLoadProgress("템플릿 정보를 확인하는 중입니다.", 0, 3) : { status: "ready" });
-      setTemplateId(payload.templateId);
-      setPlatform(payload.platform);
-      setActiveSection("main");
-      setActiveGroup("background");
-      setSelectedSlotId(undefined);
       const initialDraft = createInitialThemeDraft(payload.platform, payload.templateId);
-      replaceDraft(initialDraft);
-      // 새 작업은 이전 작업의 숨겨진 role을 이어받지 않는다. 읽기 플래그가 켜져 있으면 정본도 이 초안에서 새로 만든다.
-      seedRoleDraft?.(createRoleDraftFromView(initialDraft, payload.platform, payload.templateId));
-      onProjectNameRestore?.(null);
-      setActiveUserTemplate(null);
-      setActiveSystemTemplate(null);
-      setSystemTemplateBundleId(payload.systemTemplateBundleId ?? null);
-      // 새 작업은 이전 작업의 출처를 이어받지 않는다. 내 템플릿을 불러오는 경로만 아래에서 레코드 값으로 채운다.
-      setSourceSystemTemplateBundleId(null);
+      // 새 작업은 이전 작업의 숨겨진 role·출처를 이어받지 않는다. 읽기 플래그가 켜져 있으면 정본도 이 초안에서 새로 만든다.
+      // 내 템플릿을 불러오는 경로만 아래에서 레코드 값으로 채운다.
+      onRestored({
+        templateId: payload.templateId,
+        platform: payload.platform,
+        draft: initialDraft,
+        ...(roleDraftEnabled ? { roleDraft: createRoleDraftFromView(initialDraft, payload.platform, payload.templateId) } : {}),
+        navigation: { activeSection: "main", activeGroup: "background", selectedSlotId: undefined },
+        projectName: null,
+        activeUserTemplate: null,
+        activeSystemTemplate: null,
+        systemTemplateBundleId: payload.systemTemplateBundleId ?? null,
+        sourceSystemTemplateBundleId: null,
+      });
 
       if (payload.systemTemplateId) {
         try {
@@ -309,14 +242,11 @@ export function useEditorBootstrap({
             return;
           }
 
-          skipDefaultSelectionReset();
           const normalizedOverrides = normalizeLegacyColorOverrides(savedTemplate.platform, savedTemplate.overrides.colors, savedTemplate.overrides.candidateSelections, {
             templateId: savedTemplate.baseTemplateId,
             template: getThemeTemplate(savedTemplate.baseTemplateId),
             slots: getThemeSlots(savedTemplate.platform),
           });
-          setTemplateId(savedTemplate.baseTemplateId);
-          setPlatform(payload.platform);
           const previewSlotIds = getInitialPreviewSlotIds(
             savedTemplate.platform,
             savedTemplate.overrides.uploadRefs,
@@ -330,12 +260,12 @@ export function useEditorBootstrap({
           });
           if (!active) return;
           const variantDraft = systemVariantToThemeDraft(savedTemplate, previewUploads);
-          // 읽기 플래그(`seedRoleDraft` 있음)와 시스템 템플릿 전환 플래그가 모두 켜져 있으면 같은 bundle의 반대 플랫폼 variant를 함께 읽어
+          // 읽기 플래그(`roleDraftEnabled`)와 시스템 템플릿 전환 플래그가 모두 켜져 있으면 같은 bundle의 반대 플랫폼 variant를 함께 읽어
           // role 하나로 합친다(role 모델 3a). 둘 중 하나라도 꺼져 있으면 반대 variant를 조회·수화·합침하지 않는다(이전과 같다).
           // 반대 variant가 없거나 읽기·합치기가 실패하거나 시간이 넘으면 null이다.
           const adminRoleAuthority = mode === "admin" && isAdminRoleAuthorityEnabled();
           let mergeUnavailableReason: string | undefined;
-          const merged = seedRoleDraft && (adminRoleAuthority || isSystemTemplateSwitchEnabled()) && payload.platform === savedTemplate.platform
+          const merged = roleDraftEnabled && (adminRoleAuthority || isSystemTemplateSwitchEnabled()) && payload.platform === savedTemplate.platform
             ? await mergeCounterpartSystemVariant({
                 saved: savedTemplate,
                 activeView: variantDraft,
@@ -349,16 +279,15 @@ export function useEditorBootstrap({
             : null;
           if (!active) return;
           setInitialLoadState(createInitialLoadProgress("편집 화면을 구성하는 중입니다.", progressTotal - 1, progressTotal));
-          if (merged) {
-            // 뷰는 합친 정본의 활성 플랫폼 투영이다(반대 variant가 채운 공통 role 값 포함). 전환은 저장 없이 이 정본을 다시 투영한다.
-            replaceDraft(merged.view);
-            seedRoleDraft?.(merged.roleDraft);
-          } else {
-            replaceDraft(variantDraft);
-            // 합치지 못했다: 이 variant만 올리고 반대 플랫폼 role은 비워 둔다. 전환은 "내 템플릿 저장 후"만 된다.
-            seedRoleDraft?.(createRoleDraftFromView(variantDraft, payload.platform, savedTemplate.baseTemplateId));
-          }
-          setActiveSystemTemplate({ ...(merged ? { roleMerge: merged.roleMerge } : {}), id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt });
+          // 합친 경우 뷰는 합친 정본의 활성 플랫폼 투영이다(반대 variant가 채운 공통 role 값 포함). 전환은 저장 없이 이 정본을 다시 투영한다.
+          // 합치지 못했다면 이 variant만 올리고 반대 플랫폼 role은 비워 둔다. 전환은 "내 템플릿 저장 후"만 된다.
+          onRestored({
+            templateId: savedTemplate.baseTemplateId,
+            platform: payload.platform,
+            draft: merged ? merged.view : variantDraft,
+            ...(roleDraftEnabled ? { roleDraft: merged ? merged.roleDraft : createRoleDraftFromView(variantDraft, payload.platform, savedTemplate.baseTemplateId) } : {}),
+            activeSystemTemplate: { ...(merged ? { roleMerge: merged.roleMerge } : {}), id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt },
+          });
           const mergeMessage = systemTemplateMergeMessage(merged?.roleMerge);
           const adminSingleMessage = adminRoleAuthority && !merged
             ? mergeUnavailableReason === "base-mismatch"
@@ -385,9 +314,6 @@ export function useEditorBootstrap({
 
           const baseTemplate = getThemeTemplate(sourceTemplate.baseTemplateId);
           const converted = convertSystemTemplateOverridesByRole({ sourceOverrides: sourceTemplate.overrides, sourceSlots: getThemeSlots(sourceTemplate.platform), targetSlots: getThemeSlots(payload.platform), templateId: sourceTemplate.baseTemplateId, template: baseTemplate });
-          skipDefaultSelectionReset();
-          setTemplateId(sourceTemplate.baseTemplateId);
-          setPlatform(payload.platform);
           const normalizedOverrides = normalizeLegacyColorOverrides(payload.platform, converted.colors, converted.candidateSelections, {
             templateId: sourceTemplate.baseTemplateId,
             template: baseTemplate,
@@ -406,17 +332,14 @@ export function useEditorBootstrap({
             bubbleDesigns: converted.bubbleEdits.designs ?? {},
             bubbleDecorationSources: {},
           };
-          replaceDraft(convertedDraft);
           // 시작 variant를 목표 플랫폼으로 변환한 뷰다. 그 뷰만 올리고 반대 플랫폼 role은 비워 둔다.
-          seedRoleDraft?.(createRoleDraftFromView(convertedDraft, payload.platform, sourceTemplate.baseTemplateId));
-          setSystemTitle(sourceTemplate.title);
-          setSystemDescription(sourceTemplate.description ?? "");
-          setSystemTags(sourceTemplate.tags.join(", "));
-          setSystemStatus(sourceTemplate.status);
-          setSystemVisibility(sourceTemplate.visibility);
-          setSystemPricingType(sourceTemplate.pricingType);
-          setSystemPriceAmount(sourceTemplate.priceAmount ? String(sourceTemplate.priceAmount) : "");
-          setSystemCreditCost(sourceTemplate.creditCost ? String(sourceTemplate.creditCost) : "");
+          onRestored({
+            templateId: sourceTemplate.baseTemplateId,
+            platform: payload.platform,
+            draft: convertedDraft,
+            ...(roleDraftEnabled ? { roleDraft: createRoleDraftFromView(convertedDraft, payload.platform, sourceTemplate.baseTemplateId) } : {}),
+            systemTemplateMetadata: metadataFromSystemTemplate(sourceTemplate),
+          });
           setNotice({ tone: "success", message: `${sourceTemplate.title} 시스템 템플릿을 ${payload.platform === "android" ? "Android" : "iOS"} 기준으로 변환했습니다.` });
           setInitialLoadState({ status: "ready" });
         } catch (error) {
@@ -446,15 +369,12 @@ export function useEditorBootstrap({
         const prepared = await prepareRestoredEditorState(resolved, startPlatform, savedTemplate.templateId, hydrateCatalogPreviewUrls);
         if (!active) return;
         const restoredDraft = normalizeThemeDraft(prepared.draft);
-        skipDefaultSelectionReset();
         const normalizedOverrides = normalizeLegacyColorOverrides(startPlatform, restoredDraft.colors, restoredDraft.candidateSelections, {
           templateId: savedTemplate.templateId,
           template: getThemeTemplate(savedTemplate.templateId),
           slots: getThemeSlots(startPlatform),
         });
-        setTemplateId(savedTemplate.templateId);
-        setPlatform(startPlatform);
-        replaceDraft({
+        const restoredViewDraft: ThemeDraft = {
           uploads: restoredDraft.uploads,
           remoteUploadRefs: {},
           colors: normalizedOverrides.colors,
@@ -466,11 +386,16 @@ export function useEditorBootstrap({
           bubbleFlipX: restoredDraft.bubbleFlipX,
           bubbleDesigns: restoredDraft.bubbleDesigns,
           bubbleDecorationSources: restoredDraft.bubbleDecorationSources,
+        };
+        onRestored({
+          templateId: savedTemplate.templateId,
+          platform: startPlatform,
+          draft: restoredViewDraft,
+          ...(roleDraftEnabled ? { roleDraft: prepared.roleDraft } : {}),
+          projectName: null,
+          activeUserTemplate: { id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt },
+          sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId),
         });
-        seedRoleDraft?.(prepared.roleDraft);
-        onProjectNameRestore?.(null);
-        setActiveUserTemplate({ id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt });
-        setSourceSystemTemplateBundleId(normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId));
         setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 불러왔습니다.` });
       } catch (error) {
         console.error(error);
@@ -488,13 +413,8 @@ export function useEditorBootstrap({
         if (active) onAutosaveArmed(autosaveExpectedUpdatedAt);
       });
     return () => { active = false; };
-  }, [onAiProjectRestore, onProjectNameRestore,
-    enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored,
-    requestAutosaveDecision, resumeToken, setActiveGroup, setActiveSection,
-    setActiveSystemTemplate, setActiveUserTemplate, setInitialLoadState, setNotice, setPlatform,
-    setSelectedSlotId, setSystemCreditCost, setSystemDescription, setSystemPriceAmount, setSystemPricingType,
-    setSourceSystemTemplateBundleId, setSystemStatus, setSystemTags, setSystemTemplateBundleId, setSystemTitle, setSystemVisibility, setTemplateId,
-    replaceDraft, seedRoleDraft, skipDefaultSelectionReset, systemVariantTimeoutMs,
+  }, [enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored,
+    requestAutosaveDecision, resumeToken, roleDraftEnabled, setInitialLoadState, setNotice, systemVariantTimeoutMs,
   ]);
 }
 

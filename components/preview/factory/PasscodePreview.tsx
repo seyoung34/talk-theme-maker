@@ -4,7 +4,7 @@ import { applyPlatformColorAlpha } from "@/lib/theme/project/platformColor";
 import { Delete } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getResolvedColor, type SlotCandidateSelections } from "@/components/project/projectModel";
-import { findBestFile, imageUrlForThemeFile, previewRoleFilesSignature } from "@/components/preview/previewResourceUtils";
+import { findBestFile, usePreviewRoleUrls } from "@/components/preview/previewResourceUtils";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeResourceRole } from "@/lib/theme/types";
@@ -44,7 +44,7 @@ export function PasscodePreview({ analysis, slots, selectedSlotId, colors, selec
   const [patternNodes, setPatternNodes] = useState<number[]>([0, 1, 4, 7, 8]);
   const supportsPattern = analysis.summary.platform === "android";
   const files = useMemo(() => selectRoleFiles(analysis), [analysis]);
-  const urls = useRoleUrls(files);
+  const urls = usePreviewRoleUrls(files, { stripNinePatch: false });
   const platform = analysis.summary.platform;
   const slotByRole = useMemo(() => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>, [slots]);
 
@@ -209,28 +209,6 @@ function PatternPad({ palette, selectedSlotId, slotByRole, nodes, onSelectRole, 
 function selectRoleFiles(analysis: ThemeProjectAnalysis): RoleFiles {
   const roles: ThemeResourceRole[] = ["passcode_background", "passcode_indicator_1", "passcode_indicator_1_checked", "passcode_indicator_2", "passcode_indicator_2_checked", "passcode_indicator_3", "passcode_indicator_3_checked", "passcode_indicator_4", "passcode_indicator_4_checked", "passcode_keypad_pressed_image"];
   return Object.fromEntries(roles.map((role) => [role, findBestFile(analysis, role)])) as RoleFiles;
-}
-
-function useRoleUrls(files: RoleFiles): RoleUrls {
-  const fileSignature = previewRoleFilesSignature(files);
-  const [urls, setUrls] = useState<RoleUrls>({});
-  useEffect(() => {
-    let cancelled = false;
-    const objectUrls: string[] = [];
-    async function load() {
-      const nextUrls: RoleUrls = {};
-      for (const [role, file] of Object.entries(files) as Array<[ThemeResourceRole, ThemeProjectFile | undefined]>) {
-        if (!file) continue;
-        const nextUrl = await imageUrlForThemeFile(file, false);
-        nextUrls[role] = nextUrl;
-        if (nextUrl.startsWith("blob:")) objectUrls.push(nextUrl);
-      }
-      if (!cancelled) setUrls(nextUrls);
-    }
-    void load();
-    return () => { cancelled = true; objectUrls.forEach((url) => URL.revokeObjectURL(url)); };
-  }, [fileSignature]);
-  return urls;
 }
 
 function getContrastWarnings(palette: PasscodePalette, hasBackgroundImage: boolean, mode: PasscodeMode) {

@@ -4,12 +4,12 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { persistEditorSession } from "@/components/project/editorSession";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import type { ActiveSystemTemplate, ActiveUserTemplate, ProjectNotice } from "@/components/project/editorTypes";
-import type { SlotCandidateSelections, SlotColors, SlotUploads } from "@/components/project/projectModel";
+import type { SlotUploads } from "@/components/project/projectModel";
 import { systemTemplateRepository, type SystemTemplatePricingType, type SystemTemplateStatus, type SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 import { saveUserTemplate } from "@/lib/theme/userTemplates";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
-import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
-import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
+import type { ThemePlatform } from "@/lib/theme/types";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { validateTemplateName } from "@/lib/theme/templateName";
 import { resolveWorkOriginBundleId } from "@/lib/theme/templateOrigin";
@@ -25,15 +25,8 @@ function describeSkipped(item: { platform: string; key: string; reason: string; 
 type UseTemplatePersistenceOptions = {
   activeSystemTemplate: ActiveSystemTemplate | null;
   activeUserTemplate: ActiveUserTemplate | null;
-  bubbleGeometry: Partial<Record<string, BubbleGeometry>>;
-  bubbleInsets: Partial<Record<string, Insets>>;
-  bubbleMarkers: Partial<Record<string, Markers>>;
-  bubbleStretch: Partial<Record<string, StretchPoint>>;
-  bubbleFlipX: Partial<Record<string, boolean>>;
-  bubbleDesigns: BubbleDesigns;
-  bubbleDecorationSources: BubbleDecorationSources;
-  candidateSelections: SlotCandidateSelections;
-  colors: SlotColors;
+  /** 저장하는 순간의 최신 초안(`useThemeDraft().getDraft`). 색·선택·말풍선 값은 여기서 한 번에 읽는다. 업로드는 수화한 결과를 따로 쓴다. */
+  getDraft: () => ThemeDraft;
   ensureSystemTemplateUploadsHydrated: () => Promise<SlotUploads>;
   /**
    * 편집기 상태의 정본(`RoleDraft`)을 지금 시점으로 만든다(읽기 플래그 켬). `uploads`는 저장 직전에 수화한 업로드다.
@@ -90,6 +83,8 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       setIsSavingTemplate(true);
       options.setNotice({ tone: "info", message: "현재 편집 상태를 내 템플릿으로 저장하는 중입니다." });
       const uploads = await options.ensureSystemTemplateUploadsHydrated();
+      // 수화가 끝난 직후의 초안을 한 번 읽는다(`getRoleDraft`도 같은 시점의 최신 초안을 쓴다).
+      const draft = options.getDraft();
       // 저장하는 작업이 어디서 시작됐는지를 항상 명시적으로 넘긴다(null = 출처 없음/알 수 없음).
       // 다른 이름으로 저장도 현재 작업의 출처를 이어받고, 기존 레코드의 값은 쓰지 않는다.
       const originBundleId = resolveWorkOriginBundleId({
@@ -105,11 +100,11 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         templateId: options.templateId,
         platform: options.platform,
         uploads,
-        colors: options.colors,
-        candidateSelections: options.candidateSelections,
-        bubbleEdits: { geometry: options.bubbleGeometry, markers: options.bubbleMarkers, insets: options.bubbleInsets, stretch: options.bubbleStretch, flipX: options.bubbleFlipX },
-        bubbleDesigns: options.bubbleDesigns,
-        bubbleDecorationSources: options.bubbleDecorationSources,
+        colors: draft.colors,
+        candidateSelections: draft.candidateSelections,
+        bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch, flipX: draft.bubbleFlipX },
+        bubbleDesigns: draft.bubbleDesigns,
+        bubbleDecorationSources: draft.bubbleDecorationSources,
         roleDraft: options.getRoleDraft?.({ uploads }),
         sourceSystemTemplateBundleId: originBundleId,
       });
@@ -146,6 +141,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       setIsSavingSystemTemplate(true);
       options.setNotice({ tone: "info", message: "시스템 템플릿을 저장하는 중입니다." });
       const uploads = await options.ensureSystemTemplateUploadsHydrated();
+      const draft = options.getDraft();
       const baseline = options.activeSystemTemplate?.roleMerge?.editorBaseline;
       const bundleId = options.activeSystemTemplate?.bundleId;
       const roleAuthorityAllowed = isAdminRoleAuthorityEnabled() && (options.isAdminMode || (isRoleDraftReadEnabled() && isSystemTemplateSwitchEnabled()));
@@ -172,10 +168,10 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         ...(editorRoleDraft && baseline ? { editorRoleDraft, editorBaseline: baseline, onSaveResult: (result: SystemRoleSaveResult) => { roleResult = result; roleResultBundle.current = bundleId; setSystemRoleSaveResult(result); }, ...(bundleId && roleResultBundle.current === bundleId && systemRoleSaveResult?.partial.failed.length ? { propagateRoles: [...new Set(systemRoleSaveResult.partial.failed.flatMap(failure => failure.roles))] } : {}) } : {}),
         ...(editorRoleDraft ? { confirmRoleChanges: (changes: { platform: ThemePlatform; role: string }[]) => new Promise<boolean>(resolve => { confirmation.current = resolve; setRoleChanges(changes); }) } : {}),
         overrides: {
-          colors: options.colors,
+          colors: draft.colors,
           uploads,
-          candidateSelections: options.candidateSelections,
-          bubbleEdits: { geometry: options.bubbleGeometry, markers: options.bubbleMarkers, insets: options.bubbleInsets, stretch: options.bubbleStretch, flipX: options.bubbleFlipX, designs: options.bubbleDesigns },
+          candidateSelections: draft.candidateSelections,
+          bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch, flipX: draft.bubbleFlipX, designs: draft.bubbleDesigns },
         },
       });
       options.setActiveSystemTemplate({

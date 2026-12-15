@@ -1,4 +1,8 @@
-import type { SystemTemplateRoleMerge } from "@/lib/theme/project/draft";
+import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
+import type { EditorSystemTemplateMetadata, SystemTemplateRoleMerge, ThemeDraft } from "@/lib/theme/project/draft";
+import type { RoleDraft } from "@/lib/theme/role/projection";
+import type { ThemeTemplateId } from "@/lib/theme/templates";
+import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 import type { SystemTemplatePricingType, SystemTemplateStatus, SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 
 export type ProjectNotice = {
@@ -54,4 +58,28 @@ export type InitialLoadState = {
   detail?: string;
   current?: number;
   total?: number;
+};
+
+/**
+ * 부트스트랩(신규·자동 저장 이어하기·복구 토큰·내 템플릿·시스템 템플릿)이 편집기에 넘겨 주는 복원 결과.
+ *
+ * `undefined`인 필드는 건드리지 않고, `null`은 비운다. 한 번의 복원은 한 번의 `onRestored` 호출로 끝난다.
+ * 새 편집기 상태를 추가하면 이 타입과 `editorSnapshot.ts`의 `buildEditorSnapshot`을 함께 고친다.
+ */
+export type EditorRestoredState = {
+  templateId: ThemeTemplateId;
+  platform: ThemePlatform;
+  draft: ThemeDraft;
+  /** 정본(`RoleDraft`). 읽기 플래그가 꺼져 있으면 넘기지 않는다. 있을 때 `undefined`는 "정본을 비운다"가 아니라 "복원할 정본이 없다"다. */
+  roleDraft?: RoleDraft;
+  navigation?: { activeSection?: ThemeSection; activeGroup?: ThemeSlotGroup; selectedSlotId?: string };
+  activeUserTemplate?: ActiveUserTemplate | null;
+  activeSystemTemplate?: ActiveSystemTemplate | null;
+  systemTemplateBundleId?: string | null;
+  /** 내 템플릿 작업의 시작 시스템 템플릿(집계용 출처). 근거가 없으면 null이다. */
+  sourceSystemTemplateBundleId?: string | null;
+  /** 관리자 시스템 템플릿 저장 폼 값. */
+  systemTemplateMetadata?: EditorSystemTemplateMetadata;
+  projectName?: string | null;
+  aiProject?: AiProjectState | null;
 };

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MobileEditSheet, type MobileSheetSnap } from "@/components/project/MobileEditSheet";
+import { mobileSheetLiveVar } from "@/components/project/mobileSheetLiveVar";
 
 afterEach(cleanup);
 
@@ -83,4 +84,40 @@ it.each([true, false])("uses the visual viewport and cleans up listeners (AI: %s
   unmount();
   expect(remove).toHaveBeenCalledTimes(2);
   vi.unstubAllGlobals();
+});
+
+describe("MobileEditSheet live drag isolation", () => {
+  it("writes the live height to the target ref and reports dragging only at start and end", () => {
+    const target = document.createElement("div");
+    const onDraggingChange = vi.fn();
+    const onSnapChange = vi.fn();
+    render(
+      <MobileEditSheet snap="collapsed" onSnapChange={onSnapChange} liveHeightTargetRef={{ current: target }} onDraggingChange={onDraggingChange}>
+        <div />
+      </MobileEditSheet>,
+    );
+    const handle = screen.getByRole("button", { name: "편집 패널 펼치기" });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 600 });
+    expect(onDraggingChange).not.toHaveBeenCalled();
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 500 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 400 });
+    expect(target.style.getPropertyValue(mobileSheetLiveVar)).toMatch(/^min\(\d+px, 50dvh\)$/);
+    expect(onDraggingChange).toHaveBeenCalledTimes(1);
+    expect(onDraggingChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 400 });
+    expect(target.style.getPropertyValue(mobileSheetLiveVar)).toBe("");
+    expect(onDraggingChange).toHaveBeenCalledTimes(2);
+    expect(onDraggingChange).toHaveBeenLastCalledWith(false);
+    expect(onSnapChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not report dragging for a plain tap", () => {
+    const onDraggingChange = vi.fn();
+    render(<MobileEditSheet snap="collapsed" onSnapChange={vi.fn()} liveHeightTargetRef={{ current: document.createElement("div") }} onDraggingChange={onDraggingChange}><div /></MobileEditSheet>);
+    const handle = screen.getByRole("button", { name: "편집 패널 펼치기" });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 600 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 600 });
+    expect(onDraggingChange).not.toHaveBeenCalled();
+  });
 });

@@ -104,6 +104,8 @@ export type AnalyticsEventMap = {
   ai_generation_started: { entry: import("./aiFunnel").AiEntry; platform: string; has_references: boolean; reference_count: number };
   ai_first_preview_ready: { entry: import("./aiFunnel").AiEntry; platform: string; ttfp_ms: number; outcome: "ready" | "failed" | "cancelled"; failure_kind?: import("@/lib/theme/engineResult/failureKind").AiFailureKind };
   ai_result_applied: { platform: string; applied_revision: number; has_bubble_fallback: boolean; ready_to_apply_ms?: number };
+  ai_background_candidates_viewed: { mode: "light" | "dark" };
+  ai_background_selected: { source: "code" | "ai"; mode: "light" | "dark" };
   ai_export_started: { platform: string; export_mode: string; applied_revision: number };
   ai_failure_template_clicked: { failure_kind: import("@/lib/theme/engineResult/failureKind").AiFailureKind };
   page_view: { page_path: string } & AcquisitionContext;

@@ -265,6 +265,199 @@ function sameLegacyFields(a: LegacyBubbleEdit, b: LegacyBubbleEdit) {
 }
 
 /**
+ * bucket 단위 lift. `liftDraftFromPlatform`이 한 번에 하던 일을 bucket마다 나눈 것이다.
+ * 각 함수는 `base`(숨겨진 role 값을 지키는 seed의 같은 bucket)와 슬롯 키 초안의 같은 bucket만 읽는 순수 함수다.
+ * 증분 lift(`incrementalLift.ts`)가 참조가 바뀐 bucket만 다시 부를 수 있게 export한다. 동작은 분리 전과 같다.
+ */
+export type BucketLiftResult<V> = { value: V; unmapped: UnmappedEntry[] };
+
+/** `base` 사본에서 활성 플랫폼에서 보이는 role의 항목을 지운다. `keyFor`가 `undefined`를 주면 그 role은 건너뛴다. */
+function clearVisibleEntries<V extends object>(base: V | undefined, platform: ThemePlatform, keyFor: (role: CanonicalRole) => string | undefined): V {
+  const value = { ...base } as Record<string, unknown>;
+  for (const role of rolesVisibleOn(platform)) {
+    const key = keyFor(role);
+    if (key !== undefined) delete value[key];
+  }
+  return value as V;
+}
+
+function liftEntries<T>(bucket: string, map: SlotMap<T>, platform: ThemePlatform, unmapped: UnmappedEntry[], write: (role: CanonicalRole, slotId: string, value: T) => void) {
+  for (const [slotId, value] of Object.entries(map)) {
+    if (value === undefined) continue;
+    const role = slotToRole({ id: slotId, platform });
+    if (!role) {
+      unmapped.push({ slotId, bucket });
+      continue;
+    }
+    write(role, slotId, value);
+  }
+}
+
+const bubbleRoleKey = (role: CanonicalRole) => (isBubbleRole(role) ? role : undefined);
+
+export function liftColorsBucket(base: RoleDraft["colors"] | undefined, src: PersistedThemeDraft["colors"], platform: ThemePlatform): BucketLiftResult<RoleDraft["colors"]> {
+  const value = clearVisibleEntries(base, platform, keyOf);
+  const unmapped: UnmappedEntry[] = [];
+  liftEntries("colors", src, platform, unmapped, (role, _slotId, color) => { value[keyOf(role)] = color; });
+  return { value, unmapped };
+}
+
+export function liftSelectionsBucket(base: RoleDraft["selections"] | undefined, src: PersistedThemeDraft["candidateSelections"], platform: ThemePlatform): BucketLiftResult<RoleDraft["selections"]> {
+  const value = clearVisibleEntries(base, platform, keyOf);
+  const unmapped: UnmappedEntry[] = [];
+  liftEntries("candidateSelections", src, platform, unmapped, (role, _slotId, id) => { value[keyOf(role)] = candidateIdToRoleKey(id); });
+  return { value, unmapped };
+}
+
+export function liftUploadsBucket(base: RoleDraft["uploads"] | undefined, src: PersistedThemeDraft["uploads"], platform: ThemePlatform): BucketLiftResult<RoleDraft["uploads"]> {
+  const value = clearVisibleEntries(base, platform, keyOf);
+  const unmapped: UnmappedEntry[] = [];
+  liftEntries("uploads", src, platform, unmapped, (role, _slotId, entries) => { value[keyOf(role)] = mapEntryIds(entries, candidateIdToRoleKey); });
+  return { value, unmapped };
+}
+
+export function liftRemoteUploadRefsBucket(base: RoleDraft["remoteUploadRefs"] | undefined, src: PersistedThemeDraft["remoteUploadRefs"], platform: ThemePlatform): BucketLiftResult<RoleDraft["remoteUploadRefs"]> {
+  const value = clearVisibleEntries(base, platform, keyOf);
+  const unmapped: UnmappedEntry[] = [];
+  liftEntries("remoteUploadRefs", src, platform, unmapped, (role, _slotId, entries) => { value[keyOf(role)] = mapEntryIds(entries, candidateIdToRoleKey); });
+  return { value, unmapped };
+}
+
+export function liftFlipXBucket(base: RoleDraft["bubble"]["flipX"] | undefined, src: NonNullable<PersistedThemeDraft["bubbleFlipX"]>, platform: ThemePlatform): BucketLiftResult<RoleDraft["bubble"]["flipX"]> {
+  const value = clearVisibleEntries(base, platform, (role) => role);
+  const unmapped: UnmappedEntry[] = [];
+  liftEntries("bubbleFlipX", src, platform, unmapped, (role, _slotId, flip) => { if (flip) value[role] = true; });
+  return { value, unmapped };
+}
+
+export function liftGeometryBucket(base: RoleDraft["bubble"]["geometry"] | undefined, src: NonNullable<PersistedThemeDraft["bubbleGeometry"]>, platform: ThemePlatform): BucketLiftResult<RoleDraft["bubble"]["geometry"]> {
+  const value = clearVisibleEntries(base, platform, bubbleRoleKey);
+  const unmapped: UnmappedEntry[] = [];
+  liftEntries("bubbleGeometry", src, platform, unmapped, (role, slotId, geometry) => {
+    if (isBubbleRole(role)) value[role] = geometry;
+    else unmapped.push({ slotId, bucket: "bubbleGeometry" });
+  });
+  return { value, unmapped };
+}
+
+/**
+ * geometry 없이 남은 옛 말풍선 편집값. 이미 geometry가 있는 role의 markers/insets/stretch는 거기서 파생된 값이라 저장하지 않으므로
+ * 결과가 `geometry`(이 lift의 출력)에도 의존한다. `undefined`는 비어 있다는 뜻이다.
+ */
+export function liftLegacyBucket(
+  base: RoleDraft["bubble"]["legacy"] | undefined,
+  geometry: RoleDraft["bubble"]["geometry"],
+  src: Pick<PersistedThemeDraft, "bubbleMarkers" | "bubbleInsets" | "bubbleStretch">,
+  platform: ThemePlatform,
+): BucketLiftResult<RoleDraft["bubble"]["legacy"]> {
+  const unmapped: UnmappedEntry[] = [];
+  let value = base ? clearVisibleEntries(base, platform, bubbleRoleKey) : undefined;
+  const legacyByRole = new Map<BubbleRole, LegacyBubbleEdit>();
+  const collect = <T,>(bucket: string, map: SlotMap<T>, field: "markers" | "insets" | "stretch") => {
+    liftEntries(bucket, map, platform, unmapped, (role, slotId, fieldValue) => {
+      if (!isBubbleRole(role)) return void unmapped.push({ slotId, bucket });
+      if (geometry[role]) return;
+      const entry = legacyByRole.get(role) ?? { platform };
+      (entry as Record<string, unknown>)[field] = fieldValue;
+      legacyByRole.set(role, entry);
+    });
+  };
+  collect("bubbleMarkers", src.bubbleMarkers, "markers");
+  collect("bubbleInsets", src.bubbleInsets, "insets");
+  collect("bubbleStretch", src.bubbleStretch, "stretch");
+  for (const [role, entry] of legacyByRole) {
+    // 같은 값이면 원래 레코드의 출처 플랫폼 표시를 지키고 덮어쓰지 않는다.
+    const prior = base?.[role];
+    value = { ...value, [role]: prior && sameLegacyFields(prior, entry) ? prior : entry };
+  }
+  if (value && Object.keys(value).length === 0) value = undefined;
+  return { value, unmapped };
+}
+
+/** 스칼라 메타(themeMode·setBy). 슬롯 초안에 값이 있으면 그것이, 없으면 seed 값이 남는다(`assembleLiftedDraft`가 seed를 깐다). */
+export type LiftedMeta = { themeMode?: "light" | "dark"; setBy?: RoleDraft["setBy"] };
+
+export function liftMeta(base: RoleDraft | undefined, src: Pick<PersistedThemeDraft, "themeMode" | "setBy">): LiftedMeta {
+  const meta: LiftedMeta = {};
+  if (src.themeMode === "light" || src.themeMode === "dark") meta.themeMode = src.themeMode;
+  if (base?.setBy || src.setBy) meta.setBy = { ...base?.setBy, ...src.setBy };
+  return meta;
+}
+
+/** `assembleLiftedDraft`가 받는 bucket 결과 묶음. 증분 lift는 바뀌지 않은 bucket의 값을 이전 묶음에서 그대로 가져온다. */
+export type LiftedParts = {
+  meta: LiftedMeta;
+  colors: RoleDraft["colors"];
+  selections: RoleDraft["selections"];
+  uploads: RoleDraft["uploads"];
+  remoteUploadRefs: RoleDraft["remoteUploadRefs"];
+  flipX: RoleDraft["bubble"]["flipX"];
+  geometry: RoleDraft["bubble"]["geometry"];
+  legacy: RoleDraft["bubble"]["legacy"];
+  designs: BubbleDesigns;
+  decorationSources: BubbleDecorationSources;
+  shadow: RoleDraft["shadow"];
+};
+
+export function liftDesignsBucket(src: NonNullable<PersistedThemeDraft["bubbleDesigns"]>): BubbleDesigns {
+  return { ...src };
+}
+
+export function liftDecorationSourcesBucket(src: NonNullable<PersistedThemeDraft["bubbleDecorationSources"]>): BubbleDecorationSources {
+  return { ...src };
+}
+
+/** seed(`base`)에서 슬롯 키와 무관하게 그대로 넘기는 값. seed가 같으면 결과도 같다. */
+export function liftShadow(base: RoleDraft | undefined): RoleDraft["shadow"] {
+  return base?.shadow ? { ...base.shadow } : undefined;
+}
+
+/** 모든 bucket을 처음부터 lift한다. 보고용 `unmapped`는 원래 순서(colors → … → stretch)로 모은다. */
+export function liftAllBuckets(src: ThemeDraft, platform: ThemePlatform, base: RoleDraft | undefined): { parts: LiftedParts; unmapped: UnmappedEntry[] } {
+  const colors = liftColorsBucket(base?.colors, src.colors, platform);
+  const selections = liftSelectionsBucket(base?.selections, src.candidateSelections, platform);
+  const uploads = liftUploadsBucket(base?.uploads, src.uploads, platform);
+  const remoteUploadRefs = liftRemoteUploadRefsBucket(base?.remoteUploadRefs, src.remoteUploadRefs, platform);
+  const flipX = liftFlipXBucket(base?.bubble.flipX, src.bubbleFlipX, platform);
+  const geometry = liftGeometryBucket(base?.bubble.geometry, src.bubbleGeometry, platform);
+  const legacy = liftLegacyBucket(base?.bubble.legacy, geometry.value, src, platform);
+  return {
+    parts: {
+      meta: liftMeta(base, src),
+      colors: colors.value,
+      selections: selections.value,
+      uploads: uploads.value,
+      remoteUploadRefs: remoteUploadRefs.value,
+      flipX: flipX.value,
+      geometry: geometry.value,
+      legacy: legacy.value,
+      designs: liftDesignsBucket(src.bubbleDesigns),
+      decorationSources: liftDecorationSourcesBucket(src.bubbleDecorationSources),
+      shadow: liftShadow(base),
+    },
+    unmapped: [colors, selections, uploads, remoteUploadRefs, flipX, geometry, legacy].flatMap((result) => result.unmapped),
+  };
+}
+
+/** seed 위에 bucket 결과를 얹어 `RoleDraft`를 만든다. 얕은 조립이라 bucket 수에 비례하지 않고 상수 시간이다. */
+export function assembleLiftedDraft(base: RoleDraft | undefined, parts: LiftedParts): RoleDraft {
+  const draft: RoleDraft = {
+    ...(base ?? createEmptyRoleDraft()),
+    colors: parts.colors,
+    selections: parts.selections,
+    uploads: parts.uploads,
+    remoteUploadRefs: parts.remoteUploadRefs,
+    bubble: { geometry: parts.geometry, flipX: parts.flipX, designs: parts.designs, decorationSources: parts.decorationSources },
+  };
+  if (parts.meta.themeMode) draft.themeMode = parts.meta.themeMode;
+  if (parts.meta.setBy) draft.setBy = parts.meta.setBy;
+  if (parts.legacy) draft.bubble.legacy = parts.legacy;
+  if (parts.shadow) draft.shadow = parts.shadow;
+  else delete draft.shadow;
+  return draft;
+}
+
+/**
  * 활성 플랫폼 슬롯 키 초안 → 정본. `base`가 있으면 활성 플랫폼에서 보이는 role만 덮어쓰고(없는 값은 지움),
  * 나머지(숨겨진 role)는 `base` 값을 그대로 보존한다(R3). 슬롯 ID로 role을 찾지 못한 값은 `unmapped`에 보고한다.
  *
@@ -277,74 +470,8 @@ export function liftDraftFromPlatform(
   base?: RoleDraft,
   opts: { imageSize?: BubbleImageSize } = {},
 ): { draft: RoleDraft; unmapped: UnmappedEntry[] } {
-  const src = normalizeThemeDraft(slotDraft);
-  const draft = cloneRoleDraft(base);
-  if (src.themeMode === "light" || src.themeMode === "dark") draft.themeMode = src.themeMode;
-  if (base?.setBy || src.setBy) draft.setBy = { ...base?.setBy, ...src.setBy };
-  const unmapped: UnmappedEntry[] = [];
-
-  // 활성 플랫폼에서 보이는 role은 슬롯 초안이 정본이다. 먼저 비우고 채운다.
-  const priorLegacy = base?.bubble.legacy;
-  for (const role of rolesVisibleOn(platform)) {
-    const key = keyOf(role);
-    delete draft.colors[key];
-    delete draft.selections[key];
-    delete draft.uploads[key];
-    delete draft.remoteUploadRefs[key];
-    delete draft.bubble.flipX[role];
-    if (isBubbleRole(role)) {
-      delete draft.bubble.geometry[role];
-      if (draft.bubble.legacy) delete draft.bubble.legacy[role];
-    }
-  }
-
-  const lift = <T,>(bucket: string, map: SlotMap<T>, write: (role: CanonicalRole, slotId: string, value: T) => void) => {
-    for (const [slotId, value] of Object.entries(map)) {
-      if (value === undefined) continue;
-      const role = slotToRole({ id: slotId, platform });
-      if (!role) {
-        unmapped.push({ slotId, bucket });
-        continue;
-      }
-      write(role, slotId, value);
-    }
-  };
-
-  lift("colors", src.colors, (role, _slotId, value) => { draft.colors[keyOf(role)] = value; });
-  lift("candidateSelections", src.candidateSelections, (role, _slotId, value) => { draft.selections[keyOf(role)] = candidateIdToRoleKey(value); });
-  lift("uploads", src.uploads, (role, _slotId, value) => { draft.uploads[keyOf(role)] = mapEntryIds(value, candidateIdToRoleKey); });
-  lift("remoteUploadRefs", src.remoteUploadRefs, (role, _slotId, value) => { draft.remoteUploadRefs[keyOf(role)] = mapEntryIds(value, candidateIdToRoleKey); });
-  lift("bubbleFlipX", src.bubbleFlipX, (role, _slotId, value) => { if (value) draft.bubble.flipX[role] = true; });
-
-  lift("bubbleGeometry", src.bubbleGeometry, (role, slotId, value) => {
-    if (isBubbleRole(role)) draft.bubble.geometry[role] = value;
-    else unmapped.push({ slotId, bucket: "bubbleGeometry" });
-  });
-
-  const legacyByRole = new Map<BubbleRole, LegacyBubbleEdit>();
-  const collectLegacy = <T,>(bucket: string, map: SlotMap<T>, field: "markers" | "insets" | "stretch") => {
-    lift(bucket, map, (role, slotId, value) => {
-      // geometry가 있으면 이 필드들은 거기서 파생된 값이다. 저장하지 않는다.
-      if (!isBubbleRole(role)) return void unmapped.push({ slotId, bucket });
-      if (draft.bubble.geometry[role]) return;
-      const entry = legacyByRole.get(role) ?? { platform };
-      (entry as Record<string, unknown>)[field] = value;
-      legacyByRole.set(role, entry);
-    });
-  };
-  collectLegacy("bubbleMarkers", src.bubbleMarkers, "markers");
-  collectLegacy("bubbleInsets", src.bubbleInsets, "insets");
-  collectLegacy("bubbleStretch", src.bubbleStretch, "stretch");
-  for (const [role, entry] of legacyByRole) {
-    // 같은 값이면 원래 레코드의 출처 플랫폼 표시를 지키고 덮어쓰지 않는다.
-    const prior = priorLegacy?.[role];
-    draft.bubble.legacy = { ...draft.bubble.legacy, [role]: prior && sameLegacyFields(prior, entry) ? prior : entry };
-  }
-  if (draft.bubble.legacy && Object.keys(draft.bubble.legacy).length === 0) delete draft.bubble.legacy;
-
-  draft.bubble.designs = { ...src.bubbleDesigns };
-  draft.bubble.decorationSources = { ...src.bubbleDecorationSources };
-
+  const { parts, unmapped } = liftAllBuckets(normalizeThemeDraft(slotDraft), platform, base);
+  const draft = assembleLiftedDraft(base, parts);
   return { draft: opts.imageSize ? promoteLegacyBubbleGeometry(draft, opts.imageSize) : draft, unmapped };
 }
 

@@ -32,7 +32,7 @@ type Setup = {
 
 /** `ProjectImporterClient`가 훅을 엮는 방식 그대로: 초안 reducer + 플랫폼 상태 + 정본 훅. */
 function setupEditor(options: Setup = {}) {
-  const callbacks = { onSwitchBlocked: vi.fn(), onPlatformSwitched: vi.fn(), skipDefaultSelectionReset: vi.fn() };
+  const callbacks = { onSwitchBlocked: vi.fn(), onPlatformSwitched: vi.fn() };
   const flags = { busy: options.busy ?? false, materializationPending: options.materializationPending ?? false };
   const startPlatform = options.startPlatform ?? "android";
   const guard: RoleEditorSwitchGuard = { ready: true, activeSystemTemplate: false, activeUserTemplate: false, ...options.guard };
@@ -132,10 +132,9 @@ describe("useRoleEditorState", () => {
     expect(colorOf(view, manualCommonColor, "ios")).toBe("#FF424242");
   });
 
-  it("전환 때 화면 상태 정리와 후보 선택 기본값 초기화 건너뛰기를 호출한다", () => {
+  it("전환 때 화면 상태 정리를 호출한다", () => {
     const { view, callbacks } = setupEditor();
     act(() => { view.result.current.role.switchPlatform("ios"); });
-    expect(callbacks.skipDefaultSelectionReset).toHaveBeenCalledTimes(1);
     expect(callbacks.onPlatformSwitched).toHaveBeenCalledWith("ios");
   });
 
@@ -225,5 +224,18 @@ describe("useRoleEditorState", () => {
     const upload = { id: `${bg}:upload:1`, file: new File([new Uint8Array(2)], "bg.png"), source: "user" as const };
     const roleDraft = view.result.current.role.getRoleDraft({ uploads: { [bg]: [upload] } });
     expect(roleDraft?.uploads.chat_background?.[0]?.id).toBe("chat_background:upload:1");
+  });
+
+  it("색상 편집은 바뀐 bucket만 다시 만들고 정본은 전체 lift와 같다", () => {
+    const { view } = setupEditor();
+    const before = view.result.current.role.roleDraft!;
+    act(() => view.result.current.theme.setColors((colors) => ({ ...colors, [slotId(manualCommonColor, "android")]: "#FF010203" })));
+    const after = view.result.current.role.roleDraft!;
+    expect(after.colors[manualCommonColor]).toBe("#FF010203");
+    expect(after).not.toBe(before);
+    expect(after.uploads).toBe(before.uploads);
+    expect(after.bubble.geometry).toBe(before.bubble.geometry);
+    // 증분 결과는 `getRoleDraft`(전체 lift)와 같아야 한다.
+    expect(after).toEqual(view.result.current.role.getRoleDraft());
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isSplashComposeSlot } from "@/components/project/slotRoles";
 import { buildSlotCandidates, getSelectedUpload, type SlotUploads, type SlotColors, type SlotCandidateSelections } from "./projectModel";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
@@ -15,7 +16,7 @@ type Props = {
 export function SplashComposeControl(props: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  if (props.slot.platform !== "android" || !["splash", "splash_landscape"].includes(props.slot.role)) return null;
+  if (!isSplashComposeSlot(props.slot)) return null;
   const generate = async () => {
     setBusy(true); setMessage("");
     try {

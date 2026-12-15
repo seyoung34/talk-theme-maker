@@ -8,6 +8,63 @@ const { hydrateUploads, prewarmUploads } = vi.hoisted(() => ({ hydrateUploads: v
 vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { hydrateUploads, prewarmUploads } }));
 
 describe("themeDraftReducer", () => {
+  it("restores geometry per uploaded artwork and role after switching and serialization", () => {
+    const a = { stretch: { x: 10, y: 20 }, contentInsets: { top: 1, right: 2, bottom: 3, left: 4 } };
+    const b = { stretch: { x: 30, y: 40 }, contentInsets: { top: 5, right: 6, bottom: 7, left: 8 } };
+    let state = { ...createEmptyThemeDraft(), uploads: { owner: [{ id: "ai", source: "user" as const }, { id: "mine", source: undefined }] }, candidateSelections: { slot: "ai" }, bubbleGeometry: { slot: a } };
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "mine" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toBeUndefined();
+    state = themeDraftReducer(state, { type: "set-bubble-geometry", updater: { slot: b } }) as typeof state;
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "default" }) as typeof state;
+    state = JSON.parse(JSON.stringify(state));
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "ai" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toEqual(a);
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "mine" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toEqual(b);
+    state = themeDraftReducer(state, { type: "set-bubble-geometry", updater: {} }) as typeof state;
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "ai" }) as typeof state;
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "mine" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toBeUndefined();
+    state = themeDraftReducer(state, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_you_1", candidateId: "ai" }) as typeof state;
+    expect(state.bubbleGeometry.slot).toBeUndefined();
+  });
+  it("keeps the uploads reference when switching between template/admin assets changes no entry", () => {
+    const initial = {
+      ...createEmptyThemeDraft(),
+      uploads: {
+        owner: [
+          { id: "tpl:android-bubble-a", source: "template" as const },
+          { id: "admin:b", source: "admin" as const },
+          { id: "mine", source: "user" as const },
+        ],
+        other: [{ id: "tpl:android-bubble-c", source: "template" as const }],
+      },
+      candidateSelections: { slot: "tpl:android-bubble-a" },
+    };
+    const toAdmin = themeDraftReducer(initial, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "admin:b" });
+    expect(toAdmin.candidateSelections.slot).toBe("admin:b");
+    expect(toAdmin.uploads).toBe(initial.uploads);
+    const toTemplate = themeDraftReducer(toAdmin, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "tpl:android-bubble-c" });
+    expect(toTemplate.candidateSelections.slot).toBe("tpl:android-bubble-c");
+    expect(toTemplate.uploads).toBe(initial.uploads);
+    // 사용자 업로드에서 템플릿 에셋으로 옮기면 기록할 geometry가 없고 이전 값도 없어 역시 그대로다.
+    const fromUser = themeDraftReducer({ ...initial, candidateSelections: { slot: "mine" } }, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "tpl:android-bubble-a" });
+    expect(fromUser.uploads).toBe(initial.uploads);
+  });
+
+  it("still writes geometry back to the previously selected user upload only", () => {
+    const geometry = { stretch: { x: 1, y: 2 }, contentInsets: { top: 1, right: 1, bottom: 1, left: 1 } };
+    const initial = {
+      ...createEmptyThemeDraft(),
+      uploads: { owner: [{ id: "mine", source: "user" as const }], other: [{ id: "tpl:x", source: "template" as const }] },
+      candidateSelections: { slot: "mine" },
+      bubbleGeometry: { slot: geometry },
+    };
+    const next = themeDraftReducer(initial, { type: "select-bubble-candidate", slotId: "slot", role: "bubble_me_1", candidateId: "tpl:x" });
+    expect(next.uploads).not.toBe(initial.uploads);
+    expect(next.uploads.other).toBe(initial.uploads.other);
+    expect(next.uploads.owner?.[0]).toMatchObject({ bubbleGeometryByRole: { bubble_me_1: geometry } });
+  });
   it("updates one draft field without changing the remaining fields", () => {
     const initial = {
       ...createEmptyThemeDraft(),

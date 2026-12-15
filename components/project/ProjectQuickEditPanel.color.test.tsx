@@ -22,7 +22,7 @@ function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "androi
     recommendedColor="#123456" isAutoColor={isAutoColor} canApplyAutoColor canApplyAutoColorToAll
     autoColorSummary={{ linked: 1, total: 3 }} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll}
     onSelectCandidate={onSelectCandidate} onSelectAdminAsset={vi.fn()} onLoadMoreAdminAssets={vi.fn()}
-    onGeometryChange={vi.fn()} onMarkersChange={vi.fn()} onInsetsChange={vi.fn()} onStretchChange={vi.fn()}
+    onGeometryChange={vi.fn()}
     onFlipXChange={vi.fn()} candidateOpen={false} onToggleCandidates={vi.fn()} onOpenBubbleBuilder={vi.fn()} onCopyBubbleToPair={vi.fn()}
   />);
   return { onSelectCandidate, ...view, slot: platformSlot, onColorChange, onApplyAutoColor, onApplyAutoColorToAll };
@@ -88,4 +88,42 @@ it("keeps iOS header color editing independent from the main background image", 
   fireEvent.change(screen.getByRole("textbox", { name: `${slot.label} 색상 코드` }), { target: { value: "#112233" } });
   expect(onColorChange).toHaveBeenCalledWith(slot, expect.any(String));
   expect(onSelectCandidate).not.toHaveBeenCalled();
+});
+
+it("desktop background color mode renders the desktop ColorEditor, not the mobile controls", () => {
+  const { slot } = renderPanel(false, "android", "chat_background");
+  fireEvent.click(screen.getByRole("button", { name: "색상으로 설정" }));
+  const colorSlot = getThemeSlots("android").find((item) => item.role === "chat_background_color")!;
+  expect(screen.getByRole("heading", { name: colorSlot.label })).toBeTruthy();
+  expect(screen.getByRole("radiogroup", { name: `${colorSlot.label} 색상 모드` })).toBeTruthy();
+  expect(screen.getByRole("spinbutton", { name: `${colorSlot.label} 투명도 퍼센트` })).toBeTruthy();
+  expect(screen.queryByRole("switch")).toBeNull();
+  expect(slot.role).toBe("chat_background");
+});
+
+it("background color mode reads auto-color state of the color slot, not of the image slot", () => {
+  const platformSlots = getThemeSlots("android");
+  const image = platformSlots.find((item) => item.role === "chat_background")!;
+  const color = platformSlots.find((item) => item.role === "chat_background_color")!;
+  const onApplyAutoColor = vi.fn();
+  const pairApply = vi.fn();
+  render(<ProjectQuickEditPanel
+    slot={image} slots={platformSlots} uploads={{}} colors={{}} selections={{ ...getInitialSlotCandidateSelections(platformSlots, "basic", template), [image.id]: disabledImageCandidateId }}
+    adminAssets={[]} hasMoreAdminAssets={false} isLoadingAdminAssets={false} allowTemplateAssetRemoval={false}
+    templateId="basic" template={template} platform="android" selectedBubbleSlot={null}
+    fileInputRefs={{ current: {} }} onUpload={vi.fn()} onRemoveUpload={vi.fn()} onEditedUpload={vi.fn()}
+    onColorChange={vi.fn()} onUnlinkColor={vi.fn()} imageColorPalette={null} imageColorPaletteError={null}
+    isAutoColor={false} canApplyAutoColor={false} canApplyAutoColorToAll
+    onApplyAutoColor={onApplyAutoColor}
+    pairColorState={{ isAutoColor: false, canApplyAutoColor: true, recommendedColor: "#654321", onApplyAutoColor: pairApply }}
+    autoColorSummary={{ linked: 0, total: 1 }} onApplyAutoColorToAll={vi.fn()}
+    onSelectCandidate={vi.fn()} onSelectAdminAsset={vi.fn()} onLoadMoreAdminAssets={vi.fn()}
+    onGeometryChange={vi.fn()}
+    onFlipXChange={vi.fn()} candidateOpen={false} onToggleCandidates={vi.fn()} onOpenBubbleBuilder={vi.fn()} onCopyBubbleToPair={vi.fn()}
+  />);
+  expect(screen.getByRole("radiogroup", { name: `${color.label} 색상 모드` })).toBeTruthy();
+  expect(screen.getByText(/추천색.*#654321/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: "자동" }));
+  expect(pairApply).toHaveBeenCalledOnce();
+  expect(onApplyAutoColor).not.toHaveBeenCalled();
 });

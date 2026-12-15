@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
+import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 
@@ -34,13 +35,7 @@ function renderExport(aiProvenance?: { appliedRevision: number }) {
     useProjectExport({
       aiProvenance,
       activeTemplate: template,
-      bubbleGeometry: {},
-      bubbleInsets: {},
-      bubbleMarkers: {},
-      bubbleStretch: {},
-      bubbleFlipX: {},
-      candidateSelections: getInitialSlotCandidateSelections(slots, "basic", template),
-      colors: {},
+      getDraft: () => ({ ...createEmptyThemeDraft(), candidateSelections: getInitialSlotCandidateSelections(slots, "basic", template) }),
       displayTemplateName: "기본 템플릿",
       ensureSystemTemplateUploadsHydrated: async () => ({}),
       platform,
@@ -95,6 +90,32 @@ describe("useProjectExport - 용량 초과 표시", () => {
     expect(index).toBeGreaterThanOrEqual(0);
     expect(calls[index + 1]).toEqual(["ai_export_started", { platform: "android", export_mode: "apk", applied_revision: 3 }]);
     expect(calls.filter(([name]) => name === "ai_export_started")).toHaveLength(1);
+  });
+  it("내보내기 요청은 getDraft의 최신 색·선택·말풍선 값으로 만든다", async () => {
+    createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("too large"));
+    mockExportResponse(200, {});
+    const draft = {
+      ...createEmptyThemeDraft(),
+      colors: { "android-main-title": "#FF010203" },
+      candidateSelections: { "android-main-title": "android-main-title:base" },
+      bubbleGeometry: { "android-bubble-me-1": { stretch: { x: 1, y: 2 }, contentInsets: { top: 1, right: 1, bottom: 1, left: 1 } } },
+      bubbleMarkers: { "android-bubble-me-1": { left: 1 } },
+      bubbleInsets: { "android-bubble-me-1": { top: 1 } },
+      bubbleStretch: { "android-bubble-me-1": { x: 1 } },
+      bubbleFlipX: { "android-bubble-me-1": true },
+    };
+    const view = renderHook(() =>
+      useProjectExport({
+        activeTemplate: template, getDraft: () => draft as never, displayTemplateName: "기본 템플릿",
+        ensureSystemTemplateUploadsHydrated: async () => ({}), platform, setNotice: vi.fn(), slots, templateId: "basic",
+      }),
+    );
+    act(() => view.result.current.setExportDialogOpen(true));
+    await act(async () => { await view.result.current.submitExport(); });
+    expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({
+      colors: draft.colors, selections: draft.candidateSelections, bubbleGeometry: draft.bubbleGeometry,
+      bubbleMarkers: draft.bubbleMarkers, bubbleInsets: draft.bubbleInsets, bubbleStretch: draft.bubbleStretch, bubbleFlipX: draft.bubbleFlipX,
+    }));
   });
   it("does not report AI export without provenance", async () => {
     createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("too large"));
