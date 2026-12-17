@@ -10,13 +10,18 @@ export async function saveGa4Snapshots(day: string, force = false, now = new Dat
   if (!kinds.length) return { day, status: "skipped" };
   const reports = await readGa4SnapshotReports(day, { kinds });
   const fetchedAt = new Date().toISOString();
-  const rows = reports.map((report) => ({
+  // Failed refreshes must retain the last successful provisional payload.
+  const rows = reports.filter((report) => report.ok || !data?.some(
+    (row) => row.report_kind === report.kind && row.status !== "failed",
+  )).map((report) => ({
     snapshot_date: day, report_kind: report.kind,
     status: report.ok ? (isGa4DayFinal(day, now) ? "final" : "provisional") : "failed",
     payload: report.payload, filter_context: ga4SnapshotFilterContext,
     fetched_at: fetchedAt, updated_at: fetchedAt,
   }));
-  const result = await db.from("ga4_daily_snapshots").upsert(rows, { onConflict: "snapshot_date,report_kind" });
-  if (result.error) throw result.error;
+  if (rows.length) {
+    const result = await db.from("ga4_daily_snapshots").upsert(rows, { onConflict: "snapshot_date,report_kind" });
+    if (result.error) throw result.error;
+  }
   return { day, reports: reports.map(({ kind, ok }) => ({ kind, ok })) };
 }

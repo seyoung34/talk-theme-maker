@@ -67,9 +67,18 @@ export async function runScheduledOps(
       const disabledTelegramDrain = isDisabledTelegramDrain(operation, response, body);
 
       if (!response.ok && !disabledTelegramDrain) {
+        if (operation.event === "ga4_snapshots") {
+          console.error("[scheduled-ops] ga4_snapshots_failed", { status: response.status });
+          continue;
+        }
         failures.push(`${operation.event}_failed_http_${response.status}`);
       }
     } catch (error) {
+      // Optional analytics must not replay successful Telegram summaries.
+      if (operation.event === "ga4_snapshots") {
+        console.error("[scheduled-ops] ga4_snapshots_failed", { reason: "request_failed" });
+        continue;
+      }
       failures.push(
         error instanceof Error
           ? `${operation.event}_failed_${error.message}`
