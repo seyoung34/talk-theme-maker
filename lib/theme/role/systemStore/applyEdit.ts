@@ -61,6 +61,10 @@ export function applyEditToStored({ before, editorRoleDraft, editorBaseline, act
   // Preserve optional shape where no legacy values exist.
   for (const [draft, original] of [[after.base, before.base], [after.overrides.android, before.overrides.android], [after.overrides.ios, before.overrides.ios]] as const) if (!original.bubble.legacy && !Object.keys(draft.bubble.legacy ?? {}).length) delete draft.bubble.legacy;
   const changes: { platform: ThemePlatform; role: string }[] = [];
+  if (!equal(editorBaseline.bubble.bodyStyle, editorRoleDraft.bubble.bodyStyle)) {
+    after.overrides[active].bubble.bodyStyle = editorRoleDraft.bubble.bodyStyle;
+    changes.push({ platform: active, role: "bubble_me_1" }, { platform: active, role: "bubble_you_1" });
+  }
   for (const platform of platforms) {
     const a = maps(composeRoleDraft(before.base, before.overrides[platform]));
     const b = maps(composeRoleDraft(after.base, after.overrides[platform]));

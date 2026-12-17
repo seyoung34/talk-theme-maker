@@ -103,6 +103,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         colors: draft.colors,
         candidateSelections: draft.candidateSelections,
         bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch, flipX: draft.bubbleFlipX },
+        bubbleBodyStyle: draft.bubbleBodyStyle,
         bubbleDesigns: draft.bubbleDesigns,
         bubbleDecorationSources: draft.bubbleDecorationSources,
         roleDraft: options.getRoleDraft?.({ uploads }),
@@ -171,7 +172,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
           colors: draft.colors,
           uploads,
           candidateSelections: draft.candidateSelections,
-          bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch, flipX: draft.bubbleFlipX, designs: draft.bubbleDesigns },
+          bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch, flipX: draft.bubbleFlipX, bodyStyle: draft.bubbleBodyStyle, designs: draft.bubbleDesigns },
         },
       });
       options.setActiveSystemTemplate({

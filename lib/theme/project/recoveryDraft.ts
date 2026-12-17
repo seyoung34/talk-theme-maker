@@ -1,3 +1,4 @@
+import type { BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
 import { readAiProject, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { normalizeSystemTemplateVisibility, type RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { stripVolatileUploadFields } from "@/lib/theme/project/state";
@@ -54,6 +55,7 @@ export type EditorRecoveryDraft = RoleDraftRecordFields & {
     bubbleStretch: Partial<Record<string, StretchPoint>>;
     // 이 필드가 없는 기존 레코드는 반전이 없는 상태다. 복원 쪽에서 `{}`로 승격한다.
     bubbleFlipX?: Partial<Record<string, boolean>>;
+    bubbleBodyStyle?: BubbleBodyStyleMap;
     bubbleDesigns: BubbleDesigns;
     bubbleDecorationSources: BubbleDecorationSources;
   };

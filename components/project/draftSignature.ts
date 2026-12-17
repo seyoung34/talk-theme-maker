@@ -40,6 +40,7 @@ export function createThemeDraftSignature(draft: ThemeDraft): string {
     bubbleInsets: draft.bubbleInsets,
     bubbleStretch: draft.bubbleStretch,
     bubbleFlipX: draft.bubbleFlipX,
+    bubbleBodyStyle: draft.bubbleBodyStyle,
     bubbleDesigns: draft.bubbleDesigns,
     // 장식 원본은 id가 없어 파일 메타로 대신한다.
     bubbleDecorationSources: mapRecord(draft.bubbleDecorationSources, (file) => `${file.name}:${file.size}:${file.lastModified}`),
@@ -179,6 +180,7 @@ function composeRoleDraftSignature(draft: RoleDraft, cache: SignatureCache | und
     // geometry 없이 남은 옛 편집값(`legacy`)과 반전·디자인은 슬롯 키 서명의 markers/insets/stretch/flipX/designs 자리다.
     ["bubbleLegacy", cachedBucket(cache, "bubbleLegacy", [draft.bubble.legacy], () => stableStringify(draft.bubble.legacy ?? {}))],
     ["bubbleFlipX", cachedBucket(cache, "bubbleFlipX", [draft.bubble.flipX], () => stableStringify(draft.bubble.flipX))],
+    ...(draft.bubble.bodyStyle ? [["bubbleBodyStyle", cachedBucket(cache, "bubbleBodyStyle", [draft.bubble.bodyStyle], () => stableStringify(draft.bubble.bodyStyle))] as [string, string]] : []),
     ["bubbleDesigns", cachedBucket(cache, "bubbleDesigns", [draft.bubble.designs], () => stableStringify(draft.bubble.designs))],
     [
       "bubbleDecorationSources",

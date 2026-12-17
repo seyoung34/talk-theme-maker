@@ -1,3 +1,4 @@
+import type { BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
 import type { CatalogUploadRef, SlotCandidateSelections, SlotColors, SlotUploadEntry, SlotUploadSource, SlotUploads } from "@/lib/theme/project/state";
 import { parseCatalogAssetSelection } from "@/lib/theme/assetCatalog/registry";
 import { normalizeThemeTemplateId, type ThemeTemplateId } from "@/lib/theme/templates";
@@ -32,6 +33,7 @@ export type UserTemplateRecord = RoleDraftRecordFields & {
   uploads: SlotUploads;
   candidateSelections: SlotCandidateSelections;
   bubbleEdits: UserTemplateBubbleEdits;
+  bubbleBodyStyle?: BubbleBodyStyleMap;
   bubbleDesigns?: BubbleDesigns;
   bubbleDecorationSources?: BubbleDecorationSources;
   /**
@@ -66,6 +68,7 @@ export async function saveUserTemplate(record: Omit<UserTemplateRecord, "id" | "
     createdAt: record.createdAt ?? now,
     updatedAt: now,
     uploads: normalizeIndexedDbOnlyUploads(record.uploads),
+    bubbleBodyStyle: record.bubbleBodyStyle,
     bubbleDesigns: record.bubbleDesigns ?? {},
     bubbleDecorationSources: normalizeDecorationSources(record.bubbleDecorationSources),
   };
@@ -146,6 +149,7 @@ export function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTem
     ...(templateId === record.templateId ? record : { ...record, templateId }),
     uploads: normalizeIndexedDbOnlyUploads(record.uploads),
     bubbleEdits: normalizeBubbleEdits(record.bubbleEdits),
+    bubbleBodyStyle: record.bubbleBodyStyle,
     bubbleDesigns: record.bubbleDesigns ?? {},
     bubbleDecorationSources: normalizeDecorationSources(record.bubbleDecorationSources),
     // 필드가 없는 기존 레코드는 null(출처 미기록)로 읽는다. 다른 값으로 추정해 채우지 않는다.

@@ -43,6 +43,7 @@ export function materializeVariants(input: { before: State; after: State; rows: 
     for (const key of new Set([...Object.keys(before.uploads), ...Object.keys(after.uploads)])) if (!equal(before.uploads[key], after.uploads[key]) && !skipped.some(s => s.platform === platform && s.key === key && s.reason === "pending-upload")) skipped.push({ platform, key, reason: "pending-upload" });
     update("bubble_edits", "geometry", before.bubbleGeometry, after.bubbleGeometry);
     update("bubble_edits", "flipX", before.bubbleFlipX, after.bubbleFlipX);
+    update("bubble_edits", "bodyStyle", before.bubbleBodyStyle ?? {}, after.bubbleBodyStyle ?? {});
     update("bubble_edits", "designs", before.bubbleDesigns, after.bubbleDesigns);
     const oldRole = composeRoleDraft(input.before.base, input.before.overrides[platform]);
     const newRole = composeRoleDraft(input.after.base, input.after.overrides[platform]);

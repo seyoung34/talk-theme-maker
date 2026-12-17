@@ -1,5 +1,6 @@
 "use client";
 
+import { canRecolorBubbles, recolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   assembleEngineResultForEditor,
@@ -210,6 +211,10 @@ export function useAiResultApply({
         assembled.keptUserRoles = assembled.changedRoles.filter(r => modified.includes(r) && !overwriteRoles.includes(r));
         assembled.appliedRoles = assembled.changedRoles.filter(r => !assembled.keptUserRoles.includes(r) && !(assembled.summary.bubbleFallback && isBubbleRole(r)));
         assembled.roleDraft = mergeRevisionIntoDraft(latest, assembled.incomingRoleDraft, assembled.appliedRoles);
+        assembled.platformView = projectDraftToPlatform(assembled.roleDraft, platform).draft;
+      }
+      if (assembled.roleDraft.bubble.bodyStyle && canRecolorBubbles(assembled.roleDraft) && assembled.appliedRoles.some(isBubbleRole)) {
+        assembled.roleDraft = await recolorBubbles(assembled.roleDraft, assembled.roleDraft.bubble.bodyStyle);
         assembled.platformView = projectDraftToPlatform(assembled.roleDraft, platform).draft;
       }
       const snapshot = { roleDraft: latest ?? initial, view: getDraft(), platform, aiProject, originalRoleDraft: originalRef.current ?? undefined };

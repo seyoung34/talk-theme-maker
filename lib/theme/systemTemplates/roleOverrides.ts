@@ -105,7 +105,7 @@ export function convertSystemTemplateOverridesByRole({
     colors,
     uploads,
     candidateSelections,
-    bubbleEdits: { geometry, markers, insets, stretch, flipX, designs: sourceOverrides.bubbleEdits.designs ?? {} },
+    bubbleEdits: { geometry, markers, insets, stretch, flipX, bodyStyle: sourceOverrides.bubbleEdits.bodyStyle, designs: sourceOverrides.bubbleEdits.designs ?? {} },
   };
 }
 

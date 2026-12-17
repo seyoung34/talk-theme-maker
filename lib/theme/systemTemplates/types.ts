@@ -1,3 +1,4 @@
+import type { BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
 import type { CatalogAssetSelection } from "@/lib/theme/assetCatalog/registry";
 import type { SlotCandidateSelections, SlotColors, SlotUploads } from "@/lib/theme/project/state";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
@@ -33,6 +34,7 @@ export type ThemeEditOverrides = {
     stretch: Partial<Record<string, StretchPoint>>;
     // 나중에 추가된 필드다. 이전에 저장된 row에는 없으므로 optional로 읽고 `{}`로 승격한다.
     flipX?: Partial<Record<string, boolean>>;
+    bodyStyle?: BubbleBodyStyleMap;
     designs: BubbleDesigns;
   };
 };

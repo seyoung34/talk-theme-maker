@@ -329,6 +329,7 @@ export function useEditorBootstrap({
             bubbleInsets: converted.bubbleEdits.insets,
             bubbleStretch: converted.bubbleEdits.stretch,
             bubbleFlipX: converted.bubbleEdits.flipX ?? {},
+            bubbleBodyStyle: converted.bubbleEdits.bodyStyle,
             bubbleDesigns: converted.bubbleEdits.designs ?? {},
             bubbleDecorationSources: {},
           };
@@ -384,6 +385,7 @@ export function useEditorBootstrap({
           bubbleInsets: restoredDraft.bubbleInsets,
           bubbleStretch: restoredDraft.bubbleStretch,
           bubbleFlipX: restoredDraft.bubbleFlipX,
+          bubbleBodyStyle: restoredDraft.bubbleBodyStyle,
           bubbleDesigns: restoredDraft.bubbleDesigns,
           bubbleDecorationSources: restoredDraft.bubbleDecorationSources,
         };
