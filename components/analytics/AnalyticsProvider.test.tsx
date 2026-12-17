@@ -86,15 +86,27 @@ describe("AnalyticsProvider", () => {
     expect(gtag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({ page_path: "/template" }));
   });
 
-  it("offers settings on the editor route without changing saved consent", async () => {
+  it.each(["granted", "denied"])("hides floating editor settings for saved %s consent", async (savedConsent) => {
     pathname = "/edit";
-    window.localStorage.setItem(analyticsConsentStorageKey, "granted");
-
+    window.localStorage.setItem(analyticsConsentStorageKey, savedConsent);
     render(createElement(AnalyticsProvider));
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "분석 쿠키 설정" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "분석 쿠키 동의" })).toBeNull();
+    expect(window.localStorage.getItem(analyticsConsentStorageKey)).toBe(savedConsent);
+    if (savedConsent === "granted") {
+      expect(gtag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({ page_path: "/edit" }));
+    }
+  });
 
-    await waitFor(() => expect(gtag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({ page_path: "/edit" })));
-    expect(screen.getByRole("button", { name: "분석 쿠키 설정" })).toBeInTheDocument();
-    expect(window.localStorage.getItem(analyticsConsentStorageKey)).toBe("granted");
+  it.each(["동의", "거부"])("hides editor consent controls after choosing %s", async (choice) => {
+    pathname = "/edit";
+    vi.useFakeTimers();
+    render(createElement(AnalyticsProvider));
+    await act(async () => vi.advanceTimersByTime(editorConsentDelayMs));
+    fireEvent.click(screen.getByRole("button", { name: choice }));
+    expect(screen.queryByRole("dialog", { name: "분석 쿠키 동의" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "분석 쿠키 설정" })).toBeNull();
   });
 
   it("does not interrupt a direct editor visit when consent is undecided", async () => {

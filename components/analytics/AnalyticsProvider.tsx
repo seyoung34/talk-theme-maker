@@ -70,10 +70,10 @@ export default function AnalyticsProvider() {
           </div>
         </aside>
       ) : null}
-      {consent !== null ? (
+      {!isEditor && consent !== null ? (
         <button
           type="button"
-          className={`${isEditor ? "fixed left-3 top-[calc(env(safe-area-inset-top)+72px)] z-30 md:left-32 md:top-auto md:bottom-3" : "fixed bottom-3 left-3 z-[200]"} grid size-10 place-items-center rounded-full bg-white/90 text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700`}
+          className="fixed bottom-3 left-3 z-[200] grid size-10 place-items-center rounded-full bg-white/90 text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
           aria-label="분석 쿠키 설정"
           title="분석 쿠키 설정"
           onClick={() => setIsSettingsOpen(true)}
