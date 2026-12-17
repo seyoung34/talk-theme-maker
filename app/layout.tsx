@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import AnalyticsProvider from "@/components/analytics/AnalyticsProvider";
 import SiteFooter from "@/components/layout/SiteFooter";
-import { getAnalyticsBootstrapScript, getAnalyticsMeasurementId } from "@/lib/analytics/ga4";
 import { createVerificationMetadata, metadataBaseUrl, siteDescription, siteName, siteTitleDefault } from "@/lib/seo/site";
 import "./globals.css";
 
@@ -40,14 +39,11 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const measurementId = getAnalyticsMeasurementId();
   return (
     <html lang="ko" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("tt-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}` }} />
-        {measurementId ? (
-          <script dangerouslySetInnerHTML={{ __html: getAnalyticsBootstrapScript(measurementId) }} />
-        ) : null}
+
       </head>
       <body>
         {children}

@@ -200,8 +200,8 @@ export function saveAnalyticsConsent(consent: AnalyticsConsent) {
  * **표시는 계정이 아니라 기기에 남긴다.** `page_view`는 페이지가 뜨자마자 나가는데 관리자 여부는
  * `/api/session` 응답이 와야 알 수 있어서, 매 방문마다 로그인 확인을 기다리면 첫 이벤트를 놓친다.
  * 관리자로 확인된 시점에 이 기기를 표시해 두면 같은 세션의 후속 이벤트와 다음 페이지의
- * 첫 이벤트를 놓치지 않는다. 이후 `/api/session`에서 admin_profiles 사용자가 아니라고
- * 확인되면 SiteHeader가 표시를 지운다.
+ * 첫 이벤트를 놓치지 않는다. 관리자 기기 표시는 로그아웃·일반 계정 전환·세션 오류에도
+ * 유지한다. 브라우저 저장소를 명시적으로 초기화할 때만 해제한다.
  *
  * 동의 플래그와 같은 이유로 localStorage와 1년짜리 자사 쿠키에 이중으로 쓴다.
  * 프라이버시 확장 프로그램이 localStorage를 막는 경우가 있다.
@@ -232,7 +232,8 @@ export function clearInternalTraffic() {
 }
 
 export function isInternalAnalyticsPath(pathname: string) {
-  return pathname === "/admin" || pathname.startsWith("/admin/");
+  return pathname === "/admin" || pathname.startsWith("/admin/")
+    || pathname === "/admin-login" || pathname.startsWith("/admin-login/");
 }
 
 function readStoredInternalTraffic() {
@@ -252,19 +253,38 @@ export function getKnownCampaignKey(value: string | null) {
   return value && knownCampaignKeys.has(value) ? value : null;
 }
 
-export function getAnalyticsBootstrapScript(measurementId: string) {
-  const safeMeasurementId = /^G-[A-Z0-9]+$/i.test(measurementId) ? measurementId : "";
-  return `(function(){var id=${JSON.stringify(safeMeasurementId)};if(!id||window.location.origin!==${JSON.stringify(productionAnalyticsSiteUrl)})return;var key=${JSON.stringify(analyticsConsentStorageKey)};var cookie=${JSON.stringify(analyticsConsentCookieName)};var stored=null;try{stored=localStorage.getItem(key);}catch(e){}if(stored!=="granted"&&stored!=="denied"){var match=document.cookie.split(";").map(function(v){return v.trim();}).find(function(v){return v.indexOf(cookie+"=")===0;});stored=match?match.slice(cookie.length+1):null;}window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};window.gtag("consent","default",{analytics_storage:stored==="granted"?"granted":"denied",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});window.gtag("js",new Date());window.gtag("config",id,{send_page_view:false});var tag=document.createElement("script");tag.async=true;tag.src="https://www.googletagmanager.com/gtag/js?id="+encodeURIComponent(id);document.head.appendChild(tag);})();`;
+/** Basic consent: never create the Google script or queue events before consent. */
+export function initializeAnalytics() {
+  if (typeof window === "undefined" || !isAnalyticsEnabledForOrigin(window.location.origin)
+    || getAnalyticsConsent() !== "granted") return;
+  if (document.getElementById("talktheme-ga4")) return;
+  window.dataLayer ??= [];
+  // Google consumes the standard gtag arguments-object queue.
+  // eslint-disable-next-line prefer-rest-params
+  window.gtag ??= function () { window.dataLayer!.push(arguments); };
+  window.gtag("consent", "default", {
+    analytics_storage: "granted", ad_storage: "denied",
+    ad_user_data: "denied", ad_personalization: "denied",
+  });
+  window.gtag("js", new Date());
+  window.gtag("config", getAnalyticsMeasurementId(), { send_page_view: false });
+  const tag = document.createElement("script");
+  tag.id = "talktheme-ga4";
+  tag.async = true;
+  tag.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(getAnalyticsMeasurementId()!)}`;
+  document.head.appendChild(tag);
 }
 
 export function updateAnalyticsConsent(consent: AnalyticsConsent) {
   if (typeof window === "undefined") return;
+  if (consent === "granted") initializeAnalytics();
   window.gtag?.("consent", "update", { analytics_storage: consent === "granted" ? "granted" : "denied" });
 }
 
 export function trackAnalyticsEvent<Name extends AnalyticsEventName>(name: Name, params: AnalyticsEventMap[Name]) {
   if (typeof window === "undefined" || !isAnalyticsEnabledForOrigin(window.location.origin)) return;
   if (getAnalyticsConsent() !== "granted") return;
+  initializeAnalytics();
   if (name === "template_started" || name === "editor_ready") {
     saveFunnelContext(params);
   }

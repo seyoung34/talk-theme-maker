@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import SiteHeader from "@/components/layout/SiteHeader";
-import { clearInternalTraffic, isInternalTraffic } from "@/lib/analytics/ga4";
+import { clearInternalTraffic, markInternalTraffic, isInternalTraffic } from "@/lib/analytics/ga4";
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -30,9 +30,9 @@ describe("SiteHeader", () => {
     clearInternalTraffic();
   });
 
-  it("clears the internal marker before navigating after a successful logout", async () => {
+  it("preserves the internal marker before navigating after a successful logout", async () => {
     mocks.replace.mockImplementation(() => {
-      expect(isInternalTraffic()).toBe(false);
+      expect(isInternalTraffic()).toBe(true);
     });
     render(<SiteHeader currentPath="/account" />);
 
@@ -42,6 +42,19 @@ describe("SiteHeader", () => {
     fireEvent.click(within(screen.getByRole("dialog", { name: "로그아웃할까요?" })).getByRole("button", { name: /^로그아웃$/ }));
 
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/login"));
-    expect(isInternalTraffic()).toBe(false);
+    expect(isInternalTraffic()).toBe(true);
   });
+  it.each(["network", "server", "anonymous", "non-admin"])("preserves the device marker for %s sessions", async (kind) => {
+    markInternalTraffic();
+    vi.mocked(fetch).mockReset();
+    if (kind === "network") vi.mocked(fetch).mockRejectedValue(new Error("offline"));
+    else vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({
+      user: kind === "non-admin" ? { email: "user@example.com" } : null, isAdmin: false,
+    }), { status: kind === "server" ? 503 : 200, headers: { "Content-Type": "application/json" } }));
+    render(<SiteHeader />);
+    await screen.findByRole("button", { name: "로그인 메뉴 열기" });
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(isInternalTraffic()).toBe(true);
+  });
+
 });
