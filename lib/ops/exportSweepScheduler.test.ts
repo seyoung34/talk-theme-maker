@@ -86,7 +86,7 @@ describe("scheduled ops", () => {
       WORKER_SELF_REFERENCE: { fetch },
     })).resolves.toEqual({
       status: "completed",
-      operations: ["ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "daily_summary"],
+      operations: ["ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "daily_summary", "ga4_snapshots"],
     });
     expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
       "https://internal/api/internal/ops/daily-summary?date=2026-08-30&mode=ga4_correction&recover_dead_letter=0",
@@ -97,6 +97,7 @@ describe("scheduled ops", () => {
       "https://internal/api/internal/ops/daily-summary?date=2026-08-25&mode=ga4_correction&recover_dead_letter=0",
       "https://internal/api/internal/ops/daily-summary?date=2026-08-24&mode=ga4_correction&recover_dead_letter=0",
       "https://internal/api/internal/ops/daily-summary?date=2026-09-01&recover_dead_letter=0",
+      "https://internal/api/internal/ops/ga4-snapshots?date=2026-09-01",
     ]);
   });
 
