@@ -258,7 +258,7 @@ export function resolveRecordDraft(source: RoleDraftSource, options: { enabled?:
 // ---------------------------------------------------------------------------
 
 /** 내 템플릿 레코드의 구형 필드를 슬롯 키 초안 하나로 본다. 편집기가 복원할 때 쓰는 값과 같다. */
-export function userTemplateRecordToThemeDraft(record: Pick<UserTemplateRecord, "uploads" | "colors" | "candidateSelections" | "bubbleEdits" | "bubbleDesigns" | "bubbleDecorationSources">): ThemeDraft {
+export function userTemplateRecordToThemeDraft(record: Pick<UserTemplateRecord, "uploads" | "colors" | "candidateSelections" | "bubbleEdits" | "bubbleDesigns" | "bubbleDecorationSources" | "bubbleBodyStyle">): ThemeDraft {
   return {
     uploads: record.uploads,
     remoteUploadRefs: {},
@@ -269,6 +269,7 @@ export function userTemplateRecordToThemeDraft(record: Pick<UserTemplateRecord, 
     bubbleInsets: record.bubbleEdits.insets,
     bubbleStretch: record.bubbleEdits.stretch,
     bubbleFlipX: record.bubbleEdits.flipX ?? {},
+    bubbleBodyStyle: record.bubbleBodyStyle,
     bubbleDesigns: record.bubbleDesigns ?? {},
     bubbleDecorationSources: record.bubbleDecorationSources ?? {},
   };

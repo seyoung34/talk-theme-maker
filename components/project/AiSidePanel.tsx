@@ -1,4 +1,5 @@
 "use client";
+import { canRecolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import Link from "next/link";
 import { AiBillingPopover } from "./AiBillingPopover";
 import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
@@ -706,6 +707,7 @@ export function AiSidePanel({
             {hasGalleryImages ? (
               <div className="min-w-0">
                 {visibleBubbles.length > 0 && (
+                  <>{canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" className="min-h-11 rounded-full border border-neutral-300 px-4 text-sm" onClick={onBubbleEdit}>색 바꾸기</button>}
                   <div className="tt-ai-gallery-grid" role="region" aria-label="말풍선 이미지" tabIndex={0}>
                     {visibleBubbles.map((role) => (
                       <div key={role} className="tt-ai-gallery-card">
@@ -717,7 +719,7 @@ export function AiSidePanel({
                         <span className="tt-ai-gallery-label">{ROLE_LABELS[role] ?? role}</span>
                       </div>
                     ))}
-                  </div>
+                  </div></>
                 )}
 
                 {hasTabs && (

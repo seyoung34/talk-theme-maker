@@ -1,5 +1,6 @@
 "use client";
 
+import { canRecolorBubbles, recolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   assembleEngineResultForEditor,
@@ -211,6 +212,16 @@ export function useAiResultApply({
         assembled.appliedRoles = assembled.changedRoles.filter(r => !assembled.keptUserRoles.includes(r) && !(assembled.summary.bubbleFallback && isBubbleRole(r)));
         assembled.roleDraft = mergeRevisionIntoDraft(latest, assembled.incomingRoleDraft, assembled.appliedRoles);
         assembled.platformView = projectDraftToPlatform(assembled.roleDraft, platform).draft;
+      }
+      const recolorRoles = assembled.appliedRoles.filter(isBubbleRole).filter(role => !assembled.keptUserRoles.includes(role));
+      if (assembled.roleDraft.bubble.bodyStyle && recolorRoles.length && canRecolorBubbles(assembled.roleDraft, recolorRoles)) {
+        try {
+          const recolored = await recolorBubbles(assembled.roleDraft, assembled.roleDraft.bubble.bodyStyle, recolorRoles);
+          assembled.platformView = projectDraftToPlatform(recolored, platform).draft;
+          assembled.roleDraft = recolored;
+        } catch {
+          // Keep the successfully assembled revision and its style override for a later retry.
+        }
       }
       const snapshot = { roleDraft: latest ?? initial, view: getDraft(), platform, aiProject, originalRoleDraft: originalRef.current ?? undefined };
       undoSnapshotRef.current = snapshot; setUndoSnapshot(snapshot);

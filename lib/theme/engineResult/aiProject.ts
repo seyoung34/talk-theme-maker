@@ -65,7 +65,7 @@ export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, role
   if (next.themeMode) out.themeMode = next.themeMode;
   out.setBy = { ...current.setBy };
   for (const role of roles) out.setBy[role] = "auto";
-  for (const key of new Set([...Object.keys(current.bubble),...Object.keys(next.bubble)])) Object.assign(out.bubble, { [key]: merge(maps(current)[`bubble.${key}`],maps(next)[`bubble.${key}`]) });
+  for (const key of new Set([...Object.keys(current.bubble),...Object.keys(next.bubble)])) if (key !== "bodyStyle") Object.assign(out.bubble, { [key]: merge(maps(current)[`bubble.${key}`],maps(next)[`bubble.${key}`]) });
   // Decoration files are keyed by layer/family ID, rather than role.
   for (const role of roles) {
     const spec = next.bubble.designs[role];

@@ -1,3 +1,4 @@
+import { sanitizeBodyStyleMap, type BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
 import { getInitialSlotCandidateSelections, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import type { RemoteSlotUploads, SystemTemplatePricingType, SystemTemplateStatus, SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
@@ -32,6 +33,7 @@ export type ThemeDraft = {
    * 기존 레코드는 반전이 없는 상태이므로 결과가 달라지지 않는다.
    */
   bubbleFlipX: Partial<Record<string, boolean>>;
+  bubbleBodyStyle?: BubbleBodyStyleMap;
   bubbleDesigns: BubbleDesigns;
   bubbleDecorationSources: BubbleDecorationSources;
 };
@@ -83,6 +85,7 @@ export function normalizeThemeDraft(draft: PersistedThemeDraft): ThemeDraft {
     ...draft,
     bubbleGeometry: draft.bubbleGeometry ?? {},
     bubbleFlipX: draft.bubbleFlipX ?? {},
+    bubbleBodyStyle: sanitizeBodyStyleMap(draft.bubbleBodyStyle),
     bubbleDesigns: draft.bubbleDesigns ?? {},
     bubbleDecorationSources: draft.bubbleDecorationSources ?? {},
   };

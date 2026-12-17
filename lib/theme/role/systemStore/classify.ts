@@ -171,6 +171,7 @@ function toMetadataRecord(row: SystemVariantRow, platform: ThemePlatform, issues
     insets: (bubbleEdits.insets ?? {}) as ThemeEditOverrides["bubbleEdits"]["insets"],
     stretch: (bubbleEdits.stretch ?? {}) as ThemeEditOverrides["bubbleEdits"]["stretch"],
     flipX: (bubbleEdits.flipX ?? {}) as ThemeEditOverrides["bubbleEdits"]["flipX"],
+    bodyStyle: bubbleEdits.bodyStyle as ThemeEditOverrides["bubbleEdits"]["bodyStyle"],
     designs: (bubbleEdits.designs ?? {}) as ThemeEditOverrides["bubbleEdits"]["designs"],
   };
   return {
@@ -245,6 +246,7 @@ export function composeRoleDraft(base: RoleDraft, override: RoleDraft): RoleDraf
     bubble: {
       geometry: { ...base.bubble.geometry, ...override.bubble.geometry },
       flipX: { ...base.bubble.flipX, ...override.bubble.flipX },
+      ...((base.bubble.bodyStyle || override.bubble.bodyStyle) ? { bodyStyle: { ...base.bubble.bodyStyle, ...override.bubble.bodyStyle } } : {}),
       designs: { ...base.bubble.designs, ...override.bubble.designs },
       decorationSources: { ...base.bubble.decorationSources, ...override.bubble.decorationSources },
     },
@@ -390,6 +392,7 @@ export function classifyBundleVariants(input: BundleVariantsInput): BundleClassi
 
   const base = createEmptyRoleDraft();
   const overrides: Record<ThemePlatform, RoleDraft> = { android: createEmptyRoleDraft(), ios: createEmptyRoleDraft() };
+  for (const platform of ["android", "ios"] as const) if (lifts[platform]?.draft.bubble.bodyStyle) overrides[platform].bubble.bodyStyle = lifts[platform]!.draft.bubble.bodyStyle;
   const entries: ClassifiedEntry[] = [];
   const idCollisionRoles = new Set<string>();
   const sizeUnknownRoles = new Set<string>();

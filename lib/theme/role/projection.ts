@@ -1,3 +1,4 @@
+import { sanitizeBodyStyleMap, type BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
 import {
   bubbleGeometryToAndroidMarkers,
   bubbleGeometryToLegacyEdit,
@@ -46,6 +47,7 @@ export type RoleDraft = {
     geometry: Partial<Record<BubbleRole, BubbleGeometry>>;
     /** `true`만 저장한다(`false`는 없는 것과 같다). iOS `*_selected` 슬롯도 있어 BubbleRole로 좁히지 않는다. */
     flipX: Partial<Record<CanonicalRole, true>>;
+    bodyStyle?: BubbleBodyStyleMap;
     designs: BubbleDesigns;
     decorationSources: BubbleDecorationSources;
     legacy?: Partial<Record<BubbleRole, LegacyBubbleEdit>>;
@@ -234,6 +236,7 @@ export function projectDraftToPlatform(
   }
   for (const [role, flip] of entries(draft.bubble.flipX)) place(role, (kind) => kind !== "color", (slotId) => { out.bubbleFlipX[slotId] = flip; });
 
+  out.bubbleBodyStyle = sanitizeBodyStyleMap(draft.bubble.bodyStyle);
   out.bubbleDesigns = { ...draft.bubble.designs };
   out.bubbleDecorationSources = { ...draft.bubble.decorationSources };
 
@@ -251,6 +254,7 @@ function cloneRoleDraft(base: RoleDraft | undefined): RoleDraft {
     bubble: {
       geometry: { ...base.bubble.geometry },
       flipX: { ...base.bubble.flipX },
+      bodyStyle: sanitizeBodyStyleMap(base.bubble.bodyStyle),
       designs: { ...base.bubble.designs },
       decorationSources: { ...base.bubble.decorationSources },
     },
@@ -394,6 +398,7 @@ export type LiftedParts = {
   flipX: RoleDraft["bubble"]["flipX"];
   geometry: RoleDraft["bubble"]["geometry"];
   legacy: RoleDraft["bubble"]["legacy"];
+  bodyStyle?: BubbleBodyStyleMap;
   designs: BubbleDesigns;
   decorationSources: BubbleDecorationSources;
   shadow: RoleDraft["shadow"];
@@ -431,6 +436,7 @@ export function liftAllBuckets(src: ThemeDraft, platform: ThemePlatform, base: R
       flipX: flipX.value,
       geometry: geometry.value,
       legacy: legacy.value,
+      bodyStyle: sanitizeBodyStyleMap(src.bubbleBodyStyle),
       designs: liftDesignsBucket(src.bubbleDesigns),
       decorationSources: liftDecorationSourcesBucket(src.bubbleDecorationSources),
       shadow: liftShadow(base),
@@ -447,7 +453,7 @@ export function assembleLiftedDraft(base: RoleDraft | undefined, parts: LiftedPa
     selections: parts.selections,
     uploads: parts.uploads,
     remoteUploadRefs: parts.remoteUploadRefs,
-    bubble: { geometry: parts.geometry, flipX: parts.flipX, designs: parts.designs, decorationSources: parts.decorationSources },
+    bubble: { ...(parts.bodyStyle ? { bodyStyle: parts.bodyStyle } : {}), geometry: parts.geometry, flipX: parts.flipX, designs: parts.designs, decorationSources: parts.decorationSources },
   };
   if (parts.meta.themeMode) draft.themeMode = parts.meta.themeMode;
   if (parts.meta.setBy) draft.setBy = parts.meta.setBy;
@@ -569,6 +575,7 @@ export function mergePlatformRoleDrafts(
 
   draft.bubble.designs = { ...other.bubble.designs, ...active.bubble.designs };
   draft.bubble.decorationSources = { ...other.bubble.decorationSources, ...active.bubble.decorationSources };
+  if (other.bubble.bodyStyle || active.bubble.bodyStyle) draft.bubble.bodyStyle = { ...other.bubble.bodyStyle, ...active.bubble.bodyStyle };
   if (other.bubble.legacy) draft.bubble.legacy = { ...other.bubble.legacy, ...active.bubble.legacy };
   if (other.shadow) draft.shadow = { ...other.shadow, ...draft.shadow };
   return { draft, conflicts };

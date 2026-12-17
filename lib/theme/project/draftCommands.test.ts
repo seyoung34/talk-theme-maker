@@ -550,8 +550,11 @@ describe("applyDraftCommand — 골든(기존 setter 경로와 deep-equal)", () 
         warnings: [],
       } as unknown as GeneratedBubbleDesign;
       const draft = seedDraft();
+      draft.bubbleBodyStyle = { me: { fill: "#123456" }, you: { fill: "#654321" } };
       const out = run(draft, { type: "apply-bubble-design", slotId: bubbleMe1.id, result, decorationFiles: {} });
       let expected = applyBubbleDesignToDraft(draft, bubbleMe1, slots, result, {}, ctx.now);
+      expected.bubbleBodyStyle = { you: { fill: "#654321" } };
+      expect(draft.bubbleBodyStyle.me).toEqual({ fill: "#123456" });
       expected = mark(mark(expected, bubbleMe1.role), "chat_bubble_me_color");
       expect(out.draft).toStrictEqual(expected);
       expect(out.touchedRoles).toEqual([bubbleMe1.role, "chat_bubble_me_color"]);

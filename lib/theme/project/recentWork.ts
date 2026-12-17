@@ -33,6 +33,7 @@ export function createRecentWorkUserTemplateInput(
       stretch: record.draft.bubbleStretch,
       flipX: record.draft.bubbleFlipX ?? {},
     },
+    bubbleBodyStyle: record.draft.bubbleBodyStyle,
     bubbleDesigns: record.draft.bubbleDesigns,
     bubbleDecorationSources: record.draft.bubbleDecorationSources,
   };
