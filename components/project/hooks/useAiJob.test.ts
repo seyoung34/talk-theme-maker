@@ -637,3 +637,19 @@ describe("incremental AI preview", () => {
     expect(result.current.staged?.jobId).toBeTruthy();
   });
 });
+
+it("keeps the original prompt and accumulates ready intent and revision text", async () => {
+  const client = await import("@/lib/theme/engineResult/client");
+  const project = { schema: 1 as const, jobId: "thread-job", prompt: "original prompt", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-18T00:00:00Z" };
+  vi.mocked(client.requestAiRevision).mockResolvedValue({ httpStatus: 200, response: { status: "ready", targets: ["background"], preserved: ["character"], wording: { background: "파란색" } } });
+  const hook = renderHook(() => useAiJob({ enabled: false, restoredProject: project }));
+  try {
+    await act(async () => { await hook.result.current.submitRevision({ jobId: project.jobId, instruction: "blue background" }, { appliedRevision: 1 }); });
+    expect(hook.result.current.submittedRequest).toBeNull();
+    expect(project.prompt).toBe("original prompt");
+    expect(hook.result.current.thread.map(entry => entry.kind)).toEqual(["user", "user", "intent"]);
+    expect(hook.result.current.revisionPhase.phase).toBe("confirm");
+    act(() => hook.result.current.resolveIntent("edited"));
+    expect(hook.result.current.thread[2].intent?.resolution).toBe("edited");
+  } finally { hook.unmount(); vi.clearAllMocks(); }
+});

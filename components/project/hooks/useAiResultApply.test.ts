@@ -410,12 +410,13 @@ it("revision apply keeps locally modified baseline protected across revisions an
   const { result } = renderApplyHarness();
   const manifest = loadFixtureManifest();
   const files = filesOf(manifest);
-  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files); });
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files, { prompt: "최초 생성 요청" }); });
   const before = result.current.aiProject;
-  const revision = { id: "rev-2", state: "succeeded" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+  const revision = { instruction: "배경만 수정", id: "rev-2", state: "succeeded" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
   const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: manifest.revision + 1 }, files, changedSlotIds: manifest.slots.android.filter(s => s.role === "chat_background").map(s => s.slotId), since: manifest.revision, revision };
   await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
   expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
+  expect(result.current.aiProject?.prompt).toBe("최초 생성 요청");
   await act(async () => { await result.current.aiApply.undoAiApply(); });
   expect(result.current.aiProject).toEqual(before);
 });

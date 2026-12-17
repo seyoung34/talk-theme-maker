@@ -355,7 +355,7 @@ describe("AI followup controls", () => {
     const fetcher = vi.fn(async (input: unknown, init?: RequestInit) => {
       if (String(input).endsWith("/revisions")) {
         const body = JSON.parse(String(init?.body));
-        return new Response(JSON.stringify(body.dryRun ? { status, targets: ["background"], preserved: [] } : { status: "nothing", preserved: [] }));
+        return new Response(JSON.stringify(body.dryRun ? { status, targets: ["background"], preserved: [], wording: {}, reason: "대상 확인", options: ["background"], suggested: ["background"], unsupported: [] } : { status: "nothing", preserved: [] }));
       }
       return new Response(JSON.stringify({ engineConfigured: true }));
     });
@@ -367,26 +367,26 @@ describe("AI followup controls", () => {
     await waitFor(() => expect(fetcher.mock.calls.some(call => String(call[0]).endsWith("/revisions"))).toBe(true));
     const revisionCalls = () => fetcher.mock.calls.filter(call => String(call[0]).endsWith("/revisions"));
     expect(JSON.parse(String(revisionCalls()[0][1]?.body)).dryRun).toBe(true);
-    if (status === "ready") {
+    await screen.findByRole("region", { name: "변경 의도 확인" });
+    expect(revisionCalls()).toHaveLength(1);
+    if (status !== "nothing") {
+      await waitFor(() => expect(screen.getByRole("button", { name: "바꾸기" })).not.toBeDisabled());
+      fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
       await waitFor(() => expect(revisionCalls()).toHaveLength(2));
-    } else {
-      await screen.findByRole("group", { name: "요청 방식 선택" });
-      fireEvent.click(screen.getByRole("button", { name: "새 테마로 만들기" }));
-      expect(screen.getAllByRole("textbox")).toHaveLength(1);
-      expect(original.onApplyEngineResult).not.toHaveBeenCalled();
-      expect(original.aiProject?.jobId).toBe(ai.jobId);
+      expect(JSON.parse(String(revisionCalls()[1][1]?.body)).confirmedKinds).toEqual(["background"]);
     }
+
   });
   it("renders confirm options with suggested targets checked", async () => {
     vi.stubGlobal("fetch", vi.fn(async input => new Response(JSON.stringify(String(input).endsWith("/revisions") ? { status: "confirm", reason: "ambiguous", options: ["character", "background"], suggested: ["character"], preserved: ["partner"], unsupported: [], wording: { character: "캐릭터 수정" } } : { engineConfigured: true, engineHost: null }))));
     render(<AiSidePanelHarness {...props({ id: "bg", role: "chat_background", kind: "image" })} />);
     fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "더 둥글게" } });
     fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
-    await screen.findByText("이 이미지들을 바꿀까요?");
+    await screen.findByText("이렇게 바꿀게요");
     await waitFor(() => expect((screen.getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true));
     expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
-    expect(screen.queryByText("이 이미지들을 바꿀까요?")).toBeNull();
+    expect(screen.queryByText("이렇게 바꿀게요")).toBeNull();
   });
 });
 
@@ -444,4 +444,12 @@ it("offers a selected role reset only when its AI original is available", async 
   await waitFor(() => expect(reset).toHaveBeenCalledWith("chat_background_color"));
   view.rerender(<AiSidePanel {...props} canResetAiRole={() => false} aiJob={result.current} />);
   expect(screen.queryByRole("button", { name: "AI 기본값으로 되돌리기" })).toBeNull();
+});
+
+it("never routes revision apply errors through generation retry", () => {
+  const hook = renderHook(() => useAiJob({ enabled: false }));
+  const retry = vi.fn();
+  render(<AiSidePanel {...createProps()} aiJob={{ ...hook.result.current, canRetry: true, generationFailure: null, error: "수정 결과를 적용하지 못했어요.", retry }} />);
+  expect(screen.queryByRole("button", { name: "재시도" })).toBeNull();
+  expect(retry).not.toHaveBeenCalled();
 });

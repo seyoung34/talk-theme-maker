@@ -4,12 +4,21 @@ import { isCanonicalRole, rolesVisibleOn, type CanonicalRole } from "@/lib/theme
 import { resolveRoleAlias } from "@/lib/theme/role/aliases";
 import type { EngineResultManifest } from "./manifest";
 
-export type AiProjectState = { schema: 1; jobId: string; appliedRevision: number; baseline: Record<string, string>; appliedAt: string; pendingRevisionId?: string; prompt?: string; quality?: number; applied?: { background: string } };
+export type AiThreadEntry = { id: string; at: string; kind: "user" | "plan" | "intent" | "result" | "note"; text: string; intent?: { status: string; targets: string[]; preserved: string[]; reason?: string; resolution: "pending" | "confirmed" | "edited" | "cancelled" | "expired" } };
+export function readAiThread(raw: unknown): AiThreadEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((_, index, all) => index === 0 || index >= all.length - 59).flatMap((v): AiThreadEntry[] => {
+    if (!v || typeof v !== "object" || typeof v.id !== "string" || typeof v.at !== "string" || !Number.isFinite(Date.parse(v.at)) || !["user", "plan", "intent", "result", "note"].includes(v.kind) || typeof v.text !== "string") return [];
+    const intent = v.intent && typeof v.intent === "object" && ["ready", "confirm", "unsupported", "nothing", "busy"].includes(v.intent.status) && Array.isArray(v.intent.targets) && Array.isArray(v.intent.preserved) && ["pending", "confirmed", "edited", "cancelled", "expired"].includes(v.intent.resolution) ? { status: v.intent.status, targets: v.intent.targets.filter((x: unknown) => typeof x === "string").slice(0, 6), preserved: v.intent.preserved.filter((x: unknown) => typeof x === "string").slice(0, 6), ...(typeof v.intent.reason === "string" ? { reason: v.intent.reason.slice(0, 400) } : {}), resolution: v.intent.resolution } : undefined;
+    return [{ id: v.id.slice(0, 100), at: v.at, kind: v.kind, text: v.text.slice(0, 1000), ...(intent ? { intent } : {}) }];
+  });
+}
+export type AiProjectState = { thread?: AiThreadEntry[]; schema: 1; jobId: string; appliedRevision: number; baseline: Record<string, string>; appliedAt: string; pendingRevisionId?: string; prompt?: string; quality?: number; applied?: { background: string } };
 export function readAiProject(raw: unknown): AiProjectState | undefined {
   if (!raw || typeof raw !== "object") return;
   const v = raw as AiProjectState;
   if (v.schema !== 1 || typeof v.jobId !== "string" || !v.jobId || !Number.isSafeInteger(v.appliedRevision) || v.appliedRevision < 1 || typeof v.appliedAt !== "string" || !Number.isFinite(Date.parse(v.appliedAt)) || !v.baseline || typeof v.baseline !== "object" || Array.isArray(v.baseline) || Object.values(v.baseline).some(x => typeof x !== "string") || (v.pendingRevisionId !== undefined && typeof v.pendingRevisionId !== "string")) return;
-  return { ...(typeof v.prompt === "string" ? { prompt: v.prompt } : {}), ...(Number.isInteger(v.quality) && v.quality! >= 1 && v.quality! <= 4 ? { quality: v.quality } : {}), schema: 1, jobId: v.jobId, appliedRevision: v.appliedRevision, baseline: { ...v.baseline }, appliedAt: v.appliedAt, ...(v.pendingRevisionId ? { pendingRevisionId: v.pendingRevisionId } : {}), ...(typeof v.applied?.background === "string" && v.applied.background.length <= 200 ? { applied: { background: v.applied.background } } : {}) };
+  return { ...(Array.isArray(v.thread) ? { thread: readAiThread(v.thread) } : {}), ...(typeof v.prompt === "string" ? { prompt: v.prompt } : {}), ...(Number.isInteger(v.quality) && v.quality! >= 1 && v.quality! <= 4 ? { quality: v.quality } : {}), schema: 1, jobId: v.jobId, appliedRevision: v.appliedRevision, baseline: { ...v.baseline }, appliedAt: v.appliedAt, ...(v.pendingRevisionId ? { pendingRevisionId: v.pendingRevisionId } : {}), ...(typeof v.applied?.background === "string" && v.applied.background.length <= 200 ? { applied: { background: v.applied.background } } : {}) };
 }
 function stable(value: unknown): unknown {
   if (value instanceof Blob) return { size: value.size };

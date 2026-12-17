@@ -550,6 +550,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     openSystemSaveDialog, openSaveDialog, requestExport,
   };
   const ai = buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot: selectedSlotId ? selectedSlot : undefined, platform, templateId, flags: { showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn }, loginRequired: aiLoginRequired, openSettings: () => setAiSettingsOpen(true) });
+  ai.sidePanelProps.onBubbleEdit = () => {
+    const slot = slots.find(slot => slot.role === "bubble_me_1");
+    if (slot) nav.selectRailSlot(slot);
+    bridge.setAiPreview(null);
+    setMobileSheetMode("edit");
+  };
+
   const list: EditorListBindings = { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings: autoColors.contrastWarnings, adminAssetsWithPreview };
   const review = { showLocalReview, localReviewReport };
   const mobilePreviewClearance = `var(${mobileSheetLiveVar}, ${mobileSheetSnap === "collapsed" ? mobileSheetHeight.collapsed : mobileSheetHeight.half})`;

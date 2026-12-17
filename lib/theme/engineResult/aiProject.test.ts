@@ -55,3 +55,11 @@ it("protects explicit operator intent even when the value equals its baseline", 
   expect(restored.setBy?.chat_background_color).toBe("auto");
   expect(userModifiedRoles(restored, ai)).toEqual([]);
 });
+
+it("reads old projects and bounds sanitized additive thread", () => {
+  const old = { schema: 1, jobId: "job", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-18T00:00:00Z", prompt: "original" };
+  expect(readAiProject(old)).toEqual(old);
+  const entry = { id: "a", at: old.appliedAt, kind: "user", text: "revision" };
+  expect(readAiProject({ ...old, thread: [null, { ...entry, kind: "unknown" }, entry] })?.thread).toEqual([entry]);
+  expect(readAiProject({ ...old, thread: Array(80).fill(entry) })?.thread).toHaveLength(60);
+});
