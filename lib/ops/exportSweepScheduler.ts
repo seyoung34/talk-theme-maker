@@ -24,7 +24,7 @@ export type ScheduledOpsEnvironment = {
 };
 
 type ScheduledOperation = {
-  event: "daily_summary" | "ga4_correction" | "telegram_drain" | "export_sweep" | "generation_sweep";
+  event: "daily_summary" | "ga4_correction" | "ga4_snapshots" | "telegram_drain" | "export_sweep" | "generation_sweep";
   url: string;
 };
 
@@ -45,6 +45,7 @@ export async function runScheduledOps(
     ? [
       ...getGa4CorrectionUrls(controller.scheduledTime).map((url) => ({ event: "ga4_correction" as const, url })),
       { event: "daily_summary", url: getDailySummaryUrl(controller.scheduledTime) },
+      { event: "ga4_snapshots", url: `https://internal/api/internal/ops/ga4-snapshots?date=${getPreviousOpsDay(new Date(controller.scheduledTime))}` },
     ]
     : [
       { event: "telegram_drain", url: telegramDrainUrl },
@@ -66,9 +67,18 @@ export async function runScheduledOps(
       const disabledTelegramDrain = isDisabledTelegramDrain(operation, response, body);
 
       if (!response.ok && !disabledTelegramDrain) {
+        if (operation.event === "ga4_snapshots") {
+          console.error("[scheduled-ops] ga4_snapshots_failed", { status: response.status });
+          continue;
+        }
         failures.push(`${operation.event}_failed_http_${response.status}`);
       }
     } catch (error) {
+      // Optional analytics must not replay successful Telegram summaries.
+      if (operation.event === "ga4_snapshots") {
+        console.error("[scheduled-ops] ga4_snapshots_failed", { reason: "request_failed" });
+        continue;
+      }
       failures.push(
         error instanceof Error
           ? `${operation.event}_failed_${error.message}`
