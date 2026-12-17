@@ -52,8 +52,12 @@ describe("SiteHeader", () => {
       user: kind === "non-admin" ? { email: "user@example.com" } : null, isAdmin: false,
     }), { status: kind === "server" ? 503 : 200, headers: { "Content-Type": "application/json" } }));
     render(<SiteHeader />);
-    await screen.findByRole("button", { name: "로그인 메뉴 열기" });
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    if (kind === "non-admin") {
+      await screen.findByRole("button", { name: "계정 메뉴 열기" });
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: "로그인 메뉴 열기" }));
+      await screen.findByText("로그인이 필요해요");
+    }
     expect(isInternalTraffic()).toBe(true);
   });
 
