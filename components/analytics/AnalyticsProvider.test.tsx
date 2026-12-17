@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
-import AnalyticsProvider, { landingConsentDelayMs } from "@/components/analytics/AnalyticsProvider";
+import AnalyticsProvider, { landingConsentDelayMs, editorConsentDelayMs } from "@/components/analytics/AnalyticsProvider";
 import { analyticsConsentStorageKey } from "@/lib/analytics/ga4";
 
 let pathname = "/template";
@@ -25,6 +25,7 @@ describe("AnalyticsProvider", () => {
 
   afterEach(() => {
     cleanup();
+    document.getElementById("talktheme-ga4")?.remove();
     vi.useRealTimers();
   });
 
@@ -85,25 +86,42 @@ describe("AnalyticsProvider", () => {
     expect(gtag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({ page_path: "/template" }));
   });
 
-  it("hides consent controls on the editor route without changing saved consent", async () => {
+  it.each(["granted", "denied"])("hides floating editor settings for saved %s consent", async (savedConsent) => {
     pathname = "/edit";
-    window.localStorage.setItem(analyticsConsentStorageKey, "granted");
-
+    window.localStorage.setItem(analyticsConsentStorageKey, savedConsent);
     render(createElement(AnalyticsProvider));
-
-    await waitFor(() => expect(gtag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({ page_path: "/edit" })));
+    await act(async () => {});
     expect(screen.queryByRole("button", { name: "분석 쿠키 설정" })).toBeNull();
-    expect(window.localStorage.getItem(analyticsConsentStorageKey)).toBe("granted");
+    expect(screen.queryByRole("dialog", { name: "분석 쿠키 동의" })).toBeNull();
+    expect(window.localStorage.getItem(analyticsConsentStorageKey)).toBe(savedConsent);
+    if (savedConsent === "granted") {
+      expect(gtag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({ page_path: "/edit" }));
+    }
+  });
+
+  it.each(["동의", "거부"])("hides editor consent controls after choosing %s", async (choice) => {
+    pathname = "/edit";
+    vi.useFakeTimers();
+    render(createElement(AnalyticsProvider));
+    await act(async () => vi.advanceTimersByTime(editorConsentDelayMs));
+    fireEvent.click(screen.getByRole("button", { name: choice }));
+    expect(screen.queryByRole("dialog", { name: "분석 쿠키 동의" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "분석 쿠키 설정" })).toBeNull();
   });
 
   it("does not interrupt a direct editor visit when consent is undecided", async () => {
     pathname = "/edit";
 
+    vi.useFakeTimers();
     render(createElement(AnalyticsProvider));
+    expect(screen.queryByRole("dialog", { name: "분석 쿠키 동의" })).toBeNull();
+    expect(document.getElementById("talktheme-ga4")).toBeNull();
+    await act(async () => vi.advanceTimersByTime(editorConsentDelayMs));
+    expect(screen.getByRole("dialog", { name: "분석 쿠키 동의" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "동의" }));
+    expect(document.querySelectorAll("#talktheme-ga4")).toHaveLength(1);
+    expect(gtag).toHaveBeenCalledWith("event", "page_view", expect.objectContaining({ page_path: "/edit" }));
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "분석 쿠키 동의" })).toBeNull());
-    expect(screen.queryByRole("button", { name: "분석 쿠키 설정" })).toBeNull();
-    expect(gtag).not.toHaveBeenCalledWith("event", "page_view", expect.anything());
   });
 
   it("does not show analytics consent UI or send events on a preview origin", async () => {

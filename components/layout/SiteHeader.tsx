@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
 import { CircleUserRound, LayoutDashboard, LoaderCircle, LogIn, LogOut, UserRound, X } from "lucide-react";
-import { clearInternalTraffic, markInternalTraffic } from "@/lib/analytics/ga4";
+import { markInternalTraffic } from "@/lib/analytics/ga4";
 import type { SessionResponse } from "@/lib/billing/apiTypes";
 import { readJsonResponse } from "@/lib/shared/api/http";
 import { createClient } from "@/lib/supabase/client";
@@ -48,14 +48,12 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
         if (!active) return;
         setSession(payload);
         // 내부 사용자의 권위 있는 기준은 admin_profiles다. 관리자 확인 기기는 이후 방문부터
-        // 내부 트래픽으로 표시하되, 일반 사용자로 바뀌었거나 로그아웃한 기기는 표시를 지운다.
+        // 내부 트래픽으로 표시하되, 일반 계정 전환·로그아웃·일시적인 세션 오류에도 기기 표시는 유지한다.
         // `/admin` 경로 자체는 세션 왕복보다 먼저 보내는 첫 page_view도 별도로 내부 표시한다.
         if (payload.isAdmin) markInternalTraffic();
-        else clearInternalTraffic();
       })
       .catch(() => {
         if (active) {
-          clearInternalTraffic();
           setSession({ user: null, isAdmin: false });
         }
       });
@@ -80,7 +78,6 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
       setSignOutError("로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       return;
     }
-    clearInternalTraffic();
     setSession({ user: null, isAdmin: false });
     setShowSignOutConfirm(false);
     router.replace("/login");
