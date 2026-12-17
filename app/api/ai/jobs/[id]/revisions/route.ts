@@ -49,7 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (reservation) {
       const revision = payload.revision as { id?: string } | undefined;
       if (payload.status === "queued" && revision?.id) await attachGeneration(reservation, revisionEngineKey(id, revision.id));
-      else if (["ready", "confirm", "unsupported", "nothing", "busy"].includes(String(payload.status))) await refundGeneration(reservation, "revision_not_queued");
+      else if (["ready", "confirm", "unsupported", "nothing", "busy"].includes(String(payload.status))) await refundGeneration(reservation, `revision_not_queued:${payload.status}`);
       else throw new Error("invalid_revision_response");
     }
     return json(payload, upstream.status);

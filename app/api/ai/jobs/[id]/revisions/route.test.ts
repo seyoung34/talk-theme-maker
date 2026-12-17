@@ -74,3 +74,10 @@ it("keeps reconciling other 503 responses", async () => {
   expect(billing.reconcileGeneration).toHaveBeenCalled();
   expect(billing.refundGeneration).not.toHaveBeenCalled();
 });
+
+it.each(["ready", "confirm", "unsupported", "nothing", "busy"])("records normal nonqueued %s refunds", async status => {
+  fetchMock.mockResolvedValue(Response.json({ status }));
+  expect((await post({ idempotencyKey: "rev-normal" })).status).toBe(200);
+  expect(billing.refundGeneration).toHaveBeenCalledWith(expect.anything(), `revision_not_queued:${status}`);
+  expect(billing.reconcileGeneration).not.toHaveBeenCalled();
+});

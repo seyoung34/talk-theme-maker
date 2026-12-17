@@ -219,7 +219,7 @@ export function useAiResultApply({
       for (const role of assembled.appliedRoles) baseline[role] = roleFingerprint(assembled.roleDraft, role);
       const chatSlot = assembled.manifest.slots[platform].find(slot => slot.role === "chat_background");
       const appliedBackground = chatSlot && "assetPath" in chatSlot ? assembled.manifest.backgroundCandidates?.find(candidate => candidate.assetPath === chatSlot.assetPath)?.id : undefined;
-      onAiProjectChange?.({ ...aiProject, prompt: staged.revision.instruction ?? aiProject.prompt, schema: 1, jobId: aiProject.jobId, appliedRevision: assembled.manifest.revision, baseline, appliedAt: new Date().toISOString(), ...(assembled.appliedRoles.includes("chat_background") && appliedBackground ? { applied: { background: appliedBackground } } : {}) });
+      onAiProjectChange?.({ ...aiProject, schema: 1, jobId: aiProject.jobId, appliedRevision: assembled.manifest.revision, baseline, appliedAt: new Date().toISOString(), ...(assembled.appliedRoles.includes("chat_background") && appliedBackground ? { applied: { background: appliedBackground } } : {}) });
       setOriginal(mergeRevisionIntoDraft(originalRef.current ?? assembled.incomingRoleDraft, assembled.incomingRoleDraft, assembled.changedRoles));
       retryContextRef.current = assembled.summary.bubbleFallback ? { manifest: assembled.manifest, files: staged.files, roles: assembled.changedRoles.filter(r => isBubbleRole(r) && !assembled.keptUserRoles.includes(r)) } : null;
       setBubbleFallback(assembled.summary.bubbleFallback); setLastSummary(assembled.summary);

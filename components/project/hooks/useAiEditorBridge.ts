@@ -58,6 +58,10 @@ export function useAiEditorBridge({
   const mobileAiSheetOpen = viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed";
   const panelOpen = viewportMode === "desktop" ? sidePanelOpen : mobileAiSheetOpen;
   const aiJob = useAiJob({ restoredProject: aiProject, enabled, panelOpen, platform });
+  useEffect(() => {
+    const current = aiProjectRef.current;
+    if (current && current.jobId === aiJob.threadJobId && aiJob.thread.length && JSON.stringify(current.thread) !== JSON.stringify(aiJob.thread)) changeAiProject({ ...current, thread: aiJob.thread });
+  }, [aiJob.thread, aiJob.threadJobId, aiProject?.jobId, changeAiProject]);
   const aiPanelVisible = showAiSettings && roleDraftEnabled && panelOpen;
 
   const panelWasOpen = useRef(false);

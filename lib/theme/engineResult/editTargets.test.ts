@@ -21,5 +21,5 @@ describe("edit targets", () => {
     expect(roleLabelKo("unknown_role")).toBe("unknown_role");
   });
   it("keeps colors directly editable", () => expect(chipForSlot(slot("passcode_color", "color"), ai).kind).toBe("direct"));
-  it("explains engine unsupported responses", () => expect(unsupportedTargetGuide("bubble")).toContain("한 그림"));
+  it("explains engine unsupported responses", () => expect(unsupportedTargetGuide("bubble")).toContain("말풍선 슬롯"));
 });
