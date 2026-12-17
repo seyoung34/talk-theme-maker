@@ -6,6 +6,7 @@ import {
   summarizeJobProgress,
 } from "@/lib/theme/engineResult/client";
 import { Check, ChevronDown, Circle, Loader2, Minus, X } from "lucide-react";
+import type { Dispatch, SetStateAction } from "react";
 
 function renderStepIcon(status: string) {
   if (status === "running") return <Loader2 />;
@@ -27,7 +28,7 @@ function getStepStatusLabel(status: string): string {
 type Props = {
   aiJob: UseAiJobReturn;
   stepsExpanded: boolean;
-  setStepsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
+  setStepsExpanded: Dispatch<SetStateAction<boolean>>;
   stepsDetailsId: string;
 };
 export function AiGenerationProgress({ aiJob, stepsExpanded, setStepsExpanded, stepsDetailsId }: Props) {

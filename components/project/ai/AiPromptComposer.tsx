@@ -8,6 +8,8 @@ import type { UseAiJobReturn } from "@/components/project/hooks/useAiJob";
 import { MAX_REFERENCES } from "@/lib/theme/engineResult/referenceLimits";
 import { AlertTriangle, ArrowUp, Loader2, Plus, RotateCcw, X } from "lucide-react";
 import {
+  type Dispatch,
+  type SetStateAction,
   type ChangeEvent,
   type FormEvent,
   type KeyboardEvent
@@ -18,9 +20,9 @@ import type { AiSidePanelProps } from "../AiSidePanel";
 type Props = Pick<AiSidePanelProps, "aiJob" | "aiProject" | "applying"> & {
   conceptId: string;
   concept: string;
-  setConcept: React.Dispatch<React.SetStateAction<string>>;
+  setConcept: Dispatch<SetStateAction<string>>;
   files: File[];
-  setFiles: React.Dispatch<React.SetStateAction<File[]>>;
+  setFiles: Dispatch<SetStateAction<File[]>>;
   previews: string[];
   handleSubmit: (event: FormEvent) => void;
   handlePickFiles: (event: ChangeEvent<HTMLInputElement>) => void;
