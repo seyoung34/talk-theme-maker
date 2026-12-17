@@ -1,3 +1,4 @@
+import * as bubbleRecolor from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { useCallback, useRef, useState } from "react";
 import { act, renderHook } from "@testing-library/react";
@@ -498,4 +499,37 @@ it("restores one operator role from the reloaded staged AI result", async () => 
   await act(async () => { expect((await result.current.aiApply.resetAiRole("chat_background_color")).ok).toBe(true); });
   expect(result.current.roleDraft?.setBy?.chat_background_color).toBe("auto");
   expect(result.current.roleDraft?.colors.chat_background_color).not.toBe("#abcdef");
+});
+
+
+it.each([false, true])("revision recoloring excludes kept bubble roles and isolates render failure=%s", async (failRecolor) => {
+  const manifest = loadFixtureManifest();
+  const files = filesOf(manifest);
+  const composeBubbles: ComposeRoleBubblesFn = async draft => ({ ok: true, draft: composedBubblesToRoleDraft(draft, fakeComposedBubbleSet()) });
+  const { result } = renderApplyHarness({ composeBubbles });
+  await act(async () => { expect((await result.current.aiApply.applyEngineResult(manifest, files)).ok).toBe(true); });
+  const before = result.current.draft;
+  await act(async () => { result.current.replaceDraft({ ...before, setBy: { ...before.setBy, bubble_you_1: "operator" }, bubbleBodyStyle: { me: { fill: "#123456" } } }); });
+  const originalAppliedSelection = result.current.roleDraft!.selections.bubble_me_1;
+  const protectedUploads = result.current.roleDraft!.uploads.bubble_you_1;
+  const protectedSelection = result.current.roleDraft!.selections.bubble_you_1;
+  const guard = vi.spyOn(bubbleRecolor, "canRecolorBubbles").mockReturnValue(true);
+  const recolor = vi.spyOn(bubbleRecolor, "recolorBubbles").mockImplementation(async draft => {
+    if (failRecolor) throw new Error("canvas failed");
+    return draft;
+  });
+  try {
+    const revision = { instruction: "캐릭터 수정", id: "rev-colors", state: "succeeded" as const, targets: ["character" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+    const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: manifest.revision + 1 }, files, changedSlotIds: manifest.slots.android.filter(s => s.role.startsWith("bubble_")).map(s => s.slotId), since: manifest.revision, revision };
+    await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
+    expect(recolor).toHaveBeenCalledOnce();
+    expect(recolor.mock.calls[0][2]).toEqual(expect.arrayContaining(["bubble_me_1", "bubble_me_2", "bubble_you_2"]));
+    expect(recolor.mock.calls[0][2]).not.toContain("bubble_you_1");
+    expect(result.current.roleDraft!.uploads.bubble_you_1).toEqual(protectedUploads);
+    expect(result.current.roleDraft!.selections.bubble_you_1).toBe(protectedSelection);
+    expect(result.current.roleDraft!.setBy?.bubble_you_1).toBe("operator");
+    expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
+    expect(result.current.roleDraft!.selections.bubble_me_1).not.toBe(originalAppliedSelection);
+    expect(result.current.roleDraft!.bubble.bodyStyle).toEqual({ me: { fill: "#123456" } });
+  } finally { guard.mockRestore(); recolor.mockRestore(); }
 });

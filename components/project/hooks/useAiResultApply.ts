@@ -213,9 +213,15 @@ export function useAiResultApply({
         assembled.roleDraft = mergeRevisionIntoDraft(latest, assembled.incomingRoleDraft, assembled.appliedRoles);
         assembled.platformView = projectDraftToPlatform(assembled.roleDraft, platform).draft;
       }
-      if (assembled.roleDraft.bubble.bodyStyle && canRecolorBubbles(assembled.roleDraft) && assembled.appliedRoles.some(isBubbleRole)) {
-        assembled.roleDraft = await recolorBubbles(assembled.roleDraft, assembled.roleDraft.bubble.bodyStyle);
-        assembled.platformView = projectDraftToPlatform(assembled.roleDraft, platform).draft;
+      const recolorRoles = assembled.appliedRoles.filter(isBubbleRole).filter(role => !assembled.keptUserRoles.includes(role));
+      if (assembled.roleDraft.bubble.bodyStyle && recolorRoles.length && canRecolorBubbles(assembled.roleDraft, recolorRoles)) {
+        try {
+          const recolored = await recolorBubbles(assembled.roleDraft, assembled.roleDraft.bubble.bodyStyle, recolorRoles);
+          assembled.platformView = projectDraftToPlatform(recolored, platform).draft;
+          assembled.roleDraft = recolored;
+        } catch {
+          // Keep the successfully assembled revision and its style override for a later retry.
+        }
       }
       const snapshot = { roleDraft: latest ?? initial, view: getDraft(), platform, aiProject, originalRoleDraft: originalRef.current ?? undefined };
       undoSnapshotRef.current = snapshot; setUndoSnapshot(snapshot);

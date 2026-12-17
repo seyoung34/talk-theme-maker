@@ -24,6 +24,20 @@ describe("recolor canonical bubbles", () => {
    expect(draft.uploads).toEqual({});
    expect((await recolorBubbles(result)).bubble.bodyStyle).toBeUndefined();
  });
+ it("renders only applied roles and preserves protected uploads and settings", async () => {
+   const draft = source();
+   draft.uploads.bubble_you_1 = [{ id: "protected", file: new File(["manual"], "manual.png"), source: "user" }];
+   draft.selections.bubble_you_1 = "protected";
+   draft.bubble.flipX.bubble_you_1 = true;
+   // Missing source on a protected role must not prevent rendering an applied role.
+   delete draft.bubble.designs.bubble_you_2;
+   const result = await recolorBubbles(draft, { me: { fill: "#000" } }, ["bubble_me_1"]);
+   expect(result.uploads.bubble_you_1).toEqual(draft.uploads.bubble_you_1);
+   expect(result.selections.bubble_you_1).toBe("protected");
+   expect(result.bubble.flipX.bubble_you_1).toBe(true);
+   expect(result.uploads.bubble_me_1).toHaveLength(1);
+   expect(result.uploads.bubble_me_2).toBeUndefined();
+ });
  it("guards missing or integrated inputs and missing layer files", async () => {
    expect(canRecolorBubbles(createEmptyRoleDraft())).toBe(false);
    const draft = source();

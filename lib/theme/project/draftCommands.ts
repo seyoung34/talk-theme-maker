@@ -446,6 +446,13 @@ export function applyDraftCommand(draft: ThemeDraft, command: DraftCommand, ctx:
       const slot = findSlot(command.slotId);
       if (!slot) return unchanged(draft);
       const next = applyBubbleDesignToDraft(draft, slot, ctx.slots, command.result, command.decorationFiles, ctx.now);
+      // Only an explicit full-builder apply replaces the side's color override.
+      // The shared rendering helper also serves AI composition and recoloring.
+      if (next.bubbleBodyStyle?.[command.result.spec.side]) {
+        const bodyStyle = { ...next.bubbleBodyStyle };
+        delete bodyStyle[command.result.spec.side];
+        next.bubbleBodyStyle = Object.keys(bodyStyle).length ? bodyStyle : undefined;
+      }
       const roles: ThemeResourceRole[] = [slot.role];
       if (command.result.spec.design.syncTextColorOnApply) roles.push(command.result.spec.side === "me" ? "chat_bubble_me_color" : "chat_bubble_you_color");
       return withTouched(next, roles);
