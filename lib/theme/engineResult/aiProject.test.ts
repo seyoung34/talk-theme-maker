@@ -61,5 +61,16 @@ it("reads old projects and bounds sanitized additive thread", () => {
   expect(readAiProject(old)).toEqual(old);
   const entry = { id: "a", at: old.appliedAt, kind: "user", text: "revision" };
   expect(readAiProject({ ...old, thread: [null, { ...entry, kind: "unknown" }, entry] })?.thread).toEqual([entry]);
-  expect(readAiProject({ ...old, thread: Array(80).fill(entry) })?.thread).toHaveLength(60);
+  expect(readAiProject({ ...old, thread: Array.from({ length: 80 }, (_, id) => ({ ...entry, id: String(id) })) })?.thread).toHaveLength(60);
+});
+
+it("drops empty sanitized threads and bounds intent strings after ID dedupe", () => {
+  const base = { schema: 1, jobId: "job", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-18T00:00:00Z", prompt: "original" };
+  for (const thread of [[], [null, { kind: "unknown" }]]) expect(readAiProject({ ...base, thread })).not.toHaveProperty("thread");
+  const entry = { id: "same", at: base.appliedAt, kind: "intent", text: "first", intent: { status: "ready", resolution: "pending", targets: ["x".repeat(200)], preserved: ["y".repeat(200)] } };
+  const thread = readAiProject({ ...base, thread: [entry, { ...entry, text: "duplicate" }] })?.thread;
+  expect(thread).toHaveLength(1);
+  expect(thread?.[0].text).toBe("first");
+  expect(thread?.[0].intent?.targets[0]).toHaveLength(100);
+  expect(thread?.[0].intent?.preserved[0]).toHaveLength(100);
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { openAiBubbleEditor } from "./aiBubbleEdit";
+
 import { saveLastPlatform } from "@/components/project/lastPlatform";
 import { bubbleVariantFromRole } from "@/components/project/slotRoles";
 import { getSlotCapabilities } from "@/components/project/slotCapabilities";
@@ -549,14 +551,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     requestExit: exitGuard.requestExit,
     openSystemSaveDialog, openSaveDialog, requestExport,
   };
-  const ai = buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot: selectedSlotId ? selectedSlot : undefined, platform, templateId, flags: { showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn }, loginRequired: aiLoginRequired, openSettings: () => setAiSettingsOpen(true) });
-  ai.sidePanelProps.onBubbleEdit = () => {
-    const slot = slots.find(slot => slot.role === "bubble_me_1");
-    if (slot) nav.selectRailSlot(slot);
-    bridge.setAiPreview(null);
-    setMobileSheetMode("edit");
-  };
-
+  const onBubbleEdit = () => openAiBubbleEditor({ slots, selectSlot: nav.selectRailSlot, clearPreview: () => bridge.setAiPreview(null), setMode: setMobileSheetMode, setSnap: setMobileSheetSnap });
+  const ai = buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot: selectedSlotId ? selectedSlot : undefined, platform, templateId, flags: { showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn }, loginRequired: aiLoginRequired, openSettings: () => setAiSettingsOpen(true), onBubbleEdit });
   const list: EditorListBindings = { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings: autoColors.contrastWarnings, adminAssetsWithPreview };
   const review = { showLocalReview, localReviewReport };
   const mobilePreviewClearance = `var(${mobileSheetLiveVar}, ${mobileSheetSnap === "collapsed" ? mobileSheetHeight.collapsed : mobileSheetHeight.half})`;

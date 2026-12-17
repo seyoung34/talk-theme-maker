@@ -653,3 +653,38 @@ it("keeps the original prompt and accumulates ready intent and revision text", a
     expect(hook.result.current.thread[2].intent?.resolution).toBe("edited");
   } finally { hook.unmount(); vi.clearAllMocks(); }
 });
+
+it.each([409, 503, 0])("rotates only closed revision keys and never duplicates retry user text: %s", async status => {
+  const client = await import("@/lib/theme/engineResult/client");
+  const request = vi.mocked(client.requestAiRevision);
+  request.mockReset();
+  request.mockRejectedValueOnce(status ? new client.AiEngineClientError("closed or unavailable", status) : new TypeError("offline"));
+  const hook = renderHook(() => useAiJob({ enabled: false }));
+  try {
+    await act(async () => { await hook.result.current.submitRevision({ jobId: "j", instruction: "one request" }, { appliedRevision: 1 }); });
+    const firstKey = request.mock.calls[0][1].idempotencyKey;
+    request.mockResolvedValueOnce({ httpStatus: 200, response: { status: "nothing", preserved: [] } });
+    await act(async () => { await hook.result.current.retryRevision(); });
+    if (status === 409) expect(request.mock.calls[1][1].idempotencyKey).not.toBe(firstKey);
+    else expect(request.mock.calls[1][1].idempotencyKey).toBe(firstKey);
+    expect(hook.result.current.thread.filter(entry => entry.kind === "user")).toHaveLength(1);
+  } finally { hook.unmount(); vi.clearAllMocks(); }
+});
+it.each(["succeeded", "failed"] as const)("deduplicates restored and repeated terminal revision entries: %s", async state => {
+  const client = await import("@/lib/theme/engineResult/client");
+  const revision = { id: "repeat-rev", state, targets: [], preserved: [], createdAt: "2026-12-18T00:00:00Z", imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: 1, links: { manifest: "/manifest" } };
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ revisions: [revision] })));
+  const fixture = client.loadFixtureEngineResult();
+  vi.mocked(client.downloadAiJobResult).mockResolvedValue({ ...fixture, changes: { since: 1, slotIds: [] } });
+  const id = state === "failed" ? "rev-error-repeat-rev" : "rev-result-repeat-rev";
+  const project = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: {}, appliedAt: revision.createdAt, thread: [{ id, at: revision.createdAt, kind: "result" as const, text: "saved result" }] };
+  const hook = renderHook(() => useAiJob({ enabled: false, restoredProject: project }));
+  try {
+    for (let i = 0; i < 2; i++) {
+      act(() => hook.result.current.resumeRevision("j", revision.id, 1));
+      await waitFor(() => expect(hook.result.current.revisionPhase.phase).toBe(state === "failed" ? "failed" : "staged"));
+    }
+    expect(hook.result.current.thread.filter(entry => entry.id === id)).toHaveLength(1);
+    expect(hook.result.current.thread[0].text).toBe("saved result");
+  } finally { hook.unmount(); vi.unstubAllGlobals(); vi.clearAllMocks(); }
+});

@@ -424,9 +424,6 @@ export function AiSidePanel({
       void retry();
       return;
     }
-    if (concept.trim()) {
-      void submitConcept();
-    }
   };
 
   const handleApplyToEditor = async (overwriteRoles?: readonly CanonicalRole[]) => {
@@ -595,7 +592,7 @@ export function AiSidePanel({
                 <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : aiJob.generationFailure.kind === "paused" ? "잠시 쉬고 있어요. 조금 뒤에 같은 내용으로 다시 시도하거나, 그동안 템플릿으로 시작할 수도 있어요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
                 <Link href={buildTemplateHref(aiJob.submittedRequest?.concept, { safety: aiJob.generationFailure.kind === "safety" })} onClick={() => trackAnalyticsEvent("ai_failure_template_clicked", { failure_kind: aiJob.generationFailure!.kind })}>템플릿 둘러보기</Link>
               </div>}
-              {((canRetry && aiJob.generationFailure) || concept.trim()) && !isGenerating && (
+              {canRetry && aiJob.generationFailure && !isGenerating && (
                 <button
                   type="button"
                   onClick={handleRetry}

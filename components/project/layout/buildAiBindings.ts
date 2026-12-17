@@ -17,10 +17,11 @@ type Context = {
   flags: Pick<EditorAiBindings, "showAiEntry" | "showAiSettings" | "roleDraftEnabled" | "isSignedIn">;
   loginRequired: ReactNode;
   openSettings: () => void;
+  onBubbleEdit?: () => void;
 };
 
 /** AI 패널(데스크톱 drawer·모바일 시트)이 함께 읽는 값. 상태는 `useAiEditorBridge`·`useAiResultApply`가 가진다. */
-export function buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot, platform, templateId, flags, loginRequired, openSettings }: Context): EditorAiBindings {
+export function buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot, platform, templateId, flags, loginRequired, openSettings, onBubbleEdit }: Context): EditorAiBindings {
   return {
     ...flags,
     aiJob: bridge.aiJob,
@@ -28,6 +29,7 @@ export function buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot
     lastAiJobId: bridge.lastAiJobId,
     aiSummary: aiResultApply.lastSummary,
     sidePanelProps: {
+      onBubbleEdit,
       analyticsVisible: bridge.aiPanelVisible,
       canResetAiRole: aiResultApply.canResetAiRole,
       onResetAiRole: aiResultApply.resetAiRole,

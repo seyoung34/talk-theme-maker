@@ -453,3 +453,16 @@ it("never routes revision apply errors through generation retry", () => {
   expect(screen.queryByRole("button", { name: "재시도" })).toBeNull();
   expect(retry).not.toHaveBeenCalled();
 });
+
+it.each([false, true])("never exposes generation retry for an edit error with composer text, new generation=%s", newGeneration => {
+  cleanup();
+  const hook = renderHook(() => useAiJob({ enabled: false }));
+  const submit = vi.fn(), retry = vi.fn();
+  const project = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-18T00:00:00Z" };
+  render(<AiSidePanel {...createProps({ aiProject: newGeneration ? project : undefined })} aiJob={{ ...hook.result.current, canRetry: true, generationFailure: null, error: "적용/되돌리기/배경 편집 오류", submit, retry }} />);
+  if (newGeneration) fireEvent.click(screen.getByRole("button", { name: "새 테마로 만들기" }));
+  fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "남아 있는 입력" } });
+  expect(screen.queryByRole("button", { name: "재시도" })).toBeNull();
+  expect(submit).not.toHaveBeenCalled(); expect(retry).not.toHaveBeenCalled();
+  cleanup();
+});

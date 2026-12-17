@@ -217,10 +217,11 @@ function readActiveJob(now = Date.now()): ActiveJobRecord | null {
 export function useAiJob(options: UseAiJobOptions = {}) {
   const [threadJobId, setThreadJobId] = useState(options.restoredProject?.jobId);
   const [thread, setThread] = useState<AiThreadEntry[]>(options.restoredProject?.thread ?? (options.restoredProject?.prompt ? [{ id: "initial", at: options.restoredProject.appliedAt, kind: "user", text: options.restoredProject.prompt }] : []));
-  const appendThread = useCallback((kind: AiThreadEntry["kind"], text: string, intent?: AiThreadEntry["intent"]) => {
+  const appendThread = useCallback((kind: AiThreadEntry["kind"], text: string, intent?: AiThreadEntry["intent"], id = crypto.randomUUID()) => {
     setThread(prev => {
+      if (prev.some(entry => entry.id === id)) return prev;
       const previous = kind === "user" ? prev.map(entry => entry.intent?.resolution === "pending" ? { ...entry, intent: { ...entry.intent, resolution: "expired" as const } } : entry) : prev;
-      return [...previous, { id: crypto.randomUUID(), at: new Date().toISOString(), kind, text, ...(intent ? { intent } : {}) }].filter((_, index, all) => index === 0 || index >= all.length - 59);
+      return [...previous, { id, at: new Date().toISOString(), kind, text, ...(intent ? { intent } : {}) }].filter((_, index, all) => index === 0 || index >= all.length - 59);
     });
   }, []);
   const resolveIntent = useCallback((resolution: "confirmed" | "edited" | "cancelled") => {
@@ -309,7 +310,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         const revision = status.revisions?.find((r) => r.id === revisionId);
         if (!revision) throw new Error("수정 기록을 찾지 못했어요.");
         if (revision.state === "failed") {
-          appendThread("result", revision.failures[0]?.whatKo ?? "수정에 실패했어요.");
+          appendThread("result", revision.failures[0]?.whatKo ?? "수정에 실패했어요.", undefined, `rev-error-${revision.id}`);
           revisionReporter.current?.("failed");
           setRevisionPhase({ phase: "failed", message: `${revision.failures[0]?.whatKo ?? "수정에 실패했어요."} 사용한 크레딧이 있다면 자동 환불됩니다.`, revision }); return;
         }
@@ -333,7 +334,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
             if (blob) cached.set(asset.sha256, blob);
           }
           revisionCache.current = { jobId, files: cached };
-          appendThread("result", "수정 결과를 준비했어요.");
+          appendThread("result", "수정 결과를 준비했어요.", undefined, `rev-result-${revision.id}`);
           revisionReporter.current?.("ready");
           setRevisionPhase({ phase: "staged", staged: { jobId, revision, manifest: result.manifest, files: result.files, changedSlotIds: result.changes.slotIds, since: result.changes.since } });
           setUnreadReady(!panelOpenRef.current); return;
@@ -348,14 +349,14 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     };
     void poll();
   }, [appendThread]);
-  const sendRevision = useCallback(async (input: AiRevisionInput, opts: RevisionOptions, key: string): Promise<boolean> => {
+  const sendRevision = useCallback(async (input: AiRevisionInput, opts: RevisionOptions, key: string, isRetry = false): Promise<boolean> => {
     cancelRevisionPolling();
     hydrationController.current?.abort();
     const epoch = revisionEpoch.current;
     lastRevisionRef.current = { input, opts, key };
     setRevisionPhase({ phase: "asking" });
     setCanRetry(false);
-    if (!input.confirmedKinds?.length) appendThread("user", input.instruction);
+    if (!isRetry && !input.confirmedKinds?.length) appendThread("user", input.instruction);
     try {
       const { jobId, ...body } = input;
       const { response } = await requestAiRevision(jobId, { ...body, dryRun: !input.confirmedKinds?.length, idempotencyKey: key });
@@ -376,7 +377,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       return true;
     } catch (cause) {
       // The paused request was refunded and closed server-side; reusing its key would hit "종료된 요청" (409).
-      if (cause instanceof AiEngineClientError && cause.code === "AI_INTAKE_PAUSED" && lastRevisionRef.current?.key === key) lastRevisionRef.current = { input, opts, key: `rev-${crypto.randomUUID()}` };
+      if (cause instanceof AiEngineClientError && (cause.code === "AI_INTAKE_PAUSED" || cause.status === 409) && lastRevisionRef.current?.key === key) lastRevisionRef.current = { input, opts, key: `rev-${crypto.randomUUID()}` };
       if (epoch === revisionEpoch.current) { const report = revisionReporter.current ?? createRevisionResultReporter(); report("failed", classifyAiFailure(cause instanceof AiEngineClientError ? { code: cause.code, status: cause.status } : { network: true })); }
       if (epoch === revisionEpoch.current) { appendThread("result", cause instanceof Error ? cause.message : "수정 요청에 실패했어요."); setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 요청에 실패했어요." }); }
       return false;
@@ -389,7 +390,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   }, [submitRevision]);
   const retryRevision = useCallback(() => {
     const last = lastRevisionRef.current;
-    return last ? sendRevision(last.input, last.opts, last.key) : Promise.resolve(false);
+    return last ? sendRevision(last.input, last.opts, last.key, true) : Promise.resolve(false);
   }, [sendRevision]);
   const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number) => {
     revisionReporter.current = revisionReporters.current.get(revisionId) ?? createRevisionResultReporter();
