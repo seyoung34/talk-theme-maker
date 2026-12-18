@@ -338,12 +338,13 @@ describe("AI followup controls", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
     render(<AiSidePanelHarness {...props({ id: "main", role: "main_background", kind: "image" })} />);
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
-    expect(screen.getByLabelText("테마 컨셉")).toBeTruthy();
+    expect(screen.getByPlaceholderText("무엇을 바꿀까요?")).toBeTruthy();
+    expect(screen.queryByLabelText("참고 사진 첨부")).toBeNull();
     expect(screen.getByText(/홈 배경은 아직/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "생성 요청" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "더 둥글게" } });
     fireEvent.click(screen.getByRole("button", { name: "칩 빼기" }));
-    expect((screen.getByRole("button", { name: "생성 요청" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it.each([["tab_icon_friends", "탭 아이콘"], ["theme_icon", "프로필"], ["passcode_background", "잠금 화면"]])("treats %s as an editable target chip", (role, label) => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ engineConfigured: false, engineHost: null }))));
@@ -381,7 +382,7 @@ describe("AI followup controls", () => {
     vi.stubGlobal("fetch", vi.fn(async input => new Response(JSON.stringify(String(input).endsWith("/revisions") ? { status: "confirm", reason: "ambiguous", options: ["character", "background"], suggested: ["character"], preserved: ["partner"], unsupported: [], wording: { character: "캐릭터 수정" } } : { engineConfigured: true, engineHost: null }))));
     render(<AiSidePanelHarness {...props({ id: "bg", role: "chat_background", kind: "image" })} />);
     fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "더 둥글게" } });
-    fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
+    fireEvent.click(screen.getByRole("button", { name: "수정 요청" }));
     await screen.findByText("이렇게 바꿀게요");
     await waitFor(() => expect((screen.getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true));
     expect((screen.getAllByRole("checkbox")[1] as HTMLInputElement).checked).toBe(false);

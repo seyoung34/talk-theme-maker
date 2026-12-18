@@ -30,6 +30,7 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
   }, [staged, current, ai, platform, templateId, overwrite]);
   useEffect(() => { onPreview(showNew && result?.ok ? result.platformView : null); return () => onPreview(null); }, [showNew, result, onPreview]);
   return <section aria-label="AI 수정 비교" className="grid min-w-0 gap-3 break-words p-4 [&_button]:min-h-11 [&_label]:min-h-11">
+    {"revision" in staged && <p role="status">{(staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]) === 0 ? "무료 수정 1회 사용" : (staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]) != null ? `${staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]}크레딧 사용` : "이번 수정의 사용 내역은 크레딧 내역에서 확인해 주세요."}</p>}
     <div><button type="button" aria-pressed={!showNew} onClick={() => setShowNew(false)}>지금</button> / <button type="button" aria-pressed={showNew} onClick={() => setShowNew(true)}>새 버전</button></div>
     {!result ? <p>비교 준비 중</p> : !result.ok ? <p role="alert">{result.issues.join(" ")}</p> : <>
       <p>바뀐 요소</p>{result.changedRoles.map(role => <div key={role}>{roleLabelKo(role)}<RoleThumbnail draft={current} role={role} label="이전" /><RoleThumbnail draft={result.incomingRoleDraft} role={role} label="새 버전" /></div>)}
@@ -41,6 +42,7 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
     {"revision" in staged && staged.revision.state === "partial" && <p>일부 요소만 새 버전이에요.</p>}
     {"revision" in staged && staged.revision.failures.map((f,i) => <p key={i}>{f.whatKo}</p>)}
     <button type="button" disabled={applying} onClick={() => { trackAiInteraction("ai_compare_dismissed", { kind }); onDismiss(); }}>적용 안 함</button>
+    {"revision" in staged && <p className="text-xs">적용하지 않아도 마지막 수정 결과는 나중에 다시 볼 수 있어요.</p>}
   </section>;
 }
 function RoleThumbnail({ draft, role, label }: { draft: RoleDraft; role: CanonicalRole; label: string }) {

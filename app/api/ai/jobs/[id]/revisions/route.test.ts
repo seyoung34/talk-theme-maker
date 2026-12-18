@@ -9,7 +9,7 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   billing.findGeneration.mockResolvedValue({ id: "parent" });
-  billing.reserveGeneration.mockResolvedValue({ id: "db-revision", status: "reserved" });
+  billing.reserveGeneration.mockResolvedValue({ id: "db-revision", status: "reserved", credit_cost: 1 });
   vi.mocked(proxy.requireAiPilotAccess).mockResolvedValue({ ok: true, ownerRef: "test" });
   vi.mocked(proxy.getEngineConfig).mockReturnValue({ baseUrl: "http://engine.invalid", token: null, host: null });
   vi.stubGlobal("fetch", fetchMock); fetchMock.mockReset();
@@ -80,4 +80,23 @@ it.each(["ready", "confirm", "unsupported", "nothing", "busy"])("records normal 
   expect((await post({ idempotencyKey: "rev-normal" })).status).toBe(200);
   expect(billing.refundGeneration).toHaveBeenCalledWith(expect.anything(), `revision_not_queued:${status}`);
   expect(billing.reconcileGeneration).not.toHaveBeenCalled();
+});
+
+
+it("finishes confirmed dispatch and attaches after the client disconnects", async () => {
+ const controller = new AbortController();
+ fetchMock.mockImplementation(async (_url, init) => {
+   controller.abort();
+   expect(init.signal.aborted).toBe(false);
+   return Response.json({ status: "queued", revision: { id: "survived" } }, { status: 202 });
+ });
+ const response = await route.POST(new Request("http://local.invalid", { method: "POST", signal: controller.signal, body: JSON.stringify({ idempotencyKey: "rev-disconnect" }) }), { params: Promise.resolve({ id: "job-1" }) });
+ expect(response.status).toBe(202);
+ expect(billing.attachGeneration).toHaveBeenCalledWith(expect.anything(), "job-1:survived");
+});
+
+it("returns the reserved charge so the UI never guesses billing from config", async () => {
+ fetchMock.mockResolvedValue(Response.json({ status: "queued", revision: { id: "charged" } }, { status: 202 }));
+ const response = await post({ idempotencyKey: "rev-charge" });
+ expect(await response.json()).toMatchObject({ chargedCredits: 1 });
 });

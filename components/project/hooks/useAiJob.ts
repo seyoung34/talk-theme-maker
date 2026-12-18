@@ -20,7 +20,8 @@ import {
   type EngineProgress,
   type EngineProgressReady,
 } from "@/lib/theme/engineResult/client";
-import type { AiThreadEntry } from "@/lib/theme/engineResult/aiProject";
+import { revisionReasonKo, type AiThreadEntry } from "@/lib/theme/engineResult/aiProject";
+import { revisionSnapshot } from "@/lib/theme/engineResult/revisionSnapshot";
 import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { aiActiveJobStorageKey } from "@/components/project/aiStartHandoff";
 
@@ -30,15 +31,15 @@ import { createFirstPreviewReporter, createRevisionResultReporter, trackAiIntera
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 export type AiJobRequestMode = "create" | "followup";
 export type AiRevisionInput = { jobId: string; instruction: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[] };
-export type AiRevisionStaged = { jobId: string; revision: EngineRevisionSummary; manifest: EngineResultManifest; files: Map<string, Blob>; changedSlotIds: string[]; since: number };
+export type AiRevisionStaged = { jobId: string; revision: EngineRevisionSummary; manifest: EngineResultManifest; files: Map<string, Blob>; changedSlotIds: string[]; since: number; chargedCredits?: number };
 export type AiRevisionPhase =
   | { phase: "idle" | "asking" }
   | { phase: "confirm"; input: AiRevisionInput; response: Extract<EngineRevisionResponse, { status: "confirm" | "ready" }> }
   | { phase: "answered"; input: AiRevisionInput; response: Extract<EngineRevisionResponse, { status: "unsupported" | "nothing" | "busy" }> }
-  | { phase: "running" | "downloading"; revision: EngineRevisionSummary }
+  | { phase: "running" | "downloading"; revision: EngineRevisionSummary; chargedCredits?: number }
   | { phase: "staged"; staged: AiRevisionStaged }
   | { phase: "failed"; status?: number; message: string; revision?: EngineRevisionSummary };
-type RevisionOptions = { appliedRevision: number; reuse?: ReadonlyMap<string, Blob> };
+type RevisionOptions = { appliedRevision: number; chargedCredits?: number; reuse?: ReadonlyMap<string, Blob> };
 
 export type AiJobSubmitPayload = {
   styleTemplateId?: string;
@@ -303,6 +304,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const pollRevision = useCallback((jobId: string, revisionId: string, opts: RevisionOptions) => {
     const epoch = revisionEpoch.current;
     let attempt = 0;
+    let errors = 0;
     const poll = async () => {
       try {
         const status = await getAiJobStatus(jobId);
@@ -310,6 +312,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         const revision = status.revisions?.find((r) => r.id === revisionId);
         if (!revision) throw new Error("수정 기록을 찾지 못했어요.");
         if (revision.state === "failed") {
+          if (lastRevisionRef.current) lastRevisionRef.current = { ...lastRevisionRef.current, key: `rev-${crypto.randomUUID()}` };
           appendThread("result", revision.failures[0]?.whatKo ?? "수정에 실패했어요.", undefined, `rev-error-${revision.id}`);
           revisionReporter.current?.("failed");
           setRevisionPhase({ phase: "failed", message: `${revision.failures[0]?.whatKo ?? "수정에 실패했어요."} 사용한 크레딧이 있다면 자동 환불됩니다.`, revision }); return;
@@ -336,20 +339,29 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           revisionCache.current = { jobId, files: cached };
           appendThread("result", "수정 결과를 준비했어요.", undefined, `rev-result-${revision.id}`);
           revisionReporter.current?.("ready");
-          setRevisionPhase({ phase: "staged", staged: { jobId, revision, manifest: result.manifest, files: result.files, changedSlotIds: result.changes.slotIds, since: result.changes.since } });
+          setRevisionPhase({ phase: "staged", staged: { jobId, revision, manifest: result.manifest, files: result.files, changedSlotIds: result.changes.slotIds, since: result.changes.since, chargedCredits: opts.chargedCredits } });
           setUnreadReady(!panelOpenRef.current); return;
         }
-        setRevisionPhase({ phase: "running", revision });
+        errors = 0;
+        setRevisionPhase({ phase: "running", revision, chargedCredits: opts.chargedCredits });
         const delay = Math.min(5000, 3000 + Math.floor(++attempt / 3) * 1000) * (document.hidden ? 2 : 1);
         revisionTimer.current = setTimeout(() => { void poll(); }, delay);
       } catch (cause) {
+        if (epoch !== revisionEpoch.current) return;
+        if ((!(cause instanceof AiEngineClientError) || cause.status >= 500) && errors < 3) {
+          revisionTimer.current = setTimeout(() => { void poll(); }, 1000 * 2 ** errors++);
+          return;
+        }
         if (epoch === revisionEpoch.current) revisionReporter.current?.("failed", classifyAiFailure(cause instanceof AiEngineClientError ? { code: cause.code, status: cause.status } : { network: true }));
         if (epoch === revisionEpoch.current) setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 상태를 확인하지 못했어요." });
       }
     };
     void poll();
   }, [appendThread]);
+  const revisionSending = useRef(false);
   const sendRevision = useCallback(async (input: AiRevisionInput, opts: RevisionOptions, key: string, isRetry = false): Promise<boolean> => {
+    if (revisionSending.current) return false;
+    revisionSending.current = true;
     cancelRevisionPolling();
     hydrationController.current?.abort();
     const epoch = revisionEpoch.current;
@@ -361,17 +373,19 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       const { jobId, ...body } = input;
       const { response } = await requestAiRevision(jobId, { ...body, dryRun: !input.confirmedKinds?.length, idempotencyKey: key });
       if (epoch !== revisionEpoch.current) return false;
-      appendThread(response.status === "queued" ? "result" : "intent", response.status === "confirm" ? response.reason : response.status === "ready" ? response.targets.map(k => editableKindLabels[k]).join(", ") + " 바꾸기" : response.status === "queued" ? "수정을 시작했어요." : response.status === "unsupported" ? "AI로 바꿀 수 없는 항목이에요." : response.status === "nothing" ? "바꿀 대상을 찾지 못했어요." : "이미지를 바꾸는 중이에요.", response.status === "queued" ? undefined : { status: response.status, targets: response.status === "confirm" ? response.suggested : response.status === "ready" ? response.targets : [], preserved: "preserved" in response ? response.preserved : [], reason: response.status === "confirm" ? response.reason : undefined, resolution: "pending" });
+      appendThread(response.status === "queued" ? "result" : "intent", response.status === "confirm" ? revisionReasonKo(response.reason) : response.status === "ready" ? response.targets.map(k => editableKindLabels[k]).join(", ") + " 바꾸기" : response.status === "queued" ? "수정을 시작했어요." : response.status === "unsupported" ? "AI로 바꿀 수 없는 항목이에요." : response.status === "nothing" ? "바꿀 대상을 찾지 못했어요." : "이미지를 바꾸는 중이에요.", response.status === "queued" ? undefined : { status: response.status, targets: response.status === "confirm" ? response.suggested : response.status === "ready" ? response.targets : [], preserved: "preserved" in response ? response.preserved : [], reason: response.status === "confirm" ? revisionReasonKo(response.reason) : undefined, resolution: "pending" });
       if (response.status !== "queued" && lastRevisionRef.current) lastRevisionRef.current.key = `rev-${crypto.randomUUID()}`;
       if (response.status === "confirm" || response.status === "ready") setRevisionPhase({ phase: "confirm", input, response });
       else if (response.status === "queued") {
+        // The app reservation is authoritative; do not infer charges from stale config.
+        opts = { ...opts, chargedCredits: response.chargedCredits };
         if (!reportedRevisionIds.current.has(response.revision.id)) {
           reportedRevisionIds.current.add(response.revision.id);
           revisionReporter.current = revisionReporters.current.get(response.revision.id) ?? createRevisionResultReporter();
           revisionReporters.current.set(response.revision.id, revisionReporter.current);
           for (const target of response.revision.targets.length ? response.revision.targets : ["auto" as const]) trackAiInteraction("ai_revision_submitted", { target, platform: platformRef.current, has_references: false, revision_index: opts.appliedRevision + 1 });
         }
-        setRevisionPhase({ phase: "running", revision: response.revision });
+        setRevisionPhase({ phase: "running", revision: response.revision, chargedCredits: opts.chargedCredits });
         pollRevision(jobId, response.revision.id, opts);
       } else setRevisionPhase({ phase: "answered", input, response });
       return true;
@@ -382,6 +396,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       if (epoch === revisionEpoch.current) { appendThread("result", cause instanceof Error ? cause.message : "수정 요청에 실패했어요."); setRevisionPhase({ phase: "failed", status: cause instanceof AiEngineClientError ? cause.status : undefined, message: cause instanceof Error ? cause.message : "수정 요청에 실패했어요." }); }
       return false;
     }
+    finally { revisionSending.current = false; }
   }, [cancelRevisionPolling, pollRevision, appendThread]);
   const submitRevision = useCallback((input: AiRevisionInput, opts: RevisionOptions) => sendRevision(input, opts, `rev-${crypto.randomUUID()}`), [sendRevision]);
   const confirmRevision = useCallback((kinds: EditableKind[]) => {
@@ -392,11 +407,17 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     const last = lastRevisionRef.current;
     return last ? sendRevision(last.input, last.opts, last.key, true) : Promise.resolve(false);
   }, [sendRevision]);
-  const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number) => {
+  const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number, chargedCredits?: number) => {
     revisionReporter.current = revisionReporters.current.get(revisionId) ?? createRevisionResultReporter();
     revisionReporters.current.set(revisionId, revisionReporter.current);
-    cancelRevisionPolling(); hydrationController.current?.abort(); pollRevision(jobId, revisionId, { appliedRevision });
-  }, [cancelRevisionPolling, pollRevision, appendThread]);
+    cancelRevisionPolling(); hydrationController.current?.abort();
+    const epoch = revisionEpoch.current;
+    void revisionSnapshot<AiRevisionStaged>(jobId).then(saved => {
+      if (epoch !== revisionEpoch.current) return;
+      if (saved?.revision.id === revisionId) setRevisionPhase({ phase: "staged", staged: saved });
+      else pollRevision(jobId, revisionId, { appliedRevision, chargedCredits });
+    });
+  }, [cancelRevisionPolling, pollRevision]);
   const pauseRevisionPolling = useCallback(() => {
     cancelRevisionPolling();
     setRevisionPhase({ phase: "idle" });
@@ -783,6 +804,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   );
 
   return {
+    dismissRevision: clearRevision,
     thread, threadJobId, appendThread, resolveIntent,
     revisionPhase, submitRevision, confirmRevision, retryRevision, cancelRevisionPolling: pauseRevisionPolling, clearRevision, resumeRevision,
     generationFailure,

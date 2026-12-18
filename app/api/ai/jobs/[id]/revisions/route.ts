@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!body.value.dryRun) {
       reservation = await reserveGeneration(access.ownerRef, body.value.idempotencyKey!, "revision", parent.id);
       if (reservation.status === "refunded") return json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, 409);
-      if (reservation.engine_job_id) return json({ status: "queued", revision: {
+      if (reservation.engine_job_id) return json({ status: "queued", chargedCredits: reservation.credit_cost, revision: {
         id: revisionLocalId(id, reservation.engine_job_id), state: reservation.status === "settled" ? "succeeded" : "running",
         targets: [], preserved: [], createdAt: reservation.created_at,
         imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: 0,
@@ -30,7 +30,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!reservation.engine_job_id) await beginGenerationDispatch(reservation);
     }
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/revisions`, {
-      signal: request.signal,
+      signal: body.value.dryRun ? request.signal : undefined,
       method: "POST", headers: { ...await getEngineHeaders(access.ownerRef), "Content-Type": "application/json" },
       body: JSON.stringify(body.value), cache: "no-store",
     });
@@ -48,7 +48,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const payload = await readEngineJson(upstream) as Record<string, unknown>;
     if (reservation) {
       const revision = payload.revision as { id?: string } | undefined;
-      if (payload.status === "queued" && revision?.id) await attachGeneration(reservation, revisionEngineKey(id, revision.id));
+      if (payload.status === "queued" && revision?.id) {
+        await attachGeneration(reservation, revisionEngineKey(id, revision.id));
+        payload.chargedCredits = reservation.credit_cost;
+      }
       else if (["ready", "confirm", "unsupported", "nothing", "busy"].includes(String(payload.status))) await refundGeneration(reservation, `revision_not_queued:${payload.status}`);
       else throw new Error("invalid_revision_response");
     }

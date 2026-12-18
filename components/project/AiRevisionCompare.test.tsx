@@ -57,3 +57,12 @@ it.each(["tab_icon_chats_focused", "theme_icon", "passcode_indicator_1_checked"]
   fireEvent.click(await screen.findByRole("button", { name: "적용" }));
   expect(onApply).toHaveBeenCalledWith([]);
 });
+
+it.each([0, 1])("shows actual revision charge and keeps a recoverable dismissal: %s", chargedCredits => {
+ const staged = { jobId: "j", since: 1, chargedCredits, manifest: { revision: 2 }, files: new Map(), changedSlotIds: [], revision: { id: "r", noticesKo: [], failures: [], state: "partial" } } as unknown as Parameters<typeof AiRevisionCompare>[0]["staged"];
+ const dismiss = vi.fn();
+ render(<AiRevisionCompare staged={staged} current={createEmptyRoleDraft()} platform="android" templateId="basic" onPreview={vi.fn()} onApply={vi.fn()} onDismiss={dismiss} applying={false} />);
+ expect(screen.getByText(chargedCredits === 0 ? "무료 수정 1회 사용" : "1크레딧 사용")).toBeInTheDocument();
+ expect(screen.getByText(/나중에 다시 볼 수 있어요/)).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button", { name: "적용 안 함" })); expect(dismiss).toHaveBeenCalledOnce();
+});

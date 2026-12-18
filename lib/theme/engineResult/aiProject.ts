@@ -4,6 +4,10 @@ import { isCanonicalRole, rolesVisibleOn, type CanonicalRole } from "@/lib/theme
 import { resolveRoleAlias } from "@/lib/theme/role/aliases";
 import type { EngineResultManifest } from "./manifest";
 
+export function revisionReasonKo(reason: string): string {
+  const messages: Record<string, string> = { ambiguous: "바꿀 대상을 골라 주세요.", multiple: "바꿀 항목을 확인해 주세요.", conflict: "선택한 항목과 요청이 달라요. 바꿀 대상을 골라 주세요.", "partly-unsupported": "일부 항목은 직접 편집해야 해요. 바꿀 수 있는 항목을 확인해 주세요." };
+  return messages[reason] ?? (/[a-z]/i.test(reason) ? "바꿀 항목을 확인해 주세요." : reason);
+}
 export type AiThreadEntry = { id: string; at: string; kind: "user" | "plan" | "intent" | "result" | "note"; text: string; intent?: { status: string; targets: string[]; preserved: string[]; reason?: string; resolution: "pending" | "confirmed" | "edited" | "cancelled" | "expired" } };
 export function readAiThread(raw: unknown): AiThreadEntry[] {
   if (!Array.isArray(raw)) return [];
@@ -13,17 +17,21 @@ export function readAiThread(raw: unknown): AiThreadEntry[] {
     const id = v.id.slice(0, 100);
     if (seen.has(id)) return [];
     seen.add(id);
-    const intent = v.intent && typeof v.intent === "object" && ["ready", "confirm", "unsupported", "nothing", "busy"].includes(v.intent.status) && Array.isArray(v.intent.targets) && Array.isArray(v.intent.preserved) && ["pending", "confirmed", "edited", "cancelled", "expired"].includes(v.intent.resolution) ? { status: v.intent.status, targets: v.intent.targets.filter((x: unknown) => typeof x === "string").slice(0, 6).map((x: string) => x.slice(0, 100)), preserved: v.intent.preserved.filter((x: unknown) => typeof x === "string").slice(0, 6).map((x: string) => x.slice(0, 100)), ...(typeof v.intent.reason === "string" ? { reason: v.intent.reason.slice(0, 400) } : {}), resolution: v.intent.resolution } : undefined;
-    return [{ id, at: v.at, kind: v.kind, text: v.text.slice(0, 1000), ...(intent ? { intent } : {}) }];
+    const intent = v.intent && typeof v.intent === "object" && ["ready", "confirm", "unsupported", "nothing", "busy"].includes(v.intent.status) && Array.isArray(v.intent.targets) && Array.isArray(v.intent.preserved) && ["pending", "confirmed", "edited", "cancelled", "expired"].includes(v.intent.resolution) ? { status: v.intent.status, targets: v.intent.targets.filter((x: unknown) => typeof x === "string").slice(0, 6).map((x: string) => x.slice(0, 100)), preserved: v.intent.preserved.filter((x: unknown) => typeof x === "string").slice(0, 6).map((x: string) => x.slice(0, 100)), ...(typeof v.intent.reason === "string" ? { reason: revisionReasonKo(v.intent.reason.slice(0, 400)) } : {}), resolution: v.intent.resolution } : undefined;
+    return [{ id, at: v.at, kind: v.kind, text: v.kind === "intent" && (v.intent?.status === "confirm" || /^(ambiguous|multiple|conflict|partly-unsupported)$/.test(v.text)) ? revisionReasonKo(v.text.slice(0, 1000)) : v.text.slice(0, 1000), ...(intent ? { intent } : {}) }];
   });
 }
-export type AiProjectState = { thread?: AiThreadEntry[]; schema: 1; jobId: string; appliedRevision: number; baseline: Record<string, string>; appliedAt: string; pendingRevisionId?: string; prompt?: string; quality?: number; applied?: { background: string } };
+export type AiProjectState = { thread?: AiThreadEntry[]; schema: 1; jobId: string; appliedRevision: number; baseline: Record<string, string>; appliedAt: string; pendingRevisionId?: string; stagedRevisionId?: string; stagedSince?: number; revisionCharges?: Record<string, number>; revisionDisabled?: boolean; dismissedRevision?: { id: string; revision: number; since: number; slotIds: string[] }; prompt?: string; quality?: number; applied?: { background: string } };
+/** Exclude earlier rejected changes while allowing a new revision of the same slot. */
+export function revisionComparisonSince(ai: AiProjectState): number {
+  return Math.max(ai.appliedRevision, ai.dismissedRevision?.revision ?? 0);
+}
 export function readAiProject(raw: unknown): AiProjectState | undefined {
   if (!raw || typeof raw !== "object") return;
   const v = raw as AiProjectState;
   if (v.schema !== 1 || typeof v.jobId !== "string" || !v.jobId || !Number.isSafeInteger(v.appliedRevision) || v.appliedRevision < 1 || typeof v.appliedAt !== "string" || !Number.isFinite(Date.parse(v.appliedAt)) || !v.baseline || typeof v.baseline !== "object" || Array.isArray(v.baseline) || Object.values(v.baseline).some(x => typeof x !== "string") || (v.pendingRevisionId !== undefined && typeof v.pendingRevisionId !== "string")) return;
   const thread = readAiThread(v.thread);
-  return { ...(thread.length ? { thread } : {}), ...(typeof v.prompt === "string" ? { prompt: v.prompt } : {}), ...(Number.isInteger(v.quality) && v.quality! >= 1 && v.quality! <= 4 ? { quality: v.quality } : {}), schema: 1, jobId: v.jobId, appliedRevision: v.appliedRevision, baseline: { ...v.baseline }, appliedAt: v.appliedAt, ...(v.pendingRevisionId ? { pendingRevisionId: v.pendingRevisionId } : {}), ...(typeof v.applied?.background === "string" && v.applied.background.length <= 200 ? { applied: { background: v.applied.background } } : {}) };
+  return { ...(Number.isSafeInteger(v.stagedSince) && v.stagedSince! >= 1 ? { stagedSince: v.stagedSince } : {}), ...(v.revisionCharges && typeof v.revisionCharges === "object" && !Array.isArray(v.revisionCharges) && Object.values(v.revisionCharges).every(x => typeof x === "number" && Number.isFinite(x) && x >= 0) ? { revisionCharges: { ...v.revisionCharges } } : {}), ...(typeof v.stagedRevisionId === "string" ? { stagedRevisionId: v.stagedRevisionId } : {}), ...(v.revisionDisabled === true ? { revisionDisabled: true } : {}), ...(v.dismissedRevision && typeof v.dismissedRevision.id === "string" && Number.isSafeInteger(v.dismissedRevision.revision) && Number.isSafeInteger(v.dismissedRevision.since) && v.dismissedRevision.since >= 1 && v.dismissedRevision.revision >= v.dismissedRevision.since && Array.isArray(v.dismissedRevision.slotIds) && v.dismissedRevision.slotIds.every(x => typeof x === "string") ? { dismissedRevision: v.dismissedRevision } : {}), ...(thread.length ? { thread } : {}), ...(typeof v.prompt === "string" ? { prompt: v.prompt } : {}), ...(Number.isInteger(v.quality) && v.quality! >= 1 && v.quality! <= 4 ? { quality: v.quality } : {}), schema: 1, jobId: v.jobId, appliedRevision: v.appliedRevision, baseline: { ...v.baseline }, appliedAt: v.appliedAt, ...(v.pendingRevisionId ? { pendingRevisionId: v.pendingRevisionId } : {}), ...(typeof v.applied?.background === "string" && v.applied.background.length <= 200 ? { applied: { background: v.applied.background } } : {}) };
 }
 function stable(value: unknown): unknown {
   if (value instanceof Blob) return { size: value.size };
