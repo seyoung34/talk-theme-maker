@@ -40,6 +40,7 @@ import { buildLocalReviewReport } from "@/components/project/localReview";
 import { bubbleSlotFromRole, type BubbleEditState } from "@/components/project/projectModel";
 import { useAdminTemplateForm } from "@/components/project/hooks/useAdminTemplateForm";
 import { useAiEditorBridge } from "@/components/project/hooks/useAiEditorBridge";
+import { useAiHistoryResume } from "@/components/project/hooks/useAiHistoryResume";
 import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { useAutoColorActions } from "@/components/project/hooks/useAutoColorActions";
 import { removeDeniedSelections, useCatalogSelectionValidation, type DeniedSelection } from "@/components/project/hooks/useCatalogSelectionValidation";
@@ -330,6 +331,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     replaceDraft,
     flushAutosave: session.flushAutosave,
   });
+  useAiHistoryResume({ ready: loadReady && roleDraftEnabled, apply: aiResultApply.applyEngineResult, notice: message => setNotice({ tone: "info", message }) });
   const { localReviewOpen } = nav;
   const localReviewReport = useMemo(
     () => showLocalReview && localReviewOpen

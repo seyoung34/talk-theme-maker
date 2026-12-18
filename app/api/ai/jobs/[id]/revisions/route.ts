@@ -1,3 +1,4 @@
+import { historyBestEffort, appendHistoryThread } from "@/lib/theme/server/aiGenerationHistory";
 import { NextResponse } from "next/server";
 import { fetchEngine, readEngineJson, engineStatus, readEngineErrorCode, AI_INTAKE_PAUSED_CODE, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
 import { readRevisionBody } from "@/lib/theme/server/aiRevisionBody";
@@ -50,6 +51,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const revision = payload.revision as { id?: string } | undefined;
       if (payload.status === "queued" && revision?.id) {
         await attachGeneration(reservation, revisionEngineKey(id, revision.id));
+        await historyBestEffort(() => appendHistoryThread(parent, reservation!.id, body.value.instruction || body.value.confirmedKinds?.join(", ") || body.value.selectedKind || "수정 요청"));
         payload.chargedCredits = reservation.credit_cost;
       }
       else if (["ready", "confirm", "unsupported", "nothing", "busy"].includes(String(payload.status))) await refundGeneration(reservation, `revision_not_queued:${payload.status}`);

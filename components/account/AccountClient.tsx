@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import AiHistoryList from "./AiHistoryList";
 import { AlertCircle, ArrowRight, Coins, Download, LoaderCircle, Megaphone, MessageSquare, Receipt, RefreshCw, ShieldCheck, Sparkles, Star } from "lucide-react";
 import SiteHeader from "@/components/layout/SiteHeader";
 import AccountCarousel from "@/components/account/AccountCarousel";
@@ -138,6 +139,8 @@ export default function AccountClient() {
             <button type="button" className="shrink-0 underline underline-offset-2" onClick={() => void refreshMe()}>다시 시도</button>
           </div>
         ) : null}
+
+        {me?.user ? <AiHistoryList /> : null}
 
         {/* 모바일에서는 계정과 크레딧을 하나의 요약 카드로 묶고, 데스크톱에서는 기존 2열로 펼친다. */}
         <div className="grid content-start gap-3 sm:gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">

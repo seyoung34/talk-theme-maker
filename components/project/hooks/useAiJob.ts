@@ -705,6 +705,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
       try {
         const { jobId } = await createAiJob({
+          platform: options.platform,
           concept: payload.concept,
           styleTemplateId: payload.styleTemplateId,
           quality: payload.quality,
@@ -731,7 +732,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
         setSubmitting(false);
       }
     },
-    [startPolling, stopPolling, cancelRevisionPolling, failGeneration],
+    [startPolling, stopPolling, cancelRevisionPolling, failGeneration, options.platform],
   );
 
   const retry = useCallback(async (): Promise<boolean> => {

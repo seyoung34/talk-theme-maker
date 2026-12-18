@@ -12,7 +12,7 @@ import {
 import { applyComposedBubblesToRoleDraft } from "@/lib/theme/engineResult/compose/applyComposedRoleBubbles";
 import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
-import { captureBaseline, roleFingerprint, mergeRevisionIntoDraft, userModifiedRoles, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
+import { captureBaseline, roleFingerprint, mergeRevisionIntoDraft, userModifiedRoles, type AiThreadEntry, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { resolveRoleAlias } from "@/lib/theme/role/aliases";
 import { isCanonicalRole, isBubbleRole, type CanonicalRole } from "@/lib/theme/role/registry";
 import type { AiStagedResult, AiRevisionStaged } from "./useAiJob";
@@ -124,7 +124,7 @@ export function useAiResultApply({
     async (
       rawManifest: unknown,
       files: ReadonlyMap<string, Blob>,
-      options?: { name?: string; prompt?: string; quality?: number; overwriteRoles?: readonly CanonicalRole[] },
+      options?: { name?: string; thread?: AiThreadEntry[]; prompt?: string; quality?: number; overwriteRoles?: readonly CanonicalRole[] },
     ): Promise<ApplyEngineResultOutcome> => {
       if (!roleDraftEnabled) return { ok: false, reason: "disabled" };
       if (isBusy() || applyingRef.current) return { ok: false, reason: "busy" };
@@ -162,7 +162,7 @@ export function useAiResultApply({
         seedRoleDraft(next);
         replaceDraft(projectDraftToPlatform(next, platform).draft);
         const defaultBackground = assembled.manifest.plan.backgroundDefault ?? assembled.manifest.backgroundCandidates?.find(candidate => candidate.source === "code" && candidate.status === "ready")?.id;
-        onAiProjectChange?.({ schema: 1, prompt: options?.prompt, quality: options?.quality, jobId: assembled.manifest.jobId, appliedRevision: assembled.manifest.revision, baseline: captureBaseline(assembled.roleDraft), appliedAt: new Date().toISOString(), ...(assembled.manifest.backgroundCandidates && defaultBackground ? { applied: { background: defaultBackground } } : {}) });
+        onAiProjectChange?.({ schema: 1, thread: options?.thread, prompt: options?.prompt, quality: options?.quality, jobId: assembled.manifest.jobId, appliedRevision: assembled.manifest.revision, baseline: captureBaseline(assembled.roleDraft), appliedAt: new Date().toISOString(), ...(assembled.manifest.backgroundCandidates && defaultBackground ? { applied: { background: defaultBackground } } : {}) });
 
         setBubbleFallback(assembled.summary.bubbleFallback);
         setLastSummary(assembled.summary);
