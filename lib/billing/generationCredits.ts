@@ -89,7 +89,6 @@ export function generationError(error: unknown): { status: number; error: string
 }
 
 export async function settleGenerationStatus(job: GenerationJob, payload: Record<string, unknown>) {
-  if (job.kind === "generate") await historyBestEffort(() => saveHistoryManifest(job, payload.manifest ?? payload));
   if (payload.status === "failed") {
     const issue = Array.isArray(payload.issues) ? payload.issues.find((entry) => typeof entry?.kind === "string") : undefined;
     await refundGeneration(job, typeof payload.errorCode === "string" ? payload.errorCode : issue?.kind ?? "failed");

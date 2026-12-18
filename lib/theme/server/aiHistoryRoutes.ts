@@ -18,7 +18,7 @@ export async function listAiHistory(request: Request) {
     } catch { return json({ error: "페이지 정보가 올바르지 않습니다." },400); }
   }
   try {
-    let query = createAdminClient().from("ai_generation_history").select("*, generation_jobs!inner(status,cleanup_state)").eq("user_id",access.ownerRef).order("created_at",{ ascending:false }).order("generation_job_id",{ ascending:false }).limit(21);
+    let query = createAdminClient().from("ai_generation_history").select("generation_job_id,engine_job_id,concept,title_ko,summary_ko,thumbnail_path,latest_revision,created_at,updated_at,generation_jobs!inner(status,cleanup_state)").eq("user_id",access.ownerRef).order("created_at",{ ascending:false }).order("generation_job_id",{ ascending:false }).limit(21);
     if (before) query = query.or(`created_at.lt.${before.at},and(created_at.eq.${before.at},generation_job_id.lt.${before.id})`);
     const { data, error } = await query;
     if (error) throw error;

@@ -29,6 +29,9 @@ it("lists only the owner and preserves deleted state without internal fields", a
   const response = await listAiHistory(new Request("https://app/api/ai/jobs"));
   const body = await response.json();
   expect(mocks.query.eq).toHaveBeenCalledWith("user_id","owner");
+  const selected = mocks.query.select.mock.calls[0][0] as string;
+  expect(selected).not.toMatch(/\*|\bthread\b/);
+  expect(selected).toContain("generation_jobs!inner(status,cleanup_state)");
   expect(body.items[0].cleanupState).toBe("deleted");
   expect(JSON.stringify(body)).not.toMatch(/cost_usd|internal_prompt|error_code|secret/);
 });
