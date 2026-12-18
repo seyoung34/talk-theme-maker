@@ -6,7 +6,7 @@ import { revisionSnapshot } from "@/lib/theme/engineResult/revisionSnapshot";
 import { loadFixtureEngineResult } from "@/lib/theme/engineResult/client";
 const mock = vi.hoisted(() => ({ phase: { phase: "idle" } as AiRevisionPhase, clear: vi.fn(), notice: vi.fn() }));
 vi.mock("./useAiJob", () => ({ useAiJob: () => ({ revisionPhase: mock.phase, clearRevision: mock.clear, setNotice: mock.notice, thread: [], progress: {}, resume: vi.fn() } as unknown as UseAiJobReturn) }));
-afterEach(() => { mock.phase = { phase: "idle" }; vi.clearAllMocks(); });
+afterEach(() => { mock.phase = { phase: "idle" }; vi.clearAllMocks(); vi.unstubAllGlobals(); });
 const options: AiEditorBridgeOptions = { platform: "android", projectScope: "p", loadReady: true, enabled: true, showAiSettings: true, roleDraftEnabled: true, viewportMode: "desktop", sidePanelOpen: false, mobileSheetMode: "edit", mobileSheetSnap: "collapsed", setMobileSheetMode: vi.fn(), setMobileSheetSnap: vi.fn(), requestDrawerOpen: vi.fn() };
 const project = { schema: 1 as const, jobId: "bridge-p0", appliedRevision: 1, baseline: { chat_background: "saved" }, appliedAt: "2026-12-19T00:00:00Z", pendingRevisionId: "r", thread: [{ id: "t", at: "2026-12-19T00:00:00Z", kind: "user" as const, text: "처음 요청" }] };
 it("keeps paid staged recovery metadata and archives dismissed blobs", async () => {
@@ -35,4 +35,21 @@ it("disables only AI revisions on 404 and preserves thread and baseline", async 
  expect(hook.result.current.aiProject?.thread).toEqual(project.thread);
  expect(hook.result.current.aiProject?.baseline).toEqual(project.baseline);
  expect(mock.notice).toHaveBeenCalled(); hook.unmount();
+});
+
+
+it("dismisses using metadata when IndexedDB is unavailable", async () => {
+ vi.stubGlobal("indexedDB", undefined);
+ const hook = renderHook(() => useAiEditorBridge(options));
+ act(() => hook.result.current.changeAiProject(project));
+ const fixture = loadFixtureEngineResult();
+ mock.phase = { phase: "staged", staged: { ...fixture, jobId: project.jobId, since: 1, changedSlotIds: ["chat_background"], revision: { id: "fallback", state: "succeeded", targets: [], preserved: [], createdAt: project.appliedAt, imageCalls: 1, failures: [], noticesKo: [], baseManifestRevision: 1 } } };
+ hook.rerender(); mock.clear.mockClear();
+ await act(async () => { await hook.result.current.aiJob.dismissRevision(); });
+ expect(mock.clear).toHaveBeenCalledOnce();
+ expect(hook.result.current.aiProject?.dismissedRevision).toMatchObject({ id: "fallback", since: 1, slotIds: ["chat_background"] });
+ expect(hook.result.current.aiProject?.stagedRevisionId).toBeUndefined();
+ expect(hook.result.current.aiProject?.pendingRevisionId).toBeUndefined();
+ expect(mock.notice).toHaveBeenCalledWith(expect.stringContaining("서버에서 결과를 불러와요"));
+ hook.unmount();
 });

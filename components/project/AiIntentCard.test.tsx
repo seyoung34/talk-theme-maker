@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { AiIntentCard } from "./AiIntentCard";
 import { AiThread } from "./AiThread";
@@ -42,4 +42,25 @@ it("offers recharge before a paid confirmation with insufficient balance", () =>
 it.each(["ambiguous", "multiple", "conflict", "partly-unsupported"])("translates internal reason %s", reason => {
  render(<AiIntentCard response={{ status: "confirm", reason, options: ["character"], suggested: [], preserved: [], unsupported: [], wording: {} }} onConfirm={vi.fn()} onEdit={vi.fn()} onCancel={vi.fn()} />);
  expect(screen.queryByText(reason)).toBeNull();
+});
+
+
+it("unlocks the same card when the confirmation returns false", async () => {
+ const confirm = vi.fn().mockResolvedValue(false);
+ render(<AiIntentCard response={{ status: "ready", targets: ["character"], preserved: [], wording: {} }} onConfirm={confirm} onEdit={vi.fn()} onCancel={vi.fn()} />);
+ await act(async () => { fireEvent.click(screen.getByRole("button", { name: "바꾸기" })); });
+ expect(screen.getByRole("button", { name: "바꾸기" })).toBeEnabled();
+ fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
+ await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+});
+it.each(["confirm", "ready"] as const)("unlocks a reused card when a new %s response arrives", status => {
+ const response = { status: "ready" as const, targets: ["character" as const], preserved: [], wording: {} };
+ const actions = { onConfirm: vi.fn(), onEdit: vi.fn(), onCancel: vi.fn() };
+ const view = render(<AiIntentCard response={response} {...actions} />);
+ fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
+ expect(screen.getByRole("button", { name: "요청 중…" })).toBeDisabled();
+ const next = status === "ready" ? { ...response } : { status: "confirm" as const, options: response.targets, suggested: response.targets, preserved: [], unsupported: [], wording: {}, reason: "multiple" };
+ view.rerender(<AiIntentCard response={next} {...actions} />);
+ fireEvent.click(screen.getByRole("button", { name: "바꾸기" }));
+ expect(actions.onConfirm).toHaveBeenCalledTimes(2);
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
-import { revisionComparisonSince, captureBaseline, mergeRevisionIntoDraft, readAiProject, roleFingerprint, userModifiedRoles } from "./aiProject";
+import { revisionReasonKo, revisionComparisonSince, captureBaseline, mergeRevisionIntoDraft, readAiProject, roleFingerprint, userModifiedRoles } from "./aiProject";
 
 describe("AI role provenance", () => {
   it("detects edits and exact restoration, without reading Blob content", () => {
@@ -91,4 +91,12 @@ it("excludes rejected slots using a diff cursor rather than permanently blocking
  expect(revisionComparisonSince(ai)).toBe(3);
  expect(revisionComparisonSince({ ...ai, appliedRevision: 4 })).toBe(4);
  expect(revisionComparisonSince({ ...ai, dismissedRevision: undefined })).toBe(1);
+});
+
+
+it.each(["AI가 바꿀 항목을 확인해 주세요", "PNG 이미지는 직접 바꿔 주세요", "선택한 항목을 확인해 주세요"])("preserves Korean reasons containing product terms: %s", reason => {
+ expect(revisionReasonKo(reason)).toBe(reason);
+});
+it("replaces unknown English internal codes with Korean guidance", () => {
+ expect(revisionReasonKo("new-internal-reason")).toBe("바꿀 항목을 확인해 주세요.");
 });

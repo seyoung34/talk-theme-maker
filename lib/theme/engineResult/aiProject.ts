@@ -6,7 +6,7 @@ import type { EngineResultManifest } from "./manifest";
 
 export function revisionReasonKo(reason: string): string {
   const messages: Record<string, string> = { ambiguous: "바꿀 대상을 골라 주세요.", multiple: "바꿀 항목을 확인해 주세요.", conflict: "선택한 항목과 요청이 달라요. 바꿀 대상을 골라 주세요.", "partly-unsupported": "일부 항목은 직접 편집해야 해요. 바꿀 수 있는 항목을 확인해 주세요." };
-  return messages[reason] ?? (/[a-z]/i.test(reason) ? "바꿀 항목을 확인해 주세요." : reason);
+  return messages[reason] ?? (/[가-힣]/.test(reason) ? reason : "바꿀 항목을 확인해 주세요.");
 }
 export type AiThreadEntry = { id: string; at: string; kind: "user" | "plan" | "intent" | "result" | "note"; text: string; intent?: { status: string; targets: string[]; preserved: string[]; reason?: string; resolution: "pending" | "confirmed" | "edited" | "cancelled" | "expired" } };
 export function readAiThread(raw: unknown): AiThreadEntry[] {

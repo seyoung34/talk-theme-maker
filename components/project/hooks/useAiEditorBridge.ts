@@ -111,7 +111,7 @@ export function useAiEditorBridge({
     if (revisionPhase.phase !== "staged" || !aiProjectRef.current) return;
     const s = revisionPhase.staged;
     const saved = await revisionSnapshot(s.jobId, s);
-    if (!saved) { setAiNotice("수정 결과를 보관하지 못했어요. 비교 화면을 유지할게요."); return; }
+    if (!saved) setAiNotice("수정은 적용하지 않았어요. 이미지 보관이 어려워 다시 볼 때 서버에서 결과를 불러와요.");
     if (!aiProjectRef.current || aiProjectRef.current.jobId !== s.jobId) return;
     changeAiProject({ ...aiProjectRef.current, stagedRevisionId: undefined, pendingRevisionId: undefined, dismissedRevision: { id: s.revision.id, revision: s.manifest.revision, since: s.since, slotIds: s.changedSlotIds } });
     clearRevision();
