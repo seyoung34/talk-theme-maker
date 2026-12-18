@@ -688,3 +688,47 @@ it.each(["succeeded", "failed"] as const)("deduplicates restored and repeated te
     expect(hook.result.current.thread[0].text).toBe("saved result");
   } finally { hook.unmount(); vi.unstubAllGlobals(); vi.clearAllMocks(); }
 });
+
+
+it("rejects same-tick confirmations before they can replace the active epoch", async () => {
+ const client = await import("@/lib/theme/engineResult/client");
+ const request = vi.mocked(client.requestAiRevision); request.mockReset();
+ request.mockResolvedValueOnce({ httpStatus: 200, response: { status: "ready", targets: ["character"], preserved: [], wording: {} } });
+ const hook = renderHook(() => useAiJob({ enabled: false }));
+ await act(async () => { await hook.result.current.submitRevision({ jobId: "j", instruction: "캐릭터" }, { appliedRevision: 1 }); });
+ let finish!: (v: Awaited<ReturnType<typeof client.requestAiRevision>>) => void;
+ request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+ await act(async () => {
+  const first = hook.result.current.confirmRevision(["character"]);
+  expect(await hook.result.current.confirmRevision(["character"])).toBe(false);
+  finish({ httpStatus: 200, response: { status: "nothing", preserved: [] } }); await first;
+ });
+ expect(request).toHaveBeenCalledTimes(2); hook.unmount();
+});
+it("rotates a refunded failure key before the first retry", async () => {
+ const client = await import("@/lib/theme/engineResult/client");
+ const request = vi.mocked(client.requestAiRevision); request.mockReset();
+ const revision = { id: "failed-rev", state: "failed", targets: [], preserved: [], createdAt: "2026-12-19T00:00:00Z", imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: 1 };
+ vi.stubGlobal("fetch", vi.fn(async () => Response.json({ revisions: [revision] })));
+ request.mockResolvedValueOnce({ httpStatus: 202, response: { status: "queued", targets: [], preserved: [], revision: { ...revision, state: "queued" } } });
+ const hook = renderHook(() => useAiJob({ enabled: false }));
+ await act(async () => { await hook.result.current.submitRevision({ jobId: "j", instruction: "캐릭터", confirmedKinds: ["character"] }, { appliedRevision: 1 }); });
+ await waitFor(() => expect(hook.result.current.revisionPhase.phase).toBe("failed"));
+ const key = request.mock.calls[0][1].idempotencyKey;
+ request.mockResolvedValueOnce({ httpStatus: 200, response: { status: "nothing", preserved: [] } });
+ await act(async () => { await hook.result.current.retryRevision(); });
+ expect(request.mock.calls[1][1].idempotencyKey).not.toBe(key);
+ hook.unmount(); vi.unstubAllGlobals();
+});
+it.each([0, 503])("backs off three transient revision polling failures: %s", async status => {
+ vi.useFakeTimers();
+ const fetcher = vi.fn(async () => { if (!status) throw new TypeError("offline"); return Response.json({}, { status }); });
+ vi.stubGlobal("fetch", fetcher);
+ const hook = renderHook(() => useAiJob({ enabled: false }));
+ try {
+  await act(async () => { hook.result.current.resumeRevision("j", "r", 1); await vi.advanceTimersByTimeAsync(0); });
+  expect(hook.result.current.revisionPhase.phase).not.toBe("failed");
+  await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
+  expect(hook.result.current.revisionPhase.phase).toBe("failed");
+ } finally { hook.unmount(); vi.useRealTimers(); vi.unstubAllGlobals(); }
+});

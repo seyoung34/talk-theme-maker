@@ -1,4 +1,5 @@
 "use client";
+import { revisionComparisonSince } from "@/lib/theme/engineResult/aiProject";
 import { trackAiInteraction, trackAiResultAppliedOnce } from "@/lib/analytics/aiFunnel";
 
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
@@ -179,8 +180,10 @@ export function AiSidePanel({
     setRouting(true);
     try {
       if (aiProject && !newGeneration) {
+        if (aiProject.revisionDisabled) return;
         const input = { jobId: aiProject.jobId, instruction: pendingConcept, selectedKind: chip?.kind === "editable" ? chip.target : undefined };
-        await aiJob.submitRevision(input, { appliedRevision: aiProject.appliedRevision });
+        // Diff after the last dismissed manifest: old slots stay excluded, fresh edits to the same slot remain eligible.
+        await aiJob.submitRevision(input, { appliedRevision: revisionComparisonSince(aiProject) });
         setConcept("");
         return;
       }

@@ -32,9 +32,10 @@ type Props = Pick<AiSidePanelProps, "aiJob" | "aiProject" | "applying"> & {
 };
 export function AiPromptComposer({ conceptId, concept, setConcept, files, setFiles, previews, handleSubmit, handlePickFiles, handleTextareaKeyDown, aiJob, aiProject, newGeneration, applying, routing }: Props) {
   const { config, isGenerating } = aiJob;
+  const revision = Boolean(aiProject && !newGeneration);
   return <>
       <form onSubmit={handleSubmit} className="tt-ai-composer">
-        {previews.length > 0 && (
+        {!revision && previews.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {previews.map((src, index) => (
               <figure
@@ -57,11 +58,11 @@ export function AiPromptComposer({ conceptId, concept, setConcept, files, setFil
         )}
 
         <div className="tt-ai-composer-bar">
-          <label className="tt-ai-composer-attach tt-press" title="참고 사진 첨부">
+          {!revision && <label className="tt-ai-composer-attach tt-press" title="참고 사진 첨부">
             <Plus size={16} aria-hidden="true" />
             <input type="file" aria-label="참고 사진 첨부" accept="image/png,image/jpeg,image/webp" multiple
               disabled={files.length >= MAX_REFERENCES} onChange={handlePickFiles} className="sr-only" />
-          </label>
+          </label>}
           <textarea
             id={conceptId}
             aria-label="테마 컨셉"
@@ -75,15 +76,15 @@ export function AiPromptComposer({ conceptId, concept, setConcept, files, setFil
             onKeyDown={handleTextareaKeyDown}
             rows={1}
             maxLength={500}
-            placeholder="어떤 테마를 만들까요?"
+            placeholder={revision ? "무엇을 바꿀까요?" : "어떤 테마를 만들까요?"}
           />
           <AiBillingPopover billing={config?.billing} revision={Boolean(aiProject && !newGeneration)} />
           <button
             type="submit"
-            aria-label="생성 요청"
-            title="생성 요청"
+            aria-label={revision ? "수정 요청" : "생성 요청"}
+            title={revision ? "수정 요청" : "생성 요청"}
             aria-busy={isGenerating}
-            disabled={!concept.trim() || isGenerating || applying || routing || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)}
+            disabled={(revision && aiProject?.revisionDisabled) || !concept.trim() || isGenerating || applying || routing || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)}
             className="tt-ai-composer-go tt-press"
           >
             {isGenerating ? (

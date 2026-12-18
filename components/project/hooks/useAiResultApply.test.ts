@@ -533,3 +533,16 @@ it.each([false, true])("revision recoloring excludes kept bubble roles and isola
     expect(result.current.roleDraft!.bubble.bodyStyle).toEqual({ me: { fill: "#123456" } });
   } finally { guard.mockRestore(); recolor.mockRestore(); }
 });
+
+
+it.each([-1, 0, 1])("clears dismissed history only when the applied revision reaches it: %s", async offset => {
+ const manifest = loadFixtureManifest();
+ const appliedRevision = manifest.revision + 2;
+ const dismissedRevision = { id: "dismissed", revision: appliedRevision + offset, since: manifest.revision, slotIds: [] };
+ const { result, unmount } = renderApplyHarness({ initialAiProject: { schema: 1, jobId: manifest.jobId, appliedRevision: manifest.revision, appliedAt: new Date().toISOString(), baseline: {}, dismissedRevision }, composeBubbles: async draft => ({ ok: true, draft }) });
+ const revision = { id: "new", state: "succeeded" as const, targets: [], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+ const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: appliedRevision }, files: filesOf(manifest), changedSlotIds: [], since: manifest.revision, revision };
+ await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
+ expect(result.current.aiProject?.dismissedRevision).toEqual(offset > 0 ? dismissedRevision : undefined);
+ unmount();
+});

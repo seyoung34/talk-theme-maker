@@ -6,6 +6,7 @@ import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { useAiJob } from "@/components/project/hooks/useAiJob";
 import type { ViewportMode } from "@/components/project/hooks/useViewportMode";
 import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
+import { revisionSnapshot } from "@/lib/theme/engineResult/revisionSnapshot";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -75,15 +76,15 @@ export function useAiEditorBridge({
   useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
     if (revisionPhase.phase === "failed" && revisionPhase.status === 404) {
-      changeAiProject(undefined); setAiPreview(null);
+      if (aiProjectRef.current) changeAiProject({ ...aiProjectRef.current, revisionDisabled: true }); setAiPreview(null);
       setAiNotice("이 AI 작업을 더 이상 찾을 수 없어요. 직접 편집은 그대로 할 수 있어요.");
       clearRevision();
     }
   }, [revisionPhase, setAiNotice, clearRevision, changeAiProject]);
   useEffect(() => {
     const phase = aiJob.revisionPhase;
-    if (phase.phase === "staged" && aiProjectRef.current?.pendingRevisionId) { const { pendingRevisionId: _pending, ...rest } = aiProjectRef.current; void _pending; changeAiProject(rest); }
-    if (aiProjectRef.current && (phase.phase === "running" || phase.phase === "downloading") && aiProjectRef.current.pendingRevisionId !== phase.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: phase.revision.id });
+    if (phase.phase === "staged" && aiProjectRef.current && aiProjectRef.current.stagedRevisionId !== phase.staged.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: undefined, stagedRevisionId: phase.staged.revision.id, stagedSince: phase.staged.since, ...(phase.staged.chargedCredits != null ? { revisionCharges: { ...aiProjectRef.current.revisionCharges, [phase.staged.revision.id]: phase.staged.chargedCredits } } : {}) });
+    if (aiProjectRef.current && (phase.phase === "running" || phase.phase === "downloading") && aiProjectRef.current.pendingRevisionId !== phase.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: phase.revision.id, ...(phase.chargedCredits != null ? { revisionCharges: { ...aiProjectRef.current.revisionCharges, [phase.revision.id]: phase.chargedCredits } } : {}) });
   }, [aiJob.revisionPhase, changeAiProject]);
 
   useEffect(() => {
@@ -106,13 +107,22 @@ export function useAiEditorBridge({
     ? `${aiJob.revisionPhase.staged.jobId}:${aiJob.revisionPhase.staged.manifest.revision}`
     : aiJob.staged && aiJob.progress.hasUnreadReady ? `${aiJob.staged.jobId}:${aiJob.staged.manifest.revision}` : undefined;
 
+  const dismissRevision = useCallback(async () => {
+    if (revisionPhase.phase !== "staged" || !aiProjectRef.current) return;
+    const s = revisionPhase.staged;
+    const saved = await revisionSnapshot(s.jobId, s);
+    if (!saved) setAiNotice("수정은 적용하지 않았어요. 이미지 보관이 어려워 다시 볼 때 서버에서 결과를 불러와요.");
+    if (!aiProjectRef.current || aiProjectRef.current.jobId !== s.jobId) return;
+    changeAiProject({ ...aiProjectRef.current, stagedRevisionId: undefined, pendingRevisionId: undefined, dismissedRevision: { id: s.revision.id, revision: s.manifest.revision, since: s.since, slotIds: s.changedSlotIds } });
+    clearRevision();
+  }, [revisionPhase, changeAiProject, clearRevision, setAiNotice]);
   return {
     aiProject,
     aiProjectRef,
     changeAiProject,
     aiPreview,
     setAiPreview,
-    aiJob,
+    aiJob: { ...aiJob, dismissRevision },
     aiPanelVisible,
     initialAiQuality,
     lastAiJobId: aiJob.lastJobId,

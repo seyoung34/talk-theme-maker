@@ -28,7 +28,7 @@ export type EngineRevisionResponse =
   | { status: "unsupported"; unsupported: UnsupportedTarget[] }
   | { status: "nothing"; preserved: EditableKind[] }
   | { status: "busy"; kinds: EditableKind[] }
-  | { status: "queued"; targets: EditableKind[]; preserved: EditableKind[]; notQueued?: EditableKind[]; revision: EngineRevisionSummary };
+  | { status: "queued"; chargedCredits?: number; targets: EditableKind[]; preserved: EditableKind[]; notQueued?: EditableKind[]; revision: EngineRevisionSummary };
 
 export async function requestAiRevision(jobId: string, body: {
   instruction?: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[]; dryRun?: boolean; idempotencyKey?: string;

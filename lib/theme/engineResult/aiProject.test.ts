@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
-import { captureBaseline, mergeRevisionIntoDraft, readAiProject, roleFingerprint, userModifiedRoles } from "./aiProject";
+import { revisionReasonKo, revisionComparisonSince, captureBaseline, mergeRevisionIntoDraft, readAiProject, roleFingerprint, userModifiedRoles } from "./aiProject";
 
 describe("AI role provenance", () => {
   it("detects edits and exact restoration, without reading Blob content", () => {
@@ -73,4 +73,30 @@ it("drops empty sanitized threads and bounds intent strings after ID dedupe", ()
   expect(thread?.[0].text).toBe("first");
   expect(thread?.[0].intent?.targets[0]).toHaveLength(100);
   expect(thread?.[0].intent?.preserved[0]).toHaveLength(100);
+});
+
+
+it.each(["ambiguous", "multiple", "conflict", "partly-unsupported"])("sanitizes legacy intent reason %s without losing provenance", reason => {
+ const project = readAiProject({ schema: 1, jobId: "j", appliedRevision: 1, appliedAt: "2026-12-19T00:00:00Z", baseline: { chat_background: "fingerprint" }, stagedRevisionId: "r", stagedSince: 1, revisionDisabled: true, dismissedRevision: { id: "old", revision: 2, since: 1, slotIds: ["chat_background"] }, revisionCharges: { r: 1 }, thread: [{ id: "i", at: "2026-12-19T00:00:00Z", kind: "intent", text: reason, intent: { status: "confirm", targets: [], preserved: [], reason, resolution: "pending" } }] });
+ expect(project?.thread?.[0].text).not.toBe(reason);
+ expect(project?.thread?.[0].intent?.reason).not.toBe(reason);
+ expect(project?.baseline).toEqual({ chat_background: "fingerprint" });
+ expect(project?.stagedRevisionId).toBe("r"); expect(project?.revisionDisabled).toBe(true);
+ expect(project?.dismissedRevision?.slotIds).toEqual(["chat_background"]);
+ expect(project?.revisionCharges).toEqual({ r: 1 });
+});
+
+it("excludes rejected slots using a diff cursor rather than permanently blocking slot IDs", () => {
+ const ai = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-19T00:00:00Z", dismissedRevision: { id: "r", revision: 3, since: 1, slotIds: ["chat_background"] } };
+ expect(revisionComparisonSince(ai)).toBe(3);
+ expect(revisionComparisonSince({ ...ai, appliedRevision: 4 })).toBe(4);
+ expect(revisionComparisonSince({ ...ai, dismissedRevision: undefined })).toBe(1);
+});
+
+
+it.each(["AI가 바꿀 항목을 확인해 주세요", "PNG 이미지는 직접 바꿔 주세요", "선택한 항목을 확인해 주세요"])("preserves Korean reasons containing product terms: %s", reason => {
+ expect(revisionReasonKo(reason)).toBe(reason);
+});
+it("replaces unknown English internal codes with Korean guidance", () => {
+ expect(revisionReasonKo("new-internal-reason")).toBe("바꿀 항목을 확인해 주세요.");
 });
