@@ -1,27 +1,8 @@
 "use client";
-import { canRecolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
-import Link from "next/link";
-import { AiBillingPopover } from "./AiBillingPopover";
-import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
-import { buildTemplateHref } from "@/components/template/conceptHandoff";
-import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
-import { trackAiResultAppliedOnce } from "@/lib/analytics/aiFunnel";
+import { trackAiInteraction, trackAiResultAppliedOnce } from "@/lib/analytics/aiFunnel";
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-  type UIEvent,
-} from "react";
-import { AlertTriangle, ArrowUp, Check, ChevronDown, Circle, Plus, Loader2, Minus, RotateCcw, X } from "lucide-react";
-import type { UseAiJobReturn } from "@/components/project/hooks/useAiJob";
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
+import type { UseAiJobReturn } from "@/components/project/hooks/useAiJob";
 import type {
   ApplyEngineResultOutcome,
   RetryBubbleComposeOutcome,
@@ -29,66 +10,40 @@ import type {
 } from "@/components/project/hooks/useAiResultApply";
 import type { BubbleComposeFallback, EngineApplySummary } from "@/lib/theme/engineResult/applyToEditor";
 import {
-  mapStepNameToKoreanLabel,
-  summarizeJobProgress,
+  summarizeJobProgress
 } from "@/lib/theme/engineResult/client";
 import { MAX_REFERENCES } from "@/lib/theme/engineResult/referenceLimits";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type UIEvent
+} from "react";
 
-import { chipForSlot, editableKindLabels } from "@/lib/theme/engineResult/editTargets";
-import { AiIntentCard } from "./AiIntentCard";
-import { AiThread } from "./AiThread";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
+import { chipForSlot } from "@/lib/theme/engineResult/editTargets";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { isCanonicalRole, type CanonicalRole } from "@/lib/theme/role/registry";
-import type { ThemeDraft } from "@/lib/theme/project/draft";
-import type { ThemePlatform } from "@/lib/theme/types";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
-import type { AiRevisionStaged } from "./hooks/useAiJob";
+import type { ThemePlatform } from "@/lib/theme/types";
 import { AiRevisionCompare } from "./AiRevisionCompare";
+import { AiThread } from "./AiThread";
+import type { AiRevisionStaged } from "./hooks/useAiJob";
 
-const SCROLLBAR_IDLE_MS = 850;
+import { AiFollowupSection } from "./ai/AiFollowupSection";
+import { AiGenerationProgress } from "./ai/AiGenerationProgress";
+import { AiPromptComposer, AiPromptError } from "./ai/AiPromptComposer";
+import { AiResultGallery, AssetPreviewDialog, type ImagePreview } from "./ai/AiResultGallery";
 
-import { aiGalleryImages } from "./aiGalleryImages";
 import { AI_GENERATION_QUALITY } from "./aiQuality";
 
-
-
-const ROLE_LABELS: Record<string, string> = {
-  bubble_me_1: "나의 첫 말풍선",
-  bubble_me_2: "나의 이어진 말풍선",
-  bubble_you_1: "상대 첫 말풍선",
-  bubble_you_2: "상대 이어진 말풍선",
-  tab_icon_friends: "친구",
-  tab_icon_friends_focused: "친구",
-  tab_icon_chats: "채팅",
-  tab_icon_chats_focused: "채팅",
-  tab_icon_now: "지금",
-  tab_icon_now_focused: "지금",
-  tab_icon_shopping: "쇼핑",
-  tab_icon_shopping_focused: "쇼핑",
-  tab_icon_more: "더보기",
-  tab_icon_more_focused: "더보기",
-  chat_background: "채팅 배경",
-  profile_image_1: "프로필",
-  theme_icon: "테마 아이콘",
-  main_background: "메인 배경",
-  passcode_background: "잠금화면",
-  passcode_indicator_1: "잠금 표시 1",
-  passcode_indicator_1_checked: "잠금 표시 1",
-  passcode_indicator_2: "잠금 표시 2",
-  passcode_indicator_2_checked: "잠금 표시 2",
-  passcode_indicator_3: "잠금 표시 3",
-  passcode_indicator_3_checked: "잠금 표시 3",
-  passcode_indicator_4: "잠금 표시 4",
-  passcode_indicator_4_checked: "잠금 표시 4",
-};
-
-const BUBBLE_ROLES = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const;
-const TAB_NAMES = ["friends", "chats", "now", "shopping", "more"] as const;
-const INDICATOR_NUMBERS = [1, 2, 3, 4] as const;
-const TRAILING_ROLES = ["chat_background", "profile_image_1", "theme_icon", "main_background", "passcode_background"] as const;
-
-type ImagePreview = { url: string; label: string };
+const SCROLLBAR_IDLE_MS = 850;
 
 function useScrollbarActivity() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,99 +63,6 @@ function useScrollbarActivity() {
       timerRef.current = null;
     }, SCROLLBAR_IDLE_MS);
   }, []);
-}
-
-function AssetPreviewDialog({ image, onClose }: { image: ImagePreview; onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
-
-  return (
-    <dialog
-      ref={dialogRef}
-      className="tt-ai-preview-dialog"
-      aria-label={image.label}
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}
-    >
-      <figure className="tt-ai-preview-figure">
-        <figcaption>{image.label}</figcaption>
-        <button
-          type="button"
-          className="tt-ai-preview-close"
-          aria-label="이미지 닫기"
-          onClick={() => dialogRef.current?.close()}
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-        {failed ? (
-          <p role="status">이미지를 열 수 없습니다.</p>
-        ) : (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={image.url} alt={image.label} onError={() => setFailed(true)} />
-        )}
-      </figure>
-    </dialog>
-  );
-}
-
-function AssetThumbnail({
-  url,
-  label,
-  onOpen,
-}: {
-  url?: string;
-  label: string;
-  onOpen: (image: ImagePreview) => void;
-}) {
-  const [failedUrl, setFailedUrl] = useState("");
-  const content = (
-    <span className="tt-ai-gallery-thumb">
-      {!url ? (
-        <span>미리보기 없음</span>
-      ) : failedUrl === url ? (
-        <span>이미지를 열 수 없음</span>
-      ) : (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img key={url} src={url} alt={label} loading="lazy" onError={() => setFailedUrl(url)} />
-      )}
-    </span>
-  );
-
-  return url ? (
-    <button
-      type="button"
-      className="tt-ai-gallery-zoom"
-      onClick={() => onOpen({ url, label })}
-      aria-label={`${label} 크게 보기`}
-    >
-      {content}
-    </button>
-  ) : (
-    content
-  );
-}
-
-function renderStepIcon(status: string) {
-  if (status === "running") return <Loader2 />;
-  if (status === "succeeded") return <Check />;
-  if (status === "skipped") return <Minus />;
-  if (status === "failed" || status === "interrupted") return <X />;
-  return <Circle />;
-}
-
-function getStepStatusLabel(status: string): string {
-  if (status === "succeeded") return "완료";
-  if (status === "running") return "진행 중";
-  if (status === "skipped") return "건너뜀";
-  if (status === "interrupted") return "중단";
-  if (status === "failed") return "실패";
-  return "대기";
 }
 
 export type AiSidePanelProps = {
@@ -245,6 +107,7 @@ export function AiSidePanel({
   onRetryBubbleCompose,
   onUndoAiApply,
 }: AiSidePanelProps) {
+  const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const conceptId = useId();
   const stepsDetailsId = useId();
   const [concept, setConcept] = useState("");
@@ -272,26 +135,19 @@ export function AiSidePanel({
   const [previews, setPreviews] = useState<string[]>([]);
 
   const [stepsExpanded, setStepsExpanded] = useState(aiJob.isGenerating);
-  const [stagedFileUrls, setStagedFileUrls] = useState<Map<string, string>>(new Map());
-  const [composedBubbleUrls, setComposedBubbleUrls] = useState<Record<string, string>>({});
-  const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
 
   const prevGeneratingRef = useRef(aiJob.isGenerating);
   const onScrollActivity = useScrollbarActivity();
 
   const {
-    config,
     submittedRequest,
-    pollingJobId,
     jobStatus,
     downloading,
     isGenerating,
-    error,
     staged,
     canRetry,
     submit,
     retry,
-    cancel,
     markApplied,
     setError,
     setNotice,
@@ -312,63 +168,7 @@ export function AiSidePanel({
     };
   }, [files]);
 
-  useEffect(() => {
-    if (!staged) {
-      setStagedFileUrls(new Map());
-      return;
-    }
-    const urls = new Map<string, string>();
-    for (const [path, blob] of staged.files.entries()) {
-      urls.set(path, URL.createObjectURL(blob));
-    }
-    setStagedFileUrls(urls);
-    return () => {
-      for (const url of urls.values()) URL.revokeObjectURL(url);
-    };
-  }, [staged]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const urls: string[] = [];
-    setComposedBubbleUrls({});
-    if (staged?.manifest.bubbles.mode === "separated") {
-      void import("@/lib/theme/engineResult/compose/dom/composeEngineBubbles").then(async ({ composeEngineBubbles }) => {
-        const result = await composeEngineBubbles(staged.manifest, async (path) => staged.files.get(path), { platforms: ["ios"] });
-        if (cancelled || !result.ok) return;
-        const images: Record<string, string> = {};
-        for (const bubble of result.platforms.ios?.bubbles ?? []) {
-          const url = URL.createObjectURL(bubble.file);
-          urls.push(url);
-          images[bubble.role] = url;
-        }
-        setComposedBubbleUrls(images);
-      }).catch(() => { /* Other generated assets remain available if composition fails. */ });
-    }
-    return () => { cancelled = true; for (const url of urls) URL.revokeObjectURL(url); };
-  }, [staged]);
-
-  // Preview-only layer for a running job: never touches the editor draft, autosave or the AI baseline.
   const partial = aiJob.partial;
-  const backgroundCandidates = staged?.manifest.backgroundCandidates;
-  const backgroundExposure = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!analyticsVisible || !staged || !backgroundCandidates || backgroundExposure.current === staged.jobId) return;
-    backgroundExposure.current = staged.jobId;
-    trackAnalyticsEvent("ai_background_candidates_viewed", { mode: staged.manifest.plan.mode ?? "light" });
-  }, [analyticsVisible, staged, backgroundCandidates]);
-  const [partialUrls, setPartialUrls] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    if (!partial) {
-      setPartialUrls(new Map());
-      return;
-    }
-    const urls = new Map<string, string>();
-    for (const [path, blob] of partial.files.entries()) urls.set(path, URL.createObjectURL(blob));
-    setPartialUrls(urls);
-    return () => {
-      for (const url of urls.values()) URL.revokeObjectURL(url);
-    };
-  }, [partial]);
 
   const submitConcept = async () => {
     const pendingConcept = concept.trim();
@@ -478,31 +278,7 @@ export function AiSidePanel({
     setNotice("말풍선을 다시 합성해 적용했습니다.");
   };
 
-  const generatedImages = useMemo(() => {
-    return { ...composedBubbleUrls, ...aiGalleryImages(staged?.manifest, stagedFileUrls, platform ?? "ios") };
-  }, [staged, stagedFileUrls, platform, composedBubbleUrls]);
-
-  const visibleBubbles = BUBBLE_ROLES.filter((role) => generatedImages[role]);
-  const hasTabs = TAB_NAMES.some((name) => generatedImages[`tab_icon_${name}`]);
-  const hasIndicators = INDICATOR_NUMBERS.some((num) => generatedImages[`passcode_indicator_${num}`]);
-  const visibleTrailing = TRAILING_ROLES.filter((role) => generatedImages[role]);
-  const hasGalleryImages =
-    visibleBubbles.length > 0 || hasTabs || hasIndicators || visibleTrailing.length > 0;
-
   const progressSummary = jobStatus ? summarizeJobProgress(jobStatus) : null;
-
-  const renderPairRow = (roles: string[], selected: boolean) =>
-    roles.map((base) => {
-      const role = `${base}${selected ? (base.startsWith("tab_icon") ? "_focused" : "_checked") : ""}`;
-      const label = `${ROLE_LABELS[role] ?? role} · ${selected ? "선택" : "일반"}`;
-      return (
-        <div className="flex min-w-0 flex-col gap-1 text-[10px]" key={role} aria-label={label}>
-          {generatedImages[role] && (
-            <AssetThumbnail url={generatedImages[role]} label={label} onOpen={setPreviewImage} />
-          )}
-        </div>
-      );
-    });
 
   return (
     <div
@@ -521,319 +297,19 @@ export function AiSidePanel({
         </section>
       )}
 
-      {(isGenerating || jobStatus) && (
-        <section className="tt-ai-agent" aria-label="생성 진행 상태">
-          <button
-            type="button"
-            className="tt-ai-agent-heading"
-            aria-expanded={stepsExpanded}
-            aria-controls={stepsDetailsId}
-            onClick={() => setStepsExpanded((prev) => !prev)}
-          >
-            <span className={`tt-ai-agent-spark ${isGenerating ? "is-active" : ""}`} aria-hidden="true">
-              {isGenerating ? <Loader2 size={17} /> : "✳"}
-            </span>
-            <span className="tt-ai-agent-heading-text">
-              <strong aria-live="polite">
-                {downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}
-              </strong>
-            </span>
-            <ChevronDown className="tt-ai-agent-chevron" aria-hidden="true" />
-          </button>
+      <AiGenerationProgress aiJob={aiJob} stepsExpanded={stepsExpanded} setStepsExpanded={setStepsExpanded} stepsDetailsId={stepsDetailsId} />
 
-          {isGenerating && <p className="mt-2 text-xs text-tt-ink-soft">생성 되는 동안 자유롭게 편집 가능해요</p>}
-
-          <div
-            id={stepsDetailsId}
-            className="tt-ai-agent-details"
-            data-expanded={stepsExpanded}
-            inert={!stepsExpanded}
-            aria-hidden={!stepsExpanded}
-          >
-            <div>
-              {jobStatus && jobStatus.steps.length > 0 && (
-                <ol className="tt-ai-agent-steps">
-                  {jobStatus.steps.map((step, index) => (
-                    <li key={`${step.name}-${index}`} data-status={step.status}>
-                      <span className="tt-ai-agent-icon" aria-hidden="true">
-                        {renderStepIcon(step.status)}
-                      </span>
-                      <span className="tt-ai-agent-label">{mapStepNameToKoreanLabel(step.name)}</span>
-                      <span className="tt-ai-agent-status">{getStepStatusLabel(step.status)}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-
-              {(pollingJobId || downloading) && (
-                <div className="mt-2.5 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={cancel}
-                    className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft hover:text-tt-ink"
-                  >
-                    취소
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {error && (
-        <div role="alert" className="tt-ai-reply tt-ai-issue-reply">
-          <div className="flex items-start gap-2">
-            <AlertTriangle size={14} className="mt-0.5 shrink-0 text-tt-ink" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <strong>✳ 요청을 완료하지 못했어요</strong>
-              <p>{error}</p>
-              {aiJob.generationFailure?.status === 402 && <Link href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</Link>}
-              {aiJob.generationFailure && !isGenerating && <div>
-                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : aiJob.generationFailure.kind === "paused" ? "잠시 쉬고 있어요. 조금 뒤에 같은 내용으로 다시 시도하거나, 그동안 템플릿으로 시작할 수도 있어요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
-                <Link href={buildTemplateHref(aiJob.submittedRequest?.concept, { safety: aiJob.generationFailure.kind === "safety" })} onClick={() => trackAnalyticsEvent("ai_failure_template_clicked", { failure_kind: aiJob.generationFailure!.kind })}>템플릿 둘러보기</Link>
-              </div>}
-              {canRetry && aiJob.generationFailure && !isGenerating && (
-                <button
-                  type="button"
-                  onClick={handleRetry}
-                  className="tt-press mt-2 inline-flex items-center gap-1 rounded-full border border-tt-line-strong bg-tt-surface px-2.5 py-1 text-[11px] font-semibold text-tt-ink hover:bg-tt-surface-quiet"
-                >
-                  <RotateCcw size={12} aria-hidden="true" />
-                  <span>재시도</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <AiPromptError aiJob={aiJob} handleRetry={handleRetry} />
 
       {chip && aiProject && !newGeneration && <p className="text-xs">{chip.labelKo} <button type="button" onClick={() => setRemovedChip(selectedSlot?.id)}>칩 빼기</button>{chip.kind !== "editable" && <span>{chip.guideKo}</span>}</p>}
       {aiProject && !newGeneration && <button type="button" className="self-start text-xs" onClick={() => { aiJob.clearRevision(); setNewGeneration(true); document.getElementById(conceptId)?.focus(); }}>새 테마로 만들기</button>}
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
-      {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupPanel analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} onBubbleEdit={onBubbleEdit} onEditRequest={text => setConcept(text)} />}
-      <form onSubmit={handleSubmit} className="tt-ai-composer">
-        {previews.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {previews.map((src, index) => (
-              <figure
-                key={src}
-                className="relative size-12 overflow-hidden rounded-lg border border-tt-line bg-tt-surface"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={files[index]?.name ?? "참조 사진"} className="size-full object-cover" />
-                <button
-                  type="button"
-                  aria-label={`${files[index]?.name ?? "이미지"} 삭제`}
-                  onClick={() => setFiles((prev) => prev.filter((_, itemIndex) => itemIndex !== index))}
-                  className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] tt-ai-reference-remove place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444]"
-                >
-                  <X size={10} aria-hidden="true" />
-                </button>
-              </figure>
-            ))}
-          </div>
-        )}
-
-        <div className="tt-ai-composer-bar">
-          <label className="tt-ai-composer-attach tt-press" title="참고 사진 첨부">
-            <Plus size={16} aria-hidden="true" />
-            <input type="file" aria-label="참고 사진 첨부" accept="image/png,image/jpeg,image/webp" multiple
-              disabled={files.length >= MAX_REFERENCES} onChange={handlePickFiles} className="sr-only" />
-          </label>
-          <textarea
-            id={conceptId}
-            aria-label="테마 컨셉"
-            value={concept}
-            ref={(element) => { if (element && !concept) element.style.height = "auto"; }}
-            onChange={(event) => {
-              setConcept(event.target.value);
-              event.target.style.height = "auto";
-              event.target.style.height = `${Math.min(event.target.scrollHeight, 180)}px`;
-            }}
-            onKeyDown={handleTextareaKeyDown}
-            rows={1}
-            maxLength={500}
-            placeholder="어떤 테마를 만들까요?"
-          />
-          <AiBillingPopover billing={config?.billing} revision={Boolean(aiProject && !newGeneration)} />
-          <button
-            type="submit"
-            aria-label="생성 요청"
-            title="생성 요청"
-            aria-busy={isGenerating}
-            disabled={!concept.trim() || isGenerating || applying || routing || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)}
-            className="tt-ai-composer-go tt-press"
-          >
-            {isGenerating ? (
-              <Loader2 className="tt-ai-spinner" aria-hidden="true" />
-            ) : (
-              <ArrowUp aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-      </form>
-
+      {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupSection analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} onBubbleEdit={onBubbleEdit} onEditRequest={text => setConcept(text)} />}
+      <AiPromptComposer conceptId={conceptId} concept={concept} setConcept={setConcept} files={files} setFiles={setFiles} previews={previews} handleSubmit={handleSubmit} handlePickFiles={handlePickFiles} handleTextareaKeyDown={handleTextareaKeyDown} aiJob={aiJob} aiProject={aiProject} newGeneration={newGeneration} applying={applying} routing={routing} />
 
       <hr className="tt-ai-divider" />
 
-      <section className="tt-ai-gallery" aria-label="나만의 테마 에셋">
-        <h3 className="tt-ai-gallery-heading">나만의 테마 에셋</h3>
-
-        {partial?.aiBackground === "pending" && <p role="status">AI 배경 만드는 중</p>}
-        {partial?.aiBackground === "failed" && <p role="status">AI 배경을 만들지 못했어요</p>}
-        {backgroundCandidates && <div className="grid grid-cols-2 gap-2" aria-label="채팅 배경 후보">
-          {backgroundCandidates.map(candidate => candidate.status === "failed" ? (candidate.source === "ai" ? <p key={candidate.id} role="status">AI 배경을 만들지 못했어요</p> : null) : (
-            <button key={candidate.id} type="button" className="rounded-xl border border-tt-line-strong p-2 text-left" aria-pressed={(aiProject?.applied?.background ?? staged?.manifest.plan.backgroundDefault) === candidate.id} disabled={applying || !onSelectBackground || aiProject?.jobId !== staged?.jobId || !candidate.assetPath || !stagedFileUrls.has(candidate.assetPath)} onClick={async () => {
-              const result = await onSelectBackground?.(candidate.id);
-              if (result?.ok || (result && "applied" in result && result.applied)) {
-                trackAnalyticsEvent("ai_background_selected", { source: candidate.source, mode: staged?.manifest.plan.mode ?? "light" });
-                if (!result.ok) setError(result.issues?.[0] ?? "배경을 저장하지 못했어요.");
-              } else setError("배경을 적용하지 못했어요.");
-            }}>
-              {candidate.assetPath && stagedFileUrls.get(candidate.assetPath) && <span className="tt-ai-gallery-thumb">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={stagedFileUrls.get(candidate.assetPath)} alt="" />
-              </span>}
-              <span>{candidate.source === "code" ? "코드 배경" : "AI 배경"}</span>
-            </button>
-          ))}
-        </div>}
-        {backgroundCandidates && aiProject?.jobId !== staged?.jobId && <p className="tt-ai-hint">테마를 적용한 뒤 배경을 선택할 수 있어요.</p>}
-
-        {staged ? (
-          <>
-            {hasGalleryImages ? (
-              <div className="min-w-0">
-                {visibleBubbles.length > 0 && (
-                  <>{canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" className="min-h-11 rounded-full border border-neutral-300 px-4 text-sm" onClick={onBubbleEdit}>색 바꾸기</button>}
-                  <div className="tt-ai-gallery-grid" role="region" aria-label="말풍선 이미지" tabIndex={0}>
-                    {visibleBubbles.map((role) => (
-                      <div key={role} className="tt-ai-gallery-card">
-                        <AssetThumbnail
-                          url={generatedImages[role]}
-                          label={ROLE_LABELS[role] ?? role}
-                          onOpen={setPreviewImage}
-                        />
-                        <span className="tt-ai-gallery-label">{ROLE_LABELS[role] ?? role}</span>
-                      </div>
-                    ))}
-                  </div></>
-                )}
-
-                {hasTabs && (
-                  <div className="tt-ai-gallery-tabs" aria-label="탭 아이콘">
-                    <h4>탭 아이콘</h4>
-                    <div className="tt-ai-gallery-tab-scroll" role="region" aria-label="탭 아이콘 미리보기" tabIndex={0}>
-                      <div className="tt-ai-gallery-tab-rows">
-                        <div className="tt-ai-gallery-tab-row" aria-label="일반 아이콘">
-                          <span className="tt-ai-gallery-row-label">일반</span>
-                          {renderPairRow(TAB_NAMES.map((name) => `tab_icon_${name}`), false)}
-                        </div>
-                        <div className="tt-ai-gallery-tab-row" aria-label="선택 아이콘">
-                          <span className="tt-ai-gallery-row-label">선택</span>
-                          {renderPairRow(TAB_NAMES.map((name) => `tab_icon_${name}`), true)}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {hasIndicators && (
-                  <div className="tt-ai-gallery-tabs" aria-label="잠금 표시">
-                    <h4>잠금 표시</h4>
-                    <div className="tt-ai-gallery-tab-scroll" role="region" aria-label="잠금 표시 미리보기" tabIndex={0}>
-                      <div className="tt-ai-gallery-tab-rows">
-                        <div className="tt-ai-gallery-tab-row tt-ai-gallery-indicator-row" aria-label="일반 잠금 표시">
-                          <span className="tt-ai-gallery-row-label">일반</span>
-                          {renderPairRow(INDICATOR_NUMBERS.map((num) => `passcode_indicator_${num}`), false)}
-                        </div>
-                        <div className="tt-ai-gallery-tab-row tt-ai-gallery-indicator-row" aria-label="선택 잠금 표시">
-                          <span className="tt-ai-gallery-row-label">선택</span>
-                          {renderPairRow(INDICATOR_NUMBERS.map((num) => `passcode_indicator_${num}`), true)}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {visibleTrailing.length > 0 && (
-                  <div className="tt-ai-gallery-trailing mt-2" role="region" aria-label="배경과 기타 이미지" tabIndex={0}>
-                    {visibleTrailing.map((role) => (
-                      <div key={role} className="tt-ai-gallery-card">
-                        <AssetThumbnail
-                          url={generatedImages[role]}
-                          label={ROLE_LABELS[role] ?? role}
-                          onOpen={setPreviewImage}
-                        />
-                        <span className="tt-ai-gallery-label">{ROLE_LABELS[role] ?? role}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="tt-ai-hint">
-                {staged.source === "fixture" ? "테스트 픽스처" : `작업 ${staged.jobId}`} · 에셋 {staged.files.size}개
-              </p>
-            )}
-
-
-          </>
-        ) : partial && partial.files.size > 0 ? (
-          <div className="min-w-0">
-            <p className="tt-ai-hint" role="status">완성된 이미지부터 먼저 보여드려요. 최종 결과는 생성이 끝나면 확인할 수 있어요.</p>
-            <div className="tt-ai-gallery-grid" role="region" aria-label="생성 중 미리보기" tabIndex={0}>
-              {partial.ready.filter((item, index, list) => list.findIndex((other) => other.sha256 === item.sha256) === index && partialUrls.has(item.assetPath)).map((item) => {
-                const label = (item.role && ROLE_LABELS[item.role]) || (item.group === "background" ? "배경" : item.group === "character" ? "캐릭터" : item.group === "partner" ? "상대 캐릭터" : item.role ?? "키트");
-                return (
-                  <div key={item.sha256} className="tt-ai-gallery-card">
-                    <AssetThumbnail url={partialUrls.get(item.assetPath)} label={label} onOpen={setPreviewImage} />
-                    <span className="tt-ai-gallery-label">{label}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <p className="tt-ai-hint" role="status">
-            이미지 생성이 완료되면 바로 보여드릴게요.
-          </p>
-        )}
-      </section>
-
-      {(canUndoAiApply || bubbleFallback) && (
-        <section aria-label="적용 결과 및 복구" className="tt-ai-reply mt-3 grid gap-2">
-          {bubbleFallback && (
-            <div className="rounded-xl border border-tt-line-strong bg-tt-surface p-2.5 text-[11px] text-tt-ink">
-              <p className="m-0 font-semibold">말풍선 합성에 실패해 기본 말풍선을 유지했습니다.</p>
-              {bubbleFallback.issues[0] && <p className="mt-0.5 text-tt-ink-soft">{bubbleFallback.issues[0]}</p>}
-              <button
-                type="button"
-                onClick={() => void handleRetryBubbleCompose()}
-                disabled={applying}
-                className="tt-press mt-2 inline-flex items-center gap-1 rounded-full border border-tt-line-strong bg-tt-surface-quiet px-2.5 py-1 font-semibold text-tt-ink hover:bg-tt-surface disabled:opacity-45"
-              >
-                <RotateCcw size={12} aria-hidden="true" />
-                <span>말풍선 다시 합성</span>
-              </button>
-            </div>
-          )}
-
-          {canUndoAiApply && (
-            <button
-              type="button"
-              onClick={() => void handleUndo()}
-              disabled={applying}
-              className="tt-press inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-full border border-tt-line-strong bg-tt-surface px-3 py-1.5 text-xs font-semibold text-tt-ink hover:bg-tt-surface-quiet disabled:opacity-45"
-            >
-              <RotateCcw size={13} aria-hidden="true" />
-              <span>되돌리기</span>
-            </button>
-          )}
-        </section>
-      )}
+      <AiResultGallery setPreviewImage={setPreviewImage} analyticsVisible={analyticsVisible} aiJob={aiJob} aiProject={aiProject} currentRoleDraft={currentRoleDraft} platform={platform} applying={applying} onBubbleEdit={onBubbleEdit} onSelectBackground={onSelectBackground} canUndoAiApply={canUndoAiApply} bubbleFallback={bubbleFallback} handleUndo={handleUndo} handleRetryBubbleCompose={handleRetryBubbleCompose} />
 
       {staged && initialCompareJob === staged.jobId && currentRoleDraft && platform && templateId && onPreviewRevision && <AiRevisionCompare analyticsVisible={analyticsVisible} staged={staged} current={currentRoleDraft} ai={aiProject} platform={platform} templateId={templateId} applying={applying} onPreview={onPreviewRevision} onApply={async roles => !!(await handleApplyToEditor(roles))} onDismiss={() => setInitialCompareJob(undefined)} />}
       {selectedSlot && isCanonicalRole(selectedSlot.role) && canResetAiRole?.(selectedSlot.role) && onResetAiRole && <button type="button" disabled={applying} onClick={async () => {
@@ -856,27 +332,4 @@ export function AiSidePanel({
       {previewImage && <AssetPreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />}
     </div>
   );
-}
-
-function AiFollowupPanel({ analyticsVisible, ai, current, platform, templateId, aiJob, applying, onPreview, onApply, onDirectEdit, onEditRequest, onBubbleEdit }: {
-  analyticsVisible: boolean; ai: AiProjectState; current: RoleDraft; platform: ThemePlatform; templateId: ThemeTemplateId; aiJob: UseAiJobReturn; applying: boolean;
-  onBubbleEdit?: () => void; onEditRequest: (text: string) => void; onDirectEdit?: () => void; onPreview: (view: ThemeDraft | null) => void; onApply: NonNullable<AiSidePanelProps["onApplyEngineRevision"]>;
-}) {
-  const targetLabels = editableKindLabels;
-  const phase = aiJob.revisionPhase;
-  const lastUnsupported = useRef<string>("");
-  useEffect(() => {
-    if (!analyticsVisible) return;
-    const targets = phase.phase === "confirm" ? (phase.response.status === "confirm" ? phase.response.unsupported : []) : phase.phase === "answered" && phase.response.status === "unsupported" ? phase.response.unsupported : [];
-    const key = targets.join(",");
-    if (lastUnsupported.current !== key) { lastUnsupported.current = key; for (const target of targets) trackAiInteraction("ai_edit_target_unsupported", { target }); }
-  }, [phase, analyticsVisible]);
-  const resumeRevision = aiJob.resumeRevision;
-  useEffect(() => { if (ai.pendingRevisionId && phase.phase === "idle") resumeRevision(ai.jobId, ai.pendingRevisionId, ai.appliedRevision); }, [ai.pendingRevisionId, ai.jobId, ai.appliedRevision, resumeRevision, phase.phase]);
-  return <section aria-label="AI 수정" className="grid gap-3">
-    {(phase.phase === "confirm" || phase.phase === "answered") && <AiIntentCard response={phase.response} freeRemaining={aiJob.config?.billing?.freeRevisionsRemaining} cost={aiJob.config?.billing?.revisionCost} onConfirm={kinds => { aiJob.resolveIntent("confirmed"); void aiJob.confirmRevision(kinds); }} onEdit={() => { onEditRequest(phase.input.instruction); aiJob.resolveIntent("edited"); aiJob.clearRevision(); }} onCancel={() => { aiJob.resolveIntent("cancelled"); aiJob.clearRevision(); }} onBubbleEdit={onBubbleEdit} />}
-    {(phase.phase === "asking" || phase.phase === "running" || phase.phase === "downloading") && <p role="status">{phase.phase === "running" ? phase.revision.targets.map(k => targetLabels[k]).join(", ") + " 다시 그리는 중" : "수정 결과 준비 중"}</p>}
-    {phase.phase === "failed" && <p role="alert">{phase.message}{phase.status === 402 && <Link href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</Link>}<button onClick={() => void aiJob.retryRevision()}>다시 시도</button>{onDirectEdit && <button onClick={onDirectEdit}>직접 편집</button>}<a href="/template">템플릿 둘러보기</a></p>}
-    {phase.phase === "staged" && <AiRevisionCompare analyticsVisible={analyticsVisible} staged={phase.staged} current={current} ai={ai} platform={platform} templateId={templateId} applying={applying} onPreview={onPreview} onDismiss={aiJob.clearRevision} onApply={async roles => { const result = await onApply(phase.staged, { overwriteRoles: roles }); if (result.ok) { aiJob.appendThread("result", "수정 결과를 적용했어요."); aiJob.clearRevision(); aiJob.setNotice("적용했어요."); return true; } else if (result.reason === "autosave") { aiJob.clearRevision(); aiJob.setError(`적용했지만 저장하지 못했어요. ${result.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`); } else aiJob.setError(result.issues?.[0] ?? "수정 결과를 적용하지 못했어요."); return result.reason === "autosave"; }} />}
-  </section>;
 }
