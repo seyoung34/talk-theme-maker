@@ -161,6 +161,16 @@ function renderApplyHarness(options?: {
 }
 
 describe("useAiResultApply (S2 + S3)", () => {
+  it("restores server history with the applied manifest revision and a fresh baseline", async () => {
+    const manifest = loadFixtureManifest();
+    manifest.revision = 3;
+    const thread = [{ id: "r1", at: "2026-12-19T00:00:00Z", kind: "user" as const, text: "배경 수정" }];
+    const { result } = renderApplyHarness({ composeBubbles: async draft => ({ ok: true, draft }) });
+    await act(async () => { await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest), { prompt: "처음 요청", thread }); });
+    expect(result.current.aiProject).toMatchObject({ prompt: "처음 요청", thread, appliedRevision: 3, jobId: manifest.jobId });
+    expect(Object.keys(result.current.aiProject!.baseline).length).toBeGreaterThan(0);
+  });
+
   it("switches only the chat background using staged files and persists the selected id", async () => {
     const manifest = loadFixtureManifest();
     const original = manifest.slots.ios.find(slot => slot.role === "chat_background" && "assetPath" in slot);

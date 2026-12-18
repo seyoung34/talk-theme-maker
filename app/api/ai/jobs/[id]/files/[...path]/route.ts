@@ -1,3 +1,4 @@
+import { findGeneration } from "@/lib/billing/generationCredits";
 import { NextResponse } from "next/server";
 import {
   getEngineHeaders,
@@ -37,6 +38,8 @@ export async function GET(
   const encodedPath = segments.map((segment) => encodeURIComponent(segment)).join("/");
 
   try {
+    const ownedJob = await findGeneration(access.ownerRef, id);
+    if (!ownedJob || ownedJob.cleanup_state === "deleted") return NextResponse.json({ error: "작업을 찾을 수 없습니다." }, { status: 404 });
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(id)}/assets/${encodedPath}`, {
       signal: request.signal,
       method: "GET",

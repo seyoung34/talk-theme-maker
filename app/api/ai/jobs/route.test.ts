@@ -1,3 +1,4 @@
+import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const billing = vi.hoisted(() => ({ findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), settleGenerationStatus: vi.fn(), generationError: vi.fn() }));
 vi.mock("@/lib/billing/generationCredits", () => billing);
@@ -216,12 +217,24 @@ describe("AI engine proxy routes", () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: { user_id: "admin-1", role: "admin" }, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";
     process.env.ENGINE_API_TOKEN = "test-token";
-    fetchSpy.mockResolvedValueOnce(Response.json({ jobId: "job-1" }));
-    const res = await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) });
-    expect(await res.json()).toEqual({ jobId: "job-1" });
-    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:3210/api/engine/jobs/job-1/manifest", expect.objectContaining({ headers: expect.objectContaining({ "X-Owner-Ref": "admin-1", Authorization: "Bearer test-token" }) }));
+    fetchSpy.mockResolvedValueOnce(Response.json({ ...fixture, internal_prompt: "secret" }));
+    const res = await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: fixture.jobId }) });
+    const manifestBody = await res.json();
+    expect(manifestBody.jobId).toBe(fixture.jobId);
+    expect(manifestBody).not.toHaveProperty("internal_prompt");
+    expect(billing.findGeneration).toHaveBeenCalledWith("admin-1", fixture.jobId);
+    expect(fetchSpy).toHaveBeenCalledWith(`http://127.0.0.1:3210/api/engine/jobs/${fixture.jobId}/manifest`, expect.objectContaining({ headers: expect.objectContaining({ "X-Owner-Ref": "admin-1", Authorization: "Bearer test-token" }) }));
     expect((await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "../bad" }) })).status).toBe(400);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([null, { id: "deleted", cleanup_state: "deleted" }])("blocks unowned or deleted manifest and file access before the engine", async job => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "owner" }, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";
+    billing.findGeneration.mockResolvedValue(job);
+    expect((await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) })).status).toBe(404);
+    expect((await getJobFile(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1", path: ["image.png"] }) })).status).toBe(404);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("rejects path traversal in file proxy", async () => {

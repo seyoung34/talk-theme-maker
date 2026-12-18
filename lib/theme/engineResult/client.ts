@@ -106,6 +106,7 @@ export type AiEngineConfig = {
 export type AiBubbleStructureOption = "auto" | "separated" | "integrated";
 
 export type CreateAiJobInput = {
+  platform?: "ios" | "android";
   styleTemplateId?: string;
   concept: string;
   quality?: number;
@@ -214,6 +215,7 @@ export async function saveAiConsent(version: string): Promise<void> {
 export async function createAiJob(input: CreateAiJobInput): Promise<{ jobId: string; created: boolean }> {
   const body = new FormData();
   body.set("concept", input.concept);
+  if (input.platform) body.set("platform", input.platform);
   if (input.styleTemplateId) body.set("styleTemplateId", input.styleTemplateId);
   if (input.quality !== undefined) body.set("quality", String(input.quality));
   if (input.bubbleStructure && input.bubbleStructure !== "auto") {

@@ -1,3 +1,4 @@
+import { historyBestEffort, saveGenerationHistory } from "@/lib/theme/server/aiGenerationHistory";
 import { NextResponse } from "next/server";
 import { reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
 import {
@@ -101,6 +102,7 @@ export async function POST(request: Request) {
   let reservation: GenerationJob | undefined;
   try {
     reservation = await reserveGeneration(access.ownerRef, idempotencyKey, "generate", null, references.length > 0);
+    await historyBestEffort(() => saveGenerationHistory(reservation!, concept, incoming.get("platform")));
     if (reservation.engine_job_id) return NextResponse.json({ jobId: reservation.engine_job_id, created: false });
     if (reservation.status === "refunded") return NextResponse.json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, { status: 409 });
     outbound.set("idempotencyKey", reservation.id);
@@ -131,6 +133,7 @@ export async function POST(request: Request) {
     const payload = (await readEngineJson(upstream)) as Record<string, unknown>;
     if (typeof payload.jobId !== "string" || !payload.jobId) throw new Error("invalid_engine_response");
     await attachGeneration(reservation, payload.jobId);
+    await historyBestEffort(() => saveGenerationHistory(reservation!, concept, incoming.get("platform"), payload.jobId as string));
     return NextResponse.json(payload, { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const billing = generationError(error);
@@ -139,3 +142,5 @@ export async function POST(request: Request) {
     return engineFetchError(error);
   }
 }
+
+export { listAiHistory as GET } from "@/lib/theme/server/aiHistoryRoutes";

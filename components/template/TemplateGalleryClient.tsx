@@ -478,6 +478,7 @@ export default function TemplateGalleryClient() {
 
     try {
       const { jobId } = await createAiJob({
+        platform,
         concept: input.concept,
         styleTemplateId: input.styleTemplateId,
         quality: AI_GENERATION_QUALITY,

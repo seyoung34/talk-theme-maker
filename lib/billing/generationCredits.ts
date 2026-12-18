@@ -1,3 +1,5 @@
+import { getEngineConfig, fetchEngine, getEngineHeaders, readEngineJson } from "@/lib/theme/server/aiEngineProxy";
+import { historyBestEffort, saveHistoryManifest } from "@/lib/theme/server/aiGenerationHistory";
 import { createAdminClient } from "@/lib/supabase/server";
 import { createOpsEvent } from "@/lib/ops/events";
 import { scheduleOpsEvent } from "@/lib/ops/dispatcher";
@@ -10,7 +12,7 @@ function notify(type: "generation.failed" | "generation.limit_reached" | "genera
 export type GenerationJob = {
   id: string; user_id: string; kind: "generate" | "revision"; parent_job_id: string | null;
   engine_job_id: string | null; status: string; credit_cost: number;
-  created_at?: string;
+  created_at?: string; cleanup_state?: string;
 };
 
 // Existing clients use non-UUID keys. Hash the whole key, including its owner and
@@ -87,12 +89,20 @@ export function generationError(error: unknown): { status: number; error: string
 }
 
 export async function settleGenerationStatus(job: GenerationJob, payload: Record<string, unknown>) {
+  if (job.kind === "generate") await historyBestEffort(() => saveHistoryManifest(job, payload.manifest ?? payload));
   if (payload.status === "failed") {
     const issue = Array.isArray(payload.issues) ? payload.issues.find((entry) => typeof entry?.kind === "string") : undefined;
     await refundGeneration(job, typeof payload.errorCode === "string" ? payload.errorCode : issue?.kind ?? "failed");
   } else if (payload.done === true || payload.status === "done") {
     const usage = payload.usage as { costUsd?: number; unpricedCalls?: number } | undefined;
     await settleGeneration(job, usage?.costUsd ?? null, usage?.unpricedCalls ?? null);
+    if (job.kind === "generate" && job.engine_job_id) await historyBestEffort(async () => {
+      const { baseUrl } = getEngineConfig();
+      if (!baseUrl) return;
+      const response = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(job.engine_job_id!)}/manifest`, { headers: await getEngineHeaders(job.user_id), cache: "no-store" });
+      if (!response.ok) { await response.body?.cancel(); throw new Error("history_manifest_unavailable"); }
+      await saveHistoryManifest(job, await readEngineJson(response));
+    });
   }
   if (job.kind === "generate" && Array.isArray(payload.revisions)) {
     for (const revision of payload.revisions as { id: string; state: string }[]) {
