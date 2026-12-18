@@ -117,7 +117,8 @@ export function AiSidePanel({
   const { ensureConsent, consentDialog } = useAiConsent();
   const [routing, setRouting] = useState(false);
   const [removedChip, setRemovedChip] = useState<string>();
-  const chip = selectedSlot && selectedSlot.id !== removedChip ? chipForSlot(selectedSlot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
+  const slotChip = selectedSlot && selectedSlot.id !== removedChip ? chipForSlot(selectedSlot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
+  const chip = slotChip?.kind === "editable" && slotChip.target === "character" ? undefined : slotChip;
   const lastChipEvent = useRef<string | undefined>(undefined);
   const chipTarget = chip ? chip.kind === "direct" ? "direct" : chip.target : undefined;
   const chipSupported = chip?.kind === "editable";
@@ -302,7 +303,6 @@ export function AiSidePanel({
       <AiPromptError aiJob={aiJob} handleRetry={handleRetry} />
 
       {chip && aiProject && !newGeneration && <p className="text-xs">{chip.labelKo} <button type="button" onClick={() => setRemovedChip(selectedSlot?.id)}>칩 빼기</button>{chip.kind !== "editable" && <span>{chip.guideKo}</span>}</p>}
-      {aiProject && !newGeneration && <button type="button" className="self-start text-xs" onClick={() => { aiJob.clearRevision(); setNewGeneration(true); document.getElementById(conceptId)?.focus(); }}>새 테마로 만들기</button>}
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
       {aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupSection analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} onBubbleEdit={onBubbleEdit} onEditRequest={text => setConcept(text)} />}
       <AiPromptComposer conceptId={conceptId} concept={concept} setConcept={setConcept} files={files} setFiles={setFiles} previews={previews} handleSubmit={handleSubmit} handlePickFiles={handlePickFiles} handleTextareaKeyDown={handleTextareaKeyDown} aiJob={aiJob} aiProject={aiProject} newGeneration={newGeneration} applying={applying} routing={routing} />

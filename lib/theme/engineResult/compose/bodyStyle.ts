@@ -2,7 +2,13 @@ import { getBubbleVariantGeometry, getBubbleTextColorForFill } from "@/lib/theme
 import type { BubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder/types";
 
 export type BubbleBodyStyle = { fill?: string; borderColor?: string; borderWidth?: number };
-export type BubbleBodyStyleMap = { me?: BubbleBodyStyle; you?: BubbleBodyStyle };
+export const bubbleBodyRoles = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const;
+export type BubbleBodyRole = (typeof bubbleBodyRoles)[number];
+export type BubbleBodyStyleMap = Partial<Record<"me" | "you" | BubbleBodyRole, BubbleBodyStyle>>;
+export function resolveBodyStyle(style: BubbleBodyStyleMap | undefined, role: BubbleBodyRole): BubbleBodyStyle | undefined {
+  const side = role.startsWith("bubble_me_") ? "me" : "you";
+  return style ? { ...style[side], ...style[role] } : undefined;
+}
 export function normalizeBodyColor(value: unknown): string | undefined {
   if (typeof value !== "string" || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) return;
   return (value.length === 4 ? "#" + [...value.slice(1)].map(c => c + c).join("") : value).toUpperCase();
@@ -18,8 +24,12 @@ export function sanitizeBodyStyle(value: unknown): BubbleBodyStyle | undefined {
 export function sanitizeBodyStyleMap(value: unknown): BubbleBodyStyleMap | undefined {
   if (!value || typeof value !== "object") return;
   const raw = value as BubbleBodyStyleMap;
-  const me = sanitizeBodyStyle(raw.me), you = sanitizeBodyStyle(raw.you);
-  return me || you ? { ...(me ? { me } : {}), ...(you ? { you } : {}) } : undefined;
+  const result: BubbleBodyStyleMap = {};
+  for (const key of ["me", "you", ...bubbleBodyRoles] as const) {
+    const style = sanitizeBodyStyle(raw[key]);
+    if (style) result[key] = style;
+  }
+  return Object.keys(result).length ? result : undefined;
 }
 export function bubbleTextContrast(fill: string, text: string): number {
   const luminance = (hex: string) => {

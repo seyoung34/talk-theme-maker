@@ -3,7 +3,7 @@ import { getBubbleVariantDecorationLayers } from "@/lib/theme/bubbleBuilder/geom
 import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
 import { projectDraftToPlatform, liftDraftFromPlatform, type RoleDraft } from "@/lib/theme/role/projection";
 import { getThemeSlots } from "@/lib/theme/templates";
-import { applyBodyStyleToDesignSpec, sanitizeBodyStyleMap, type BubbleBodyStyleMap } from "../bodyStyle";
+import { applyBodyStyleToDesignSpec, resolveBodyStyle, sanitizeBodyStyleMap, type BubbleBodyStyleMap } from "../bodyStyle";
 
 export const recolorRoles = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const;
 type RecolorRole = (typeof recolorRoles)[number];
@@ -21,7 +21,7 @@ export async function recolorBubbles(draft: RoleDraft, style?: BubbleBodyStyleMa
   let view = projectDraftToPlatform(draft, "ios").draft;
   for (const role of roles) {
     const original = draft.bubble.designs[role]!;
-    const spec = applyBodyStyleToDesignSpec(original, normalized?.[original.side]);
+    const spec = applyBodyStyleToDesignSpec(original, resolveBodyStyle(normalized, role));
     const result = await generateBubbleAsset({ spec, platform: "ios", variant: role.endsWith("1") ? "first" : "group", decorationFiles: draft.bubble.decorationSources });
     const slot = slots.find(s => s.role === role)!;
     view = { ...view, uploads: { ...view.uploads, [slot.id]: [] } };

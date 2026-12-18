@@ -4,7 +4,7 @@ import { roleLabelKo } from "@/lib/theme/engineResult/editTargets";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { canRecolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 
-import { RotateCcw, X } from "lucide-react";
+import { Pencil, RotateCcw, X } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -227,15 +227,16 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
             {hasGalleryImages ? (
               <div className="min-w-0">
                 {visibleBubbles.length > 0 && (
-                  <>{canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" className="min-h-11 rounded-full border border-neutral-300 px-4 text-sm" onClick={onBubbleEdit}>색 바꾸기</button>}
+                  <><h4 className="mb-2 text-sm font-semibold">말풍선</h4>
                   <div className="tt-ai-gallery-grid" role="region" aria-label="말풍선 이미지" tabIndex={0}>
                     {visibleBubbles.map((role) => (
-                      <div key={role} className="tt-ai-gallery-card">
+                      <div key={role} className="tt-ai-gallery-card relative">
                         <AssetThumbnail
                           url={generatedImages[role]}
                           label={ROLE_LABELS[role] ?? role}
                           onOpen={setPreviewImage}
                         />
+                        {canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" aria-label={`${ROLE_LABELS[role] ?? role} 색 바꾸기`} className="absolute right-1 top-1 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:bg-neutral-100" onClick={e => { e.stopPropagation(); onBubbleEdit(); }}><Pencil size={14} aria-hidden="true" /></button>}
                         <span className="tt-ai-gallery-label">{ROLE_LABELS[role] ?? role}</span>
                       </div>
                     ))}
