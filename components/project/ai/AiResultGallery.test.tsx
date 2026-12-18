@@ -1,5 +1,5 @@
 import { useAiJob, type AiPartialPreview } from "@/components/project/hooks/useAiJob";
-import { cleanup, render, renderHook, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { AiResultGallery } from "./AiResultGallery";
 
@@ -57,4 +57,22 @@ it("preserves all 27 gallery labels independently of comparison wording", async 
     expect(Array.from(container.querySelectorAll(".tt-ai-gallery-label"), label => label.textContent))
       .toEqual(labels.map(([, label]) => label));
   });
+});
+
+it("opens bubble color editing from floating card pencils without opening preview", async () => {
+ const { loadFixtureEngineResult } = await import("@/lib/theme/engineResult/client");
+ const { createEmptyRoleDraft } = await import("@/lib/theme/role/projection");
+ const { createBubbleFamilyDesignSpec } = await import("@/lib/theme/bubbleBuilder/geometry");
+ const fixture = loadFixtureEngineResult();
+ const draft = createEmptyRoleDraft();
+ const roles = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const;
+ for (const role of roles) { const spec = createBubbleFamilyDesignSpec(role.includes("_me_") ? "me" : "you"); spec.design.variants = { first: {}, group: {} }; draft.bubble.designs[role] = spec; fixture.files.set(`${role}.png`, new Blob([role])); }
+ fixture.manifest.slots.ios = roles.map(role => ({ role, status: "generated", assetPath: `${role}.png` })) as typeof fixture.manifest.slots.ios;
+ const { result } = renderHook(() => useAiJob({ enabled: false }));
+ const edit = vi.fn(), preview = vi.fn();
+ render(<AiResultGallery aiJob={{ ...result.current, staged: { ...fixture, source: "engine", jobId: fixture.manifest.jobId, title: "test" } }} currentRoleDraft={draft} platform="ios" onBubbleEdit={edit} applying={false} canUndoAiApply={false} bubbleFallback={null} handleUndo={vi.fn()} handleRetryBubbleCompose={vi.fn()} setPreviewImage={preview} />);
+ expect(await screen.findByRole("heading", { name: "말풍선" })).toBeTruthy();
+ fireEvent.click(await screen.findByRole("button", { name: "나의 첫 말풍선 색 바꾸기" }));
+ expect(edit).toHaveBeenCalledOnce();
+ expect(preview).not.toHaveBeenCalled();
 });

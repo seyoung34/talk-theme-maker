@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder/geometry";
-import { applyBodyStyleToDesignSpec, sanitizeBodyStyleMap, bubbleTextContrast } from "./bodyStyle";
+import { applyBodyStyleToDesignSpec, sanitizeBodyStyleMap, bubbleTextContrast, resolveBodyStyle } from "./bodyStyle";
 import { createEmptyRoleDraft, projectDraftToPlatform, liftDraftFromPlatform } from "@/lib/theme/role/projection";
 import { liftDraftIncremental } from "@/lib/theme/role/incrementalLift";
 import { createRoleDraftSignature } from "@/components/project/draftSignature";
@@ -34,7 +34,7 @@ describe("body style", () => {
   });
   it("survives platform round trips and incremental edits including reset", () => {
     const source = createEmptyRoleDraft();
-    source.bubble.bodyStyle = { me: { fill: "#123456", borderWidth: 0 } };
+    source.bubble.bodyStyle = { me: { fill: "#123456", borderWidth: 0 }, bubble_you_2: { fill: "#ABCDEF" } };
     const signature = createRoleDraftSignature(source);
     const android = projectDraftToPlatform(source, "android").draft;
     const lifted = liftDraftFromPlatform(android, "android", source).draft;
@@ -47,4 +47,10 @@ describe("body style", () => {
     expect(next.output.bubble.bodyStyle).toEqual(changed.bubbleBodyStyle);
     expect(liftDraftIncremental(next, { ...changed, bubbleBodyStyle: undefined }, "ios", lifted).output.bubble.bodyStyle).toBeUndefined();
   });
+});
+
+it("resolves role overrides over legacy side defaults", () => {
+ const style = sanitizeBodyStyleMap({ me: { fill: "#123", borderWidth: 2 }, bubble_me_1: { fill: "#fff" } });
+ expect(resolveBodyStyle(style, "bubble_me_1")).toEqual({ fill: "#FFFFFF", borderWidth: 2 });
+ expect(resolveBodyStyle(style, "bubble_me_2")).toEqual({ fill: "#112233", borderWidth: 2 });
 });

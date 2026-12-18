@@ -46,3 +46,13 @@ describe("recolor canonical bubbles", () => {
    await expect(recolorBubbles(draft)).rejects.toThrow();
  });
 });
+
+it("renders an individual role override without recoloring its sibling", async () => {
+ const draft = source();
+ const result = await recolorBubbles(draft, { bubble_me_1: { fill: "#123456" } });
+ const render = (await import("@/lib/theme/bubbleBuilder/render")).generateBubbleAsset;
+ const calls = vi.mocked(render).mock.calls.slice(-4);
+ expect(calls[0][0].spec.design.fill).toBe("#123456");
+ expect(calls[1][0].spec.design.fill).toBe(draft.bubble.designs.bubble_me_2!.design.fill);
+ expect(result.bubble.bodyStyle).toEqual({ bubble_me_1: { fill: "#123456" } });
+});
