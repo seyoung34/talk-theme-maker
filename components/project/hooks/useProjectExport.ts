@@ -277,7 +277,7 @@ export function useProjectExport({
         await refreshAccountState();
         await onExportCompleted?.();
         const downloadSessionId = `${platform}:${exportMode}:${queued.exportJobId}`;
-        setExportDownloadResult({ platform, mode: exportMode, fileName: outcome.fileName, downloadSessionId });
+        setExportDownloadResult({ platform, mode: exportMode, fileName: outcome.fileName, downloadSessionId, exportJobId: queued.exportJobId });
         trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode, ...(typeof queued.creditCost === "number" ? { charge_kind: queued.creditCost === 0 ? "free" as const : "credit" as const } : {}) });
         setNotice({ tone: "success", message: `${queued.exportNumber ? `내보내기 #${queued.exportNumber} · ` : ""}${outcome.fileName} 파일을 생성했습니다.` });
         return;
