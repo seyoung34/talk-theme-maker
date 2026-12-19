@@ -5,9 +5,12 @@ import * as route from "./route";
 const billing = vi.hoisted(() => ({ revisionEngineKey: (parent: string, revision: string) => `${parent}:${revision}`, revisionLocalId: (parent: string, key: string) => key.replace(`${parent}:`, ""), findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), generationError: vi.fn() }));
 vi.mock("@/lib/billing/generationCredits", () => billing);
 vi.mock("@/lib/theme/server/aiEngineProxy", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/theme/server/aiEngineProxy")>(), requireAiPilotAccess: vi.fn(), getEngineConfig: vi.fn() }));
+const adminCheck = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/supabase/auth", () => ({ isAdminUser: adminCheck }));
 const fetchMock = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
+  adminCheck.mockResolvedValue(true);
   billing.findGeneration.mockResolvedValue({ id: "parent" });
   billing.reserveGeneration.mockResolvedValue({ id: "db-revision", status: "reserved", credit_cost: 1 });
   vi.mocked(proxy.requireAiPilotAccess).mockResolvedValue({ ok: true, ownerRef: "test" });
@@ -115,4 +118,15 @@ it("rejects excessive preview calls before engine I/O", async () => {
  for(let i=0;i<10;i++) expect((await post({dryRun:true})).status).toBe(200);
  expect((await post({dryRun:true})).status).toBe(429);
  expect(fetchMock).toHaveBeenCalledTimes(10);
+});
+
+it.each([true, false])("blocks non-admin revision dryRun=%s before billing or engine access", async dryRun => {
+  adminCheck.mockResolvedValue(false);
+  const response = await post({ dryRun, instruction: "수정", idempotencyKey: "blocked-key" });
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({ code: "ai_revision_admin_only" });
+  expect(adminCheck).toHaveBeenCalledWith("test");
+  expect(billing.findGeneration).not.toHaveBeenCalled();
+  expect(billing.reserveGeneration).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
 });

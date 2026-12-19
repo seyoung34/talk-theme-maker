@@ -20,6 +20,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/supabase/auth", () => ({
   getCurrentAdmin: mocks.getCurrentAdmin,
+  isAdminUser: async () => Boolean((await mocks.getCurrentAdmin())?.profile),
 }));
 
 import { GET as getConfig } from "@/app/api/ai/config/route";
@@ -69,7 +70,9 @@ describe("AI engine proxy routes", () => {
     ).toBe(401);
 
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "u1" }, profile: null, configured: true });
-    expect((await getConfig(configRequest())).status).toBe(200);
+    const config = await getConfig(configRequest());
+    expect(config.status).toBe(200);
+    expect(await config.json()).toMatchObject({ canRevise: false });
     expect(
       (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
     ).not.toBe(403);
@@ -122,7 +125,7 @@ describe("AI engine proxy routes", () => {
     const configRes = await getConfig(configRequest());
     expect(configRes.status).toBe(200);
     const configBody = await configRes.json();
-    expect(configBody).toEqual({ engineConfigured: false, engineHost: null, billing: { generateCost: 2, revisionCost: 1, freeRevisionsPerJob: 2, freeRevisionsRemaining: null, credits: 3 } });
+    expect(configBody).toEqual({ canRevise: true, engineConfigured: false, engineHost: null, billing: { generateCost: 2, revisionCost: 1, freeRevisionsPerJob: 2, freeRevisionsRemaining: null, credits: 3 } });
     expect(JSON.stringify(configBody)).not.toContain("super-secret-token-value");
 
     const form = new FormData();

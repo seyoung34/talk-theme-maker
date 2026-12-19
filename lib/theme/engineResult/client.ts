@@ -101,6 +101,7 @@ export type EngineJobStatus = {
 };
 
 export type AiEngineConfig = {
+  canRevise?: boolean;
   engineConfigured: boolean;
   engineHost: string | null;
   billing?: { generateCost: number; revisionCost: number; freeRevisionsPerJob: number; freeRevisionsRemaining: number | null; credits: number } | null;
