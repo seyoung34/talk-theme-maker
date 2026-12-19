@@ -25,6 +25,8 @@ function getStepStatusLabel(status: string): string {
   return "대기";
 }
 
+const ACTIVE_SERVER_STATUSES = new Set(["created", "queued", "running"]);
+
 type Props = {
   aiJob: UseAiJobReturn;
   stepsExpanded: boolean;
@@ -35,7 +37,11 @@ export function AiGenerationProgress({ aiJob, stepsExpanded, setStepsExpanded, s
   const { isGenerating, jobStatus, downloading, pollingJobId, cancel } = aiJob;
   const progressSummary = jobStatus ? summarizeJobProgress(jobStatus) : null;
   const isServerConfirmed = Boolean(
-    pollingJobId && jobStatus && jobStatus.id === pollingJobId && jobStatus.status !== "failed",
+    pollingJobId &&
+      jobStatus &&
+      jobStatus.id === pollingJobId &&
+      !jobStatus.done &&
+      ACTIVE_SERVER_STATUSES.has(jobStatus.status),
   );
   return <>
       {(isGenerating || jobStatus) && (

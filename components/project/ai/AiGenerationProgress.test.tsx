@@ -80,3 +80,47 @@ it("shows leave-safe notice only after jobId and server status are confirmed wit
   expect(screen.getByTestId("ai-leave-safe-notice").textContent).toContain("나가도 생성은 계속돼요");
   expect(container.textContent).not.toContain("%");
 });
+
+it("hides leave-safe notice for cancelling, cancelled, failed, completed, or done server statuses", () => {
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const inactiveCases: Array<Partial<EngineJobStatus>> = [
+    { status: "cancelling", done: false },
+    { status: "cancelled", done: true },
+    { status: "failed", done: true },
+    { status: "completed", done: true },
+    { status: "succeeded", done: true },
+    { status: "running", done: true },
+  ];
+  const { rerender } = render(
+    <AiGenerationProgress
+      aiJob={{
+        ...result.current,
+        isGenerating: true,
+        pollingJobId: "job-123",
+        jobStatus: makeJobStatus({ status: "queued", done: false }),
+      }}
+      stepsExpanded
+      setStepsExpanded={vi.fn()}
+      stepsDetailsId="steps"
+    />,
+  );
+  expect(screen.getByTestId("ai-leave-safe-notice")).toBeTruthy();
+
+  for (const overrides of inactiveCases) {
+    rerender(
+      <AiGenerationProgress
+        aiJob={{
+          ...result.current,
+          isGenerating: true,
+          pollingJobId: "job-123",
+          jobStatus: makeJobStatus(overrides),
+        }}
+        stepsExpanded
+        setStepsExpanded={vi.fn()}
+        stepsDetailsId="steps"
+      />,
+    );
+    expect(screen.queryByTestId("ai-leave-safe-notice")).toBeNull();
+    expect(screen.queryByText(/나가도/)).toBeNull();
+  }
+});
