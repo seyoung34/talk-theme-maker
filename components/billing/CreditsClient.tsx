@@ -313,7 +313,7 @@ export default function CreditsClient() {
               추가 내보내기와 AI 작업에 사용할 크레딧을 충전하세요.
             </h1>
             <p className="mt-2 max-w-2xl text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">
-              내보내기는 매일 1회 무료이며 한국 시간 자정에 초기화돼요. 추가 내보내기와 AI 생성·수정에 크레딧을 사용해요.
+              내보내기는 매일 1회 무료이며 한국 시간 자정에 초기화돼요. 추가 내보내기와 AI 테마 생성에 크레딧을 사용해요.
             </p>
           </div>
           <div className="inline-flex w-fit shrink-0 items-baseline gap-2 rounded-2xl border border-[var(--tt-line)] bg-white/90 px-4 py-2.5 text-right shadow-sm sm:self-end">
