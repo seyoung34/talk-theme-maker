@@ -1,4 +1,7 @@
 "use client";
+
+import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
+
 import { aiGalleryImages } from "../aiGalleryImages";
 import { roleLabelKo } from "@/lib/theme/engineResult/editTargets";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
@@ -123,11 +126,11 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
     }
     const urls = new Map<string, string>();
     for (const [path, blob] of staged.files.entries()) {
-      urls.set(path, URL.createObjectURL(blob));
+      urls.set(path, acquireSharedImageUrl(blob));
     }
     setStagedFileUrls(urls);
     return () => {
-      for (const url of urls.values()) URL.revokeObjectURL(url);
+      for (const url of urls.values()) releaseSharedImageUrl(url);
     };
   }, [staged]);
 
@@ -141,14 +144,14 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
         if (cancelled || !result.ok) return;
         const images: Record<string, string> = {};
         for (const bubble of result.platforms.ios?.bubbles ?? []) {
-          const url = URL.createObjectURL(bubble.file);
+          const url = acquireSharedImageUrl(bubble.file);
           urls.push(url);
           images[bubble.role] = url;
         }
         setComposedBubbleUrls(images);
       }).catch(() => { /* Other generated assets remain available if composition fails. */ });
     }
-    return () => { cancelled = true; for (const url of urls) URL.revokeObjectURL(url); };
+    return () => { cancelled = true; for (const url of urls) releaseSharedImageUrl(url); };
   }, [staged]);
 
   // Preview-only layer for a running job: never touches the editor draft, autosave or the AI baseline.
@@ -166,10 +169,10 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
       return;
     }
     const urls = new Map<string, string>();
-    for (const [path, blob] of partial.files.entries()) urls.set(path, URL.createObjectURL(blob));
+    for (const [path, blob] of partial.files.entries()) urls.set(path, acquireSharedImageUrl(blob));
     setPartialUrls(urls);
     return () => {
-      for (const url of urls.values()) URL.revokeObjectURL(url);
+      for (const url of urls.values()) releaseSharedImageUrl(url);
     };
   }, [partial]);
 

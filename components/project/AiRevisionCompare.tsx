@@ -1,4 +1,7 @@
 "use client";
+
+import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
+
 import { useEffect, useRef, useState } from "react";
 import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { assembleEngineRevisionForEditor } from "@/lib/theme/engineResult/applyToEditor";
@@ -49,7 +52,7 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
 function RoleThumbnail({ draft, role, label }: { draft: RoleDraft; role: CanonicalRole; label: string }) {
   const file = draft.uploads[role]?.find(x => x.id === draft.selections[role])?.file;
   const [url, setUrl] = useState<string>();
-  useEffect(() => { if (!file) { setUrl(undefined); return; } const next = URL.createObjectURL(file); setUrl(next); return () => URL.revokeObjectURL(next); }, [file]);
+  useEffect(() => { if (!file) { setUrl(undefined); return; } const next = acquireSharedImageUrl(file); setUrl(next); return () => releaseSharedImageUrl(next); }, [file]);
   // eslint-disable-next-line @next/next/no-img-element
   return <span className="inline-block p-1">{label}{url ? <img src={url} alt={`${roleLabelKo(role)} ${label}`} className="h-12 w-12 object-contain" /> : <span style={{ backgroundColor: draft.colors[role] }}>{draft.colors[role] ?? "기본값"}</span>}</span>;
 }

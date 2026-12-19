@@ -1,4 +1,7 @@
 "use client";
+
+import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
+
 import { useEffect, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import type { RoleDraft } from "@/lib/theme/role/projection";
@@ -13,9 +16,9 @@ function BubbleImage({ draft, style, role }: { draft: RoleDraft; style: BubbleBo
     let active = true;
     let objectUrl: string | undefined;
     if (original) void generateBubbleAsset({ spec: applyBodyStyleToDesignSpec(original, resolveBodyStyle(style, role)), platform: "ios", variant: role.endsWith("1") ? "first" : "group", decorationFiles: draft.bubble.decorationSources }).then(result => {
-      if (active) { objectUrl = URL.createObjectURL(result.asset.file); setUrl(objectUrl); }
+      if (active) { objectUrl = acquireSharedImageUrl(result.asset.file); setUrl(objectUrl); }
     }).catch(() => { if (active) setUrl(""); });
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    return () => { active = false; if (objectUrl) releaseSharedImageUrl(objectUrl); };
   }, [original, draft.bubble.decorationSources, style, role]);
   // Artwork keeps its native aspect ratio, including transparent decoration margins.
   return url ? /* eslint-disable-next-line @next/next/no-img-element */
