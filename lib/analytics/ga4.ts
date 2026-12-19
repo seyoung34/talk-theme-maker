@@ -124,6 +124,13 @@ export type AnalyticsEventMap = {
   autosave_failed: { reason: "quota" | "storage" | "conflict" };
   autosave_recovered: { mode: string };
   install_guide_viewed: { platform: string };
+  install_guide_open: { platform: "ios" | "android"; device_type: "mobile" | "desktop" };
+  install_answer: {
+    answer: "ok" | "blocked" | "later";
+    platform: "ios" | "android";
+    device_type: "mobile" | "desktop";
+    reason?: "download_location" | "share_target" | "security_warning" | "theme_list_missing" | "visual_mismatch";
+  };
   install_confirmed: { platform: string };
   install_help_requested: { platform: string };
   template_viewed: { template_key: string; template_source: string; platform?: string };

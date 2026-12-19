@@ -13,6 +13,12 @@ export function isAndroidUserAgent(userAgent: string) {
   return /Android/i.test(userAgent);
 }
 
+export type DeviceType = "mobile" | "desktop";
+
+export function detectDeviceType(userAgent: string): DeviceType {
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(userAgent) ? "mobile" : "desktop";
+}
+
 /**
  * 외부 브라우저 실행을 시도할 때 쓸 Android Intent URL.
  * 브라우저·호스트 앱 정책으로 실행이 막히면 fallback URL로 돌아간다.
