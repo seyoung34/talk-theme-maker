@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ExternalLink, FileDown, ShieldAlert, Smartphone } from "lucide-react";
 import { trackAnalyticsEvent, type AnalyticsEventMap } from "@/lib/analytics/ga4";
 import { detectDeviceType, type DeviceType } from "@/lib/browser/inAppBrowser";
+import { buildExportHandoffPath, buildExportHandoffUrl } from "@/lib/shared/exportHandoff";
+import { QrCodeSvg } from "@/components/shared/QrCodeSvg";
 import type { ExportDownloadResult } from "@/components/project/exportModel";
 
 type InstallBlockedReason = NonNullable<AnalyticsEventMap["install_answer"]["reason"]>;
@@ -23,7 +25,7 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
     code: "download_location",
     label: "다운로드 위치 못 찾음",
     help: "Safari는 주소창 옆 ‘⋯’ → 다운로드, Android는 ‘내 파일 > 다운로드’ 폴더를 확인해 주세요. 인앱 브라우저에서 안 보이면 마이페이지에서 7일 내 무료로 다시 받을 수 있어요.",
-    linkHref: () => "/account",
+    linkHref: () => "/account#exports",
     linkLabel: "마이페이지에서 무료로 다시 받기",
   },
   {
@@ -46,7 +48,7 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
     code: "theme_list_missing",
     label: "테마 목록에 안 보임",
     help: "카카오톡을 완전히 종료했다가 다시 열고 ‘설정 > 테마’ 목록을 확인해 주세요. 그래도 안 보이면 마이페이지에서 같은 파일을 7일 내 무료로 다시 받을 수 있어요.",
-    linkHref: () => "/account",
+    linkHref: () => "/account#exports",
     linkLabel: "마이페이지에서 무료로 다시 받기",
   },
   {
@@ -88,10 +90,12 @@ export function ExportInstallGuide({
   result,
   onClose,
   deviceTypeOverride,
+  handoffOriginOverride,
 }: {
   result: ExportDownloadResult;
   onClose: () => void;
   deviceTypeOverride?: DeviceType;
+  handoffOriginOverride?: string;
 }) {
   const deviceType: DeviceType = useMemo(() => {
     if (deviceTypeOverride) return deviceTypeOverride;
@@ -175,6 +179,20 @@ export function ExportInstallGuide({
     ? BLOCKED_REASON_OPTIONS.find((option) => option.code === selectedReason) ?? null
     : null;
   const isDesktop = deviceType === "desktop";
+  const handoffPath = useMemo(
+    () => buildExportHandoffPath(result.exportJobId),
+    [result.exportJobId],
+  );
+  const handoffUrl = useMemo(
+    () =>
+      isDesktop
+        ? buildExportHandoffUrl({
+            exportJobId: result.exportJobId,
+            origin: handoffOriginOverride,
+          })
+        : "",
+    [handoffOriginOverride, isDesktop, result.exportJobId],
+  );
 
   return (
     <div className="grid gap-4 text-left" role="status" aria-live="polite">
@@ -214,23 +232,41 @@ export function ExportInstallGuide({
       ) : null}
 
       {isDesktop ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-3 text-xs leading-5 text-[var(--tt-ink-soft)]">
-          <Smartphone size={15} className="mt-0.5 shrink-0 text-[var(--tt-ink)]" aria-hidden="true" />
+        <div
+          data-testid="desktop-qr-handoff-card"
+          className="flex flex-col gap-3 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5 text-xs leading-5 text-[var(--tt-ink-soft)] sm:flex-row sm:items-center sm:gap-4"
+        >
+          <div className="shrink-0 self-center rounded-lg border border-[var(--tt-line)] bg-white p-2 sm:self-auto">
+            <QrCodeSvg
+              value={handoffUrl}
+              size={104}
+              quietZone={2}
+              label="휴대폰으로 이어받기 QR 코드 (마이페이지 내보내기 이력)"
+              className="block size-[104px]"
+            />
+          </div>
           <div className="min-w-0 flex-1 break-words">
-            <p className="font-semibold text-[var(--tt-ink)]">PC에서 다운로드했어요</p>
-            <p className="mt-0.5">
-              휴대폰에서 같은 계정으로 로그인해{" "}
-              <Link href="/account" className="font-semibold text-[var(--tt-ink)] underline underline-offset-2">
+            <p className="flex items-center gap-1.5 font-semibold text-[var(--tt-ink)]">
+              <Smartphone size={14} className="shrink-0 text-[var(--tt-ink)]" aria-hidden="true" />
+              <span>PC에서 다운로드했어요</span>
+            </p>
+            <p className="mt-1.5">
+              휴대폰 카메라로 스캔해 같은 계정으로 로그인하면{" "}
+              <strong className="font-semibold text-[var(--tt-ink)]">7일 내 다시 받을 수 있어요.</strong>
+            </p>
+            <p className="mt-1 text-[11px] leading-4 text-[var(--tt-ink-muted)]">
+              PC에서 바로 보려면{" "}
+              <Link href={handoffPath} className="font-semibold text-[var(--tt-ink)] underline underline-offset-2">
                 마이페이지 내보내기 이력
               </Link>
-              을 열면 같은 파일을 <strong className="font-semibold text-[var(--tt-ink)]">추가 크레딧 없이 7일 내 다시 받을 수 있어요.</strong>
+              을 열어 주세요.
             </p>
           </div>
         </div>
       ) : (
         <p className="text-xs font-medium leading-5 text-[var(--tt-ink-muted)]">
           파일을 놓쳐도{" "}
-          <Link href="/account" className="font-semibold text-[var(--tt-ink)] underline underline-offset-2">
+          <Link href={handoffPath} className="font-semibold text-[var(--tt-ink)] underline underline-offset-2">
             마이페이지 내보내기 이력
           </Link>
           에서 <strong className="font-semibold text-[var(--tt-ink-soft)]">7일 내 무료 재다운로드</strong>가 가능해요.

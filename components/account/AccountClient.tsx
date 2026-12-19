@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import AiHistoryList from "./AiHistoryList";
 import { AlertCircle, ArrowRight, Coins, Download, LoaderCircle, Megaphone, MessageSquare, Receipt, RefreshCw, ShieldCheck, Sparkles, Star } from "lucide-react";
 import SiteHeader from "@/components/layout/SiteHeader";
@@ -12,12 +13,20 @@ import { chunkIntoPages } from "@/lib/shared/paging";
 import { getExportDownloadState } from "@/lib/theme/android/outputRetention";
 import { cancelAsyncExport } from "@/components/project/exportClient";
 import { readJsonResponse } from "@/lib/shared/api/http";
+import { buildExportHandoffPath, normalizeExportJobId } from "@/lib/shared/exportHandoff";
 import { createClient } from "@/lib/supabase/client";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { claimSignupBonusFromClient } from "@/lib/billing/signupBonusClient";
 import { deleteLocalUserThemeData } from "@/lib/theme/project/deleteLocalUserData";
 
 export default function AccountClient() {
+  const searchParams = useSearchParams();
+  const highlightedExportId = useMemo(
+    () => normalizeExportJobId(searchParams.get("highlight")),
+    [searchParams],
+  );
+  const exportsSectionRef = useRef<HTMLElement | null>(null);
+  const didScrollToExportsRef = useRef(false);
   const [me, setMe] = useState<AccountMeResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -109,6 +118,28 @@ export default function AccountClient() {
     }
   };
 
+  useEffect(() => {
+    if (isLoading || didScrollToExportsRef.current) return;
+    const hasExportsHash = typeof window !== "undefined" && window.location.hash === "#exports";
+    if (!hasExportsHash && !highlightedExportId) return;
+    didScrollToExportsRef.current = true;
+    const target =
+      (highlightedExportId
+        ? document.getElementById(`export-row-${highlightedExportId}`)
+        : null) ?? exportsSectionRef.current;
+    target?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  }, [highlightedExportId, isLoading, me?.exports]);
+
+  const loginReturnTo = useMemo(() => {
+    if (highlightedExportId) {
+      return buildExportHandoffPath(highlightedExportId);
+    }
+    if (typeof window !== "undefined" && window.location.hash === "#exports") {
+      return "/account#exports";
+    }
+    return "/account";
+  }, [highlightedExportId]);
+
   const provider = me?.profile?.provider === "kakao" ? "카카오" : "이메일";
 
   return (
@@ -154,7 +185,7 @@ export default function AccountClient() {
                   <div className="col-span-2 min-w-0 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3 sm:rounded-[18px] sm:p-4"><dt className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--tt-ink-soft)] sm:text-xs">이메일</dt><dd className="truncate text-sm font-extrabold sm:text-[15px]" title={me.user.email || me.profile?.email || undefined}>{me.user.email || me.profile?.email || "등록된 이메일 없음"}</dd></div>
                 </dl>
               ) : (
-                <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold leading-5 text-[var(--color-on-surface-variant)]">로그인하고 계정과 테마 파일 기록을 확인하세요.</p><Link href="/login?returnTo=%2Faccount" className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[var(--tt-link)] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_12px_24px_rgba(0,0,0,0.2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">로그인</Link></div>
+                <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold leading-5 text-[var(--color-on-surface-variant)]">로그인하고 계정과 테마 파일 기록을 확인하세요.</p><Link href={`/login?returnTo=${encodeURIComponent(loginReturnTo)}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[var(--tt-link)] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_12px_24px_rgba(0,0,0,0.2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">로그인</Link></div>
               )}
             </section>
 
@@ -236,13 +267,13 @@ export default function AccountClient() {
             ) : null}
           </div>
 
-          <section className="rounded-[18px] border border-[var(--tt-line)] bg-white/86 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.07)] backdrop-blur sm:rounded-[18px] sm:p-6 lg:col-start-1 lg:row-start-2" aria-labelledby="export-history-title">
+          <section id="exports" ref={exportsSectionRef} className="scroll-mt-24 rounded-[18px] border border-[var(--tt-line)] bg-white/86 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.07)] backdrop-blur sm:rounded-[18px] sm:p-6 lg:col-start-1 lg:row-start-2" aria-labelledby="export-history-title">
             <div className="mb-3 flex items-center gap-3 sm:mb-5">
               <span className="grid size-10 place-items-center rounded-[14px] bg-[#eafaf1] text-[#34c98a] sm:size-11 sm:rounded-2xl"><Download size={20} aria-hidden="true" /></span>
               <div><h2 id="export-history-title" className="text-base font-extrabold">최근 테마 파일</h2><p className="text-[11px] font-semibold leading-4 text-[var(--color-on-surface-variant)] sm:text-xs">완료된 Android·iOS 파일은 최대 7일간 다시 받을 수 있습니다.</p></div>
             </div>
             {pendingExportKey ? <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-3 text-[11px] font-semibold leading-5 text-[var(--tt-ink-soft)]" role="status" aria-live="polite"><RefreshCw className="mt-0.5 shrink-0 text-[var(--tt-link)]" size={15} aria-hidden="true" /><span><strong className="font-extrabold text-[var(--tt-link)]">백그라운드에서 생성 중입니다.</strong> 이 페이지는 10초마다 상태를 확인하며, 창을 닫아도 작업은 계속됩니다.</span></div> : null}
-            <ExportHistoryPanel exports={me?.exports ?? []} isLoading={isLoading} onRefreshed={() => void refreshMe()} />
+            <ExportHistoryPanel exports={me?.exports ?? []} isLoading={isLoading} highlightedExportId={highlightedExportId} onRefreshed={() => void refreshMe()} />
           </section>
 
             {me?.user ? (
@@ -270,11 +301,11 @@ export default function AccountClient() {
   );
 }
 
-function ExportRow({ item, onRefreshed }: { item: AccountExportDto; onRefreshed: () => void }) {
+function ExportRow({ item, highlighted, onRefreshed }: { item: AccountExportDto; highlighted?: boolean; onRefreshed: () => void }) {
   const creditLabel = item.status === "failed" ? "차감 없음" : item.credit_cost === 0 ? "무료" : `크레딧 ${item.credit_cost}개`;
   const title = item.export_name || item.file_name || "이름 없는 테마";
   const identifier = item.application_id ?? item.theme_identifier;
-  return <div className="grid gap-2 bg-white/75 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><strong className="text-sm font-extrabold">{item.export_number ? `#${item.export_number} · ` : ""}{title}</strong>{item.status === "pending" && item.stage ? <span className="rounded-full bg-[var(--tt-surface-quiet)] px-2 py-1 text-[11px] font-bold text-[var(--tt-link)]">{getExportStageLabel(item.stage, item.platform)}</span> : null}</div><p className="mt-1 truncate text-xs font-semibold text-[var(--color-on-surface-variant)]">{getPlatformLabel(item.platform)} · {getExportModeLabel(item.export_mode)}{item.file_name ? ` · ${item.file_name}` : ""}</p>{identifier ? <p className="mt-1 truncate font-mono text-[11px] text-[var(--color-outline)]" title={identifier}>{identifier}</p> : null}<ExportRowAction item={item} onRefreshed={onRefreshed} /></div><div className="flex items-center justify-between gap-4 text-xs font-bold text-[var(--color-on-surface-variant)] sm:block sm:text-right"><span className="sm:block">{creditLabel}</span>{item.duration_ms != null ? <span className="sm:mt-1 sm:block">{formatDuration(item.duration_ms)}</span> : null}<time className="sm:mt-1 sm:block" dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></div></div>;
+  return <div id={`export-row-${item.id}`} data-highlighted={highlighted ? "true" : undefined} className={`grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${highlighted ? "bg-[var(--tt-surface-faint)] ring-1 ring-inset ring-[var(--tt-ink)]" : "bg-white/75"}`}><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><strong className="text-sm font-extrabold">{item.export_number ? `#${item.export_number} · ` : ""}{title}</strong>{item.status === "pending" && item.stage ? <span className="rounded-full bg-[var(--tt-surface-quiet)] px-2 py-1 text-[11px] font-bold text-[var(--tt-link)]">{getExportStageLabel(item.stage, item.platform)}</span> : null}</div><p className="mt-1 truncate text-xs font-semibold text-[var(--color-on-surface-variant)]">{getPlatformLabel(item.platform)} · {getExportModeLabel(item.export_mode)}{item.file_name ? ` · ${item.file_name}` : ""}</p>{identifier ? <p className="mt-1 truncate font-mono text-[11px] text-[var(--color-outline)]" title={identifier}>{identifier}</p> : null}<ExportRowAction item={item} onRefreshed={onRefreshed} /></div><div className="flex items-center justify-between gap-4 text-xs font-bold text-[var(--color-on-surface-variant)] sm:block sm:text-right"><span className="sm:block">{creditLabel}</span>{item.duration_ms != null ? <span className="sm:mt-1 sm:block">{formatDuration(item.duration_ms)}</span> : null}<time className="sm:mt-1 sm:block" dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></div></div>;
 }
 
 /**
@@ -438,10 +469,12 @@ function CreditLedgerPanel({ entries, isLoading }: { entries: readonly CreditLed
 function ExportHistoryPanel({
   exports,
   isLoading,
+  highlightedExportId,
   onRefreshed,
 }: {
   exports: readonly AccountExportDto[];
   isLoading: boolean;
+  highlightedExportId?: string | null;
   onRefreshed: () => void;
 }) {
   if (isLoading) return <ListSkeleton rows={2} />;
@@ -449,7 +482,14 @@ function ExportHistoryPanel({
 
   const pages = chunkIntoPages(exports, creditLedgerPageSize).map((page, index) => (
     <div key={index} className="divide-y divide-[var(--color-outline-variant)] overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] sm:rounded-[18px]">
-      {page.map((item) => <ExportRow key={item.id} item={item} onRefreshed={onRefreshed} />)}
+      {page.map((item) => (
+        <ExportRow
+          key={item.id}
+          item={item}
+          highlighted={Boolean(highlightedExportId && item.id === highlightedExportId)}
+          onRefreshed={onRefreshed}
+        />
+      ))}
     </div>
   ));
 

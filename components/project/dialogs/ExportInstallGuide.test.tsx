@@ -43,6 +43,9 @@ describe("ExportInstallGuide", () => {
     expect(screen.getByText(/다운로드 목록 열기/)).toBeTruthy();
     expect(screen.getByText(/카카오톡 ‘나에게’로 보내기/)).toBeTruthy();
     expect(screen.getByText(/7일 내 무료 재다운로드/)).toBeTruthy();
+    expect(screen.queryByTestId("desktop-qr-handoff-card")).toBeNull();
+    expect(screen.queryByRole("img", { name: /QR 코드/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /마이페이지 내보내기 이력/ }).getAttribute("href")).toBe("/account#exports");
     expect(screen.getByRole("link", { name: /상세 가이드 새 탭으로 보기/ }).getAttribute("href")).toBe("/guide?platform=ios");
     expect(screen.getByRole("link", { name: /상세 가이드 새 탭으로 보기/ }).getAttribute("target")).toBe("_blank");
 
@@ -76,19 +79,60 @@ describe("ExportInstallGuide", () => {
     expect(trackMock).toHaveBeenCalledWith("install_guide_open", { platform: "android", device_type: "mobile" });
   });
 
-  it("shows PC re-download guidance when downloaded on desktop", () => {
+  it("shows PC re-download guidance with local safe QR code when downloaded on desktop", () => {
+    const jobId = "123e4567-e89b-12d3-a456-426614174000";
     render(
       <ExportInstallGuide
-        result={{ platform: "ios", mode: "ktheme", fileName: "pc-theme.ktheme", downloadSessionId: "s-pc-1" }}
+        result={{
+          platform: "ios",
+          mode: "ktheme",
+          fileName: "pc-secret-theme.ktheme",
+          downloadSessionId: "s-pc-1",
+          exportJobId: jobId,
+        }}
         onClose={vi.fn()}
         deviceTypeOverride="desktop"
+        handoffOriginOverride="https://talktheme.shop"
       />,
     );
 
+    expect(screen.getByTestId("desktop-qr-handoff-card")).toBeTruthy();
     expect(screen.getByText("PC에서 다운로드했어요")).toBeTruthy();
-    expect(screen.getByText(/추가 크레딧 없이 7일 내 다시 받을 수 있어요/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /마이페이지 내보내기 이력/ }).getAttribute("href")).toBe("/account");
+    expect(screen.getByText(/휴대폰 카메라로 스캔해 같은 계정으로 로그인하면/)).toBeTruthy();
+    expect(screen.getByText(/7일 내 다시 받을 수 있어요/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /마이페이지 내보내기 이력/ }).getAttribute("href")).toBe(
+      `/account?highlight=${jobId}#exports`,
+    );
+
+    const qrSvg = screen.getByRole("img", { name: /QR 코드/ });
+    const qrValue = qrSvg.getAttribute("data-qr-value");
+    expect(qrValue).toBe(`https://talktheme.shop/account?highlight=${jobId}#exports`);
+    expect(qrValue).not.toContain("pc-secret-theme.ktheme");
+    expect(qrValue).not.toContain("Signature");
+    expect(qrValue).not.toContain("token");
+    expect(qrSvg.querySelector("path")?.getAttribute("d")).toBeTruthy();
+
     expect(trackMock).toHaveBeenCalledWith("install_guide_open", { platform: "ios", device_type: "desktop" });
+  });
+
+  it("never renders QR code on mobile devices even when exportJobId is provided", () => {
+    render(
+      <ExportInstallGuide
+        result={{
+          platform: "android",
+          mode: "apk",
+          fileName: "mobile-theme.apk",
+          downloadSessionId: "s-mob-1",
+          exportJobId: "123e4567-e89b-12d3-a456-426614174000",
+        }}
+        onClose={vi.fn()}
+        deviceTypeOverride="mobile"
+        handoffOriginOverride="https://talktheme.shop"
+      />,
+    );
+
+    expect(screen.queryByTestId("desktop-qr-handoff-card")).toBeNull();
+    expect(screen.queryByRole("img", { name: /QR 코드/ })).toBeNull();
   });
 
   it("handles [적용했어요] with thank-you message, GA4 event, and auto-close", () => {
@@ -135,10 +179,10 @@ describe("ExportInstallGuide", () => {
   });
 
   it.each([
-    ["다운로드 위치 못 찾음", "download_location", "/account"],
+    ["다운로드 위치 못 찾음", "download_location", "/account#exports"],
     ["공유 대상 없음", "share_target", "/guide?platform=ios"],
     ["보안 경고", "security_warning", "/guide?platform=ios"],
-    ["테마 목록에 안 보임", "theme_list_missing", "/account"],
+    ["테마 목록에 안 보임", "theme_list_missing", "/account#exports"],
     ["모양이 다름", "visual_mismatch", "/guide?platform=ios"],
   ] as const)("handles [막혔어요] reason '%s' -> %s with instant help and dedupes answer", (label, code, href) => {
     render(
@@ -180,6 +224,6 @@ describe("ExportInstallGuide", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "막혔어요" }));
     fireEvent.click(screen.getByRole("button", { name: "다운로드 위치 못 찾음" }));
-    expect(screen.getByRole("link", { name: "마이페이지에서 무료로 다시 받기" }).getAttribute("href")).toBe("/account");
+    expect(screen.getByRole("link", { name: "마이페이지에서 무료로 다시 받기" }).getAttribute("href")).toBe("/account#exports");
   });
 });
