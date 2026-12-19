@@ -81,6 +81,8 @@ describe("GA4 analytics", () => {
       ["ai_result_applied", { platform: "ios", applied_revision: 2, has_bubble_fallback: true }],
       ["ai_export_started", { platform: "ios", export_mode: "ktheme", applied_revision: 2 }],
       ["ai_failure_template_clicked", { failure_kind: "safety" }],
+      ["install_guide_open", { platform: "ios", device_type: "mobile" }],
+      ["install_answer", { answer: "blocked", platform: "android", device_type: "desktop", reason: "security_warning" }],
     ] as const;
     for (const [name, params] of events) trackAnalyticsEvent(name, params);
     expect(gtag).not.toHaveBeenCalled();
