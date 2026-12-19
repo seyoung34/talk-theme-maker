@@ -19,17 +19,17 @@ import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { spring } from "@/lib/motion";
-import {
-  MAX_REFERENCES,
-  MAX_REFERENCE_BYTES,
-  REFERENCE_ACCEPT,
-  REFERENCE_TYPES,
-} from "@/lib/theme/engineResult/referenceLimits";
+import { REFERENCE_ACCEPT } from "@/lib/theme/engineResult/referenceLimits";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
 
 import { startPromptParticles, type ParticleSource } from "./promptParticles";
+import {
+  revokeReferenceUrls,
+  validateIncomingReferenceFiles,
+  type AttachedReference,
+} from "./referenceFiles";
 
 export type TemplateAiSuggestion = {
   id: string;
@@ -38,7 +38,14 @@ export type TemplateAiSuggestion = {
 };
 
 export type TemplateAiPromptBarProps = {
-  templateSelection?: { template: AiPromptTemplate; revision: number; origin?: { x: number; y: number }; source?: ParticleSource };
+  templateSelection?: {
+    template: AiPromptTemplate;
+    revision: number;
+    origin?: { x: number; y: number };
+    source?: ParticleSource;
+    promptOverride?: string;
+    files?: File[];
+  };
   initialConcept?: string;
   platform: ThemePlatform;
   busy: boolean;
@@ -49,18 +56,8 @@ export type TemplateAiPromptBarProps = {
   onOpenSuggestion: (id: string) => void;
 };
 
-type AttachedReference = {
-  id: string;
-  file: File;
-  previewUrl: string;
-};
-
 const MAX_TEXTAREA_HEIGHT_PX = 160;
 const CONCEPT_EXAMPLES = ["비 오는 날 창가에서 졸고 있는 치즈 고양이, 포근한 파스텔 톤", "달빛 아래 작은 토끼와 보랏빛 밤하늘", "푸른 바다를 헤엄치는 고래, 시원한 여름", "크림색 바탕에 손으로 그린 작은 꽃", "따뜻한 카페의 곰 인형과 커피 한 잔"];
-
-function isAllowedReferenceType(type: string): boolean {
-  return (REFERENCE_TYPES as readonly string[]).includes(type);
-}
 
 export default function TemplateAiPromptBar({
   templateSelection,
@@ -163,24 +160,34 @@ export default function TemplateAiPromptBar({
       }
     } catch { /* Storage may be unavailable. */ }
     const { promptKo, subjectHighlight } = templateSelection.template;
+    const nextPrompt = templateSelection.promptOverride ?? promptKo;
     const wasStreaming = arrivalInProgress.current;
     cancelArrival();
     const version = arrivalVersion.current;
     arrivalInProgress.current = true;
-    if (!wasStreaming && conceptRef.current !== promptKo) {
+    if (!wasStreaming && conceptRef.current !== nextPrompt) {
       setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
     }
     setStyleTemplateId(templateSelection.template.styleTemplateId);
     selectedCard.current = templateSelection.template;
-    setConcept(promptKo);
-    changeCallback.current(promptKo);
-    setValidationError(null);
+    setConcept(nextPrompt);
+    changeCallback.current(nextPrompt);
+    if (templateSelection.files && templateSelection.files.length > 0) {
+      const nextFiles = validateIncomingReferenceFiles(templateSelection.files, 0);
+      setAttachments((prev) => {
+        revokeReferenceUrls(prev);
+        return nextFiles.accepted;
+      });
+      setValidationError(nextFiles.error);
+    } else {
+      setValidationError(null);
+    }
     const finish = () => {
       if (version !== arrivalVersion.current) return;
       arrivalFrame.current = null;
       arrivalInProgress.current = false;
       setArrivalText(null);
-      setSelectionRequest({ text: promptKo, subject: subjectHighlight });
+      setSelectionRequest({ text: nextPrompt, subject: subjectHighlight });
     };
     if (reducedMotionRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       textareaRef.current?.scrollIntoView?.({ behavior: "instant", block: "center" });
@@ -197,7 +204,7 @@ export default function TemplateAiPromptBar({
       const stream = (now: number) => {
         if (version !== arrivalVersion.current) return;
         const progress = Math.min(1, (now - start) / 220);
-        setArrivalText(promptKo.slice(0, Math.max(1, Math.round(promptKo.length * progress))));
+        setArrivalText(nextPrompt.slice(0, Math.max(1, Math.round(nextPrompt.length * progress))));
         if (progress < 1) arrivalFrame.current = requestAnimationFrame(stream);
         else arrivalFrame.current = requestAnimationFrame(finish);
       };
@@ -232,43 +239,11 @@ export default function TemplateAiPromptBar({
     syncTextareaHeight(textareaRef.current);
   }, [initialConcept, onConceptChange, syncTextareaHeight]);
   const addFiles = useCallback((incoming: File[]) => {
-    if (incoming.length === 0) return;
-
-    const current = attachmentsRef.current;
-    let remainingSlots = MAX_REFERENCES - current.length;
-    if (remainingSlots <= 0) {
-      setValidationError(`참고 사진은 최대 ${MAX_REFERENCES}장까지 첨부할 수 있어요.`);
-      return;
-    }
-
-    const accepted: AttachedReference[] = [];
-    let rejectedReason: string | null = null;
-
-    for (const file of incoming) {
-      if (!isAllowedReferenceType(file.type)) {
-        rejectedReason = "PNG, JPEG, WebP 이미지만 첨부할 수 있어요.";
-        continue;
-      }
-      if (file.size > MAX_REFERENCE_BYTES) {
-        rejectedReason = "참고 사진은 장당 10MB 이하만 첨부할 수 있어요.";
-        continue;
-      }
-      if (remainingSlots <= 0) {
-        rejectedReason = `참고 사진은 최대 ${MAX_REFERENCES}장까지 첨부할 수 있어요.`;
-        break;
-      }
-      remainingSlots -= 1;
-      accepted.push({
-        id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        file,
-        previewUrl: URL.createObjectURL(file),
-      });
-    }
-
+    const { accepted, error } = validateIncomingReferenceFiles(incoming, attachmentsRef.current.length);
     if (accepted.length > 0) {
       setAttachments((prev) => [...prev, ...accepted]);
     }
-    setValidationError(rejectedReason);
+    setValidationError(error);
   }, []);
 
   const removeAttachment = useCallback((id: string) => {
