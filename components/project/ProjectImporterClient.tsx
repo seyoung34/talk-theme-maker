@@ -113,7 +113,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setCandidateSelections(() => next.candidateSelections);
   }, [setUploads, setCandidateSelections, setRemoteUploadRefs]);
   const noticeDeniedCatalogSelections = useCallback(() => setNotice({ tone: "info", message: "현재 대상에 사용할 수 없는 추천 에셋을 해제했어요." }), [setNotice]);
-  useCatalogSelectionValidation({ enabled: !isAdminMode, platform, uploads, getDraft, apply: applyDeniedCatalogSelections, onDenied: noticeDeniedCatalogSelections });
   const [candidateOpen, setCandidateOpen] = useState(false);
   // 인앱 브라우저에서 다운로드를 누르면 빌드 전에 한 번 안내한다. 계속을 고르면 이 세션에서는 다시 묻지 않는다.
   const [inAppBrowser, setInAppBrowser] = useState<InAppBrowser | null>(null);
@@ -130,6 +129,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const mobilePreviewAreaRef = useRef<HTMLDivElement | null>(null);
   const [liveBubblePreview, setLiveBubblePreview] = useState<{ role: ThemeResourceRole; edit: BubbleEditState } | null>(null);
   const loadReady = initialLoadState.status === "ready";
+  const revalidateCatalogSelections = useCatalogSelectionValidation({ enabled: !isAdminMode && loadReady, platform, uploads, getDraft, apply: applyDeniedCatalogSelections, onDenied: noticeDeniedCatalogSelections });
   const [pendingBubbleCopy, setPendingBubbleCopy] = useState<PendingBubbleCopy | null>(null);
   const viewportMode = useViewportMode();
   const activeTemplate = getThemeTemplate(templateId);
@@ -310,6 +310,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 저장하지 않았다면 편집 원본은 여전히 저장되지 않은 상태이므로 자동 저장과 이탈 경고를 유지한다.
     // 복구 draft는 인증·충전 왕복 전용이라 목적을 다했으므로 여기서 정리한다.
     onExportCompleted: () => clearRecoveryDraft(mode),
+    onCatalogAccessDenied: revalidateCatalogSelections,
     onUnauthenticated: (exportOptions) => session.persistRecoveryThenNavigate("login_required", "login", exportOptions),
     platform,
     setNotice,

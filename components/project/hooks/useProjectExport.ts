@@ -28,6 +28,7 @@ type UseProjectExportOptions = {
   getDraft: () => ThemeDraft;
   displayTemplateName: string;
   ensureSystemTemplateUploadsHydrated: () => Promise<SlotUploads>;
+  onCatalogAccessDenied?: () => Promise<void>;
   onExportCompleted?: () => Promise<void> | void;
   onUnauthenticated?: (options: RecoveryExportOptions) => Promise<void>;
   platform: ThemePlatform;
@@ -46,6 +47,7 @@ export function useProjectExport({
   displayTemplateName,
   ensureSystemTemplateUploadsHydrated,
   onExportCompleted,
+  onCatalogAccessDenied,
   onUnauthenticated,
   platform,
   setNotice,
@@ -229,6 +231,10 @@ export function useProjectExport({
           await refreshAccountState();
           throw new Error("오늘 무료 횟수를 모두 사용했어요 (내일 0시 초기화)");
         }
+        if (errorBody?.reason === "catalog_asset_not_allowed" || errorBody?.reason === "catalog_asset_not_found") {
+          await onCatalogAccessDenied?.();
+          setExportDialogOpen(false);
+        }
         if (errorBody?.refunded || errorBody?.freeQuotaRestored) await refreshAccountState();
         // 용량 초과(413)는 서버가 보낸 상세로 사전 검사와 같은 오류·문구를 만든다. 상세가 없으면 서버 문구를 쓴다.
         throw readPayloadTooLargeError(response, errorBody, slots) ?? new Error(`${errorBody?.error ?? "내보내기에 실패했습니다."}${errorBody?.freeQuotaRestored ? " 무료 횟수를 되돌렸습니다." : errorBody?.refunded ? " 크레딧을 환불했습니다." : ""}`);
@@ -342,6 +348,7 @@ export function useProjectExport({
     platform,
     refreshAccountState,
     onExportCompleted,
+    onCatalogAccessDenied,
     onUnauthenticated,
     setNotice,
     slots,

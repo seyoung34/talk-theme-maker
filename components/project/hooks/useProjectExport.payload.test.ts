@@ -29,11 +29,12 @@ const platform = "android" as const;
 const template = getThemeTemplate("basic");
 const slots = getThemeSlots(platform);
 
-function renderExport(aiProvenance?: { appliedRevision: number }) {
+function renderExport(aiProvenance?: { appliedRevision: number }, onCatalogAccessDenied?: () => Promise<void>) {
   const setNotice = vi.fn();
   const view = renderHook(() =>
     useProjectExport({
       aiProvenance,
+      onCatalogAccessDenied,
       activeTemplate: template,
       getDraft: () => ({ ...createEmptyThemeDraft(), candidateSelections: getInitialSlotCandidateSelections(slots, "basic", template) }),
       displayTemplateName: "기본 템플릿",
@@ -80,6 +81,16 @@ afterEach(() => {
 });
 
 describe("useProjectExport - 용량 초과 표시", () => {
+  it.each(["catalog_asset_not_allowed", "catalog_asset_not_found"])("서버의 %s 오류 시 선택을 재검증하고 편집기를 안내한다", async (reason) => {
+    mockExportResponse(reason === "catalog_asset_not_allowed" ? 403 : 409, { error: "이미지를 다시 선택해 주세요.", reason });
+    const revalidate = vi.fn(async () => {});
+    const view = renderExport(undefined, revalidate);
+    await submitWithOpenDialog(view);
+    expect(revalidate).toHaveBeenCalledTimes(1);
+    expect(view.result.current.exportDialogOpen).toBe(false);
+    expect(view.setNotice).toHaveBeenLastCalledWith(expect.objectContaining({ tone: "error", message: "이미지를 다시 선택해 주세요." }));
+  });
+
   it("reports AI provenance immediately after export start even when payload validation fails", async () => {
     createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("too large"));
     mockExportResponse(200, {});
