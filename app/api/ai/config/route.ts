@@ -1,3 +1,4 @@
+import { isAdminUser } from "@/lib/supabase/auth";
 import { NextResponse } from "next/server";
 import { getEngineConfig, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -37,6 +38,7 @@ export async function GET(request: Request) {
   }
   return NextResponse.json(
     {
+      canRevise: await isAdminUser(access.ownerRef),
       engineConfigured: Boolean(baseUrl),
       engineHost: host,
       billing,

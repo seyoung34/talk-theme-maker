@@ -1,4 +1,5 @@
 import { historyBestEffort, appendHistoryThread } from "@/lib/theme/server/aiGenerationHistory";
+import { isAdminUser } from "@/lib/supabase/auth";
 import { NextResponse } from "next/server";
 import { fetchEngine, readEngineJson, engineStatus, readEngineErrorCode, AI_INTAKE_PAUSED_CODE, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
 import { readRevisionBody } from "@/lib/theme/server/aiRevisionBody";
@@ -11,6 +12,7 @@ const json = (body: unknown, status: number) => NextResponse.json(body, { status
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
+  if (!(await isAdminUser(access.ownerRef))) return json({ code: "ai_revision_admin_only", error: "AI 수정 요청은 현재 관리자만 사용할 수 있습니다." }, 403);
   const { baseUrl } = getEngineConfig();
   if (!baseUrl) return engineNotConfiguredResponse();
   const { id } = await params;
