@@ -52,10 +52,13 @@ describe("AiTemplateModal", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: template.title })).toBeInTheDocument();
     expect(screen.getByAltText(`${template.title} 스타일 미리보기`)).toHaveAttribute("src", template.thumbnail);
-    expect(screen.getByLabelText("주인공·분위기")).toHaveValue(template.promptKo);
+    expect(screen.getByLabelText("프롬프트")).toHaveValue(template.promptKo);
+    expect(screen.getByRole("button", { name: "참고 사진 첨부 (0/4)" })).toBeEnabled();
+    expect(screen.queryByText(/자동 환불/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "바로 생성하기" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "프롬프트 직접 수정하기" })).toBeEnabled();
     expect(await screen.findByText("생성 예상 1크레딧 · 보유 5크레딧")).toBeInTheDocument();
+    expect(screen.queryByText(/자동 환불/)).not.toBeInTheDocument();
   });
 
   it("calls onGenerate with edited prompt and attached files", async () => {
@@ -72,7 +75,7 @@ describe("AiTemplateModal", () => {
       />,
     );
 
-    const textarea = screen.getByLabelText("주인공·분위기");
+    const textarea = screen.getByLabelText("프롬프트");
     fireEvent.change(textarea, { target: { value: "삐뚤빼뚤한 손그림 고양이 테마" } });
 
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -80,7 +83,7 @@ describe("AiTemplateModal", () => {
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     expect(screen.getByAltText("cat.png")).toBeInTheDocument();
-    expect(screen.getByText("사진 추가 (1/4)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "참고 사진 첨부 (1/4)" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "바로 생성하기" }));
     await waitFor(() => {
@@ -107,7 +110,7 @@ describe("AiTemplateModal", () => {
       />,
     );
 
-    const textarea = screen.getByLabelText("주인공·분위기");
+    const textarea = screen.getByLabelText("프롬프트");
     fireEvent.change(textarea, { target: { value: "픽셀 아트 토끼 테마" } });
 
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -199,7 +202,7 @@ describe("AiTemplateModal", () => {
     );
 
     expect(document.body.style.overflow).toBe("hidden");
-    expect(screen.getByLabelText("주인공·분위기")).toHaveFocus();
+    expect(screen.getByLabelText("프롬프트")).toHaveFocus();
 
     view.unmount();
     expect(document.body.style.overflow).toBe("auto");
