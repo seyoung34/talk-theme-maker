@@ -340,3 +340,38 @@ it("clears style selection on undo and after emptying the input", async () => {
   expect(onSubmit.mock.calls[1][0]).not.toHaveProperty("styleTemplateId");
   cleanup();
 });
+
+it("applies promptOverride and files from templateSelection handoff", async () => {
+  vi.stubGlobal("URL", {
+    ...URL,
+    createObjectURL: vi.fn(() => "blob:handoff-url"),
+    revokeObjectURL: vi.fn(),
+  });
+  const onSubmit = vi.fn(async () => false);
+  const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit, onOpenSuggestion: vi.fn() };
+  const file = new File(["img"], "my-cat.png", { type: "image/png" });
+  render(
+    <TemplateAiPromptBar
+      {...props}
+      templateSelection={{
+        template: aiPromptTemplates[0],
+        revision: 1,
+        promptOverride: "내 고양이 손그림 테마",
+        files: [file],
+      }}
+    />,
+  );
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("내 고양이 손그림 테마"));
+  expect(screen.getByAltText("my-cat.png")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledWith({
+      concept: "내 고양이 손그림 테마",
+      files: [file],
+      quality: 4,
+      styleTemplateId: aiPromptTemplates[0].styleTemplateId,
+    });
+  });
+  cleanup();
+  vi.unstubAllGlobals();
+});
