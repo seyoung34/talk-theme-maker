@@ -2,9 +2,14 @@ import { getBubbleVariantGeometry, getBubbleTextColorForFill } from "@/lib/theme
 import type { BubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder/types";
 
 export type BubbleBodyStyle = { fill?: string; borderColor?: string; borderWidth?: number };
+export type BubbleBodyStyleField = keyof BubbleBodyStyle;
 export const bubbleBodyRoles = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const;
 export type BubbleBodyRole = (typeof bubbleBodyRoles)[number];
+export function isBubbleBodyRole(role: string): role is BubbleBodyRole {
+  return (bubbleBodyRoles as readonly string[]).includes(role);
+}
 export type BubbleBodyStyleMap = Partial<Record<"me" | "you" | BubbleBodyRole, BubbleBodyStyle>>;
+export type MixedBodyStyleFields = Record<BubbleBodyStyleField, boolean>;
 export function resolveBodyStyle(style: BubbleBodyStyleMap | undefined, role: BubbleBodyRole): BubbleBodyStyle | undefined {
   const side = role.startsWith("bubble_me_") ? "me" : "you";
   return style ? { ...style[side], ...style[role] } : undefined;
@@ -54,4 +59,42 @@ export function applyBodyStyleToDesignSpec(spec: BubbleFamilyDesignSpec, value?:
     borderWidth = Math.min(borderWidth, ...room);
   }
   return { ...spec, design: { ...spec.design, ...style, ...(borderWidth !== undefined ? { borderWidth } : {}), ...(style.fill ? { textColor: getBubbleTextColorForFill(style.fill), syncTextColorOnApply: true } : {}) } };
+}
+export function getMixedBodyStyleFields(
+  designs: Partial<Record<BubbleBodyRole, BubbleFamilyDesignSpec>>,
+  style: BubbleBodyStyleMap | undefined,
+  roles: readonly BubbleBodyRole[],
+): MixedBodyStyleFields {
+  const effective = roles
+    .map(role => {
+      const spec = designs[role];
+      return spec ? applyBodyStyleToDesignSpec(spec, resolveBodyStyle(style, role)).design : undefined;
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== undefined);
+  if (effective.length <= 1) return { fill: false, borderColor: false, borderWidth: false };
+  const first = effective[0];
+  const firstFill = normalizeBodyColor(first.fill) ?? first.fill;
+  const firstBorderColor = normalizeBodyColor(first.borderColor) ?? first.borderColor;
+  return {
+    fill: effective.some(d => (normalizeBodyColor(d.fill) ?? d.fill) !== firstFill),
+    borderColor: effective.some(d => (normalizeBodyColor(d.borderColor) ?? d.borderColor) !== firstBorderColor),
+    borderWidth: effective.some(d => d.borderWidth !== first.borderWidth),
+  };
+}
+export function applyBodyStylePatchForRoles(
+  baseStyle: BubbleBodyStyleMap | undefined,
+  roles: readonly BubbleBodyRole[],
+  draftPatch: BubbleBodyStyle,
+  touchedFields: ReadonlySet<BubbleBodyStyleField>,
+): BubbleBodyStyleMap {
+  const next: BubbleBodyStyleMap = { ...baseStyle };
+  const filtered: BubbleBodyStyle = {};
+  if (touchedFields.has("fill") && draftPatch.fill !== undefined) filtered.fill = draftPatch.fill;
+  if (touchedFields.has("borderColor") && draftPatch.borderColor !== undefined) filtered.borderColor = draftPatch.borderColor;
+  if (touchedFields.has("borderWidth") && draftPatch.borderWidth !== undefined) filtered.borderWidth = draftPatch.borderWidth;
+  if (!Object.keys(filtered).length) return next;
+  for (const role of roles) {
+    next[role] = { ...next[role], ...filtered };
+  }
+  return next;
 }

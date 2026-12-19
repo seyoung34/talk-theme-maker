@@ -4,14 +4,24 @@ import { downloadAiJobResult } from "@/lib/theme/engineResult/client";
 import { readAiThread, type AiThreadEntry } from "@/lib/theme/engineResult/aiProject";
 import type { ApplyEngineResultOutcome } from "./useAiResultApply";
 
-export function useAiHistoryResume({ ready, apply, notice }: {
+export function useAiHistoryResume({
+  ready,
+  apply,
+  notice,
+  hasLocalEdits,
+  currentJobId,
+  confirmOverwrite,
+}: {
   ready: boolean;
   apply: (manifest: unknown, files: ReadonlyMap<string, Blob>, options: { prompt: string; thread: AiThreadEntry[] }) => Promise<ApplyEngineResultOutcome>;
   notice: (text: string) => void;
+  hasLocalEdits?: () => boolean;
+  currentJobId?: () => string | undefined;
+  confirmOverwrite?: (message: string) => boolean;
 }) {
   const started = useRef(false);
-  const current = useRef({ apply, notice });
-  current.current = { apply, notice };
+  const current = useRef({ apply, notice, hasLocalEdits, currentJobId, confirmOverwrite });
+  current.current = { apply, notice, hasLocalEdits, currentJobId, confirmOverwrite };
   useEffect(() => {
     if (!ready || started.current) return;
     const id = new URL(window.location.href).searchParams.get("aiJob");
@@ -24,6 +34,19 @@ export function useAiHistoryResume({ ready, apply, notice }: {
         if (!res.ok) throw new Error();
         const detail = await res.json();
         if (detail.cleanupState === "deleted" || detail.engineJobId !== id) throw new Error();
+        const dirty = current.current.hasLocalEdits?.() ?? false;
+        const activeJobId = current.current.currentJobId?.();
+        if (dirty) {
+          const sameJob = activeJobId === id;
+          const message = sameJob
+            ? "이 기기에 직접 편집한 내용이 있어요. AI 원본을 다시 불러올까요?"
+            : "이 기기에 편집 중인 작업이 있어요. 다른 AI 원본을 불러오면 현재 로컬 수정과 다를 수 있어요. 계속할까요?";
+          const ask = current.current.confirmOverwrite ?? (text => window.confirm(text));
+          if (!ask(message)) {
+            if (!cancelled) current.current.notice("현재 로컬 편집 내용을 유지했어요.");
+            return;
+          }
+        }
         const result = await downloadAiJobResult(id);
         if (cancelled) return;
         const outcome = await current.current.apply(result.manifest,result.files,{ prompt: detail.concept, thread: readAiThread(detail.thread) });

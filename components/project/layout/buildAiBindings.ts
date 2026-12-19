@@ -4,6 +4,7 @@ import type { useAiResultApply } from "@/components/project/hooks/useAiResultApp
 import type { EditorAiBindings } from "@/components/project/layout/editorLayoutTypes";
 import type { ThemeAssetSlot, ThemeTemplateId } from "@/lib/theme/templates";
 import type { RoleDraft } from "@/lib/theme/role/projection";
+import type { BubbleBodyRole } from "@/lib/theme/engineResult/compose/bodyStyle";
 import type { ThemePlatform } from "@/lib/theme/types";
 
 type Context = {
@@ -17,7 +18,7 @@ type Context = {
   flags: Pick<EditorAiBindings, "showAiEntry" | "showAiSettings" | "roleDraftEnabled" | "isSignedIn">;
   loginRequired: ReactNode;
   openSettings: () => void;
-  onBubbleEdit?: () => void;
+  onBubbleEdit?: (role?: BubbleBodyRole) => void;
 };
 
 /** AI 패널(데스크톱 drawer·모바일 시트)이 함께 읽는 값. 상태는 `useAiEditorBridge`·`useAiResultApply`가 가진다. */

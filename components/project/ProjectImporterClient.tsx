@@ -2,7 +2,8 @@
 import { captureBaseline, userModifiedRoles } from "@/lib/theme/engineResult/aiProject";
 import { BubbleBodyStylePanel } from "./BubbleBodyStylePanel";
 import { canRecolorBubbles, recolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
-import type { BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
+import { isBubbleBodyRole, type BubbleBodyRole, type BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
+import { isCanonicalRole } from "@/lib/theme/role/registry";
 import { projectDraftToPlatform } from "@/lib/theme/role/projection";
 
 import { openAiBubbleEditor } from "./aiBubbleEdit";
@@ -155,6 +156,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [saveName, setSaveName] = useState("");
   const adminForm = useAdminTemplateForm({ isAdminMode });
   const [bodyStyleOpen, setBodyStyleOpen] = useState(false);
+  const [bodyStyleInitialRole, setBodyStyleInitialRole] = useState<BubbleBodyRole | undefined>(undefined);
   const [bubbleBuilderOpen, setBubbleBuilderOpen] = useState(false);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const { uploadRequestTrackerRef, hasPendingMaterialization, hasPendingMaterializationReads, invalidatePendingSlotUpload, handleBubbleDecorationReadPendingChange, trackPendingSlotRead, blockWhileMaterializationPending, runPlatformBound, isMaterializationPending, handlePlatformSwitchBlocked } = useMaterializationTracker({ setNotice });
@@ -332,7 +334,18 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     replaceDraft,
     flushAutosave: session.flushAutosave,
   });
-  useAiHistoryResume({ ready: loadReady && roleDraftEnabled, apply: aiResultApply.applyEngineResult, notice: message => setNotice({ tone: "info", message }) });
+  useAiHistoryResume({
+    ready: loadReady && roleDraftEnabled,
+    apply: aiResultApply.applyEngineResult,
+    notice: message => setNotice({ tone: "info", message }),
+    currentJobId: () => aiProjectRef.current?.jobId,
+    hasLocalEdits: () => {
+      const current = getRoleDraft();
+      if (!current) return false;
+      if (aiProjectRef.current) return userModifiedRoles(current, aiProjectRef.current).length > 0;
+      return Object.keys(current.setBy ?? {}).filter(isCanonicalRole).some(role => current.setBy?.[role] === "operator");
+    },
+  });
   const { localReviewOpen } = nav;
   const localReviewReport = useMemo(
     () => showLocalReview && localReviewOpen
@@ -534,7 +547,12 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const slotEditorProps = buildSlotEditorProps({ selectedSlot, selectedBubbleSlot, slots, draft, analysis, templateId, activeTemplate, platform, isAdminMode, adminAssets, autoColors, autoColorActions, mutations, fileInputRefs, openBubbleBuilder, setLiveBubblePreview });
   // 두 패널을 모두 만들지 않는다. 지금 뷰포트에 마운트되는 쪽만 만든다.
   const canRecolor = canRecolorBubbles(roleDraft);
-  const bodyStyleEntry = canRecolor && selectedBubbleSlot ? <button type="button" className="m-2 min-h-11 rounded-full border border-neutral-300 bg-white px-4 text-sm" onClick={() => setBodyStyleOpen(true)}>말풍선 색</button> : null;
+  const openBodyStyle = (role?: BubbleBodyRole) => {
+    const slotRole = selectedSlot && isBubbleBodyRole(selectedSlot.role) ? selectedSlot.role : undefined;
+    setBodyStyleInitialRole(role ?? slotRole);
+    setBodyStyleOpen(true);
+  };
+  const bodyStyleEntry = canRecolor && selectedBubbleSlot ? <button type="button" className="m-2 min-h-11 rounded-full border border-neutral-300 bg-white px-4 text-sm" onClick={() => openBodyStyle()}>말풍선 색</button> : null;
   const applyBodyStyle = async (style?: BubbleBodyStyleMap) => {
     const currentView = getDraft();
     const current = getRoleDraft();
@@ -577,7 +595,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     requestExit: exitGuard.requestExit,
     openSystemSaveDialog, openSaveDialog, requestExport,
   };
-  const onBubbleEdit = () => { if (canRecolor) { setBodyStyleOpen(true); return; } openAiBubbleEditor({ slots, selectSlot: nav.selectRailSlot, clearPreview: () => bridge.setAiPreview(null), setMode: setMobileSheetMode, setSnap: setMobileSheetSnap }); };
+  const onBubbleEdit = (role?: BubbleBodyRole) => { if (canRecolor) { openBodyStyle(role); return; } openAiBubbleEditor({ slots, preferredRole: role, selectSlot: nav.selectRailSlot, clearPreview: () => bridge.setAiPreview(null), setMode: setMobileSheetMode, setSnap: setMobileSheetSnap }); };
   const ai = buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot: selectedSlotId ? selectedSlot : undefined, platform, templateId, flags: { showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn }, loginRequired: aiLoginRequired, openSettings: () => setAiSettingsOpen(true), onBubbleEdit });
   const list: EditorListBindings = { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings: autoColors.contrastWarnings, adminAssetsWithPreview };
   const review = { showLocalReview, localReviewReport };
@@ -589,7 +607,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 채도를 낮추면서 흰 패널과 면 대비가 남는 `bg-tt-canvas`(#eef1f5)를 쓴다. 로딩·오류 상태와 같은 값이다.
     <UploadPreviewUrlsProvider value={uploadPreviewUrls}>
     <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden lg:pl-0">
-      {bodyStyleOpen && canRecolor && roleDraft && <BubbleBodyStylePanel draft={roleDraft} onApply={applyBodyStyle} onClose={() => setBodyStyleOpen(false)} />}
+      {bodyStyleOpen && canRecolor && roleDraft && <BubbleBodyStylePanel draft={roleDraft} initialRole={bodyStyleInitialRole} onApply={applyBodyStyle} onClose={() => setBodyStyleOpen(false)} />}
       <EditorDialogs
         platform={platform}
         isAdminMode={isAdminMode}

@@ -34,3 +34,26 @@ it("removes the query after an apply warning or network failure", async () => {
   await waitFor(() => expect(notice).toHaveBeenCalled());
   expect(window.location.search).toBe("?keep=1");
 });
+it("asks before replacing local edits and keeps them when cancelled", async () => {
+  window.history.replaceState({},"","/edit?aiJob=engine-2");
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ engineJobId:"engine-2",concept:"새 요청",thread:[] })));
+  const apply = vi.fn(); const notice = vi.fn();
+  const confirmOverwrite = vi.fn().mockReturnValue(false);
+  renderHook(() => useAiHistoryResume({ ready:true,apply,notice,hasLocalEdits:() => true,currentJobId:() => "other",confirmOverwrite }));
+  await waitFor(() => expect(confirmOverwrite).toHaveBeenCalledOnce());
+  await waitFor(() => expect(notice).toHaveBeenCalledWith("현재 로컬 편집 내용을 유지했어요."));
+  expect(download).not.toHaveBeenCalled();
+  expect(apply).not.toHaveBeenCalled();
+  expect(window.location.search).toBe("");
+});
+it("downloads and applies when the user confirms replacing local edits", async () => {
+  window.history.replaceState({},"","/edit?aiJob=engine-3");
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ engineJobId:"engine-3",concept:"새 요청",thread:[] })));
+  const manifest = { revision:4 }; const files = new Map();
+  download.mockResolvedValue({ manifest,files });
+  const apply = vi.fn().mockResolvedValue({ ok:true });
+  const confirmOverwrite = vi.fn().mockReturnValue(true);
+  renderHook(() => useAiHistoryResume({ ready:true,apply,notice:vi.fn(),hasLocalEdits:() => true,currentJobId:() => "engine-3",confirmOverwrite }));
+  await waitFor(() => expect(confirmOverwrite).toHaveBeenCalledOnce());
+  await waitFor(() => expect(apply).toHaveBeenCalledWith(manifest,files,{ prompt:"새 요청",thread:[] }));
+});

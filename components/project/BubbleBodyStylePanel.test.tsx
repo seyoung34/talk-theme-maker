@@ -31,3 +31,26 @@ it("resets overrides and keeps failed applies open", async () => {
  expect(onApply).toHaveBeenCalledWith(undefined);
  expect(onClose).not.toHaveBeenCalled();
 });
+it("keeps initialRole selected on entry and preserves untouched mixed fill values when only borderWidth changes", async () => {
+ const draft = source();
+ draft.bubble.bodyStyle = {
+  bubble_me_1: { fill: "#FFF5C0", borderColor: "#111111", borderWidth: 2 },
+  bubble_you_2: { fill: "#FFFFFF", borderColor: "#111111", borderWidth: 2 },
+ };
+ const onApply = vi.fn(async () => {}), onClose = vi.fn();
+ render(<BubbleBodyStylePanel draft={draft} initialRole="bubble_you_2" onApply={onApply} onClose={onClose} />);
+ expect(screen.getByRole("button", { name: "상대 이어진 말풍선" }).getAttribute("aria-pressed")).toBe("true");
+ expect(screen.getByRole("button", { name: "나의 첫 말풍선" }).getAttribute("aria-pressed")).toBe("false");
+ fireEvent.click(screen.getByRole("button", { name: "나의 첫 말풍선" }));
+ const fillInput = screen.getByLabelText("바탕색 HEX") as HTMLInputElement;
+ expect(fillInput.placeholder).toBe("혼합");
+ expect(fillInput.value).toBe("");
+ expect((screen.getByLabelText("외곽선 HEX") as HTMLInputElement).value).toBe("#111111");
+ fireEvent.change(screen.getByLabelText("외곽선 두께"), { target: { value: "4" } });
+ fireEvent.click(screen.getByRole("button", { name: "적용" }));
+ await waitFor(() => expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
+  bubble_me_1: { fill: "#FFF5C0", borderColor: "#111111", borderWidth: 4 },
+  bubble_you_2: { fill: "#FFFFFF", borderColor: "#111111", borderWidth: 4 },
+ })));
+ expect(onClose).toHaveBeenCalled();
+});
