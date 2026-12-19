@@ -1107,6 +1107,7 @@ function normalizeBubbleEdits(value: Partial<ThemeEditOverrides["bubbleEdits"]> 
     insets: value?.insets ?? {},
     stretch: value?.stretch ?? {},
     flipX: value?.flipX ?? {},
+    bodyStyle: value?.bodyStyle,
     designs: value?.designs ?? {},
   };
 }

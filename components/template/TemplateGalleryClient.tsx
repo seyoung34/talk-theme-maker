@@ -478,6 +478,7 @@ export default function TemplateGalleryClient() {
 
     try {
       const { jobId } = await createAiJob({
+        platform,
         concept: input.concept,
         styleTemplateId: input.styleTemplateId,
         quality: AI_GENERATION_QUALITY,
@@ -1019,6 +1020,7 @@ function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserTemplate
       stretch: record.draft.bubbleStretch,
       flipX: record.draft.bubbleFlipX ?? {},
     },
+    bubbleBodyStyle: record.draft.bubbleBodyStyle,
     bubbleDesigns: record.draft.bubbleDesigns,
     bubbleDecorationSources: record.draft.bubbleDecorationSources,
   };

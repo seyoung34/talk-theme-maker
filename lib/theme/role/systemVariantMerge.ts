@@ -45,6 +45,7 @@ export function systemVariantToThemeDraft(variant: SystemTemplateMetadataRecord,
     bubbleInsets: variant.overrides.bubbleEdits.insets,
     bubbleStretch: variant.overrides.bubbleEdits.stretch,
     bubbleFlipX: variant.overrides.bubbleEdits.flipX ?? {},
+    bubbleBodyStyle: variant.overrides.bubbleEdits.bodyStyle,
     bubbleDesigns: variant.overrides.bubbleEdits.designs ?? {},
     bubbleDecorationSources: {},
   };

@@ -6,6 +6,7 @@ import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { useAiJob } from "@/components/project/hooks/useAiJob";
 import type { ViewportMode } from "@/components/project/hooks/useViewportMode";
 import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
+import { revisionSnapshot } from "@/lib/theme/engineResult/revisionSnapshot";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -58,6 +59,10 @@ export function useAiEditorBridge({
   const mobileAiSheetOpen = viewportMode === "mobile" && mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed";
   const panelOpen = viewportMode === "desktop" ? sidePanelOpen : mobileAiSheetOpen;
   const aiJob = useAiJob({ restoredProject: aiProject, enabled, panelOpen, platform });
+  useEffect(() => {
+    const current = aiProjectRef.current;
+    if (current && current.jobId === aiJob.threadJobId && aiJob.thread.length && JSON.stringify(current.thread) !== JSON.stringify(aiJob.thread)) changeAiProject({ ...current, thread: aiJob.thread });
+  }, [aiJob.thread, aiJob.threadJobId, aiProject?.jobId, changeAiProject]);
   const aiPanelVisible = showAiSettings && roleDraftEnabled && panelOpen;
 
   const panelWasOpen = useRef(false);
@@ -71,15 +76,20 @@ export function useAiEditorBridge({
   useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
     if (revisionPhase.phase === "failed" && revisionPhase.status === 404) {
-      changeAiProject(undefined); setAiPreview(null);
+      if (aiProjectRef.current) changeAiProject({ ...aiProjectRef.current, revisionDisabled: true }); setAiPreview(null);
       setAiNotice("이 AI 작업을 더 이상 찾을 수 없어요. 직접 편집은 그대로 할 수 있어요.");
       clearRevision();
     }
   }, [revisionPhase, setAiNotice, clearRevision, changeAiProject]);
   useEffect(() => {
     const phase = aiJob.revisionPhase;
-    if (phase.phase === "staged" && aiProjectRef.current?.pendingRevisionId) { const { pendingRevisionId: _pending, ...rest } = aiProjectRef.current; void _pending; changeAiProject(rest); }
-    if (aiProjectRef.current && (phase.phase === "running" || phase.phase === "downloading") && aiProjectRef.current.pendingRevisionId !== phase.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: phase.revision.id });
+    if (phase.phase === "failed" && phase.revision && aiProjectRef.current && !aiProjectRef.current.versions?.some(v => v.revisionId === phase.revision!.id)) {
+      const revision = phase.revision;
+      changeAiProject({ ...aiProjectRef.current, versions: [...(aiProjectRef.current.versions ?? []), { revisionId: revision.id, manifestRevision: revision.resultManifestRevision ?? revision.baseManifestRevision, baseManifestRevision: revision.baseManifestRevision, instruction: revision.instruction ?? "", targets: revision.targets, outcome: "failed" as const, chargedCredits: 0, isFree: (aiProjectRef.current.revisionCharges?.[revision.id] ?? 0) === 0, decision: "dismissed" as const, createdAt: revision.createdAt }].slice(-20) });
+    }
+    if (phase.phase === "staged" && aiProjectRef.current && aiProjectRef.current.stagedRevisionId !== phase.staged.revision.id) changeAiProject({ ...aiProjectRef.current,
+      versions: [...(aiProjectRef.current.versions ?? []).filter(v => v.revisionId !== phase.staged.revision.id), { revisionId: phase.staged.revision.id, manifestRevision: phase.staged.manifest.revision, baseManifestRevision: phase.staged.revision.baseManifestRevision || phase.staged.since, instruction: phase.staged.revision.instruction ?? "", targets: phase.staged.revision.targets, outcome: phase.staged.revision.state === "partial" ? "partial" as const : "succeeded" as const, chargedCredits: phase.staged.revision.perTarget?.some(t => t.state === "failed" || t.state === "ignored") ? 0 : phase.staged.chargedCredits ?? aiProjectRef.current.revisionCharges?.[phase.staged.revision.id] ?? 0, isFree: (phase.staged.chargedCredits ?? aiProjectRef.current.revisionCharges?.[phase.staged.revision.id] ?? 0) === 0, decision: "pending" as const, createdAt: phase.staged.revision.createdAt }].slice(-20), pendingRevisionId: undefined, stagedRevisionId: phase.staged.revision.id, stagedSince: phase.staged.since, ...(phase.staged.chargedCredits != null ? { revisionCharges: { ...aiProjectRef.current.revisionCharges, [phase.staged.revision.id]: phase.staged.chargedCredits } } : {}) });
+    if (aiProjectRef.current && (phase.phase === "running" || phase.phase === "downloading") && aiProjectRef.current.pendingRevisionId !== phase.revision.id) changeAiProject({ ...aiProjectRef.current, pendingRevisionId: phase.revision.id, ...(phase.chargedCredits != null ? { revisionCharges: { ...aiProjectRef.current.revisionCharges, [phase.revision.id]: phase.chargedCredits } } : {}) });
   }, [aiJob.revisionPhase, changeAiProject]);
 
   useEffect(() => {
@@ -102,13 +112,22 @@ export function useAiEditorBridge({
     ? `${aiJob.revisionPhase.staged.jobId}:${aiJob.revisionPhase.staged.manifest.revision}`
     : aiJob.staged && aiJob.progress.hasUnreadReady ? `${aiJob.staged.jobId}:${aiJob.staged.manifest.revision}` : undefined;
 
+  const dismissRevision = useCallback(async () => {
+    if (revisionPhase.phase !== "staged" || !aiProjectRef.current) return;
+    const s = revisionPhase.staged;
+    const saved = await revisionSnapshot(s.jobId, s);
+    if (!saved) setAiNotice("수정은 적용하지 않았어요. 이미지 보관이 어려워 다시 볼 때 서버에서 결과를 불러와요.");
+    if (!aiProjectRef.current || aiProjectRef.current.jobId !== s.jobId) return;
+    changeAiProject({ ...aiProjectRef.current, versions: aiProjectRef.current.versions?.map(v => v.revisionId === s.revision.id ? { ...v, decision: "dismissed" } : v), stagedRevisionId: undefined, pendingRevisionId: undefined, dismissedRevision: { id: s.revision.id, revision: s.manifest.revision, since: s.since, slotIds: s.changedSlotIds } });
+    clearRevision();
+  }, [revisionPhase, changeAiProject, clearRevision, setAiNotice]);
   return {
     aiProject,
     aiProjectRef,
     changeAiProject,
     aiPreview,
     setAiPreview,
-    aiJob,
+    aiJob: { ...aiJob, dismissRevision },
     aiPanelVisible,
     initialAiQuality,
     lastAiJobId: aiJob.lastJobId,

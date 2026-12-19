@@ -1,7 +1,11 @@
+import { getEngineConfig, fetchEngine, getEngineHeaders, readEngineJson } from "@/lib/theme/server/aiEngineProxy";
+import { historyBestEffort, saveHistoryManifest } from "@/lib/theme/server/aiGenerationHistory";
 import { createAdminClient } from "@/lib/supabase/server";
 import { createOpsEvent } from "@/lib/ops/events";
 import { scheduleOpsEvent } from "@/lib/ops/dispatcher";
 import { notifyEngineLimit } from "@/lib/ops/engineEvents";
+
+import { revisionBilling } from "@/lib/theme/engineResult/revisionBilling";
 
 function notify(type: "generation.failed" | "generation.limit_reached" | "generation.reconcile_needed", id: string) {
   scheduleOpsEvent(createOpsEvent({ eventId: `${type}:${id}`, type, severity: "P2", source: "billing", summary: type, details: { generationJobId: id } }));
@@ -10,7 +14,7 @@ function notify(type: "generation.failed" | "generation.limit_reached" | "genera
 export type GenerationJob = {
   id: string; user_id: string; kind: "generate" | "revision"; parent_job_id: string | null;
   engine_job_id: string | null; status: string; credit_cost: number;
-  created_at?: string;
+  created_at?: string; cleanup_state?: string;
 };
 
 // Existing clients use non-UUID keys. Hash the whole key, including its owner and
@@ -50,7 +54,7 @@ export const attachGeneration = (job: GenerationJob, engineId: string) => rpc("a
 export async function refundGeneration(job: GenerationJob, code: string) {
   const result = await rpc("refund_generation_job", { p_user_id: job.user_id, p_id: job.id, p_error_code: code });
   // Intake pauses are expected, self-healing refusals: refund without paging the P2 failure channel.
-  if (result.status === "refunded" && code !== "intake_paused") notify("generation.failed", job.id);
+  if (result.status === "refunded" && code !== "revision_target_refund" && code !== "base_revision_not_found" && code !== "intake_paused" && code !== "revision_not_queued" && !code.startsWith("revision_not_queued:")) notify("generation.failed", job.id);
   return result;
 }
 export const settleGeneration = (job: GenerationJob, cost: number | null = null, unpriced: number | null = null) => rpc("settle_generation_job", { p_user_id: job.user_id, p_id: job.id, p_cost_usd: cost, p_unpriced_calls: unpriced });
@@ -93,14 +97,20 @@ export async function settleGenerationStatus(job: GenerationJob, payload: Record
   } else if (payload.done === true || payload.status === "done") {
     const usage = payload.usage as { costUsd?: number; unpricedCalls?: number } | undefined;
     await settleGeneration(job, usage?.costUsd ?? null, usage?.unpricedCalls ?? null);
+    if (job.kind === "generate" && job.engine_job_id) await historyBestEffort(async () => {
+      const { baseUrl } = getEngineConfig();
+      if (!baseUrl) return;
+      const response = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(job.engine_job_id!)}/manifest`, { headers: await getEngineHeaders(job.user_id), cache: "no-store" });
+      if (!response.ok) { await response.body?.cancel(); throw new Error("history_manifest_unavailable"); }
+      await saveHistoryManifest(job, await readEngineJson(response));
+    });
   }
   if (job.kind === "generate" && Array.isArray(payload.revisions)) {
-    for (const revision of payload.revisions as { id: string; state: string }[]) {
+    for (const revision of payload.revisions as { id: string; state: string; perTarget?: unknown }[]) {
       if (!job.engine_job_id) continue;
       const child = await findGeneration(job.user_id, revisionEngineKey(job.engine_job_id, revision.id));
       if (!child || child.parent_job_id !== job.id) continue;
-      if (["succeeded", "partial"].includes(revision.state)) await settleGeneration(child);
-      else if (revision.state === "failed") await refundGeneration(child, "revision_failed");
+      if (["succeeded", "partial", "failed"].includes(revision.state)) await settleRevisionGeneration(child, revision);
     }
   }
 }
@@ -108,3 +118,14 @@ export async function settleGenerationStatus(job: GenerationJob, payload: Record
 /** Revision IDs are local to their engine parent. */
 export const revisionEngineKey = (parent: string, revision: string) => `${parent}:${revision}`;
 export const revisionLocalId = (parent: string, key: string) => key.startsWith(`${parent}:`) ? key.slice(parent.length + 1) : key;
+
+export async function settleRevisionGeneration(job: GenerationJob, revision: { state: string; perTarget?: unknown }) {
+  const billing = revisionBilling(revision.perTarget);
+  if (billing.refund || revision.state === "failed") {
+    if (billing.costUsd !== null) {
+      const { error } = await createAdminClient().from("generation_jobs").update({ cost_usd: billing.costUsd }).eq("id", job.id).eq("user_id", job.user_id).is("cost_usd", null);
+      if (error) throw error;
+    }
+    await refundGeneration(job, billing.refund ? "revision_target_refund" : "revision_failed");
+  } else await settleGeneration(job, billing.costUsd);
+}

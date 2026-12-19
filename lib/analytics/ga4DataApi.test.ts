@@ -1,5 +1,46 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getGa4VisitorConfigStatus, readGa4DailyVisitors, readGa4VisitorConfig } from "@/lib/analytics/ga4DataApi";
+import { getGa4VisitorConfigStatus, readGa4DailyVisitors, readGa4VisitorConfig, readGa4SnapshotReports } from "@/lib/analytics/ga4DataApi";
+
+describe("snapshot reports", () => {
+  it("parses named metrics and dimensions and isolates the unregistered custom dimension", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      if (body.dimensions[0]?.name === "customEvent:failure_reason") return new Response(null, { status: 400 });
+      return Response.json({ rows: [{
+        dimensionValues: body.dimensions.map(({ name }: { name: string }) => ({ value: name })),
+        metricValues: body.metrics.map(() => ({ value: "7" })),
+      }] });
+    });
+    const result = await readGa4SnapshotReports("2026-12-15", {
+      env: { GA4_PROPERTY_ID: "123", GA4_SERVICE_ACCOUNT_EMAIL: "ga4@project.iam.gserviceaccount.com" },
+      getAccessToken: async () => "token", fetchImpl,
+    });
+    expect(result.slice(0, 4).every((r) => r.ok)).toBe(true);
+    expect(result[0].payload.rows?.[0]).toMatchObject({ totalUsers: 7, engagedSessions: 7 });
+    expect(result[1].payload.rows?.[0]).toMatchObject({ eventName: "eventName", eventCount: 7 });
+    expect(result[2].payload.rows?.[0]).toMatchObject({ sessionSourceMedium: "sessionSourceMedium", sessions: 7 });
+    expect(result[3].payload.rows?.[0]).toMatchObject({ active28DayUsers: 7 });
+    expect(result[4]).toMatchObject({ ok: false, payload: { skipped: true, httpStatus: 400 } });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).dimensionFilter).toMatchObject({
+      andGroup: { expressions: [{ filter: { fieldName: "hostName" } }] },
+    });
+  });
+  it("does not call Google without configuration", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    expect((await readGa4SnapshotReports("2026-12-15", { env: {}, fetchImpl })).every((r) => !r.ok)).toBe(true);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+  it("isolates a network failure from other reports", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("offline"))
+      .mockImplementation(async () => Response.json({}));
+    const reports = await readGa4SnapshotReports("2026-12-15", {
+      env: { GA4_PROPERTY_ID: "123", GA4_SERVICE_ACCOUNT_EMAIL: "ga4@project.iam.gserviceaccount.com" },
+      getAccessToken: async () => "token", fetchImpl,
+    });
+    expect(reports[0].ok).toBe(false);
+    expect(reports.slice(1).every((r) => r.ok)).toBe(true);
+  });
+});
 
 afterEach(() => {
   vi.restoreAllMocks();

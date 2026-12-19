@@ -51,6 +51,7 @@ function bucketKeysOf(draft: ThemeDraft): Record<keyof ThemeDraft, unknown> {
     bubbleInsets: draft.bubbleInsets,
     bubbleStretch: draft.bubbleStretch,
     bubbleFlipX: draft.bubbleFlipX,
+    bubbleBodyStyle: draft.bubbleBodyStyle,
     bubbleDesigns: draft.bubbleDesigns,
     bubbleDecorationSources: draft.bubbleDecorationSources,
   };
@@ -91,6 +92,7 @@ export function liftDraftIncremental(
   if (changed("bubbleGeometry", "bubbleMarkers", "bubbleInsets", "bubbleStretch")) {
     parts.legacy = liftLegacyBucket(seed?.bubble.legacy, parts.geometry, src, platform).value;
   }
+  if (changed("bubbleBodyStyle")) parts.bodyStyle = src.bubbleBodyStyle;
   if (changed("bubbleDesigns")) parts.designs = liftDesignsBucket(src.bubbleDesigns);
   if (changed("bubbleDecorationSources")) parts.decorationSources = liftDecorationSourcesBucket(src.bubbleDecorationSources);
 

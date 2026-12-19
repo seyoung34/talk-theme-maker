@@ -89,6 +89,10 @@ vi.mock("@/components/project/hooks/useProjectExport", () => ({
 }));
 vi.mock("@/components/project/hooks/useAiJob", () => ({
   useAiJob: () => ({
+    thread: [],
+    threadJobId: undefined,
+    appendThread: vi.fn(),
+    resolveIntent: vi.fn(),
     revisionPhase: { phase: "idle" },
     clearRevision: vi.fn(),
     config: { engineConfigured: true, engineHost: "engine.local" },

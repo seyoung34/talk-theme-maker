@@ -15,9 +15,11 @@ export type EngineJobStep = {
 export const editableKinds = ["character", "partner", "background", "tab-icons", "profile", "lock-screen"] as const;
 export type EditableKind = (typeof editableKinds)[number];
 export type UnsupportedTarget = "tab-icon" | "profile-icon" | "lock-screen" | "main-background" | "bubble" | "size";
+import { readRevisionTargets, type RevisionTarget } from "./revisionBilling";
+
 export type EngineRevisionState = "queued" | "running" | "succeeded" | "partial" | "failed";
 export type EngineRevisionSummary = {
-  id: string; state: EngineRevisionState; targets: EditableKind[]; preserved: EditableKind[];
+  perTarget?: RevisionTarget[]; id: string; state: EngineRevisionState; targets: EditableKind[]; preserved: EditableKind[];
   instruction?: string; createdAt: string; endedAt?: string; imageCalls: number;
   failures: { kind: EditableKind; whatKo: string }[]; noticesKo: string[];
   baseManifestRevision: number; resultManifestRevision?: number; links?: { manifest: string };
@@ -28,10 +30,10 @@ export type EngineRevisionResponse =
   | { status: "unsupported"; unsupported: UnsupportedTarget[] }
   | { status: "nothing"; preserved: EditableKind[] }
   | { status: "busy"; kinds: EditableKind[] }
-  | { status: "queued"; targets: EditableKind[]; preserved: EditableKind[]; notQueued?: EditableKind[]; revision: EngineRevisionSummary };
+  | { status: "queued"; chargedCredits?: number; targets: EditableKind[]; preserved: EditableKind[]; notQueued?: EditableKind[]; revision: EngineRevisionSummary };
 
 export async function requestAiRevision(jobId: string, body: {
-  instruction?: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[]; dryRun?: boolean; idempotencyKey?: string;
+  baseManifestRevision?: number; instruction?: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[]; dryRun?: boolean; idempotencyKey?: string;
 }): Promise<{ httpStatus: number; response: EngineRevisionResponse }> {
   const res = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/revisions`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -41,6 +43,7 @@ export async function requestAiRevision(jobId: string, body: {
   if (!raw || !["ready", "confirm", "unsupported", "nothing", "busy", "queued"].includes(raw.status)) {
     throw new AiEngineClientError("수정 응답 형식이 올바르지 않습니다.", 502);
   }
+  if (raw.status === "queued" && raw.revision) raw.revision.perTarget = readRevisionTargets(raw.revision.perTarget);
   return { httpStatus: res.status, response: raw as EngineRevisionResponse };
 }
 
@@ -98,6 +101,7 @@ export type EngineJobStatus = {
 };
 
 export type AiEngineConfig = {
+  canRevise?: boolean;
   engineConfigured: boolean;
   engineHost: string | null;
   billing?: { generateCost: number; revisionCost: number; freeRevisionsPerJob: number; freeRevisionsRemaining: number | null; credits: number } | null;
@@ -106,6 +110,7 @@ export type AiEngineConfig = {
 export type AiBubbleStructureOption = "auto" | "separated" | "integrated";
 
 export type CreateAiJobInput = {
+  platform?: "ios" | "android";
   styleTemplateId?: string;
   concept: string;
   quality?: number;
@@ -214,6 +219,7 @@ export async function saveAiConsent(version: string): Promise<void> {
 export async function createAiJob(input: CreateAiJobInput): Promise<{ jobId: string; created: boolean }> {
   const body = new FormData();
   body.set("concept", input.concept);
+  if (input.platform) body.set("platform", input.platform);
   if (input.styleTemplateId) body.set("styleTemplateId", input.styleTemplateId);
   if (input.quality !== undefined) body.set("quality", String(input.quality));
   if (input.bubbleStructure && input.bubbleStructure !== "auto") {
@@ -250,6 +256,7 @@ export async function getAiJobStatus(jobId: string, options?: { progress?: boole
   }
   const raw = await response.json();
   const job = { ...raw } as EngineJobStatus;
+  if (Array.isArray(job.revisions)) job.revisions = job.revisions.map(r => ({ ...r, perTarget: readRevisionTargets(r.perTarget) }));
   if (typeof raw.snapshotReady !== "boolean") delete job.snapshotReady;
   if (typeof raw.errorCode !== "string") delete job.errorCode;
   if (job.progress && typeof job.progress === "object") {

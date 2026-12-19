@@ -1,3 +1,4 @@
+import * as bubbleRecolor from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { useCallback, useRef, useState } from "react";
 import { act, renderHook } from "@testing-library/react";
@@ -160,6 +161,16 @@ function renderApplyHarness(options?: {
 }
 
 describe("useAiResultApply (S2 + S3)", () => {
+  it("restores server history with the applied manifest revision and a fresh baseline", async () => {
+    const manifest = loadFixtureManifest();
+    manifest.revision = 3;
+    const thread = [{ id: "r1", at: "2026-12-19T00:00:00Z", kind: "user" as const, text: "배경 수정" }];
+    const { result } = renderApplyHarness({ composeBubbles: async draft => ({ ok: true, draft }) });
+    await act(async () => { await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest), { prompt: "처음 요청", thread }); });
+    expect(result.current.aiProject).toMatchObject({ prompt: "처음 요청", thread, appliedRevision: 3, jobId: manifest.jobId });
+    expect(Object.keys(result.current.aiProject!.baseline).length).toBeGreaterThan(0);
+  });
+
   it("switches only the chat background using staged files and persists the selected id", async () => {
     const manifest = loadFixtureManifest();
     const original = manifest.slots.ios.find(slot => slot.role === "chat_background" && "assetPath" in slot);
@@ -410,12 +421,13 @@ it("revision apply keeps locally modified baseline protected across revisions an
   const { result } = renderApplyHarness();
   const manifest = loadFixtureManifest();
   const files = filesOf(manifest);
-  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files); });
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files, { prompt: "최초 생성 요청" }); });
   const before = result.current.aiProject;
-  const revision = { id: "rev-2", state: "succeeded" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+  const revision = { instruction: "배경만 수정", id: "rev-2", state: "succeeded" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
   const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: manifest.revision + 1 }, files, changedSlotIds: manifest.slots.android.filter(s => s.role === "chat_background").map(s => s.slotId), since: manifest.revision, revision };
   await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
   expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
+  expect(result.current.aiProject?.prompt).toBe("최초 생성 요청");
   await act(async () => { await result.current.aiApply.undoAiApply(); });
   expect(result.current.aiProject).toEqual(before);
 });
@@ -497,4 +509,50 @@ it("restores one operator role from the reloaded staged AI result", async () => 
   await act(async () => { expect((await result.current.aiApply.resetAiRole("chat_background_color")).ok).toBe(true); });
   expect(result.current.roleDraft?.setBy?.chat_background_color).toBe("auto");
   expect(result.current.roleDraft?.colors.chat_background_color).not.toBe("#abcdef");
+});
+
+
+it.each([false, true])("revision recoloring excludes kept bubble roles and isolates render failure=%s", async (failRecolor) => {
+  const manifest = loadFixtureManifest();
+  const files = filesOf(manifest);
+  const composeBubbles: ComposeRoleBubblesFn = async draft => ({ ok: true, draft: composedBubblesToRoleDraft(draft, fakeComposedBubbleSet()) });
+  const { result } = renderApplyHarness({ composeBubbles });
+  await act(async () => { expect((await result.current.aiApply.applyEngineResult(manifest, files)).ok).toBe(true); });
+  const before = result.current.draft;
+  await act(async () => { result.current.replaceDraft({ ...before, setBy: { ...before.setBy, bubble_you_1: "operator" }, bubbleBodyStyle: { me: { fill: "#123456" } } }); });
+  const originalAppliedSelection = result.current.roleDraft!.selections.bubble_me_1;
+  const protectedUploads = result.current.roleDraft!.uploads.bubble_you_1;
+  const protectedSelection = result.current.roleDraft!.selections.bubble_you_1;
+  const guard = vi.spyOn(bubbleRecolor, "canRecolorBubbles").mockReturnValue(true);
+  const recolor = vi.spyOn(bubbleRecolor, "recolorBubbles").mockImplementation(async draft => {
+    if (failRecolor) throw new Error("canvas failed");
+    return draft;
+  });
+  try {
+    const revision = { instruction: "캐릭터 수정", id: "rev-colors", state: "succeeded" as const, targets: ["character" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+    const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: manifest.revision + 1 }, files, changedSlotIds: manifest.slots.android.filter(s => s.role.startsWith("bubble_")).map(s => s.slotId), since: manifest.revision, revision };
+    await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
+    expect(recolor).toHaveBeenCalledOnce();
+    expect(recolor.mock.calls[0][2]).toEqual(expect.arrayContaining(["bubble_me_1", "bubble_me_2", "bubble_you_2"]));
+    expect(recolor.mock.calls[0][2]).not.toContain("bubble_you_1");
+    expect(result.current.roleDraft!.uploads.bubble_you_1).toEqual(protectedUploads);
+    expect(result.current.roleDraft!.selections.bubble_you_1).toBe(protectedSelection);
+    expect(result.current.roleDraft!.setBy?.bubble_you_1).toBe("operator");
+    expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
+    expect(result.current.roleDraft!.selections.bubble_me_1).not.toBe(originalAppliedSelection);
+    expect(result.current.roleDraft!.bubble.bodyStyle).toEqual({ me: { fill: "#123456" } });
+  } finally { guard.mockRestore(); recolor.mockRestore(); }
+});
+
+
+it.each([-1, 0, 1])("clears dismissed history only when the applied revision reaches it: %s", async offset => {
+ const manifest = loadFixtureManifest();
+ const appliedRevision = manifest.revision + 2;
+ const dismissedRevision = { id: "dismissed", revision: appliedRevision + offset, since: manifest.revision, slotIds: [] };
+ const { result, unmount } = renderApplyHarness({ initialAiProject: { schema: 1, jobId: manifest.jobId, appliedRevision: manifest.revision, appliedAt: new Date().toISOString(), baseline: {}, dismissedRevision }, composeBubbles: async draft => ({ ok: true, draft }) });
+ const revision = { id: "new", state: "succeeded" as const, targets: [], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+ const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: appliedRevision }, files: filesOf(manifest), changedSlotIds: [], since: manifest.revision, revision };
+ await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
+ expect(result.current.aiProject?.dismissedRevision).toEqual(offset > 0 ? dismissedRevision : undefined);
+ unmount();
 });

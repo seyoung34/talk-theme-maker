@@ -6,6 +6,30 @@ function createController() {
 }
 
 describe("scheduled ops", () => {
+  it.each(["http", "network", "body"])("isolates snapshot %s failures from successful daily operations", async (failure) => {
+    const fetch = vi.fn(async (request: Request) => {
+      if (!request.url.includes("ga4-snapshots")) return new Response(null, { status: 200 });
+      if (failure === "network") throw new Error("offline");
+      if (failure === "body") return new Response(new ReadableStream({
+        start(controller) { controller.error(new Error("body_failed")); },
+      }));
+      return new Response(null, { status: 500 });
+    });
+    await expect(runScheduledOps({ ...createController(), cron: dailySummaryCron }, {
+      OPS_NOTIFICATIONS_DRAIN_TOKEN: "token", WORKER_SELF_REFERENCE: { fetch },
+    })).resolves.toMatchObject({ status: "completed" });
+    expect(fetch).toHaveBeenCalledTimes(9);
+  });
+
+  it("still retries failed daily summaries even when snapshots also fail", async () => {
+    const fetch = vi.fn(async (request: Request) =>
+      new Response(null, { status: request.url.includes("mode=ga4_correction") ? 200 : 500 }));
+    await expect(runScheduledOps({ ...createController(), cron: dailySummaryCron }, {
+      OPS_NOTIFICATIONS_DRAIN_TOKEN: "token", WORKER_SELF_REFERENCE: { fetch },
+    })).rejects.toThrow("daily_summary_failed_http_500");
+    expect(fetch).toHaveBeenCalledTimes(9);
+  });
+
   it("reads each response through EOF without cancelling it, including disabled drain and HTTP failures", async () => {
     const order: string[] = [];
     const cancelled = vi.fn();
@@ -86,7 +110,7 @@ describe("scheduled ops", () => {
       WORKER_SELF_REFERENCE: { fetch },
     })).resolves.toEqual({
       status: "completed",
-      operations: ["ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "daily_summary"],
+      operations: ["ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "ga4_correction", "daily_summary", "ga4_snapshots"],
     });
     expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
       "https://internal/api/internal/ops/daily-summary?date=2026-08-30&mode=ga4_correction&recover_dead_letter=0",
@@ -97,6 +121,7 @@ describe("scheduled ops", () => {
       "https://internal/api/internal/ops/daily-summary?date=2026-08-25&mode=ga4_correction&recover_dead_letter=0",
       "https://internal/api/internal/ops/daily-summary?date=2026-08-24&mode=ga4_correction&recover_dead_letter=0",
       "https://internal/api/internal/ops/daily-summary?date=2026-09-01&recover_dead_letter=0",
+      "https://internal/api/internal/ops/ga4-snapshots?date=2026-09-01",
     ]);
   });
 

@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { renderHook } from "@testing-library/react";
+import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UploadPreviewUrlsProvider, useSharedUploadPreviewUrls } from "@/components/project/slot-editor/UploadPreviewUrlsContext";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
@@ -12,7 +12,10 @@ beforeEach(() => {
   createObjectURL = vi.fn((file: File) => `blob:${file.name}`);
   vi.stubGlobal("URL", { ...originalUrl, createObjectURL, revokeObjectURL: vi.fn() });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const file = new File(["x"], "a.png", { type: "image/png" });
 const uploads: SlotUploads = { a: [{ id: "u1", file }] };

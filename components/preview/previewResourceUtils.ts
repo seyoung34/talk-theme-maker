@@ -1,3 +1,4 @@
+import { acquireSharedImageUrl, releaseSharedImageUrl, loadSharedImage } from "@/lib/theme/preview/sharedImageCache";
 import { resolveDisplaySource } from "@/lib/theme/project/uploadEntrySource";
 import { useEffect, useRef, useState } from "react";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
@@ -67,10 +68,17 @@ export async function imageUrlForThemeFile(
   return "";
 }
 
+const strippedFilePreviews = new WeakMap<File, Promise<string>>();
+
+/** Object URLs returned here must be released through releaseSharedImageUrl. */
 export async function imageUrlForPreview(file: File, stripNinePatch: boolean) {
-  if (!stripNinePatch) return URL.createObjectURL(file);
-  const dataUrl = await readFileAsDataUrl(file);
-  return stripNinePatchUrl(dataUrl);
+  if (!stripNinePatch) return acquireSharedImageUrl(file);
+  const cached = strippedFilePreviews.get(file);
+  if (cached) return cached;
+  const pending = readFileAsDataUrl(file).then(stripNinePatchUrl);
+  strippedFilePreviews.set(file, pending);
+  void pending.catch(() => strippedFilePreviews.delete(file));
+  return pending;
 }
 
 async function stripNinePatchUrl(dataUrlOrUrl: string) {
@@ -154,13 +162,7 @@ export function readFileAsDataUrl(file: File): Promise<string> {
  * 같은 출처에서도 무해하다.
  */
 export function loadCrossOriginImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Image load failed."));
-    image.src = src;
-  });
+  return loadSharedImage(src);
 }
 
 type PreviewRoleUrlEntry = { key: string; url: string; owned: boolean };
@@ -212,7 +214,11 @@ export function usePreviewRoleUrls<R extends ThemeResourceRole>(
     void Promise.all(pending.map(async ({ role, file, key }) => {
       try {
         const url = await imageUrlForThemeFile(file, stripNinePatch);
-        return { role, entry: { key, url, owned: url.startsWith("blob:") } satisfies PreviewRoleUrlEntry };
+        const source = resolveDisplaySource(file);
+        const stripped = file.previewUrl
+          ? isAndroidNinePatchSourceName(file.previewName ?? file.previewUrl)
+          : stripNinePatch ?? isAndroidNinePatchSourceName(getThemeFileSourceName(file));
+        return { role, entry: { key, url, owned: source.kind === "file" && !stripped && Boolean(url) } satisfies PreviewRoleUrlEntry };
       } catch {
         // 한 role의 로딩 실패가 나머지 role의 갱신을 막지 않는다. 그 role은 이미지 없이 그려진다.
         return null;
@@ -221,7 +227,7 @@ export function usePreviewRoleUrls<R extends ThemeResourceRole>(
       const created = loaded.filter((item): item is { role: R; entry: PreviewRoleUrlEntry } => item !== null);
       if (cancelled) {
         // 더 새 요청이 이 결과를 대체했다. 아직 아무도 쓰지 않은 blob URL만 정리한다.
-        for (const { entry } of created) if (entry.owned) URL.revokeObjectURL(entry.url);
+        for (const { entry } of created) if (entry.owned) releaseSharedImageUrl(entry.url);
         return;
       }
       for (const { role, entry } of created) next.set(role, entry);
@@ -237,12 +243,12 @@ export function usePreviewRoleUrls<R extends ThemeResourceRole>(
 
   // 새 URL이 화면에 반영된 뒤에 이전 blob URL을 해제한다.
   useEffect(() => {
-    retiredRef.current.splice(0).forEach((url) => URL.revokeObjectURL(url));
+    retiredRef.current.splice(0).forEach((url) => releaseSharedImageUrl(url));
   }, [urls]);
 
   useEffect(() => () => {
-    for (const entry of entriesRef.current.values()) if (entry.owned) URL.revokeObjectURL(entry.url);
-    retiredRef.current.splice(0).forEach((url) => URL.revokeObjectURL(url));
+    for (const entry of entriesRef.current.values()) if (entry.owned) releaseSharedImageUrl(entry.url);
+    retiredRef.current.splice(0).forEach((url) => releaseSharedImageUrl(url));
     entriesRef.current = new Map();
   }, []);
 

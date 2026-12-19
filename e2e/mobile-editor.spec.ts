@@ -84,7 +84,7 @@ test.describe("모바일 편집기", () => {
       await page.setViewportSize({ width, height: 740 });
       await page.goto("/edit");
       await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
-      await page.getByRole("button", { name: "색상으로 설정" }).click();
+      await page.getByRole("button", { name: "색상", exact: true }).click();
       const trigger = page.getByRole("button", { name: /색상 선택 열기/ }).first();
       await trigger.click();
       const picker = page.getByRole("dialog", { name: /색상 선택/ });
@@ -176,7 +176,7 @@ test.describe("모바일 편집기", () => {
     await expect(page.getByRole("button", { name: "배경", exact: true })).toBeVisible();
 
     // 모바일 패널은 색상/이미지를 탭으로 나눈다. 업로드 입력은 이미지 쪽에만 있다.
-    await page.getByRole("button", { name: "이미지로 설정" }).click();
+    await page.getByRole("button", { name: "이미지", exact: true }).click();
     await expect(page.locator('input[type="file"]')).toHaveCount(1);
 
     await page.locator('input[type="file"]').setInputFiles({

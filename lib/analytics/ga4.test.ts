@@ -3,8 +3,9 @@ import {
   analyticsConsentStorageKey,
   analyticsInternalStorageKey,
   clearInternalTraffic,
+  initializeAnalytics,
+  updateAnalyticsConsent,
   getAcquisitionContext,
-  getAnalyticsBootstrapScript,
   getAnalyticsMeasurementId,
   isInternalAnalyticsPath,
   isInternalTraffic,
@@ -17,6 +18,43 @@ import {
 
 describe("GA4 analytics", () => {
   const gtag = vi.fn();
+  it("recognizes only admin path boundaries", () => {
+    for (const path of ["/admin", "/admin/x", "/admin-login", "/admin-login/x"]) expect(isInternalAnalyticsPath(path)).toBe(true);
+    expect(isInternalAnalyticsPath("/admin-login-other")).toBe(false);
+  });
+
+  it("loads no Google script before consent and deduplicates after consent", () => {
+    document.getElementById("talktheme-ga4")?.remove();
+    initializeAnalytics();
+    expect(document.getElementById("talktheme-ga4")).toBeNull();
+    saveAnalyticsConsent("granted");
+    initializeAnalytics();
+    initializeAnalytics();
+    expect(document.querySelectorAll("#talktheme-ga4")).toHaveLength(1);
+    document.getElementById("talktheme-ga4")?.remove();
+  });
+
+  it("immediately blocks events after revocation", () => {
+    saveAnalyticsConsent("granted");
+    initializeAnalytics();
+    saveAnalyticsConsent("denied");
+    updateAnalyticsConsent("denied");
+    gtag.mockClear();
+    trackAnalyticsEvent("page_view", { page_path: "/edit" });
+    expect(gtag).not.toHaveBeenCalled();
+    document.getElementById("talktheme-ga4")?.remove();
+  });
+
+  it("restores consent from a cookie without loading on preview origins", () => {
+    document.cookie = "talktheme_analytics_consent=granted; Path=/; Secure";
+    initializeAnalytics();
+    expect(document.getElementById("talktheme-ga4")).not.toBeNull();
+    document.getElementById("talktheme-ga4")?.remove();
+    (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("https://preview.workers.dev");
+    initializeAnalytics();
+    expect(document.getElementById("talktheme-ga4")).toBeNull();
+  });
+
   it("requires consent for AI funnel events and preserves explicit platform", () => {
     const events = [
       ["gallery_viewed", { ai_tab_available: true }],
@@ -55,6 +93,7 @@ describe("GA4 analytics", () => {
   });
 
   beforeEach(() => {
+    document.getElementById("talktheme-ga4")?.remove();
     vi.stubEnv("NEXT_PUBLIC_GA_MEASUREMENT_ID", "G-TEST123");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", productionAnalyticsSiteUrl);
     (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(productionAnalyticsSiteUrl);
@@ -70,14 +109,14 @@ describe("GA4 analytics", () => {
     gtag.mockClear();
   });
 
-  it("queues denied consent before the GA config command", () => {
-    const script = getAnalyticsBootstrapScript("G-TEST123");
-
-    expect(script.indexOf(`window.location.origin!=="${productionAnalyticsSiteUrl}"`)).toBeLessThan(script.indexOf("window.dataLayer=window.dataLayer||[]"));
-    expect(script.indexOf('"consent","default"')).toBeLessThan(script.indexOf('"config",id'));
-    expect(script.indexOf('"config",id')).toBeLessThan(script.indexOf('tag.src="https://www.googletagmanager.com/gtag/js'));
-    expect(script).toContain('analytics_storage:stored==="granted"?"granted":"denied"');
-    expect(script).toContain('ad_personalization:"denied"');
+  it("initializes granted consent before config", () => {
+    saveAnalyticsConsent("granted");
+    initializeAnalytics();
+    const consentIndex = gtag.mock.calls.findIndex((call) => call[0] === "consent");
+    const configIndex = gtag.mock.calls.findIndex((call) => call[0] === "config");
+    expect(consentIndex).toBeGreaterThanOrEqual(0);
+    expect(configIndex).toBeGreaterThan(consentIndex);
+    document.getElementById("talktheme-ga4")?.remove();
   });
 
   it("does not send product events before consent", () => {
@@ -253,7 +292,7 @@ describe("GA4 analytics", () => {
     trackPurchaseOnce("transaction-1", params);
     trackPurchaseOnce("transaction-1", params);
 
-    expect(gtag).toHaveBeenCalledTimes(1);
+    expect(gtag.mock.calls.filter((call) => call[0] === "event" && call[1] === "purchase")).toHaveLength(1);
     expect(gtag).toHaveBeenCalledWith("event", "purchase", expect.objectContaining({ transaction_id: "transaction-1" }));
   });
 });

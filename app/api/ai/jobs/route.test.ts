@@ -1,3 +1,4 @@
+import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const billing = vi.hoisted(() => ({ findGeneration: vi.fn(), reserveGeneration: vi.fn(), attachGeneration: vi.fn(), refundGeneration: vi.fn(), reconcileGeneration: vi.fn(), beginGenerationDispatch: vi.fn(), settleGenerationStatus: vi.fn(), generationError: vi.fn() }));
 vi.mock("@/lib/billing/generationCredits", () => billing);
@@ -19,6 +20,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/supabase/auth", () => ({
   getCurrentAdmin: mocks.getCurrentAdmin,
+  isAdminUser: async () => Boolean((await mocks.getCurrentAdmin())?.profile),
 }));
 
 import { GET as getConfig } from "@/app/api/ai/config/route";
@@ -68,7 +70,9 @@ describe("AI engine proxy routes", () => {
     ).toBe(401);
 
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "u1" }, profile: null, configured: true });
-    expect((await getConfig(configRequest())).status).toBe(200);
+    const config = await getConfig(configRequest());
+    expect(config.status).toBe(200);
+    expect(await config.json()).toMatchObject({ canRevise: false });
     expect(
       (await createJob(new Request("http://localhost/api/ai/jobs", { method: "POST", body: new FormData() }))).status,
     ).not.toBe(403);
@@ -121,7 +125,7 @@ describe("AI engine proxy routes", () => {
     const configRes = await getConfig(configRequest());
     expect(configRes.status).toBe(200);
     const configBody = await configRes.json();
-    expect(configBody).toEqual({ engineConfigured: false, engineHost: null, billing: { generateCost: 2, revisionCost: 1, freeRevisionsPerJob: 2, freeRevisionsRemaining: null, credits: 3 } });
+    expect(configBody).toEqual({ canRevise: true, engineConfigured: false, engineHost: null, billing: { generateCost: 2, revisionCost: 1, freeRevisionsPerJob: 2, freeRevisionsRemaining: null, credits: 3 } });
     expect(JSON.stringify(configBody)).not.toContain("super-secret-token-value");
 
     const form = new FormData();
@@ -216,12 +220,24 @@ describe("AI engine proxy routes", () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: { user_id: "admin-1", role: "admin" }, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";
     process.env.ENGINE_API_TOKEN = "test-token";
-    fetchSpy.mockResolvedValueOnce(Response.json({ jobId: "job-1" }));
-    const res = await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) });
-    expect(await res.json()).toEqual({ jobId: "job-1" });
-    expect(fetchSpy).toHaveBeenCalledWith("http://127.0.0.1:3210/api/engine/jobs/job-1/manifest", expect.objectContaining({ headers: expect.objectContaining({ "X-Owner-Ref": "admin-1", Authorization: "Bearer test-token" }) }));
+    fetchSpy.mockResolvedValueOnce(Response.json({ ...fixture, internal_prompt: "secret" }));
+    const res = await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: fixture.jobId }) });
+    const manifestBody = await res.json();
+    expect(manifestBody.jobId).toBe(fixture.jobId);
+    expect(manifestBody).not.toHaveProperty("internal_prompt");
+    expect(billing.findGeneration).toHaveBeenCalledWith("admin-1", fixture.jobId);
+    expect(fetchSpy).toHaveBeenCalledWith(`http://127.0.0.1:3210/api/engine/jobs/${fixture.jobId}/manifest`, expect.objectContaining({ headers: expect.objectContaining({ "X-Owner-Ref": "admin-1", Authorization: "Bearer test-token" }) }));
     expect((await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "../bad" }) })).status).toBe(400);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([null, { id: "deleted", cleanup_state: "deleted" }])("blocks unowned or deleted manifest and file access before the engine", async job => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "owner" }, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";
+    billing.findGeneration.mockResolvedValue(job);
+    expect((await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1" }) })).status).toBe(404);
+    expect((await getJobFile(new Request("http://localhost"), { params: Promise.resolve({ id: "job-1", path: ["image.png"] }) })).status).toBe(404);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("rejects path traversal in file proxy", async () => {
