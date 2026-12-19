@@ -13,6 +13,7 @@ it.skipIf(process.env.RUN_LOCAL_EXPORT_FALLBACK !== "1")("reserves once through 
   const admin = createClient("http://127.0.0.1:54321", config.SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   getAdmin.mockReturnValue(admin);
   const user = "00000000-0000-0000-0000-000000000005";
+  sql("update public.export_limits set daily_free_exports = 0;");
   sql(`insert into auth.users (id,email) values ('${user}', 'source-fallback-fixture@local.invalid'); update public.credit_balances set balance = 10 where user_id = '${user}'; drop function public.reserve_export_credit_with_template_source(uuid,text,text,integer,bigint,bigint,integer,text,text,text); notify pgrst, 'reload schema';`);
   try {
     const result = await reserveCreditForExport({ userId: user, platform: "ios", mode: "ktheme", inputFileCount: 0, inputBytes: 0, sourceSystemTemplateBundleId: "abcdef01-2345-6789-abcd-ef0123456789" });
@@ -21,6 +22,7 @@ it.skipIf(process.env.RUN_LOCAL_EXPORT_FALLBACK !== "1")("reserves once through 
     expect(stored).toEqual(["1|0", "9", "1"]);
     process.stdout.write("Local source fallback: one job, null derived origin, balance 9, one reservation ledger entry.\n");
   } finally {
+    sql("update public.export_limits set daily_free_exports = 1;");
     sql(`delete from auth.users where id = '${user}';`);
   }
 }, 30_000);
@@ -33,6 +35,7 @@ it.skipIf(process.env.RUN_LOCAL_EXPORT_FALLBACK !== "1")("reserves once through 
   const admin = createClient("http://127.0.0.1:54321", config.SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   getAdmin.mockReturnValue(admin);
   const user = "00000000-0000-0000-0000-000000000004";
+  sql("update public.export_limits set daily_free_exports = 0;");
   sql(`insert into auth.users (id,email) values ('${user}', 'fallback-fixture@local.invalid'); update public.credit_balances set balance = 10 where user_id = '${user}'; drop function public.reserve_export_credit_with_template(uuid,text,text,integer,bigint,bigint,integer,text,text); notify pgrst, 'reload schema';`);
   try {
     const args = { p_user_id: user, p_platform: "ios", p_export_mode: "ktheme", p_input_file_count: 0, p_input_bytes: 0, p_referenced_asset_bytes: 0, p_referenced_asset_file_count: 0, p_system_template_bundle_id: null, p_system_template_variant_id: null };
@@ -45,6 +48,7 @@ it.skipIf(process.env.RUN_LOCAL_EXPORT_FALLBACK !== "1")("reserves once through 
     expect(stored).toEqual(["1|0", "9", "1"]);
     process.stdout.write("Local fallback: one job, null attribution, balance 9, one reservation ledger entry.\n");
   } finally {
+    sql("update public.export_limits set daily_free_exports = 1;");
     sql(`delete from auth.users where id = '${user}';`);
   }
 }, 30_000);
