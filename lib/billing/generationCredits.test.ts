@@ -56,7 +56,7 @@ it("uses issues kind as fallback and never refunds a successful partial result",
   expect(mocks.rpc).toHaveBeenLastCalledWith("settle_generation_job", expect.anything());
 });
 
-it.each(["revision_not_queued", "revision_not_queued:confirm", "revision_not_queued:unsupported", "revision_not_queued:ready", "revision_not_queued:nothing", "revision_not_queued:busy"])("does not alert for expected refund %s", async code => {
+it.each(["revision_target_refund", "base_revision_not_found", "revision_not_queued", "revision_not_queued:confirm", "revision_not_queued:unsupported", "revision_not_queued:ready", "revision_not_queued:nothing", "revision_not_queued:busy"])("does not alert for expected refund %s", async code => {
   mocks.notify.mockClear();
   mocks.rpc.mockResolvedValue({ data: { id: "job", status: "refunded" }, error: null });
   await refundGeneration({ id: "job", user_id: "user", kind: "revision", parent_job_id: "parent", engine_job_id: null, status: "reserved", credit_cost: 2 }, code);

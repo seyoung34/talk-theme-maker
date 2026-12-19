@@ -1,5 +1,4 @@
 "use client";
-import { revisionComparisonSince } from "@/lib/theme/engineResult/aiProject";
 import { trackAiInteraction, trackAiResultAppliedOnce } from "@/lib/analytics/aiFunnel";
 
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
@@ -181,9 +180,9 @@ export function AiSidePanel({
     try {
       if (aiProject && !newGeneration) {
         if (aiProject.revisionDisabled) return;
-        const input = { jobId: aiProject.jobId, instruction: pendingConcept, selectedKind: chip?.kind === "editable" ? chip.target : undefined };
+        const input = { baseManifestRevision: aiProject.appliedRevision, jobId: aiProject.jobId, instruction: pendingConcept, selectedKind: chip?.kind === "editable" ? chip.target : undefined };
         // Diff after the last dismissed manifest: old slots stay excluded, fresh edits to the same slot remain eligible.
-        await aiJob.submitRevision(input, { appliedRevision: revisionComparisonSince(aiProject) });
+        await aiJob.submitRevision(input, { appliedRevision: aiProject.appliedRevision });
         setConcept("");
         return;
       }
@@ -292,7 +291,7 @@ export function AiSidePanel({
       {consentDialog}
       {presentation === "mobile" && isGenerating ? <div role="status" className="sticky top-0 z-20 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs font-bold text-tt-ink">{downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}</div> : null}
 
-      <AiThread entries={aiJob.thread.length ? aiJob.thread : aiProject?.thread ?? (submittedRequest ? [{ id: "initial", at: submittedRequest.createdAt, kind: "user", text: submittedRequest.concept }] : [])} />
+      <AiThread versions={aiProject?.versions} onVersion={v => { if (aiProject) aiJob.resumeRevision(aiProject.jobId, v.revisionId, v.baseManifestRevision, v.chargedCredits); }} entries={aiJob.thread.length ? aiJob.thread : aiProject?.thread ?? (submittedRequest ? [{ id: "initial", at: submittedRequest.createdAt, kind: "user", text: submittedRequest.concept }] : [])} />
 
       {!staged && partial?.plan && (
         <section className="tt-ai-reply" aria-label="테마 기획 요약" aria-live="polite">

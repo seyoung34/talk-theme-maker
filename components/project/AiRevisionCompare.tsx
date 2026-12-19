@@ -16,6 +16,7 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
   staged: AiRevisionStaged | AiStagedResult; current: RoleDraft; ai?: AiProjectState; platform: ThemePlatform; templateId: ThemeTemplateId;
   onPreview: (view: ThemeDraft | null) => void; onApply: (roles: CanonicalRole[]) => Promise<boolean | void>; onDismiss: () => void; applying: boolean;
 }) {
+  const refunded = "revision" in staged && staged.revision.perTarget?.some(t => t.state === "failed" || t.state === "ignored");
   const [overwrite, setOverwrite] = useState<CanonicalRole[]>([]);
   const kind = "revision" in staged ? "revision" : "initial";
   const viewed = useRef<string | undefined>(undefined);
@@ -30,7 +31,7 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
   }, [staged, current, ai, platform, templateId, overwrite]);
   useEffect(() => { onPreview(showNew && result?.ok ? result.platformView : null); return () => onPreview(null); }, [showNew, result, onPreview]);
   return <section aria-label="AI 수정 비교" className="grid min-w-0 gap-3 break-words p-4 [&_button]:min-h-11 [&_label]:min-h-11">
-    {"revision" in staged && <p role="status">{(staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]) === 0 ? "무료 수정 1회 사용" : (staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]) != null ? `${staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]}크레딧 사용` : "이번 수정의 사용 내역은 크레딧 내역에서 확인해 주세요."}</p>}
+    {"revision" in staged && refunded ? <p role="status">자동 전액 환불 · 무료 수정 횟수 복구</p> : "revision" in staged && <p role="status">{(staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]) === 0 ? "무료 수정 1회 사용" : (staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]) != null ? `${staged.chargedCredits ?? ai?.revisionCharges?.[staged.revision.id]}크레딧 사용` : "이번 수정의 사용 내역은 크레딧 내역에서 확인해 주세요."}</p>}
     <div><button type="button" aria-pressed={!showNew} onClick={() => setShowNew(false)}>지금</button> / <button type="button" aria-pressed={showNew} onClick={() => setShowNew(true)}>새 버전</button></div>
     {!result ? <p>비교 준비 중</p> : !result.ok ? <p role="alert">{result.issues.join(" ")}</p> : <>
       <p>바뀐 요소</p>{result.changedRoles.map(role => <div key={role}>{roleLabelKo(role)}<RoleThumbnail draft={current} role={role} label="이전" /><RoleThumbnail draft={result.incomingRoleDraft} role={role} label="새 버전" /></div>)}
@@ -39,7 +40,7 @@ export function AiRevisionCompare({ staged, current, ai, platform, templateId, o
       <button type="button" disabled={applying} onClick={async () => { const applied = await onApply(overwrite); if (applied) trackAiInteraction("ai_compare_applied", { kind, applied_roles_count: result.appliedRoles.length, overwrite_count: overwrite.length }); }}>적용</button>
     </>}
     {"revision" in staged && staged.revision.noticesKo.map((n,i) => <p key={i}>{n}</p>)}
-    {"revision" in staged && staged.revision.state === "partial" && <p>일부 요소만 새 버전이에요.</p>}
+    {"revision" in staged && staged.revision.state === "partial" && <><p>일부 요소만 새 버전이에요.</p>{staged.revision.perTarget?.some(t => t.state === "failed" || t.state === "ignored") && <p>이번 수정은 자동 전액 환불돼요. 무료 수정 횟수도 복구돼요.</p>}</>}
     {"revision" in staged && staged.revision.failures.map((f,i) => <p key={i}>{f.whatKo}</p>)}
     <button type="button" disabled={applying} onClick={() => { trackAiInteraction("ai_compare_dismissed", { kind }); onDismiss(); }}>적용 안 함</button>
     {"revision" in staged && <p className="text-xs">적용하지 않아도 마지막 수정 결과는 나중에 다시 볼 수 있어요.</p>}

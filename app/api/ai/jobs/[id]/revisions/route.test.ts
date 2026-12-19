@@ -100,3 +100,19 @@ it("returns the reserved charge so the UI never guesses billing from config", as
  const response = await post({ idempotencyKey: "rev-charge" });
  expect(await response.json()).toMatchObject({ chargedCredits: 1 });
 });
+
+it("forwards a selected base and recovers missing bases without project-wide 404", async () => {
+ fetchMock.mockResolvedValue(Response.json({errorCode:"NOT_FOUND",reason:"base_revision_not_found"},{status:404}));
+ const response = await post({idempotencyKey:"revision-base-1",baseManifestRevision:3});
+ expect(response.status).toBe(409);
+ expect(await response.json()).toMatchObject({code:"BASE_REVISION_NOT_FOUND"});
+ expect(JSON.parse(fetchMock.mock.calls[0][1].body).baseManifestRevision).toBe(3);
+ expect(billing.refundGeneration).toHaveBeenCalledWith(expect.anything(),"base_revision_not_found");
+});
+it("rejects excessive preview calls before engine I/O", async () => {
+ vi.mocked(proxy.requireAiPilotAccess).mockResolvedValue({ok:true,ownerRef:"rate-route-test"});
+ fetchMock.mockImplementation(()=>Promise.resolve(Response.json({status:"ready"})));
+ for(let i=0;i<10;i++) expect((await post({dryRun:true})).status).toBe(200);
+ expect((await post({dryRun:true})).status).toBe(429);
+ expect(fetchMock).toHaveBeenCalledTimes(10);
+});
