@@ -206,11 +206,11 @@ export default function AiTemplateModal({
         </header>
 
         <div className="grid min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
-          <div className="grid min-w-0 gap-5 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-start sm:gap-6">
-            <div className="grid min-w-0 gap-2">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-[200px_minmax(0,1fr)] sm:items-start sm:gap-6">
+            <div className="grid min-w-0">
               <div
                 ref={previewFrameRef}
-                className="relative mx-auto aspect-square w-full max-w-[200px] overflow-hidden rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] sm:max-w-none"
+                className="relative mx-auto aspect-square w-full max-w-[180px] overflow-hidden rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] sm:max-w-none"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -220,102 +220,87 @@ export default function AiTemplateModal({
                   className="size-full object-cover"
                 />
               </div>
-              <p className="text-center text-xs font-medium text-[var(--tt-ink-muted)] sm:text-left">
-                스타일은 그대로 두고 주인공만 바꿀 수 있어요
-              </p>
             </div>
 
-            <div className="grid min-w-0 gap-5">
+            <div className="grid min-w-0 gap-4">
               <div className="grid min-w-0 gap-2">
                 <label
                   htmlFor="ai-template-subject-input"
                   className="text-sm font-bold text-[var(--tt-ink)]"
                 >
-                  주인공·분위기
+                  프롬프트
                 </label>
-                <textarea
-                  ref={textareaRef}
-                  id="ai-template-subject-input"
-                  rows={3}
-                  maxLength={500}
-                  value={prompt}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setPrompt(event.target.value);
-                    if (validationError) setValidationError(null);
+                <div
+                  className={`flex min-w-0 flex-col rounded-[18px] border transition focus-within:border-[var(--tt-focus-ring)] focus-within:bg-[var(--tt-surface)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/20 ${
+                    isDragOver
+                      ? "border-[var(--tt-ink)] bg-[var(--tt-surface-quiet)]"
+                      : "border-[var(--tt-line)] bg-[var(--tt-surface-faint)]"
+                  }`}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!busy) setIsDragOver(true);
                   }}
-                  placeholder="예: 강아지 대신 고양이, 내 캐릭터로 바꿔 보세요"
-                  className="w-full min-w-0 resize-none rounded-[16px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-3 text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] transition focus:border-[var(--tt-focus-ring)] focus:bg-[var(--tt-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--tt-focus-ring)]/20 disabled:opacity-60"
-                />
-                <p className="text-xs leading-5 text-[var(--tt-ink-muted)]">
-                  기본 문구의 &ldquo;{template.subjectHighlight}&rdquo;를 고양이·내 캐릭터 등으로 바로 바꿔 보세요.
-                </p>
-              </div>
-
-              <div
-                className={`grid min-w-0 gap-2.5 rounded-[18px] border border-dashed p-3.5 transition ${
-                  isDragOver
-                    ? "border-[var(--tt-ink)] bg-[var(--tt-surface-quiet)]"
-                    : "border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)]"
-                }`}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  if (!busy) setIsDragOver(true);
-                }}
-                onDragLeave={() => setIsDragOver(false)}
-                onDrop={handleDrop}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-[var(--tt-ink)]">
-                      참고 사진 <span className="text-xs font-medium text-[var(--tt-ink-muted)]">(선택)</span>
-                    </p>
-                    <p className="mt-0.5 text-xs leading-5 text-[var(--tt-ink-muted)]">
-                      내 사진이나 캐릭터를 넣으면 더 잘 반영돼요.
-                    </p>
-                  </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={REFERENCE_ACCEPT}
-                    multiple
-                    className="hidden"
-                    onChange={handleFileInputChange}
-                    disabled={busy || attachments.length >= MAX_REFERENCES}
+                  onDragLeave={() => setIsDragOver(false)}
+                  onDrop={handleDrop}
+                >
+                  <textarea
+                    ref={textareaRef}
+                    id="ai-template-subject-input"
+                    rows={5}
+                    maxLength={500}
+                    value={prompt}
+                    disabled={busy}
+                    onChange={(event) => {
+                      setPrompt(event.target.value);
+                      if (validationError) setValidationError(null);
+                    }}
+                    placeholder="원하는 주인공이나 분위기를 입력해 보세요"
+                    className="min-h-[140px] w-full min-w-0 resize-none bg-transparent px-3.5 pb-2 pt-3 text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60 sm:min-h-[168px]"
                   />
-                  <button
-                    type="button"
-                    disabled={busy || attachments.length >= MAX_REFERENCES}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="tt-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 py-1.5 text-xs font-bold text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
-                  >
-                    <ImagePlus className="size-3.5" aria-hidden="true" />
-                    사진 추가 ({attachments.length}/{MAX_REFERENCES})
-                  </button>
-                </div>
 
-                {attachments.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    {attachments.map((item) => (
-                      <div
-                        key={item.id}
-                        className="relative size-14 shrink-0 overflow-hidden rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)]"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={item.previewUrl} alt={item.file.name} className="size-full object-cover" />
-                        <button
-                          type="button"
-                          aria-label={`${item.file.name} 제거`}
-                          onClick={() => removeAttachment(item.id)}
-                          disabled={busy}
-                          className="absolute right-0.5 top-0.5 z-10 grid size-5 place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444] disabled:opacity-50 after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']"
+                  <div className="flex items-end justify-between gap-2 px-2.5 pb-2.5 pt-1">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                      {attachments.map((item) => (
+                        <div
+                          key={item.id}
+                          className="relative size-12 shrink-0 overflow-hidden rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)]"
                         >
-                          <X className="size-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={item.previewUrl} alt={item.file.name} className="size-full object-cover" />
+                          <button
+                            type="button"
+                            aria-label={`${item.file.name} 제거`}
+                            onClick={() => removeAttachment(item.id)}
+                            disabled={busy}
+                            className="absolute right-0.5 top-0.5 z-10 grid size-5 place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444] disabled:opacity-50 after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']"
+                          >
+                            <X className="size-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept={REFERENCE_ACCEPT}
+                      multiple
+                      className="hidden"
+                      onChange={handleFileInputChange}
+                      disabled={busy || attachments.length >= MAX_REFERENCES}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`참고 사진 첨부 (${attachments.length}/${MAX_REFERENCES})`}
+                      title={`참고 사진 첨부 (${attachments.length}/${MAX_REFERENCES})`}
+                      disabled={busy || attachments.length >= MAX_REFERENCES}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="tt-press grid size-9 shrink-0 place-items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] text-[var(--tt-ink-soft)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-40"
+                    >
+                      <ImagePlus className="size-4" aria-hidden="true" />
+                    </button>
                   </div>
-                ) : null}
+                </div>
               </div>
 
               {displayError ? (
@@ -328,23 +313,23 @@ export default function AiTemplateModal({
               ) : null}
 
               <div className="grid gap-2.5 pt-1">
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-[var(--tt-ink-muted)]">
-                  <span>
-                    {billing
-                      ? billing.generateCost === 0
+                {billing ? (
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-[var(--tt-ink-muted)]">
+                    <span>
+                      {billing.generateCost === 0
                         ? "무료로 바로 생성할 수 있어요."
-                        : `생성 예상 ${billing.generateCost}크레딧 · 보유 ${billing.credits}크레딧`
-                      : "생성 실패 시 예약된 크레딧은 자동 환불돼요."}
-                  </span>
-                  {isInsufficientCredits ? (
-                    <Link
-                      href="/credits?entry=ai_template_modal"
-                      className="font-bold text-[var(--tt-ink)] underline underline-offset-4"
-                    >
-                      크레딧 충전
-                    </Link>
-                  ) : null}
-                </div>
+                        : `생성 예상 ${billing.generateCost}크레딧 · 보유 ${billing.credits}크레딧`}
+                    </span>
+                    {isInsufficientCredits ? (
+                      <Link
+                        href="/credits?entry=ai_template_modal"
+                        className="font-bold text-[var(--tt-ink)] underline underline-offset-4"
+                      >
+                        크레딧 충전
+                      </Link>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 <div className="grid gap-2 sm:grid-cols-2">
                   <button
