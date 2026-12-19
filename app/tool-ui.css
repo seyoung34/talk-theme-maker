@@ -100,7 +100,7 @@
 .tt-ai-gallery-grid > .tt-ai-gallery-card { flex: 0 0 min(100%, 150px); }
 .tt-ai-gallery-trailing > .tt-ai-gallery-card { flex: 0 0 min(100%, 112px); }
 .tt-ai-gallery-tabs { display: grid; gap: 6px; margin-top: 8px; }
-.tt-ai-gallery-tabs h4 { margin: 0; color: var(--tt-ink-muted); font-size: 14px; font-weight: 600; }
+.tt-ai-gallery-section-heading { margin: 0; color: var(--tt-ink-muted); font-size: 14px; font-weight: 600; }
 .tt-ai-gallery-tab-scroll { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; padding: 3px 3px 5px; }
 :is(.tt-ai-gallery-grid, .tt-ai-gallery-trailing, .tt-ai-gallery-tab-scroll)::-webkit-scrollbar { height: 3px; }
 :is(.tt-ai-gallery-grid, .tt-ai-gallery-trailing, .tt-ai-gallery-tab-scroll)::-webkit-scrollbar-thumb { background: var(--tt-line); border-radius: 999px; }

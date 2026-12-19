@@ -230,7 +230,7 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
             {hasGalleryImages ? (
               <div className="min-w-0">
                 {visibleBubbles.length > 0 && (
-                  <><h4 className="mb-2 text-sm font-semibold">말풍선</h4>
+                  <><h4 className="tt-ai-gallery-section-heading">말풍선</h4>
                   <div className="tt-ai-gallery-grid" role="region" aria-label="말풍선 이미지" tabIndex={0}>
                     {visibleBubbles.map((role) => (
                       <div key={role} className="tt-ai-gallery-card relative">
@@ -248,7 +248,7 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
 
                 {hasTabs && (
                   <div className="tt-ai-gallery-tabs" aria-label="탭 아이콘">
-                    <h4>탭 아이콘</h4>
+                    <h4 className="tt-ai-gallery-section-heading">탭 아이콘</h4>
                     <div className="tt-ai-gallery-tab-scroll" role="region" aria-label="탭 아이콘 미리보기" tabIndex={0}>
                       <div className="tt-ai-gallery-tab-rows">
                         <div className="tt-ai-gallery-tab-row" aria-label="일반 아이콘">
@@ -266,7 +266,7 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
 
                 {hasIndicators && (
                   <div className="tt-ai-gallery-tabs" aria-label="잠금 표시">
-                    <h4>잠금 표시</h4>
+                    <h4 className="tt-ai-gallery-section-heading">잠금 표시</h4>
                     <div className="tt-ai-gallery-tab-scroll" role="region" aria-label="잠금 표시 미리보기" tabIndex={0}>
                       <div className="tt-ai-gallery-tab-rows">
                         <div className="tt-ai-gallery-tab-row tt-ai-gallery-indicator-row" aria-label="일반 잠금 표시">
