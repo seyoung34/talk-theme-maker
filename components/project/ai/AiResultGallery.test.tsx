@@ -73,6 +73,9 @@ it("opens bubble color editing from floating card pencils without opening previe
  render(<AiResultGallery aiJob={{ ...result.current, staged: { ...fixture, source: "engine", jobId: fixture.manifest.jobId, title: "test" } }} currentRoleDraft={draft} platform="ios" onBubbleEdit={edit} applying={false} canUndoAiApply={false} bubbleFallback={null} handleUndo={vi.fn()} handleRetryBubbleCompose={vi.fn()} setPreviewImage={preview} />);
  expect(await screen.findByRole("heading", { name: "말풍선" })).toBeTruthy();
  fireEvent.click(await screen.findByRole("button", { name: "나의 첫 말풍선 색 바꾸기" }));
- expect(edit).toHaveBeenCalledOnce();
+ expect(edit).toHaveBeenCalledWith("bubble_me_1");
+ fireEvent.click(await screen.findByRole("button", { name: "상대 이어진 말풍선 색 바꾸기" }));
+ expect(edit).toHaveBeenCalledWith("bubble_you_2");
+ expect(edit).toHaveBeenCalledTimes(2);
  expect(preview).not.toHaveBeenCalled();
 });

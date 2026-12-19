@@ -239,7 +239,7 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
                           label={ROLE_LABELS[role] ?? role}
                           onOpen={setPreviewImage}
                         />
-                        {canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" aria-label={`${ROLE_LABELS[role] ?? role} 색 바꾸기`} className="absolute right-1 top-1 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:bg-neutral-100" onClick={e => { e.stopPropagation(); onBubbleEdit(); }}><Pencil size={14} aria-hidden="true" /></button>}
+                        {canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" aria-label={`${ROLE_LABELS[role] ?? role} 색 바꾸기`} className="absolute right-1 top-1 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:bg-neutral-100" onClick={e => { e.stopPropagation(); onBubbleEdit(role); }}><Pencil size={14} aria-hidden="true" /></button>}
                         <span className="tt-ai-gallery-label">{ROLE_LABELS[role] ?? role}</span>
                       </div>
                     ))}

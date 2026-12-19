@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder/geometry";
-import { applyBodyStyleToDesignSpec, sanitizeBodyStyleMap, bubbleTextContrast, resolveBodyStyle } from "./bodyStyle";
+import { applyBodyStylePatchForRoles, applyBodyStyleToDesignSpec, getMixedBodyStyleFields, isBubbleBodyRole, sanitizeBodyStyleMap, bubbleTextContrast, resolveBodyStyle } from "./bodyStyle";
 import { createEmptyRoleDraft, projectDraftToPlatform, liftDraftFromPlatform } from "@/lib/theme/role/projection";
 import { liftDraftIncremental } from "@/lib/theme/role/incrementalLift";
 import { createRoleDraftSignature } from "@/components/project/draftSignature";
@@ -53,4 +53,27 @@ it("resolves role overrides over legacy side defaults", () => {
  const style = sanitizeBodyStyleMap({ me: { fill: "#123", borderWidth: 2 }, bubble_me_1: { fill: "#fff" } });
  expect(resolveBodyStyle(style, "bubble_me_1")).toEqual({ fill: "#FFFFFF", borderWidth: 2 });
  expect(resolveBodyStyle(style, "bubble_me_2")).toEqual({ fill: "#112233", borderWidth: 2 });
+});
+it("detects mixed fields and patches only touched fields per role", () => {
+ const designs = {
+  bubble_me_1: createBubbleFamilyDesignSpec("me"),
+  bubble_you_2: createBubbleFamilyDesignSpec("you"),
+ };
+ const base = {
+  bubble_me_1: { fill: "#FFF5C0", borderColor: "#222222", borderWidth: 1 },
+  bubble_you_2: { fill: "#FFFFFF", borderColor: "#222222", borderWidth: 1 },
+ };
+ expect(isBubbleBodyRole("bubble_you_2")).toBe(true);
+ expect(isBubbleBodyRole("chat_background")).toBe(false);
+ expect(getMixedBodyStyleFields(designs, base, ["bubble_me_1", "bubble_you_2"])).toEqual({
+  fill: true,
+  borderColor: false,
+  borderWidth: false,
+ });
+ expect(
+  applyBodyStylePatchForRoles(base, ["bubble_me_1", "bubble_you_2"], { fill: "#000000", borderWidth: 3 }, new Set(["borderWidth"])),
+ ).toEqual({
+  bubble_me_1: { fill: "#FFF5C0", borderColor: "#222222", borderWidth: 3 },
+  bubble_you_2: { fill: "#FFFFFF", borderColor: "#222222", borderWidth: 3 },
+ });
 });

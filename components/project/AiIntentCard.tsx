@@ -23,7 +23,7 @@ export function AiIntentCard({ response, onConfirm, onEdit, onCancel, onBubbleEd
     {preserved.length > 0 && <p>그대로 둘 항목: {preserved.map(k => editableKindLabels[k]).join(" · ")}</p>}
     {response.status === "confirm" && <p>{revisionReasonKo(response.reason)}</p>}
     {unsupported.map(k => <p key={k}>{unsupportedTargetGuide(k)}</p>)}
-    {unsupported.includes("bubble") && onBubbleEdit && <button type="button" className="min-h-9 rounded-full border border-tt-line-strong px-3 text-xs" onClick={onBubbleEdit}>말풍선 슬롯 편집</button>}
+    {unsupported.includes("bubble") && onBubbleEdit && <button type="button" className="min-h-9 rounded-full border border-tt-line-strong px-3 text-xs" onClick={() => onBubbleEdit()}>말풍선 슬롯 편집</button>}
     <p className="text-xs">크레딧은 차감되지 않았어요.{options.length > 0 && (freeRemaining != null && freeRemaining > 0 ? ` 무료 수정 ${freeRemaining}회 남음` : cost != null ? ` 확정 시 ${cost} 크레딧 사용` : " 확정 시 수정 비용이 적용돼요.")}</p>
     {credits != null && <p className="text-xs">현재 보유 {credits}크레딧</p>}
     <div className="flex flex-wrap gap-3">{options.length > 0 && insufficient ? <a href="/credits" target="_blank" rel="noopener noreferrer">보유 {credits}크레딧 · 크레딧 충전하기</a> : options.length > 0 && <button type="button" className="min-h-9 rounded-full bg-tt-ink px-4 text-xs font-semibold text-tt-surface disabled:opacity-45" disabled={!selected.length || busy} aria-busy={busy} onClick={async () => {

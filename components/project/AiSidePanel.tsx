@@ -29,6 +29,7 @@ import {
 } from "react";
 
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
+import type { BubbleBodyRole } from "@/lib/theme/engineResult/compose/bodyStyle";
 import { chipForSlot } from "@/lib/theme/engineResult/editTargets";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { RoleDraft } from "@/lib/theme/role/projection";
@@ -74,7 +75,7 @@ export type AiSidePanelProps = {
   canResetAiRole?: (role: CanonicalRole) => boolean;
   onResetAiRole?: (role: CanonicalRole) => Promise<UndoAiApplyOutcome>;
   onPromptSubmit?: () => void;
-  onBubbleEdit?: () => void;
+  onBubbleEdit?: (role?: BubbleBodyRole) => void;
   onDirectEdit?: () => void;
   aiProject?: AiProjectState;
   currentRoleDraft?: RoleDraft;
@@ -335,6 +336,7 @@ export function AiSidePanel({
               {applying ? "적용 중..." : "테마에 적용하기"}
             </button>
 {isGenerating && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">생성이 끝나면 적용할 수 있어요</p>}
+<p className="mt-2 text-center text-[11px] text-tt-ink-muted">AI 원본은 계정에 · 직접 편집은 이 기기에 저장돼요</p>
 </footer>
       {previewImage && <AssetPreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />}
     </div>

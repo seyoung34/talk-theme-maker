@@ -21,3 +21,9 @@ it("prefers the first own bubble and tolerates no bubble slot", () => {
   openAiBubbleEditor({ ...context, slots: [{ role: "other" }] });
   expect(selectSlot).not.toHaveBeenCalled();
 });
+it("prefers the explicitly requested bubble role over bubble_me_1", () => {
+  const selectSlot = vi.fn();
+  const slots = [{ role: "bubble_me_1" }, { role: "bubble_you_2" }];
+  openAiBubbleEditor({ slots, preferredRole: "bubble_you_2", selectSlot, setMode: vi.fn(), clearPreview: vi.fn(), setSnap: vi.fn() });
+  expect(selectSlot).toHaveBeenCalledWith(slots[1]);
+});
