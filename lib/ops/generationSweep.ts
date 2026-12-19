@@ -2,7 +2,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { refundGeneration, settleRevisionGeneration, settleGenerationStatus, revisionEngineKey, type GenerationJob } from "@/lib/billing/generationCredits";
 import { fetchEngine, getEngineConfig, getEngineHeaders, readEngineJson } from "@/lib/theme/server/aiEngineProxy";
 
-// At most ten stale rows per tick. Unknown dispatches get a three minute grace period;
+// At most ten stale rows per tick. Unknown generations retain fifteen minutes; revisions get three;
 // after that the app releases credits/capacity even if engine work was accepted.
 export async function sweepGenerations() {
   const admin = createAdminClient();
@@ -25,13 +25,16 @@ export async function sweepGenerations() {
           const response = await fetchEngine(`${baseUrl}/api/engine/jobs/${encodeURIComponent(parent.data.engine_job_id)}`, { headers: await getEngineHeaders(job.user_id), cache: "no-store" });
           if (!response.ok && response.status !== 404) { await response.body?.cancel(); failures++; continue; }
           if (response.ok) {
-            const payload = await readEngineJson(response) as { revisions?: { state: string }[] };
-            if (payload.revisions?.some(r => ["queued", "running"].includes(r.state))) continue;
+            const payload = await readEngineJson(response) as { revisions?: { state: string; createdAt?: string }[] };
+            // The engine does not expose request keys. Never refund a potentially
+            // matching completed result; older, dated revisions do not block cleanup.
+            if (payload.revisions?.some(r => ["queued", "running"].includes(r.state) ||
+              (["succeeded", "partial"].includes(r.state) && (!r.createdAt || !job.created_at || !Number.isFinite(Date.parse(r.createdAt)) || Date.parse(r.createdAt) >= Date.parse(job.created_at))))) continue;
           } else await response.body?.cancel();
         }
         const claimed = await admin.from("generation_jobs").update({ status: "failed" })
           .eq("id", job.id).eq("status", "reconciling").is("engine_job_id", null)
-          .lt("updated_at", new Date(Date.now() - 3 * 60_000).toISOString()).select("id").maybeSingle();
+          .lt("updated_at", new Date(Date.now() - (job.kind === "revision" ? 3 : 15) * 60_000).toISOString()).select("id").maybeSingle();
         if (claimed.error) throw claimed.error;
         if (claimed.data) await refundGeneration(job, "dispatch_timeout_refund");
         // Do not rotate updated_at: doing so would indefinitely renew the grace period.

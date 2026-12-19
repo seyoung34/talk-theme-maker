@@ -733,19 +733,55 @@ it.each([0, 503])("backs off three transient revision polling failures: %s", asy
  } finally { hook.unmount(); vi.useRealTimers(); vi.unstubAllGlobals(); }
 });
 
-it("reopens a saved version without engine I/O and restores every manifest slot", async () => {
+it("reopens only the saved changed slots without engine I/O", async () => {
  const { revisionSnapshot } = await import("@/lib/theme/engineResult/revisionSnapshot");
  const client = await import("@/lib/theme/engineResult/client");
  const fixture = client.loadFixtureEngineResult();
  const revision = { id:"history-test",state:"succeeded" as const,targets:[],preserved:[],createdAt:"2026-12-19T00:00:00Z",imageCalls:0,failures:[],noticesKo:[],baseManifestRevision:1 };
- await revisionSnapshot("history-job:history-test",{...fixture,jobId:"history-job",revision,since:1,changedSlotIds:[]});
+ await revisionSnapshot("history-job:history-test",{...fixture,jobId:"history-job",revision,since:1,changedSlotIds:["changed-slot"]});
  const fetchMock=vi.fn();vi.stubGlobal("fetch",fetchMock);
  const hook=renderHook(()=>useAiJob({enabled:false}));
  try {
   act(()=>hook.result.current.resumeRevision("history-job","history-test",1,1));
   await waitFor(()=>expect(hook.result.current.revisionPhase.phase).toBe("staged"));
   const phase=hook.result.current.revisionPhase;
-  if(phase.phase === "staged") expect(phase.staged.changedSlotIds).toEqual([...fixture.manifest.slots.android,...fixture.manifest.slots.ios].map(s=>s.slotId));
+  if(phase.phase === "staged") expect(phase.staged.changedSlotIds).toEqual(["changed-slot"]);
   expect(fetchMock).not.toHaveBeenCalled();
+ } finally {hook.unmount();vi.unstubAllGlobals();}
+});
+
+it("omits a missing base on retry and subsequent requests despite stale editor input",async()=>{
+ const client=await import("@/lib/theme/engineResult/client");
+ const request=vi.mocked(client.requestAiRevision);request.mockReset();
+ request.mockRejectedValueOnce(new client.AiEngineClientError("기준 버전 없음",409,"BASE_REVISION_NOT_FOUND"));
+ request.mockResolvedValue({httpStatus:200,response:{status:"nothing",preserved:[]}});
+ const hook=renderHook(()=>useAiJob({enabled:false}));
+ try {
+  const input={jobId:"missing-base-job",instruction:"배경",baseManifestRevision:99};
+  await act(async()=>{await hook.result.current.submitRevision(input,{appliedRevision:99});});
+  expect(hook.result.current.notice).toContain("최신 버전");
+  await act(async()=>{await hook.result.current.retryRevision();});
+  await act(async()=>{await hook.result.current.submitRevision(input,{appliedRevision:99});});
+  expect(request.mock.calls[0][1].baseManifestRevision).toBe(99);
+  expect(request.mock.calls[1][1].baseManifestRevision).toBeUndefined();
+  expect(request.mock.calls[2][1].baseManifestRevision).toBeUndefined();
+ } finally {hook.unmount();}
+});
+it.each([0,1])("requires paid confirmation and only auto-runs free single targets: %s",async freeRevisionsRemaining=>{
+ const client=await import("@/lib/theme/engineResult/client");
+ const request=vi.mocked(client.requestAiRevision);request.mockReset();
+ request.mockResolvedValueOnce({httpStatus:200,response:{status:"ready",targets:["background"],preserved:[],wording:{}}});
+ request.mockResolvedValue({httpStatus:200,response:{status:"nothing",preserved:[]}});
+ vi.stubGlobal("fetch",vi.fn(async()=>Response.json({engineConfigured:true,engineHost:null,billing:{freeRevisionsRemaining,credits:10,revisionCost:1,generateCost:2,freeRevisionsPerJob:2}})));
+ const hook=renderHook(()=>useAiJob({enabled:true,panelOpen:false}));
+ try {
+  await waitFor(()=>expect(hook.result.current.config?.billing?.freeRevisionsRemaining).toBe(freeRevisionsRemaining));
+  await act(async()=>{await hook.result.current.submitRevision({jobId:"billing-confirm",instruction:"배경"},{appliedRevision:1});});
+  expect(request).toHaveBeenCalledTimes(freeRevisionsRemaining ? 2 : 1);
+  if(!freeRevisionsRemaining){
+   expect(hook.result.current.revisionPhase.phase).toBe("confirm");
+   await act(async()=>{await hook.result.current.confirmRevision(["background"]);});
+   expect(request).toHaveBeenCalledTimes(2);
+  }
  } finally {hook.unmount();vi.unstubAllGlobals();}
 });
