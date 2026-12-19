@@ -94,6 +94,16 @@
 
 .tt-ai-gallery { display: grid; gap: 14px; color: var(--tt-ink); }
 .tt-ai-gallery-heading { margin: 0; color: var(--tt-ink); font-size: 14px; font-weight: 700; }
+.tt-ai-gallery-notice { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin: 0; padding: 6px 10px; border: 1px solid var(--tt-line); border-radius: 8px; background: var(--tt-surface-quiet); color: var(--tt-ink-soft); font-size: 11px; line-height: 1.35; }
+.tt-ai-gallery-notice-dot { width: 5px; height: 5px; flex: none; border-radius: 999px; background: var(--tt-ink-muted); }
+.tt-ai-gallery-card[data-state="ready"] .tt-ai-gallery-thumb { border: 1px solid var(--tt-line-strong); background: var(--tt-surface); }
+.tt-ai-gallery-state-badge { position: absolute; left: 5px; bottom: 5px; display: inline-flex; align-items: center; gap: 2px; padding: 2px 5px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1; pointer-events: none; }
+.tt-ai-gallery-state-badge.is-ready { background: var(--tt-ink); color: var(--tt-surface); }
+.tt-ai-gallery-skeleton { display: flex; width: 100%; aspect-ratio: 1.55; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed var(--tt-line-strong); border-radius: 8px; background: var(--tt-surface-quiet); color: var(--tt-ink-muted); font-size: 10px; font-weight: 600; animation: tt-ai-skeleton-pulse 1.6s ease-in-out infinite; }
+.tt-ai-gallery-skeleton-spinner { animation: tt-ai-spin 1.1s linear infinite; }
+.tt-ai-gallery-placeholder-label { font-size: 13px; font-weight: 500; color: var(--tt-ink-muted); opacity: .75; line-height: 1.25; }
+@keyframes tt-ai-skeleton-pulse { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tt-ai-gallery-skeleton, .tt-ai-gallery-skeleton-spinner { animation: none; } }
 .tt-ai-gallery-group { min-width: 0; }
 .tt-ai-gallery-group h4 { margin: 0 0 8px; color: var(--tt-ink-muted); font-size: 12px; font-weight: 700; }
 .tt-ai-gallery-grid, .tt-ai-gallery-trailing { display: flex; gap: 8px; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; padding: 3px 3px 5px; }

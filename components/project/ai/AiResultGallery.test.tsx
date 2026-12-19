@@ -1,7 +1,7 @@
 import { useAiJob, type AiPartialPreview } from "@/components/project/hooks/useAiJob";
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { AiResultGallery } from "./AiResultGallery";
+import { AiResultGallery, formatGalleryFallbackNotice } from "./AiResultGallery";
 
 afterEach(cleanup);
 
@@ -78,4 +78,119 @@ it("opens bubble color editing from floating card pencils without opening previe
  expect(edit).toHaveBeenCalledWith("bubble_you_2");
  expect(edit).toHaveBeenCalledTimes(2);
  expect(preview).not.toHaveBeenCalled();
+});
+
+it("distinguishes completed thumbnails from pending skeleton placeholders while generating", async () => {
+  const partial: AiPartialPreview = {
+    ready: [{
+      role: "chat_background",
+      group: "background",
+      slotIds: [],
+      assetPath: "bg.png",
+      assetId: "bg",
+      sha256: "bg-sha",
+      bytes: 1,
+      width: 1,
+      height: 1,
+    }],
+    files: new Map([["bg.png", new Blob(["bg"])]]),
+  };
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const { container } = render(
+    <AiResultGallery
+      aiJob={{ ...result.current, isGenerating: true, partial }}
+      applying={false}
+      canUndoAiApply={false}
+      bubbleFallback={null}
+      handleUndo={vi.fn(async () => {})}
+      handleRetryBubbleCompose={vi.fn(async () => {})}
+      setPreviewImage={vi.fn()}
+    />,
+  );
+
+  await waitFor(() => {
+    expect(container.querySelectorAll('.tt-ai-gallery-card[data-state="ready"]')).toHaveLength(1);
+    expect(container.querySelectorAll('.tt-ai-gallery-card[data-state="pending"]')).toHaveLength(2);
+  });
+  expect(screen.getByLabelText("생성 완료")).toBeTruthy();
+  expect(screen.getByLabelText("캐릭터 생성 중")).toBeTruthy();
+  expect(screen.getByLabelText("아이콘 · 기타 생성 중")).toBeTruthy();
+});
+
+it("shows skeleton placeholders when generating with no partial assets yet", () => {
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const { container } = render(
+    <AiResultGallery
+      aiJob={{ ...result.current, isGenerating: true, partial: null }}
+      applying={false}
+      canUndoAiApply={false}
+      bubbleFallback={null}
+      handleUndo={vi.fn(async () => {})}
+      handleRetryBubbleCompose={vi.fn(async () => {})}
+      setPreviewImage={vi.fn()}
+    />,
+  );
+
+  expect(container.querySelectorAll('.tt-ai-gallery-card[data-state="pending"]')).toHaveLength(3);
+  expect(screen.getByText("이미지 생성이 완료되면 순서대로 채워져요.")).toBeTruthy();
+});
+
+it("omits fallback banner when all gallery roles succeeded", async () => {
+  const { loadFixtureEngineResult } = await import("@/lib/theme/engineResult/client");
+  const fixture = loadFixtureEngineResult();
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const { container } = render(
+    <AiResultGallery
+      aiJob={{ ...result.current, staged: { ...fixture, source: "engine", jobId: fixture.manifest.jobId, title: "test" } }}
+      platform="ios"
+      applying={false}
+      canUndoAiApply={false}
+      bubbleFallback={null}
+      handleUndo={vi.fn(async () => {})}
+      handleRetryBubbleCompose={vi.fn(async () => {})}
+      setPreviewImage={vi.fn()}
+    />,
+  );
+
+  expect(container.querySelector(".tt-ai-gallery-notice")).toBeNull();
+});
+
+it("shows a concise 1-line fallback banner when gallery roles fall back while keeping gallery open", async () => {
+  const { loadFixtureEngineResult } = await import("@/lib/theme/engineResult/client");
+  const fixture = loadFixtureEngineResult();
+  const patchedSlots = fixture.manifest.slots.ios.map((slot) =>
+    slot.role === "passcode_background"
+      ? { ...slot, status: "app-default" as const }
+      : slot.role === "tab_icon_friends"
+        ? { ...slot, status: "missing" as const, reason: "timeout" }
+        : slot,
+  );
+  const manifest = {
+    ...fixture.manifest,
+    slots: { ...fixture.manifest.slots, ios: patchedSlots as typeof fixture.manifest.slots.ios },
+  };
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  render(
+    <AiResultGallery
+      aiJob={{ ...result.current, staged: { ...fixture, manifest, source: "engine", jobId: manifest.jobId, title: "test" } }}
+      platform="ios"
+      applying={false}
+      canUndoAiApply={false}
+      bubbleFallback={null}
+      handleUndo={vi.fn(async () => {})}
+      handleRetryBubbleCompose={vi.fn(async () => {})}
+      setPreviewImage={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByText("탭 아이콘 · 잠금화면 항목은 기본 스타일로 적용됐어요.")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "탭 아이콘" })).toBeTruthy();
+});
+
+it("includes bubble fallback and formats 3+ fallback items concisely", () => {
+  expect(formatGalleryFallbackNotice([])).toBeNull();
+  expect(formatGalleryFallbackNotice(["말풍선"])).toBe("말풍선 항목은 기본 스타일로 적용됐어요.");
+  expect(formatGalleryFallbackNotice(["말풍선", "탭 아이콘", "잠금화면"])).toBe(
+    "말풍선 · 탭 아이콘 외 1개는 기본 스타일로 적용됐어요.",
+  );
 });
