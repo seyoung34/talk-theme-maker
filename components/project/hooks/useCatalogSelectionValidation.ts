@@ -1,7 +1,7 @@
 "use client";
 
 import { getCatalogAssetId } from "@/lib/theme/project/uploadEntrySource";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploads } from "@/lib/theme/project/state";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -16,14 +16,6 @@ function collectCatalogSelections(uploads: SlotUploads): CatalogSelectionItem[] 
     const assetId = getCatalogAssetId(entry);
     return assetId === undefined ? [] : [{ slotId, assetId }];
   }));
-}
-
-/**
- * catalog 선택 목록의 안정된 키. 업로드 객체 참조가 아니라 "어떤 슬롯이 어떤 catalog 에셋을 고르는가"만 반영하므로
- * 무관한 업로드 추가·hydrate·geometry 보관으로는 바뀌지 않는다.
- */
-export function catalogSelectionKey(uploads: SlotUploads): string {
-  return collectCatalogSelections(uploads).map(({ slotId, assetId }) => `${slotId}:${assetId}`).sort().join("\n");
 }
 
 /** 거부된 catalog 선택을 최신 초안에서 걷어낸 결과. 후보 선택은 걷어내기 전 업로드를 기준으로 판정한다. */
@@ -46,33 +38,32 @@ type UseCatalogSelectionValidationOptions = {
   onDenied: () => void;
 };
 
-/**
- * 현재 플랫폼에서 쓸 수 없는 catalog 에셋 선택을 서버에 확인하고 해제한다.
- * catalog 선택 키나 플랫폼이 바뀔 때만 요청한다.
- */
-export function useCatalogSelectionValidation({ enabled, platform, uploads, getDraft, apply, onDenied }: UseCatalogSelectionValidationOptions): void {
-  const uploadsRef = useRef(uploads);
-  uploadsRef.current = uploads;
-  const getDraftRef = useRef(getDraft);
-  getDraftRef.current = getDraft;
-  const applyRef = useRef(apply);
-  applyRef.current = apply;
-  const onDeniedRef = useRef(onDenied);
-  onDeniedRef.current = onDenied;
-  const selectionKey = catalogSelectionKey(uploads);
-
-  useEffect(() => {
-    if (!enabled) return;
-    const items = collectCatalogSelections(uploadsRef.current);
+/** 로드 완료 시 한 번 검증한다. 편집 중에는 export 권한 오류가 난 경우에만 재확인한다. */
+export function useCatalogSelectionValidation(options: UseCatalogSelectionValidationOptions): () => Promise<void> {
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const generation = useRef(0);
+  const validate = useCallback(async () => {
+    const current = optionsRef.current;
+    if (!current.enabled) return;
+    const items = collectCatalogSelections(current.getDraft().uploads);
     if (!items.length) return;
-    let cancelled = false;
-    void fetch("/api/theme-assets/validate-selections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform, items }) }).then(async (response) => {
+    const requestedGeneration = generation.current;
+    try {
+      const response = await fetch("/api/theme-assets/validate-selections", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform: current.platform, items }) });
       if (!response.ok) return;
       const { denied } = await response.json() as { denied: DeniedSelection[] };
-      if (cancelled || !denied.length) return;
-      applyRef.current(denied, getDraftRef.current());
-      onDeniedRef.current();
-    }).catch(() => { /* 일시적 통신 실패는 저장된 선택을 지우지 않는다. */ });
-    return () => { cancelled = true; };
-  }, [enabled, platform, selectionKey]);
+      const latest = optionsRef.current;
+      // 이전 로드나 플랫폼의 응답이 새 편집 상태를 정리하지 않게 한다.
+      if (requestedGeneration !== generation.current || latest.platform !== current.platform || !latest.enabled || !denied.length) return;
+      latest.apply(denied, latest.getDraft());
+      latest.onDenied();
+    } catch { /* 일시적 통신 실패는 저장된 선택을 지우지 않는다. */ }
+  }, []);
+
+  useEffect(() => {
+    if (options.enabled) void validate();
+    return () => { generation.current += 1; };
+  }, [options.enabled, validate]);
+  return validate;
 }

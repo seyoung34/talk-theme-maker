@@ -157,9 +157,15 @@ describe("추천 선택 사전 정리의 편집 모드 경계", () => {
         selection: { kind: "catalog", assetId: "tpl:entry", revision: 1, variantKey: "canonical" },
         fileName: "icon.png", mimeType: "image/png", size: 10, sourceScale: 1, width: 24, height: 24, pngSignatureVerified: true,
       } }];
-      await act(async () => { harness.bootstrap!.onRestored({ templateId: "basic", platform: "android", draft: view } as never); });
+      await act(async () => { harness.bootstrap!.setInitialLoadState({ status: "loading" } as never); });
+      await act(async () => {
+        harness.bootstrap!.onRestored({ templateId: "basic", platform: "android", draft: view } as never);
+        harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
+      });
       const validations = fetchSpy.mock.calls.filter(([url]) => url === "/api/theme-assets/validate-selections");
       expect(validations.length).toBe(mode === "admin" ? 0 : 1);
+      await act(async () => { harness.bootstrap!.onRestored({ templateId: "basic", platform: "android", draft: { ...view, uploads: {} } } as never); });
+      expect(fetchSpy.mock.calls.filter(([url]) => url === "/api/theme-assets/validate-selections")).toHaveLength(validations.length);
     } finally {
       fetchSpy.mockRestore();
     }

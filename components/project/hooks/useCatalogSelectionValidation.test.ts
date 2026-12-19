@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { catalogSelectionKey, removeDeniedSelections, useCatalogSelectionValidation } from "@/components/project/hooks/useCatalogSelectionValidation";
+import { removeDeniedSelections, useCatalogSelectionValidation } from "@/components/project/hooks/useCatalogSelectionValidation";
 import { createEmptyThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploadEntry, SlotUploads } from "@/lib/theme/project/state";
 
@@ -39,15 +39,6 @@ const baseOptions = (uploads: SlotUploads, overrides: Partial<Parameters<typeof 
   ...overrides,
 });
 
-describe("catalogSelectionKey", () => {
-  it("정렬된 slotId:assetId만 반영한다", () => {
-    const a: SlotUploads = { s2: [catalogEntry("e2", "b")], s1: [catalogEntry("e1", "a"), fileEntry("f")] };
-    const b: SlotUploads = { s1: [fileEntry("other"), catalogEntry("e9", "a")], s2: [catalogEntry("e8", "b")] };
-    expect(catalogSelectionKey(a)).toBe("s1:a\ns2:b");
-    expect(catalogSelectionKey(a)).toBe(catalogSelectionKey(b));
-  });
-});
-
 describe("useCatalogSelectionValidation", () => {
   it("catalog 선택이 없으면 요청하지 않고, 무관한 업로드를 추가해도 다시 요청하지 않는다", async () => {
     const base: SlotUploads = { s1: [catalogEntry("e1", "a")] };
@@ -63,12 +54,22 @@ describe("useCatalogSelectionValidation", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("catalog 선택이 바뀌면 1회 요청한다", async () => {
-    const { rerender } = renderHook((props) => useCatalogSelectionValidation(props), { initialProps: baseOptions({ s1: [catalogEntry("e1", "a")] }) });
+  it("편집 중 선택·플랫폼 변경은 요청하지 않고 명시적 재검증은 최신 선택을 쓴다", async () => {
+    const { result, rerender } = renderHook((props) => useCatalogSelectionValidation(props), { initialProps: baseOptions({ s1: [catalogEntry("e1", "a")] }) });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    rerender(baseOptions({ s1: [catalogEntry("e1", "a"), catalogEntry("e2", "b")] }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ platform: "android", items: [{ slotId: "s1", assetId: "a" }, { slotId: "s1", assetId: "b" }] });
+    rerender(baseOptions({ s1: [catalogEntry("e2", "b")] }, { platform: "ios" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await result.current();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ platform: "ios", items: [{ slotId: "s1", assetId: "b" }] });
+  });
+
+  it("부트스트랩 완료 전에는 검증하지 않고 완료 시 한 번 검증한다", async () => {
+    const uploads = { s1: [catalogEntry("e1", "a")] };
+    const { rerender } = renderHook((props) => useCatalogSelectionValidation(props), { initialProps: baseOptions(uploads, { enabled: false }) });
+    expect(fetchMock).not.toHaveBeenCalled();
+    rerender(baseOptions(uploads));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
 
   it("enabled가 꺼져 있으면 요청하지 않는다", () => {
@@ -85,6 +86,19 @@ describe("useCatalogSelectionValidation", () => {
     await waitFor(() => expect(options.apply).toHaveBeenCalledTimes(1));
     expect(options.apply).toHaveBeenCalledWith([{ slotId: "s1", assetId: "a" }], latestDraft);
     expect(options.onDenied).toHaveBeenCalledTimes(1);
+  });
+
+  it("이전 플랫폼에서 늦게 온 거부 응답으로 현재 선택을 지우지 않는다", async () => {
+    let resolve!: (value: unknown) => void;
+    fetchMock.mockReturnValue(new Promise((done) => { resolve = done; }));
+    const uploads = { s1: [catalogEntry("e1", "a")] };
+    const apply = vi.fn();
+    const { rerender } = renderHook((props) => useCatalogSelectionValidation(props), { initialProps: baseOptions(uploads, { apply }) });
+    rerender(baseOptions(uploads, { platform: "ios", apply }));
+    resolve({ ok: true, json: async () => ({ denied: [{ slotId: "s1", assetId: "a" }] }) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(apply).not.toHaveBeenCalled();
   });
 
   it("거부가 없으면 apply를 부르지 않는다", async () => {
