@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePreviewRoleUrls } from "@/components/preview/previewResourceUtils";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
@@ -26,7 +26,10 @@ beforeEach(() => {
   revokeObjectURL = vi.fn();
   vi.stubGlobal("URL", { ...originalUrl, createObjectURL, revokeObjectURL });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("usePreviewRoleUrls", () => {
   it("shares ownership with upload thumbnails across independent unmounts", async () => {
