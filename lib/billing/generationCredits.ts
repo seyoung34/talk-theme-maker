@@ -5,6 +5,8 @@ import { createOpsEvent } from "@/lib/ops/events";
 import { scheduleOpsEvent } from "@/lib/ops/dispatcher";
 import { notifyEngineLimit } from "@/lib/ops/engineEvents";
 
+import { revisionBilling } from "@/lib/theme/engineResult/revisionBilling";
+
 function notify(type: "generation.failed" | "generation.limit_reached" | "generation.reconcile_needed", id: string) {
   scheduleOpsEvent(createOpsEvent({ eventId: `${type}:${id}`, type, severity: "P2", source: "billing", summary: type, details: { generationJobId: id } }));
 }
@@ -104,12 +106,11 @@ export async function settleGenerationStatus(job: GenerationJob, payload: Record
     });
   }
   if (job.kind === "generate" && Array.isArray(payload.revisions)) {
-    for (const revision of payload.revisions as { id: string; state: string }[]) {
+    for (const revision of payload.revisions as { id: string; state: string; perTarget?: unknown }[]) {
       if (!job.engine_job_id) continue;
       const child = await findGeneration(job.user_id, revisionEngineKey(job.engine_job_id, revision.id));
       if (!child || child.parent_job_id !== job.id) continue;
-      if (["succeeded", "partial"].includes(revision.state)) await settleGeneration(child);
-      else if (revision.state === "failed") await refundGeneration(child, "revision_failed");
+      if (["succeeded", "partial", "failed"].includes(revision.state)) await settleRevisionGeneration(child, revision);
     }
   }
 }
@@ -117,3 +118,14 @@ export async function settleGenerationStatus(job: GenerationJob, payload: Record
 /** Revision IDs are local to their engine parent. */
 export const revisionEngineKey = (parent: string, revision: string) => `${parent}:${revision}`;
 export const revisionLocalId = (parent: string, key: string) => key.startsWith(`${parent}:`) ? key.slice(parent.length + 1) : key;
+
+export async function settleRevisionGeneration(job: GenerationJob, revision: { state: string; perTarget?: unknown }) {
+  const billing = revisionBilling(revision.perTarget);
+  if (billing.refund || revision.state === "failed") {
+    if (billing.costUsd !== null) {
+      const { error } = await createAdminClient().from("generation_jobs").update({ cost_usd: billing.costUsd }).eq("id", job.id).eq("user_id", job.user_id).is("cost_usd", null);
+      if (error) throw error;
+    }
+    await refundGeneration(job, billing.refund ? "revision_target_refund" : "revision_failed");
+  } else await settleGeneration(job, billing.costUsd);
+}

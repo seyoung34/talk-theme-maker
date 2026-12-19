@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ results: [] as unknown[], lt: vi.fn(), is: vi.fn(), fetchEngine: vi.fn(), refundGeneration: vi.fn(), settleGenerationStatus: vi.fn() }));
+const mocks = vi.hoisted(() => ({ results: [] as unknown[], lt: vi.fn(), is: vi.fn(), fetchEngine: vi.fn(), refundGeneration: vi.fn(), settleGenerationStatus: vi.fn(), settleRevisionGeneration: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => ({ from: () => {
   const query = {
     select: () => query, update: () => query, in: () => query,
@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => ({ from: () =
   };
   return query;
 } }) }));
-vi.mock("@/lib/billing/generationCredits", () => ({ revisionEngineKey: (p: string, r: string) => `${p}:${r}`, refundGeneration: mocks.refundGeneration, settleGenerationStatus: mocks.settleGenerationStatus }));
+vi.mock("@/lib/billing/generationCredits", () => ({ revisionEngineKey: (p: string, r: string) => `${p}:${r}`, refundGeneration: mocks.refundGeneration, settleGenerationStatus: mocks.settleGenerationStatus, settleRevisionGeneration: mocks.settleRevisionGeneration }));
 vi.mock("@/lib/theme/server/aiEngineProxy", () => ({
   fetchEngine: mocks.fetchEngine, getEngineConfig: () => ({ baseUrl: "http://engine.invalid" }),
   getEngineHeaders: vi.fn().mockResolvedValue({}), readEngineJson: (response: Response) => response.json(),
@@ -45,7 +45,7 @@ it("refunds an expired unknown dispatch and releases capacity without a 503", as
   expect(mocks.refundGeneration).toHaveBeenCalledWith(job, "dispatch_timeout_refund");
   expect(mocks.is).toHaveBeenCalledWith("engine_job_id", null);
   const cutoff = Date.parse(mocks.lt.mock.calls[1][1]);
-  expect(Math.abs(Date.now() - cutoff - 15 * 60_000)).toBeLessThan(1000);
+  expect(Math.abs(Date.now() - cutoff - 3 * 60_000)).toBeLessThan(1000);
   expect(mocks.fetchEngine).not.toHaveBeenCalled();
 });
 
@@ -54,5 +54,5 @@ it("matches parent-scoped revision keys against engine-local IDs", async () => {
   mocks.results.push({ data: [job], error: null }, { error: null }, { data: { engine_job_id: "engine-p" }, error: null });
   mocks.fetchEngine.mockResolvedValue(Response.json({ revisions: [{ id: "rev-1", state: "partial" }] }));
   expect(await sweepGenerations()).toEqual({ scanned: 1, failures: 0 });
-  expect(mocks.settleGenerationStatus).toHaveBeenCalledWith(job, { status: "partial", done: true });
+  expect(mocks.settleRevisionGeneration).toHaveBeenCalledWith(job, { id: "rev-1", state: "partial" });
 });

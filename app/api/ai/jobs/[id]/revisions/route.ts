@@ -4,6 +4,8 @@ import { fetchEngine, readEngineJson, engineStatus, readEngineErrorCode, AI_INTA
 import { readRevisionBody } from "@/lib/theme/server/aiRevisionBody";
 import { revisionEngineKey, revisionLocalId, findGeneration, reserveGeneration, attachGeneration, refundGeneration, reconcileGeneration, beginGenerationDispatch, generationError, type GenerationJob } from "@/lib/billing/generationCredits";
 
+import { allowRevisionDryRun } from "@/lib/theme/server/revisionRateLimit";
+
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status: number) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -15,6 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isValidJobId(id)) return json({ error: "올바르지 않은 작업 ID입니다." }, 400);
   const body = readRevisionBody(await request.json().catch(() => null));
   if (!body.ok) return json({ error: body.error }, 400);
+  if (body.value.dryRun && !allowRevisionDryRun(access.ownerRef)) return json({ error: "확인 요청이 많아요. 잠시 후 다시 시도해 주세요." }, 429);
   let reservation: GenerationJob | undefined;
   try {
     const parent = await findGeneration(access.ownerRef, id);
@@ -36,6 +39,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       body: JSON.stringify(body.value), cache: "no-store",
     });
     if (!upstream.ok) {
+      if (upstream.status === 404) {
+        const error = await upstream.clone().json().catch(() => ({}));
+        if (error.reason === "base_revision_not_found") {
+          if (reservation) await refundGeneration(reservation, "base_revision_not_found");
+          return json({ error: "이 버전은 서버에 없어요. 최신 결과를 다시 확인한 뒤 수정해 주세요.", code: "BASE_REVISION_NOT_FOUND" }, 409);
+        }
+      }
       if (upstream.status === 503 && (await readEngineErrorCode(upstream)) === "intake_paused") {
         if (reservation) await refundGeneration(reservation, "intake_paused");
         return json({ error: "지금은 테마 수정을 잠시 쉬고 있어요. 잠시 후 다시 시도해 주세요. 크레딧은 차감되지 않았어요.", code: AI_INTAKE_PAUSED_CODE }, 503);

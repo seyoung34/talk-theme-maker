@@ -1,12 +1,13 @@
 import { editableKinds, type EditableKind } from "@/lib/theme/engineResult/client";
 
-export type RevisionBody = { instruction?: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[]; dryRun?: boolean; idempotencyKey?: string };
+export type RevisionBody = { baseManifestRevision?: number; instruction?: string; selectedKind?: EditableKind; confirmedKinds?: EditableKind[]; dryRun?: boolean; idempotencyKey?: string };
 export function readRevisionBody(raw: unknown): { ok: true; value: RevisionBody } | { ok: false; error: string } {
   const invalid = { ok: false as const, error: "수정 요청 형식이 올바르지 않아요." };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return invalid;
   const r = raw as Record<string, unknown>;
   const value: RevisionBody = {};
   const kind = (v: unknown): v is EditableKind => typeof v === "string" && (editableKinds as readonly string[]).includes(v);
+  if (r.baseManifestRevision !== undefined) { if (!Number.isSafeInteger(r.baseManifestRevision) || (r.baseManifestRevision as number) < 1) return invalid; value.baseManifestRevision = r.baseManifestRevision as number; }
   if (r.instruction !== undefined) {
     if (typeof r.instruction !== "string") return invalid;
     value.instruction = r.instruction.trim();

@@ -179,9 +179,9 @@ describe("revision lifecycle", () => {
     const fixture = client.loadFixtureEngineResult();
     vi.mocked(client.downloadAiJobResult).mockResolvedValue({ ...fixture, changes: { since: 1, slotIds: [] } });
     const { result } = renderHook(() => useAiJob({ enabled: false }));
-    act(() => result.current.resumeRevision("job", "rev-1", 1));
+    act(() => result.current.resumeRevision(`job-${state}`, "rev-1", 1));
     await waitFor(() => expect(result.current.revisionPhase.phase).toBe(state === "failed" ? "failed" : "staged"));
-    if (state !== "failed") expect(client.downloadAiJobResult).toHaveBeenCalledWith("job", { since: 1, reuse: new Map(), signal: expect.any(AbortSignal) });
+    if (state !== "failed") expect(client.downloadAiJobResult).toHaveBeenCalledWith(`job-${state}`, { since: 1, reuse: new Map(), signal: expect.any(AbortSignal) });
   });
 });
 
@@ -677,11 +677,11 @@ it.each(["succeeded", "failed"] as const)("deduplicates restored and repeated te
   const fixture = client.loadFixtureEngineResult();
   vi.mocked(client.downloadAiJobResult).mockResolvedValue({ ...fixture, changes: { since: 1, slotIds: [] } });
   const id = state === "failed" ? "rev-error-repeat-rev" : "rev-result-repeat-rev";
-  const project = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: {}, appliedAt: revision.createdAt, thread: [{ id, at: revision.createdAt, kind: "result" as const, text: "saved result" }] };
+  const project = { schema: 1 as const, jobId: `j-${state}`, appliedRevision: 1, baseline: {}, appliedAt: revision.createdAt, thread: [{ id, at: revision.createdAt, kind: "result" as const, text: "saved result" }] };
   const hook = renderHook(() => useAiJob({ enabled: false, restoredProject: project }));
   try {
     for (let i = 0; i < 2; i++) {
-      act(() => hook.result.current.resumeRevision("j", revision.id, 1));
+      act(() => hook.result.current.resumeRevision(`j-${state}`, revision.id, 1));
       await waitFor(() => expect(hook.result.current.revisionPhase.phase).toBe(state === "failed" ? "failed" : "staged"));
     }
     expect(hook.result.current.thread.filter(entry => entry.id === id)).toHaveLength(1);
@@ -731,4 +731,21 @@ it.each([0, 503])("backs off three transient revision polling failures: %s", asy
   await act(async () => { await vi.advanceTimersByTimeAsync(30000); });
   expect(hook.result.current.revisionPhase.phase).toBe("failed");
  } finally { hook.unmount(); vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
+it("reopens a saved version without engine I/O and restores every manifest slot", async () => {
+ const { revisionSnapshot } = await import("@/lib/theme/engineResult/revisionSnapshot");
+ const client = await import("@/lib/theme/engineResult/client");
+ const fixture = client.loadFixtureEngineResult();
+ const revision = { id:"history-test",state:"succeeded" as const,targets:[],preserved:[],createdAt:"2026-12-19T00:00:00Z",imageCalls:0,failures:[],noticesKo:[],baseManifestRevision:1 };
+ await revisionSnapshot("history-job:history-test",{...fixture,jobId:"history-job",revision,since:1,changedSlotIds:[]});
+ const fetchMock=vi.fn();vi.stubGlobal("fetch",fetchMock);
+ const hook=renderHook(()=>useAiJob({enabled:false}));
+ try {
+  act(()=>hook.result.current.resumeRevision("history-job","history-test",1,1));
+  await waitFor(()=>expect(hook.result.current.revisionPhase.phase).toBe("staged"));
+  const phase=hook.result.current.revisionPhase;
+  if(phase.phase === "staged") expect(phase.staged.changedSlotIds).toEqual([...fixture.manifest.slots.android,...fixture.manifest.slots.ios].map(s=>s.slotId));
+  expect(fetchMock).not.toHaveBeenCalled();
+ } finally {hook.unmount();vi.unstubAllGlobals();}
 });

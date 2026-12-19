@@ -17,3 +17,8 @@ describe("readRevisionBody", () => {
   });
   it("still rejects unknown kinds in the list", () => expect(readRevisionBody({ dryRun: true, confirmedKinds: ["tab-icons", "main-background"] }).ok).toBe(false));
 });
+
+it("accepts positive base manifest revisions and rejects unsafe versions", () => {
+ expect(readRevisionBody({ dryRun:true,baseManifestRevision:3 })).toMatchObject({ok:true,value:{baseManifestRevision:3}});
+ for(const baseManifestRevision of [0,-1,1.5,"2",Number.MAX_SAFE_INTEGER+1]) expect(readRevisionBody({dryRun:true,baseManifestRevision})).toMatchObject({ok:false});
+});
