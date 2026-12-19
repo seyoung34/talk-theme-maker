@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePreviewRoleUrls } from "@/components/preview/previewResourceUtils";
+import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeResourceRole } from "@/lib/theme/types";
 
@@ -28,6 +29,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("usePreviewRoleUrls", () => {
+  it("shares ownership with upload thumbnails across independent unmounts", async () => {
+    const image = uploaded("shared.png");
+    const uploads = renderHook(() => useUploadPreviewUrls({ slot: [{ id: "upload", file: image.file! }] }));
+    const preview = renderHook(() => usePreviewRoleUrls({ main_background: image }, { stripNinePatch: false }));
+    await waitFor(() => expect(preview.result.current.main_background).toBe(uploads.result.current.upload));
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    uploads.unmount();
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    preview.unmount();
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+  });
+
   it("모든 role을 처음 한 번 로드한다", async () => {
     const files: Files = { main_background: uploaded("bg.png"), profile_image_1: uploaded("p1.png") };
     const { result } = renderHook(() => usePreviewRoleUrls(files, { stripNinePatch: false }));

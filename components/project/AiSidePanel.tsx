@@ -1,4 +1,7 @@
 "use client";
+
+import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
+
 import { trackAiInteraction, trackAiResultAppliedOnce } from "@/lib/analytics/aiFunnel";
 
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
@@ -162,10 +165,10 @@ export function AiSidePanel({
   }, [isGenerating]);
 
   useEffect(() => {
-    const urls = files.map((file) => URL.createObjectURL(file));
+    const urls = files.map((file) => acquireSharedImageUrl(file));
     setPreviews(urls);
     return () => {
-      for (const url of urls) URL.revokeObjectURL(url);
+      for (const url of urls) releaseSharedImageUrl(url);
     };
   }, [files]);
 

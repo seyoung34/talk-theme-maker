@@ -1,5 +1,8 @@
 "use client";
 
+import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
+
+
 import { resolveDisplaySource } from "@/lib/theme/project/uploadEntrySource";
 import { applyPlatformColorAlpha } from "@/lib/theme/project/platformColor";
 import { ArrowLeft, Hash, SendHorizontal, Menu, Phone, Plus, Search, Smile } from "lucide-react";
@@ -163,10 +166,10 @@ export function ChatroomPreview({
 
     const source = resolveDisplaySource(backgroundFile);
     if (source.kind === "file") {
-      const objectUrl = URL.createObjectURL(source.file);
+      const objectUrl = acquireSharedImageUrl(source.file);
       setBackgroundImage(null);
       setBackgroundImageUrl(objectUrl);
-      return () => URL.revokeObjectURL(objectUrl);
+      return () => releaseSharedImageUrl(objectUrl);
     }
 
     setBackgroundImage(null);
@@ -185,10 +188,10 @@ export function ChatroomPreview({
 
     const source = resolveDisplaySource(profileFile);
     if (source.kind === "file") {
-      const objectUrl = URL.createObjectURL(source.file);
+      const objectUrl = acquireSharedImageUrl(source.file);
       setProfileImage(null);
       setProfileImageUrl(objectUrl);
-      return () => URL.revokeObjectURL(objectUrl);
+      return () => releaseSharedImageUrl(objectUrl);
     }
 
     setProfileImage(null);

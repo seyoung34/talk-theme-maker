@@ -1,5 +1,8 @@
 "use client";
 
+import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
+
+
 import { describeUploadEntry } from "@/lib/theme/project/uploadEntrySource";
 import { useEffect, useRef, useState } from "react";
 import type { SlotUploads } from "@/components/project/projectModel";
@@ -56,7 +59,7 @@ export function useUploadPreviewUrls(uploads: SlotUploads) {
       }
       const created: PreviewUrlEntry = typeof source === "string"
         ? { source, url: source, owned: false }
-        : { source, url: URL.createObjectURL(source), owned: true };
+        : { source, url: acquireSharedImageUrl(source), owned: true };
       nextEntries[entry.id] = created;
       nextBySource.set(source, created);
     }
@@ -73,7 +76,7 @@ export function useUploadPreviewUrls(uploads: SlotUploads) {
 
   useEffect(() => {
     const retiredUrls = retiredUrlsRef.current.splice(0);
-    retiredUrls.forEach((url) => URL.revokeObjectURL(url));
+    retiredUrls.forEach((url) => releaseSharedImageUrl(url));
   }, [previewUrls]);
 
   useEffect(() => () => {
@@ -81,7 +84,7 @@ export function useUploadPreviewUrls(uploads: SlotUploads) {
       ...Object.values(entriesRef.current).filter((entry) => entry.owned).map((entry) => entry.url),
       ...retiredUrlsRef.current,
     ]);
-    urls.forEach((url) => URL.revokeObjectURL(url));
+    urls.forEach((url) => releaseSharedImageUrl(url));
     entriesRef.current = {};
     retiredUrlsRef.current = [];
   }, []);
