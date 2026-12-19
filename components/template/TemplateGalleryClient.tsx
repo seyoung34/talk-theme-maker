@@ -117,6 +117,7 @@ export default function TemplateGalleryClient() {
   useEffect(() => { if (galleryAvailability.current !== showAiPromptBar) { galleryAvailability.current = showAiPromptBar; trackAiInteraction("gallery_viewed", { ai_tab_available: showAiPromptBar }); } }, [showAiPromptBar]);
   const [templateSelection, setTemplateSelection] = useState<TemplateAiPromptBarProps["templateSelection"]>();
   const [selectedAiTemplate, setSelectedAiTemplate] = useState<AiPromptTemplate | null>(null);
+  const aiModalSessionRef = useRef(0);
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
   const [systemUploadPreviewUrls, setSystemUploadPreviewUrls] = useState<SignedUrlCache>({});
@@ -817,7 +818,7 @@ export default function TemplateGalleryClient() {
             {aiPromptTemplates.length === 0 ? <p className="rounded-2xl bg-tt-surface-quiet p-8 text-center text-tt-ink-muted">공개된 AI 템플릿이 아직 없어요.</p> : null}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {aiPromptTemplates.map((template, position) => (
-                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); setAiPromptError(null); setSelectedAiTemplate(template); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
+                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); aiModalSessionRef.current += 1; setAiPromptError(null); setSelectedAiTemplate(template); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
                   <div className="relative aspect-square overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface-quiet)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={template.thumbnail} alt="" className="size-full object-cover transition-transform motion-safe:group-hover:scale-105" />
@@ -870,26 +871,33 @@ export default function TemplateGalleryClient() {
           template={selectedAiTemplate}
           busy={isSubmittingAiPrompt}
           error={aiPromptError}
+          suppressDismiss={aiLoginOpen || Boolean(pendingAiSubmission)}
           onClose={() => {
+            aiModalSessionRef.current += 1;
             setSelectedAiTemplate(null);
             setAiPromptError(null);
           }}
           onGenerate={async (input) => {
+            const sessionId = aiModalSessionRef.current;
+            const targetTemplate = selectedAiTemplate;
             const ok = await handleAiPromptSubmit(input);
+            if (aiModalSessionRef.current !== sessionId) return ok;
             if (ok) {
               trackAiInteraction("ai_prompt_submitted", {
                 platform: readLastPlatform(),
                 has_references: input.files.length > 0,
                 reference_count: input.files.length,
-                template_key: selectedAiTemplate.id,
-                ...(selectedAiTemplate.styleTemplateId ? { style_template_id: selectedAiTemplate.styleTemplateId } : {}),
-                prompt_edited: input.concept !== selectedAiTemplate.promptKo,
+                template_key: targetTemplate.id,
+                ...(targetTemplate.styleTemplateId ? { style_template_id: targetTemplate.styleTemplateId } : {}),
+                prompt_edited: input.concept !== targetTemplate.promptKo,
               });
+              aiModalSessionRef.current += 1;
               setSelectedAiTemplate(null);
             }
             return ok;
           }}
           onEditPrompt={({ template, prompt, files, source }) => {
+            aiModalSessionRef.current += 1;
             setSelectedAiTemplate(null);
             setAiPromptError(null);
             setTemplateSelection((previous) => ({

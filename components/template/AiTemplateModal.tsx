@@ -18,6 +18,7 @@ export type AiTemplateModalProps = {
   template: AiPromptTemplate;
   busy: boolean;
   error: string | null;
+  suppressDismiss?: boolean;
   onClose: () => void;
   onGenerate: (input: {
     concept: string;
@@ -42,6 +43,7 @@ export default function AiTemplateModal({
   template,
   busy,
   error,
+  suppressDismiss = false,
   onClose,
   onGenerate,
   onEditPrompt,
@@ -54,6 +56,7 @@ export default function AiTemplateModal({
 
   const backdropPressRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const previewImageRef = useRef<HTMLImageElement>(null);
   const previewFrameRef = useRef<HTMLDivElement>(null);
   const attachmentsRef = useRef<AttachedReference[]>([]);
@@ -86,12 +89,26 @@ export default function AiTemplateModal({
   }, []);
 
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    textareaRef.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
+      if (event.key !== "Escape" || event.defaultPrevented || busy || suppressDismiss) return;
+      onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [busy, onClose]);
+  }, [busy, onClose, suppressDismiss]);
 
   const addFiles = useCallback((incoming: File[]) => {
     const result = validateIncomingReferenceFiles(incoming, attachmentsRef.current.length);
@@ -163,7 +180,7 @@ export default function AiTemplateModal({
         backdropPressRef.current = event.target === event.currentTarget;
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget && backdropPressRef.current && !busy) onClose();
+        if (event.target === event.currentTarget && backdropPressRef.current && !busy && !suppressDismiss) onClose();
       }}
     >
       <section className="grid max-h-[min(92dvh,760px)] w-full max-w-2xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-[var(--tt-surface)] shadow-tt-dialog sm:rounded-[32px]">
@@ -217,6 +234,7 @@ export default function AiTemplateModal({
                   주인공·분위기
                 </label>
                 <textarea
+                  ref={textareaRef}
                   id="ai-template-subject-input"
                   rows={3}
                   maxLength={500}

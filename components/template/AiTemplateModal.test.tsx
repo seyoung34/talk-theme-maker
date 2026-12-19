@@ -179,4 +179,79 @@ describe("AiTemplateModal", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("locks body scroll, moves initial focus to textarea, and restores both on unmount", () => {
+    const trigger = document.createElement("button");
+    trigger.textContent = "열기";
+    document.body.appendChild(trigger);
+    trigger.focus();
+    document.body.style.overflow = "auto";
+
+    const view = render(
+      <AiTemplateModal
+        template={aiPromptTemplates[0]}
+        busy={false}
+        error={null}
+        onClose={vi.fn()}
+        onGenerate={vi.fn(async () => true)}
+        onEditPrompt={vi.fn()}
+      />,
+    );
+
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(screen.getByLabelText("주인공·분위기")).toHaveFocus();
+
+    view.unmount();
+    expect(document.body.style.overflow).toBe("auto");
+    expect(trigger).toHaveFocus();
+    trigger.remove();
+  });
+
+  it("does not close on Escape when suppressDismiss, busy, or defaultPrevented", () => {
+    const onClose = vi.fn();
+    const view = render(
+      <AiTemplateModal
+        template={aiPromptTemplates[0]}
+        busy={false}
+        suppressDismiss
+        error={null}
+        onClose={onClose}
+        onGenerate={vi.fn(async () => true)}
+        onEditPrompt={vi.fn()}
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    view.rerender(
+      <AiTemplateModal
+        template={aiPromptTemplates[0]}
+        busy
+        suppressDismiss={false}
+        error={null}
+        onClose={onClose}
+        onGenerate={vi.fn(async () => true)}
+        onEditPrompt={vi.fn()}
+      />,
+    );
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    view.rerender(
+      <AiTemplateModal
+        template={aiPromptTemplates[0]}
+        busy={false}
+        suppressDismiss={false}
+        error={null}
+        onClose={onClose}
+        onGenerate={vi.fn(async () => true)}
+        onEditPrompt={vi.fn()}
+      />,
+    );
+    const prevented = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    prevented.preventDefault();
+    window.dispatchEvent(prevented);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
