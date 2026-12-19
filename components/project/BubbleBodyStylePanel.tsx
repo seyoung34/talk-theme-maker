@@ -99,8 +99,11 @@ export function BubbleBodyStylePanel({ draft, initialRole, onApply, onClose }: {
                 const raw = e.target.value.trim();
                 if (!raw && isMixed) return;
                 const color = normalizeBodyColor(raw);
-                if (color) update({ [key]: color });
-                else e.target.value = isMixed ? "" : design[key];
+                const currentColor = normalizeBodyColor(design[key]) ?? design[key];
+                if (color) {
+                  if (!isMixed && color === currentColor) return;
+                  update({ [key]: color });
+                } else e.target.value = isMixed ? "" : design[key];
               }}
             />
           </label>;

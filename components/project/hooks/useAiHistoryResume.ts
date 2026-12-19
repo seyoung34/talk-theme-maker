@@ -34,6 +34,7 @@ export function useAiHistoryResume({
         if (!res.ok) throw new Error();
         const detail = await res.json();
         if (detail.cleanupState === "deleted" || detail.engineJobId !== id) throw new Error();
+        if (cancelled) return;
         const dirty = current.current.hasLocalEdits?.() ?? false;
         const activeJobId = current.current.currentJobId?.();
         if (dirty) {

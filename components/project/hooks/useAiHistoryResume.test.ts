@@ -57,3 +57,14 @@ it("downloads and applies when the user confirms replacing local edits", async (
   await waitFor(() => expect(confirmOverwrite).toHaveBeenCalledOnce());
   await waitFor(() => expect(apply).toHaveBeenCalledWith(manifest,files,{ prompt:"새 요청",thread:[] }));
 });
+it("does not prompt confirm after the effect is cancelled", async () => {
+  window.history.replaceState({},"","/edit?aiJob=engine-cancel");
+  let resolveFetch!: (value: Response) => void;
+  vi.stubGlobal("fetch",vi.fn().mockImplementation(() => new Promise<Response>(resolve => { resolveFetch = resolve; })));
+  const confirmOverwrite = vi.fn().mockReturnValue(true);
+  const { unmount } = renderHook(() => useAiHistoryResume({ ready:true,apply:vi.fn(),notice:vi.fn(),hasLocalEdits:() => true,confirmOverwrite }));
+  unmount();
+  resolveFetch(Response.json({ engineJobId:"engine-cancel",concept:"취소됨",thread:[] }));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(confirmOverwrite).not.toHaveBeenCalled();
+});

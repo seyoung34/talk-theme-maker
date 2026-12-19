@@ -54,3 +54,20 @@ it("keeps initialRole selected on entry and preserves untouched mixed fill value
  })));
  expect(onClose).toHaveBeenCalled();
 });
+it("does not pollute touched fields when blurring an unchanged non-mixed HEX input", async () => {
+ const draft = source();
+ draft.bubble.bodyStyle = {
+  bubble_me_1: { fill: "#FFF5C0", borderColor: "#111111", borderWidth: 2 },
+  bubble_you_2: { fill: "#FFFFFF", borderColor: "#111111", borderWidth: 2 },
+ };
+ const onApply = vi.fn(async () => {}), onClose = vi.fn();
+ render(<BubbleBodyStylePanel draft={draft} initialRole="bubble_you_2" onApply={onApply} onClose={onClose} />);
+ const fillInput = screen.getByLabelText("바탕색 HEX") as HTMLInputElement;
+ fireEvent.blur(fillInput, { target: { value: "#ffffff" } });
+ fireEvent.click(screen.getByRole("button", { name: "나의 첫 말풍선" }));
+ fireEvent.click(screen.getByRole("button", { name: "적용" }));
+ await waitFor(() => expect(onApply).toHaveBeenCalledWith({
+  bubble_me_1: { fill: "#FFF5C0", borderColor: "#111111", borderWidth: 2 },
+  bubble_you_2: { fill: "#FFFFFF", borderColor: "#111111", borderWidth: 2 },
+ }));
+});
