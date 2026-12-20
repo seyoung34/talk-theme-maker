@@ -28,6 +28,7 @@ export type ProjectNotice = {
 };
 
 export type ActiveUserTemplate = {
+  aiJobId?: string;
   id: string;
   name: string;
   createdAt: number;

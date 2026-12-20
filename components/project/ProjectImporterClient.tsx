@@ -267,6 +267,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const adminAssets = useProjectAssetUploads({ platform, selectedSlot, setNotice });
   const { adminAssetsWithPreview } = adminAssets;
   const persistence = useTemplatePersistence({
+    getAiJobId: () => aiProjectRef.current?.jobId ?? activeUserTemplate?.aiJobId,
     activeSystemTemplate,
     activeUserTemplate,
     getDraft,
@@ -415,7 +416,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (state.aiProject !== undefined) changeAiProject(state.aiProject ?? undefined);
   });
 
+  const handleTemplateAiRestored = useLatestCallback((id: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => {
+    if (activeUserTemplate?.id === id && !aiProjectRef.current) changeAiProject(project);
+  });
   useEditorBootstrap({
+    onTemplateAiRestored: handleTemplateAiRestored,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
     mode,

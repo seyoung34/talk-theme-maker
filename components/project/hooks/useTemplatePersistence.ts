@@ -23,6 +23,7 @@ function describeSkipped(item: { platform: string; key: string; reason: string; 
 }
 
 type UseTemplatePersistenceOptions = {
+  getAiJobId?: () => string | undefined;
   activeSystemTemplate: ActiveSystemTemplate | null;
   activeUserTemplate: ActiveUserTemplate | null;
   /** 저장하는 순간의 최신 초안(`useThemeDraft().getDraft`). 색·선택·말풍선 값은 여기서 한 번에 읽는다. 업로드는 수화한 결과를 따로 쓴다. */
@@ -94,6 +95,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         systemTemplateBundleId: options.systemTemplateBundleId,
       });
       const savedTemplate = await saveUserTemplate({
+        aiJobId: options.getAiJobId?.(),
         id: options.saveMode === "overwrite" ? options.activeUserTemplate?.id : undefined,
         createdAt: options.saveMode === "overwrite" ? options.activeUserTemplate?.createdAt : undefined,
         name: nameValidation.value,
@@ -110,7 +112,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
         sourceSystemTemplateBundleId: originBundleId,
       });
       options.setSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId ?? null);
-      options.setActiveUserTemplate({ id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt });
+      options.setActiveUserTemplate({ id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt, aiJobId: savedTemplate.aiJobId });
       persistEditorSession(options.mode, { templateId: savedTemplate.templateId, platform: savedTemplate.platform, userTemplateId: savedTemplate.id, editMode: options.mode });
       options.setSaveDialogOpen(false);
       options.setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 이 브라우저에 저장했습니다.` });

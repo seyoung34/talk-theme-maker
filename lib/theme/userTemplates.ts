@@ -24,6 +24,8 @@ export type UserTemplateBubbleEdits = {
 
 export type UserTemplateRecord = RoleDraftRecordFields & {
   id: string;
+  /** Optional engine job link; legacy IndexedDB records omit this field. */
+  aiJobId?: string;
   name: string;
   templateId: ThemeTemplateId;
   platform: ThemePlatform;
@@ -62,6 +64,7 @@ export async function saveUserTemplate(record: Omit<UserTemplateRecord, "id" | "
   const sourceSystemTemplateBundleId = normalizeSourceSystemTemplateBundleId(record.sourceSystemTemplateBundleId);
   const next: UserTemplateRecord = {
     ...record,
+    aiJobId: record.aiJobId ?? existing?.aiJobId,
     sourceSystemTemplateBundleId,
     name,
     id: record.id ?? `user-template:${now}`,
