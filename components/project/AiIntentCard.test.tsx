@@ -17,7 +17,9 @@ it("routes unsupported bubbles to the editor without paid confirmation", () => {
   const edit = vi.fn();
   render(<AiIntentCard response={{ status: "unsupported", unsupported: ["bubble"] }} onConfirm={vi.fn()} onEdit={vi.fn()} onCancel={vi.fn()} onBubbleEdit={edit} />);
   expect(screen.queryByRole("button", { name: "바꾸기" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "말풍선 슬롯 편집" })); expect(edit).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "말풍선 슬롯 편집" }));
+  expect(edit).toHaveBeenCalledOnce();
+  expect(edit).toHaveBeenCalledWith();
   expect(screen.getByText(/크레딧은 차감되지/)).toBeTruthy();
 });
 it("keeps the initial request above later revisions", () => {

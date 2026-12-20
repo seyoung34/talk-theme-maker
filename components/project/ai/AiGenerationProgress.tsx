@@ -25,6 +25,8 @@ function getStepStatusLabel(status: string): string {
   return "대기";
 }
 
+const ACTIVE_SERVER_STATUSES = new Set(["created", "queued", "running"]);
+
 type Props = {
   aiJob: UseAiJobReturn;
   stepsExpanded: boolean;
@@ -34,6 +36,13 @@ type Props = {
 export function AiGenerationProgress({ aiJob, stepsExpanded, setStepsExpanded, stepsDetailsId }: Props) {
   const { isGenerating, jobStatus, downloading, pollingJobId, cancel } = aiJob;
   const progressSummary = jobStatus ? summarizeJobProgress(jobStatus) : null;
+  const isServerConfirmed = Boolean(
+    pollingJobId &&
+      jobStatus &&
+      jobStatus.id === pollingJobId &&
+      !jobStatus.done &&
+      ACTIVE_SERVER_STATUSES.has(jobStatus.status),
+  );
   return <>
       {(isGenerating || jobStatus) && (
         <section className="tt-ai-agent" aria-label="생성 진행 상태">
@@ -55,7 +64,11 @@ export function AiGenerationProgress({ aiJob, stepsExpanded, setStepsExpanded, s
             <ChevronDown className="tt-ai-agent-chevron" aria-hidden="true" />
           </button>
 
-          {isGenerating && <p className="mt-2 text-xs text-tt-ink-soft">생성 되는 동안 자유롭게 편집 가능해요</p>}
+          {isGenerating && isServerConfirmed && (
+            <p className="mt-2 text-xs text-tt-ink-soft" data-testid="ai-leave-safe-notice">
+              서버에 접수됐어요 · 창을 나가도 생성은 계속돼요
+            </p>
+          )}
 
           <div
             id={stepsDetailsId}

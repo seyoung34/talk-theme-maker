@@ -105,7 +105,7 @@ const steps = [
   {
     icon: Palette,
     title: "사진과 색상 교체",
-    body: "AI 생성 중에도 자유롭게 편집하고, 원하는 부분을 2회 무료로 다시 만들 수 있어요.",
+    body: "AI 생성 중에도 자유롭게 편집하고, 말풍선 색과 외곽선도 직접 무료로 다듬을 수 있어요.",
   },
   {
     icon: Smartphone,
@@ -800,7 +800,7 @@ function SignupOfferSection() {
                 <br />테마 파일은 매일 1회 무료예요
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-[14px] font-medium leading-7 text-[var(--color-on-surface-variant)] sm:mt-4 sm:text-[16px] sm:leading-8">
-                로그인하면 매일 테마 파일을 1회 무료로 받을 수 있어요. 무료 횟수는 한국 시간 자정에 초기화되며, 추가 내보내기와 AI 생성 및 무료 횟수를 초과한 AI 부분 수정에 크레딧을 사용해요.
+                로그인하면 매일 테마 파일을 1회 무료로 받을 수 있어요. 무료 횟수는 한국 시간 자정에 초기화되며, 추가 내보내기와 AI 테마 생성에 크레딧을 사용해요.
               </p>
               <Link href="/edit" onClick={(event) => preserveUtmNavigation(event, "/edit")} className="mt-3 inline-flex min-h-[44px] items-center text-sm font-bold text-[var(--tt-link)] underline">직접 에디터 열기</Link>
             </div>
@@ -829,11 +829,11 @@ function SignupOfferSection() {
             <div className="mx-auto mt-8 max-w-xl border-t border-[var(--tt-line)] text-left">
               <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
                 <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">AI로 만든 테마도 직접 수정할 수 있나요?</summary>
-                <p className="mt-3 text-sm leading-6">네. 프롬프트와 참고 사진으로 생성하는 동안에도 편집할 수 있고, 부분 수정은 2회 무료예요.</p>
+                <p className="mt-3 text-sm leading-6">네. 프롬프트와 참고 사진으로 생성하는 동안에도 편집할 수 있고, 사진·색상·말풍선 등은 에디터에서 직접 무료로 수정할 수 있어요.</p>
               </details>
               <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
                 <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">AI로 어디까지 바꿀 수 있나요?</summary>
-                <p className="mt-3 text-sm leading-6">캐릭터·상대·배경·탭 아이콘·프로필·잠금화면 6가지를 AI로 수정할 수 있고, 다크 테마도 지원해요.</p>
+                <p className="mt-3 text-sm leading-6">캐릭터·상대·배경·탭 아이콘·프로필·잠금화면 6가지를 AI로 생성할 수 있고, 다크 테마도 지원해요.</p>
               </details>
               <details className="border-b border-[var(--tt-line)] pb-4 pt-1">
                 <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">무료 내보내기는 언제 초기화되나요?</summary>

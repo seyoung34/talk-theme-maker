@@ -21,7 +21,7 @@ export default function AiHistoryList() {
   useEffect(() => { void load(); },[]);
   return <section className="my-6 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-6" aria-labelledby="ai-history-title">
     <h2 id="ai-history-title" className="text-lg font-semibold">내 AI 테마</h2>
-    <p className="mt-2 text-sm text-neutral-600">서버에 저장한 생성 결과를 다른 기기에서도 이어서 편집할 수 있어요. 이 기기에서 직접 수정한 내용은 함께 복원되지 않아요.</p>
+    <p className="mt-1 text-sm text-neutral-600">AI 원본은 계정에 · 직접 편집은 이 기기에 저장돼요.</p>
     {error ? <p role="alert" className="mt-3 text-sm">생성 이력을 불러오지 못했어요. <button onClick={() => void load(cursor ?? undefined)} className="underline">다시 시도</button></p> : null}
     {!busy && !error && !items.length ? <p className="mt-4 text-sm text-neutral-500">저장된 AI 생성 이력이 없어요.</p> : null}
     <ul className="mt-4 grid gap-3 sm:grid-cols-2">{items.map(item => <li key={item.jobId} className="min-w-0 rounded-xl border border-neutral-200 p-3">

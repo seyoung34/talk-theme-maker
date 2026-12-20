@@ -41,6 +41,9 @@ describe("landing interactions", () => {
     expect(text).toContain("캐릭터·상대·배경·탭 아이콘·프로필·잠금화면");
     expect(text).toContain("다크 테마");
     expect(text).not.toContain("포근한 색종이");
+    expect(text).not.toContain("2회 무료");
+    expect(text).not.toContain("부분 수정");
+    expect(text).not.toContain("AI로 수정");
   });
   it("keeps 44px touch targets for the editor link and FAQ rows", () => {
     const { container } = render(<LandingClient />);

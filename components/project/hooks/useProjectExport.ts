@@ -276,7 +276,8 @@ export function useProjectExport({
         window.location.href = outcome.downloadUrl;
         await refreshAccountState();
         await onExportCompleted?.();
-        setExportDownloadResult({ platform, mode: exportMode, fileName: outcome.fileName });
+        const downloadSessionId = `${platform}:${exportMode}:${queued.exportJobId}`;
+        setExportDownloadResult({ platform, mode: exportMode, fileName: outcome.fileName, downloadSessionId, exportJobId: queued.exportJobId });
         trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode, ...(typeof queued.creditCost === "number" ? { charge_kind: queued.creditCost === 0 ? "free" as const : "credit" as const } : {}) });
         setNotice({ tone: "success", message: `${queued.exportNumber ? `내보내기 #${queued.exportNumber} · ` : ""}${outcome.fileName} 파일을 생성했습니다.` });
         return;
@@ -300,7 +301,8 @@ export function useProjectExport({
       }));
       const exportNumber = response.headers.get("X-Export-Number");
       await onExportCompleted?.();
-      setExportDownloadResult({ platform, mode: exportMode, fileName });
+      const downloadSessionId = `${platform}:${exportMode}:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      setExportDownloadResult({ platform, mode: exportMode, fileName, downloadSessionId });
       const creditCostHeader = response.headers.get("X-Credit-Cost");
       const creditCost = creditCostHeader === null ? null : Number(creditCostHeader);
       trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode, ...(creditCost !== null && Number.isFinite(creditCost) ? { charge_kind: creditCost === 0 ? "free" as const : "credit" as const } : {}) });

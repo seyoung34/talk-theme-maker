@@ -11,6 +11,8 @@ export type ExportDownloadResult = {
   fileName: string;
   mode: ExportMode;
   platform: "android" | "ios";
+  downloadSessionId?: string;
+  exportJobId?: string;
 };
 
 export type AccountState = {

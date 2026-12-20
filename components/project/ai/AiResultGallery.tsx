@@ -7,7 +7,7 @@ import { roleLabelKo } from "@/lib/theme/engineResult/editTargets";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { canRecolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 
-import { Pencil, RotateCcw, X } from "lucide-react";
+import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -20,6 +20,60 @@ const BUBBLE_ROLES = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_
 const TAB_NAMES = ["friends", "chats", "now", "shopping", "more"] as const;
 const INDICATOR_NUMBERS = [1, 2, 3, 4] as const;
 const TRAILING_ROLES = ["chat_background", "profile_image_1", "theme_icon", "main_background", "passcode_background"] as const;
+const GALLERY_ROLE_SET = new Set<string>([
+  ...BUBBLE_ROLES,
+  ...TAB_NAMES.flatMap((name) => [`tab_icon_${name}`, `tab_icon_${name}_focused`]),
+  ...INDICATOR_NUMBERS.flatMap((number) => [`passcode_indicator_${number}`, `passcode_indicator_${number}_checked`]),
+  ...TRAILING_ROLES,
+]);
+
+const PENDING_PREVIEW_SLOTS = [
+  { key: "character", label: "캐릭터", groups: ["character"] },
+  { key: "background", label: "배경", groups: ["background"] },
+  { key: "kit", label: "아이콘 · 기타", groups: ["kit"] },
+] as const;
+
+function fallbackGroupLabel(role: string): string {
+  if (role.startsWith("bubble_")) return "말풍선";
+  if (role.startsWith("tab_icon_")) return "탭 아이콘";
+  if (role.startsWith("passcode_indicator_")) return "잠금 표시";
+  if (role === "profile_image_1") return "프로필";
+  if (role === "passcode_background") return "잠금화면";
+  if (role === "chat_background") return "채팅 배경";
+  if (role === "main_background") return "메인 배경";
+  if (role === "theme_icon") return "테마 아이콘";
+  return ROLE_LABELS[role] ?? role;
+}
+
+export function getGalleryFallbackLabels(
+  staged: AiSidePanelProps["aiJob"]["staged"],
+  platform: AiSidePanelProps["platform"],
+  bubbleFallback: AiSidePanelProps["bubbleFallback"],
+): string[] {
+  if (!staged) return [];
+  const labels: string[] = [];
+  const add = (label: string) => {
+    if (!labels.includes(label)) labels.push(label);
+  };
+  if (bubbleFallback) add("말풍선");
+  const targetPlatform = platform ?? "ios";
+  for (const slot of staged.manifest.slots[targetPlatform] ?? []) {
+    if (!GALLERY_ROLE_SET.has(slot.role)) continue;
+    if (slot.status === "missing" || slot.status === "app-default") {
+      add(fallbackGroupLabel(slot.role));
+    }
+  }
+  if (staged.manifest.backgroundCandidates?.some((c) => c.source === "ai" && c.status === "failed")) {
+    add("AI 배경");
+  }
+  return labels;
+}
+
+export function formatGalleryFallbackNotice(labels: readonly string[]): string | null {
+  if (labels.length === 0) return null;
+  if (labels.length <= 2) return `${labels.join(" · ")} 항목은 기본 스타일로 적용됐어요.`;
+  return `${labels.slice(0, 2).join(" · ")} 외 ${labels.length - 2}개는 기본 스타일로 적용됐어요.`;
+}
 
 // Gallery labels intentionally omit comparison-only qualifiers.
 const ROLE_LABELS: Record<string, string> = Object.fromEntries([
@@ -200,9 +254,38 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
       );
     });
 
+  const fallbackLabels = useMemo(
+    () => getGalleryFallbackLabels(staged, platform, bubbleFallback),
+    [staged, platform, bubbleFallback],
+  );
+  const fallbackNotice = formatGalleryFallbackNotice(fallbackLabels);
+  const readyPartialItems = useMemo(() => {
+    if (!partial) return [];
+    return partial.ready.filter(
+      (item, index, list) =>
+        list.findIndex((other) => other.sha256 === item.sha256) === index &&
+        partialUrls.has(item.assetPath),
+    );
+  }, [partial, partialUrls]);
+  const pendingPreviewSlots = useMemo(() => {
+    if (!aiJob.isGenerating) return [];
+    const readyGroups = new Set<string>(readyPartialItems.map((item) => item.group));
+    return PENDING_PREVIEW_SLOTS.filter((slot) => !slot.groups.some((group) => readyGroups.has(group)));
+  }, [aiJob.isGenerating, readyPartialItems]);
+
   return <>
       <section className="tt-ai-gallery" aria-label="나만의 테마 에셋">
         <h3 className="tt-ai-gallery-heading">나만의 테마 에셋</h3>
+        {fallbackNotice && (
+          <p
+            role="status"
+            className="tt-ai-gallery-notice"
+            title={fallbackLabels.join(", ")}
+          >
+            <span className="tt-ai-gallery-notice-dot" aria-hidden="true" />
+            <span className="min-w-0 truncate">{fallbackNotice}</span>
+          </p>
+        )}
 
         {partial?.aiBackground === "pending" && <p role="status">AI 배경 만드는 중</p>}
         {partial?.aiBackground === "failed" && <p role="status">AI 배경을 만들지 못했어요</p>}
@@ -239,7 +322,7 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
                           label={ROLE_LABELS[role] ?? role}
                           onOpen={setPreviewImage}
                         />
-                        {canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" aria-label={`${ROLE_LABELS[role] ?? role} 색 바꾸기`} className="absolute right-1 top-1 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:bg-neutral-100" onClick={e => { e.stopPropagation(); onBubbleEdit(); }}><Pencil size={14} aria-hidden="true" /></button>}
+                        {canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" aria-label={`${ROLE_LABELS[role] ?? role} 색 바꾸기`} className="absolute right-1 top-1 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:bg-neutral-100" onClick={e => { e.stopPropagation(); onBubbleEdit(role); }}><Pencil size={14} aria-hidden="true" /></button>}
                         <span className="tt-ai-gallery-label">{ROLE_LABELS[role] ?? role}</span>
                       </div>
                     ))}
@@ -304,19 +387,49 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
             )}
 
           </>
-        ) : partial && partial.files.size > 0 ? (
+        ) : (partial && partial.files.size > 0) || aiJob.isGenerating ? (
           <div className="min-w-0">
-            <p className="tt-ai-hint" role="status">완성된 이미지부터 먼저 보여드려요. 최종 결과는 생성이 끝나면 확인할 수 있어요.</p>
+            <p className="tt-ai-hint" role="status">
+              {readyPartialItems.length > 0
+                ? "완성된 이미지부터 먼저 보여드려요."
+                : "이미지 생성이 완료되면 순서대로 채워져요."}
+            </p>
             <div className="tt-ai-gallery-grid" role="region" aria-label="생성 중 미리보기" tabIndex={0}>
-              {partial.ready.filter((item, index, list) => list.findIndex((other) => other.sha256 === item.sha256) === index && partialUrls.has(item.assetPath)).map((item) => {
+              {readyPartialItems.map((item) => {
                 const label = (item.role && ROLE_LABELS[item.role]) || (item.group === "background" ? "배경" : item.group === "character" ? "캐릭터" : item.group === "partner" ? "상대 캐릭터" : item.role ?? "키트");
                 return (
-                  <div key={item.sha256} className="tt-ai-gallery-card">
-                    <AssetThumbnail url={partialUrls.get(item.assetPath)} label={label} onOpen={setPreviewImage} />
+                  <div
+                    key={item.sha256}
+                    className="tt-ai-gallery-card"
+                    data-state={aiJob.isGenerating ? "ready" : undefined}
+                  >
+                    <div className="relative w-full">
+                      <AssetThumbnail url={partialUrls.get(item.assetPath)} label={label} onOpen={setPreviewImage} />
+                      {aiJob.isGenerating && (
+                        <span className="tt-ai-gallery-state-badge is-ready" aria-label="생성 완료">
+                          <Check size={10} strokeWidth={2.5} aria-hidden="true" />
+                          완료
+                        </span>
+                      )}
+                    </div>
                     <span className="tt-ai-gallery-label">{label}</span>
                   </div>
                 );
               })}
+              {pendingPreviewSlots.map((slot) => (
+                <div
+                  key={slot.key}
+                  className="tt-ai-gallery-card"
+                  data-state="pending"
+                  aria-label={`${slot.label} 생성 중`}
+                >
+                  <div className="tt-ai-gallery-skeleton" aria-hidden="true">
+                    <Loader2 size={15} className="tt-ai-gallery-skeleton-spinner" />
+                    <span>생성 중</span>
+                  </div>
+                  <span className="tt-ai-gallery-placeholder-label">{slot.label}</span>
+                </div>
+              ))}
             </div>
           </div>
         ) : (
