@@ -16,6 +16,7 @@ import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
+import { restoreTemplateAiProject } from "@/lib/theme/engineResult/restoreTemplateAiProject";
 import { isAdminRoleAuthorityEnabled, isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
 import { createRoleDraftFromView, prepareRestoredEditorState } from "@/lib/theme/role/editorState";
 import type { RoleDraft } from "@/lib/theme/role/projection";
@@ -27,6 +28,7 @@ import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigi
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
 type UseEditorBootstrapOptions = {
+  onTemplateAiRestored?: (templateId: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => void;
   enabled?: boolean;
   hydratePreviewUploads: (uploadRefs: RemoteSlotUploads, slotIds: string[], onProgress: (completed: number, total: number) => void) => Promise<SlotUploads>;
   mode: "user" | "admin";
@@ -61,6 +63,7 @@ export function useEditorBootstrap({
   hydratePreviewUploads,
   mode,
   onRestored,
+  onTemplateAiRestored,
   onRecoveryRestored,
   requestAutosaveDecision,
   onAutosaveArmed,
@@ -395,10 +398,15 @@ export function useEditorBootstrap({
           draft: restoredViewDraft,
           ...(roleDraftEnabled ? { roleDraft: prepared.roleDraft } : {}),
           projectName: null,
-          activeUserTemplate: { id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt },
+          activeUserTemplate: { id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt, aiJobId: savedTemplate.aiJobId },
           sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId),
         });
         setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 불러왔습니다.` });
+        if (savedTemplate.aiJobId && !new URL(window.location.href).searchParams.has("aiJob")) {
+          void restoreTemplateAiProject(savedTemplate.aiJobId, startPlatform, savedTemplate.templateId).then(aiProject => {
+            if (active && aiProject) onTemplateAiRestored?.(savedTemplate.id, aiProject);
+          });
+        }
       } catch (error) {
         console.error(error);
         setNotice({ tone: "error", message: "저장한 템플릿을 불러오는 중 오류가 발생했습니다." });
@@ -415,7 +423,7 @@ export function useEditorBootstrap({
         if (active) onAutosaveArmed(autosaveExpectedUpdatedAt);
       });
     return () => { active = false; };
-  }, [enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored,
+  }, [enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
     requestAutosaveDecision, resumeToken, roleDraftEnabled, setInitialLoadState, setNotice, systemVariantTimeoutMs,
   ]);
 }

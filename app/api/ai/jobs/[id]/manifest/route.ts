@@ -1,4 +1,4 @@
-import { historyBestEffort, saveHistoryManifest } from "@/lib/theme/server/aiGenerationHistory";
+import { historyBestEffort, saveHistoryManifest, hydrateHistoryConcept } from "@/lib/theme/server/aiGenerationHistory";
 import { parseEngineResultManifest, readManifestChanges } from "@/lib/theme/engineResult/manifest";
 import { findGeneration } from "@/lib/billing/generationCredits";
 import { NextResponse } from "next/server";
@@ -50,6 +50,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const parsed = parseEngineResultManifest(payload);
     if (!parsed.ok || parsed.manifest.jobId !== id) return NextResponse.json({ error: "결과 형식이 올바르지 않습니다." }, { status: 502 });
     await historyBestEffort(() => saveHistoryManifest(ownedJob, parsed.manifest));
+    await historyBestEffort(() => hydrateHistoryConcept(ownedJob, payload));
     const changes = readManifestChanges(payload);
     return NextResponse.json({ ...parsed.manifest, ...(changes ? { changedSince: changes.since, changedSlotIds: changes.slotIds } : {}) }, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {

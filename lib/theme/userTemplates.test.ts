@@ -45,6 +45,23 @@ beforeEach(async () => {
 });
 
 describe("saveUserTemplate 업로드 정규화", () => {
+  it("preserves the existing AI link when an older snapshot overwrites without aiJobId", async () => {
+    const saved = await saveUserTemplate({ ...baseRecord({}), id: "user-template:ai-overwrite", aiJobId: "engine-original" });
+    const colors = { "custom-slot": "#abcdef" };
+    await saveUserTemplate({ ...baseRecord({}), id: saved.id, aiJobId: undefined, colors });
+    const restored = await getUserTemplate(saved.id);
+    expect(restored?.aiJobId).toBe("engine-original");
+    expect(restored?.colors).toEqual(colors);
+  });
+  it("round trips the optional AI job link without changing saved overrides", async () => {
+    const input = { ...baseRecord({}), aiJobId: "engine-job", colors: { "custom-slot": "#123456" } };
+    const saved = await saveUserTemplate(input);
+    const loaded = await getUserTemplate(saved.id);
+    expect(loaded?.aiJobId).toBe("engine-job");
+    expect(loaded?.colors).toEqual(input.colors);
+    const legacy = await saveUserTemplate(baseRecord({}));
+    expect((await getUserTemplate(legacy.id))?.aiJobId).toBeUndefined();
+  });
   it("keeps each upload's bubble geometry through IndexedDB", async () => {
     const geometry = { stretch: { x: 10, y: 20 }, contentInsets: { top: 1, right: 2, bottom: 3, left: 4 } };
     const saved = await saveUserTemplate(baseRecord({ "slot-a": [{ id: "u1", catalog: catalogRef, source: "user", bubbleGeometryByRole: { bubble_me_1: geometry } }] }));

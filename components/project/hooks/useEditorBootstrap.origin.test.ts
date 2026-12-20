@@ -5,6 +5,8 @@ const takeTemplateStartPayload = vi.fn();
 const readAutosaveDraft = vi.fn();
 const getUserTemplate = vi.fn();
 const readRecoveryDraft = vi.fn();
+const restoreTemplateAiProject = vi.fn();
+vi.mock("@/lib/theme/engineResult/restoreTemplateAiProject", () => ({ restoreTemplateAiProject: (...args: unknown[]) => restoreTemplateAiProject(...args) }));
 
 vi.mock("@/components/project/editorSession", () => ({
   persistEditorSession: vi.fn(),
@@ -85,6 +87,7 @@ function lastOrigin(options: ReturnType<typeof createOptions>) {
 }
 
 beforeEach(() => {
+  restoreTemplateAiProject.mockReset().mockResolvedValue(undefined);
   takeTemplateStartPayload.mockReset();
   readAutosaveDraft.mockReset().mockResolvedValue(null);
   getUserTemplate.mockReset();
@@ -92,6 +95,29 @@ beforeEach(() => {
 });
 
 describe("useEditorBootstrap 시스템 템플릿 출처 복원", () => {
+  it("restores linked AI panel separately and never replaces saved edits after hydration", async () => {
+    const panel = { schema: 1, jobId: "engine", baseline: {}, appliedRevision: 1, appliedAt: new Date().toISOString() };
+    takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1" });
+    const record = { ...userTemplateRecord(), aiJobId: "engine", colors: { "android-main-background": "#123456" } };
+    getUserTemplate.mockResolvedValue(record);
+    restoreTemplateAiProject.mockResolvedValue(panel);
+    const onTemplateAiRestored = vi.fn();
+    const options = { ...createOptions(), onTemplateAiRestored };
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(onTemplateAiRestored).toHaveBeenCalledWith(record.id, panel));
+    expect(options.onRestored).toHaveBeenCalledTimes(2);
+    expect(options.onRestored.mock.calls.at(-1)?.[0].draft.colors).toEqual(expect.objectContaining(record.colors));
+    expect(options.requestAutosaveDecision).not.toHaveBeenCalled();
+  });
+  it("keeps template bootstrap successful when linked AI metadata is unavailable", async () => {
+    takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1" });
+    getUserTemplate.mockResolvedValue({ ...userTemplateRecord(), aiJobId: "gone" });
+    const options = { ...createOptions(), onTemplateAiRestored: vi.fn() };
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
+    expect(options.onTemplateAiRestored).not.toHaveBeenCalled();
+    expect(options.setNotice).toHaveBeenLastCalledWith(expect.objectContaining({ tone: "success" }));
+  });
   it("내 템플릿을 열면 레코드의 출처 bundle을 복원한다", async () => {
     takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1", editMode: "user" });
     getUserTemplate.mockResolvedValue(userTemplateRecord(bundleA));
