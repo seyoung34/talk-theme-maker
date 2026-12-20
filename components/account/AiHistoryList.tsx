@@ -26,7 +26,7 @@ export default function AiHistoryList() {
     {!busy && !error && !items.length ? <p className="mt-4 text-sm text-neutral-500">저장된 AI 생성 이력이 없어요.</p> : null}
     <ul className="mt-4 grid gap-3 sm:grid-cols-2">{items.map(item => <li key={item.jobId} className="min-w-0 rounded-xl border border-neutral-200 p-3">
       {item.thumbnailUrl ? <Image unoptimized src={item.thumbnailUrl} alt="" width={72} height={72} className="mb-2 h-18 w-18 rounded-lg object-contain" /> : null}
-      <h3 className="font-semibold">{item.titleKo || "AI 테마"}</h3><p className="mt-1 break-words text-sm text-neutral-600">{item.concept}</p>
+      <h3 className="break-words font-semibold">{item.titleKo?.trim() || (item.concept.trim() ? "AI 테마" : "이전 AI 테마")}</h3><p className="mt-1 break-words text-sm text-neutral-600">{item.concept}</p>
       <p className="mt-2 text-xs text-neutral-500">{new Date(item.createdAt).toLocaleDateString("ko-KR")} · {item.cleanupState === "deleted" ? "삭제됨" : ({ settled:"완료", running:"생성 중", reserved:"대기 중", refunded:"종료", reconciling:"확인 중" } as Record<string,string>)[item.status] || "확인 중"}</p>
       {item.engineJobId && item.cleanupState !== "deleted" ? <Link className="mt-3 inline-block text-sm underline" href={`/edit?aiJob=${encodeURIComponent(item.engineJobId)}`}>이어서 편집</Link> : null}
     </li>)}</ul>

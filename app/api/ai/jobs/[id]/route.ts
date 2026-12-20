@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { historyBestEffort, hydrateHistoryConcept } from "@/lib/theme/server/aiGenerationHistory";
 import { findGeneration, settleGenerationStatus } from "@/lib/billing/generationCredits";
 import {
   getEngineHeaders,
@@ -46,6 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
     const payload = (await readEngineJson(upstream)) as Record<string, unknown>;
     await settleGenerationStatus(job, payload);
+    await historyBestEffort(() => hydrateHistoryConcept(job, payload));
     return NextResponse.json(payload, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return engineFetchError(error);

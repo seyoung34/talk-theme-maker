@@ -46,6 +46,16 @@ export async function saveHistoryManifest(job: GenerationJob, raw: unknown) {
   const { error } = await createAdminClient().from("ai_generation_history").update({ title_ko: m.plan.titleKo?.slice(0,200) ?? null, summary_ko: m.plan.summaryKo?.slice(0,2000) ?? null, thumbnail_path: safeThumbnailPath(path) ? path : null, latest_revision: m.revision, updated_at: new Date().toISOString() }).eq("generation_job_id",job.id).eq("user_id",job.user_id).lte("latest_revision",m.revision);
   if (error) throw error;
 }
+/** Fill only an empty prompt, with owner and empty-value predicates on the write. */
+export async function hydrateHistoryConcept(job: GenerationJob, raw: unknown) {
+  if (!raw || typeof raw !== "object") return;
+  const payload = raw as Record<string, unknown>;
+  const concept = typeof payload.concept === "string" ? payload.concept.trim().slice(0, 500) : "";
+  if (!concept || job.cleanup_state === "deleted") return;
+  const { error } = await createAdminClient().from("ai_generation_history")
+    .update({ concept }).eq("generation_job_id", job.id).eq("user_id", job.user_id).eq("concept", "");
+  if (error) throw error;
+}
 export async function appendHistoryThread(parent: GenerationJob, id: string, instruction: string) {
   const { error } = await createAdminClient().rpc("append_ai_generation_thread", { p_id: parent.id, p_user_id: parent.user_id, p_entry: { id, at: new Date().toISOString(), kind: "user", text: instruction.slice(0,1000) } });
   if (error) throw error;

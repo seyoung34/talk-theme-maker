@@ -24,6 +24,8 @@ export type UserTemplateBubbleEdits = {
 
 export type UserTemplateRecord = RoleDraftRecordFields & {
   id: string;
+  /** Optional engine job link; legacy IndexedDB records omit this field. */
+  aiJobId?: string;
   name: string;
   templateId: ThemeTemplateId;
   platform: ThemePlatform;
