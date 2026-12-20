@@ -7,4 +7,5 @@ select j.id, j.user_id, j.engine_job_id, '', null, null, 'ios', null, 1,
   '[]'::jsonb, j.created_at, coalesce(j.completed_at, j.updated_at, j.created_at)
 from public.generation_jobs j
 where j.kind = 'generate' and j.status = 'settled' and j.engine_job_id is not null
+  and coalesce(j.cleanup_state, '') <> 'deleted'
 on conflict (generation_job_id) do nothing;
