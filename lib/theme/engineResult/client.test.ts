@@ -112,6 +112,18 @@ describe("engineResult client", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/ai/jobs/job-abc/manifest", { cache: "no-store" });
   });
 
+  it("versions file URLs by sha256 so the private browser cache can be reused", async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => String(input).endsWith("/manifest") ? Response.json(fixture) : new Response("asset"));
+    vi.stubGlobal("fetch", fetcher);
+    await downloadAiJobResult("job");
+    const fileCalls = fetcher.mock.calls.filter(([input]) => String(input).includes("/files/"));
+    expect(fileCalls.length).toBeGreaterThan(0);
+    for (const [input, init] of fileCalls) {
+      expect(String(input)).toMatch(/\?v=[0-9a-f]+$/);
+      expect(init?.cache).toBeUndefined();
+    }
+  });
+
   it("limits concurrent asset requests to four", async () => {
     let active = 0;
     let maximum = 0;
