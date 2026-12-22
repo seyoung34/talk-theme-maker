@@ -84,7 +84,7 @@ export function AiPromptComposer({ conceptId, concept, setConcept, files, setFil
             aria-label={revision ? "수정 요청" : "생성 요청"}
             title={revision ? "수정 요청" : "생성 요청"}
             aria-busy={isGenerating}
-            disabled={(revision && aiProject?.revisionDisabled) || !concept.trim() || isGenerating || applying || routing || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)}
+            disabled={(revision && aiProject?.revisionDisabled) || !concept.trim() || isGenerating || aiJob.restoring || applying || routing || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)}
             className="tt-ai-composer-go tt-press"
           >
             {isGenerating ? (

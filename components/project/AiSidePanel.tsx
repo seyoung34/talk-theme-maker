@@ -179,7 +179,7 @@ export function AiSidePanel({
 
   const submitConcept = async () => {
     const pendingConcept = concept.trim();
-    if (!pendingConcept || isGenerating || applying || submitting.current || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)) return;
+    if (!pendingConcept || isGenerating || aiJob.restoring || applying || submitting.current || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)) return;
     submitting.current = true;
     onPromptSubmit?.();
     setRouting(true);
@@ -330,12 +330,13 @@ export function AiSidePanel({
             <button
               type="button"
               onClick={() => void handleApplyToEditor()}
-              disabled={!staged || applying || isGenerating}
+              disabled={!staged || applying || isGenerating || aiJob.restoring}
               className="tt-press inline-flex min-h-9 w-full items-center justify-center rounded-full border border-tt-line-strong bg-tt-ink px-3 py-2 text-xs font-bold text-tt-surface transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-45"
             >
               {applying ? "적용 중..." : "테마에 적용하기"}
             </button>
 {isGenerating && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">생성이 끝나면 적용할 수 있어요</p>}
+{aiJob.restoring && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">불러온 뒤에 요청하고 적용할 수 있어요</p>}
 <p className="mt-2 text-center text-[11px] text-tt-ink-muted">AI 원본은 계정에 · 직접 편집은 이 기기에 저장돼요</p>
 </footer>
       {previewImage && <AssetPreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />}

@@ -340,6 +340,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     apply: aiResultApply.applyEngineResult,
     notice: message => setNotice({ tone: "info", message }),
     currentJobId: () => aiProjectRef.current?.jobId,
+    platform,
+    beginRestore: aiJob.beginRestore,
     hasLocalEdits: () => {
       const current = getRoleDraft();
       if (!current) return false;
@@ -401,6 +403,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [mode]);
 
   // 부트스트랩 효과의 의존성이므로 참조가 바뀌면 안 된다. 최신 값은 `useLatestCallback`이 읽는다.
+  // 복원 effect가 렌더 전에도 현재 내 템플릿을 알 수 있게 `handleRestored`에서도 바로 갱신한다.
+  const userTemplateIdRef = useRef<string | undefined>(undefined);
+  userTemplateIdRef.current = activeUserTemplate?.id;
+  const isActiveUserTemplate = useLatestCallback((id: string) => userTemplateIdRef.current === id);
   const handleRestored = useLatestCallback((state: EditorRestoredState) => {
     setTemplateId(state.templateId);
     setPlatform(state.platform);
@@ -408,7 +414,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     replaceDraft(state.draft);
     if (roleDraftEnabled) seedRoleDraft(state.roleDraft);
     if (state.projectName !== undefined) setProjectName(state.projectName);
-    if (state.activeUserTemplate !== undefined) setActiveUserTemplate(state.activeUserTemplate);
+    if (state.activeUserTemplate !== undefined) {
+      userTemplateIdRef.current = state.activeUserTemplate?.id;
+      setActiveUserTemplate(state.activeUserTemplate);
+    }
     if (state.activeSystemTemplate !== undefined) setActiveSystemTemplate(state.activeSystemTemplate);
     if (state.systemTemplateBundleId !== undefined) setSystemTemplateBundleId(state.systemTemplateBundleId);
     if (state.sourceSystemTemplateBundleId !== undefined) setSourceSystemTemplateBundleId(state.sourceSystemTemplateBundleId);
@@ -417,10 +426,15 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
 
   const handleTemplateAiRestored = useLatestCallback((id: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => {
-    if (activeUserTemplate?.id === id && !aiProjectRef.current) changeAiProject(project);
+    if (activeUserTemplate?.id !== id || aiProjectRef.current) return false;
+    changeAiProject(project);
+    return true;
   });
+  const beginAiRestore = useLatestCallback((jobId: string, retry: () => void) => aiJob.beginRestore(jobId, retry));
   useEditorBootstrap({
     onTemplateAiRestored: handleTemplateAiRestored,
+    beginAiRestore,
+    isActiveUserTemplate,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
     mode,
@@ -445,6 +459,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     nav.resetSelectionMemory();
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();
+    aiJob.cancelRestore();
     changeAiProject(undefined);
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });

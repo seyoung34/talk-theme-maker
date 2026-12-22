@@ -1,3 +1,4 @@
+import { openAiAssetCache } from "./assetCache";
 import fixtureManifestJson from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import {
   listBubbleMaterialPaths,
@@ -310,6 +311,7 @@ export async function fetchReadyAssets(
   const pending = new Map<string, string>();
   for (const item of readyItems) if (!cache.has(item.sha256) && !pending.has(item.sha256)) pending.set(item.sha256, item.assetPath);
   const queue = [...pending.entries()];
+  const assetCache = queue.length > 0 ? await openAiAssetCache() : undefined;
   const fetched: string[] = [];
   let next = 0;
   let stopped = false;
@@ -317,6 +319,9 @@ export async function fetchReadyAssets(
     while (!stopped && next < queue.length) {
       signal?.throwIfAborted();
       const [sha, assetPath] = queue[next++];
+      const stored = await assetCache?.get(sha);
+      signal?.throwIfAborted();
+      if (stored) { cache.set(sha, stored); fetched.push(sha); continue; }
       for (let attempt = 0; ; attempt++) {
         try {
           const res = await fetchJobFile(jobId, assetPath, sha, signal);
@@ -325,6 +330,7 @@ export async function fetchReadyAssets(
           if (signal?.aborted) throw signal.reason;
           cache.set(sha, blob);
           fetched.push(sha);
+          void assetCache?.put(sha, blob);
           break;
         } catch (error) {
           if (signal?.aborted) { stopped = true; throw signal.reason; }
@@ -341,9 +347,33 @@ export async function fetchReadyAssets(
   return fetched;
 }
 
+/** 파일 하나(같은 바이트를 쓰는 경로 묶음)가 준비될 때마다 알려 주는 값. */
+export type AiJobFileArrival = { manifest: EngineResultManifest; paths: readonly string[]; blob: Blob };
+
+/** 갤러리가 그리는 role. 먼저 받을 파일을 고르는 데만 쓴다. */
+const GALLERY_ROLE_PATTERN = /^(bubble_|tab_icon_|passcode_indicator_)|^(chat_background|profile_image_1|theme_icon|main_background|passcode_background)$/;
+
+/** 현재 플랫폼에서 갤러리에 바로 보이는 파일 → 그 플랫폼의 나머지 → 다른 플랫폼 순서. */
+function downloadRanks(manifest: EngineResultManifest, platform: "ios" | "android") {
+  const ranks = new Map<string, number>();
+  for (const path of listSlotAssetPaths(manifest, platform)) ranks.set(path, 1);
+  for (const slot of manifest.slots[platform]) if ("assetPath" in slot && GALLERY_ROLE_PATTERN.test(slot.role)) ranks.set(slot.assetPath, 0);
+  for (const path of listBubbleMaterialPaths(manifest)) ranks.set(path, 0);
+  for (const candidate of manifest.backgroundCandidates ?? []) if (candidate.status === "ready" && candidate.assetPath) ranks.set(candidate.assetPath, 0);
+  return ranks;
+}
+
 export async function downloadAiJobResult(
   jobId: string,
-  options?: { since?: number; reuse?: ReadonlyMap<string, Blob>; signal?: AbortSignal },
+  options?: {
+    since?: number;
+    reuse?: ReadonlyMap<string, Blob>;
+    signal?: AbortSignal;
+    onFile?: (arrival: AiJobFileArrival) => void;
+    priorityPlatform?: "ios" | "android";
+    /** 매니페스트를 받은 뒤 파일을 받기 전에 기다린다. 거절되면 파일을 받지 않는다. */
+    beforeFiles?: () => Promise<unknown>;
+  },
 ): Promise<{ manifest: EngineResultManifest; files: Map<string, Blob>; changes: { since: number; slotIds: string[] } | null }> {
   const query = options?.since === undefined ? "" : `?since=${options.since}`;
   const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest${query}`, { cache: "no-store", ...(options?.signal ? { signal: options.signal } : {}) });
@@ -374,6 +404,19 @@ export async function downloadAiJobResult(
     groups.set(key, group);
   }
   const paths = [...groups.entries()];
+  if (options?.priorityPlatform) {
+    const ranks = downloadRanks(manifest, options.priorityPlatform);
+    const rankOf = (group: string[]) => Math.min(...group.map(path => ranks.get(path) ?? 2));
+    paths.sort((a, b) => rankOf(a[1]) - rankOf(b[1]));
+  }
+  await options?.beforeFiles?.();
+  options?.signal?.throwIfAborted();
+  const assetCache = await openAiAssetCache();
+  const deliver = (group: string[], blob: Blob) => {
+    group.forEach((path) => files.set(path, blob));
+    // 화면 갱신 실패가 다운로드를 중단시키면 안 된다.
+    try { options?.onFile?.({ manifest, paths: group, blob }); } catch (error) { console.error(error); }
+  };
   let next = 0;
   let stopped = false;
   async function downloadNext() {
@@ -382,13 +425,19 @@ export async function downloadAiJobResult(
       const [sha, group] = paths[next++];
       const assetPath = group[0];
       const reused = options?.reuse?.get(sha);
-      if (reused) { group.forEach((path) => files.set(path, reused)); continue; }
+      if (reused) { deliver(group, reused); continue; }
+      const hash = assetByPath.get(assetPath)?.sha256;
+      const stored = hash ? await assetCache?.get(hash) : undefined;
+      options?.signal?.throwIfAborted();
+      if (stored) { deliver(group, stored); continue; }
       for (let attempt = 0; ; attempt++) {
         try {
           const fileRes = await fetchJobFile(jobId, assetPath, assetByPath.get(assetPath)?.sha256, options?.signal);
           if (!fileRes.ok) throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
           const blob = await fileRes.blob();
-          group.forEach((path) => files.set(path, blob));
+          // 크기가 매니페스트와 다른 응답은 보관하지 않는다(깨진 응답이 계속 재사용되지 않게).
+          if (hash && blob.size === assetByPath.get(assetPath)?.bytes) void assetCache?.put(hash, blob);
+          deliver(group, blob);
           break;
         } catch (error) {
           if (options?.signal?.aborted) { stopped = true; throw options.signal.reason; }

@@ -70,6 +70,42 @@ describe("AiSidePanel", () => {
     await waitFor(() => expect(select).toHaveBeenCalledWith("background-2"));
   });
 
+  it("shows a loading skeleton and blocks sending and applying while restoring", () => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const restore = { jobId: "job", status: "loading" as const, retry: vi.fn() };
+    render(<AiSidePanel {...createProps()} aiJob={{ ...result.current, restore, restoring: true }} />);
+    expect(screen.getByText("저장한 AI 에셋을 불러오는 중…")).toBeTruthy();
+    expect(screen.queryByText("이미지 생성이 완료되면 바로 보여드릴게요.")).toBeNull();
+    expect(document.querySelectorAll(".tt-ai-gallery-skeleton")).toHaveLength(3);
+    fireEvent.change(screen.getByRole("textbox", { name: "테마 컨셉" }), { target: { value: "고양이" } });
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "생성 요청" }).disabled).toBe(true);
+    const submit = vi.spyOn(result.current, "submit");
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "테마 컨셉" }), { key: "Enter" });
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "테마에 적용하기" }).disabled).toBe(true);
+  });
+
+  it("shows arrived assets and keeps skeletons for the rest", () => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const fixture = loadFixtureEngineResult();
+    const slot = fixture.manifest.slots.ios.find(item => item.role === "tab_icon_friends" && "assetPath" in item) as { assetPath: string };
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: () => "blob:arrived", revokeObjectURL: () => {} }));
+    const restore = { jobId: "job", status: "loading" as const, retry: vi.fn(), preview: { manifest: fixture.manifest, files: new Map([[slot.assetPath, new Blob(["x"])]]) } };
+    render(<AiSidePanel {...createProps()} platform="ios" aiJob={{ ...result.current, restore, restoring: true }} />);
+    expect(screen.getAllByRole("button", { name: /크게 보기/ }).length).toBeGreaterThan(0);
+    expect(document.querySelectorAll(".tt-ai-gallery-skeleton").length).toBeGreaterThan(0);
+    vi.unstubAllGlobals();
+  });
+
+  it("offers a retry when restoring failed", () => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const retry = vi.fn();
+    render(<AiSidePanel {...createProps()} aiJob={{ ...result.current, restore: { jobId: "job", status: "error", retry } }} />);
+    expect(screen.queryByText("이미지 생성이 완료되면 바로 보여드릴게요.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "다시 불러오기" }));
+    expect(retry).toHaveBeenCalled();
+  });
+
   it("shows AI background pending and failed states without failing the job", () => {
     const { result } = renderHook(() => useAiJob({ enabled: false }));
     const partial = { ready: [], files: new Map(), aiBackground: "pending" as const };

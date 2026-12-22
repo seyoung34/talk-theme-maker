@@ -1,5 +1,6 @@
 "use client";
 
+import { clearAiAssetCache } from "@/lib/theme/engineResult/assetCache";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -110,6 +111,7 @@ export default function AccountClient() {
       await deleteLocalUserThemeData().catch((error) => {
         console.error("Failed to clear local user theme data after account deletion", error);
       });
+      await clearAiAssetCache();
       await createClient().auth.signOut().catch(() => undefined);
       window.location.assign("/login?accountDeleted=1");
     } catch (error) {
