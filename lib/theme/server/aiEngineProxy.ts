@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/supabase/auth";
+import { createClient } from "@/lib/supabase/server";
+import { hasSupabaseBrowserConfig } from "@/lib/supabase/config";
 import { requestEnvironment } from "@/lib/cloudflare/workerRequestEnvironment";
 import { getImpersonatedIdToken, invalidateImpersonatedIdToken, readGcpOidcConfig } from "@/lib/theme/export/buildJobClient";
 
@@ -24,30 +26,12 @@ function isDevPreviewBypassEnabled(): boolean {
  * - 사용자별 허용 여부·한도는 DB `generation_limits`(enabled/allowlist 등)가 예약 단계에서 계속 적용한다.
  */
 export async function requireAiPilotAccess(options: { adminOnly?: boolean } = {}): Promise<AiPilotAccess> {
-  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED?.trim() !== "1") {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "AI 파일럿 기능이 비활성화되어 있습니다." }, { status: 403 }),
-    };
-  }
-
-  if (isDevPreviewBypassEnabled()) {
-    return { ok: true, ownerRef: "dev-preview" };
-  }
+  const gate = checkAiPilotGate();
+  if (gate) return gate;
 
   const admin = await getCurrentAdmin();
-  if (!admin.configured) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "인증 설정이 구성되지 않았습니다." }, { status: 503 }),
-    };
-  }
-  if (!admin.user) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 }),
-    };
-  }
+  if (!admin.configured) return authNotConfigured();
+  if (!admin.user) return loginRequired();
   if (options.adminOnly && !admin.profile) {
     return {
       ok: false,
@@ -55,6 +39,41 @@ export async function requireAiPilotAccess(options: { adminOnly?: boolean } = {}
     };
   }
   return { ok: true, ownerRef: admin.user.id };
+}
+
+/**
+ * 파일처럼 요청이 몰리는 소유자 전용 조회용. `getClaims()` 한 번으로 세션을 확인하고
+ * `getUser()`·`admin_profiles`는 조회하지 않는다. 호출자는 반드시 `ownerRef`로 소유권을 확인해야 하며,
+ * 관리자 권한이 필요한 경로에는 쓰지 않는다.
+ */
+export async function requireAiPilotSession(): Promise<AiPilotAccess> {
+  const gate = checkAiPilotGate();
+  if (gate) return gate;
+  if (!hasSupabaseBrowserConfig()) return authNotConfigured();
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (error || !userId) return loginRequired();
+  return { ok: true, ownerRef: userId };
+}
+
+function checkAiPilotGate(): AiPilotAccess | null {
+  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED?.trim() !== "1") {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "AI 파일럿 기능이 비활성화되어 있습니다." }, { status: 403 }),
+    };
+  }
+  return isDevPreviewBypassEnabled() ? { ok: true, ownerRef: "dev-preview" } : null;
+}
+
+function authNotConfigured(): AiPilotAccess {
+  return { ok: false, response: NextResponse.json({ error: "인증 설정이 구성되지 않았습니다." }, { status: 503 }) };
+}
+
+function loginRequired(): AiPilotAccess {
+  return { ok: false, response: NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 }) };
 }
 
 export function getEngineConfig(): { baseUrl: string | null; host: string | null; token: string | null } {
@@ -207,12 +226,12 @@ export function engineStatus(status: number): number {
   return status === 401 || status === 403 ? 502 : status;
 }
 
-export function safeEngineFile(response: Response): Response {
+export function safeEngineFile(response: Response, options: { cacheControl?: string } = {}): Response {
   const maxBytes = 32 * 1024 * 1024;
   const length = Number(response.headers.get("content-length"));
   if (length > maxBytes) {
     void response.body?.cancel();
-    return NextResponse.json({ error: "결과 파일이 너무 큽니다." }, { status: 502 });
+    return NextResponse.json({ error: "결과 파일이 너무 큽니다." }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
   const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   const safe = ["image/png", "image/jpeg", "image/webp", "application/json"].includes(type);
@@ -224,8 +243,10 @@ export function safeEngineFile(response: Response): Response {
       controller.enqueue(chunk);
     },
   })) ?? null;
-  const headers = new Headers({ "Content-Type": safe ? type : "application/octet-stream", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+  const headers = new Headers({ "Content-Type": safe ? type : "application/octet-stream", "Cache-Control": options.cacheControl ?? "private, no-store", "X-Content-Type-Options": "nosniff" });
   if (!safe) headers.set("Content-Disposition", "attachment");
+  // 브라우저 캐시를 허용할 때는 로그아웃·계정 전환 뒤에 이전 세션의 응답을 재사용하지 않게 한다.
+  if (options.cacheControl) headers.set("Vary", "Cookie");
   return new Response(stream, { status: 200, headers });
 }
 

@@ -265,13 +265,23 @@ export async function getAiJobStatus(jobId: string, options?: { progress?: boole
   return job;
 }
 
-function jobFileUrl(jobId: string, assetPath: string): string {
+/** `sha256` versions the URL so the browser's private cache never serves replaced content. */
+function jobFileUrl(jobId: string, assetPath: string, sha256?: string): string {
   const encodedPath = assetPath
     .split("/")
     .filter(Boolean)
     .map((segment) => encodeURIComponent(segment))
     .join("/");
-  return `/api/ai/jobs/${encodeURIComponent(jobId)}/files/${encodedPath}`;
+  const version = sha256 ? `?v=${encodeURIComponent(sha256)}` : "";
+  return `/api/ai/jobs/${encodeURIComponent(jobId)}/files/${encodedPath}${version}`;
+}
+
+/** Without a content hash the URL cannot be versioned, so the HTTP cache is bypassed. */
+function fetchJobFile(jobId: string, assetPath: string, sha256: string | undefined, signal?: AbortSignal) {
+  return fetch(jobFileUrl(jobId, assetPath, sha256), {
+    ...(sha256 ? {} : { cache: "no-store" as const }),
+    ...(signal ? { signal } : {}),
+  });
 }
 
 const FILE_CONCURRENCY = 4;
@@ -309,7 +319,7 @@ export async function fetchReadyAssets(
       const [sha, assetPath] = queue[next++];
       for (let attempt = 0; ; attempt++) {
         try {
-          const res = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store", ...(signal ? { signal } : {}) });
+          const res = await fetchJobFile(jobId, assetPath, sha, signal);
           if (!res.ok) throw await readErrorPayload(res, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
           const blob = await res.blob();
           if (signal?.aborted) throw signal.reason;
@@ -375,7 +385,7 @@ export async function downloadAiJobResult(
       if (reused) { group.forEach((path) => files.set(path, reused)); continue; }
       for (let attempt = 0; ; attempt++) {
         try {
-          const fileRes = await fetch(jobFileUrl(jobId, assetPath), { cache: "no-store", ...(options?.signal ? { signal: options.signal } : {}) });
+          const fileRes = await fetchJobFile(jobId, assetPath, assetByPath.get(assetPath)?.sha256, options?.signal);
           if (!fileRes.ok) throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
           const blob = await fileRes.blob();
           group.forEach((path) => files.set(path, blob));

@@ -11,12 +11,19 @@ const mocks = vi.hoisted(() => ({
   settingsError: false,
 }));
 vi.mock("@/lib/supabase/server", () => ({
+  // The file proxy verifies the session with getClaims only; derive it from the same signed-in fixture.
+  createClient: async () => ({ auth: { getClaims: async () => {
+    const user = (await mocks.getCurrentAdmin())?.user;
+    return { data: user ? { claims: { sub: user.id } } : null, error: null };
+  } } }),
   createAdminClient: () => ({ from: (table: string) => ({ select: () => ({ eq: () => ({
     single: async () => ({ data: mocks.settingsError ? null : { generate_cost: 2, revision_cost: 1, free_revisions_per_job: 2 }, error: mocks.settingsError ? new Error("unavailable") : null }),
     maybeSingle: async () => ({ data: table === "credit_balances" ? { balance: 3 } : null, error: null }),
     eq: () => ({ eq: () => ({ neq: async () => ({ count: mocks.freeRevisionCount, error: null }) }) }),
   }) }) }) }),
 }));
+
+vi.mock("@/lib/supabase/config", () => ({ hasSupabaseBrowserConfig: () => true }));
 
 vi.mock("@/lib/supabase/auth", () => ({
   getCurrentAdmin: mocks.getCurrentAdmin,
