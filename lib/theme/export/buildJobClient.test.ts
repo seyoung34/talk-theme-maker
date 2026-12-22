@@ -17,7 +17,7 @@ const builderConfig: BuilderConfig = {
 };
 
 describe("Cloud Run builder enqueue", () => {
-  it("isolates in-flight ID tokens per request, caches completed tokens and expires early", async () => {
+  it("shares in-flight ID tokens across requests, caches completed tokens and expires early", async () => {
     const keyPair = await crypto.subtle.generateKey(
       { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"],
     );
@@ -38,7 +38,7 @@ describe("Cloud Run builder enqueue", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ audience: "engine-audience", includeEmail: true });
     await call();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    clock.mockReturnValue(now + 51_000);
+    clock.mockReturnValue(now + 51_000); // exp(350s) - 5분 여유 = 50초
     await call();
     expect(fetchMock).toHaveBeenCalledTimes(4);
     clock.mockReturnValue(now);
@@ -49,7 +49,7 @@ describe("Cloud Run builder enqueue", () => {
       withWorkerRequestEnvironment({}, { waitUntil: vi.fn() }, call),
       withWorkerRequestEnvironment({}, { waitUntil: vi.fn() }, call),
     ]);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     invalidateImpersonatedIdToken(token);
   });
   it("does not treat a truncated execution search as absence", async () => {

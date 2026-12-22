@@ -15,15 +15,20 @@ const gcpRequestTimeoutMs = 30_000;
 const cloudRunRequestTimeoutMs = 15_000;
 const builderTokens = new Map<string, { token: string; expiresAt: number }>();
 const idTokens = new Map<string, { token: string; expiresAt: number }>();
-const idTokenRequests = new WeakMap<object, Map<string, Promise<string>>>();
+// Module scope on purpose: every request in the isolate shares one ID token issuance.
+const idTokenRequests = new Map<string, Promise<string>>();
+const idTokenMaxTtlMs = 55 * 60_000;
+const idTokenExpiryMarginMs = 5 * 60_000;
+const idTokenWaitTimeoutMs = 10_000;
+let oidcSigningKey: { material: string; key: CryptoKey } | null = null;
 
 export function invalidateImpersonatedIdToken(token: string) {
   for (const [key, entry] of idTokens) {
     if (entry.token === token) idTokens.delete(key);
   }
 }
-// Only completed token strings may cross requests. In-flight I/O belongs to the
-// initiating Worker request, so deduplication is keyed by its ExecutionContext.
+// Builder access tokens: only completed token strings cross requests. In-flight I/O
+// belongs to the initiating Worker request, so deduplication is keyed by its ExecutionContext.
 const builderTokenRequests = new WeakMap<object, Map<string, Promise<string>>>();
 
 /** Evict only the rejected token; never replay a possibly mutating request. */
@@ -287,36 +292,56 @@ export async function getImpersonatedIdToken(serviceAccount: string, config: Gcp
   const cached = idTokens.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.token;
   idTokens.delete(key);
-  let requests: Map<string, Promise<string>> | undefined;
+
+  // The wait is bounded because the request that started the issuance can be torn down
+  // before it settles. The pending timer also keeps the waiting request from being
+  // treated as hung by workerd.
+  for (let pending = idTokenRequests.get(key); pending; pending = idTokenRequests.get(key)) {
+    const token = await settledWithin(pending, idTokenWaitTimeoutMs);
+    if (token !== null) return token;
+    if (idTokenRequests.get(key) === pending) idTokenRequests.delete(key);
+  }
+
+  const task: Promise<string> = issueImpersonatedIdToken(key, serviceAccount, config, audience).finally(() => {
+    if (idTokenRequests.get(key) === task) idTokenRequests.delete(key);
+  });
+  idTokenRequests.set(key, task);
+  // Keep the issuing request alive for the other waiters even if its client disconnects.
   try {
     const context = workerRequestContext() ?? getCloudflareContext().ctx;
-    requests = idTokenRequests.get(context);
-    if (!requests) {
-      requests = new Map();
-      idTokenRequests.set(context, requests);
-    }
+    context.waitUntil(task.catch(() => {}));
   } catch {
-    // Node callers cannot share request-owned in-flight I/O.
+    // Local Node callers have no Worker request context.
   }
-  const existing = requests?.get(key);
-  if (existing) return existing;
-  const task = (async () => {
-    const oidc = await signCloudflareOidcToken(config);
-    const federated = await exchangeStsToken(config.wifAudience, oidc);
-    const token = await generateServiceAccountIdToken(serviceAccount, federated, audience);
-    let expiresAt = NaN;
-    try {
-      const payload = JSON.parse(atob(token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/")));
-      if (typeof payload.exp === "number") expiresAt = Math.min(Date.now() + 60_000, payload.exp * 1000 - 300_000);
-    } catch { /* Invalid expiry must never enter the cache. */ }
-    if (Number.isFinite(expiresAt) && expiresAt > Date.now()) {
-      if (idTokens.size >= 16) idTokens.delete(idTokens.keys().next().value!);
-      idTokens.set(key, { token, expiresAt });
+  return task;
+}
+
+/** Resolves to null when `task` has not settled in time; rejections pass through. */
+async function settledWithin(task: Promise<string>, timeoutMs: number): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([task, new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function issueImpersonatedIdToken(key: string, serviceAccount: string, config: GcpOidcConfig, audience: string) {
+  const oidc = await signCloudflareOidcToken(config);
+  const federated = await exchangeStsToken(config.wifAudience, oidc);
+  const token = await generateServiceAccountIdToken(serviceAccount, federated, audience);
+  let expiresAt = NaN;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/")));
+    if (typeof payload.exp === "number") {
+      expiresAt = Math.min(Date.now() + idTokenMaxTtlMs, payload.exp * 1000 - idTokenExpiryMarginMs);
     }
-    return token;
-  })();
-  requests?.set(key, task);
-  try { return await task; } finally { requests?.delete(key); }
+  } catch { /* Invalid expiry must never enter the cache. */ }
+  if (Number.isFinite(expiresAt) && expiresAt > Date.now()) {
+    if (idTokens.size >= 16) idTokens.delete(idTokens.keys().next().value!);
+    idTokens.set(key, { token, expiresAt });
+  }
+  return token;
 }
 
 async function generateServiceAccountIdToken(serviceAccount: string, federatedToken: string, audience: string) {
@@ -349,6 +374,15 @@ async function signCloudflareOidcToken(config: GcpOidcConfig) {
     exp: now + oidcTokenTtlSeconds,
   };
   const signingInput = `${base64UrlJson(header)}.${base64UrlJson(payload)}`;
+  const key = await importOidcSigningKey(privateJwk);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(signingInput));
+  return `${signingInput}.${base64UrlEncode(new Uint8Array(signature))}`;
+}
+
+/** Importing the RSA key costs CPU, so it is reused until the configured key changes. */
+async function importOidcSigningKey(privateJwk: OidcPrivateJwk) {
+  const material = JSON.stringify(privateJwk);
+  if (oidcSigningKey?.material === material) return oidcSigningKey.key;
   const key = await crypto.subtle.importKey(
     "jwk",
     privateJwk,
@@ -356,8 +390,8 @@ async function signCloudflareOidcToken(config: GcpOidcConfig) {
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(signingInput));
-  return `${signingInput}.${base64UrlEncode(new Uint8Array(signature))}`;
+  oidcSigningKey = { material, key };
+  return key;
 }
 
 async function exchangeStsToken(audience: string, subjectToken: string, signal?: AbortSignal) {

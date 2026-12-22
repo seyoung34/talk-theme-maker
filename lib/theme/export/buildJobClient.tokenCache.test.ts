@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getBuilderAccessToken, runBuilderJob, type BuilderConfig } from "./buildJobClient";
+import { getBuilderAccessToken, getImpersonatedIdToken, runBuilderJob, type BuilderConfig } from "./buildJobClient";
 
 const context = vi.hoisted(() => ({ current: {} as object }));
 vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: () => ({ ctx: context.current }) }));
@@ -81,5 +81,80 @@ describe("builder access token cache", () => {
     for (let i = 0; i < 17; i++) await getBuilderAccessToken({ ...config, builderServiceAccount: `builder-${i}@example.com` });
     await getBuilderAccessToken({ ...config, builderServiceAccount: "builder-0@example.com" });
     expect(fetchMock).toHaveBeenCalledTimes(36);
+  });
+});
+
+describe("impersonated ID token cache", () => {
+  const idToken = (lifetimeSeconds: number) =>
+    `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + lifetimeSeconds }))}.signature`;
+
+  async function idFixture() {
+    const base = await fixture();
+    const issued = idToken(3600);
+    const respond = async (url: RequestInfo | URL) =>
+      new Response(JSON.stringify(String(url).includes("sts.googleapis.com") ? { access_token: "federated" } : { token: issued }));
+    base.fetchMock.mockImplementation(respond);
+    return { ...base, issued, respond };
+  }
+
+  it("issues once for 20 concurrent requests and keeps the token for 55 minutes", async () => {
+    const { config, fetchMock, issued } = await idFixture();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const sign = vi.spyOn(crypto.subtle, "sign");
+    const calls = Array.from({ length: 20 }, () => {
+      context.current = { waitUntil: vi.fn() };
+      return getImpersonatedIdToken("invoker@test", config, "concurrent");
+    });
+    expect(new Set(await Promise.all(calls))).toEqual(new Set([issued]));
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const start = Date.now();
+    vi.setSystemTime(start + 54 * 60_000);
+    await getImpersonatedIdToken("invoker@test", config, "concurrent");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(start + 55 * 60_000 + 1_000);
+    await getImpersonatedIdToken("invoker@test", config, "concurrent");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    sign.mockRestore();
+  });
+
+  it("shares a failure with current waiters and retries on the next call", async () => {
+    const { config, fetchMock, issued } = await idFixture();
+    fetchMock.mockRejectedValueOnce(new Error("network"));
+    const call = () => getImpersonatedIdToken("invoker@test", config, "failure");
+    const results = await Promise.allSettled([call(), call()]);
+    expect(results.map((result) => result.status)).toEqual(["rejected", "rejected"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await call()).toBe(issued);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the issuing request alive and replaces an issuance that never settles", async () => {
+    const { config, fetchMock, issued, respond } = await idFixture();
+    let started!: () => void;
+    const requested = new Promise<void>((resolve) => { started = resolve; });
+    fetchMock.mockImplementationOnce(() => { started(); return new Promise<Response>(() => {}); });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const waitUntil = vi.fn();
+    context.current = { waitUntil };
+    void getImpersonatedIdToken("invoker@test", config, "stuck").catch(() => {});
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    const waiter = getImpersonatedIdToken("invoker@test", config, "stuck");
+    await requested;
+    fetchMock.mockImplementation(respond);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await waiter).toBe(issued);
+  });
+
+  it("imports the signing key once until the configured key changes", async () => {
+    const { config } = await idFixture();
+    const other = await idFixture();
+    const importKey = vi.spyOn(crypto.subtle, "importKey");
+    await getImpersonatedIdToken("invoker@test", config, "import-a");
+    await getImpersonatedIdToken("invoker@test", config, "import-b");
+    expect(importKey).toHaveBeenCalledTimes(1);
+    await getImpersonatedIdToken("invoker@test", other.config, "import-c");
+    expect(importKey).toHaveBeenCalledTimes(2);
+    importKey.mockRestore();
   });
 });
