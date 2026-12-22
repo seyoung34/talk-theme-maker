@@ -146,6 +146,39 @@ describe("impersonated ID token cache", () => {
     expect(await waiter).toBe(issued);
   });
 
+  // workerd가 발급 요청이 먼저 죽은 경우를 흉내낸다: 공유 Promise는 reject되지만 정리 콜백은 실행되지 않는다.
+  async function orphanIssuance(audience: string) {
+    const base = await idFixture();
+    base.fetchMock.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    let reject!: (error: Error) => void;
+    const orphan = new Promise<string>((_, fail) => { reject = fail; });
+    orphan.catch(() => {});
+    const cleanup = vi.spyOn(Promise.prototype, "finally").mockImplementationOnce(() => orphan);
+    const call = () => getImpersonatedIdToken("invoker@test", base.config, audience);
+    void call().catch(() => {});
+    cleanup.mockRestore();
+    // 재발급이 멈춘 응답을 가져가지 않도록, 죽을 발급이 STS 호출까지 간 뒤에 진행한다.
+    await vi.waitFor(() => expect(base.fetchMock).toHaveBeenCalledTimes(1));
+    return { ...base, call, die: () => reject(new Error("issuing request was canceled")) };
+  }
+
+  it("reissues once for all waiters when the issuing request dies without cleanup", async () => {
+    const { call, die, fetchMock, issued } = await orphanIssuance("orphan-waiters");
+    const waiters = Promise.all([call(), call(), call()]);
+    die();
+    expect(await waiters).toEqual([issued, issued, issued]);
+    expect(fetchMock).toHaveBeenCalledTimes(3); // 죽은 STS 1회 + 재발급 STS·IAM
+    expect(await call()).toBe(issued);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("recovers on the next request when nobody was waiting on the orphaned issuance", async () => {
+    const { call, die, fetchMock, issued } = await orphanIssuance("orphan-idle");
+    die();
+    expect(await call()).toBe(issued);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it("imports the signing key once until the configured key changes", async () => {
     const { config } = await idFixture();
     const other = await idFixture();

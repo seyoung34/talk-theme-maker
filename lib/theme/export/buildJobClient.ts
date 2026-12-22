@@ -17,6 +17,8 @@ const builderTokens = new Map<string, { token: string; expiresAt: number }>();
 const idTokens = new Map<string, { token: string; expiresAt: number }>();
 // Module scope on purpose: every request in the isolate shares one ID token issuance.
 const idTokenRequests = new Map<string, Promise<string>>();
+// Issuances whose own cleanup ran. A rejected one missing here was orphaned by its request.
+const finalizedIdTokenRequests = new WeakSet<Promise<string>>();
 const idTokenMaxTtlMs = 55 * 60_000;
 const idTokenExpiryMarginMs = 5 * 60_000;
 const idTokenWaitTimeoutMs = 10_000;
@@ -297,12 +299,20 @@ export async function getImpersonatedIdToken(serviceAccount: string, config: Gcp
   // before it settles. The pending timer also keeps the waiting request from being
   // treated as hung by workerd.
   for (let pending = idTokenRequests.get(key); pending; pending = idTokenRequests.get(key)) {
-    const token = await settledWithin(pending, idTokenWaitTimeoutMs);
+    let token: string | null = null;
+    try {
+      token = await settledWithin(pending, idTokenWaitTimeoutMs);
+    } catch (error) {
+      // A real issuance failure is shared with every waiter. If the issuing request died
+      // first, workerd rejects the wait without running its cleanup, so issue again here.
+      if (finalizedIdTokenRequests.has(pending)) throw error;
+    }
     if (token !== null) return token;
     if (idTokenRequests.get(key) === pending) idTokenRequests.delete(key);
   }
 
   const task: Promise<string> = issueImpersonatedIdToken(key, serviceAccount, config, audience).finally(() => {
+    finalizedIdTokenRequests.add(task);
     if (idTokenRequests.get(key) === task) idTokenRequests.delete(key);
   });
   idTokenRequests.set(key, task);
