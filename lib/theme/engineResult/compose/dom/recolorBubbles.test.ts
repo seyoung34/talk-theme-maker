@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
 import { createBubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder/geometry";
-import { recolorBubbles, canRecolorBubbles, recolorRoles } from "./recolorBubbles";
+import { recolorBubbles, canRecolorBubbles, getChangedRecolorRoles, recolorRoles } from "./recolorBubbles";
 vi.mock("@/lib/theme/bubbleBuilder/render", () => ({ generateBubbleAsset: vi.fn(async ({ spec, variant }) => ({ spec, warnings: [], asset: { platform: "ios", role: `bubble_${spec.side}_${variant === "first" ? 1 : 2}`, variant, file: new File([spec.design.fill], "bubble.png") } })) }));
 function source() {
  const draft = createEmptyRoleDraft();
@@ -55,4 +55,29 @@ it("renders an individual role override without recoloring its sibling", async (
  expect(calls[0][0].spec.design.fill).toBe("#123456");
  expect(calls[1][0].spec.design.fill).toBe(draft.bubble.designs.bubble_me_2!.design.fill);
  expect(result.bubble.bodyStyle).toEqual({ bubble_me_1: { fill: "#123456" } });
+});
+
+it("renders only roles whose result changes, and every role on reset", async () => {
+ const first = await recolorBubbles(source(), { me: { fill: "#000000" } });
+ expect(getChangedRecolorRoles(first, { me: { fill: "#000" } })).toEqual([]);
+ expect(getChangedRecolorRoles(first, { me: { fill: "#000000" }, bubble_you_2: { borderWidth: 3 } })).toEqual(["bubble_you_2"]);
+ expect(getChangedRecolorRoles(first, {})).toEqual(["bubble_me_1", "bubble_me_2"]);
+ expect(getChangedRecolorRoles(first, undefined)).toEqual([...recolorRoles]);
+ expect(getChangedRecolorRoles(source(), {})).toEqual([...recolorRoles]);
+});
+
+it("keeps untouched uploads and the side text color when only one role is rendered", async () => {
+ const draft = source();
+ draft.bubble.designs.bubble_me_1!.design.textColor = "#111111";
+ draft.bubble.designs.bubble_me_2!.design.textColor = "#111111";
+ const first = await recolorBubbles(draft);
+ const style = { bubble_me_1: { fill: "#000000" } };
+ const roles = getChangedRecolorRoles(first, style);
+ expect(roles).toEqual(["bubble_me_1"]);
+ const full = await recolorBubbles(first, style);
+ const partial = await recolorBubbles(first, style, roles, recolorRoles);
+ expect(partial.colors).toEqual(full.colors);
+ expect(partial.uploads.bubble_me_2![0].file).toBe(first.uploads.bubble_me_2![0].file);
+ expect(partial.uploads.bubble_you_1![0].file).toBe(first.uploads.bubble_you_1![0].file);
+ expect(partial.bubble.bodyStyle).toEqual(style);
 });
