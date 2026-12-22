@@ -28,7 +28,9 @@ import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigi
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
 type UseEditorBootstrapOptions = {
-  onTemplateAiRestored?: (templateId: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => void;
+  onTemplateAiRestored?: (templateId: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => boolean | void;
+  /** AI 패널의 로딩·재시도 표시를 연다. 받은 결과는 이 세션으로 넘겨 다시 받지 않는다. */
+  beginAiRestore?: (jobId: string, retry: () => void) => import("./useAiJob").AiRestoreSession;
   enabled?: boolean;
   hydratePreviewUploads: (uploadRefs: RemoteSlotUploads, slotIds: string[], onProgress: (completed: number, total: number) => void) => Promise<SlotUploads>;
   mode: "user" | "admin";
@@ -64,6 +66,7 @@ export function useEditorBootstrap({
   mode,
   onRestored,
   onTemplateAiRestored,
+  beginAiRestore,
   onRecoveryRestored,
   requestAutosaveDecision,
   onAutosaveArmed,
@@ -403,9 +406,16 @@ export function useEditorBootstrap({
         });
         setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 불러왔습니다.` });
         if (savedTemplate.aiJobId && !new URL(window.location.href).searchParams.has("aiJob")) {
-          void restoreTemplateAiProject(savedTemplate.aiJobId, startPlatform, savedTemplate.templateId).then(aiProject => {
-            if (active && aiProject) onTemplateAiRestored?.(savedTemplate.id, aiProject);
-          });
+          const aiJobId = savedTemplate.aiJobId;
+          const restoreAi = () => {
+            const session = beginAiRestore?.(aiJobId, restoreAi);
+            void restoreTemplateAiProject(aiJobId, startPlatform, savedTemplate.templateId, session ? { signal: session.signal, onFile: session.onFile } : undefined).then(restored => {
+              // 그사이 다른 작업으로 넘어갔으면 결과를 버린다.
+              if (!active || onTemplateAiRestored?.(savedTemplate.id, restored.project) === false) session?.cancel();
+              else session?.done(restored);
+            }, () => session?.fail());
+          };
+          restoreAi();
         }
       } catch (error) {
         console.error(error);
@@ -423,7 +433,7 @@ export function useEditorBootstrap({
         if (active) onAutosaveArmed(autosaveExpectedUpdatedAt);
       });
     return () => { active = false; };
-  }, [enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
+  }, [beginAiRestore, enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
     requestAutosaveDecision, resumeToken, roleDraftEnabled, setInitialLoadState, setNotice, systemVariantTimeoutMs,
   ]);
 }

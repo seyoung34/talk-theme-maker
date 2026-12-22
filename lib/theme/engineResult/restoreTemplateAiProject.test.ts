@@ -11,15 +11,17 @@ it("restores panel metadata and original baseline without receiving the saved dr
   mocks.download.mockResolvedValue({ manifest: fixture, files: new Map() });
   mocks.assemble.mockResolvedValue({ ok: true, manifest: fixture, roleDraft: {} });
   const panel = await restoreTemplateAiProject(fixture.jobId, "ios", "basic");
-  expect(panel).toMatchObject({ jobId: fixture.jobId, prompt: "고양이", baseline: { bubble_me_1: "original" } });
+  expect(panel.project).toMatchObject({ jobId: fixture.jobId, prompt: "고양이", baseline: { bubble_me_1: "original" } });
+  expect(panel.files).toBeInstanceOf(Map);
+  expect(mocks.download).toHaveBeenCalledTimes(1);
 });
-it.each([403, 404, 500])("silently skips inaccessible metadata (%s)", async status => {
+it.each([403, 404, 500])("rejects inaccessible metadata so the panel can offer a retry (%s)", async status => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status })));
-  expect(await restoreTemplateAiProject("job", "ios", "basic")).toBeUndefined();
+  await expect(restoreTemplateAiProject("job", "ios", "basic")).rejects.toThrow();
   expect(mocks.download).not.toHaveBeenCalled();
 });
-it("silently skips expired engine files", async () => {
+it("rejects expired engine files", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ engineJobId: "job" })));
   mocks.download.mockRejectedValue(new Error("expired"));
-  expect(await restoreTemplateAiProject("job", "ios", "basic")).toBeUndefined();
+  await expect(restoreTemplateAiProject("job", "ios", "basic")).rejects.toThrow("expired");
 });

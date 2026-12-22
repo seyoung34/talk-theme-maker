@@ -246,7 +246,7 @@ describe("useAiJob", () => {
     if (offline) vi.mocked(client.downloadAiJobResult).mockRejectedValue(new Error("offline"));
     else vi.mocked(client.downloadAiJobResult).mockResolvedValue({ manifest: { jobId: saved.jobId, plan: { titleKo: "고양이" } }, files: new Map(), changes: null } as never);
     const { result } = renderHook(() => useAiJob({ restoredProject: saved, panelOpen: true }));
-    await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("saved-job", { signal: expect.any(AbortSignal) }));
+    await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("saved-job", expect.objectContaining({ signal: expect.any(AbortSignal) })));
     expect(result.current.submittedRequest).toMatchObject({ concept: saved.prompt, quality: 4 });
     expect(result.current.lastJobId).toBe("saved-job");
     if (!offline) await waitFor(() => expect(result.current.staged?.jobId).toBe("saved-job"));
@@ -272,7 +272,7 @@ describe("useAiJob", () => {
     expect(result.current.staged).toBeNull();
     expect(result.current.lastJobId).toBe(nextJobId ?? null);
     if (nextJobId) {
-      await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("job-b", { signal: expect.any(AbortSignal) }));
+      await waitFor(() => expect(client.downloadAiJobResult).toHaveBeenCalledWith("job-b", expect.objectContaining({ signal: expect.any(AbortSignal) })));
       expect(result.current.submittedRequest?.concept).toBe("프로젝트 B");
       // Applied restore state suppresses a ready badge after B eventually loads.
       expect(result.current.progress.state).toBe("idle");

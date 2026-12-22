@@ -1,7 +1,8 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-const download = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/theme/engineResult/client", () => ({ downloadAiJobResult:download }));
+// `download`는 상세 확인을 통과한 뒤의 파일 다운로드, `manifest`는 매니페스트 요청을 센다.
+const { download, manifest: manifestRequest } = vi.hoisted(() => ({ download: vi.fn(), manifest: vi.fn() }));
+vi.mock("@/lib/theme/engineResult/client", () => ({ downloadAiJobResult: async (id: string, options: { beforeFiles?: () => Promise<unknown> }) => { manifestRequest(id, options); await options.beforeFiles?.(); return download(id, options); } }));
 import { useAiHistoryResume } from "./useAiHistoryResume";
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState({},"","/"); vi.clearAllMocks(); });
 it("restores server concept and user thread through the existing apply path", async () => {
@@ -67,4 +68,15 @@ it("does not prompt confirm after the effect is cancelled", async () => {
   resolveFetch(Response.json({ engineJobId:"engine-cancel",concept:"취소됨",thread:[] }));
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(confirmOverwrite).not.toHaveBeenCalled();
+});
+it("starts the manifest without waiting for the detail response, and fetches no files before it", async () => {
+  window.history.replaceState({},"","/edit?aiJob=parallel");
+  let resolveDetail!: (value: Response) => void;
+  vi.stubGlobal("fetch",vi.fn().mockImplementation(() => new Promise<Response>(resolve => { resolveDetail = resolve; })));
+  download.mockResolvedValue({ manifest:{}, files:new Map() });
+  renderHook(() => useAiHistoryResume({ ready:true,apply:vi.fn().mockResolvedValue({ ok:true }),notice:vi.fn(),platform:"android" }));
+  await waitFor(() => expect(manifestRequest).toHaveBeenCalledWith("parallel", expect.objectContaining({ priorityPlatform:"android" })));
+  expect(download).not.toHaveBeenCalled();
+  resolveDetail(Response.json({ engineJobId:"parallel",concept:"x",thread:[] }));
+  await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
 });

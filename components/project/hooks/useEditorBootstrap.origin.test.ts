@@ -87,7 +87,7 @@ function lastOrigin(options: ReturnType<typeof createOptions>) {
 }
 
 beforeEach(() => {
-  restoreTemplateAiProject.mockReset().mockResolvedValue(undefined);
+  restoreTemplateAiProject.mockReset().mockRejectedValue(new Error("gone"));
   takeTemplateStartPayload.mockReset();
   readAutosaveDraft.mockReset().mockResolvedValue(null);
   getUserTemplate.mockReset();
@@ -100,7 +100,7 @@ describe("useEditorBootstrap 시스템 템플릿 출처 복원", () => {
     takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1" });
     const record = { ...userTemplateRecord(), aiJobId: "engine", colors: { "android-main-background": "#123456" } };
     getUserTemplate.mockResolvedValue(record);
-    restoreTemplateAiProject.mockResolvedValue(panel);
+    restoreTemplateAiProject.mockResolvedValue({ project: panel, manifest: {}, files: new Map() });
     const onTemplateAiRestored = vi.fn();
     const options = { ...createOptions(), onTemplateAiRestored };
     renderHook(() => useEditorBootstrap(options as never));

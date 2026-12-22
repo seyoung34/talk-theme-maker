@@ -1,5 +1,6 @@
 "use client";
 
+import { clearAiAssetCache } from "@/lib/theme/engineResult/assetCache";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -78,6 +79,7 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
       setSignOutError("로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       return;
     }
+    await clearAiAssetCache();
     setSession({ user: null, isAdmin: false });
     setShowSignOutConfirm(false);
     router.replace("/login");

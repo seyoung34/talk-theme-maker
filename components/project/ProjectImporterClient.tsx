@@ -340,6 +340,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     apply: aiResultApply.applyEngineResult,
     notice: message => setNotice({ tone: "info", message }),
     currentJobId: () => aiProjectRef.current?.jobId,
+    platform,
+    beginRestore: aiJob.beginRestore,
     hasLocalEdits: () => {
       const current = getRoleDraft();
       if (!current) return false;
@@ -417,10 +419,14 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
 
   const handleTemplateAiRestored = useLatestCallback((id: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => {
-    if (activeUserTemplate?.id === id && !aiProjectRef.current) changeAiProject(project);
+    if (activeUserTemplate?.id !== id || aiProjectRef.current) return false;
+    changeAiProject(project);
+    return true;
   });
+  const beginAiRestore = useLatestCallback((jobId: string, retry: () => void) => aiJob.beginRestore(jobId, retry));
   useEditorBootstrap({
     onTemplateAiRestored: handleTemplateAiRestored,
+    beginAiRestore,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
     mode,
@@ -445,6 +451,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     nav.resetSelectionMemory();
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();
+    aiJob.cancelRestore();
     changeAiProject(undefined);
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });
