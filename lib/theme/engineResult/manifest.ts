@@ -39,6 +39,8 @@ export type EngineResultAsset = {
   mediaType: "image/png" | "application/json";
   bytes: number;
   sha256: string;
+  signedUrl?: string;
+  signedUrlExpiresAt?: string;
   width?: number;
   height?: number;
 };
@@ -392,6 +394,8 @@ function readAsset(value: unknown, path: string, issues: IssueList): EngineResul
   if (assetPath === undefined || kind === undefined || mediaType === undefined || bytes === undefined || sha256 === undefined) return undefined;
   return {
     path: assetPath, kind, mediaType, bytes, sha256,
+    ...(typeof raw.signedUrl === "string" && raw.signedUrl.length <= 16384 ? { signedUrl: raw.signedUrl } : {}),
+    ...(typeof raw.signedUrlExpiresAt === "string" && raw.signedUrlExpiresAt.length <= 64 ? { signedUrlExpiresAt: raw.signedUrlExpiresAt } : {}),
     ...(assetId !== undefined ? { assetId } : {}),
     ...(width !== undefined ? { width } : {}),
     ...(height !== undefined ? { height } : {}),

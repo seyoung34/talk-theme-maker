@@ -16,7 +16,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function getManifest(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
 
@@ -56,4 +56,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (error) {
     return engineFetchError(error);
   }
+}
+
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const response = await getManifest(request, context);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
