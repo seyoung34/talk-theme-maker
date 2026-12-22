@@ -45,6 +45,7 @@ describe("AI job file proxy", () => {
     const response = await get();
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, max-age=3600");
+    expect(response.headers.get("Vary")).toBe("Cookie");
     expect(await response.text()).toBe("png");
     expect(auth.getClaims).toHaveBeenCalledTimes(1);
     expect(auth.getUser).not.toHaveBeenCalled();

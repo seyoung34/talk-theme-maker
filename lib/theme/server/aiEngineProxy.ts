@@ -245,6 +245,8 @@ export function safeEngineFile(response: Response, options: { cacheControl?: str
   })) ?? null;
   const headers = new Headers({ "Content-Type": safe ? type : "application/octet-stream", "Cache-Control": options.cacheControl ?? "private, no-store", "X-Content-Type-Options": "nosniff" });
   if (!safe) headers.set("Content-Disposition", "attachment");
+  // 브라우저 캐시를 허용할 때는 로그아웃·계정 전환 뒤에 이전 세션의 응답을 재사용하지 않게 한다.
+  if (options.cacheControl) headers.set("Vary", "Cookie");
   return new Response(stream, { status: 200, headers });
 }
 
