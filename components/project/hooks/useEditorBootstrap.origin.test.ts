@@ -109,6 +109,47 @@ describe("useEditorBootstrap 시스템 템플릿 출처 복원", () => {
     expect(options.onRestored.mock.calls.at(-1)?.[0].draft.colors).toEqual(expect.objectContaining(record.colors));
     expect(options.requestAutosaveDecision).not.toHaveBeenCalled();
   });
+  const restoreOptions = () => {
+    takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1" });
+    getUserTemplate.mockResolvedValue({ ...userTemplateRecord(), aiJobId: "engine" });
+    const session = { signal: new AbortController().signal, onFile: vi.fn(), done: vi.fn(), fail: vi.fn(), cancel: vi.fn() };
+    const current = { id: "user-template:1" };
+    const beginAiRestore = vi.fn((...args: [string, () => void]) => { void args; return session; });
+    const options = { ...createOptions(), beginAiRestore, isActiveUserTemplate: (id: string) => id === current.id, onTemplateAiRestored: vi.fn() };
+    return { session, current, beginAiRestore, options };
+  };
+
+  it("cancels an in-flight AI restore when the effect is cleaned up", async () => {
+    const { session, options } = restoreOptions();
+    restoreTemplateAiProject.mockReturnValue(new Promise(() => {}));
+    const { unmount } = renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(restoreTemplateAiProject).toHaveBeenCalled());
+    unmount();
+    expect(session.cancel).toHaveBeenCalled();
+  });
+
+  it("drops a late AI restore failure after another template is open", async () => {
+    const { session, current, options } = restoreOptions();
+    let reject!: (error: Error) => void;
+    restoreTemplateAiProject.mockReturnValue(new Promise((_resolve, fail) => { reject = fail; }));
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(restoreTemplateAiProject).toHaveBeenCalled());
+    current.id = "user-template:2";
+    reject(new Error("offline"));
+    await waitFor(() => expect(session.cancel).toHaveBeenCalled());
+    expect(session.fail).not.toHaveBeenCalled();
+  });
+
+  it("ignores an AI restore retry after another template is open", async () => {
+    const { session, current, beginAiRestore, options } = restoreOptions();
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(session.fail).toHaveBeenCalled());
+    current.id = "user-template:2";
+    beginAiRestore.mock.calls[0][1]();
+    expect(beginAiRestore).toHaveBeenCalledTimes(1);
+    expect(restoreTemplateAiProject).toHaveBeenCalledTimes(1);
+    expect(session.cancel).toHaveBeenCalled();
+  });
   it("keeps template bootstrap successful when linked AI metadata is unavailable", async () => {
     takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1" });
     getUserTemplate.mockResolvedValue({ ...userTemplateRecord(), aiJobId: "gone" });

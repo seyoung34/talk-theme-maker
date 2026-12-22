@@ -29,6 +29,8 @@ import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
 type UseEditorBootstrapOptions = {
   onTemplateAiRestored?: (templateId: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => boolean | void;
+  /** 그 내 템플릿이 아직 편집 중인가. 다른 작업으로 넘어간 뒤의 지연 결과·재시도를 버리는 데 쓴다. */
+  isActiveUserTemplate?: (templateId: string) => boolean;
   /** AI 패널의 로딩·재시도 표시를 연다. 받은 결과는 이 세션으로 넘겨 다시 받지 않는다. */
   beginAiRestore?: (jobId: string, retry: () => void) => import("./useAiJob").AiRestoreSession;
   enabled?: boolean;
@@ -67,6 +69,7 @@ export function useEditorBootstrap({
   onRestored,
   onTemplateAiRestored,
   beginAiRestore,
+  isActiveUserTemplate,
   onRecoveryRestored,
   requestAutosaveDecision,
   onAutosaveArmed,
@@ -80,6 +83,7 @@ export function useEditorBootstrap({
   useEffect(() => {
     if (!enabled) return;
     let active = true;
+    let restoreSession: import("./useAiJob").AiRestoreSession | undefined;
     const payload = takeTemplateStartPayload(mode);
     const resumedAfterReload = isPageReload();
     // 부트스트랩이 끝나고 자동 저장을 켤 때 넘길 기준선. 이어받은 경우에만 값이 생긴다.
@@ -407,13 +411,19 @@ export function useEditorBootstrap({
         setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 불러왔습니다.` });
         if (savedTemplate.aiJobId && !new URL(window.location.href).searchParams.has("aiJob")) {
           const aiJobId = savedTemplate.aiJobId;
-          const restoreAi = () => {
-            const session = beginAiRestore?.(aiJobId, restoreAi);
+          const isStale = () => !active || isActiveUserTemplate?.(savedTemplate.id) === false;
+          const restoreAi = (retry = false) => {
+            if (retry && isStale()) {
+              restoreSession?.cancel();
+              return;
+            }
+            const session = beginAiRestore?.(aiJobId, () => restoreAi(true));
+            restoreSession = session;
             void restoreTemplateAiProject(aiJobId, startPlatform, savedTemplate.templateId, session ? { signal: session.signal, onFile: session.onFile } : undefined).then(restored => {
               // 그사이 다른 작업으로 넘어갔으면 결과를 버린다.
-              if (!active || onTemplateAiRestored?.(savedTemplate.id, restored.project) === false) session?.cancel();
+              if (isStale() || onTemplateAiRestored?.(savedTemplate.id, restored.project) === false) session?.cancel();
               else session?.done(restored);
-            }, () => session?.fail());
+            }, () => { if (isStale()) session?.cancel(); else session?.fail(); });
           };
           restoreAi();
         }
@@ -432,8 +442,12 @@ export function useEditorBootstrap({
         }
         if (active) onAutosaveArmed(autosaveExpectedUpdatedAt);
       });
-    return () => { active = false; };
-  }, [beginAiRestore, enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
+    return () => {
+      active = false;
+      // 버려질 복원이 로딩·오류 표시와 전송 차단을 남기지 않게 한다(끝난 세션에는 아무 일도 없다).
+      restoreSession?.cancel();
+    };
+  }, [isActiveUserTemplate, beginAiRestore, enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
     requestAutosaveDecision, resumeToken, roleDraftEnabled, setInitialLoadState, setNotice, systemVariantTimeoutMs,
   ]);
 }

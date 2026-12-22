@@ -63,6 +63,29 @@ describe("AI asset cache", () => {
     expect(await next.get("late")).toBeUndefined();
   });
 
+  it("invalidates an open handle when another tab signs out", async () => {
+    const cache = (await openAiAssetCache())!;
+    await cache.put("sha", new Blob(["a"]));
+    vi.resetModules();
+    const otherTab = await import("./assetCache");
+    await otherTab.clearAiAssetCache();
+    // 같은 계정으로 다시 로그인한 탭이 새로 채워도 예전 핸들은 읽지 못한다.
+    await (await otherTab.openAiAssetCache())!.put("sha", new Blob(["new"]));
+    expect(await cache.get("sha")).toBeUndefined();
+    await cache.put("late", new Blob(["b"]));
+    expect(await (await otherTab.openAiAssetCache())!.get("late")).toBeUndefined();
+  });
+
+  it("invalidates an open handle when the signed-in account changes", async () => {
+    const cache = (await openAiAssetCache())!;
+    await cache.put("sha", new Blob(["a"]));
+    session.userId = "user-b";
+    expect(await cache.get("sha")).toBeUndefined();
+    await cache.put("late", new Blob(["b"]));
+    session.userId = "user-a";
+    expect(await (await openAiAssetCache())!.get("late")).toBeUndefined();
+  });
+
   it("evicts the least recently used entries over the count limit", async () => {
     AI_ASSET_CACHE_LIMITS.entries = 2;
     const cache = (await openAiAssetCache())!;

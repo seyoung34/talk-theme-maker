@@ -17,6 +17,17 @@ type Stored = { buffer: ArrayBuffer; type: string };
 
 /** 비우기 뒤에 늦게 도착한 쓰기를 버린다. */
 let epoch = 0;
+/** 다른 탭의 비우기도 알 수 있게 `localStorage`에 두는 무효화 버전. */
+const VERSION_KEY = "talktheme-ai-assets:version";
+function sharedVersion(): string | null {
+  try { return localStorage.getItem(VERSION_KEY); } catch { return null; }
+}
+async function currentUserId(): Promise<string | undefined> {
+  try {
+    // 쿠키의 세션만 읽는다(서버 확인 없음). 접근 권한은 매니페스트 요청이 이미 확인한다.
+    return (await createClient().auth.getSession()).data.session?.user.id;
+  } catch { return undefined; }
+}
 let lastUsedAt = 0;
 const nextUsedAt = () => (lastUsedAt = Math.max(Date.now(), lastUsedAt + 1));
 
@@ -73,36 +84,39 @@ function trim(data: IDBObjectStore, meta: IDBObjectStore) {
 export async function openAiAssetCache(): Promise<AiAssetCache | undefined> {
   if (typeof indexedDB === "undefined") return undefined;
   const startedAt = epoch;
-  let userId: string | undefined;
-  try {
-    // 쿠키의 세션만 읽는다(서버 확인 없음). 접근 권한은 매니페스트 요청이 이미 확인한다.
-    userId = (await createClient().auth.getSession()).data.session?.user.id;
-  } catch { return undefined; }
+  const startedVersion = sharedVersion();
+  const userId = await currentUserId();
   if (!userId) return undefined;
+  const isCleared = () => startedAt !== epoch || startedVersion !== sharedVersion();
+  // 다른 탭에서 로그아웃하거나 계정을 바꾸면 이 핸들은 더 읽지도 쓰지도 않는다.
+  const isInvalid = async () => isCleared() || (await currentUserId()) !== userId;
   const keyOf = (sha: string) => `${userId}:${sha}`;
   return {
     async get(sha) {
       try {
+        if (await isInvalid()) return undefined;
         const key = keyOf(sha);
         const stored = await transact<Stored>("readwrite", (data, meta, done) => {
           const request = data.get(key);
           request.onsuccess = () => {
             const value = request.result as Stored | undefined;
-            if (!value) return;
+            if (!value || isCleared()) return;
             done(value);
             meta.put({ key, bytes: value.buffer.byteLength, usedAt: nextUsedAt() } satisfies Meta);
           };
         });
-        return stored && startedAt === epoch ? new Blob([stored.buffer], { type: stored.type }) : undefined;
+        return stored && !(await isInvalid()) ? new Blob([stored.buffer], { type: stored.type }) : undefined;
       } catch { return undefined; }
     },
     async put(sha, blob) {
       try {
         if (blob.size > AI_ASSET_CACHE_LIMITS.bytes) return;
         const buffer = await blob.arrayBuffer();
-        if (startedAt !== epoch) return;
+        if (await isInvalid()) return;
         const key = keyOf(sha);
         await transact("readwrite", (data, meta) => {
+          // DB를 여는 사이의 비우기. 이 뒤의 비우기는 트랜잭션 순서상 이 쓰기를 지운다.
+          if (isCleared()) return;
           data.put({ buffer, type: blob.type } satisfies Stored, key);
           meta.put({ key, bytes: buffer.byteLength, usedAt: nextUsedAt() } satisfies Meta);
           trim(data, meta);
@@ -115,6 +129,7 @@ export async function openAiAssetCache(): Promise<AiAssetCache | undefined> {
 /** 로그아웃·탈퇴 때 모든 계정의 캐시를 비운다. */
 export async function clearAiAssetCache(): Promise<void> {
   epoch += 1;
+  try { localStorage.setItem(VERSION_KEY, `${Date.now()}:${Math.random()}`); } catch { /* 저장소가 막히면 이 탭만 무효화된다. */ }
   if (typeof indexedDB === "undefined") return;
   try {
     await transact("readwrite", (data, meta) => { data.clear(); meta.clear(); });
