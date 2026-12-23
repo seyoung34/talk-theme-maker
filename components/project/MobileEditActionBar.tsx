@@ -5,6 +5,7 @@ import { AiReadyCallout } from "./AiReadyCallout";
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { MobileEditorMenu } from "./MobileEditorMenu";
+import { MobileFullscreenButton } from "./MobileFullscreenButton";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
 
@@ -74,6 +75,7 @@ export function MobileEditActionBar({
           </div>
 
           <div className="flex min-w-0 shrink-0 justify-end gap-1.5">
+            <MobileFullscreenButton tabIndex={hiddenTabIndex} className="grid size-11 shrink-0 place-items-center rounded-xl text-tt-ink transition hover:bg-tt-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" />
             {aiControl ? <div className="relative"><AiReadyCallout onVisibilityChange={setCalloutVisible} placement="below" resultKey={visible ? aiControl.resultKey : undefined} open={Boolean(aiControl.open)} onOpen={aiControl.onOpen} /><button type="button" onClick={aiControl.onOpen} aria-pressed={Boolean(aiControl.open)} data-active={Boolean(aiControl.open)} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} tabIndex={hiddenTabIndex} className="data-[active=true]:bg-tt-ink data-[active=true]:text-tt-surface relative grid size-11 shrink-0 place-items-center rounded-xl text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button></div> : null}
             <MobileEditorMenu platformControl={platformControl} isAdminMode={isAdminMode} isSaving={isSaving} isExporting={isPreparingExport || isExporting} onSave={onSave} onExport={onExport} tabIndex={hiddenTabIndex} />
           </div>

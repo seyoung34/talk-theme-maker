@@ -75,7 +75,7 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
       role="dialog"
       aria-label="외부 브라우저 안내"
       // 동의 배너가 미결정이면 숨기고, 표시 후에도 z-90으로 저장·내보내기 모달(z-100/101) 아래에 둔다.
-      className="fixed inset-x-4 bottom-4 z-[90] mx-auto max-w-xl rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-4 shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:px-5"
+      className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[90] mx-auto max-w-xl rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-4 shadow-[0_12px_28px_rgba(0,0,0,0.16)] sm:px-5"
     >
       <button type="button" onClick={dismiss} className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full text-[var(--tt-ink-muted)] transition hover:bg-white hover:text-[var(--tt-link)]" aria-label="외부 브라우저 안내 닫기">
         <X size={16} aria-hidden="true" />

@@ -17,7 +17,7 @@ export function InitialTemplateLoadingPanel({
   return (
     // 로딩 표시는 한 화면을 넘지 않는다. `h-full`은 부모가 `min-h`만 가져서 auto로 풀리고, 그러면
     // 아래 스켈레톤 높이만큼 화면이 늘어나 로딩 중에 스크롤이 생겼다. 편집 화면과 같은 높이 계산을 쓴다.
-    <div className="grid h-[calc(100dvh-1.5rem)] place-items-center px-5 md:h-[calc(100dvh-2rem)] lg:h-full">
+    <div className="grid h-[calc(var(--tt-dvh)-1.5rem)] place-items-center px-5 md:h-[calc(var(--tt-dvh)-2rem)] lg:h-full">
       <section className="grid max-h-full w-full max-w-3xl gap-5 overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-white/95 p-6 shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--tt-ink-muted)]">Loading template</p>
@@ -55,7 +55,7 @@ export function InitialTemplateLoadingPanel({
 export function InitialTemplateErrorPanel({ message, onStartDefault }: { message: string; onStartDefault: () => void }) {
   return (
     // 로딩 화면과 같은 높이 계산을 쓴다. `h-full`은 부모의 `min-h` 아래에서 auto로 풀려 가운데 정렬이 무너진다.
-    <div className="grid h-[calc(100dvh-1.5rem)] place-items-center px-5 md:h-[calc(100dvh-2rem)] lg:h-full">
+    <div className="grid h-[calc(var(--tt-dvh)-1.5rem)] place-items-center px-5 md:h-[calc(var(--tt-dvh)-2rem)] lg:h-full">
       <section className="grid w-full max-w-xl gap-4 rounded-[18px] border border-rose-100 bg-white p-6 shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--tt-ink)]">Template load failed</p>

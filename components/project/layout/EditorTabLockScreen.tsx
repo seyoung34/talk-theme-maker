@@ -6,7 +6,7 @@ type Status = "pending" | "blocked" | "acquired" | string;
 export function editorTabLockScreen(status: Status, isAdminMode: boolean, onLeave: () => void): ReactNode | null {
   if (status === "blocked") {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-tt-canvas p-5 text-tt-ink">
+      <main className="grid min-h-[var(--tt-dvh)] place-items-center bg-tt-canvas p-5 text-tt-ink">
         <section className="w-full max-w-md rounded-[28px] border border-[#dbe3ed] bg-white p-6 text-center shadow-[0_24px_72px_rgba(15,23,42,0.12)]">
           <h1 className="text-xl font-black">다른 탭에서 편집 중입니다.</h1>
           <p className="mt-3 text-sm font-semibold leading-6 text-[#64748b]">
@@ -21,7 +21,7 @@ export function editorTabLockScreen(status: Status, isAdminMode: boolean, onLeav
   }
   if (status === "pending") {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-tt-canvas p-5 text-tt-ink">
+      <main className="grid min-h-[var(--tt-dvh)] place-items-center bg-tt-canvas p-5 text-tt-ink">
         <p className="text-sm font-bold text-[#64748b]">편집기를 준비하는 중입니다.</p>
       </main>
     );
