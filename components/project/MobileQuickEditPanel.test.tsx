@@ -9,6 +9,8 @@ import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { disabledImageCandidateId, getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 
+vi.mock("@/components/project/slot-editor/LazyBubbleEditor", () => ({ LazyMobileBubbleEditor: () => <div data-testid="bubble-editor" /> }));
+
 /**
  * 추천 에셋은 24개씩 커서로 끊어 온다. 모바일 패널에는 커서를 소비할 UI가 없어서
  * 첫 페이지 밖의 후보에 **도달할 방법이 아예 없었다** — 데스크탑에만 "더 보기"가 있었다.
@@ -41,6 +43,8 @@ function adminAssetsFor(slotRole: string, count: number): Array<AdminAssetCandid
 
 type Overrides = {
   bubbleColorAction?: React.ReactNode;
+  showBubbleEditor?: boolean;
+  pairedBubbleSlot?: typeof tabIconSlot;
   slot?: typeof tabIconSlot;
   hasMoreAdminAssets?: boolean;
   isLoadingAdminAssets?: boolean;
@@ -75,7 +79,8 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       templateId="basic"
       template={template}
       platform="android"
-      selectedBubbleSlot={null}
+      selectedBubbleSlot={overrides.showBubbleEditor ? "mine" as NonNullable<React.ComponentProps<typeof MobileQuickEditPanel>["selectedBubbleSlot"]> : null}
+      pairedBubbleSlot={overrides.pairedBubbleSlot}
       isAutoColor={overrides.isAutoColor ?? false}
       canApplyAutoColor={overrides.canApplyAutoColor ?? true}
       canApplyAutoColorToAll
@@ -110,11 +115,15 @@ function renderPanel(overrides: Overrides = {}) {
   };
 }
 
-it("places the bubble color action after the bubble editing actions", () => {
-  renderPanel({ slot: bubbleSlot, bubbleColorAction: <button>말풍선 색</button> });
+it("places builder and copy before the editor and color after it", () => {
+  renderPanel({ slot: bubbleSlot, showBubbleEditor: true, pairedBubbleSlot: bubbleSlot, bubbleColorAction: <button>말풍선 색</button> });
   const builder = screen.getByRole("button", { name: "나만의 말풍선 만들기" });
+  const copy = screen.getByRole("button", { name: "같은 말풍선 적용" });
+  const editor = screen.getByTestId("bubble-editor");
   const color = screen.getByRole("button", { name: "말풍선 색" });
-  expect(builder.compareDocumentPosition(color) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(builder.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(copy.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(editor.compareDocumentPosition(color) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   cleanup();
 });
 
