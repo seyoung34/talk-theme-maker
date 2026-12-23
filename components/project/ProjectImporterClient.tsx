@@ -1,7 +1,7 @@
 "use client";
 import { captureBaseline, userModifiedRoles } from "@/lib/theme/engineResult/aiProject";
 import { BubbleBodyStylePanel } from "./BubbleBodyStylePanel";
-import { canRecolorBubbles, recolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
+import { canRecolorBubbles, getChangedRecolorRoles, recolorBubbles, recolorRoles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import { isBubbleBodyRole, type BubbleBodyRole, type BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
 import { isCanonicalRole } from "@/lib/theme/role/registry";
 import { projectDraftToPlatform } from "@/lib/theme/role/projection";
@@ -577,7 +577,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     const currentView = getDraft();
     const current = getRoleDraft();
     if (!current || isPlatformSwitchBusy()) throw new Error("busy");
-    const next = await recolorBubbles(current, style);
+    const next = await recolorBubbles(current, style, getChangedRecolorRoles(current, style), recolorRoles);
     if (getDraft() !== currentView) throw new Error("stale");
     seedRoleDraft(next); replaceDraft(projectDraftToPlatform(next, platform).draft);
     if (aiProject) {
