@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
+import { useExitFullscreenOnLeave } from "@/components/project/MobileFullscreenButton";
 import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowser";
 import type { PendingBubbleCopy } from "@/components/project/dialogs/BubbleCopyConfirmDialog";
 import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/components/project/dialogs/InitialTemplatePanels";
@@ -119,6 +120,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [inAppBrowser, setInAppBrowser] = useState<InAppBrowser | null>(null);
   const [inAppExportGateOpen, setInAppExportGateOpen] = useState(false);
   const inAppExportAcknowledgedRef = useRef(false);
+  useExitFullscreenOnLeave();
   useEffect(() => {
     setInAppBrowser(detectInAppBrowser(navigator.userAgent));
   }, []);
@@ -626,7 +628,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 배경을 비우면 `body`의 채도 높은 파란 배경이 비쳐, 사용자가 자기 테마 색을 판단하는 자리가 동시대비로 왜곡된다.
     // 채도를 낮추면서 흰 패널과 면 대비가 남는 `bg-tt-canvas`(#eef1f5)를 쓴다. 로딩·오류 상태와 같은 값이다.
     <UploadPreviewUrlsProvider value={uploadPreviewUrls}>
-    <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden lg:pl-0">
+    <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-tt-ink md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
       {bodyStyleOpen && canRecolor && roleDraft && <BubbleBodyStylePanel draft={roleDraft} initialRole={bodyStyleInitialRole} onApply={applyBodyStyle} onClose={() => setBodyStyleOpen(false)} />}
       <EditorDialogs
         platform={platform}
@@ -690,7 +692,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       <InAppBrowserNotice ready={loadReady} hasRecentWork />
 
       {loadReady ? (
-        <div data-editor-entry className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
+        <div data-editor-entry className={viewportMode === "mobile" ? "flex h-[calc(var(--tt-dvh)-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(var(--tt-dvh)-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(var(--tt-dvh)-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
           {viewportMode === "desktop" ? (
             <EditorDesktopLayout
               nav={nav} header={header} ai={ai} list={list} review={review}

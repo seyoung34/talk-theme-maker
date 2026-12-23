@@ -128,7 +128,7 @@ export function BubbleBodyStylePanel({ draft, initialRole, onApply, onClose }: {
       onClose();
     } catch { setError("말풍선을 적용하지 못했어요. 다시 시도해 주세요."); } finally { setBusy(false); }
   };
-  return <dialog ref={dialog} aria-label="말풍선 색" onCancel={e => { e.preventDefault(); if (busy) return; if (openKey) setOpenKey(null); else onClose(); }} className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-2xl border-0 bg-white p-0 text-sm text-neutral-900 shadow-xl backdrop:bg-black/30">
+  return <dialog ref={dialog} aria-label="말풍선 색" onCancel={e => { e.preventDefault(); if (busy) return; if (openKey) setOpenKey(null); else onClose(); }} className="m-auto max-h-[calc(var(--tt-dvh)-2rem)] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto overscroll-contain rounded-2xl border-0 bg-white p-0 text-sm text-neutral-900 shadow-xl backdrop:bg-black/30">
     <div className="space-y-5 p-4 sm:p-6">
       <header className="flex items-center justify-between"><strong className="text-lg">말풍선 색</strong><button aria-label="닫기" disabled={busy} onClick={onClose} className="grid size-10 place-items-center rounded-full hover:bg-neutral-100"><X size={20} aria-hidden="true" /></button></header>
       <div className="grid grid-cols-4 gap-2" aria-label="편집할 말풍선">

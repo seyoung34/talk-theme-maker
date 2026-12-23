@@ -13,6 +13,7 @@ import { claimSignupBonusFromClient, SignupBonusAuthUnavailableError, SignupBonu
 import { createClient } from "@/lib/supabase/client";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 
 type AuthMode = "signin" | "signup";
 type Message = { tone: "error" | "success"; text: string } | null;
@@ -384,6 +385,7 @@ export default function LoginClient() {
       <div>
         <SiteHeader currentPath="/login" />
       </div>
+      <InAppBrowserNotice ready hasRecentWork={false} />
       <div className="relative mx-auto grid min-h-dvh w-full max-w-7xl items-center gap-10 px-0 py-0 sm:px-6 sm:py-8 lg:min-h-[calc(100dvh-73px)] lg:grid-cols-[minmax(0,0.98fr)_minmax(390px,0.72fr)] lg:px-8 lg:py-14">
         <Star className="pointer-events-none absolute left-[4%] top-[10%] hidden h-7 w-7 rotate-12 text-[var(--tt-ink)] lg:block" />
         <MessageCircle className="pointer-events-none absolute left-[1%] top-[44%] hidden h-10 w-10 -rotate-6 text-[var(--tt-line-strong)] lg:block" />

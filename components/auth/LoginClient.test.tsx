@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/components/layout/SiteHeader", () => ({ default: () => null }));
+vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     auth: { signUp: mocks.signUp, signInWithPassword: mocks.signInWithPassword, verifyOtp: mocks.verifyOtp, getUser: mocks.getUser, resend: vi.fn() },

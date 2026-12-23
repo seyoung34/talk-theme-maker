@@ -25,7 +25,7 @@ export function SaveTemplateDialog({ activeUserTemplate, isSaving, mode, name, o
     <Dialog.Root open onOpenChange={(open) => { if (!open && !isSaving) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="tt-dialog-overlay fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm" />
-        <Dialog.Content className="tt-dialog-card fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 shadow-xl focus:outline-none" onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus?.focus(); }} onEscapeKeyDown={(event) => { if (isSaving) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSaving) event.preventDefault(); }}>
+        <Dialog.Content className="tt-dialog-card fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-32px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 shadow-xl focus:outline-none" onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus?.focus(); }} onEscapeKeyDown={(event) => { if (isSaving) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSaving) event.preventDefault(); }}>
         {/*
           닫기를 제목과 같은 줄에 두고 안내문은 그 아래에서 카드 폭을 다 쓴다. 안내문 옆에 글자 버튼을
           세우면 문단이 좁아져 여러 줄로 늘어나는 대신, 버튼 아래는 빈 공간으로 남는다.

@@ -16,8 +16,8 @@ const collapsedHeightPx = 40 + 52 + 12 + 1;
 
 export const mobileSheetHeight: Record<MobileSheetSnap, string> = {
   collapsed: `calc(${collapsedHeightPx - 12}px + max(12px, env(safe-area-inset-bottom)))`,
-  half: "50dvh",
-  full: "88dvh",
+  half: "calc(var(--tt-dvh) * 0.5)",
+  full: "calc(var(--tt-dvh) * 0.88)",
 };
 
 const snapOrder: MobileSheetSnap[] = ["collapsed", "half", "full"];
