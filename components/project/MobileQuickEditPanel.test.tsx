@@ -40,6 +40,7 @@ function adminAssetsFor(slotRole: string, count: number): Array<AdminAssetCandid
 }
 
 type Overrides = {
+  bubbleColorAction?: React.ReactNode;
   slot?: typeof tabIconSlot;
   hasMoreAdminAssets?: boolean;
   isLoadingAdminAssets?: boolean;
@@ -60,6 +61,7 @@ type Overrides = {
 function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
   return (
     <MobileQuickEditPanel
+      bubbleColorAction={overrides.bubbleColorAction}
       slot={overrides.slot ?? tabIconSlot}
       slots={slots}
       uploads={{}}
@@ -107,6 +109,14 @@ function renderPanel(overrides: Overrides = {}) {
     rerender: (next: Overrides) => view.rerender(panelElement({ ...overrides, ...next }, onLoadMoreAdminAssets)),
   };
 }
+
+it("places the bubble color action after the bubble editing actions", () => {
+  renderPanel({ slot: bubbleSlot, bubbleColorAction: <button>말풍선 색</button> });
+  const builder = screen.getByRole("button", { name: "나만의 말풍선 만들기" });
+  const color = screen.getByRole("button", { name: "말풍선 색" });
+  expect(builder.compareDocumentPosition(color) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  cleanup();
+});
 
 it.each(slots.filter((slot) => slot.kind !== "color" && getBackgroundSourcePair(slot, slots)).map((slot) => [slot.role, slot] as const))("%s 배경 설정에서 색상 모드에는 펼침 버튼을 비활성화한다", (_role, slot) => {
   const imageSelections = { ...selections };
