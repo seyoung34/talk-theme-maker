@@ -2,7 +2,7 @@
 
 import { BubbleSlotActions } from "./slot-editor/BubbleSlotActions";
 import { AdminAssetPlaceholderCard, CandidateCard, CandidateLoadMore, CandidateSkeletonCard } from "./slot-editor/CandidateCard";
-import { ColorEditorCore } from "./slot-editor/ColorEditorCore";
+import { ColorEditorCore, getThemeSwatchColors } from "./slot-editor/ColorEditorCore";
 import { useImageDropAndPaste, useSlotEditorViewport } from "./slot-editor/useImageDropAndPaste";
 
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
@@ -85,7 +85,7 @@ function StandaloneQuickEditPanel({
 
       <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "" : "rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
         {slot.kind === "color" ? (
-          <ColorEditorCore density="desktop" slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} palette={candidatePicker} />
+          <ColorEditorCore density="desktop" slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} palette={candidatePicker} themeColors={getThemeSwatchColors(candidates)} />
         ) : (
           <>
             {capabilities?.canComposeSplash ? <SplashComposeControl {...{ slot, slots, uploads, colors, selections, templateId, template, adminAssets, onUpload }} /> : null}

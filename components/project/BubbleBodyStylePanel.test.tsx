@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { BubbleBodyStylePanel } from "./BubbleBodyStylePanel";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
 import { createBubbleDecorationLayer, createBubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder/geometry";
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.localStorage.clear(); });
 const source = () => {
  const draft = createEmptyRoleDraft();
  draft.bubble.designs.bubble_me_1 = createBubbleFamilyDesignSpec("me");
@@ -109,26 +109,84 @@ it("redraws only the selected role without encoding PNGs or re-decoding decorati
  await waitFor(() => expect([...fills.values()].flat()).toHaveLength(5));
  expect(decode).toHaveBeenCalledTimes(1);
  fills.clear();
- const picker = screen.getByLabelText("바탕색 선택");
- for (const value of ["#110000", "#220000", "#330000"]) fireEvent.change(picker, { target: { value } });
+ fireEvent.click(screen.getByRole("button", { name: "바탕색 선택" }));
+ // 피커를 여는 것만으로는 아무 값도 바뀌지 않는다.
+ const brightness = screen.getByRole("slider", { name: /밝기/ });
+ for (const value of ["70", "50", "30"]) fireEvent.change(brightness, { target: { value } });
+ const hex = () => (screen.getByLabelText("바탕색 HEX") as HTMLInputElement).value;
+ const dragged = hex();
  // 같은 프레임의 연속 변경은 마지막 값만, 선택 role의 썸네일과 큰 미리보기에만 그린다.
- await waitFor(() => expect(fills.get("bubble_me_1")).toEqual(["#330000", "#330000"]));
+ await waitFor(() => expect(fills.get("bubble_me_1")).toEqual([dragged, dragged]));
  expect([...fills.keys()]).toEqual(["bubble_me_1"]);
+ expect(window.localStorage.getItem("talktheme:recent-colors")).toBeNull();
  fills.clear();
- fireEvent.change(picker, { target: { value: "#330000" } });
  fireEvent.change(screen.getByLabelText("외곽선 두께"), { target: { value: "3" } });
- await waitFor(() => expect(fills.get("bubble_me_1")).toEqual(["#330000", "#330000"]));
+ await waitFor(() => expect(fills.get("bubble_me_1")).toEqual([dragged, dragged]));
  expect([...fills.keys()]).toEqual(["bubble_me_1"]);
  expect(decode).toHaveBeenCalledTimes(1);
  expect(toBlob).not.toHaveBeenCalled();
  expect(toDataURL).not.toHaveBeenCalled();
  expect(close).not.toHaveBeenCalled();
  // rAF를 기다리지 않고 바로 적용해도 마지막 값이 넘어간다.
- fireEvent.change(picker, { target: { value: "#440000" } });
+ fireEvent.click(screen.getByRole("option", { name: "민트" }));
  fireEvent.click(screen.getByRole("button", { name: "적용" }));
- await waitFor(() => expect(onApply).toHaveBeenCalledWith({ bubble_me_1: { fill: "#440000", borderWidth: 3 } }));
+ await waitFor(() => expect(onApply).toHaveBeenCalledWith({ bubble_me_1: { fill: "#C8EEDD", borderWidth: 3 } }));
+ await waitFor(() => expect(window.localStorage.getItem("talktheme:recent-colors")).toBe('["#C8EEDD"]'));
  view.unmount();
  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
  vi.restoreAllMocks();
  vi.unstubAllGlobals();
+});
+
+it("leaves mixed values untouched until the picker is actually manipulated", async () => {
+ const draft = source();
+ draft.bubble.bodyStyle = {
+  bubble_me_1: { fill: "#FFFFFF", borderColor: "#111111", borderWidth: 2 },
+  bubble_you_2: { fill: "#000000", borderColor: "#111111", borderWidth: 2 },
+ };
+ const onApply = vi.fn(async () => {});
+ render(<BubbleBodyStylePanel draft={draft} initialRole="bubble_you_2" onApply={onApply} onClose={vi.fn()} />);
+ fireEvent.click(screen.getByRole("button", { name: "나의 첫 말풍선" }));
+ fireEvent.click(screen.getByRole("button", { name: "바탕색 선택" }));
+ fireEvent.click(screen.getByRole("button", { name: "적용" }));
+ await waitFor(() => expect(onApply).toHaveBeenLastCalledWith(draft.bubble.bodyStyle));
+ // 대표색(검정)과 같은 견본도 누르면 선택한 말풍선 전체에 적용된다.
+ await waitFor(() => expect(screen.getByRole("button", { name: "바탕색 선택" })).toBeTruthy());
+ fireEvent.click(screen.getByRole("option", { name: "흰색" }));
+ fireEvent.click(screen.getByRole("button", { name: "적용" }));
+ await waitFor(() => expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({
+  bubble_me_1: expect.objectContaining({ fill: "#FFFFFF" }),
+  bubble_you_2: expect.objectContaining({ fill: "#FFFFFF" }),
+ })));
+});
+it("keeps an invalid HEX value and explains it", () => {
+ render(<BubbleBodyStylePanel draft={source()} onApply={vi.fn()} onClose={vi.fn()} />);
+ const input = screen.getByLabelText("바탕색 HEX") as HTMLInputElement;
+ fireEvent.change(input, { target: { value: "#12zz" } });
+ fireEvent.blur(input);
+ expect(input.value).toBe("#12zz");
+ expect(screen.getByRole("alert").textContent).toContain("#RRGGBB");
+});
+
+it("steps the border width by 0.5 and locks the buttons at the limits", () => {
+ const draft = source();
+ draft.bubble.bodyStyle = { bubble_me_1: { borderWidth: 5.5 }, bubble_you_2: { borderWidth: 0 } };
+ render(<BubbleBodyStylePanel draft={draft} onApply={vi.fn()} onClose={vi.fn()} />);
+ const value = () => (screen.getByLabelText("외곽선 두께") as HTMLInputElement).value;
+ const down = screen.getByRole("button", { name: "외곽선 두께 줄이기" }) as HTMLButtonElement;
+ const up = screen.getByRole("button", { name: "외곽선 두께 늘리기" }) as HTMLButtonElement;
+ fireEvent.click(up);
+ expect(value()).toBe("6");
+ expect(up.disabled).toBe(true);
+ fireEvent.click(down);
+ expect(value()).toBe("5.5");
+ // 혼합 상태에서는 첫 선택 값을 기준으로 맞추고 양쪽 버튼을 모두 열어 둔다.
+ cleanup();
+ render(<BubbleBodyStylePanel draft={draft} onApply={vi.fn()} onClose={vi.fn()} />);
+ fireEvent.click(screen.getByRole("button", { name: "상대 이어진 말풍선" }));
+ expect(value()).toBe("");
+ const mixedDown = screen.getByRole("button", { name: "외곽선 두께 줄이기" }) as HTMLButtonElement;
+ expect(mixedDown.disabled).toBe(false);
+ fireEvent.click(mixedDown);
+ expect(value()).toBe("5");
 });
