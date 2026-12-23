@@ -594,7 +594,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     ? <>{bodyStyleEntry}<ProjectQuickEditPanel {...slotEditorProps} candidateOpen={candidateOpen} onToggleCandidates={() => setCandidateOpen((current) => !current)} /></>
     : null;
   const mobileEditPanel = viewportMode === "mobile"
-    ? <>{bodyStyleEntry}<MobileQuickEditPanel {...slotEditorProps} candidateGridExpanded={mobileCandidateGridExpanded} onToggleCandidateGrid={() => {
+    ? <><MobileQuickEditPanel {...slotEditorProps} bubbleColorAction={bodyStyleEntry} candidateGridExpanded={mobileCandidateGridExpanded} onToggleCandidateGrid={() => {
         const nextExpanded = !mobileCandidateGridExpanded;
         setMobileCandidateGridExpanded(nextExpanded);
         // 4×4 후보 페이지를 처음 열 때만 필요한 공간을 확보한다. 이후 시트 드래그나 간단히 보기 전환은 서로의 상태를 바꾸지 않는다.

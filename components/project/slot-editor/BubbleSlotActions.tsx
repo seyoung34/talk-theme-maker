@@ -4,25 +4,15 @@ import { LazyMobileBubbleEditor } from "./LazyBubbleEditor";
 import type { SlotEditorSharedProps } from "./types";
 import type { useSlotEditorController } from "./useSlotEditorController";
 
-type Props = SlotEditorSharedProps & { slot: NonNullable<SlotEditorSharedProps["slot"]>; density: "desktop" | "compact"; controller: ReturnType<typeof useSlotEditorController> };
-export function BubbleSlotActions({ density, controller, ...props }: Props) {
+type Props = SlotEditorSharedProps & { slot: NonNullable<SlotEditorSharedProps["slot"]>; density: "desktop" | "compact"; controller: ReturnType<typeof useSlotEditorController>; bubbleColorAction?: React.ReactNode };
+export function BubbleSlotActions({ density, controller, bubbleColorAction, ...props }: Props) {
  const { slot, platform, selectedBubbleSlot, pairedBubbleSlot, geometry, markers, insets, stretch, flipX, onFlipXChange, onOpenBubbleBuilder, onCopyBubbleToPair, onBubblePreviewChange } = props;
  const { capabilities, directEditableSourceFile, editableSourceUrl, selectedUploadEntry, imageEditTarget, applyBubbleEdit } = controller;
 
   if (!capabilities?.editableInBubbleEditor) return null;
   return (
     <>
-      {density === "compact" ? (
-        <>
-        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onOpenBubbleBuilder}>
-          <Sliders size={17} aria-hidden="true" />나만의 말풍선 만들기
-        </button>
-        {pairedBubbleSlot ? <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-black text-tt-link transition hover:bg-tt-stage" onClick={() => onCopyBubbleToPair(slot)}>
-          같은 말풍선 적용
-        </button> : null}
-
-        </>
-      ) : (
+      {density === "desktop" ? (
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
@@ -48,7 +38,13 @@ export function BubbleSlotActions({ density, controller, ...props }: Props) {
                   </button>
                 ) : null}
               </div>
-      )}
+      ) : null}
+      {density === "compact" ? <div className="flex flex-wrap items-center justify-center gap-1">
+        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-bold text-tt-link transition hover:bg-tt-stage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" onClick={onOpenBubbleBuilder}>
+          <Sliders size={17} aria-hidden="true" />나만의 말풍선 만들기
+        </button>
+        {pairedBubbleSlot ? <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-black text-tt-link transition hover:bg-tt-stage" onClick={() => onCopyBubbleToPair(slot)}>같은 말풍선 적용</button> : null}
+      </div> : null}
       {selectedBubbleSlot ? (
         <LazyMobileBubbleEditor
           slot={slot}
@@ -68,6 +64,7 @@ export function BubbleSlotActions({ density, controller, ...props }: Props) {
           onPreviewChange={onBubblePreviewChange}
         />
       ) : null}
+      {density === "compact" && bubbleColorAction ? <div className="flex justify-center">{bubbleColorAction}</div> : null}
     </>
   );
 }
