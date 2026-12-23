@@ -6,6 +6,7 @@ import {
   parseEngineResultManifest,
   readManifestChanges,
   type EngineResultManifest,
+  type EngineResultAsset,
 } from "@/lib/theme/engineResult/manifest";
 
 export type EngineJobStep = {
@@ -287,6 +288,20 @@ function fetchJobFile(jobId: string, assetPath: string, sha256: string | undefin
 
 const FILE_CONCURRENCY = 4;
 
+/** Signed capabilities stay transient; never expose their values in errors or project state. */
+async function directAssetBlob(asset: EngineResultAsset | undefined, signal?: AbortSignal): Promise<Blob | undefined> {
+  if (!asset?.signedUrl || !asset.signedUrlExpiresAt || Date.parse(asset.signedUrlExpiresAt) <= Date.now() + 15_000 || !Number.isFinite(Date.parse(asset.signedUrlExpiresAt))) return undefined;
+  try {
+    const url = new URL(asset.signedUrl);
+    if (url.origin !== "https://storage.googleapis.com" || url.username || url.password) return undefined;
+    const response = await fetch(url.href, { mode: "cors", credentials: "omit", redirect: "error", cache: "no-store", ...(signal ? { signal } : {}) });
+    if (response.ok) return await response.blob();
+    await response.body?.cancel();
+  } catch { /* CORS, expiration and network errors all fall back without logging the URL. */ }
+  signal?.throwIfAborted();
+  return undefined;
+}
+
 function waitForRetry(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) { reject(signal.reason); return; }
@@ -396,6 +411,13 @@ export async function downloadAiJobResult(
   const manifest = parsed.manifest;
   const files = new Map<string, Blob>();
   const assetByPath = new Map(manifest.assets.map((asset) => [asset.path, asset]));
+  // Callbacks and returned manifests can become persisted editor state.
+  manifest.assets = manifest.assets.map(asset => {
+    const clean = { ...asset };
+    delete clean.signedUrl;
+    delete clean.signedUrlExpiresAt;
+    return clean;
+  });
   const groups = new Map<string, string[]>();
   for (const path of assetPaths) {
     const key = assetByPath.get(path)?.sha256 ?? `path:${path}`;
@@ -432,9 +454,13 @@ export async function downloadAiJobResult(
       if (stored) { deliver(group, stored); continue; }
       for (let attempt = 0; ; attempt++) {
         try {
-          const fileRes = await fetchJobFile(jobId, assetPath, assetByPath.get(assetPath)?.sha256, options?.signal);
-          if (!fileRes.ok) throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
-          const blob = await fileRes.blob();
+          let blob = attempt === 0 ? await directAssetBlob(assetByPath.get(assetPath), options?.signal) : undefined;
+          options?.signal?.throwIfAborted();
+          if (!blob) {
+            const fileRes = await fetchJobFile(jobId, assetPath, assetByPath.get(assetPath)?.sha256, options?.signal);
+            if (!fileRes.ok) throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
+            blob = await fileRes.blob();
+          }
           // 크기가 매니페스트와 다른 응답은 보관하지 않는다(깨진 응답이 계속 재사용되지 않게).
           if (hash && blob.size === assetByPath.get(assetPath)?.bytes) void assetCache?.put(hash, blob);
           deliver(group, blob);

@@ -28,6 +28,39 @@ function stubEngine() {
 const settle = () => new Promise(resolve => setTimeout(resolve, 50));
 
 describe("AI asset cache", () => {
+  it("stores only hash keys and binary data after a signed download", async () => {
+    const manifest = structuredClone(fixture);
+    const signedUrl = "https://storage.googleapis.com/bucket/asset?signature=secret";
+    Object.assign(manifest.assets[0], { signedUrl, signedUrlExpiresAt: new Date(Date.now() + 600_000).toISOString() });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/manifest")) return Response.json(manifest);
+      const asset = url === signedUrl ? manifest.assets[0] : manifest.assets.find(a => url.includes(a.path));
+      return new Response(new Uint8Array(asset?.bytes ?? 1));
+    }));
+    await downloadAiJobResult("job");
+    await settle();
+    const db = await new Promise<IDBDatabase>(resolve => {
+      const request = indexedDB.open("talktheme-ai-assets", 1);
+      request.onsuccess = () => resolve(request.result);
+    });
+    for (const store of ["data", "meta"]) {
+      const rows = await new Promise<unknown[]>(resolve => {
+        const request = db.transaction(store).objectStore(store).getAll();
+        request.onsuccess = () => resolve(request.result);
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(JSON.stringify(rows)).not.toContain("signedUrl");
+      expect(JSON.stringify(rows)).not.toContain("signature=secret");
+      const keys = await new Promise<IDBValidKey[]>(resolve => {
+        const request = db.transaction(store).objectStore(store).getAllKeys();
+        request.onsuccess = () => resolve(request.result);
+      });
+      expect(keys.every(key => /^user-a:[a-f0-9]{64}$/.test(String(key)))).toBe(true);
+    }
+    db.close();
+  });
+
   it("restores every file on reopen without a file request", async () => {
     const fileCalls = stubEngine();
     const first = await downloadAiJobResult("job");
