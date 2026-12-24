@@ -21,10 +21,10 @@ it("preserves all 27 gallery labels independently of comparison wording", async 
     ["tab_icon_shopping_focused", "쇼핑"],
     ["tab_icon_more", "더보기"],
     ["tab_icon_more_focused", "더보기"],
+    ["main_background", "메인 배경"],
     ["chat_background", "채팅 배경"],
     ["profile_image_1", "프로필"],
     ["theme_icon", "테마 아이콘"],
-    ["main_background", "메인 배경"],
     ["passcode_background", "잠금화면"],
     ["passcode_indicator_1", "잠금 표시 1"],
     ["passcode_indicator_1_checked", "잠금 표시 1"],
@@ -193,4 +193,22 @@ it("includes bubble fallback and formats 3+ fallback items concisely", () => {
   expect(formatGalleryFallbackNotice(["말풍선", "탭 아이콘", "잠금화면"])).toBe(
     "말풍선 · 탭 아이콘 외 1개는 기본 스타일로 적용됐어요.",
   );
+});
+
+it.each([[true, ["메인/채팅 배경"]], [false, ["메인 배경", "채팅 배경"]]] as const)("merges backgrounds only while they share an asset: %s", async (shared, expected) => {
+  const { loadFixtureEngineResult } = await import("@/lib/theme/engineResult/client");
+  const fixture = loadFixtureEngineResult();
+  const manifest = structuredClone(fixture.manifest);
+  if (!shared) {
+    const slot = manifest.slots.ios.find((item) => item.role === "main_background");
+    const source = manifest.assets.find((asset) => slot && "assetPath" in slot && asset.path === slot.assetPath)!;
+    manifest.assets.push({ ...source, path: "other-main.png", sha256: "f".repeat(64) });
+    Object.assign(slot!, { assetPath: "other-main.png" });
+    fixture.files.set("other-main.png", new Blob(["other"]));
+  }
+  const open = vi.fn();
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  render(<AiResultGallery aiJob={{ ...result.current, staged: { ...fixture, manifest, source: "engine", jobId: manifest.jobId, title: "test" } }} platform="ios" applying={false} canUndoAiApply={false} bubbleFallback={null} handleUndo={vi.fn()} handleRetryBubbleCompose={vi.fn()} setPreviewImage={open} />);
+  for (const label of expected) fireEvent.click(await screen.findByRole("button", { name: `${label} 크게 보기` }));
+  expect(open.mock.calls.map((call) => call[0].label)).toEqual(expected);
 });

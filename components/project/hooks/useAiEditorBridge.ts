@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import type { ProjectNotice } from "@/components/project/editorTypes";
 import type { MobileSheetSnap } from "@/components/project/MobileEditSheet";
 import { takeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { useAiJob } from "@/components/project/hooks/useAiJob";
@@ -27,6 +28,7 @@ export type AiEditorBridgeOptions = {
   setMobileSheetMode: Dispatch<SetStateAction<"edit" | "ai">>;
   setMobileSheetSnap: Dispatch<SetStateAction<MobileSheetSnap>>;
   requestDrawerOpen: () => void;
+  setNotice?: Dispatch<SetStateAction<ProjectNotice | null>>;
 };
 
 /**
@@ -38,7 +40,7 @@ export type AiEditorBridgeOptions = {
  */
 export function useAiEditorBridge({
   platform, projectScope, loadReady, enabled, showAiSettings, roleDraftEnabled, viewportMode, sidePanelOpen,
-  mobileSheetMode, mobileSheetSnap, setMobileSheetMode, setMobileSheetSnap, requestDrawerOpen,
+  mobileSheetMode, mobileSheetSnap, setMobileSheetMode, setMobileSheetSnap, requestDrawerOpen, setNotice,
 }: AiEditorBridgeOptions) {
   const [aiProject, setAiProject] = useState<AiProjectState>();
   const aiProjectRef = useRef(aiProject);
@@ -72,7 +74,13 @@ export function useAiEditorBridge({
     panelWasOpen.current = aiPanelVisible;
   }, [aiPanelVisible, platform, aiProject]);
 
-  const { revisionPhase, setNotice: setAiNotice, clearRevision } = aiJob;
+  const { revisionPhase, notice: aiNotice, setNotice: setAiNotice, clearRevision } = aiJob;
+  // AI 안내는 편집기 토스트로 넘긴다. 직접 닫아야 하는 알림(저장 실패 등)은 덮어쓰지 않는다.
+  useEffect(() => {
+    if (!aiNotice || !setNotice) return;
+    setNotice((current) => (current?.persistent ? current : { tone: "info", message: aiNotice }));
+    setAiNotice(null);
+  }, [aiNotice, setAiNotice, setNotice]);
   useEffect(() => { if (!aiProject) clearRevision(); }, [aiProject, clearRevision]);
   useEffect(() => {
     if (revisionPhase.phase === "failed" && revisionPhase.status === 404) {
