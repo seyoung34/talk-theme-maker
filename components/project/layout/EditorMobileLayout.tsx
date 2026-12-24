@@ -6,6 +6,7 @@ import { MobileAiSheetContent } from "@/components/project/MobileAiSheetContent"
 import { MobileEditActionBar } from "@/components/project/MobileEditActionBar";
 import { MobileEditActionRail } from "@/components/project/MobileEditActionRail";
 import { MobileEditSheet, type MobileSheetSnap } from "@/components/project/MobileEditSheet";
+import { MobileGenerationStatus } from "@/components/project/MobileGenerationStatus";
 import { MobileGroupSlotList } from "@/components/project/MobileGroupSlotList";
 import { MobileScaledPreview } from "@/components/project/MobileScaledPreview";
 import { MobileSectionNav } from "@/components/project/MobileSectionNav";
@@ -73,6 +74,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
         onExport={() => requestExport()}
       />
+      {showAiSettings && roleDraftEnabled ? <MobileGenerationStatus progress={aiJob.progress} /> : null}
       <div
         ref={mobilePreviewAreaRef}
         className="relative flex-1 min-h-0 overflow-hidden"
@@ -81,7 +83,6 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
           transition: mobileSheetDragging ? "none" : "padding-bottom var(--tt-time-panel-enter) var(--tt-ease-layout)",
         }}
       >
-        {showAiSettings && roleDraftEnabled && aiJob.progress.state !== "idle" && aiJob.progress.state !== "cancelled" && aiJob.progress.text ? <div className="pointer-events-none absolute inset-x-16 top-1 z-10 text-center" aria-live="polite"><span className="tt-header-generation-text truncate">{aiJob.progress.text}</span>{aiJob.progress.busy ? <span className="tt-header-generation-track" role="progressbar" aria-label={aiJob.progress.text}><span className="tt-header-generation-bar" /></span> : null}</div> : null}
         <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetDragging}>
           <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} deviceFrame className="w-full h-full" />
         </MobileScaledPreview>

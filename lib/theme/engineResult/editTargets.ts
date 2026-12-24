@@ -6,7 +6,7 @@ export type EditChip =
   | { kind: "direct"; labelKo: string; guideKo: string };
 export const editableKindLabels: Record<EditableKind, string> = { character: "캐릭터", partner: "상대", background: "채팅 배경", "tab-icons": "탭 아이콘", profile: "프로필", "lock-screen": "잠금 화면" };
 const tabNames: Record<string, string> = { friends: "친구", chats: "채팅", now: "지금", shopping: "쇼핑", more: "더보기", call: "통화", piccoma: "피코마" };
-/** 비교 화면용 role 이름. 모르는 role은 키를 그대로 돌려준다. */
+/** 화면에 보이는 role 이름. 모르는 role도 내부 키는 노출하지 않는다. */
 export function roleLabelKo(role: string): string {
   const tab = /^tab_icon_([a-z]+?)(_focused)?$/.exec(role);
   if (tab) return `${tabNames[tab[1]] ?? tab[1]} 탭 아이콘${tab[2] ? " (선택)" : ""}`;
@@ -19,7 +19,7 @@ export function roleLabelKo(role: string): string {
     chat_background: "채팅 배경", main_background: "메인 배경", bubble_me_1: "나의 첫 말풍선", bubble_me_2: "나의 이어진 말풍선",
     bubble_you_1: "상대 첫 말풍선", bubble_you_2: "상대 이어진 말풍선",
   };
-  return fixed[role] ?? role;
+  return fixed[role] ?? "기타 요소";
 }
 const labels: Record<UnsupportedTarget, string> = { "tab-icon": "탭 아이콘", "profile-icon": "프로필·테마 아이콘", "lock-screen": "잠금 화면", "main-background": "홈 배경", bubble: "말풍선", size: "크기" };
 export function unsupportedTargetGuide(target: UnsupportedTarget): string {

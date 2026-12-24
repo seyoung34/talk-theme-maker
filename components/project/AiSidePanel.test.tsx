@@ -380,7 +380,7 @@ describe("AI followup controls", () => {
     expect(screen.getByText(/홈 배경은 아직/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("테마 컨셉"), { target: { value: "더 둥글게" } });
-    fireEvent.click(screen.getByRole("button", { name: "칩 빼기" }));
+    fireEvent.click(screen.getByRole("button", { name: "선택 해제" }));
     expect((screen.getByRole("button", { name: "수정 요청" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it.each([["tab_icon_friends", "탭 아이콘"], ["theme_icon", "프로필"], ["passcode_background", "잠금 화면"]])("treats %s as an editable target chip", (role, label) => {
@@ -439,7 +439,7 @@ it("compares a staged revision, applies it and offers one-step undo", async () =
   const aiJob = { ...hook.result.current, config: { canRevise: true, engineConfigured: true, engineHost: null }, clearRevision, revisionPhase: { phase: "staged" as const, staged } };
   const rendered = render(<AiSidePanel {...props} aiJob={aiJob} />);
   await waitFor(() => expect(screen.getByRole("button", { name: "적용" })).toBeTruthy(), { timeout: 5000 });
-  fireEvent.click(screen.getByRole("button", { name: "새 버전" }));
+  expect(screen.queryByRole("button", { name: "새 버전" })).toBeNull();
   expect(screen.getByText("일부 요소만 새 버전이에요.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "적용" }));
   await waitFor(() => expect(apply).toHaveBeenCalledWith(staged, { overwriteRoles: [] }));
@@ -462,15 +462,20 @@ it("does not resume an already running revision", () => {
   cleanup(); vi.unstubAllGlobals();
 });
 
-it("opens first-result comparison when the apply hook detects direct edits", async () => {
+it("applies the first result while keeping direct edits, with no comparison screen", async () => {
   const { result } = renderHook(() => useAiJob({ enabled: false }));
   const fixture = loadFixtureEngineResult();
   const staged = { source: "fixture" as const, jobId: fixture.manifest.jobId, title: "test", ...fixture };
   const props = createProps({ platform: "ios", templateId: "basic", currentRoleDraft: { ...createEmptyRoleDraft(), setBy: { chat_background_color: "operator" } }, onPreviewRevision: vi.fn() });
-  vi.mocked(props.onApplyEngineResult).mockResolvedValue({ ok: false, reason: "comparison" });
-  render(<AiSidePanel {...props} aiJob={{ ...result.current, staged }} />);
+  vi.mocked(props.onApplyEngineResult)
+    .mockResolvedValueOnce({ ok: false, reason: "comparison" })
+    .mockResolvedValue({ ok: true, summary: { report: emptyReport(), unmapped: [], name: "test", bubbleFallback: null } });
+  const setNotice = vi.fn();
+  render(<AiSidePanel {...props} aiJob={{ ...result.current, staged, setNotice }} />);
   fireEvent.click(screen.getByRole("button", { name: "테마에 적용하기" }));
-  expect(await screen.findByRole("region", { name: "AI 수정 비교" })).toBeInTheDocument();
+  await waitFor(() => expect(setNotice).toHaveBeenCalledWith("직접 고친 부분은 그대로 두고 적용했어요"));
+  expect(vi.mocked(props.onApplyEngineResult).mock.calls[1][2]).toMatchObject({ overwriteRoles: [] });
+  expect(screen.queryByRole("region", { name: "AI 수정 결과" })).toBeNull();
 });
 
 it("offers a selected role reset only when its AI original is available", async () => {

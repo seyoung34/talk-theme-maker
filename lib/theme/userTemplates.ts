@@ -46,7 +46,7 @@ export type UserTemplateRecord = RoleDraftRecordFields & {
   sourceSystemTemplateBundleId?: string | null;
 };
 
-export type UserTemplateSummary = Pick<UserTemplateRecord, "id" | "name" | "templateId" | "platform" | "createdAt" | "updatedAt"> & {
+export type UserTemplateSummary = Pick<UserTemplateRecord, "id" | "aiJobId" | "name" | "templateId" | "platform" | "createdAt" | "updatedAt"> & {
   uploadCount: number;
   colorCount: number;
 };
@@ -120,6 +120,7 @@ export async function listUserTemplateRecords(): Promise<UserTemplateRecord[]> {
 export function toUserTemplateSummary(record: UserTemplateRecord): UserTemplateSummary {
   return {
     id: record.id,
+    aiJobId: record.aiJobId,
     name: record.name,
     templateId: record.templateId,
     platform: record.platform,

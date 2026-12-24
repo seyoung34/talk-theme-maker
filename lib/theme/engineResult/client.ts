@@ -165,7 +165,7 @@ export function mapStepNameToKoreanLabel(stepName: string): string {
   if (integrated) return `통합 말풍선 v${integrated[1]}`;
   const kit = /^kit-(\d+)$/.exec(stepName);
   if (kit) return `키트 v${kit[1]}`;
-  return stepName;
+  return "이미지 작업";
 }
 
 export function summarizeJobProgress(job: EngineJobStatus): { phase: AiPipelinePhaseId; text: string } {

@@ -36,7 +36,6 @@ import type { RoleDraft } from "@/lib/theme/role/projection";
 import { isCanonicalRole, type CanonicalRole } from "@/lib/theme/role/registry";
 import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
-import { AiRevisionCompare } from "./AiRevisionCompare";
 import { AiThread } from "./AiThread";
 import type { AiRevisionStaged } from "./hooks/useAiJob";
 
@@ -115,7 +114,6 @@ export function AiSidePanel({
   const conceptId = useId();
   const stepsDetailsId = useId();
   const [concept, setConcept] = useState("");
-  const [initialCompareJob, setInitialCompareJob] = useState<string>();
   const [newGeneration, setNewGeneration] = useState(false);
   const submitting = useRef(false);
   const { ensureConsent, consentDialog } = useAiConsent();
@@ -236,31 +234,33 @@ export function AiSidePanel({
     }
   };
 
-  const handleApplyToEditor = async (overwriteRoles?: readonly CanonicalRole[]) => {
+  const handleApplyToEditor = async () => {
     if (!staged) return;
     setError(null);
     setNotice(null);
-    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { overwriteRoles, name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality });
+    const options = { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality };
+    let outcome = await onApplyEngineResult(staged.manifest, staged.files, options);
+    // 직접 고친 부분이 있으면 그대로 두고 나머지만 적용한다. 되돌리고 싶은 요소는 "AI 기본값으로 되돌리기"로 바꾼다.
+    const keptEdits = !outcome.ok && outcome.reason === "comparison";
+    if (keptEdits) outcome = await onApplyEngineResult(staged.manifest, staged.files, { ...options, overwriteRoles: [] });
+    const keptEditsNotice = "직접 고친 부분은 그대로 두고 적용했어요";
     if (!outcome.ok && outcome.reason === "autosave") {
       // 화면에는 이미 적용됐다. 적용됨 상태는 유지하고 저장 실패만 알린다.
-      setInitialCompareJob(undefined);
       markApplied();
+      if (keptEdits) setNotice(keptEditsNotice);
       setError(`적용했지만 저장하지 못했어요. ${outcome.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`);
       return true;
     }
     if (!outcome.ok) {
-      if (outcome.reason === "comparison") { setInitialCompareJob(staged.jobId); return; }
-      const detail = outcome.issues?.[0];
-      setError(detail ? `적용하지 못했습니다: ${detail}` : `적용하지 못했습니다 (${outcome.reason}).`);
+      setError(outcome.reason === "busy" ? "다른 작업이 끝난 뒤 다시 적용해 주세요." : "적용하지 못했어요. 잠시 후 다시 시도해 주세요.");
       return;
     }
     if (staged.source === "engine") trackAiResultAppliedOnce(staged.jobId, { platform: platform ?? "unknown", applied_revision: staged.manifest.revision, has_bubble_fallback: Boolean(outcome.summary.bubbleFallback) });
-    setInitialCompareJob(undefined);
     markApplied();
     setNotice(
       outcome.summary.bubbleFallback
         ? "테마를 적용했습니다. 말풍선 합성은 실패해 기본 말풍선을 유지했습니다."
-        : `테마("${outcome.summary.name}")를 /edit에 적용했습니다.`,
+        : keptEdits ? keptEditsNotice : `테마("${outcome.summary.name}")를 적용했어요.`,
     );
     return true;
   };
@@ -279,9 +279,7 @@ export function AiSidePanel({
     setError(null);
     const outcome = await onRetryBubbleCompose();
     if (!outcome.ok) {
-
-      const detail = outcome.issues?.[0];
-      setError(detail ? `말풍선 재합성 실패: ${detail}` : "말풍선을 다시 합성하지 못했습니다.");
+      setError("말풍선을 다시 합성하지 못했어요. 잠시 후 다시 시도해 주세요.");
       return;
     }
     setNotice("말풍선을 다시 합성해 적용했습니다.");
@@ -310,7 +308,7 @@ export function AiSidePanel({
 
       <AiPromptError aiJob={aiJob} handleRetry={handleRetry} />
 
-      {canRevise && chip && aiProject && !newGeneration && <p className="text-xs">{chip.labelKo} <button type="button" onClick={() => setRemovedChip(selectedSlot?.id)}>칩 빼기</button>{chip.kind !== "editable" && <span>{chip.guideKo}</span>}</p>}
+      {canRevise && chip && aiProject && !newGeneration && <p className="text-xs"><span className="rounded-full bg-tt-surface-quiet px-2.5 py-1 font-semibold">{chip.labelKo}</span> <button type="button" className="min-h-9 px-2 text-tt-ink-soft underline" onClick={() => setRemovedChip(selectedSlot?.id)}>선택 해제</button>{chip.kind !== "editable" && <span className="mt-1 block text-tt-ink-muted">{chip.guideKo}</span>}</p>}
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
       {canRevise && aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupSection analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} onBubbleEdit={onBubbleEdit} onEditRequest={text => setConcept(text)} />}
       {showComposer && <AiPromptComposer conceptId={conceptId} concept={concept} setConcept={setConcept} files={files} setFiles={setFiles} previews={previews} handleSubmit={handleSubmit} handlePickFiles={handlePickFiles} handleTextareaKeyDown={handleTextareaKeyDown} aiJob={aiJob} aiProject={aiProject} newGeneration={newGeneration} applying={applying} routing={routing} />}
@@ -319,14 +317,13 @@ export function AiSidePanel({
 
       <AiResultGallery setPreviewImage={setPreviewImage} analyticsVisible={analyticsVisible} aiJob={aiJob} aiProject={aiProject} currentRoleDraft={currentRoleDraft} platform={platform} applying={applying} onBubbleEdit={onBubbleEdit} onSelectBackground={onSelectBackground} canUndoAiApply={canUndoAiApply} bubbleFallback={bubbleFallback} handleUndo={handleUndo} handleRetryBubbleCompose={handleRetryBubbleCompose} />
 
-      {staged && initialCompareJob === staged.jobId && currentRoleDraft && platform && templateId && onPreviewRevision && <AiRevisionCompare analyticsVisible={analyticsVisible} staged={staged} current={currentRoleDraft} ai={aiProject} platform={platform} templateId={templateId} applying={applying} onPreview={onPreviewRevision} onApply={async roles => !!(await handleApplyToEditor(roles))} onDismiss={() => setInitialCompareJob(undefined)} />}
-      {selectedSlot && isCanonicalRole(selectedSlot.role) && canResetAiRole?.(selectedSlot.role) && onResetAiRole && <button type="button" disabled={applying} onClick={async () => {
+      {selectedSlot && isCanonicalRole(selectedSlot.role) && canResetAiRole?.(selectedSlot.role) && onResetAiRole && <button type="button" className="mt-3 min-h-9 rounded-full border border-tt-line-strong px-3 text-xs font-semibold text-tt-ink disabled:opacity-45" disabled={applying} onClick={async () => {
         if (!isCanonicalRole(selectedSlot.role)) return;
         const result = await onResetAiRole(selectedSlot.role);
         if (result.ok) { trackAiInteraction("ai_role_reset_to_default", { section: selectedSlot.section ?? "ai", slot_role: selectedSlot.role }); setNotice("AI 기본값으로 되돌렸어요."); }
         else setError(result.issues?.[0] ?? "AI 기본값으로 되돌리지 못했습니다.");
       }}>AI 기본값으로 되돌리기</button>}
-      <footer className="sticky bottom-0 z-10 mt-auto bg-tt-surface py-3">
+      <footer className={`mt-auto bg-tt-surface ${presentation === "mobile" ? "pt-4" : "sticky bottom-0 z-10 py-3"}`}>
             <button
               type="button"
               onClick={() => void handleApplyToEditor()}

@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { AiFollowupSection } from "./AiFollowupSection";
 import type { UseAiJobReturn, AiRevisionPhase } from "../hooks/useAiJob";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
+vi.mock("@/lib/theme/engineResult/applyToEditor", () => ({ assembleEngineRevisionForEditor: async () => ({ ok: true, appliedRoles: [], keptUserRoles: ["main_header_color"], platformView: {}, summary: {} }) }));
 afterEach(cleanup);
 const ai = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: {}, appliedAt: "2026-12-19T00:00:00Z" };
 function props(phase: AiRevisionPhase) {
@@ -35,4 +36,14 @@ it("never resumes disabled revisions", () => {
  render(<AiFollowupSection {...p} ai={{ ...ai, pendingRevisionId: "r", revisionDisabled: true }} />);
  expect(p.aiJob.resumeRevision).not.toHaveBeenCalled();
  expect(screen.getByText(/직접 편집과 대화 기록은 유지/)).toBeInTheDocument();
+});
+it("clears the overwrite opt-in when another staged revision replaces the current one", async () => {
+ const staged = (id: string) => ({ phase: "staged" as const, staged: { jobId: "j", since: 1, files: new Map(), changedSlotIds: [], manifest: { revision: 2 }, revision: { id, noticesKo: [], failures: [], state: "succeeded" } } as unknown as Extract<AiRevisionPhase, { phase: "staged" }>["staged"] });
+ const p = props(staged("a"));
+ const view = render(<AiFollowupSection {...p} />);
+ const checkbox = await screen.findByRole("checkbox", { name: "직접 고친 부분도 새 결과로 바꾸기" });
+ fireEvent.click(checkbox);
+ expect(checkbox).toBeChecked();
+ view.rerender(<AiFollowupSection {...p} aiJob={{ ...p.aiJob, revisionPhase: staged("b") }} />);
+ expect(await screen.findByRole("checkbox", { name: "직접 고친 부분도 새 결과로 바꾸기" })).not.toBeChecked();
 });

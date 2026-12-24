@@ -3,6 +3,8 @@
 import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
 
 import { aiGalleryImages } from "../aiGalleryImages";
+import { galleryAssetHashes, mergeGalleryItems } from "../aiGalleryMerge";
+import { useSameArtwork } from "../hooks/useSameArtwork";
 import { roleLabelKo } from "@/lib/theme/engineResult/editTargets";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { canRecolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
@@ -21,7 +23,7 @@ import type { AiSidePanelProps } from "../AiSidePanel";
 const BUBBLE_ROLES = ["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const;
 const TAB_NAMES = ["friends", "chats", "now", "shopping", "more"] as const;
 const INDICATOR_NUMBERS = [1, 2, 3, 4] as const;
-const TRAILING_ROLES = ["chat_background", "profile_image_1", "theme_icon", "main_background", "passcode_background"] as const;
+const TRAILING_ROLES = ["main_background", "chat_background", "profile_image_1", "theme_icon", "passcode_background"] as const;
 const GALLERY_ROLE_SET = new Set<string>([
   ...BUBBLE_ROLES,
   ...TAB_NAMES.flatMap((name) => [`tab_icon_${name}`, `tab_icon_${name}_focused`]),
@@ -278,6 +280,14 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
   const hasTabs = TAB_NAMES.some((name) => shown(`tab_icon_${name}`));
   const hasIndicators = INDICATOR_NUMBERS.some((num) => shown(`passcode_indicator_${num}`));
   const visibleTrailing = TRAILING_ROLES.filter(shown);
+  const assetHashes = useMemo(() => galleryAssetHashes(viewManifest, platform ?? "ios"), [viewManifest, platform]);
+  const sameProfileArtwork = useSameArtwork(generatedImages.profile_image_1, generatedImages.theme_icon,
+    Boolean(assetHashes.profile_image_1 && assetHashes.profile_image_1 === assetHashes.theme_icon));
+  const sameImage = (a: string, b: string) =>
+    Boolean(assetHashes[a] && assetHashes[a] === assetHashes[b]) ||
+    Boolean(generatedImages[a] && generatedImages[a] === generatedImages[b]) ||
+    (a === "profile_image_1" && b === "theme_icon" && sameProfileArtwork);
+  const trailingItems = mergeGalleryItems(visibleTrailing, sameImage);
   const hasGalleryImages =
     visibleBubbles.length > 0 || hasTabs || hasIndicators || visibleTrailing.length > 0;
 
@@ -434,23 +444,26 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
 
                 {visibleTrailing.length > 0 && (
                   <div className="tt-ai-gallery-trailing mt-2" role="region" aria-label="배경과 기타 이미지" tabIndex={0}>
-                    {visibleTrailing.map((role) => (
-                      <div key={role} className="tt-ai-gallery-card">
-                        <AssetThumbnail
-                          url={generatedImages[role]}
-                          pending={pendingRoles.has(role)}
-                          label={ROLE_LABELS[role] ?? role}
-                          onOpen={setPreviewImage}
-                        />
-                        <span className="tt-ai-gallery-label">{ROLE_LABELS[role] ?? role}</span>
-                      </div>
-                    ))}
+                    {trailingItems.map(({ role, mergedLabel }) => {
+                      const label = mergedLabel ?? ROLE_LABELS[role] ?? role;
+                      return (
+                        <div key={role} className="tt-ai-gallery-card">
+                          <AssetThumbnail
+                            url={generatedImages[role]}
+                            pending={pendingRoles.has(role)}
+                            label={label}
+                            onOpen={setPreviewImage}
+                          />
+                          <span className="tt-ai-gallery-label">{label}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
             ) : (
               <p className="tt-ai-hint">
-                {staged?.source === "fixture" ? "테스트 픽스처" : `작업 ${staged?.jobId}`} · 에셋 {view.files.size}개
+                보여드릴 이미지가 없어요.
               </p>
             )}
 
@@ -464,7 +477,10 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
             </p>
             <div className="tt-ai-gallery-grid" role="region" aria-label="생성 중 미리보기" tabIndex={0}>
               {readyPartialItems.map((item) => {
-                const label = (item.role && ROLE_LABELS[item.role]) || (item.group === "background" ? "배경" : item.group === "character" ? "캐릭터" : item.group === "partner" ? "상대 캐릭터" : item.role ?? "키트");
+                const roles = partial?.ready.filter((other) => other.sha256 === item.sha256).flatMap((other) => other.role ?? []) ?? [];
+                const label = mergeGalleryItems(roles, () => true).find((merged) => merged.mergedLabel)?.mergedLabel
+                  || (item.role && ROLE_LABELS[item.role])
+                  || (item.group === "background" ? "배경" : item.group === "character" ? "캐릭터" : item.group === "partner" ? "상대 캐릭터" : "아이콘 · 기타");
                 return (
                   <div
                     key={item.sha256}
@@ -512,7 +528,6 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
           {bubbleFallback && (
             <div className="rounded-xl border border-tt-line-strong bg-tt-surface p-2.5 text-[11px] text-tt-ink">
               <p className="m-0 font-semibold">말풍선 합성에 실패해 기본 말풍선을 유지했습니다.</p>
-              {bubbleFallback.issues[0] && <p className="mt-0.5 text-tt-ink-soft">{bubbleFallback.issues[0]}</p>}
               <button
                 type="button"
                 onClick={() => void handleRetryBubbleCompose()}

@@ -669,7 +669,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
             metricRef.current?.report("ready");
             setApplied(false);
             setUnreadReady(!panelOpenRef.current);
-            setNotice("결과를 불러왔습니다. 확인 후 /edit에 적용할 수 있습니다.");
+            setNotice("결과를 불러왔습니다. 확인 후 적용할 수 있습니다.");
           } catch (downloadCause) {
             if (!isStale()) {
               dropPreview();

@@ -169,6 +169,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
   const requestDrawerOpen = useCallback(() => setDrawerOpenRequest((count) => count + 1), []);
   const bridge = useAiEditorBridge({
+    setNotice,
     platform,
     projectScope: `${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`,
     loadReady,

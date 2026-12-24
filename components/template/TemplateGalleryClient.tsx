@@ -7,6 +7,7 @@ import { showLocalTemplate } from "./localTemplate";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import NextImage from "next/image";
 import * as Dialog from "@radix-ui/react-dialog";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
@@ -46,6 +47,8 @@ import { matchTemplatesByConcept } from "@/components/template/conceptTemplateMa
 import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
 import { writeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { AiEngineClientError, createAiJob } from "@/lib/theme/engineResult/client";
+import { visiblePersonalAiHistory } from "./personalAiHistory";
+import { usePersonalAiHistory } from "./usePersonalAiHistory";
 
 type GalleryTemplateItem =
   | {
@@ -119,6 +122,7 @@ export default function TemplateGalleryClient() {
   const [selectedAiTemplate, setSelectedAiTemplate] = useState<AiPromptTemplate | null>(null);
   const aiModalSessionRef = useRef(0);
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
+  const aiHistory = usePersonalAiHistory(activeGalleryTab === "personal");
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
   const [systemUploadPreviewUrls, setSystemUploadPreviewUrls] = useState<SignedUrlCache>({});
   // 상세 에셋을 다 받아 둔 템플릿의 id. 이 값이 열려 있는 템플릿과 같을 때만 실제 프리뷰를 그린다.
@@ -177,7 +181,8 @@ export default function TemplateGalleryClient() {
   const selectedGalleryTemplate = galleryTemplates.find((template) => template.id === selectedGalleryTemplateId) ?? null;
   const userPreviewModel = selectedUserTemplateRecord ? createUserTemplatePreviewModel(selectedUserTemplateRecord, userTemplatePreviewUrls, startUserTemplate, handleDeleteUserTemplate) : null;
   const previewModel = selectedGalleryTemplate ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart) : userPreviewModel;
-  const hasPersonalItems = Boolean(recentWork) || userTemplates.length > 0;
+  const visibleAiHistory = visiblePersonalAiHistory(aiHistory, userTemplates);
+  const hasPersonalItems = Boolean(recentWork) || userTemplates.length > 0 || visibleAiHistory.length > 0;
   // 최근 작업과 저장 목록이 모두 읽힌 뒤에야 "내 템플릿" 구역을 그린다(순서가 바뀌며 흔들리지 않게).
   const isPersonalResolved = isRecentWorkResolved && isUserTemplatesResolved;
 
@@ -741,28 +746,13 @@ export default function TemplateGalleryClient() {
         {isPersonalResolved && activeGalleryTab === "personal" ? (
         <section id="template-panel-personal" role="tabpanel" aria-labelledby="template-tab-personal" className="order-2 grid gap-5">
           {hasPersonalItems ? (
-            /*
-              가로 스크롤이 카드 장식을 잘라내지 않게 여백을 준다.
-
-              `overflow-x-auto`는 세로축도 함께 자른다 — CSS에서 한 축이 `auto`면 다른 축의
-              `visible`은 `auto`로 승격되므로, 세로만 넘치게 두는 방법이 없다. 그래서 카드가
-              경계 밖에 그리는 것들(그림자 아래 약 45px, hover 시 4px 상승, focus ring 사방 4px)이
-              전부 잘렸다.
-
-              padding으로 자리를 만들고 같은 크기의 음수 margin으로 되돌린다. 레이아웃 폭·높이는
-              그대로 두면서 스크롤 컨테이너만 섹션 안쪽 여백까지 넓히는 방식이다. 폭이 유지되어야
-              `auto-cols-[calc(50%-0.25rem)]`의 "두 장 + 살짝 보이기"가 그대로 남는다. 잘리는
-              지점은 섹션 안쪽 테두리와 정확히 겹쳐서, 그림자가 잘린 게 아니라 섹션에서 끝난 것처럼 보인다.
-
-              `scroll-px-*`가 없으면 스냅이 padding을 지나쳐 카드가 섹션 가장자리에 딱 붙는다.
-            */
-            <div className="-mx-5 -mb-5 -mt-2 grid grid-flow-col auto-cols-[calc(50%-0.25rem)] snap-x snap-mandatory scroll-px-5 gap-2 overflow-x-auto px-5 pb-5 pt-2 [scrollbar-width:thin] sm:auto-cols-[300px] sm:gap-3 md:-mx-6 md:-mb-6 md:scroll-px-6 md:px-6 md:pb-6">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
               {recentWork ? (
                 <TemplateCard
                   title="최근 작업"
                   onOpen={continueRecentWork}
                   openLabel="최근 작업 계속하기"
-                  className="snap-start border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)]"
+                  className="border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)]"
                   mobileVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="thumb" /> : <div className="aspect-[16/15] rounded-[12px] bg-[var(--tt-surface-quiet)]" />}
                   desktopVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="card" /> : <div className="aspect-[16/15] rounded-[20px] bg-[var(--tt-surface-quiet)]" />}
                   desktopContent={<RecentWorkDesktopContent record={recentWork} />}
@@ -775,7 +765,6 @@ export default function TemplateGalleryClient() {
                   title={template.name}
                   onOpen={() => void openUserTemplatePreview(template)}
                   openLabel={`${template.name} 템플릿 확인`}
-                  className="snap-start"
                   mobileVisual={
                     userTemplateCardVisuals[template.id] ? (
                       <TemplateVisualPreview visual={userTemplateCardVisuals[template.id]} size="thumb" />
@@ -787,6 +776,11 @@ export default function TemplateGalleryClient() {
                   desktopContent={<UserTemplateDesktopContent template={template} />}
                 />
               ))}
+              {visibleAiHistory.map((item) => {
+                const title = item.titleKo?.trim() || "AI 테마";
+                const visual = <div className="relative flex aspect-[16/15] items-center justify-center bg-[var(--tt-surface-quiet)]">{item.thumbnailUrl ? <NextImage unoptimized src={item.thumbnailUrl} alt="" fill className="object-cover" /> : null}</div>;
+                return <TemplateCard key={item.jobId} title={title} openLabel={`${title} 이어서 편집`} onOpen={() => router.push(`/edit?aiJob=${encodeURIComponent(item.engineJobId!)}`)} mobileVisual={visual} desktopVisual={visual} desktopContent={<div className="flex items-center justify-between gap-2"><span className="truncate font-bold">{title}</span><ArrowRight className="size-4 shrink-0" aria-hidden="true" /></div>} />;
+              })}
             </div>
           ) : (
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-semibold text-[var(--color-on-surface-variant)]">
