@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { Archive, Download, LoaderCircle, Package, X } from "lucide-react";
 import { getExportNotice, getExportProgressSteps, getExportWaitNotice } from "@/components/project/exportClient";
@@ -13,15 +13,13 @@ import type { ThemePlatform } from "@/lib/theme/types";
 export function ExportDialog({
   isExporting, isExportQueued, isPreparingExport, preparationError, downloadResult, platform, exportMode, exportName, progressStep,
   elapsedSeconds, accountState, isAccountLoading, onClose, onModeChange, onNameChange,
-  onLogin, onBuyCredits, onRetryPreparation, onSubmit, isCancellingExport, onCancelExport,
+  onLogin, onBuyCredits, onRetryPreparation, onSubmit,
 }: {
   isExporting: boolean; isExportQueued: boolean; isPreparingExport: boolean; preparationError: string | null; downloadResult: ExportDownloadResult | null; platform: ThemePlatform; exportMode: ExportMode;
   exportName: string; progressStep: number; elapsedSeconds: number; accountState: AccountState | null;
   isAccountLoading: boolean; onClose: () => void; onModeChange: (mode: ExportMode) => void; onNameChange: (value: string) => void;
   onLogin: () => void; onBuyCredits: () => void; onRetryPreparation: () => void; onSubmit: () => void;
-  isCancellingExport: boolean; onCancelExport: () => void;
 }) {
-  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [returnFocus] = useState(() => typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
   const steps = getExportProgressSteps(exportMode);
   const exportNameError = platform === "ios" && (exportName.trim().length === 0 || exportName.trim().length > 80) ? "테마 이름은 1~80자로 입력해 주세요." : null;
@@ -50,10 +48,6 @@ export function ExportDialog({
       : isExportQueued
         ? "파일은 백그라운드에서 생성됩니다. 이 창을 닫으면 마이페이지에서 결과를 확인할 수 있습니다."
     : "완성된 테마 파일을 받아 카카오톡에 적용합니다.";
-
-  useEffect(() => {
-    if (!isExporting || !isExportQueued) setCancelConfirmOpen(false);
-  }, [isExporting, isExportQueued]);
 
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open && canCloseWhileExporting) onClose(); }}>
@@ -93,11 +87,7 @@ export function ExportDialog({
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--tt-line)] bg-white px-5 py-4">
             <button type="button" className="rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)]" onClick={onClose} disabled={!canCloseWhileExporting}>{downloadResult || isExportQueued ? "닫기" : "취소"}</button>
-            {isExportQueued && isExporting ? cancelConfirmOpen ? <>
-              <span className="mr-auto text-xs font-semibold text-[var(--tt-ink-muted)]">작업을 취소할까요?</span>
-              <button type="button" className="rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)]" onClick={() => setCancelConfirmOpen(false)} disabled={isCancellingExport}>계속 만들기</button>
-              <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={onCancelExport} disabled={isCancellingExport}>{isCancellingExport ? "취소 처리 중" : "작업 취소"}</button>
-            </> : <button type="button" className="rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-4 py-2 text-sm font-semibold text-[var(--tt-ink)] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => setCancelConfirmOpen(true)} disabled={isCancellingExport}>내보내기 취소</button> : preparationError ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white" onClick={onRetryPreparation}>다시 시도</button> : !isPreparingExport && !downloadResult && !isExporting ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={!isLoggedIn ? onLogin : needsCredits ? onBuyCredits : onSubmit} disabled={isAccountLoading || (isLoggedIn && (blocked || (!needsCredits && !canSubmit)))}>{ctaLabel}</button> : null}
+            {preparationError ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white" onClick={onRetryPreparation}>다시 시도</button> : !isPreparingExport && !downloadResult && !isExporting ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={!isLoggedIn ? onLogin : needsCredits ? onBuyCredits : onSubmit} disabled={isAccountLoading || (isLoggedIn && (blocked || (!needsCredits && !canSubmit)))}>{ctaLabel}</button> : null}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

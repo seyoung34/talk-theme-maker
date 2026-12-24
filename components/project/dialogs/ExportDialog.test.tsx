@@ -9,9 +9,9 @@ it("returns focus to the download button after Escape", async () => {
     return <><button onClick={() => setOpen(true)}>다운로드</button>{open && <ExportDialog
       isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
       platform="android" exportMode="apk" exportName="Theme" progressStep={0} elapsedSeconds={0}
-      accountState={null} isAccountLoading={false} isCancellingExport={false}
+      accountState={null} isAccountLoading={false}
       onClose={() => setOpen(false)} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()}
-      onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} onCancelExport={vi.fn()}
+      onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()}
     />}</>;
   }
   render(<Example />);
@@ -31,8 +31,8 @@ it.each([
   const onSubmit = vi.fn();
   render(<ExportDialog isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
     platform="android" exportMode="apk" exportName="Theme" progressStep={0} elapsedSeconds={0}
-    accountState={{ user: { id: "u" }, credits: 0, isAdmin: false, exportQuota: quota }} isAccountLoading={false} isCancellingExport={false}
-    onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={onSubmit} onCancelExport={vi.fn()} />);
+    accountState={{ user: { id: "u" }, credits: 0, isAdmin: false, exportQuota: quota }} isAccountLoading={false}
+    onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={onSubmit} />);
   expect(screen.getByText(description)).toBeTruthy();
   const button = screen.getByRole("button", { name: action }) as HTMLButtonElement;
   expect(button.disabled).toBe(disabled);
@@ -44,8 +44,20 @@ it.each([[1, "테마 파일 받기"], [0, "크레딧 충전"]])("falls back to b
   const buy = vi.fn();
   render(<ExportDialog isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
     platform="android" exportMode="apk" exportName="Theme" progressStep={0} elapsedSeconds={0}
-    accountState={{ user: { id: "u" }, credits, isAdmin: false, exportQuota: null }} isAccountLoading={false} isCancellingExport={false}
-    onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()} onBuyCredits={buy} onRetryPreparation={vi.fn()} onSubmit={submit} onCancelExport={vi.fn()} />);
+    accountState={{ user: { id: "u" }, credits, isAdmin: false, exportQuota: null }} isAccountLoading={false}
+    onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()} onBuyCredits={buy} onRetryPreparation={vi.fn()} onSubmit={submit} />);
   fireEvent.click(screen.getByRole("button", { name: action }));
   expect(credits ? submit : buy).toHaveBeenCalledOnce();
+});
+
+it("keeps queued exports running when the dialog is closed without offering cancellation", () => {
+  const onClose = vi.fn();
+  render(<ExportDialog isExporting isExportQueued isPreparingExport={false} preparationError={null} downloadResult={null}
+    platform="android" exportMode="apk" exportName="Theme" progressStep={0} elapsedSeconds={0}
+    accountState={null} isAccountLoading={false} onClose={onClose} onModeChange={vi.fn()} onNameChange={vi.fn()}
+    onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: /내보내기 취소|작업 취소/ })).toBeNull();
+  expect(screen.getByText(/이 창을 닫아도 계속 진행됩니다/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+  expect(onClose).toHaveBeenCalledOnce();
 });

@@ -113,7 +113,6 @@ export function EditorDialogs({
           elapsedSeconds={exportFlow.exportElapsedSeconds}
           accountState={exportFlow.accountState}
           isAccountLoading={exportFlow.isAccountLoading}
-          isCancellingExport={exportFlow.isCancellingExport}
           onClose={() => {
             if (!exportFlow.isExporting || exportFlow.isExportQueued) {
               exportFlow.setExportDialogOpen(false);
@@ -134,7 +133,6 @@ export function EditorDialogs({
           onSubmit={() => {
             if (!blockWhileMaterializationPending()) void exportFlow.submitExport();
           }}
-          onCancelExport={() => void exportFlow.cancelExport()}
         />
       ) : null}
       {isAdminMode && adminForm.systemSaveDialogOpen ? (
