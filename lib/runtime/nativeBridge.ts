@@ -11,7 +11,14 @@ declare global {
       isNativePlatform?: () => boolean; getPlatform?: () => string;
       Plugins?: {
         Share?: { share(input: { title: string; text?: string; url?: string }): Promise<unknown> };
+        Browser?: {
+          open(options: { url: string }): Promise<void>;
+          close?(): Promise<void>;
+          addListener?(event: "browserFinished", callback: () => void): { remove(): Promise<void> } | Promise<{ remove(): Promise<void> }>;
+        };
         App?: {
+          getLaunchUrl?(): Promise<{ url: string } | undefined>;
+          addListener(event: "appUrlOpen", callback: (event: { url: string }) => void): { remove(): Promise<void> } | Promise<{ remove(): Promise<void> }>;
           addListener(event: "backButton", callback: (event: { canGoBack: boolean }) => void): { remove(): Promise<void> } | Promise<{ remove(): Promise<void> }>;
           minimizeApp(): Promise<void>;
         };
@@ -49,4 +56,83 @@ export const purchaseCreditPack: NativeBridge["purchaseCreditPack"] = async () =
 
 export function isAndroidPlayRuntime(channel: AppChannel = "web"): boolean {
   return channel === "android-play" || isNativeApp() || (typeof navigator !== "undefined" && channelFromUserAgent(navigator.userAgent) === "android-play");
+}
+
+export const authReturn = "https://talktheme.shop/mobile/auth/return";
+
+export function hasAuthBrowser() {
+  return isNativeApp() && typeof window.Capacitor?.Plugins?.Browser?.open === "function";
+}
+
+export async function openAuthBrowser(url: string) {
+  const target = new URL(url);
+  const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!configured || target.origin !== new URL(configured).origin ||
+      !hasAuthBrowser() || target.protocol !== "https:" || target.username || target.password) {
+    throw new Error("Invalid OAuth browser request");
+  }
+  const browser = window.Capacitor!.Plugins!.Browser!;
+  // Android may resume from the launcher without ever firing browserFinished.
+  await browser.open({ url });
+}
+
+export async function closeAuthBrowser() {
+  try {
+    if (isNativeApp()) await window.Capacitor?.Plugins?.Browser?.close?.();
+  } catch {
+    // Android may already have dismissed the tab.
+  }
+}
+
+const linkHistoryKey = "tt:app-links";
+const linkLifetime = 10 * 60 * 1000;
+
+function alreadyHandled(digest: string, now: number) {
+  try {
+    const history: Record<string, number> = JSON.parse(localStorage.getItem(linkHistoryKey) ?? "{}");
+    if (history[digest] > now) return true;
+    const recent = Object.entries(history).filter(([, expires]) => expires > now).slice(-31);
+    localStorage.setItem(linkHistoryKey, JSON.stringify({
+      ...Object.fromEntries(recent), [digest]: now + linkLifetime,
+    }));
+  } catch {
+    // Storage may be unavailable. In-memory deduplication still covers warm links.
+  }
+  return false;
+}
+
+export function subscribeAppUrlOpen(navigate: (path: string) => void) {
+  const app = isNativeApp() ? window.Capacitor?.Plugins?.App : undefined;
+  if (!app) return () => {};
+  let disposed = false;
+  const seen = new Map<string, number>();
+  async function receive({ url }: { url: string }) {
+    if (disposed || !url.startsWith(authReturn + "?")) return;
+    const query = new URL(url).searchParams;
+    const code = query.get("code");
+    const nonce = query.get("nonce");
+    const failed = query.has("error") || query.has("error_code");
+    if (!failed && (!code || !nonce)) return;
+    const key = code || url;
+    // Launch intents survive a full WebView navigation. Persist only their digest.
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+    if (disposed) return;
+    const marker = Array.from(new Uint8Array(digest)).join("-");
+    const now = Date.now();
+    if ((seen.get(marker) ?? 0) > now || alreadyHandled(marker, now)) return;
+    seen.set(marker, now + linkLifetime);
+    // Android singleTask already resumes the app. Closing here can reopen the old URL.
+    if (failed || !code || !nonce) {
+      navigate("/login?error=kakao&authError=" + encodeURIComponent("카카오 로그인을 다시 시도해 주세요."));
+    } else {
+      navigate("/auth/mobile-complete?" + new URLSearchParams({ code, nonce }));
+    }
+  }
+  const listener = Promise.resolve(app.addListener("appUrlOpen", receive));
+  void listener.catch(() => {});
+  void app.getLaunchUrl?.().then((event) => event && receive(event)).catch(() => {});
+  return () => {
+    disposed = true;
+    void listener.then((handle) => handle.remove()).catch(() => {});
+  };
 }

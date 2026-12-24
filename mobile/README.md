@@ -26,7 +26,7 @@ Secrets are never exposed to PR builds. CI builds do not publish to Play or depl
 
 Copy `assetlinks.json.example` to the deployed website's `/.well-known/assetlinks.json` only after replacing the placeholder with the **Play app signing certificate SHA-256** from Play Console.
 The file is deliberately not served with an invalid placeholder. Android declares only `https://talktheme.shop/mobile/auth/return`.
-This prepares domain association; OAuth callback/session exchange still needs a separate implementation and end-to-end verification before enabling native OAuth.
+This prepares domain association; OAuth callback/session exchange still needs end-to-end verification before enabling native OAuth.
 External HTTPS links outside the app domain use Capacitor's system browser behavior; no external hosts receive bridge access.
 
 ## Release checks
@@ -45,3 +45,12 @@ References: [Capacitor 8 SDK requirements](https://capacitorjs.com/docs/v8/andro
 ## Review evidence
 
 The PR review found that the injected Capacitor 8 Android bridge returns its App listener handle synchronously, while the original test mocked a Promise. The adapter now normalizes both forms with `Promise.resolve`, and the regression test uses the synchronous handle so registration cannot crash the runtime. Offline retry uses a same-origin referrer when available and otherwise returns to `/template`; WebView error pages do not reliably expose the failing URL, so recovery cannot promise the original page after every error.
+
+## 원격 WebView 카카오 로그인 운영 준비
+
+1. Supabase Dashboard → Authentication → URL Configuration → Redirect URLs에 `https://talktheme.shop/mobile/auth/return`과 `https://talktheme.shop/mobile/auth/return?nonce=*` 패턴을 추가한다. 실제 인증에서 nonce 쿼리가 유지되는지 확인한다.
+2. Play Console의 앱 서명 인증서 SHA-256과 Android 패키지명을 담은 Digital Asset Links 문서를 `https://talktheme.shop/.well-known/assetlinks.json`에 게시한다. 업로드 키 대신 Play 앱 서명 키를 사용한다.
+
+Play 설치본에서 앱 실행 중과 종료 상태 모두 복귀를 확인한다. 외부 브라우저로 열리면 안내만 표시한다. PKCE 검증 쿠키가 남은 원래 WebView에서만 코드를 교환한다.
+
+Android singleTask 복귀 시 기존 OAuth URL이 다시 열릴 수 있어 App Link 처리 중 Browser.close()를 호출하지 않는다. 홈에서 앱 아이콘으로 복귀할 때 browserFinished 이벤트가 누락될 수 있어 Browser.open()이 완료되면 로그인 버튼을 다시 활성화한다.
