@@ -42,8 +42,8 @@ it.each(["web", "android-play"] as const)("keeps account history web-only in %s"
 it.each(["web", "android-play"] as const)("keeps install choices web-only in %s", channel => {
   render(mode(channel, <ExportDialog isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
     platform="android" exportMode="apk" exportName="Theme" progressStep={0} elapsedSeconds={0}
-    accountState={null} isAccountLoading={false} isCancellingExport={false}
-    onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} onCancelExport={vi.fn()} />));
+    accountState={null} isAccountLoading={false}
+    onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} />));
   expect(Boolean(screen.queryByText("내가 바로 설치"))).toBe(channel === "web");
   if (channel === "android-play") expect(document.querySelector("svg[aria-label*=QR]")).toBeNull();
 });
