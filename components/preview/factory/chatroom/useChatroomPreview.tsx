@@ -14,7 +14,7 @@ import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme
 import type { BubbleAsset, ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 import { themeColorToCss } from "@/lib/theme/color";
 import { selectPreviewFiles, fileSignature, getContrastingHeaderColor, getReadableTextColor, mapMarkersToPreview } from "./previewUtils";
-import { Hotspot, minScrollCanvasHeight } from "./layout";
+import { type ChatMessageTexts, Hotspot, minScrollCanvasHeight } from "./layout";
 import { drawChatPreview } from "./drawChatPreview";
 
 export function useChatroomPreview({
@@ -29,6 +29,7 @@ export function useChatroomPreview({
   selectedSlotId,
   onSelectSlot,
   compactScrollEnd = false,
+  messageTexts,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -42,6 +43,7 @@ export function useChatroomPreview({
   onSelectSlot?: (slotId: string) => void;
   iosInputBarAppearance?: boolean;
   compactScrollEnd?: boolean;
+  messageTexts?: ChatMessageTexts;
 }) {
   const slotByRole = useMemo(
     () => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>,
@@ -277,6 +279,7 @@ export function useChatroomPreview({
       profileImage,
       canvasHeight: contentCanvasHeight,
       compactScrollEnd,
+      messageTexts,
       onHotspotsChange: setHotspots,
       onCanvasHeightChange: setContentCanvasHeight,
     });
@@ -284,7 +287,7 @@ export function useChatroomPreview({
     render();
     void document.fonts?.ready.then(render);
     return () => { active = false; };
-  }, [analysis.previewDefaults, bubbleAssets, bubbleEdits, compactScrollEnd, contentCanvasHeight, expectedBubbleAssetSlotIds, friendBubbleTextColor, headerForeground, myBubbleTextColor, platform, profileImage, selectedSlotId, slotByRole, unreadCountColor]);
+  }, [analysis.previewDefaults, bubbleAssets, bubbleEdits, compactScrollEnd, contentCanvasHeight, expectedBubbleAssetSlotIds, friendBubbleTextColor, headerForeground, messageTexts, myBubbleTextColor, platform, profileImage, selectedSlotId, slotByRole, unreadCountColor]);
 
   const backgroundSlot = slotByRole.chat_background;
   const inputSlot = slotByRole.chat_input_background_color;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import type { ProjectPreviewPanel } from "@/components/project/ProjectPreviewPanel";
 import type { useAiEditorBridge } from "@/components/project/hooks/useAiEditorBridge";
@@ -68,6 +68,10 @@ export function useEditorPreviewModel({ activeTemplate, templateId, platform, sl
   selectPreviewSlotRef.current = selectPreviewSlot;
   const handlePreviewSelectSlot = useCallback((slotId: string | undefined) => selectPreviewSlotRef.current(slotId), []);
   const handlePreviewNavigate = useCallback((section: ThemeSection) => setPreviewSection(section), [setPreviewSection]);
+  // 채팅방 미리보기의 문구 덮어쓰기. 플랫폼·화면을 오가도 남아야 해서 프리뷰가 아니라 편집기가 들고 있다.
+  // 미리보기 전용이라 draft(저장·내보내기)에는 넣지 않는다.
+  const [chatMessageTexts, setChatMessageTexts] = useState<ComponentProps<typeof ProjectPreviewPanel>["chatMessageTexts"]>({});
+  const handleChatMessageTextChange = useCallback((messageIndex: number, text: string | undefined) => setChatMessageTexts((current) => ({ ...current, [messageIndex]: text })), []);
   const previewColors = aiPreview?.colors ?? colors;
   const previewSelections = aiPreview?.candidateSelections ?? candidateSelections;
   const previewPasscodeMode = platform === "android" ? passcodeMode : "number" as const;
@@ -89,7 +93,9 @@ export function useEditorPreviewModel({ activeTemplate, templateId, platform, sl
     deviceFrame: showPlatformToggle,
     onSelectSlot: handlePreviewSelectSlot,
     onNavigate: handlePreviewNavigate,
-  }), [activeTemplate, compareAnalysis, compareBubbleEdits, handlePreviewNavigate, handlePreviewSelectSlot, previewColors, previewEditorSlots, previewPasscodeMode, previewSection, previewSelectedSlotId, previewSelections, selectionPulseKey, setPasscodeMode, showPlatformToggle, slots, templateId]);
+    chatMessageTexts,
+    onChatMessageTextChange: handleChatMessageTextChange,
+  }), [activeTemplate, chatMessageTexts, handleChatMessageTextChange, compareAnalysis, compareBubbleEdits, handlePreviewNavigate, handlePreviewSelectSlot, previewColors, previewEditorSlots, previewPasscodeMode, previewSection, previewSelectedSlotId, previewSelections, selectionPulseKey, setPasscodeMode, showPlatformToggle, slots, templateId]);
 
   return { analysis, previewProps };
 }

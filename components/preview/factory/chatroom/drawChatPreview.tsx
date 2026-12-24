@@ -5,7 +5,7 @@ import { drawBubble, getAutoBubbleSize } from "@/lib/theme/preview/bubbleCanvas"
 import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import type { BubbleAsset, ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
-import { Hotspot, previewCanvasWidth, canvasTopInset, sampleMessages, bubbleRightInset, bubbleLeftInset, inputBarHeight, minScrollCanvasHeight, canvasBottomInset } from "./layout";
+import { type ChatMessageTexts, Hotspot, previewCanvasWidth, canvasTopInset, sampleMessages, bubbleRightInset, bubbleLeftInset, inputBarHeight, minScrollCanvasHeight, canvasBottomInset } from "./layout";
 
 export function drawChatPreview(
   ctx: CanvasRenderingContext2D,
@@ -23,11 +23,12 @@ export function drawChatPreview(
     profileImage?: HTMLImageElement | null;
     canvasHeight: number;
     compactScrollEnd: boolean;
+    messageTexts?: ChatMessageTexts;
     onHotspotsChange: (hotspots: Hotspot[]) => void;
     onCanvasHeightChange: (height: number) => void;
   },
 ) {
-  const { defaults, platform, slots, selectedSlotId, bubbleAssets, bubbleEdits, myBubbleTextColor, friendBubbleTextColor, unreadCountColor, authorColor, profileImage, canvasHeight, compactScrollEnd, onHotspotsChange, onCanvasHeightChange } = options;
+  const { defaults, platform, slots, selectedSlotId, bubbleAssets, bubbleEdits, myBubbleTextColor, friendBubbleTextColor, unreadCountColor, authorColor, profileImage, canvasHeight, compactScrollEnd, messageTexts, onHotspotsChange, onCanvasHeightChange } = options;
 
   ctx.clearRect(0, 0, previewCanvasWidth, canvasHeight);
 
@@ -52,7 +53,8 @@ export function drawChatPreview(
     const slot = slots[message.role];
     const edit = bubbleEdits[message.role];
     const asset = slot ? bubbleAssets[slot.id] ?? null : null;
-    const size = getAutoBubbleSize(ctx, asset, platform, edit, message.text);
+    const text = messageTexts?.[messageIndex] ?? message.text;
+    const size = getAutoBubbleSize(ctx, asset, platform, edit, text);
     const x = message.mine ? previewCanvasWidth - bubbleRightInset - size.width : bubbleLeftInset + 106;
     const avatarX = bubbleLeftInset;
 
@@ -72,13 +74,13 @@ export function drawChatPreview(
       y,
       width: size.width,
       height: size.height,
-      text: message.text,
+      text,
       fill: message.mine ? (defaults?.myBubble ?? "#facc15") : (defaults?.friendBubble ?? "#ffffff"),
       textColor: message.mine ? myBubbleTextColor : friendBubbleTextColor,
       selected: selectedSlotId === slot?.id,
     });
 
-    if (slot) hotspots.push({ slotId: slot.id, x, y, width: size.width, height: size.height });
+    if (slot) hotspots.push({ slotId: slot.id, x, y, width: size.width, height: size.height, messageIndex });
 
     const unreadCount = message.mine ? 0 : message.role === "bubble_you_1" ? 2 : 8;
     if (unreadCount > 0) {
