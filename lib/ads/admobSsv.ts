@@ -54,18 +54,14 @@ async function fetchKeys() {
 }
 
 let cache: Awaited<ReturnType<typeof fetchKeys>> | undefined;
-let loading: ReturnType<typeof fetchKeys> | undefined;
 let expires = 0;
 let nextMiss = 0;
 async function getKey(id: string) {
   const now = Date.now();
   const fresh = cache && expires > now;
   if (fresh && (cache?.has(id) || now < nextMiss)) return cache?.get(id);
-  // Coalesce concurrent fetches and bound refreshes from unknown key IDs.
-  loading ??= fetchKeys().finally(() => {
-    loading = undefined;
-  });
-  cache = await loading;
+  // Only completed keys may outlive a Workers invocation.
+  cache = await fetchKeys();
   expires = now + 6 * 3600000;
   nextMiss = fresh ? now + 60000 : 0;
   return cache.get(id);
@@ -78,7 +74,17 @@ export async function verifyAdmobSsv(
 ) {
   const suffix = /&signature=([^&]+)&key_id=(\d{1,16})$/.exec(query);
   if (!suffix) return null;
-  const params = new URLSearchParams(query);
+  // Match Tink URI.getQuery(): decode UTF-8 once and preserve literal '+'.
+  // Encoded delimiters or escapes make signed field boundaries ambiguous.
+  const prefix = query.slice(0, suffix.index);
+  if (/%(?:26|3d|25)/i.test(prefix)) return null;
+  let signed;
+  try {
+    signed = decodeURIComponent(prefix);
+  } catch {
+    return null;
+  }
+  const params = new URLSearchParams(query.replaceAll("+", "%2B"));
   if (new Set(params.keys()).size !== params.size) return null;
   const attemptId = params.get("custom_data") ?? "";
   const transactionId = params.get("transaction_id") ?? "";
@@ -108,7 +114,7 @@ export async function verifyAdmobSsv(
       { name: "ECDSA", hash: "SHA-256" },
       key,
       signature,
-      new TextEncoder().encode(query.slice(0, suffix.index)),
+      new TextEncoder().encode(signed),
     ))
   )
     return null;

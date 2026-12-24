@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from "vitest";
+import { apiFastPath } from "@/lib/cloudflare/apiFastPath";
 import { POST } from "@/app/api/mobile/rewards/route";
 import { GET } from "@/app/api/mobile/rewards/[id]/route";
 import { GET as callback } from "@/app/api/ads/admob/ssv/route";
@@ -21,6 +22,17 @@ const params = Promise.resolve({ id });
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+});
+
+it("passes the original Worker query to the verifier before OpenNext rewrites it", async () => {
+  const query = "reward_item=a%20b+c&ad_unit=42&ad_unit=42&user_id=a%26b";
+  mocks.verify.mockResolvedValueOnce(null);
+  const response = await apiFastPath(
+    new Request("https://example.org/api/ads/admob/ssv?" + query),
+    { ADMOB_SSV_ENABLED: "true", ADMOB_REWARDED_AD_UNIT_ID: "42" },
+  );
+  expect(response?.status).toBe(400);
+  expect(mocks.verify).toHaveBeenCalledWith(query, "42");
 });
 
 it("requires both flags before accessing auth or keys", async () => {

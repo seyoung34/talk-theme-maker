@@ -1,22 +1,7 @@
-import { requestEnvironment } from "@/lib/cloudflare/workerRequestEnvironment";
+import { reply, rewardedUnit } from "./rewardResponse";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getCurrentUserOrNull } from "@/lib/billing/credits";
 import { attemptIdPattern } from "./admobSsv";
-
-export function rewardedUnit() {
-  const env = requestEnvironment() as Record<string, unknown>;
-  const unit = env.ADMOB_REWARDED_AD_UNIT_ID;
-  return env.ADMOB_SSV_ENABLED === "true" && typeof unit === "string"
-    ? unit.trim().split("/").pop()
-    : undefined;
-}
-
-export function reply(status: number, data: unknown = null) {
-  return Response.json(data, {
-    status,
-    headers: { "Cache-Control": "private, no-store" },
-  });
-}
 
 export async function mobileReward(id?: string) {
   const unit = rewardedUnit();

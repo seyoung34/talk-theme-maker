@@ -31,7 +31,11 @@ begin
   if exists (select from private.account_deletion_jobs where user_id = new.user_id) then
     raise exception 'account_deleting';
   end if;
-  if exists (select from public.credit_balances where user_id = new.user_id and billing_hold for update) then
+  -- Existing jobs must be able to finish or release even after a hold.
+  if tg_op = 'UPDATE' and old.state = 'reserved' and new.state in ('consumed','earned') then
+    return new;
+  end if;
+  if (select billing_hold from public.credit_balances where user_id = new.user_id for update) then
     raise exception 'billing_hold';
   end if;
   return new;
@@ -83,7 +87,8 @@ $$;
 create function public.release_reward_attempt_on_failure(p_attempt_id uuid, p_export_job_id uuid)
 returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  update public.reward_attempts set state = 'earned', bound_export_job_id = null
+  update public.reward_attempts set state = 'earned', bound_export_job_id = null,
+    expires_at = greatest(expires_at, now() + interval '15 minutes')
     where id = p_attempt_id and bound_export_job_id = p_export_job_id and state = 'reserved'
       and exists (select from public.export_jobs where id = p_export_job_id and status = 'failed');
   return found;

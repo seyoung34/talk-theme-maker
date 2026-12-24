@@ -69,9 +69,19 @@ it("isolates rewards from free quota, restores failures and debits only web over
   expect(await earn(attempt, "different")).toBe(false);
   expect(await reserve(job)).toBe(true);
   expect(await quota()).toBe(0);
-  await db.exec(`update export_jobs set status='failed' where id='${job}';
+  await db.exec(`update reward_attempts set expires_at=now()-interval '1 minute' where id='${attempt}';
+ update credit_balances set billing_hold=true;
+ update export_jobs set status='failed' where id='${job}';
  insert into export_jobs(id,user_id,credit_cost,status,charge_kind) values ('${retry}','${user}',0,'pending','reward');`);
+  expect(
+    await scalar(
+      `(select expires_at >= now()+interval '14 minutes 59 seconds' from reward_attempts where id='${attempt}')`,
+    ),
+  ).toBe(true);
+  await expect(reserve(retry)).rejects.toThrow("billing_hold");
+  await db.exec("update credit_balances set billing_hold=false");
   expect(await reserve(retry)).toBe(true);
+  await db.exec("update credit_balances set billing_hold=true");
   await db.exec(
     `update export_jobs set status='succeeded' where id='${retry}'`,
   );
@@ -80,6 +90,7 @@ it("isolates rewards from free quota, restores failures and debits only web over
   ).toBe("consumed");
   expect(await reserve(job)).toBe(false);
   expect(await quota()).toBe(0);
+  await db.exec("update credit_balances set billing_hold=false");
   const web = () =>
     scalar(
       `(select balance from reserve_export_credit('${user}','android','apk',1,1))`,
