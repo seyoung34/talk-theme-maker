@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 import type { UserTemplateSummary } from "@/lib/theme/userTemplates";
-import { visiblePersonalAiHistory } from "./personalAiHistory";
+import { mergePersonalAiHistory, visiblePersonalAiHistory } from "./personalAiHistory";
 
 describe("personal AI history", () => {
+  it("deduplicates job IDs across and within pages while keeping the first item", () => {
+    const first = { jobId: "one", concept: "first" } as AiHistoryDto;
+    const other = { jobId: "two" } as AiHistoryDto;
+    expect(mergePersonalAiHistory([first], [{ ...first, concept: "later" }, other, other])).toEqual([first, other]);
+  });
   it("hides empty legacy prompts, deleted jobs and local duplicates", () => {
     const item = { jobId: "one", engineJobId: "engine-one", concept: "꽃", titleKo: null, cleanupState: null } as AiHistoryDto;
     const items = [item, { ...item, jobId: "empty", engineJobId: "empty", concept: "  " }, { ...item, jobId: "old", engineJobId: "old", titleKo: "이전 AI 테마" }, { ...item, jobId: "deleted", engineJobId: "deleted", cleanupState: "deleted" }, { ...item, jobId: "other", engineJobId: "other" }];

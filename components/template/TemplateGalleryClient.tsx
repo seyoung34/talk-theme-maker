@@ -47,8 +47,8 @@ import { matchTemplatesByConcept } from "@/components/template/conceptTemplateMa
 import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
 import { writeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { AiEngineClientError, createAiJob } from "@/lib/theme/engineResult/client";
-import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 import { visiblePersonalAiHistory } from "./personalAiHistory";
+import { usePersonalAiHistory } from "./usePersonalAiHistory";
 
 type GalleryTemplateItem =
   | {
@@ -122,24 +122,7 @@ export default function TemplateGalleryClient() {
   const [selectedAiTemplate, setSelectedAiTemplate] = useState<AiPromptTemplate | null>(null);
   const aiModalSessionRef = useRef(0);
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
-  const [aiHistory, setAiHistory] = useState<AiHistoryDto[]>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        let cursor: string | null = null;
-        do {
-          const response = await fetch(`/api/ai/jobs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { cache: "no-store", signal: controller.signal });
-          if (!response.ok) break;
-          const data: { items: AiHistoryDto[]; nextCursor: string | null } = await response.json();
-          if (controller.signal.aborted) return;
-          setAiHistory((current) => [...current, ...data.items]);
-          cursor = data.nextCursor;
-        } while (cursor && !controller.signal.aborted);
-      } catch { /* 로컬 템플릿은 서버 이력과 별도로 표시한다. */ }
-    })();
-    return () => controller.abort();
-  }, []);
+  const aiHistory = usePersonalAiHistory(activeGalleryTab === "personal");
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
   const [systemUploadPreviewUrls, setSystemUploadPreviewUrls] = useState<SignedUrlCache>({});
   // 상세 에셋을 다 받아 둔 템플릿의 id. 이 값이 열려 있는 템플릿과 같을 때만 실제 프리뷰를 그린다.
