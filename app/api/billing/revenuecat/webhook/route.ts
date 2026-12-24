@@ -2,17 +2,30 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { recordDelivery } from "@/lib/billing/play/webhook";
 import { requestEnvironment } from "@/lib/cloudflare/workerRequestEnvironment";
 
+import {
+  observationDetails, recordOperationFailure, safeTelemetry, setObservationStage, withRequestObservation,
+} from "@/lib/ops/requestObservation";
+
 const limit = 64 * 1024;
 const digest = (value: string) => createHash("sha256").update(value).digest();
-const reply = (status: number) => new Response(null, { status });
+function reply(status: number) {
+  if (status === 500) recordOperationFailure("webhook_processing_failed", status);
+  else if (status === 400 || status === 413 || status === 401) recordOperationFailure("webhook_rejected", status);
+  return new Response(null, { status });
+}
 
 export async function POST(request: Request) {
+  return withRequestObservation(request, "/api/billing/revenuecat/webhook", "billing.webhook", () => handleRequest(request));
+}
+
+async function handleRequest(request: Request) {
   const { PLAY_BILLING_ENABLED, REVENUECAT_WEBHOOK_AUTH_TOKEN: token,
     REVENUECAT_APP_ID: appId, REVENUECAT_ENVIRONMENT: environment } = requestEnvironment();
   if (PLAY_BILLING_ENABLED !== "true" || !token?.trim() || !appId?.trim()
     || (environment !== "PRODUCTION" && environment !== "SANDBOX")) return reply(404);
   // The secret is the full Authorization value configured in RevenueCat.
   if (!timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest(token))) return reply(401);
+  setObservationStage("validation", "application");
   if (Number(request.headers.get("content-length")) > limit) return reply(413);
   if (!request.body) return reply(400);
 
@@ -36,7 +49,16 @@ export async function POST(request: Request) {
     return reply(400);
   }
   try {
-    return reply(await recordDelivery(payload, appId, environment));
+    setObservationStage("settlement", "database");
+    const result = await recordDelivery(payload, appId, environment);
+    if (result === "invalid") {
+      setObservationStage("validation", "application");
+      return reply(400);
+    }
+    if (result === "review") {
+      safeTelemetry(() => console.warn({ event: "webhook_review", ...observationDetails(), httpStatus: 200 }));
+    }
+    return reply(result === "error" ? 500 : 200);
   } catch {
     return reply(500);
   }

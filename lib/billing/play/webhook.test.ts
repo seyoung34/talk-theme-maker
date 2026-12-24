@@ -15,7 +15,15 @@ describe("Play candidates", () => {
     expect(candidate(purchase)?.p_effect).toBe("purchase");
     expect(candidate(refund)).toMatchObject({ p_effect: "refund", p_price: 5000 });
   });
+  it("allows anonymous history only alongside a verified primary identity", () => {
+    const anon = "$RCAnonymousID:abc123";
+    const linked = { ...purchase, aliases: [anon, purchase.app_user_id], original_app_user_id: anon };
+    expect(candidate(linked)?.p_effect).toBe("purchase");
+    expect(candidate({ ...linked, aliases: [anon, "other"] })).toBeNull();
+    expect(candidate({ ...linked, app_user_id: anon })).toBeNull();
+  });
   it.each([
+    { ...refund, cancel_reason: undefined }, { ...refund, cancel_reason: "DEVELOPER_INITIATED" },
     { ...purchase, app_user_id: "$RCAnonymousID:abc" }, { ...purchase, aliases: ["other"] },
     { ...purchase, product_id: "other" }, { ...purchase, transaction_id: "" },
     { ...refund, is_partial_refund: true }, { ...refund, cancel_reason: "BILLING_ERROR" },
