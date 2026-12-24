@@ -3,7 +3,7 @@
 import type { SlotColorState, SlotEditorSharedProps } from "@/components/project/slot-editor/types";
 
 import { autoColorCopy, countUnlinked } from "@/components/project/autoColorCopy";
-import { getDefaultColor, getDerivedColorLink, getResolvedColor, type AutoColorLinkSummary, type DerivedColorLink } from "@/components/project/projectModel";
+import { getDefaultColor, getDerivedColorLink, getResolvedColor, type AutoColorLinkSummary, type DerivedColorLink, type SlotCandidate } from "@/components/project/projectModel";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
 import { ThemeColorPicker } from "@/components/project/ThemeColorPicker";
 import { readableThemeForeground, setThemeColorAlpha, setThemeColorRgb, themeColorAlphaPercent, themeColorRgbHex, themeColorToCss } from "@/lib/theme/color";
@@ -20,6 +20,13 @@ import { useSlotCandidates } from "./useSlotEditorController";
 
 export function ColorEditorCore(props: ({ density: "desktop" } & Parameters<typeof DesktopColorEditor>[0]) | ({ density: "compact" } & SlotEditorSharedProps & { slot: ThemeAssetSlot; colorState: SlotColorState })) {
   return props.density === "compact" ? <ColorControls {...props} /> : <DesktopColorEditor {...props} />;
+}
+
+/** 피커 안 스와치에 함께 보일 현재 테마·어울리는 색. */
+export function getThemeSwatchColors(candidates: SlotCandidate[]) {
+  return candidates
+    .filter((candidate) => candidate.source === "palette" && candidate.paletteGroup !== "neutral" && candidate.colorValue)
+    .map((candidate) => themeColorRgbHex(candidate.colorValue!));
 }
 
 export function normalizeRgbHex(value: string) {
@@ -57,6 +64,7 @@ function DesktopColorEditor({
   derivedLink,
   onRestoreDerivedLink,
   palette,
+  themeColors,
 }: {
   slot: ThemeAssetSlot;
   platform: ThemePlatform;
@@ -73,6 +81,7 @@ function DesktopColorEditor({
   derivedLink?: DerivedColorLink;
   onRestoreDerivedLink: () => void;
   palette: ReactNode;
+  themeColors?: string[];
 }) {
   // hex 입력창은 RGB 초안만 들고 있다. 알파는 항상 `value`(부모 상태)에서 읽고, 슬라이더가
   // 직접 커밋한다 — 두 컨트롤이 같은 문자열을 두고 경합하지 않는다.
@@ -96,7 +105,7 @@ function DesktopColorEditor({
     commit(nextRgbText);
   };
 
-  // 색상 피커(HexColorPicker)는 내부에서 이미 `setThemeColorRgb(value, nextRgb)`로 알파를
+  // 색상 피커는 내부에서 이미 `setThemeColorRgb(value, nextRgb)`로 알파를
   // 보존한 값을 돌려준다. 그 값을 그대로 커밋하고, 입력창 초안만 RGB로 다시 맞춘다.
   const commitFromPicker = (nextValue: string) => {
     setDraft(themeColorRgbHex(nextValue));
@@ -109,7 +118,7 @@ function DesktopColorEditor({
         <h2 className="text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5">
-            <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker}>
+            <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker} suggestions={[...(recommendedColor ? [themeColorRgbHex(recommendedColor)] : []), ...(themeColors ?? [])]}>
               <button
                 id={colorId}
                 type="button"
@@ -276,7 +285,7 @@ function ColorControls({
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-5 py-2 lg:gap-7 lg:px-4 lg:py-4">
       <div className="flex items-center gap-2">
-        <ThemeColorPicker value={value} label={slot.label} onChange={(nextValue) => onColorChange(slot, nextValue)}>
+        <ThemeColorPicker value={value} label={slot.label} onChange={(nextValue) => onColorChange(slot, nextValue)} suggestions={[...(recommendedColor ? [themeColorRgbHex(recommendedColor)] : []), ...getThemeSwatchColors(candidates)]}>
           <button
             id={colorInputId}
             type="button"

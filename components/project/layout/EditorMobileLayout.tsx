@@ -117,7 +117,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
           </MobileAiSheetContent>
         </div> : null}
         {mobileSheetMode === "edit" ? <>
-        <div className="shrink-0">
+        <div className="relative z-20 shrink-0 bg-tt-surface">
           <MobileSectionNav
             activeSection={activeSection}
             slots={authoringSlots}
@@ -136,7 +136,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
           />
         </div>
         {mobileSheetSnap !== "collapsed" ? (
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
+          <div className="relative isolate min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
             {showLocalReview && localReviewOpen && localReviewReport ? (
               <LocalReviewPanel
                 report={localReviewReport}

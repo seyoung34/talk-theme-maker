@@ -1,5 +1,6 @@
 "use client";
 
+import { clearAiAssetCache } from "@/lib/theme/engineResult/assetCache";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -18,6 +19,7 @@ import { createClient } from "@/lib/supabase/client";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { claimSignupBonusFromClient } from "@/lib/billing/signupBonusClient";
 import { deleteLocalUserThemeData } from "@/lib/theme/project/deleteLocalUserData";
+import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 
 export default function AccountClient() {
   const searchParams = useSearchParams();
@@ -110,6 +112,7 @@ export default function AccountClient() {
       await deleteLocalUserThemeData().catch((error) => {
         console.error("Failed to clear local user theme data after account deletion", error);
       });
+      await clearAiAssetCache();
       await createClient().auth.signOut().catch(() => undefined);
       window.location.assign("/login?accountDeleted=1");
     } catch (error) {
@@ -145,6 +148,7 @@ export default function AccountClient() {
   return (
     <main className="min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       <SiteHeader currentPath="/account" />
+      <InAppBrowserNotice ready hasRecentWork={false} />
       <div className="relative mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-8 md:px-8 md:py-11">
         <Star className="pointer-events-none absolute left-[2%] top-10 hidden h-7 w-7 rotate-12 text-[var(--tt-ink)] lg:block" />
         <Sparkles className="pointer-events-none absolute right-[8%] top-16 hidden h-7 w-7 text-[#fbbf24] lg:block" />

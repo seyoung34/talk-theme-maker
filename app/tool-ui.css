@@ -469,3 +469,10 @@
 /* Keep the drawer above the dimmed editor, below dialogs. */
 .tt-side-panel-dim { position: absolute; inset: 0 auto 0 100%; width: calc(100vw - 116px); z-index: 19; border: 0; background: rgb(0 0 0 / 0.22); backdrop-filter: blur(1.5px); }
 @media (max-width: 639px) { .tt-mobile-input { font-size: 16px; } .tt-ai-composer-select { font-size: 16px; min-height: 44px; } }
+
+/* 동적 뷰포트 높이. dvh를 모르는 구형 웹뷰는 vh로 받는다. */
+:root { --tt-dvh: 100vh; }
+@supports (height: 100dvh) { :root { --tt-dvh: 100dvh; } }
+
+/* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. */
+html:has(.tt-edit-scroll), html:has(.tt-edit-scroll) body { overscroll-behavior-y: none; }

@@ -6,6 +6,8 @@ import { aiGalleryImages } from "../aiGalleryImages";
 import { roleLabelKo } from "@/lib/theme/engineResult/editTargets";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { canRecolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
+import { listBubbleMaterialPaths, type EngineResultManifest } from "@/lib/theme/engineResult/manifest";
+import type { ThemePlatform } from "@/lib/theme/types";
 
 import { Check, Loader2, Pencil, RotateCcw, X } from "lucide-react";
 import {
@@ -126,16 +128,58 @@ export function AssetPreviewDialog({ image, onClose }: { image: ImagePreview; on
   );
 }
 
+/** 파일이 늘어나도 이미 만든 object URL은 그대로 둔다(점진 표시에서 이미지가 다시 깜빡이지 않게). */
+function useBlobUrls(files: ReadonlyMap<string, Blob> | undefined) {
+  const [urls, setUrls] = useState<Map<string, string>>(new Map());
+  const held = useRef(new Map<string, { blob: Blob; url: string }>());
+  useEffect(() => {
+    const next = new Map<string, { blob: Blob; url: string }>();
+    for (const [path, blob] of files ?? []) {
+      const kept = held.current.get(path);
+      if (kept?.blob === blob) { next.set(path, kept); held.current.delete(path); }
+      else next.set(path, { blob, url: acquireSharedImageUrl(blob) });
+    }
+    for (const stale of held.current.values()) releaseSharedImageUrl(stale.url);
+    held.current = next;
+    setUrls(new Map([...next].map(([path, entry]) => [path, entry.url])));
+  }, [files]);
+  useEffect(() => () => {
+    for (const entry of held.current.values()) releaseSharedImageUrl(entry.url);
+    held.current = new Map();
+  }, []);
+  return urls;
+}
+
+/** 아직 도착하지 않은 파일 때문에 비어 있는 갤러리 role. */
+function pendingGalleryRoles(manifest: EngineResultManifest, files: ReadonlyMap<string, Blob>, platform: ThemePlatform, composed: Record<string, string>) {
+  const pending = new Set<string>();
+  for (const slot of manifest.slots?.[platform] ?? []) if ("assetPath" in slot && GALLERY_ROLE_SET.has(slot.role) && !files.has(slot.assetPath)) pending.add(slot.role);
+  for (const item of manifest.bubbles?.integrated?.bubbles ?? []) if (!files.has(item.path)) pending.add(item.role);
+  if (manifest.bubbles?.mode === "separated") for (const role of BUBBLE_ROLES) if (!composed[role]) pending.add(role);
+  return pending;
+}
+
+function PendingThumbnail({ label }: { label: string }) {
+  return (
+    <span className="tt-ai-gallery-thumb tt-ai-gallery-skeleton" role="img" aria-label={`${label} 불러오는 중`}>
+      <Loader2 size={15} className="tt-ai-gallery-skeleton-spinner" aria-hidden="true" />
+    </span>
+  );
+}
+
 function AssetThumbnail({
   url,
   label,
   onOpen,
+  pending,
 }: {
+  pending?: boolean;
   url?: string;
   label: string;
   onOpen: (image: ImagePreview) => void;
 }) {
   const [failedUrl, setFailedUrl] = useState("");
+  if (!url && pending) return <PendingThumbnail label={label} />;
   const content = (
     <span className="tt-ai-gallery-thumb">
       {!url ? (
@@ -169,32 +213,25 @@ type Props = Pick<AiSidePanelProps, "analyticsVisible" | "aiJob" | "aiProject" |
   handleRetryBubbleCompose: () => Promise<void>;
 };
 export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRoleDraft, platform, applying, onBubbleEdit, onSelectBackground, canUndoAiApply, bubbleFallback, handleUndo, handleRetryBubbleCompose, setPreviewImage }: Props) {
-  const { staged, setError } = aiJob;
-  const [stagedFileUrls, setStagedFileUrls] = useState<Map<string, string>>(new Map());
+  const { staged, setError, restore } = aiJob;
+  const restoring = restore?.status === "loading";
+  // 불러오는 중에는 지금까지 도착한 파일을 그린다.
+  const view = restoring ? restore.preview : staged ?? undefined;
+  const viewManifest = view?.manifest;
+  const stagedFileUrls = useBlobUrls(view?.files);
+  const viewFiles = useRef(view?.files);
+  viewFiles.current = view?.files;
+  // 말풍선은 재료가 모두 도착한 뒤 한 번만 합성한다.
+  const bubblesReady = !restoring || Boolean(viewManifest && listBubbleMaterialPaths(viewManifest).every(path => view?.files.has(path)));
   const [composedBubbleUrls, setComposedBubbleUrls] = useState<Record<string, string>>({});
   const [partialUrls, setPartialUrls] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    if (!staged) {
-      setStagedFileUrls(new Map());
-      return;
-    }
-    const urls = new Map<string, string>();
-    for (const [path, blob] of staged.files.entries()) {
-      urls.set(path, acquireSharedImageUrl(blob));
-    }
-    setStagedFileUrls(urls);
-    return () => {
-      for (const url of urls.values()) releaseSharedImageUrl(url);
-    };
-  }, [staged]);
-
   useEffect(() => {
     let cancelled = false;
     const urls: string[] = [];
     setComposedBubbleUrls({});
-    if (staged?.manifest.bubbles.mode === "separated") {
+    if (bubblesReady && viewManifest?.bubbles?.mode === "separated") {
       void import("@/lib/theme/engineResult/compose/dom/composeEngineBubbles").then(async ({ composeEngineBubbles }) => {
-        const result = await composeEngineBubbles(staged.manifest, async (path) => staged.files.get(path), { platforms: ["ios"] });
+        const result = await composeEngineBubbles(viewManifest, async (path) => viewFiles.current?.get(path), { platforms: ["ios"] });
         if (cancelled || !result.ok) return;
         const images: Record<string, string> = {};
         for (const bubble of result.platforms.ios?.bubbles ?? []) {
@@ -206,11 +243,11 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
       }).catch(() => { /* Other generated assets remain available if composition fails. */ });
     }
     return () => { cancelled = true; for (const url of urls) releaseSharedImageUrl(url); };
-  }, [staged]);
+  }, [viewManifest, bubblesReady]);
 
   // Preview-only layer for a running job: never touches the editor draft, autosave or the AI baseline.
   const partial = aiJob.partial;
-  const backgroundCandidates = staged?.manifest.backgroundCandidates;
+  const backgroundCandidates = viewManifest?.backgroundCandidates;
   const backgroundExposure = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!analyticsVisible || !staged || !backgroundCandidates || backgroundExposure.current === staged.jobId) return;
@@ -231,13 +268,16 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
   }, [partial]);
 
   const generatedImages = useMemo(() => {
-    return { ...composedBubbleUrls, ...aiGalleryImages(staged?.manifest, stagedFileUrls, platform ?? "ios") };
-  }, [staged, stagedFileUrls, platform, composedBubbleUrls]);
+    return { ...composedBubbleUrls, ...aiGalleryImages(viewManifest?.slots ? viewManifest : undefined, stagedFileUrls, platform ?? "ios") };
+  }, [viewManifest, stagedFileUrls, platform, composedBubbleUrls]);
 
-  const visibleBubbles = BUBBLE_ROLES.filter((role) => generatedImages[role]);
-  const hasTabs = TAB_NAMES.some((name) => generatedImages[`tab_icon_${name}`]);
-  const hasIndicators = INDICATOR_NUMBERS.some((num) => generatedImages[`passcode_indicator_${num}`]);
-  const visibleTrailing = TRAILING_ROLES.filter((role) => generatedImages[role]);
+  const pendingRoles = restoring && view ? pendingGalleryRoles(view.manifest, view.files, platform ?? "ios", composedBubbleUrls) : new Set<string>();
+  const shown = (role: string) => Boolean(generatedImages[role]) || pendingRoles.has(role);
+
+  const visibleBubbles = BUBBLE_ROLES.filter(shown);
+  const hasTabs = TAB_NAMES.some((name) => shown(`tab_icon_${name}`));
+  const hasIndicators = INDICATOR_NUMBERS.some((num) => shown(`passcode_indicator_${num}`));
+  const visibleTrailing = TRAILING_ROLES.filter(shown);
   const hasGalleryImages =
     visibleBubbles.length > 0 || hasTabs || hasIndicators || visibleTrailing.length > 0;
 
@@ -247,16 +287,16 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
       const label = `${ROLE_LABELS[role] ?? role} · ${selected ? "선택" : "일반"}`;
       return (
         <div className="flex min-w-0 flex-col gap-1 text-[10px]" key={role} aria-label={label}>
-          {generatedImages[role] && (
-            <AssetThumbnail url={generatedImages[role]} label={label} onOpen={setPreviewImage} />
+          {shown(role) && (
+            <AssetThumbnail url={generatedImages[role]} pending={pendingRoles.has(role)} label={label} onOpen={setPreviewImage} />
           )}
         </div>
       );
     });
 
   const fallbackLabels = useMemo(
-    () => getGalleryFallbackLabels(staged, platform, bubbleFallback),
-    [staged, platform, bubbleFallback],
+    () => restoring ? [] : getGalleryFallbackLabels(staged, platform, bubbleFallback),
+    [restoring, staged, platform, bubbleFallback],
   );
   const fallbackNotice = formatGalleryFallbackNotice(fallbackLabels);
   const readyPartialItems = useMemo(() => {
@@ -287,11 +327,27 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
           </p>
         )}
 
+        {restoring && (
+          <p className="tt-ai-hint flex items-center gap-1.5" role="status">
+            <Loader2 size={13} className="tt-ai-gallery-skeleton-spinner" aria-hidden="true" />
+            저장한 AI 에셋을 불러오는 중…
+          </p>
+        )}
+        {restore?.status === "error" && (
+          <div role="alert" className="tt-ai-reply tt-ai-issue-reply">
+            <strong>✳ 저장한 AI 에셋을 불러오지 못했어요</strong>
+            <button type="button" onClick={restore.retry} className="tt-press mt-2 flex items-center gap-1 rounded-full border border-tt-line-strong bg-tt-surface px-2.5 py-1 text-[11px] font-semibold text-tt-ink hover:bg-tt-surface-quiet">
+              <RotateCcw size={12} aria-hidden="true" />
+              <span>다시 불러오기</span>
+            </button>
+          </div>
+        )}
+
         {partial?.aiBackground === "pending" && <p role="status">AI 배경 만드는 중</p>}
         {partial?.aiBackground === "failed" && <p role="status">AI 배경을 만들지 못했어요</p>}
         {backgroundCandidates && <div className="grid grid-cols-2 gap-2" aria-label="채팅 배경 후보">
           {backgroundCandidates.map(candidate => candidate.status === "failed" ? (candidate.source === "ai" ? <p key={candidate.id} role="status">AI 배경을 만들지 못했어요</p> : null) : (
-            <button key={candidate.id} type="button" className="rounded-xl border border-tt-line-strong p-2 text-left" aria-pressed={(aiProject?.applied?.background ?? staged?.manifest.plan.backgroundDefault) === candidate.id} disabled={applying || !onSelectBackground || aiProject?.jobId !== staged?.jobId || !candidate.assetPath || !stagedFileUrls.has(candidate.assetPath)} onClick={async () => {
+            <button key={candidate.id} type="button" className="rounded-xl border border-tt-line-strong p-2 text-left" aria-pressed={(aiProject?.applied?.background ?? staged?.manifest.plan.backgroundDefault) === candidate.id} disabled={restoring || applying || !onSelectBackground || aiProject?.jobId !== staged?.jobId || !candidate.assetPath || !stagedFileUrls.has(candidate.assetPath)} onClick={async () => {
               const result = await onSelectBackground?.(candidate.id);
               if (result?.ok || (result && "applied" in result && result.applied)) {
                 trackAnalyticsEvent("ai_background_selected", { source: candidate.source, mode: staged?.manifest.plan.mode ?? "light" });
@@ -302,13 +358,23 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={stagedFileUrls.get(candidate.assetPath)} alt="" />
               </span>}
+              {restoring && candidate.assetPath && !stagedFileUrls.get(candidate.assetPath) && <PendingThumbnail label="배경 후보" />}
               <span>{candidate.source === "code" ? "코드 배경" : "AI 배경"}</span>
             </button>
           ))}
         </div>}
-        {backgroundCandidates && aiProject?.jobId !== staged?.jobId && <p className="tt-ai-hint">테마를 적용한 뒤 배경을 선택할 수 있어요.</p>}
+        {!restoring && backgroundCandidates && aiProject?.jobId !== staged?.jobId && <p className="tt-ai-hint">테마를 적용한 뒤 배경을 선택할 수 있어요.</p>}
 
-        {staged ? (
+        {restoring && !hasGalleryImages ? (
+          <div className="tt-ai-gallery-grid" role="region" aria-label="불러오는 중 미리보기" aria-busy="true" tabIndex={0}>
+            {PENDING_PREVIEW_SLOTS.map((slot) => (
+              <div key={slot.key} className="tt-ai-gallery-card" data-state="pending">
+                <PendingThumbnail label={slot.label} />
+                <span className="tt-ai-gallery-placeholder-label">{slot.label}</span>
+              </div>
+            ))}
+          </div>
+        ) : view ? (
           <>
             {hasGalleryImages ? (
               <div className="min-w-0">
@@ -319,10 +385,11 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
                       <div key={role} className="tt-ai-gallery-card relative">
                         <AssetThumbnail
                           url={generatedImages[role]}
+                          pending={pendingRoles.has(role)}
                           label={ROLE_LABELS[role] ?? role}
                           onOpen={setPreviewImage}
                         />
-                        {canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" aria-label={`${ROLE_LABELS[role] ?? role} 색 바꾸기`} className="absolute right-1 top-1 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:bg-neutral-100" onClick={e => { e.stopPropagation(); onBubbleEdit(role); }}><Pencil size={14} aria-hidden="true" /></button>}
+                        {!restoring && canRecolorBubbles(currentRoleDraft) && onBubbleEdit && <button type="button" aria-label={`${ROLE_LABELS[role] ?? role} 색 바꾸기`} className="absolute right-1 top-1 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:bg-neutral-100" onClick={e => { e.stopPropagation(); onBubbleEdit(role); }}><Pencil size={14} aria-hidden="true" /></button>}
                         <span className="tt-ai-gallery-label">{ROLE_LABELS[role] ?? role}</span>
                       </div>
                     ))}
@@ -371,6 +438,7 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
                       <div key={role} className="tt-ai-gallery-card">
                         <AssetThumbnail
                           url={generatedImages[role]}
+                          pending={pendingRoles.has(role)}
                           label={ROLE_LABELS[role] ?? role}
                           onOpen={setPreviewImage}
                         />
@@ -382,7 +450,7 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
               </div>
             ) : (
               <p className="tt-ai-hint">
-                {staged.source === "fixture" ? "테스트 픽스처" : `작업 ${staged.jobId}`} · 에셋 {staged.files.size}개
+                {staged?.source === "fixture" ? "테스트 픽스처" : `작업 ${staged?.jobId}`} · 에셋 {view.files.size}개
               </p>
             )}
 
@@ -432,7 +500,7 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
               ))}
             </div>
           </div>
-        ) : (
+        ) : restore?.status === "error" ? null : (
           <p className="tt-ai-hint" role="status">
             이미지 생성이 완료되면 바로 보여드릴게요.
           </p>

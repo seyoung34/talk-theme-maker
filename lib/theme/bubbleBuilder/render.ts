@@ -11,19 +11,68 @@ type GenerateBubbleFamilyOptions = {
 
 type GenerateBubbleAssetOptions = GenerateBubbleFamilyOptions & { variant: BubbleBuilderVariant };
 
-type DecorationBitmap = { layer: BubbleDecorationLayer; bitmap: ImageBitmap; content: BubbleDecorationContentBox };
+export type DecorationArtwork = { layer: BubbleDecorationLayer; bitmap: ImageBitmap };
+type DecorationBitmap = DecorationArtwork & { content: BubbleDecorationContentBox };
+
+// 여백 측정은 원본 픽셀에만 의존한다. 같은 File은 색을 다시 적용해도 다시 훑지 않는다.
+const contentBoxes = new WeakMap<File, BubbleDecorationContentBox>();
+
+function getDecorationContentBox(file: File, bitmap: ImageBitmap) {
+  let content = contentBoxes.get(file);
+  if (!content) {
+    content = getOpaqueContentBox(bitmap, bitmap.width, bitmap.height);
+    contentBoxes.set(file, content);
+  }
+  return content;
+}
+
+function getVariantLayers(spec: BubbleFamilyDesignSpec, variant?: BubbleBuilderVariant) {
+  // v2-ext: a variant override replaces the side's layers for that variant.
+  return variant ? getBubbleVariantDecorationLayers(spec, variant) : getBubbleDecorationLayers(spec);
+}
+
+/** 미리보기처럼 반복해서 그리는 화면용. File 하나를 한 번만 디코딩하고, 화면이 닫힐 때 `dispose`로 해제한다. */
+export function createDecorationBitmapCache() {
+  const bitmaps = new Map<File, Promise<ImageBitmap>>();
+  return {
+    load(file: File) {
+      let pending = bitmaps.get(file);
+      if (!pending) {
+        pending = createImageBitmap(file);
+        bitmaps.set(file, pending);
+        pending.catch(() => bitmaps.delete(file));
+      }
+      return pending;
+    },
+    dispose() {
+      // 아직 디코딩 중인 것도 끝나는 대로 닫는다.
+      for (const pending of bitmaps.values()) void pending.then((bitmap) => bitmap.close(), () => {});
+      bitmaps.clear();
+    },
+  };
+}
+
+export type DecorationBitmapCache = ReturnType<typeof createDecorationBitmapCache>;
+
+export async function loadCachedDecorations(spec: BubbleFamilyDesignSpec, variant: BubbleBuilderVariant, decorationFiles: Partial<Record<string, File>>, cache: DecorationBitmapCache): Promise<DecorationArtwork[]> {
+  const loaded = await Promise.all(
+    getVariantLayers(spec, variant).map(async (layer) => {
+      const file = decorationFiles[layer.id];
+      return file ? { layer, bitmap: await cache.load(file) } : null;
+    }),
+  );
+  return loaded.filter((item): item is DecorationArtwork => item !== null);
+}
 
 async function loadDecorationBitmaps(spec: BubbleFamilyDesignSpec, decorationFiles?: Partial<Record<string, File>>, variant?: BubbleBuilderVariant): Promise<DecorationBitmap[]> {
   if (!decorationFiles) return [];
-  // v2-ext: a variant override replaces the side's layers for that variant.
-  const layers = variant ? getBubbleVariantDecorationLayers(spec, variant) : getBubbleDecorationLayers(spec);
   const loaded = await Promise.all(
-    layers.map(async (layer) => {
+    getVariantLayers(spec, variant).map(async (layer) => {
       const file = decorationFiles[layer.id];
       if (!file) return null;
       const bitmap = await createImageBitmap(file);
       // 경고 판정이 미리보기와 같아야 한다. 여백을 빼고 실제 그림이 어디 있는지 여기서도 잰다.
-      return { layer, bitmap, content: getOpaqueContentBox(bitmap, bitmap.width, bitmap.height) };
+      return { layer, bitmap, content: getDecorationContentBox(file, bitmap) };
     }),
   );
   return loaded.filter((item): item is DecorationBitmap => item !== null);
@@ -63,6 +112,17 @@ export async function generateBubbleFamily({ spec, platform, decorationFiles }: 
   }
 }
 
+/** PNG 인코딩 없이 artwork를 그린다. 미리보기와 내보내기가 같은 geometry·path·레이어 순서를 쓴다. */
+export function drawBubbleArtwork(context: CanvasRenderingContext2D, spec: BubbleFamilyDesignSpec, variant: BubbleBuilderVariant, decorations: DecorationArtwork[] = []) {
+  const geometry = getBubbleVariantGeometry(spec.design, variant);
+  const { width, height } = geometry.canvas;
+  context.clearRect(0, 0, width, height);
+  // v2-ext: "behind" layers are drawn first, then the body, then the (default) front layers.
+  for (const item of decorations) if (item.layer.placement === "behind") drawDecoration(context, item.bitmap, width, height, item.layer);
+  drawBubbleBody(context, geometry.body, geometry.radius, spec.design);
+  for (const item of decorations) if (item.layer.placement !== "behind") drawDecoration(context, item.bitmap, width, height, item.layer);
+}
+
 async function renderBubbleAsset(spec: BubbleFamilyDesignSpec, platform: ThemePlatform, variant: BubbleBuilderVariant, decorations: DecorationBitmap[] = []) {
   const geometry = getBubbleVariantGeometry(spec.design, variant);
   const artwork = document.createElement("canvas");
@@ -70,14 +130,10 @@ async function renderBubbleAsset(spec: BubbleFamilyDesignSpec, platform: ThemePl
   artwork.height = geometry.canvas.height;
   const context = getCanvasContext(artwork);
   const warnings: GeneratedBubbleDesign["warnings"] = [];
-  context.clearRect(0, 0, artwork.width, artwork.height);
-  // v2-ext: "behind" layers are drawn first, then the body, then the (default) front layers.
-  for (const item of decorations) if (item.layer.placement === "behind") drawDecoration(context, item.bitmap, artwork.width, artwork.height, item.layer);
-  drawBubbleBody(context, geometry.body, geometry.radius, spec.design);
+  drawBubbleArtwork(context, spec, variant, decorations);
 
   for (const { layer, bitmap, content } of decorations) {
     const behind = layer.placement === "behind";
-    if (!behind) drawDecoration(context, bitmap, artwork.width, artwork.height, layer);
     /*
       판정은 **보이는 그림**의 사각형으로 한다.
 

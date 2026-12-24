@@ -68,7 +68,7 @@ export function MobileGroupSlotList({
   return (
     // 그룹 탭의 sticky 범위를 슬롯 목록이 아닌 전체 시트 콘텐츠로 잡는다.
     <div className="contents">
-      <div className="sticky top-0 z-10 flex min-w-0 gap-1.5 bg-tt-surface overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="sticky top-0 z-40 flex min-w-0 gap-1.5 bg-tt-surface overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {groups.map((group) => (
           <button
             key={group}

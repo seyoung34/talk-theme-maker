@@ -101,7 +101,7 @@ describe("MobileEditSheet live drag isolation", () => {
     expect(onDraggingChange).not.toHaveBeenCalled();
     fireEvent.pointerMove(handle, { pointerId: 1, clientY: 500 });
     fireEvent.pointerMove(handle, { pointerId: 1, clientY: 400 });
-    expect(target.style.getPropertyValue(mobileSheetLiveVar)).toMatch(/^min\(\d+px, 50dvh\)$/);
+    expect(target.style.getPropertyValue(mobileSheetLiveVar)).toMatch(/^min\(\d+px, calc\(var\(--tt-dvh\) \* 0\.5\)\)$/);
     expect(onDraggingChange).toHaveBeenCalledTimes(1);
     expect(onDraggingChange).toHaveBeenLastCalledWith(true);
 

@@ -1,7 +1,7 @@
 "use client";
 import { captureBaseline, userModifiedRoles } from "@/lib/theme/engineResult/aiProject";
 import { BubbleBodyStylePanel } from "./BubbleBodyStylePanel";
-import { canRecolorBubbles, recolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
+import { canRecolorBubbles, getChangedRecolorRoles, recolorBubbles, recolorRoles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import { isBubbleBodyRole, type BubbleBodyRole, type BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
 import { isCanonicalRole } from "@/lib/theme/role/registry";
 import { projectDraftToPlatform } from "@/lib/theme/role/projection";
@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
+import { useExitFullscreenOnLeave } from "@/components/project/MobileFullscreenButton";
 import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowser";
 import type { PendingBubbleCopy } from "@/components/project/dialogs/BubbleCopyConfirmDialog";
 import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/components/project/dialogs/InitialTemplatePanels";
@@ -119,6 +120,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [inAppBrowser, setInAppBrowser] = useState<InAppBrowser | null>(null);
   const [inAppExportGateOpen, setInAppExportGateOpen] = useState(false);
   const inAppExportAcknowledgedRef = useRef(false);
+  useExitFullscreenOnLeave();
   useEffect(() => {
     setInAppBrowser(detectInAppBrowser(navigator.userAgent));
   }, []);
@@ -340,6 +342,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     apply: aiResultApply.applyEngineResult,
     notice: message => setNotice({ tone: "info", message }),
     currentJobId: () => aiProjectRef.current?.jobId,
+    platform,
+    beginRestore: aiJob.beginRestore,
     hasLocalEdits: () => {
       const current = getRoleDraft();
       if (!current) return false;
@@ -401,6 +405,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   }, [mode]);
 
   // 부트스트랩 효과의 의존성이므로 참조가 바뀌면 안 된다. 최신 값은 `useLatestCallback`이 읽는다.
+  // 복원 effect가 렌더 전에도 현재 내 템플릿을 알 수 있게 `handleRestored`에서도 바로 갱신한다.
+  const userTemplateIdRef = useRef<string | undefined>(undefined);
+  userTemplateIdRef.current = activeUserTemplate?.id;
+  const isActiveUserTemplate = useLatestCallback((id: string) => userTemplateIdRef.current === id);
   const handleRestored = useLatestCallback((state: EditorRestoredState) => {
     setTemplateId(state.templateId);
     setPlatform(state.platform);
@@ -408,7 +416,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     replaceDraft(state.draft);
     if (roleDraftEnabled) seedRoleDraft(state.roleDraft);
     if (state.projectName !== undefined) setProjectName(state.projectName);
-    if (state.activeUserTemplate !== undefined) setActiveUserTemplate(state.activeUserTemplate);
+    if (state.activeUserTemplate !== undefined) {
+      userTemplateIdRef.current = state.activeUserTemplate?.id;
+      setActiveUserTemplate(state.activeUserTemplate);
+    }
     if (state.activeSystemTemplate !== undefined) setActiveSystemTemplate(state.activeSystemTemplate);
     if (state.systemTemplateBundleId !== undefined) setSystemTemplateBundleId(state.systemTemplateBundleId);
     if (state.sourceSystemTemplateBundleId !== undefined) setSourceSystemTemplateBundleId(state.sourceSystemTemplateBundleId);
@@ -417,10 +428,15 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
 
   const handleTemplateAiRestored = useLatestCallback((id: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => {
-    if (activeUserTemplate?.id === id && !aiProjectRef.current) changeAiProject(project);
+    if (activeUserTemplate?.id !== id || aiProjectRef.current) return false;
+    changeAiProject(project);
+    return true;
   });
+  const beginAiRestore = useLatestCallback((jobId: string, retry: () => void) => aiJob.beginRestore(jobId, retry));
   useEditorBootstrap({
     onTemplateAiRestored: handleTemplateAiRestored,
+    beginAiRestore,
+    isActiveUserTemplate,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
     mode,
@@ -445,6 +461,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     nav.resetSelectionMemory();
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();
+    aiJob.cancelRestore();
     changeAiProject(undefined);
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });
@@ -562,7 +579,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     const currentView = getDraft();
     const current = getRoleDraft();
     if (!current || isPlatformSwitchBusy()) throw new Error("busy");
-    const next = await recolorBubbles(current, style);
+    const next = await recolorBubbles(current, style, getChangedRecolorRoles(current, style), recolorRoles);
     if (getDraft() !== currentView) throw new Error("stale");
     seedRoleDraft(next); replaceDraft(projectDraftToPlatform(next, platform).draft);
     if (aiProject) {
@@ -577,7 +594,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     ? <>{bodyStyleEntry}<ProjectQuickEditPanel {...slotEditorProps} candidateOpen={candidateOpen} onToggleCandidates={() => setCandidateOpen((current) => !current)} /></>
     : null;
   const mobileEditPanel = viewportMode === "mobile"
-    ? <>{bodyStyleEntry}<MobileQuickEditPanel {...slotEditorProps} candidateGridExpanded={mobileCandidateGridExpanded} onToggleCandidateGrid={() => {
+    ? <><MobileQuickEditPanel {...slotEditorProps} bubbleColorAction={bodyStyleEntry} candidateGridExpanded={mobileCandidateGridExpanded} onToggleCandidateGrid={() => {
         const nextExpanded = !mobileCandidateGridExpanded;
         setMobileCandidateGridExpanded(nextExpanded);
         // 4×4 후보 페이지를 처음 열 때만 필요한 공간을 확보한다. 이후 시트 드래그나 간단히 보기 전환은 서로의 상태를 바꾸지 않는다.
@@ -611,7 +628,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 배경을 비우면 `body`의 채도 높은 파란 배경이 비쳐, 사용자가 자기 테마 색을 판단하는 자리가 동시대비로 왜곡된다.
     // 채도를 낮추면서 흰 패널과 면 대비가 남는 `bg-tt-canvas`(#eef1f5)를 쓴다. 로딩·오류 상태와 같은 값이다.
     <UploadPreviewUrlsProvider value={uploadPreviewUrls}>
-    <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas px-3 py-3 text-tt-ink md:px-3 md:py-4 lg:h-[100dvh] lg:overflow-hidden lg:pl-0">
+    <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-tt-ink md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
       {bodyStyleOpen && canRecolor && roleDraft && <BubbleBodyStylePanel draft={roleDraft} initialRole={bodyStyleInitialRole} onApply={applyBodyStyle} onClose={() => setBodyStyleOpen(false)} />}
       <EditorDialogs
         platform={platform}
@@ -675,7 +692,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       <InAppBrowserNotice ready={loadReady} hasRecentWork />
 
       {loadReady ? (
-        <div data-editor-entry className={viewportMode === "mobile" ? "flex h-[calc(100dvh-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(100dvh-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(100dvh-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
+        <div data-editor-entry className={viewportMode === "mobile" ? "flex h-[calc(var(--tt-dvh)-1.5rem)] min-h-0 min-w-0 w-full flex-col overflow-hidden" : "grid h-[calc(var(--tt-dvh)-1.5rem)] min-h-full min-w-0 w-full grid-rows-[auto_1fr] gap-3 md:h-[calc(var(--tt-dvh)-2rem)] md:gap-4 lg:h-full lg:grid-rows-[auto_minmax(0,1fr)]"}>
           {viewportMode === "desktop" ? (
             <EditorDesktopLayout
               nav={nav} header={header} ai={ai} list={list} review={review}

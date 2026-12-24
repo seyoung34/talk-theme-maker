@@ -11,6 +11,7 @@ import {
   loadFixtureEngineResult,
   summarizeJobProgress,
   requestAiRevision,
+  type AiJobFileArrival,
   type EditableKind,
   type EngineRevisionSummary,
   type EngineRevisionResponse,
@@ -72,6 +73,27 @@ export type AiPartialPreview = {
   /** Set once, the first time the engine reports `bubbles.final === true`; the bubble compose input is frozen from then on. */
   bubbles?: NonNullable<EngineProgress["bubbles"]>;
 };
+
+/** 저장해 둔 AI 결과를 다시 불러오는 동안의 상태. `preview`는 지금까지 도착한 파일이다. */
+export type AiRestoreState = {
+  jobId: string;
+  status: "loading" | "error";
+  preview?: { manifest: EngineResultManifest; files: Map<string, Blob> };
+  retry: () => void;
+};
+
+/** 불러오기 한 번. 다른 불러오기가 시작되면 이 세션의 호출은 모두 무시된다. */
+export type AiRestoreSession = {
+  signal: AbortSignal;
+  onFile: (arrival: AiJobFileArrival) => void;
+  /** 받은 결과를 `staged`로 올린다. 패널이 같은 파일을 다시 받지 않는다. */
+  done: (result: { manifest: EngineResultManifest; files: Map<string, Blob> }) => void;
+  fail: () => void;
+  cancel: () => void;
+};
+
+/** 파일마다 편집기 전체를 다시 그리지 않도록 미리보기 갱신을 묶는 간격. */
+const RESTORE_PREVIEW_INTERVAL_MS = 120;
 
 export type AiSubmittedRequest = {
   quality?: number;
@@ -249,7 +271,6 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     setGenerationFailure(cause instanceof AiEngineClientError && cause.status === 402 ? { kind, status: 402 } : { kind });
     metricRef.current?.report("failed", kind);
   }, []);
-  const hydrationEpoch = useRef(0);
   const enabled = options.enabled ?? true;
   const panelOpen = options.panelOpen ?? false;
   const panelOpenRef = useRef(panelOpen);
@@ -266,10 +287,10 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const [notice, setNotice] = useState<string | null>(null);
   const [staged, setStaged] = useState<AiStagedResult | null>(null);
   useEffect(() => {
-    if (!staged) return;
+    if (!staged || (staged.source === "engine" && threadJobId && threadJobId !== staged.jobId)) return;
     const id = `${staged.jobId}:plan:${staged.manifest.revision}`;
     setThread(prev => prev.some(entry => entry.id === id) ? prev : [...prev, { id, at: new Date().toISOString(), kind: "plan" as const, text: [staged.manifest.plan.titleKo, staged.manifest.plan.summaryKo].filter(Boolean).join(" · ") || "테마 결과를 준비했어요." }].filter((_, index, all) => index === 0 || index >= all.length - 59));
-  }, [staged]);
+  }, [staged, threadJobId]);
   const [partial, setPartial] = useState<AiPartialPreview | null>(null);
   const previewController = useRef<AbortController | null>(null);
   const [cancelled, setCancelled] = useState(false);
@@ -279,7 +300,62 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const [revisionPhase, setRevisionPhase] = useState<AiRevisionPhase>({ phase: "idle" });
   const generationController = useRef<AbortController | null>(null);
   const revisionController = useRef<AbortController | null>(null);
-  const hydrationController = useRef<AbortController | null>(null);
+  const [restore, setRestore] = useState<AiRestoreState | null>(null);
+  const [restoreNonce, setRestoreNonce] = useState(0);
+  const restoreRef = useRef<{ jobId: string; status: "loading" | "error"; controller: AbortController; timer?: ReturnType<typeof setTimeout> } | null>(null);
+  const cancelRestore = useCallback(() => {
+    const current = restoreRef.current;
+    if (!current) return;
+    current.controller.abort();
+    if (current.timer !== undefined) clearTimeout(current.timer);
+    restoreRef.current = null;
+    setRestore(null);
+  }, []);
+  const beginRestore = useCallback((jobId: string, retry: () => void): AiRestoreSession => {
+    cancelRestore();
+    const entry: NonNullable<typeof restoreRef.current> = { jobId, status: "loading", controller: new AbortController() };
+    restoreRef.current = entry;
+    setRestore({ jobId, status: "loading", retry });
+    const isCurrent = () => restoreRef.current === entry && entry.status === "loading";
+    const files = new Map<string, Blob>();
+    let manifest: EngineResultManifest | undefined;
+    const publish = () => {
+      entry.timer = undefined;
+      if (isCurrent() && manifest) setRestore({ jobId, status: "loading", retry, preview: { manifest, files: new Map(files) } });
+    };
+    const settle = () => { if (entry.timer !== undefined) clearTimeout(entry.timer); entry.timer = undefined; };
+    return {
+      signal: entry.controller.signal,
+      onFile: arrival => {
+        if (!isCurrent()) return;
+        manifest = arrival.manifest;
+        for (const path of arrival.paths) files.set(path, arrival.blob);
+        entry.timer ??= setTimeout(publish, RESTORE_PREVIEW_INTERVAL_MS);
+      },
+      done: result => {
+        if (!isCurrent()) return;
+        settle();
+        restoreRef.current = null;
+        setRestore(null);
+        stagedJobIdRef.current = jobId;
+        setStaged({ source: "engine", jobId, title: result.manifest.plan.titleKo ?? "AI 테마", manifest: result.manifest, files: result.files });
+        setApplied(true);
+        setUnreadReady(false);
+      },
+      fail: () => {
+        if (!isCurrent()) return;
+        settle();
+        entry.status = "error";
+        setRestore({ jobId, status: "error", retry: () => { if (restoreRef.current === entry) retry(); } });
+      },
+      cancel: () => {
+        if (restoreRef.current !== entry) return;
+        cancelRestore();
+        setRestoreNonce(value => value + 1);
+      },
+    };
+  }, [cancelRestore]);
+  useEffect(() => () => { restoreRef.current?.controller.abort(); }, []);
   const stagedRef = useRef(staged);
   stagedRef.current = staged;
   const revisionCache = useRef<{ jobId: string; files: Map<string, Blob> } | null>(null);
@@ -365,10 +441,10 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const revisionSending = useRef(false);
   const missingBaseJobs = useRef(new Set<string>());
   const sendRevision = useCallback(async (input: AiRevisionInput, opts: RevisionOptions, key: string, isRetry = false): Promise<boolean> => {
-    if (revisionSending.current) return false;
+    // 불러오는 중에는 AI를 호출하지 않는다(의도하지 않은 크레딧 사용 방지).
+    if (revisionSending.current || restoreRef.current?.status === "loading") return false;
     revisionSending.current = true;
     cancelRevisionPolling();
-    hydrationController.current?.abort();
     const epoch = revisionEpoch.current;
     lastRevisionRef.current = { input, opts, key };
     setRevisionPhase({ phase: "asking" });
@@ -425,7 +501,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
   const resumeRevision = useCallback((jobId: string, revisionId: string, appliedRevision: number, chargedCredits?: number) => {
     revisionReporter.current = revisionReporters.current.get(revisionId) ?? createRevisionResultReporter();
     revisionReporters.current.set(revisionId, revisionReporter.current);
-    cancelRevisionPolling(); hydrationController.current?.abort();
+    cancelRevisionPolling(); cancelRestore();
     const epoch = revisionEpoch.current;
     void revisionSnapshot<AiRevisionStaged>(`${jobId}:${revisionId}`).then(async stored => {
       const saved = stored ?? await revisionSnapshot<AiRevisionStaged>(jobId);
@@ -433,7 +509,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
       if (saved?.revision.id === revisionId) setRevisionPhase({ phase: "staged", staged: saved });
       else pollRevision(jobId, revisionId, { appliedRevision, chargedCredits });
     });
-  }, [cancelRevisionPolling, pollRevision]);
+  }, [cancelRevisionPolling, pollRevision, cancelRestore]);
   const pauseRevisionPolling = useCallback(() => {
     cancelRevisionPolling();
     setRevisionPhase({ phase: "idle" });
@@ -496,14 +572,14 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     previewController.current?.abort();
     previewController.current = null;
     setPartial(null);
-    hydrationController.current?.abort();
+    cancelRestore();
     setDownloading(false);
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
     }
     setPollingJobId(null);
-  }, []);
+  }, [cancelRestore]);
 
   useEffect(() => stopPolling, [stopPolling]);
 
@@ -628,7 +704,6 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   const resume = useCallback(
     (input: { jobId: string; concept: string; quality?: number; startedAt?: number; entry?: AiEntry; automatic?: boolean }) => {
-      hydrationEpoch.current += 1;
       const normalizedJobId = input.jobId.trim();
       if (!normalizedJobId) return;
       if (pollingJobIdRef.current === normalizedJobId || stagedJobIdRef.current === normalizedJobId) {
@@ -674,30 +749,36 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     if (restoredScopeRef.current !== restoredJobId) {
       restoredScopeRef.current = restoredJobId;
       setJobStatus(null);
+      if (restoreRef.current?.status === "error" && restoreRef.current.jobId !== restoredJobId) cancelRestore();
       if (stagedJobIdRef.current !== restoredJobId) {
         setStaged(null);
         stagedJobIdRef.current = null;
         setSubmittedRequest(null);
         setApplied(false);
+      } else if (restoredJobId && restoredPrompt?.trim()) {
+        // 복원 세션이 결과를 먼저 올린 경우에도 원래 요청 문구는 채운다.
+        setSubmittedRequest(previous => previous ?? { concept: restoredPrompt, quality: restoredQuality, createdAt: restoredAt ?? new Date().toISOString(), mode: "create" });
       }
     }
     if (!enabled || !restoredJobId || stagedJobIdRef.current === restoredJobId) return;
     setSubmittedRequest(restoredPrompt?.trim() ? { concept: restoredPrompt, quality: restoredQuality, createdAt: restoredAt ?? new Date().toISOString(), mode: "create" } : null);
     setApplied(true);
     if (!panelOpen) return;
-    const controller = new AbortController();
-    hydrationController.current = controller;
-    const epoch = hydrationEpoch.current;
-    void downloadAiJobResult(restoredJobId, { signal: controller.signal }).then(result => {
-      if (controller.signal.aborted || epoch !== hydrationEpoch.current) return;
-      setStaged({ source: "engine", jobId: restoredJobId, title: result.manifest.plan.titleKo ?? "AI 테마", manifest: result.manifest, files: result.files });
-    }).catch(() => { /* Saved metadata remains usable when the engine is offline. */ });
-    return () => controller.abort();
-  }, [enabled, panelOpen, restoredJobId, restoredPrompt, restoredQuality, restoredAt]);
+    // 이미 불러오는 중이면(이어서 편집·내 템플릿 복원) 그 결과를 쓴다. 실패한 작업은 사용자가 재시도할 때만 다시 받는다.
+    const current = restoreRef.current;
+    if (current && (current.status === "loading" || current.jobId === restoredJobId)) return;
+    const session = beginRestore(restoredJobId, () => { cancelRestore(); setRestoreNonce(value => value + 1); });
+    const platform = platformRef.current;
+    void downloadAiJobResult(restoredJobId, { signal: session.signal, onFile: session.onFile, ...(platform === "ios" || platform === "android" ? { priorityPlatform: platform } : {}) })
+      .then(session.done, session.fail);
+    const own = restoreRef.current;
+    // 패널이 닫히거나 작업이 바뀌면 받던 것을 버린다(실패 안내는 남긴다).
+    return () => { if (restoreRef.current === own && own?.status === "loading") cancelRestore(); };
+  }, [enabled, panelOpen, restoredJobId, restoredPrompt, restoredQuality, restoredAt, restoreNonce, beginRestore, cancelRestore]);
 
   const submit = useCallback(
     async (payload: AiJobSubmitPayload): Promise<boolean> => {
-      hydrationEpoch.current += 1;
+      if (restoreRef.current?.status === "loading") return false;
       const startedAt = Date.now();
       metricRef.current = null;
       setGenerationFailure(null);
@@ -837,6 +918,10 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     notice,
     staged,
     partial,
+    restore,
+    restoring: restore?.status === "loading",
+    beginRestore,
+    cancelRestore,
     lastJobId,
     canRetry,
     progress,

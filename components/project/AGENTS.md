@@ -15,6 +15,7 @@ Main `/edit` editor UI. Key files: `ProjectImporterClient.tsx` orchestrates edit
 
 - `readAutosaveDraft`/`readRecoveryDraft`/`getUserTemplate` may return a `sideRoleDraft` (role-model S2 side record, read flag on, only when the main record lacks a usable `roleDraft`). Pass it to `resolveRecordDraft` as `sideRoleDraft`; never persist it back.
 - A system template opened with both variants merged (`activeSystemTemplate.roleMerge`, role-model 3a) may switch platform without saving only when `NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED=1` too; do not infer this from `activeSystemTemplate` alone, and never write the server variants from the editor state.
+- Reloading a saved AI result goes through one `useAiJob` restore session (`beginRestore` → `onFile`/`done`/`fail`); hand the downloaded files to `done` so the panel never downloads them twice. Do not cancel it on `projectScope` changes: for my templates `loadReady` is already true when the scope changes and the restore starts in the same tick.
 
 ## Avoid
 

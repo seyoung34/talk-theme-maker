@@ -1,9 +1,12 @@
-export type InAppBrowser = "instagram" | "facebook" | "kakaotalk" | "tiktok" | "android-webview";
+export type InAppBrowser = "instagram" | "facebook" | "kakaotalk" | "tiktok" | "naver" | "line" | "android-webview";
 
 export function detectInAppBrowser(userAgent: string): InAppBrowser | null {
   if (/Instagram/i.test(userAgent)) return "instagram";
   if (/FBAN|FBAV|FB_IAB/i.test(userAgent)) return "facebook";
   if (/KAKAOTALK/i.test(userAgent)) return "kakaotalk";
+  // 네이버 앱만 잡는다. 웨일 같은 네이버의 일반 브라우저는 "NAVER(inapp" 토큰이 없다.
+  if (/NAVER\(inapp/i.test(userAgent)) return "naver";
+  if (/\bLine\/\d/i.test(userAgent)) return "line";
   if (/TikTok|musical_ly/i.test(userAgent)) return "tiktok";
   if (/Android/i.test(userAgent) && /(?:\bwv\b|; wv\))/i.test(userAgent)) return "android-webview";
   return null;
