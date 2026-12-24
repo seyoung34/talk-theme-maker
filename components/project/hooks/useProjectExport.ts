@@ -1,11 +1,14 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { isAndroidPlayRuntime } from "@/lib/runtime/nativeBridge";
+import { savedThemeMessage, appSaveNotice, appSaveProgressSteps, appSaveCreditError } from "@/lib/runtime/appChannel";
 
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { claimSignupBonusFromClient } from "@/lib/billing/signupBonusClient";
 import { readJsonResponse } from "@/lib/shared/api/http";
-import { cancelAsyncExport, createExportFormData, getDownloadFileName, getExportNotice, getExportProgressSteps, pollAsyncExportStatus, readPayloadTooLargeError, triggerDownload } from "@/components/project/exportClient";
+import { createExportFormData, getDownloadFileName, getExportNotice, getExportProgressSteps, pollAsyncExportStatus, readPayloadTooLargeError, triggerDownload } from "@/components/project/exportClient";
 import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
 import { getExportFailureReasonFromStatus, isNetworkError, toExportFailureReason, type ExportFailureReason } from "@/lib/theme/export/failureReason";
 import { UploadSourceUnavailableError } from "@/lib/theme/project/state";
@@ -57,18 +60,16 @@ export function useProjectExport({
   systemTemplateVariantId,
   sourceSystemTemplateBundleId,
 }: UseProjectExportOptions) {
+  const { channel } = useAppChannel();
+  const downloadsAllowed = useCallback(() => !isAndroidPlayRuntime(channel), [channel]);
   const aiProvenanceRef = useRef(aiProvenance);
   aiProvenanceRef.current = aiProvenance;
   const exportPreparingRef = useRef(false);
   const exportSubmittingRef = useRef(false);
-  const exportCancellingRef = useRef(false);
-  const exportPollAbortRef = useRef<AbortController | null>(null);
   const [isPreparingExport, setIsPreparingExport] = useState(false);
   const [exportPreparationError, setExportPreparationError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isExportQueued, setIsExportQueued] = useState(false);
-  const [exportJobId, setExportJobId] = useState<string | null>(null);
-  const [isCancellingExport, setIsCancellingExport] = useState(false);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [exportDownloadResult, setExportDownloadResult] = useState<ExportDownloadResult | null>(null);
   const [exportMode, setExportMode] = useState<ExportMode>("apk");
@@ -109,8 +110,6 @@ export function useProjectExport({
     setExportDialogOpen(true);
     setExportDownloadResult(null);
     setIsExportQueued(false);
-    setExportJobId(null);
-    setIsCancellingExport(false);
     setExportName(displayTemplateName);
     setExportMode(platform === "android" ? "apk" : "ktheme");
     setExportProgressStep(0);
@@ -137,8 +136,6 @@ export function useProjectExport({
     setExportDialogOpen(true);
     setExportDownloadResult(null);
     setIsExportQueued(false);
-    setExportJobId(null);
-    setIsCancellingExport(false);
     setExportName(options.name);
     setExportMode(options.exportMode);
     setExportProgressStep(0);
@@ -159,7 +156,7 @@ export function useProjectExport({
   const submitExport = useCallback(async () => {
     if (exportSubmittingRef.current) return;
     exportSubmittingRef.current = true;
-    const progressSteps = getExportProgressSteps(exportMode);
+    const progressSteps = !downloadsAllowed() ? appSaveProgressSteps : getExportProgressSteps(exportMode);
     let progressTimer: number | null = null;
     let isCreditBlocked = false;
     // 실패 사유는 단계가 진행될수록 좁혀 간다. 각 대입은 "여기서 던지면 이 사유"라는 뜻이며,
@@ -169,11 +166,9 @@ export function useProjectExport({
     try {
       setIsExporting(true);
       setIsExportQueued(false);
-      setExportJobId(null);
-      setIsCancellingExport(false);
       setExportProgressStep(0);
       setExportElapsedSeconds(0);
-      setNotice({ tone: "info", message: getExportNotice(exportMode) });
+      setNotice({ tone: "info", message: !downloadsAllowed() ? appSaveNotice : getExportNotice(exportMode) });
       trackAnalyticsEvent("export_started", { platform, export_mode: exportMode });
       if (aiProvenanceRef.current) trackAiExportStarted({ platform, export_mode: exportMode, applied_revision: aiProvenanceRef.current.appliedRevision });
       progressTimer = window.setInterval(() => {
@@ -224,7 +219,7 @@ export function useProjectExport({
           await refreshAccountState();
           isCreditBlocked = true;
           trackAnalyticsEvent("export_blocked_insufficient_credits", { platform, export_mode: exportMode, credits_remaining: accountState?.credits ?? 0 });
-          throw new Error("크레딧이 부족합니다. 크레딧 충전 후 다시 시도해 주세요.");
+          throw new Error(!downloadsAllowed() ? appSaveCreditError : "크레딧이 부족합니다. 크레딧 충전 후 다시 시도해 주세요.");
         }
         if (response.status === 429 && errorBody?.reason === "export_daily_limit") {
           trackAnalyticsEvent("export_blocked_daily_limit", { platform, export_mode: exportMode });
@@ -244,13 +239,10 @@ export function useProjectExport({
       if (response.status === 202) {
         const queued = await readJsonResponse<{ exportJobId: string; exportNumber?: number; error?: string; creditCost?: number }>(response);
         setIsExportQueued(true);
-        setExportJobId(queued.exportJobId);
-        const pollAbortController = new AbortController();
-        exportPollAbortRef.current = pollAbortController;
-        const stepLabels = getExportProgressSteps(exportMode);
+        const stepLabels = progressSteps;
         const outcome = await pollAsyncExportStatus(platform, queued.exportJobId, () => {
           setExportProgressStep((current) => Math.min(current + 1, stepLabels.length - 2));
-        }, pollAbortController.signal);
+        });
 
         if (progressTimer) {
           window.clearInterval(progressTimer);
@@ -261,10 +253,6 @@ export function useProjectExport({
           await refreshAccountState();
           throw new Error(`${outcome.error}${outcome.freeQuotaRestored ? " 무료 횟수를 되돌렸습니다." : outcome.refunded ? " 크레딧을 환불했습니다." : ""}`);
         }
-        if (outcome.status === "cancelled") {
-          // cancelExport owns the settlement notice after aborting this poll.
-          return;
-        }
 
         setExportProgressStep(stepLabels.length - 1);
         failureReason = "download_failed";
@@ -273,13 +261,13 @@ export function useProjectExport({
         // 인앱 브라우저는 그 조합을 처리하지 못해 파일이 조용히 오지 않았다. 직접 이동은 `/account`의
         // 다시 받기가 이미 같은 형태의 URL로 쓰고 있는 검증된 경로다.
         // 덤으로 수십 MB짜리 APK를 메모리에 통째로 올리던 것도 사라진다.
-        window.location.href = outcome.downloadUrl;
+        if (downloadsAllowed()) window.location.href = outcome.downloadUrl;
         await refreshAccountState();
         await onExportCompleted?.();
         const downloadSessionId = `${platform}:${exportMode}:${queued.exportJobId}`;
         setExportDownloadResult({ platform, mode: exportMode, fileName: outcome.fileName, downloadSessionId, exportJobId: queued.exportJobId });
         trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode, ...(typeof queued.creditCost === "number" ? { charge_kind: queued.creditCost === 0 ? "free" as const : "credit" as const } : {}) });
-        setNotice({ tone: "success", message: `${queued.exportNumber ? `내보내기 #${queued.exportNumber} · ` : ""}${outcome.fileName} 파일을 생성했습니다.` });
+        setNotice({ tone: "success", message: !downloadsAllowed() ? savedThemeMessage : `${queued.exportNumber ? `내보내기 #${queued.exportNumber} · ` : ""}${outcome.fileName} 파일을 생성했습니다.` });
         return;
       }
 
@@ -288,6 +276,7 @@ export function useProjectExport({
         progressTimer = null;
       }
       setExportProgressStep(progressSteps.length - 1);
+      if (!downloadsAllowed()) throw new Error("테마 저장을 확인하지 못했어요. 마이페이지에서 저장 상태를 확인해 주세요.");
       const blob = await response.blob();
       const fileName = getDownloadFileName(response.headers.get("content-disposition")) ?? `${exportName}-${platform}-export`;
       triggerDownload(blob, fileName);
@@ -330,13 +319,11 @@ export function useProjectExport({
     } finally {
       if (progressTimer) window.clearInterval(progressTimer);
       exportSubmittingRef.current = false;
-      exportPollAbortRef.current = null;
       setIsExporting(false);
       setIsExportQueued(false);
-      setExportJobId(null);
-      setIsCancellingExport(false);
     }
   }, [
+    downloadsAllowed,
     accountState?.credits,
     accountState?.exportQuota,
     accountState?.isAdmin,
@@ -360,46 +347,17 @@ export function useProjectExport({
     sourceSystemTemplateBundleId,
   ]);
 
-  const cancelExport = useCallback(async () => {
-    if (!exportJobId || !isExportQueued || exportCancellingRef.current) return;
-    exportCancellingRef.current = true;
-    setIsCancellingExport(true);
-    try {
-      const result = await cancelAsyncExport(platform, exportJobId);
-      if (result.cancelled) {
-        exportPollAbortRef.current?.abort();
-        if (result.status === "cancelled") {
-          await refreshAccountState();
-          setNotice({ tone: "info", message: result.freeQuotaRestored ? "내보내기를 취소했고 무료 횟수를 되돌렸습니다." : result.refunded ? "내보내기를 취소했고 크레딧을 환불했습니다." : "내보내기를 취소했습니다." });
-        } else {
-          setNotice({ tone: "info", message: "내보내기 취소를 접수했습니다." });
-        }
-      } else if (result.status === "completed") {
-        setNotice({ tone: "info", message: "내보내기가 이미 완료되어 취소할 수 없습니다." });
-      } else {
-        setNotice({ tone: "info", message: "내보내기가 이미 종료되어 취소할 수 없습니다." });
-      }
-    } catch (error) {
-      setNotice({ tone: "error", message: error instanceof Error ? error.message : "내보내기 취소를 처리하지 못했습니다." });
-    } finally {
-      exportCancellingRef.current = false;
-      setIsCancellingExport(false);
-    }
-  }, [exportJobId, isExportQueued, platform, refreshAccountState, setNotice]);
-
   return {
     accountState,
     exportDialogOpen,
     exportDownloadResult,
     exportElapsedSeconds,
-    exportJobId,
     exportMode,
     exportName,
     exportProgressStep,
     isAccountLoading,
     isExporting,
     isExportQueued,
-    isCancellingExport,
     isPreparingExport,
     openExportDialog,
     resumeExportDialog,
@@ -409,6 +367,5 @@ export function useProjectExport({
     setExportMode,
     setExportName,
     submitExport,
-    cancelExport,
   };
 }

@@ -1,4 +1,7 @@
 "use client";
+import { isAndroidPlayRuntime } from "@/lib/runtime/nativeBridge";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { AppModeNotice } from "@/components/runtime/AppModeNotice";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -63,6 +66,11 @@ function getProductBadgeClassName(tone: "primary" | "highlight") {
 }
 
 export default function CreditsClient() {
+  const { isAndroidPlayApp } = useAppChannel();
+  return isAndroidPlayApp ? <AppModeNotice>Google Play 인앱결제를 준비 중이에요</AppModeNotice> : <WebCreditsClient  />;
+}
+function WebCreditsClient() {
+  const { channel } = useAppChannel();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [me, setMe] = useState<AccountMeResponse | null>(null);
@@ -228,6 +236,7 @@ export default function CreditsClient() {
   }, [searchParams]);
 
   const chargeCredits = async () => {
+    if (isAndroidPlayRuntime(channel)) return;
     if (chargePhase !== "idle") return;
     if (!me?.user) {
       router.push(`/login?returnTo=${encodeURIComponent(creditsPath)}&reason=billing`);
@@ -251,6 +260,7 @@ export default function CreditsClient() {
         return;
       }
       if (!response.ok || !payload.checkoutUrl || !payload.paymentId) throw new Error(getPrepareError(payload));
+      if (isAndroidPlayRuntime(channel)) return;
       window.sessionStorage.setItem(GROBLE_PAYMENT_SESSION_KEY, JSON.stringify({ version: 1, paymentId: payload.paymentId, returnTo, startedAt: Date.now() }));
       setActivePaymentId(payload.paymentId);
       setActiveReturnTo(returnTo);

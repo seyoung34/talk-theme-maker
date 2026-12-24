@@ -1,4 +1,5 @@
 "use client";
+import { BillingLink } from "@/components/runtime/BillingLink";
 
 import * as Popover from "@radix-ui/react-popover";
 import { CircleHelp } from "lucide-react";
@@ -26,7 +27,7 @@ export function AiBillingPopover({ billing, revision = false, fetchOnOpen = fals
       <p className="font-bold">크레딧 및 사용 안내</p>
       {current ? <div className="mt-3 grid gap-1 text-xs leading-5"><p>보유 {current.credits}크레딧</p><p>{revision ? current.freeRevisionsRemaining === null ? "수정 비용 확인 중" : current.freeRevisionsRemaining > 0 ? `무료 수정 ${current.freeRevisionsRemaining}회 남음` : `수정 예상 ${current.revisionCost}크레딧` : `생성 예상 ${current.generateCost}크레딧`}</p></div> : <p className="mt-3 text-xs">{loading ? "크레딧 확인 중" : "크레딧 정보를 확인할 수 없어요."}</p>}
       <p className="mt-3 text-xs leading-5 text-tt-ink-soft">{revision ? "실패한 수정은 자동 환불, 일부만 바뀐 경우는 차감돼요. " : "생성 실패 시 예약된 크레딧은 자동 환불돼요. "}내보내기는 매일 1회 무료이며, 추가 내보내기는 1크레딧이에요.</p>
-      <Link href="/credits?entry=ai_popover" className="mt-3 inline-block text-xs font-semibold underline">크레딧 충전</Link>
+      <BillingLink href="/credits?entry=ai_popover" className="mt-3 inline-block text-xs font-semibold underline">크레딧 충전</BillingLink>
     </Popover.Content></Popover.Portal>
   </Popover.Root>;
 }

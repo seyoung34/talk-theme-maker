@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
+  oauth: vi.fn(),
   signUp: vi.fn(),
   getUser: vi.fn(),
   signInWithPassword: vi.fn(),
@@ -21,7 +22,7 @@ vi.mock("@/components/layout/SiteHeader", () => ({ default: () => null }));
 vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
-    auth: { signUp: mocks.signUp, signInWithPassword: mocks.signInWithPassword, verifyOtp: mocks.verifyOtp, getUser: mocks.getUser, resend: vi.fn() },
+    auth: { signInWithOAuth: mocks.oauth, signUp: mocks.signUp, signInWithPassword: mocks.signInWithPassword, verifyOtp: mocks.verifyOtp, getUser: mocks.getUser, resend: vi.fn() },
   }),
 }));
 vi.mock("@/lib/policies/signupConsentClient", async (importOriginal) => ({
@@ -32,6 +33,7 @@ vi.mock("@/lib/billing/signupBonusClient", async (importOriginal) => ({ ...(awai
 vi.mock("@/lib/analytics/ga4", () => ({ trackAnalyticsEvent: mocks.track }));
 
 import { SignupConsentVersionChangedError } from "@/lib/policies/signupConsentClient";
+import { AppChannelProvider } from "@/components/runtime/AppChannelProvider";
 import LoginClient from "@/components/auth/LoginClient";
 
 const retryButton = () => screen.findByRole("button", { name: "동의하고 기록 저장" });
@@ -464,4 +466,37 @@ describe("LoginClient email signup consent failure", () => {
       expect(window.localStorage.getItem(pendingKey)).toContain("u1");
     });
   });
+});
+
+it.each(["web", "android-play"] as const)("starts Kakao on %s", async (channel) => {
+  const open = vi.fn();
+  const url = "https://example.com/auth";
+  mocks.oauth.mockReset().mockResolvedValue({ data: { url } });
+  if (channel === "android-play") {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.com");
+    const addListener = vi.fn().mockReturnValue({ remove: vi.fn() });
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { Browser: { open, addListener } } };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ nonce: "test" })));
+  }
+  try {
+    render(<AppChannelProvider initialChannel={channel}><LoginClient /></AppChannelProvider>);
+    fireEvent.click(screen.getByRole("button", { name: /카카오로 로그인/ }));
+    if (channel === "android-play") {
+      await waitFor(() => expect(open).toHaveBeenCalledWith({ url }));
+      // A launcher resume may never deliver browserFinished.
+      await waitFor(() => expect(screen.getByRole("button", { name: /카카오로 로그인/ })).toBeEnabled());
+      expect(mocks.oauth).toHaveBeenCalledWith({ provider: "kakao", options: {
+        skipBrowserRedirect: true, redirectTo: "https://talktheme.shop/mobile/auth/return?nonce=test",
+      } });
+    } else {
+      expect(mocks.oauth).toHaveBeenCalledWith({ provider: "kakao", options: {
+        redirectTo: expect.stringContaining("/auth/callback?next="),
+      } });
+    }
+  } finally {
+    cleanup();
+    delete window.Capacitor;
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
 });

@@ -1,5 +1,6 @@
 import { createServerClient, parseCookieHeader, serializeCookieHeader, type CookieOptions } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
+import { admobCallback } from "../ads/admobCallback";
 import { readinessResponse } from "../ops/readiness";
 import { sessionResponse } from "../supabase/sessionResponse";
 import { exportSweepResponse } from "../ops/exportSweepResponse";
@@ -62,6 +63,10 @@ export function apiFastPath(request: Request, env: FastPathEnvironment, ctx?: Wo
   }
   if (request.method !== "GET") return undefined;
   const pathname = new URL(request.url).pathname;
+  // OpenNext rebuilds queries, losing duplicate fields and escape boundaries.
+  if (pathname === "/api/ads/admob/ssv") {
+    return withWorkerRequestEnvironment(env, ctx, () => admobCallback(request));
+  }
   let response: Promise<Response>;
   if (pathname === "/api/internal/ops/readiness") {
     response = readinessResponse(request, env.MONITOR_READINESS_TOKEN, () => {

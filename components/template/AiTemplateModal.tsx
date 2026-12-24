@@ -1,4 +1,5 @@
 "use client";
+import { BillingLink } from "@/components/runtime/BillingLink";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import Link from "next/link";
@@ -321,12 +322,12 @@ export default function AiTemplateModal({
                         : `생성 예상 ${billing.generateCost}크레딧 · 보유 ${billing.credits}크레딧`}
                     </span>
                     {isInsufficientCredits ? (
-                      <Link
+                      <BillingLink
                         href="/credits?entry=ai_template_modal"
                         className="font-bold text-[var(--tt-ink)] underline underline-offset-4"
                       >
                         크레딧 충전
-                      </Link>
+                      </BillingLink>
                     ) : null}
                   </div>
                 ) : null}

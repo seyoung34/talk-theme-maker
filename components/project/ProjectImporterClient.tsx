@@ -1,4 +1,5 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { captureBaseline, userModifiedRoles } from "@/lib/theme/engineResult/aiProject";
 import { BubbleBodyStylePanel } from "./BubbleBodyStylePanel";
 import { canRecolorBubbles, getChangedRecolorRoles, recolorBubbles, recolorRoles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
@@ -88,6 +89,7 @@ type ProjectImporterClientProps = {
 };
 
 export default function ProjectImporterClient({ mode = "user", drawerContent }: ProjectImporterClientProps) {
+  const { isAndroidPlayApp } = useAppChannel();
   const isAdminMode = mode === "admin";
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -383,7 +385,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
    */
   const requestExport = () => {
     if (blockWhileMaterializationPending()) return;
-    if (inAppBrowser && !inAppExportAcknowledgedRef.current) {
+    if (!isAndroidPlayApp && inAppBrowser && !inAppExportAcknowledgedRef.current) {
       setInAppExportGateOpen(true);
       return;
     }
@@ -656,7 +658,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         bubbleCopy={{ pending: pendingBubbleCopy, onCancel: () => setPendingBubbleCopy(null), onConfirm: (copy) => { setPendingBubbleCopy(null); void mutations.copyBubbleToPair(copy.sourceSlot, copy.targetSlot); } }}
         saveTemplate={{ open: saveDialogOpen, activeUserTemplate, mode: saveMode, name: saveName, onClose: () => setSaveDialogOpen(false), onModeChange: setSaveMode, onNameChange: setSaveName }}
         inAppGate={{
-          open: inAppExportGateOpen,
+          open: !isAndroidPlayApp && inAppExportGateOpen,
           browser: inAppBrowser,
           onClose: () => setInAppExportGateOpen(false),
           onContinue: () => { inAppExportAcknowledgedRef.current = true; setInAppExportGateOpen(false); void exportFlow.openExportDialog(); },
