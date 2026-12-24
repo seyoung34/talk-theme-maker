@@ -201,3 +201,14 @@ describe("useProjectExport - 용량 초과 표시", () => {
     expect(view.result.current.exportDialogOpen).toBe(true);
   });
 });
+
+it("uses saving-only start and insufficient-credit notices for the native UA", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android TalkThemeAndroid/1");
+  mockExportResponse(402, { reason: "insufficient_credits" });
+  const view = renderExport();
+  await submitWithOpenDialog(view);
+  const notices = view.setNotice.mock.calls.map(([notice]) => notice);
+  expect(notices).toContainEqual(expect.objectContaining({ tone: "info", message: expect.stringContaining("저장") }));
+  expect(notices).toContainEqual(expect.objectContaining({ tone: "error", message: expect.stringContaining("Google Play") }));
+  for (const notice of notices) expect(notice.message).not.toMatch(/APK|다운로드|충전/);
+});

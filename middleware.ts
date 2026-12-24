@@ -14,5 +14,5 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // All pages need channel forwarding; only admin routes refresh authentication.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api(?:/|$)|\\.well-known(?:/|$)|_next/static|_next/image|favicon.ico).*)"],
 };

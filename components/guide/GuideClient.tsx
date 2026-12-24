@@ -29,7 +29,7 @@ type GuideClientProps = {
  */
 export default function GuideClient({ initialPlatform }: GuideClientProps) {
   const { isAndroidPlayApp } = useAppChannel();
-  return isAndroidPlayApp ? <AppModeNotice>템플릿을 선택하고 테마를 편집한 뒤 내 계정에 저장해 주세요.</AppModeNotice> : <WebGuideClient initialPlatform={initialPlatform} />;
+  return isAndroidPlayApp ? <AppModeNotice embedded>템플릿을 선택하고 테마를 편집한 뒤 내 계정에 저장해 주세요.</AppModeNotice> : <WebGuideClient initialPlatform={initialPlatform} />;
 }
 function WebGuideClient({ initialPlatform }: GuideClientProps) {
   const router = useRouter();

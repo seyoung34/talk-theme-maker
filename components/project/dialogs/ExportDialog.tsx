@@ -1,6 +1,6 @@
 "use client";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
-import { savedThemeMessage } from "@/lib/runtime/appChannel";
+import { appSaveNotice, appSaveProgressSteps, appSaveWaitNotice, savedThemeMessage } from "@/lib/runtime/appChannel";
 
 import * as Dialog from "@radix-ui/react-dialog";
 import Link from "next/link";
@@ -25,7 +25,7 @@ export function ExportDialog({
   const { isAndroidPlayApp } = useAppChannel();
 
   const [returnFocus] = useState(() => typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  const steps = getExportProgressSteps(exportMode);
+  const steps = isAndroidPlayApp ? appSaveProgressSteps : getExportProgressSteps(exportMode);
   const exportNameError = platform === "ios" && (exportName.trim().length === 0 || exportName.trim().length > 80) ? "테마 이름은 1~80자로 입력해 주세요." : null;
   const canSubmit = exportName.trim().length > 0 && !exportNameError;
   const isLoggedIn = Boolean(accountState?.user);
@@ -37,7 +37,7 @@ export function ExportDialog({
   const needsCredits = !hasFree && !blocked && !hasCredits;
   const ctaLabel = !isLoggedIn ? (isAndroidPlayApp ? "로그인·가입 후 저장" : "로그인·가입 후 받기") : needsCredits ? (isAndroidPlayApp ? "Google Play 인앱결제를 준비 중이에요" : "크레딧 충전") : isAndroidPlayApp ? "테마 저장" : "테마 파일 받기";
   const canCloseWhileExporting = !isExporting || isExportQueued;
-  const waitNotice = getExportWaitNotice(exportMode);
+  const waitNotice = isAndroidPlayApp ? appSaveWaitNotice : getExportWaitNotice(exportMode);
   const dialogTitle = isAndroidPlayApp ? (downloadResult ? "테마가 저장되었어요" : "내 계정에 테마 저장") : isPreparingExport
     ? "다운로드 정보를 준비하는 중입니다"
     : downloadResult
@@ -67,7 +67,7 @@ export function ExportDialog({
               <div className="grid min-h-56 place-content-center gap-5 py-4 text-center" role="status" aria-live="polite">
                 <span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]"><Download className="animate-pulse" size={22} aria-hidden="true" /></span>
                 <div>
-                  <p className="text-base font-bold text-[var(--tt-ink)]">{isExportQueued ? "파일을 백그라운드에서 만들고 있어요." : getExportNotice(exportMode)}</p>
+                  <p className="text-base font-bold text-[var(--tt-ink)]">{isExportQueued ? "파일을 백그라운드에서 만들고 있어요." : isAndroidPlayApp ? appSaveNotice : getExportNotice(exportMode)}</p>
                   <p className="mt-2 text-sm font-medium text-[var(--tt-ink-muted)]">{steps[Math.min(progressStep, steps.length - 1)]} · {formatElapsedTime(elapsedSeconds)}</p>
                 </div>
                 <div className="mx-auto h-2 w-56 max-w-full overflow-hidden rounded-full bg-[var(--tt-line)]"><div className="h-full w-2/3 animate-pulse rounded-full bg-[var(--tt-link)]" /></div>
@@ -86,7 +86,7 @@ export function ExportDialog({
                 </>}
               </div>
               <div className="mt-4 grid gap-2 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-semibold text-[var(--tt-ink-soft)]">{quota ? `오늘 무료 ${quota.remaining}/${quota.limit}회 남음` : "무료 횟수를 확인할 수 없어요"}</span><span className="font-semibold text-[var(--tt-ink-soft)]">보유 크레딧 {isAccountLoading ? "확인 중" : `${credits}개`}</span></div>{!hasFree ? <p className="text-xs font-semibold">{blocked ? "오늘 무료 횟수를 모두 사용했어요 (내일 0시 초기화)" : quota ? "크레딧 1개 사용" : "내보내기 시 사용 가능 여부를 확인합니다"}</p> : null}{accountState?.signupBonus ? <p className="text-xs font-semibold leading-5 text-[var(--tt-ink-soft)]">가입 혜택 지급 내역은 마이페이지에서 확인할 수 있어요.</p> : null}</div>
-              <p className="mt-3 text-xs font-medium leading-5 text-[var(--tt-ink-muted)]">{persistenceNotice.browserDetailed} {persistenceNotice.exportTemporary} <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--tt-link)] underline underline-offset-2">자세히 보기</Link></p>
+              <p className="mt-3 text-xs font-medium leading-5 text-[var(--tt-ink-muted)]">{persistenceNotice.browserDetailed} {isAndroidPlayApp ? "저장을 시작하면 결과물 생성에 필요한 이미지와 설정이 서버로 일시 전송됩니다." : persistenceNotice.exportTemporary} <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--tt-link)] underline underline-offset-2">자세히 보기</Link></p>
             </>}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--tt-line)] bg-white px-5 py-4">

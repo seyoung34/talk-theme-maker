@@ -151,7 +151,7 @@ function useReveal<T extends HTMLElement>(): [React.RefObject<T | null>, boolean
 
 export default function LandingClient() {
   const { isAndroidPlayApp } = useAppChannel();
-  return isAndroidPlayApp ? <main className="mx-auto grid max-w-xl gap-6 p-8"><h1>나만의 테마 만들기</h1><p>템플릿을 고르고 테마를 편집한 뒤 내 계정에 저장해요.</p><Link href="/template">테마 만들기</Link></main> : <WebLandingClient />;
+  return isAndroidPlayApp ? <><SiteHeader /><main className="mx-auto grid max-w-xl gap-6 p-8"><h1>나만의 테마 만들기</h1><p>템플릿을 고르고 테마를 편집한 뒤 내 계정에 저장해요.</p><Link href="/template">테마 만들기</Link></main></> : <WebLandingClient />;
 }
 function WebLandingClient() {
   const [activeIndex, setActiveIndex] = useState(0);

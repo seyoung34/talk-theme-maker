@@ -1,6 +1,8 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AppChannelProvider } from "./AppChannelProvider";
+import GuideClient from "@/components/guide/GuideClient";
+import LandingClient from "@/components/landing/LandingClient";
 import CreditsClient from "@/components/billing/CreditsClient";
 import AccountClient from "@/components/account/AccountClient";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
@@ -8,7 +10,7 @@ import { ExportDialog } from "@/components/project/dialogs/ExportDialog";
 import { ExportInstallGuide } from "@/components/project/dialogs/ExportInstallGuide";
 import type { AppChannel } from "@/lib/runtime/appChannel";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/account" }));
-vi.mock("@/components/layout/SiteHeader", () => ({ default: () => null }));
+vi.mock("@/components/layout/SiteHeader", () => ({ default: () => <header data-testid="site-header" /> }));
 vi.mock("@/lib/billing/signupBonusClient", () => ({ claimSignupBonusFromClient: async () => null }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 beforeEach(() => {
@@ -51,4 +53,46 @@ it("suppresses the escape banner in Play mode", () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android Instagram TalkThemeAndroid/1");
   render(mode("android-play", <InAppBrowserNotice ready hasRecentWork />));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("recovers the channel after a static page initializes it as web", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android TalkThemeAndroid/1");
+  const view = render(mode("web", <CreditsClient />));
+  await screen.findByText("Google Play 인앱결제를 준비 중이에요");
+  expect(screen.queryByText("충전 상품 선택")).toBeNull();
+  view.rerender(mode("web", <AccountClient />));
+  expect(await screen.findByText(/완성된 Android 테마 파일은 모바일 브라우저/)).toBeTruthy();
+});
+it("blocks checkout at execution time when a web view gains a native bridge", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ user: { id: "u" }, credits: 1, exports: [], ledger: [] })));
+  render(mode("web", <CreditsClient />));
+  const buy = await screen.findByRole("button", { name: /원 결제하기/ });
+  await waitFor(() => expect(buy).not.toBeDisabled());
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android" };
+  fireEvent.click(buy);
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("checkout/prepare"))).toBe(false);
+  delete window.Capacitor;
+});
+it("blocks a previously rendered download action when the UA becomes native", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ user: { id: "u" }, credits: 1, ledger: [], exports: [{ id: "job", platform: "android", status: "succeeded", export_name: "Theme", export_mode: "apk", credit_cost: 1, created_at: new Date().toISOString() }] })));
+  render(mode("web", <AccountClient />));
+  const download = await screen.findByRole("button", { name: "다시 받기" });
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("TalkThemeAndroid/1");
+  fireEvent.click(download);
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/download?"))).toBe(false);
+});
+it.each([false, true])("uses saving-only progress copy (queued=%s)", queued => {
+  render(mode("android-play", <ExportDialog isExporting isExportQueued={queued} isPreparingExport={false} preparationError={null} downloadResult={null}
+    platform="android" exportMode="apk" exportName="Theme" progressStep={1} elapsedSeconds={2} accountState={null} isAccountLoading={false}
+    onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()} onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} />));
+  expect(screen.getByRole("dialog").textContent).not.toMatch(/APK|다운로드|충전/);
+  expect(screen.getByRole("dialog").textContent).toContain("저장");
+});
+it("embeds the app guide without a nested main", () => {
+  const { container } = render(mode("android-play", <main><GuideClient initialPlatform="android" /></main>));
+  expect(container.querySelectorAll("main")).toHaveLength(1);
+});
+it("keeps the shared header on the app landing", () => {
+  render(mode("android-play", <LandingClient />));
+  expect(screen.getByTestId("site-header")).toBeTruthy();
 });

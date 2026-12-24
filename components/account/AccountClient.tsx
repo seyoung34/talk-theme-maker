@@ -1,4 +1,5 @@
 "use client";
+import { isAndroidPlayRuntime } from "@/lib/runtime/nativeBridge";
 import { BillingLink } from "@/components/runtime/BillingLink";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 
@@ -319,6 +320,7 @@ function ExportRow({ item, highlighted, onRefreshed }: { item: AccountExportDto;
  * 결과 파일은 보관 기간 동안 남아 있으므로 여기서 서명 URL을 새로 발급받는다.
  */
 function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefreshed: () => void }) {
+  const { channel } = useAppChannel();
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const downloadState = getExportDownloadState({
@@ -330,6 +332,7 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
   });
 
   const download = async () => {
+    if (isAndroidPlayRuntime(channel)) return;
     if (isWorking) return;
     setIsWorking(true);
     setError(null);
@@ -342,6 +345,7 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
         if (payload.reason === "expired") onRefreshed();
         return;
       }
+      if (isAndroidPlayRuntime(channel)) return;
       window.location.href = payload.downloadUrl;
     } catch {
       setError("네트워크 상태를 확인한 뒤 다시 시도해 주세요.");
