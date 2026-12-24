@@ -281,7 +281,8 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
   const hasIndicators = INDICATOR_NUMBERS.some((num) => shown(`passcode_indicator_${num}`));
   const visibleTrailing = TRAILING_ROLES.filter(shown);
   const assetHashes = useMemo(() => galleryAssetHashes(viewManifest, platform ?? "ios"), [viewManifest, platform]);
-  const sameProfileArtwork = useSameArtwork(generatedImages.profile_image_1, generatedImages.theme_icon);
+  const sameProfileArtwork = useSameArtwork(generatedImages.profile_image_1, generatedImages.theme_icon,
+    Boolean(assetHashes.profile_image_1 && assetHashes.profile_image_1 === assetHashes.theme_icon));
   const sameImage = (a: string, b: string) =>
     Boolean(assetHashes[a] && assetHashes[a] === assetHashes[b]) ||
     Boolean(generatedImages[a] && generatedImages[a] === generatedImages[b]) ||

@@ -114,7 +114,6 @@ export function AiSidePanel({
   const conceptId = useId();
   const stepsDetailsId = useId();
   const [concept, setConcept] = useState("");
-  const [keptEditsJob, setKeptEditsJob] = useState<string>();
   const [newGeneration, setNewGeneration] = useState(false);
   const submitting = useRef(false);
   const { ensureConsent, consentDialog } = useAiConsent();
@@ -239,16 +238,16 @@ export function AiSidePanel({
     if (!staged) return;
     setError(null);
     setNotice(null);
-    setKeptEditsJob(undefined);
     const options = { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality };
     let outcome = await onApplyEngineResult(staged.manifest, staged.files, options);
     // 직접 고친 부분이 있으면 그대로 두고 나머지만 적용한다. 되돌리고 싶은 요소는 "AI 기본값으로 되돌리기"로 바꾼다.
     const keptEdits = !outcome.ok && outcome.reason === "comparison";
     if (keptEdits) outcome = await onApplyEngineResult(staged.manifest, staged.files, { ...options, overwriteRoles: [] });
-    if (keptEdits && (outcome.ok || outcome.reason === "autosave")) setKeptEditsJob(staged.jobId);
+    const keptEditsNotice = "직접 고친 부분은 그대로 두고 적용했어요";
     if (!outcome.ok && outcome.reason === "autosave") {
       // 화면에는 이미 적용됐다. 적용됨 상태는 유지하고 저장 실패만 알린다.
       markApplied();
+      if (keptEdits) setNotice(keptEditsNotice);
       setError(`적용했지만 저장하지 못했어요. ${outcome.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`);
       return true;
     }
@@ -261,7 +260,7 @@ export function AiSidePanel({
     setNotice(
       outcome.summary.bubbleFallback
         ? "테마를 적용했습니다. 말풍선 합성은 실패해 기본 말풍선을 유지했습니다."
-        : `테마("${outcome.summary.name}")를 /edit에 적용했습니다.`,
+        : keptEdits ? keptEditsNotice : `테마("${outcome.summary.name}")를 적용했어요.`,
     );
     return true;
   };
@@ -333,7 +332,6 @@ export function AiSidePanel({
             >
               {applying ? "적용 중..." : "테마에 적용하기"}
             </button>
-{staged && keptEditsJob === staged.jobId && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">직접 고친 부분은 그대로 두고 적용했어요</p>}
 {isGenerating && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">생성이 끝나면 적용할 수 있어요</p>}
 {aiJob.restoring && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">불러온 뒤에 요청하고 적용할 수 있어요</p>}
 <p className="mt-2 text-center text-[11px] text-tt-ink-muted">AI 원본은 계정에 · 직접 편집은 이 기기에 저장돼요</p>
