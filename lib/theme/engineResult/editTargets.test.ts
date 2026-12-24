@@ -18,7 +18,7 @@ describe("edit targets", () => {
     expect(roleLabelKo("tab_icon_chats_focused")).toBe("채팅 탭 아이콘 (선택)");
     expect(roleLabelKo("theme_icon")).toBe("테마 아이콘");
     expect(roleLabelKo("passcode_indicator_2_checked")).toBe("잠금 표시 2 (입력됨)");
-    expect(roleLabelKo("unknown_role")).toBe("unknown_role");
+    expect(roleLabelKo("unknown_role")).toBe("기타 요소");
   });
   it("keeps colors directly editable", () => expect(chipForSlot(slot("passcode_color", "color"), ai).kind).toBe("direct"));
   it("explains engine unsupported responses", () => expect(unsupportedTargetGuide("bubble")).toContain("말풍선 슬롯"));

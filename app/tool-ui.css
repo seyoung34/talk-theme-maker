@@ -42,6 +42,8 @@
 }
 
 .tt-ai-drawer { padding: 24px 20px 28px; color: var(--tt-ink); }
+/* 데스크톱의 고정 적용 영역은 아래 여백이 있으면 그 틈으로 내용이 비친다. */
+.tt-ai-drawer:not(.tt-ai-drawer-mobile) { padding-bottom: 0; }
 .tt-ai-request { display: grid; justify-items: end; margin: 0 0 16px; }
 .tt-ai-request-bubble { max-width: 88%; margin-left: auto; padding: 11px 15px; border-radius: 20px 20px 6px 20px; color: var(--tt-ink); background: var(--tt-choice-slot-selected); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; outline-offset: 3px; }
 .tt-ai-request-time { margin: 5px 6px 0 0; color: var(--tt-ink-muted); font-size: 11px; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(-3px); transition: opacity 220ms ease, transform 420ms var(--tt-ease-layout); }
@@ -108,7 +110,7 @@
 .tt-ai-gallery-group h4 { margin: 0 0 8px; color: var(--tt-ink-muted); font-size: 12px; font-weight: 700; }
 .tt-ai-gallery-grid, .tt-ai-gallery-trailing { display: flex; gap: 8px; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; padding: 3px 3px 5px; }
 .tt-ai-gallery-grid > .tt-ai-gallery-card { flex: 0 0 min(100%, 150px); }
-.tt-ai-gallery-trailing > .tt-ai-gallery-card { flex: 0 0 min(100%, 112px); }
+.tt-ai-gallery-trailing { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); align-items: start; overflow-x: visible; }
 .tt-ai-gallery-tabs { display: grid; gap: 6px; margin-top: 8px; }
 .tt-ai-gallery-section-heading { margin: 0; color: var(--tt-ink-muted); font-size: 14px; font-weight: 600; }
 .tt-ai-gallery-tab-scroll { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; padding: 3px 3px 5px; }
