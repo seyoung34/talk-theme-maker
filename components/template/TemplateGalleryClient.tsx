@@ -746,13 +746,13 @@ export default function TemplateGalleryClient() {
         {isPersonalResolved && activeGalleryTab === "personal" ? (
         <section id="template-panel-personal" role="tabpanel" aria-labelledby="template-tab-personal" className="order-2 grid gap-5">
           {hasPersonalItems ? (
-            <div className="grid grid-cols-2 gap-2 sm:-mx-5 sm:-mb-5 sm:-mt-2 sm:grid-flow-col sm:auto-cols-[300px] sm:grid-cols-none sm:snap-x sm:snap-mandatory sm:scroll-px-5 sm:gap-3 sm:overflow-x-auto sm:px-5 sm:pb-5 sm:pt-2 sm:[scrollbar-width:thin] md:-mx-6 md:-mb-6 md:scroll-px-6 md:px-6 md:pb-6">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
               {recentWork ? (
                 <TemplateCard
                   title="최근 작업"
                   onOpen={continueRecentWork}
                   openLabel="최근 작업 계속하기"
-                  className="snap-start border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)]"
+                  className="border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)]"
                   mobileVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="thumb" /> : <div className="aspect-[16/15] rounded-[12px] bg-[var(--tt-surface-quiet)]" />}
                   desktopVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="card" /> : <div className="aspect-[16/15] rounded-[20px] bg-[var(--tt-surface-quiet)]" />}
                   desktopContent={<RecentWorkDesktopContent record={recentWork} />}
@@ -765,7 +765,6 @@ export default function TemplateGalleryClient() {
                   title={template.name}
                   onOpen={() => void openUserTemplatePreview(template)}
                   openLabel={`${template.name} 템플릿 확인`}
-                  className="snap-start"
                   mobileVisual={
                     userTemplateCardVisuals[template.id] ? (
                       <TemplateVisualPreview visual={userTemplateCardVisuals[template.id]} size="thumb" />
@@ -780,7 +779,7 @@ export default function TemplateGalleryClient() {
               {visibleAiHistory.map((item) => {
                 const title = item.titleKo?.trim() || "AI 테마";
                 const visual = <div className="relative flex aspect-[16/15] items-center justify-center bg-[var(--tt-surface-quiet)]">{item.thumbnailUrl ? <NextImage unoptimized src={item.thumbnailUrl} alt="" fill className="object-cover" /> : null}</div>;
-                return <TemplateCard key={item.jobId} title={title} openLabel={`${title} 이어서 편집`} onOpen={() => router.push(`/edit?aiJob=${encodeURIComponent(item.engineJobId!)}`)} className="snap-start" mobileVisual={visual} desktopVisual={visual} desktopContent={<div className="flex items-center justify-between gap-2"><span className="truncate font-bold">{title}</span><ArrowRight className="size-4 shrink-0" aria-hidden="true" /></div>} />;
+                return <TemplateCard key={item.jobId} title={title} openLabel={`${title} 이어서 편집`} onOpen={() => router.push(`/edit?aiJob=${encodeURIComponent(item.engineJobId!)}`)} mobileVisual={visual} desktopVisual={visual} desktopContent={<div className="flex items-center justify-between gap-2"><span className="truncate font-bold">{title}</span><ArrowRight className="size-4 shrink-0" aria-hidden="true" /></div>} />;
               })}
             </div>
           ) : (
