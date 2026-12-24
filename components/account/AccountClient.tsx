@@ -1,4 +1,7 @@
 "use client";
+import { isAndroidPlayRuntime } from "@/lib/runtime/nativeBridge";
+import { BillingLink } from "@/components/runtime/BillingLink";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 
 import { clearAiAssetCache } from "@/lib/theme/engineResult/assetCache";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -20,6 +23,7 @@ import { deleteLocalUserThemeData } from "@/lib/theme/project/deleteLocalUserDat
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 
 export default function AccountClient() {
+  const { isAndroidPlayApp } = useAppChannel();
   const searchParams = useSearchParams();
   const highlightedExportId = useMemo(
     () => normalizeExportJobId(searchParams.get("highlight")),
@@ -205,14 +209,14 @@ export default function AccountClient() {
                   </div>
                   {me?.signupBonus ? <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] px-2.5 py-1.5 text-[11px] font-extrabold leading-4 text-[var(--tt-ink-soft)]"><Sparkles size={13} aria-hidden="true" />가입 혜택 크레딧 {me.signupBonus.creditsGranted}개를 받았어요.</p> : null}
                 </div>
-                <Link href={me?.user ? "/credits" : "/login?returnTo=%2Fcredits&reason=billing"} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--tt-ink)] px-4 py-2.5 text-sm font-extrabold text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] lg:hidden">
+                <BillingLink href={isAndroidPlayApp ? "/credits" : me?.user ? "/credits" : "/login?returnTo=%2Fcredits&reason=billing"} className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--tt-ink)] px-4 py-2.5 text-sm font-extrabold text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] lg:hidden">
                   충전<ArrowRight size={16} aria-hidden="true" />
-                </Link>
+                </BillingLink>
               </div>
               <div className="hidden px-6 pb-6 lg:block lg:mt-auto">
-                <Link href={me?.user ? "/credits" : "/login?returnTo=%2Fcredits&reason=billing"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-3 text-sm font-extrabold text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
+                <BillingLink href={isAndroidPlayApp ? "/credits" : me?.user ? "/credits" : "/login?returnTo=%2Fcredits&reason=billing"} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-3 text-sm font-extrabold text-[#ffffff] transition hover:-translate-y-0.5 hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
                   충전하기<ArrowRight size={17} aria-hidden="true" />
-                </Link>
+                </BillingLink>
               </div>
             </section>
           </div>
@@ -271,10 +275,10 @@ export default function AccountClient() {
           <section id="exports" ref={exportsSectionRef} className="scroll-mt-24 rounded-[18px] border border-[var(--tt-line)] bg-white/86 p-4 shadow-[0_14px_38px_rgba(0,0,0,0.07)] backdrop-blur sm:rounded-[18px] sm:p-6 lg:col-start-1 lg:row-start-2" aria-labelledby="export-history-title">
             <div className="mb-3 flex items-center gap-3 sm:mb-5">
               <span className="grid size-10 place-items-center rounded-[14px] bg-[#eafaf1] text-[#34c98a] sm:size-11 sm:rounded-2xl"><Download size={20} aria-hidden="true" /></span>
-              <div><h2 id="export-history-title" className="text-base font-extrabold">최근 테마 파일</h2><p className="text-[11px] font-semibold leading-4 text-[var(--color-on-surface-variant)] sm:text-xs">완료된 Android·iOS 파일은 최대 7일간 다시 받을 수 있습니다.</p></div>
+              <div><h2 id="export-history-title" className="text-base font-extrabold">최근 테마 파일</h2><p className="text-[11px] font-semibold leading-4 text-[var(--color-on-surface-variant)] sm:text-xs">{isAndroidPlayApp ? "테마 저장 결과는 웹 마이페이지에서 확인해 주세요." : "완료된 Android·iOS 파일은 최대 7일간 다시 받을 수 있습니다."}</p></div>
             </div>
             {pendingExportKey ? <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-3 text-[11px] font-semibold leading-5 text-[var(--tt-ink-soft)]" role="status" aria-live="polite"><RefreshCw className="mt-0.5 shrink-0 text-[var(--tt-link)]" size={15} aria-hidden="true" /><span><strong className="font-extrabold text-[var(--tt-link)]">백그라운드에서 생성 중입니다.</strong> 이 페이지는 10초마다 상태를 확인하며, 창을 닫아도 작업은 계속됩니다.</span></div> : null}
-            <ExportHistoryPanel exports={me?.exports ?? []} isLoading={isLoading} highlightedExportId={highlightedExportId} onRefreshed={() => void refreshMe()} />
+            {isAndroidPlayApp ? <p>완성된 Android 테마 파일은 모바일 브라우저(talktheme.shop) 마이페이지에서 받을 수 있어요.</p> : <ExportHistoryPanel exports={me?.exports ?? []} isLoading={isLoading} highlightedExportId={highlightedExportId} onRefreshed={() => void refreshMe()} />}
           </section>
 
             {me?.user ? (
@@ -316,6 +320,7 @@ function ExportRow({ item, highlighted, onRefreshed }: { item: AccountExportDto;
  * 결과 파일은 보관 기간 동안 남아 있으므로 여기서 서명 URL을 새로 발급받는다.
  */
 function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefreshed: () => void }) {
+  const { channel } = useAppChannel();
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const downloadState = getExportDownloadState({
@@ -327,6 +332,7 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
   });
 
   const download = async () => {
+    if (isAndroidPlayRuntime(channel)) return;
     if (isWorking) return;
     setIsWorking(true);
     setError(null);
@@ -339,6 +345,7 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
         if (payload.reason === "expired") onRefreshed();
         return;
       }
+      if (isAndroidPlayRuntime(channel)) return;
       window.location.href = payload.downloadUrl;
     } catch {
       setError("네트워크 상태를 확인한 뒤 다시 시도해 주세요.");

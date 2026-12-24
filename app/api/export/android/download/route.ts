@@ -1,3 +1,4 @@
+import { channelFromUserAgent } from "@/lib/runtime/appChannel";
 import { recordOperationFailure, setObservationStage, withRequestObservation } from "@/lib/ops/requestObservation";
 import { NextResponse } from "next/server";
 import { getCurrentUserOrNull } from "@/lib/billing/credits";
@@ -15,6 +16,9 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if (channelFromUserAgent(request.headers.get("user-agent")) === "android-play") {
+    return NextResponse.json({ error: "앱에서는 이 기능을 사용할 수 없습니다.", reason: "app_channel_restricted" }, { status: 403 });
+  }
   return withRequestObservation(request, "/api/export/android/download", "export.download", () => handleRequest(request));
 }
 

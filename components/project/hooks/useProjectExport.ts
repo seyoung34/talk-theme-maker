@@ -1,4 +1,7 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { isAndroidPlayRuntime } from "@/lib/runtime/nativeBridge";
+import { savedThemeMessage, appSaveNotice, appSaveProgressSteps, appSaveCreditError } from "@/lib/runtime/appChannel";
 
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
@@ -57,6 +60,8 @@ export function useProjectExport({
   systemTemplateVariantId,
   sourceSystemTemplateBundleId,
 }: UseProjectExportOptions) {
+  const { channel } = useAppChannel();
+  const downloadsAllowed = useCallback(() => !isAndroidPlayRuntime(channel), [channel]);
   const aiProvenanceRef = useRef(aiProvenance);
   aiProvenanceRef.current = aiProvenance;
   const exportPreparingRef = useRef(false);
@@ -151,7 +156,7 @@ export function useProjectExport({
   const submitExport = useCallback(async () => {
     if (exportSubmittingRef.current) return;
     exportSubmittingRef.current = true;
-    const progressSteps = getExportProgressSteps(exportMode);
+    const progressSteps = !downloadsAllowed() ? appSaveProgressSteps : getExportProgressSteps(exportMode);
     let progressTimer: number | null = null;
     let isCreditBlocked = false;
     // 실패 사유는 단계가 진행될수록 좁혀 간다. 각 대입은 "여기서 던지면 이 사유"라는 뜻이며,
@@ -163,7 +168,7 @@ export function useProjectExport({
       setIsExportQueued(false);
       setExportProgressStep(0);
       setExportElapsedSeconds(0);
-      setNotice({ tone: "info", message: getExportNotice(exportMode) });
+      setNotice({ tone: "info", message: !downloadsAllowed() ? appSaveNotice : getExportNotice(exportMode) });
       trackAnalyticsEvent("export_started", { platform, export_mode: exportMode });
       if (aiProvenanceRef.current) trackAiExportStarted({ platform, export_mode: exportMode, applied_revision: aiProvenanceRef.current.appliedRevision });
       progressTimer = window.setInterval(() => {
@@ -214,7 +219,7 @@ export function useProjectExport({
           await refreshAccountState();
           isCreditBlocked = true;
           trackAnalyticsEvent("export_blocked_insufficient_credits", { platform, export_mode: exportMode, credits_remaining: accountState?.credits ?? 0 });
-          throw new Error("크레딧이 부족합니다. 크레딧 충전 후 다시 시도해 주세요.");
+          throw new Error(!downloadsAllowed() ? appSaveCreditError : "크레딧이 부족합니다. 크레딧 충전 후 다시 시도해 주세요.");
         }
         if (response.status === 429 && errorBody?.reason === "export_daily_limit") {
           trackAnalyticsEvent("export_blocked_daily_limit", { platform, export_mode: exportMode });
@@ -234,7 +239,7 @@ export function useProjectExport({
       if (response.status === 202) {
         const queued = await readJsonResponse<{ exportJobId: string; exportNumber?: number; error?: string; creditCost?: number }>(response);
         setIsExportQueued(true);
-        const stepLabels = getExportProgressSteps(exportMode);
+        const stepLabels = progressSteps;
         const outcome = await pollAsyncExportStatus(platform, queued.exportJobId, () => {
           setExportProgressStep((current) => Math.min(current + 1, stepLabels.length - 2));
         });
@@ -256,13 +261,13 @@ export function useProjectExport({
         // 인앱 브라우저는 그 조합을 처리하지 못해 파일이 조용히 오지 않았다. 직접 이동은 `/account`의
         // 다시 받기가 이미 같은 형태의 URL로 쓰고 있는 검증된 경로다.
         // 덤으로 수십 MB짜리 APK를 메모리에 통째로 올리던 것도 사라진다.
-        window.location.href = outcome.downloadUrl;
+        if (downloadsAllowed()) window.location.href = outcome.downloadUrl;
         await refreshAccountState();
         await onExportCompleted?.();
         const downloadSessionId = `${platform}:${exportMode}:${queued.exportJobId}`;
         setExportDownloadResult({ platform, mode: exportMode, fileName: outcome.fileName, downloadSessionId, exportJobId: queued.exportJobId });
         trackAnalyticsEvent("export_completed", { platform, export_mode: exportMode, ...(typeof queued.creditCost === "number" ? { charge_kind: queued.creditCost === 0 ? "free" as const : "credit" as const } : {}) });
-        setNotice({ tone: "success", message: `${queued.exportNumber ? `내보내기 #${queued.exportNumber} · ` : ""}${outcome.fileName} 파일을 생성했습니다.` });
+        setNotice({ tone: "success", message: !downloadsAllowed() ? savedThemeMessage : `${queued.exportNumber ? `내보내기 #${queued.exportNumber} · ` : ""}${outcome.fileName} 파일을 생성했습니다.` });
         return;
       }
 
@@ -271,6 +276,7 @@ export function useProjectExport({
         progressTimer = null;
       }
       setExportProgressStep(progressSteps.length - 1);
+      if (!downloadsAllowed()) throw new Error("테마 저장을 확인하지 못했어요. 마이페이지에서 저장 상태를 확인해 주세요.");
       const blob = await response.blob();
       const fileName = getDownloadFileName(response.headers.get("content-disposition")) ?? `${exportName}-${platform}-export`;
       triggerDownload(blob, fileName);
@@ -317,6 +323,7 @@ export function useProjectExport({
       setIsExportQueued(false);
     }
   }, [
+    downloadsAllowed,
     accountState?.credits,
     accountState?.exportQuota,
     accountState?.isAdmin,

@@ -1,3 +1,4 @@
+import { channelFromUserAgent } from "@/lib/runtime/appChannel";
 import { recordOperationFailure, setObservationStage, withRequestObservation } from "@/lib/ops/requestObservation";
 import { NextResponse } from "next/server";
 import { getCurrentUserOrNull, isBillingHoldError } from "@/lib/billing/credits";
@@ -8,6 +9,9 @@ import { isGrobleCheckoutEnabled } from "@/lib/supabase/config";
 type PrepareBody = { productId?: string };
 
 export async function POST(request: Request) {
+  if (channelFromUserAgent(request.headers.get("user-agent")) === "android-play") {
+    return NextResponse.json({ error: "앱에서는 이 기능을 사용할 수 없습니다.", reason: "app_channel_restricted" }, { status: 403 });
+  }
   return withRequestObservation(request, "/api/billing/checkout/prepare", "billing.checkout", () => handleRequest(request));
 }
 

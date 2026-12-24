@@ -1,4 +1,5 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 
 import { ExternalLink, Info, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -28,6 +29,7 @@ function readDismissedAt(): number | null {
 }
 
 export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowserNoticeProps) {
+  const { isAndroidPlayApp } = useAppChannel();
   const [browser, setBrowser] = useState<InAppBrowser | null>(null);
   const [currentUrl, setCurrentUrl] = useState("");
   const [isDismissed, setIsDismissed] = useState(false);
@@ -35,6 +37,7 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
 
   useEffect(() => {
     const userAgent = navigator.userAgent;
+    if (userAgent.includes("TalkThemeAndroid/")) return;
     const detected = detectInAppBrowser(userAgent);
     if (!detected) return;
 
@@ -55,7 +58,7 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
     return () => window.removeEventListener(analyticsConsentChangedEvent, syncConsent);
   }, []);
 
-  if (!ready || !browser || !currentUrl || isDismissed || !hasResolvedAnalyticsConsent) return null;
+  if (isAndroidPlayApp || !ready || !browser || !currentUrl || isDismissed || !hasResolvedAnalyticsConsent) return null;
 
   const isAndroid = isAndroidUserAgent(navigator.userAgent);
   const browserUrl = isAndroid ? buildAndroidExternalBrowserIntent(currentUrl) : currentUrl;
