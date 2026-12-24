@@ -1,4 +1,5 @@
 "use client";
+import { authReturn, hasAuthBrowser, openAuthBrowser } from "@/lib/runtime/nativeBridge";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -365,6 +366,25 @@ export default function LoginClient() {
     trackAnalyticsEvent(mode === "signup" ? "signup_started" : "login_started", { provider: "kakao" });
     try {
       const supabase = createClient();
+      if (isAndroidPlayApp) {
+        if (!hasAuthBrowser()) throw new Error("Browser unavailable");
+        const callback = new URL(getAuthCallbackUrl(mode === "signup" ? "kakao_signup" : undefined));
+        const start = await fetch("/api/auth/mobile-oauth/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: callback.searchParams.toString(),
+        });
+        if (!start.ok) throw new Error("OAuth start failed");
+        const { nonce } = await start.json();
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: "kakao",
+          options: { redirectTo: authReturn + "?nonce=" + encodeURIComponent(nonce), skipBrowserRedirect: true },
+        });
+        if (error || !data.url) throw new Error("OAuth URL unavailable");
+        await openAuthBrowser(data.url);
+        setIsSubmitting(false);
+        return;
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "kakao",
         options: { redirectTo: mode === "signup" ? getAuthCallbackUrl("kakao_signup") : getAuthCallbackUrl() },

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isNativeApp, registerNativeBackButton, shareNative } from "./nativeBridge";
+import { openAuthBrowser, closeAuthBrowser, subscribeAppUrlOpen, authReturn, isNativeApp, registerNativeBackButton, shareNative } from "./nativeBridge";
 
 afterEach(() => { delete window.Capacitor; vi.restoreAllMocks(); });
 describe("native bridge", () => {
@@ -30,4 +30,35 @@ describe("native bridge", () => {
     await Promise.resolve();
     expect(remove).toHaveBeenCalled();
   });
+});
+
+it("opens HTTPS only and tolerates a failed close", async () => {
+  const open = vi.fn();
+  const close = vi.fn().mockRejectedValue(new Error());
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { Browser: { open, close } } };
+  await expect(openAuthBrowser("intent://bad")).rejects.toThrow();
+  await openAuthBrowser("https://example.com");
+  expect(open).toHaveBeenCalledExactlyOnceWith({ url: "https://example.com" });
+  await closeAuthBrowser();
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it("deduplicates launch and warm links and removes synchronous handles", async () => {
+  const navigate = vi.fn();
+  const remove = vi.fn();
+  const event = { url: authReturn + "?code=test&nonce=abc" };
+  const addListener = vi.fn().mockReturnValue({ remove });
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { App: {
+    addListener, minimizeApp: vi.fn(), getLaunchUrl: async () => event,
+  } } };
+  const dispose = subscribeAppUrlOpen(navigate);
+  const receive = addListener.mock.calls[0][1];
+  await receive(event);
+  await receive({ url: "https://evil.com/?code=bad&nonce=x" });
+  expect(navigate).toHaveBeenCalledExactlyOnceWith("/auth/mobile-complete?code=test&nonce=abc");
+  await receive({ url: authReturn + "?error=secret" });
+  expect(navigate.mock.lastCall?.[0]).toMatch(/^\/login\?error=kakao/);
+  dispose();
+  await Promise.resolve();
+  expect(remove).toHaveBeenCalledOnce();
 });
