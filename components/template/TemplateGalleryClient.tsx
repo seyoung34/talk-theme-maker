@@ -7,6 +7,7 @@ import { showLocalTemplate } from "./localTemplate";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import NextImage from "next/image";
 import * as Dialog from "@radix-ui/react-dialog";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
@@ -46,6 +47,8 @@ import { matchTemplatesByConcept } from "@/components/template/conceptTemplateMa
 import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
 import { writeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { AiEngineClientError, createAiJob } from "@/lib/theme/engineResult/client";
+import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
+import { visiblePersonalAiHistory } from "./personalAiHistory";
 
 type GalleryTemplateItem =
   | {
@@ -119,6 +122,24 @@ export default function TemplateGalleryClient() {
   const [selectedAiTemplate, setSelectedAiTemplate] = useState<AiPromptTemplate | null>(null);
   const aiModalSessionRef = useRef(0);
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
+  const [aiHistory, setAiHistory] = useState<AiHistoryDto[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        let cursor: string | null = null;
+        do {
+          const response = await fetch(`/api/ai/jobs${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { cache: "no-store", signal: controller.signal });
+          if (!response.ok) break;
+          const data: { items: AiHistoryDto[]; nextCursor: string | null } = await response.json();
+          if (controller.signal.aborted) return;
+          setAiHistory((current) => [...current, ...data.items]);
+          cursor = data.nextCursor;
+        } while (cursor && !controller.signal.aborted);
+      } catch { /* 로컬 템플릿은 서버 이력과 별도로 표시한다. */ }
+    })();
+    return () => controller.abort();
+  }, []);
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
   const [systemUploadPreviewUrls, setSystemUploadPreviewUrls] = useState<SignedUrlCache>({});
   // 상세 에셋을 다 받아 둔 템플릿의 id. 이 값이 열려 있는 템플릿과 같을 때만 실제 프리뷰를 그린다.
@@ -177,7 +198,8 @@ export default function TemplateGalleryClient() {
   const selectedGalleryTemplate = galleryTemplates.find((template) => template.id === selectedGalleryTemplateId) ?? null;
   const userPreviewModel = selectedUserTemplateRecord ? createUserTemplatePreviewModel(selectedUserTemplateRecord, userTemplatePreviewUrls, startUserTemplate, handleDeleteUserTemplate) : null;
   const previewModel = selectedGalleryTemplate ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart) : userPreviewModel;
-  const hasPersonalItems = Boolean(recentWork) || userTemplates.length > 0;
+  const visibleAiHistory = visiblePersonalAiHistory(aiHistory, userTemplates);
+  const hasPersonalItems = Boolean(recentWork) || userTemplates.length > 0 || visibleAiHistory.length > 0;
   // 최근 작업과 저장 목록이 모두 읽힌 뒤에야 "내 템플릿" 구역을 그린다(순서가 바뀌며 흔들리지 않게).
   const isPersonalResolved = isRecentWorkResolved && isUserTemplatesResolved;
 
@@ -772,6 +794,11 @@ export default function TemplateGalleryClient() {
                   desktopContent={<UserTemplateDesktopContent template={template} />}
                 />
               ))}
+              {visibleAiHistory.map((item) => {
+                const title = item.titleKo?.trim() || "AI 테마";
+                const visual = <div className="relative flex aspect-[16/15] items-center justify-center bg-[var(--tt-surface-quiet)]">{item.thumbnailUrl ? <NextImage unoptimized src={item.thumbnailUrl} alt="" fill className="object-cover" /> : null}</div>;
+                return <TemplateCard key={item.jobId} title={title} openLabel={`${title} 이어서 편집`} onOpen={() => router.push(`/edit?aiJob=${encodeURIComponent(item.engineJobId!)}`)} className="snap-start" mobileVisual={visual} desktopVisual={visual} desktopContent={<div className="flex items-center justify-between gap-2"><span className="truncate font-bold">{title}</span><ArrowRight className="size-4 shrink-0" aria-hidden="true" /></div>} />;
+              })}
             </div>
           ) : (
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-semibold text-[var(--color-on-surface-variant)]">
