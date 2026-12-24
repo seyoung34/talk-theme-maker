@@ -15,6 +15,7 @@ export default defineConfig({
     // 틀리면 손실이 나는 순수 로직은 그쪽에도 있어서, `.mjs` 테스트를 함께 받는다.
     include: ["**/*.{test,spec}.{ts,tsx,mjs}"],
     exclude: [
+      "mobile/**",
       "node_modules/**",
       ".next/**",
       ".open-next/**",

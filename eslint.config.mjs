@@ -8,6 +8,7 @@ const compat = new FlatCompat({ baseDirectory: __dirname });
 const eslintConfig = [
   {
     ignores: [
+      "mobile/**",
       ".next/**",
       // Playwright 실행 아티팩트
       "test-results/**",

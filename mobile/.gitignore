@@ -1,0 +1,11 @@
+node_modules/
+signed-artifact/
+android/app/build/
+android/.gradle/
+android/.idea/
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/
+android/app/src/main/res/xml/config.xml
+*.keystore
+*.jks
+local.properties
