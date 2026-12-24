@@ -1,11 +1,14 @@
 "use client";
 
 import { ArrowLeft, Menu, Phone, Search } from "lucide-react";
+import { useState } from "react";
 import { type BubbleEditState, type SlotCandidateSelections } from "@/components/project/projectModel";
 import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
-import { canvasTopInset, previewCanvasHeight, previewCanvasWidth } from "./chatroom/layout";
+import { type ChatMessageTexts, canvasTopInset, isEditableChatMessage, previewCanvasHeight, previewCanvasWidth, sampleMessages } from "./chatroom/layout";
+import { ChatMessageEditDialog } from "./chatroom/ChatMessageEditDialog";
+import { useBubblePress } from "./chatroom/useBubblePress";
 import { ChatroomInputBarV2 } from "./chatroom/ChatroomInputBar";
 
 import { useChatroomPreview } from "./chatroom/useChatroomPreview";
@@ -24,6 +27,8 @@ export function ChatroomPreview({
   onSelectSlot,
   iosInputBarAppearance = false,
   compactScrollEnd = false,
+  messageTexts,
+  onMessageTextChange,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -37,7 +42,15 @@ export function ChatroomPreview({
   onSelectSlot?: (slotId: string) => void;
   iosInputBarAppearance?: boolean;
   compactScrollEnd?: boolean;
+  /** 넘기지 않으면 컴포넌트 안에서만 문구를 보관한다. */
+  messageTexts?: ChatMessageTexts;
+  onMessageTextChange?: (messageIndex: number, text: string | undefined) => void;
 }) {
+  const [localTexts, setLocalTexts] = useState<ChatMessageTexts>({});
+  const texts = messageTexts ?? localTexts;
+  const changeText = onMessageTextChange ?? ((messageIndex: number, text: string | undefined) => setLocalTexts((current) => ({ ...current, [messageIndex]: text })));
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const bubblePress = useBubblePress(setEditingIndex);
   const {
     canvasRef,
     backgroundImageUrl,
@@ -74,6 +87,7 @@ export function ChatroomPreview({
     onSelectSlot,
     iosInputBarAppearance,
     compactScrollEnd,
+    messageTexts: texts,
   });
 
   return (
@@ -108,11 +122,12 @@ export function ChatroomPreview({
       >
         <div className="relative w-full" style={{ aspectRatio: `${previewCanvasWidth} / ${contentCanvasHeight}` }}>
           <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" width={previewCanvasWidth} height={contentCanvasHeight} />
-          {hotspots.map((hotspot, index) => (
+          {hotspots.map((hotspot) => (
             <button
-              key={`${hotspot.slotId}-${index}-${hotspot.y}`}
+              key={hotspot.messageIndex}
               type="button"
-              className="absolute z-20 bg-transparent"
+              // iOS Safari의 길게 누르기 콜아웃과 글자 선택을 막는다.
+              className="absolute z-20 select-none bg-transparent [-webkit-touch-callout:none]"
               style={{
                 left: `${(hotspot.x / previewCanvasWidth) * 100}%`,
                 top: `${(hotspot.y / contentCanvasHeight) * 100}%`,
@@ -120,7 +135,8 @@ export function ChatroomPreview({
                 height: `${(hotspot.height / contentCanvasHeight) * 100}%`,
               }}
               aria-label={hotspot.slotId}
-              onClick={() => onSelectSlot?.(hotspot.slotId)}
+              data-message-index={hotspot.messageIndex}
+              {...bubblePress(isEditableChatMessage(hotspot.messageIndex) ? hotspot.messageIndex : null, () => onSelectSlot?.(hotspot.slotId))}
             />
           ))}
         </div>
@@ -169,6 +185,22 @@ export function ChatroomPreview({
         menuButtonSlot={menuButtonSlot}
         selectedSlotId={selectedSlotId}
         onSelectSlot={onSelectSlot}
+      />
+
+      <ChatMessageEditDialog
+        message={editingIndex === null ? null : {
+          text: texts[editingIndex] ?? sampleMessages[editingIndex].text,
+          modified: texts[editingIndex] !== undefined,
+        }}
+        onClose={() => setEditingIndex(null)}
+        onApply={(text) => {
+          if (editingIndex !== null) changeText(editingIndex, text === sampleMessages[editingIndex].text ? undefined : text);
+          setEditingIndex(null);
+        }}
+        onReset={() => {
+          if (editingIndex !== null) changeText(editingIndex, undefined);
+          setEditingIndex(null);
+        }}
       />
 
       <style jsx>{`

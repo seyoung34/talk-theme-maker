@@ -9,6 +9,8 @@ import type { BubbleAsset, Insets, StretchPoint, ThemePlatform } from "@/lib/the
 
 export const bubbleTextFontSize = 36;
 export const bubbleTextLineHeight = 48;
+/** 글이 길어져 늘어나는 말풍선의 상한. 사용자가 고친 긴 문구가 잘리지 않을 만큼 둔다. */
+const maxTextBubbleHeight = 6000;
 
 export function drawBubble(
   ctx: CanvasRenderingContext2D,
@@ -96,7 +98,7 @@ export function getAutoBubbleSize(ctx: CanvasRenderingContext2D, asset: BubbleAs
     const requiredContentHeight = lines.length * bubbleTextLineHeight + 32;
     const heightDeficit = requiredContentHeight - content.height;
     if (heightDeficit <= 0) break;
-    height = clamp(height + Math.ceil(heightDeficit), minHeight, 1400);
+    height = clamp(height + Math.ceil(heightDeficit), minHeight, maxTextBubbleHeight);
   }
 
   return { width, height };

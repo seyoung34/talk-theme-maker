@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from "react";
+import { memo, type ComponentProps, type ReactNode } from "react";
 import { PreviewHint } from "./PreviewHint";
 import { ChatroomPreview } from "@/components/preview/ChatroomPreview";
 import { CommonAssetsPreview } from "@/components/preview/CommonAssetsPreview";
@@ -27,6 +27,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   hintSuppressed = false,
   onSelectSlot,
   onNavigate,
+  chatMessageTexts,
+  onChatMessageTextChange,
   passcodeMode = "number",
   onPasscodeModeChange = () => {},
 }: {
@@ -49,6 +51,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   hintSuppressed?: boolean;
   onSelectSlot: (slotId: string | undefined) => void;
   onNavigate?: (section: ThemeSection) => void;
+  chatMessageTexts?: ComponentProps<typeof ChatroomPreview>["messageTexts"];
+  onChatMessageTextChange?: ComponentProps<typeof ChatroomPreview>["onMessageTextChange"];
 }) {
   const chatroomActive = activeSection === "chatroom";
   const framePlatform = analysis.summary.platform;
@@ -74,6 +78,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
           bubbleEdits={bubbleEdits}
           onSelectSlot={onSelectSlot}
           onBack={() => onNavigate?.("tabs")}
+          messageTexts={chatMessageTexts}
+          onMessageTextChange={onChatMessageTextChange}
         />)}
       </div>
       {!chatroomActive ? (

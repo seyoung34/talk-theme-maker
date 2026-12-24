@@ -8,7 +8,18 @@ export type Hotspot = {
   y: number;
   width: number;
   height: number;
+  /** `sampleMessages`의 인덱스. 어느 메시지를 고칠지 판별한다. */
+  messageIndex: number;
 };
+
+/** 미리보기 전용 문구 덮어쓰기(메시지 인덱스 → 문구). 테마 데이터와 내보내기에는 들어가지 않는다. */
+export type ChatMessageTexts = Partial<Record<number, string>>;
+
+/** 이모지만 있는 말풍선은 문구 수정 대상이 아니다. 판정은 덮어쓴 값이 아니라 기본 문구로 한다. */
+export function isEditableChatMessage(messageIndex: number) {
+  const message = sampleMessages[messageIndex];
+  return Boolean(message) && !/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+$/u.test(message.text);
+}
 
 
 export const previewCanvasWidth = 1080;
