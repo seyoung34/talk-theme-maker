@@ -19,7 +19,7 @@ Keep an encrypted backup. Enroll in Play App Signing; the upload key differs fro
 Add GitHub Actions secrets `ANDROID_KEYSTORE_BASE64` (base64 of upload keystore),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 Local signing additionally needs absolute `ANDROID_KEYSTORE_PATH`. No signing is applied unless all four local variables exist.
-PR builds validate debug and unsigned release with JDK 21 / API 36. Dispatch Android build on a reviewed branch to obtain a signed AAB artifact.
+PR builds validate debug and unsigned release with JDK 21 / API 36. Dispatch Android build on a reviewed branch to obtain a signed AAB artifact; a dispatch fails explicitly if any required signing secret is missing.
 Secrets are never exposed to PR builds. CI builds do not publish to Play or deploy the website.
 
 ## App Links / OAuth preparation
@@ -32,6 +32,7 @@ External HTTPS links outside the app domain use Capacitor's system browser behav
 ## Release checks
 
 - Verify source and release merged manifests with `node scripts/check-manifest-policy.mjs --require-merged`.
+- Permission checks allow only INTERNET, ACCESS_NETWORK_STATE and AndroidX's app-private dynamic receiver signature permission; new plugin permissions require explicit review.
 - Debug manifests legitimately have debuggable=true; `--debug` permits only that exception, never install permissions or cleartext.
 - Test offline launch, retry, online recovery, hardware back, share cancellation, external links and cold/warm App Links on a device.
 - Test release AAB through Play internal testing; check Play pre-launch report and Android 16 edge-to-edge rendering.
@@ -40,3 +41,7 @@ External HTTPS links outside the app domain use Capacitor's system browser behav
 - Do not enable production OAuth or claim device validation based only on a passing CI build.
 
 References: [Capacitor 8 SDK requirements](https://capacitorjs.com/docs/v8/android/setting-target-sdk), [environment](https://capacitorjs.com/docs/v8/getting-started/environment-setup).
+
+## Review evidence
+
+The PR review found that the injected Capacitor 8 Android bridge returns its App listener handle synchronously, while the original test mocked a Promise. The adapter now normalizes both forms with `Promise.resolve`, and the regression test uses the synchronous handle so registration cannot crash the runtime. Offline retry uses a same-origin referrer when available and otherwise returns to `/template`; WebView error pages do not reliably expose the failing URL, so recovery cannot promise the original page after every error.

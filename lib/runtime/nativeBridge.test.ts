@@ -21,7 +21,8 @@ describe("native bridge", () => {
     const minimizeApp = vi.fn().mockResolvedValue(undefined);
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { App: {
       minimizeApp,
-      addListener: vi.fn(async (_event, handler) => { handler({ canGoBack: false }); return { remove }; }),
+      // The injected Android bridge returns a synchronous handle, unlike the SDK wrapper.
+      addListener: vi.fn((_event, handler) => { handler({ canGoBack: false }); return { remove }; }),
     } } };
     const dispose = registerNativeBackButton();
     expect(minimizeApp).toHaveBeenCalledOnce();

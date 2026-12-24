@@ -4,7 +4,18 @@ import { fileURLToPath } from 'node:url';
 
 export function violations(xml, { release = true } = {}) {
   const text = xml.replace(/<!--[\s\S]*?-->/g, '');
+  const allowedPermissions = new Set([
+    'android.permission.INTERNET',
+    'android.permission.ACCESS_NETWORK_STATE',
+    // AndroidX adds this app-private signature permission to merged manifests.
+    'shop.talktheme.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+  ]);
+  const permissionErrors = [...text.matchAll(/<uses-permission(?:-sdk-?\d+)?\b[^>]*>/g)].flatMap(([tag]) => {
+    const name = tag.match(/\b(?:\w+:)?name\s*=\s*["']([^"']+)["']/)?.[1];
+    return name && allowedPermissions.has(name) ? [] : [`Permission not allowed: ${name ?? '(missing name)'}`];
+  });
   return [
+    ...permissionErrors,
     /REQUEST_INSTALL_PACKAGES|android\.intent\.action\.INSTALL_PACKAGE|application\/vnd\.android\.package-archive/i.test(text) && 'APK installation forbidden',
     /(?:\w+:)?usesCleartextTraffic\s*=\s*["']true["']/i.test(text) && 'Cleartext forbidden',
     release && /(?:\w+:)?debuggable\s*=\s*["']true["']/i.test(text) && 'Debuggable release forbidden',

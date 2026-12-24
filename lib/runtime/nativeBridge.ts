@@ -12,7 +12,7 @@ declare global {
       Plugins?: {
         Share?: { share(input: { title: string; text?: string; url?: string }): Promise<unknown> };
         App?: {
-          addListener(event: "backButton", callback: (event: { canGoBack: boolean }) => void): Promise<{ remove(): Promise<void> }>;
+          addListener(event: "backButton", callback: (event: { canGoBack: boolean }) => void): { remove(): Promise<void> } | Promise<{ remove(): Promise<void> }>;
           minimizeApp(): Promise<void>;
         };
       };
@@ -37,10 +37,10 @@ export const shareNative: NativeBridge["shareNative"] = async (input) => {
 export function registerNativeBackButton(): () => void {
   const app = isNativeApp() ? window.Capacitor?.Plugins?.App : undefined;
   if (!app) return () => {};
-  const listener = app.addListener("backButton", ({ canGoBack }) => {
+  const listener = Promise.resolve(app.addListener("backButton", ({ canGoBack }) => {
     if (canGoBack && !["/", "/template"].includes(window.location.pathname)) window.history.back();
     else void app.minimizeApp().catch(() => {});
-  });
+  }));
   void listener.catch(() => {});
   return () => { void listener.then((handle) => handle.remove()).catch(() => {}); };
 }
