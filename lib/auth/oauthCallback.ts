@@ -41,7 +41,15 @@ async function claimSignupBonusAfterAuth(supabase: Awaited<ReturnType<typeof cre
     await claimSignupBonusWithClient(supabase);
   } catch (error) {
     // 이미 지급된 계정·중지된 캠페인·기존 계정은 인증 자체를 실패시키지 않는다.
-    if (!isSignupBonusUnavailableError(error)) console.error("Signup bonus claim after auth callback failed.");
+    if (isSignupBonusUnavailableError(error)) return;
+    // Never log raw RPC messages, details or URLs.
+    const code = error && typeof error === "object" && "code" in error ? error.code : null;
+    console.error("Signup bonus claim after auth callback failed.", {
+      code: typeof code === "string" && /^(?:[A-Z0-9]{5}|PGRST[A-Z0-9]{3})$/.test(code) ? code : "UNKNOWN",
+      message: error instanceof Error && error.message === "signup_bonus_claim_failed"
+        ? "Missing campaign in signup bonus result"
+        : "Signup bonus RPC failed",
+    });
   }
 }
 

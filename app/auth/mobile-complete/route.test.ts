@@ -7,12 +7,17 @@ import { GET as fallback } from "@/app/mobile/auth/return/route";
 import { GET as web } from "../callback/route";
 import { GET } from "./route";
 
+const getUser = vi.hoisted(() => vi.fn());
+const bonus = vi.hoisted(() => vi.fn());
 const exchange = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: () => ({ auth: { exchangeCodeForSession: exchange } }),
+  createClient: () => ({ auth: { getUser, exchangeCodeForSession: exchange } }),
 }));
-vi.mock("@/lib/billing/credits", () => ({ claimSignupBonusWithClient: vi.fn() }));
-beforeEach(() => { exchange.mockReset().mockResolvedValue({ error: null }); });
+vi.mock("@/lib/billing/credits", () => ({ claimSignupBonusWithClient: bonus, isSignupBonusUnavailableError: () => false }));
+beforeEach(() => {
+  getUser.mockReset().mockResolvedValue({ data: { user: null } });
+  exchange.mockReset().mockResolvedValue({ error: null });
+});
 
 const origin = "https://talktheme.shop";
 async function start(next = "/edit") {
@@ -33,7 +38,7 @@ it("exchanges once and clears the WebView cookie", async () => {
   expect(new URL(response.headers.get("location")!).pathname).toBe("/edit");
   expect(response.cookies.get(mobileCookie)?.maxAge).toBe(0);
   request.cookies.delete(mobileCookie);
-  await GET(request);
+  expect((await GET(request)).headers.get("location")).toContain("/login?");
   expect(exchange).toHaveBeenCalledExactlyOnceWith("test");
 });
 
@@ -63,4 +68,35 @@ it("preserves the web callback", async () => {
   const response = await web(new NextRequest(origin + "/auth/callback?code=web&next=/edit"));
   expect(exchange).toHaveBeenCalledWith("web");
   expect(response.headers.get("location")).toContain("/edit");
+});
+
+it("returns a verified user to account on a stale launch without a cookie", async () => {
+  const request = await start();
+  request.cookies.delete(mobileCookie);
+  getUser.mockResolvedValue({ data: { user: { id: "user" } }, error: null });
+  expect((await GET(request)).headers.get("location")).toBe(origin + "/account");
+  expect(exchange).not.toHaveBeenCalled();
+});
+
+it("preserves an in-flight login when another nonce is presented", async () => {
+  const request = await start();
+  const nonce = request.nextUrl.searchParams.get("nonce")!;
+  request.nextUrl.searchParams.set("nonce", crypto.randomUUID());
+  expect((await GET(request)).cookies.has(mobileCookie)).toBe(false);
+  expect(getUser).not.toHaveBeenCalled();
+  request.nextUrl.searchParams.set("nonce", nonce);
+  expect((await GET(request)).cookies.get(mobileCookie)?.maxAge).toBe(0);
+  expect(exchange).toHaveBeenCalledOnce();
+});
+
+it("only logs safe bonus failure diagnostics", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    bonus.mockRejectedValueOnce({ code: "42501", message: "access_token=secret", details: "nonce=secret" });
+    await GET(await start());
+    expect(log).toHaveBeenCalledWith(expect.any(String), { code: "42501", message: "Signup bonus RPC failed" });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+  } finally {
+    log.mockRestore();
+  }
 });

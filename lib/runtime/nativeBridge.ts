@@ -66,20 +66,14 @@ export function hasAuthBrowser() {
 
 export async function openAuthBrowser(url: string) {
   const target = new URL(url);
-  if (!hasAuthBrowser() || target.protocol !== "https:" || target.username || target.password) {
+  const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!configured || target.origin !== new URL(configured).origin ||
+      !hasAuthBrowser() || target.protocol !== "https:" || target.username || target.password) {
     throw new Error("Invalid OAuth browser request");
   }
   const browser = window.Capacitor!.Plugins!.Browser!;
-  let finished!: () => void;
-  const dismissed = new Promise<void>((resolve) => { finished = resolve; });
-  const listener = await Promise.resolve(browser.addListener?.("browserFinished", finished));
-  try {
-    await browser.open({ url });
-    // Keep the submit guard active until cancellation or WebView navigation.
-    if (listener) await dismissed;
-  } finally {
-    if (listener) await listener.remove();
-  }
+  // Android may resume from the launcher without ever firing browserFinished.
+  await browser.open({ url });
 }
 
 export async function closeAuthBrowser() {
@@ -90,11 +84,28 @@ export async function closeAuthBrowser() {
   }
 }
 
+const linkHistoryKey = "tt:app-links";
+const linkLifetime = 10 * 60 * 1000;
+
+function alreadyHandled(digest: string, now: number) {
+  try {
+    const history: Record<string, number> = JSON.parse(localStorage.getItem(linkHistoryKey) ?? "{}");
+    if (history[digest] > now) return true;
+    const recent = Object.entries(history).filter(([, expires]) => expires > now).slice(-31);
+    localStorage.setItem(linkHistoryKey, JSON.stringify({
+      ...Object.fromEntries(recent), [digest]: now + linkLifetime,
+    }));
+  } catch {
+    // Storage may be unavailable. In-memory deduplication still covers warm links.
+  }
+  return false;
+}
+
 export function subscribeAppUrlOpen(navigate: (path: string) => void) {
   const app = isNativeApp() ? window.Capacitor?.Plugins?.App : undefined;
   if (!app) return () => {};
   let disposed = false;
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   async function receive({ url }: { url: string }) {
     if (disposed || !url.startsWith(authReturn + "?")) return;
     const query = new URL(url).searchParams;
@@ -103,15 +114,14 @@ export function subscribeAppUrlOpen(navigate: (path: string) => void) {
     const failed = query.has("error") || query.has("error_code");
     if (!failed && (!code || !nonce)) return;
     const key = code || url;
-    if (seen.has(key)) return;
-    seen.add(key);
     // Launch intents survive a full WebView navigation. Persist only their digest.
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
     if (disposed) return;
-    const marker = "tt:app-link:" + Array.from(new Uint8Array(digest)).join("-");
-    if (sessionStorage.getItem(marker)) return;
-    sessionStorage.setItem(marker, "1");
-    void closeAuthBrowser();
+    const marker = Array.from(new Uint8Array(digest)).join("-");
+    const now = Date.now();
+    if ((seen.get(marker) ?? 0) > now || alreadyHandled(marker, now)) return;
+    seen.set(marker, now + linkLifetime);
+    // Android singleTask already resumes the app. Closing here can reopen the old URL.
     if (failed || !code || !nonce) {
       navigate("/login?error=kakao&authError=" + encodeURIComponent("카카오 로그인을 다시 시도해 주세요."));
     } else {

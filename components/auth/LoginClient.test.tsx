@@ -473,7 +473,9 @@ it.each(["web", "android-play"] as const)("starts Kakao on %s", async (channel) 
   const url = "https://example.com/auth";
   mocks.oauth.mockReset().mockResolvedValue({ data: { url } });
   if (channel === "android-play") {
-    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { Browser: { open } } };
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.com");
+    const addListener = vi.fn().mockReturnValue({ remove: vi.fn() });
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { Browser: { open, addListener } } };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ nonce: "test" })));
   }
   try {
@@ -481,6 +483,8 @@ it.each(["web", "android-play"] as const)("starts Kakao on %s", async (channel) 
     fireEvent.click(screen.getByRole("button", { name: /카카오로 로그인/ }));
     if (channel === "android-play") {
       await waitFor(() => expect(open).toHaveBeenCalledWith({ url }));
+      // A launcher resume may never deliver browserFinished.
+      await waitFor(() => expect(screen.getByRole("button", { name: /카카오로 로그인/ })).toBeEnabled());
       expect(mocks.oauth).toHaveBeenCalledWith({ provider: "kakao", options: {
         skipBrowserRedirect: true, redirectTo: "https://talktheme.shop/mobile/auth/return?nonce=test",
       } });
@@ -492,6 +496,7 @@ it.each(["web", "android-play"] as const)("starts Kakao on %s", async (channel) 
   } finally {
     cleanup();
     delete window.Capacitor;
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   }
 });
