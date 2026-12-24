@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
+import { AppChannelProvider } from "@/components/runtime/AppChannelProvider";
 import AnalyticsProvider from "@/components/analytics/AnalyticsProvider";
 import SiteFooter from "@/components/layout/SiteFooter";
 import { createVerificationMetadata, metadataBaseUrl, siteDescription, siteName, siteTitleDefault } from "@/lib/seo/site";
@@ -38,16 +40,19 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const channel = (await headers()).get("x-talktheme-channel") === "android-play" ? "android-play" : "web";
   return (
     <html lang="ko" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("tt-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}` }} />
       </head>
       <body>
+        <AppChannelProvider initialChannel={channel}>
         {children}
         <SiteFooter />
         <AnalyticsProvider />
+        </AppChannelProvider>
       </body>
     </html>
   );

@@ -1,4 +1,6 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { savedThemeMessage } from "@/lib/runtime/appChannel";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -86,7 +88,11 @@ function getInstallSteps(result: ExportDownloadResult): string[] {
   ];
 }
 
-export function ExportInstallGuide({
+export function ExportInstallGuide(props: { result: ExportDownloadResult; onClose: () => void; deviceTypeOverride?: DeviceType; handoffOriginOverride?: string }) {
+  const { isAndroidPlayApp } = useAppChannel();
+  return isAndroidPlayApp ? <p>{savedThemeMessage}</p> : <WebExportInstallGuide {...props} />;
+}
+function WebExportInstallGuide({
   result,
   onClose,
   deviceTypeOverride,

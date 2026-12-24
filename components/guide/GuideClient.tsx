@@ -1,4 +1,6 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { AppModeNotice } from "@/components/runtime/AppModeNotice";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -26,6 +28,10 @@ type GuideClientProps = {
  * 설치 경로, 규격). 합치면 모든 문단에 "Android는… iOS는…"이 붙는다.
  */
 export default function GuideClient({ initialPlatform }: GuideClientProps) {
+  const { isAndroidPlayApp } = useAppChannel();
+  return isAndroidPlayApp ? <AppModeNotice>템플릿을 선택하고 테마를 편집한 뒤 내 계정에 저장해 주세요.</AppModeNotice> : <WebGuideClient initialPlatform={initialPlatform} />;
+}
+function WebGuideClient({ initialPlatform }: GuideClientProps) {
   const router = useRouter();
   const [platform, setPlatform] = useState<GuidePlatform>(initialPlatform);
 

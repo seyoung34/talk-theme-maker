@@ -1,4 +1,5 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, LoaderCircle, MessageCircle, Sparkles, Star } from "lucide-react";
@@ -60,6 +61,7 @@ async function claimSignupBonusAfterSignup(expectedUserId: string) {
 }
 
 export default function LoginClient() {
+  const { isAndroidPlayApp } = useAppChannel();
   const router = useRouter();
   const searchParams = useSearchParams();
   const returnTo = getSafeReturnTarget(searchParams.get("returnTo"));
@@ -406,14 +408,14 @@ export default function LoginClient() {
             이어가세요.
           </h2>
           <p className="mt-5 max-w-xl text-[16px] font-semibold leading-8 text-[var(--tt-ink-soft)] sm:text-[18px]">
-            카카오 로그인이나 이메일 계정으로 접속하면 결제한 크레딧과 테마 파일 기록을 한곳에서
+            카카오 로그인이나 이메일 계정으로 접속하면 {isAndroidPlayApp ? "보유 크레딧과 테마 저장 기록을 한곳에서" : "결제한 크레딧과 테마 파일 기록을 한곳에서"}
             정리할 수 있습니다. 작업을 멈췄다가 다시 돌아와도 흐름이 끊기지 않습니다.
           </p>
 
           <ul className="mt-8 grid gap-3 sm:grid-cols-3">
             {[
               "카카오 계정으로 빠르게 시작",
-              "결제한 크레딧과 사용 내역 확인",
+              isAndroidPlayApp ? "보유 크레딧과 사용 내역 확인" : "결제한 크레딧과 사용 내역 확인",
               "테마 파일 기록을 기기와 상관없이 관리",
             ].map((item, index) => (
               <li

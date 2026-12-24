@@ -1,4 +1,6 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { AppModeNotice } from "@/components/runtime/AppModeNotice";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -63,6 +65,10 @@ function getProductBadgeClassName(tone: "primary" | "highlight") {
 }
 
 export default function CreditsClient() {
+  const { isAndroidPlayApp } = useAppChannel();
+  return isAndroidPlayApp ? <AppModeNotice>Google Play 인앱결제를 준비 중이에요</AppModeNotice> : <WebCreditsClient  />;
+}
+function WebCreditsClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [me, setMe] = useState<AccountMeResponse | null>(null);
