@@ -14,10 +14,10 @@ export default function PolicyDocumentPage({ document, businessInfo }: { documen
     <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--tt-ink)]">
       <SiteHeader currentPath={`/${document.slug}`} />
       <div className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8 md:py-12">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tt-line)] bg-tt-surface px-3.5 py-2 text-xs font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"><ArrowLeft size={15} aria-hidden="true" />서비스로 돌아가기</Link>
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tt-line)] bg-tt-surface px-3.5 py-2 tt-caption font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"><ArrowLeft size={15} aria-hidden="true" />서비스로 돌아가기</Link>
 
         <header className="mt-6 max-w-3xl">
-          <h1 className="font-[var(--font-display)] text-2xl font-semibold leading-tight tracking-[-0.03em] text-tt-ink sm:text-[28px]">{document.title}</h1>
+          <h1 className="tt-h1 text-tt-ink">{document.title}</h1>
           <p className="mt-3 max-w-2xl text-[15px] leading-7 text-tt-ink-soft">{document.summary}</p>
           <p className="mt-2 text-[13px] text-tt-ink-muted">시행일 {document.effectiveDate} · 서비스 {businessInfo.serviceName}</p>
         </header>
@@ -74,8 +74,8 @@ function BusinessInfoPanel({ businessInfo, missing }: { businessInfo: PublicBusi
   ];
   return (
     <section className="mt-7 rounded-[18px] border border-[var(--tt-line)] bg-tt-surface p-5 sm:p-7" aria-labelledby="business-info-title">
-      <div className="flex items-start justify-between gap-3"><h2 id="business-info-title" className="text-lg font-bold">사업자·연락처</h2>{missing ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1.5 text-[11px] font-black text-[var(--tt-ink-soft)]"><CircleAlert size={14} aria-hidden="true" />출시 전 확인 필요</span> : null}</div>
-      <dl className="mt-5 grid gap-px overflow-hidden rounded-tt-control border border-[var(--tt-line)] bg-[var(--tt-line)] sm:grid-cols-2">{entries.map(([label, value]) => <div key={label} className="bg-[var(--tt-surface-faint)] p-4"><dt className="text-[11px] font-bold text-[var(--tt-ink-muted)]">{label}</dt><dd className={`mt-1 text-sm font-extrabold ${value ? "text-[var(--tt-ink)]" : "text-[var(--tt-ink-muted)]"}`}>{value || "운영 정보 확정 후 공개"}</dd></div>)}</dl>
+      <div className="flex items-start justify-between gap-3"><h2 id="business-info-title" className="text-lg font-bold">사업자·연락처</h2>{missing ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1.5 tt-caption font-black text-[var(--tt-ink-soft)]"><CircleAlert size={14} aria-hidden="true" />출시 전 확인 필요</span> : null}</div>
+      <dl className="mt-5 grid gap-px overflow-hidden rounded-tt-control border border-[var(--tt-line)] bg-[var(--tt-line)] sm:grid-cols-2">{entries.map(([label, value]) => <div key={label} className="sm:last:odd:col-span-2 bg-[var(--tt-surface-faint)] p-4"><dt className="tt-caption font-bold text-[var(--tt-ink-muted)]">{label}</dt><dd className={`mt-1 text-sm font-extrabold ${value ? "text-[var(--tt-ink)]" : "text-[var(--tt-ink-muted)]"}`}>{value || "운영 정보 확정 후 공개"}</dd></div>)}</dl>
     </section>
   );
 }
@@ -89,9 +89,9 @@ function PrivacyContactPanel({ businessInfo, email, phone, missing }: { business
 
   return (
     <section className="mt-7 rounded-[18px] border border-[var(--tt-line)] bg-tt-surface p-5 sm:p-7" aria-labelledby="privacy-contact-title">
-      <div className="flex items-start justify-between gap-3"><h2 id="privacy-contact-title" className="text-lg font-bold">개인정보 문의처</h2>{missing ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1.5 text-[11px] font-black text-[var(--tt-ink-soft)]"><CircleAlert size={14} aria-hidden="true" />출시 전 입력 필요</span> : null}</div>
+      <div className="flex items-start justify-between gap-3"><h2 id="privacy-contact-title" className="text-lg font-bold">개인정보 문의처</h2>{missing ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1.5 tt-caption font-black text-[var(--tt-ink-soft)]"><CircleAlert size={14} aria-hidden="true" />출시 전 입력 필요</span> : null}</div>
       <p className="mt-3 text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">개인정보 열람·정정·삭제, 처리정지, 동의 철회와 불만 처리를 아래 연락처로 요청할 수 있습니다.</p>
-      <dl className="mt-5 grid gap-px overflow-hidden rounded-tt-control border border-[var(--tt-line)] bg-[var(--tt-line)] sm:grid-cols-3">{entries.map(([label, value]) => <div key={label} className="bg-[var(--tt-surface-faint)] p-4"><dt className="text-[11px] font-bold text-[var(--tt-ink-muted)]">{label}</dt><dd className={`mt-1 break-words text-sm font-extrabold ${value ? "text-[var(--tt-ink)]" : "text-[var(--tt-ink-muted)]"}`}>{value || "운영 정보 확정 후 공개"}</dd></div>)}</dl>
+      <dl className="mt-5 grid gap-px overflow-hidden rounded-tt-control border border-[var(--tt-line)] bg-[var(--tt-line)] sm:grid-cols-3">{entries.map(([label, value]) => <div key={label} className="bg-[var(--tt-surface-faint)] p-4"><dt className="tt-caption font-bold text-[var(--tt-ink-muted)]">{label}</dt><dd className={`mt-1 break-words text-sm font-extrabold ${value ? "text-[var(--tt-ink)]" : "text-[var(--tt-ink-muted)]"}`}>{value || "운영 정보 확정 후 공개"}</dd></div>)}</dl>
     </section>
   );
 }
@@ -99,7 +99,7 @@ function PrivacyContactPanel({ businessInfo, email, phone, missing }: { business
 function PolicyTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
   return (
     <div className="mt-5 overflow-x-auto rounded-[18px] border border-[var(--tt-line)]" role="region" aria-label={`${headers.join(", ")} 표`} tabIndex={0}>
-      <table className="min-w-[720px] w-full border-collapse text-left text-xs leading-5">
+      <table className="min-w-[720px] w-full border-collapse text-left tt-caption leading-5">
         <thead className="bg-[var(--tt-surface-faint)] text-[var(--tt-ink-soft)]">
           <tr>{headers.map((header) => <th key={header} scope="col" className="border-b border-[var(--tt-line)] px-4 py-3 font-extrabold">{header}</th>)}</tr>
         </thead>

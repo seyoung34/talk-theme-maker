@@ -154,9 +154,9 @@ export default function AccountClient() {
       <InAppBrowserNotice ready hasRecentWork={false} />
       <div className="relative mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-8 md:px-8 md:py-11">
         <header className="mb-4 sm:mb-6">
-          <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[var(--color-on-surface)] sm:text-[34px]">마이페이지</h1>
+          <h1 className="tt-h1 text-tt-ink">마이페이지</h1>
           <p className="mt-1 text-sm leading-6 text-[var(--color-on-surface-variant)]">{persistenceNotice.accountSplit}</p>
-          {isLoading ? <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--tt-ink-soft)]" role="status"><LoaderCircle className="animate-spin" size={15} aria-hidden="true" />불러오는 중</p> : null}
+          {isLoading ? <p className="mt-3 inline-flex items-center gap-1.5 tt-caption font-bold text-[var(--tt-ink-soft)]" role="status"><LoaderCircle className="animate-spin" size={15} aria-hidden="true" />불러오는 중</p> : null}
         </header>
 
         {accountError ? (
@@ -168,15 +168,15 @@ export default function AccountClient() {
 
 
         {/* 모바일에서는 계정과 크레딧을 하나의 요약 카드로 묶고, 데스크톱에서는 기존 2열로 펼친다. */}
-        <div className="grid content-start gap-3 sm:gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
+        <div className="grid items-start content-start gap-3 sm:gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
           <div className="grid overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] lg:contents">
             <section className="p-4 sm:p-6 lg:col-start-1 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-[var(--tt-line)] lg:bg-[var(--tt-surface)]" aria-labelledby="account-info-title">
               <h2 id="account-info-title" className="sr-only">사용자 정보</h2>
               {isLoading ? <div className="h-16 animate-pulse rounded-xl bg-[var(--color-surface-low)] sm:h-20" aria-label="계정 정보 불러오는 중" /> : me?.user ? (
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                  <div className="min-w-0"><dt className="mb-1 text-xs font-bold text-[var(--tt-ink-soft)] sm:text-xs">이름</dt><dd className="truncate text-sm font-semibold sm:text-[15px]">{me.profile?.display_name || "이름 미설정"}</dd></div>
-                  <div className="min-w-0"><dt className="mb-1 text-xs font-bold text-[var(--tt-ink-soft)] sm:text-xs">로그인 방식</dt><dd className="flex items-center gap-1.5 truncate text-sm font-semibold sm:text-[15px]">{provider} 계정</dd></div>
-                  <div className="col-span-2 min-w-0"><dt className="mb-1 text-xs font-bold text-[var(--tt-ink-soft)] sm:text-xs">이메일</dt><dd className="truncate text-sm font-semibold sm:text-[15px]" title={me.user.email || me.profile?.email || undefined}>{me.user.email || me.profile?.email || "등록된 이메일 없음"}</dd></div>
+                  <div className="min-w-0"><dt className="mb-1 tt-caption font-bold text-[var(--tt-ink-soft)]">이름</dt><dd className="truncate text-sm font-semibold sm:text-[15px]">{me.profile?.display_name || "이름 미설정"}</dd></div>
+                  <div className="min-w-0"><dt className="mb-1 tt-caption font-bold text-[var(--tt-ink-soft)]">로그인 방식</dt><dd className="flex items-center gap-1.5 truncate text-sm font-semibold sm:text-[15px]">{provider} 계정</dd></div>
+                  <div className="col-span-2 min-w-0"><dt className="mb-1 tt-caption font-bold text-[var(--tt-ink-soft)]">이메일</dt><dd className="tt-wrap text-sm font-semibold sm:text-[15px]" title={me.user.email || me.profile?.email || undefined}>{me.user.email || me.profile?.email || "등록된 이메일 없음"}</dd></div>
                 </dl>
               ) : (
                 <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold leading-5 text-[var(--color-on-surface-variant)]">로그인하면 크레딧과 받은 파일을 볼 수 있어요.</p><Link href={`/login?returnTo=${encodeURIComponent(loginReturnTo)}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[var(--tt-link)] px-5 py-2.5 text-sm font-semibold text-[var(--tt-on-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">로그인</Link></div>
@@ -213,9 +213,9 @@ export default function AccountClient() {
           <section id="exports" ref={exportsSectionRef} className="scroll-mt-24 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-4 sm:p-6 lg:col-start-1 lg:row-start-2" aria-labelledby="export-history-title">
             <div className="mb-3 sm:mb-4">
               <h2 id="export-history-title" className="text-base font-bold">최근 테마 파일</h2>
-              <p className="mt-0.5 text-xs leading-5 text-[var(--color-on-surface-variant)]">{isAndroidPlayApp ? "테마 저장 결과는 웹 마이페이지에서 확인해 주세요." : "완료 후 최대 7일간 다시 받기"}</p>
+              <p className="mt-0.5 tt-caption leading-5 text-[var(--color-on-surface-variant)]">{isAndroidPlayApp ? "테마 저장 결과는 웹 마이페이지에서 확인해 주세요." : "완료 후 최대 7일간 다시 받기"}</p>
             </div>
-            {pendingExportKey ? <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-3 text-xs font-semibold leading-5 text-[var(--tt-ink-soft)]" role="status" aria-live="polite"><RefreshCw className="mt-0.5 shrink-0 text-[var(--tt-link)]" size={15} aria-hidden="true" /><span>파일을 만들고 있어요. 창을 닫아도 계속 만들어요.</span></div> : null}
+            {pendingExportKey ? <div className="mb-3 flex items-start gap-2 rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-3 tt-caption font-semibold leading-5 text-[var(--tt-ink-soft)]" role="status" aria-live="polite"><RefreshCw className="mt-0.5 shrink-0 text-[var(--tt-link)]" size={15} aria-hidden="true" /><span>파일을 만들고 있어요. 창을 닫아도 계속 만들어요.</span></div> : null}
             {isAndroidPlayApp ? <p>완성된 Android 테마 파일은 모바일 브라우저(talktheme.shop) 마이페이지에서 받을 수 있어요.</p> : <ExportHistoryPanel exports={me?.exports ?? []} isLoading={isLoading} highlightedExportId={highlightedExportId} onRefreshed={() => void refreshMe()} />}
           </section>
 
@@ -224,7 +224,7 @@ export default function AccountClient() {
             <section className="rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-4 sm:p-6" aria-labelledby="credit-ledger-title">
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <h2 id="credit-ledger-title" className="text-base font-bold">크레딧 내역</h2>
-                {ledgerTotal > 0 ? <span className="text-xs text-[var(--color-on-surface-variant)]">최근 {ledgerTotal}건</span> : null}
+                {ledgerTotal > 0 ? <span className="tt-caption text-[var(--color-on-surface-variant)]">최근 {ledgerTotal}건</span> : null}
               </div>
               <CreditLedgerPanel entries={me?.ledger ?? []} signupBonus={me?.signupBonus} isLoading={isLoading} />
             </section>
@@ -275,7 +275,7 @@ function ExportRow({ item, highlighted, onRefreshed }: { item: AccountExportDto;
   const creditLabel = item.status === "failed" ? "차감 없음" : item.credit_cost === 0 ? "무료" : `크레딧 ${item.credit_cost}개`;
   const title = item.export_name || item.file_name || "이름 없는 테마";
   const identifier = item.application_id ?? item.theme_identifier;
-  return <div id={`export-row-${item.id}`} data-highlighted={highlighted ? "true" : undefined} className={`grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${highlighted ? "bg-[var(--tt-surface-faint)] ring-1 ring-inset ring-[var(--tt-ink)]" : "bg-[var(--tt-surface)]"}`}><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><strong className="text-sm font-semibold">{item.export_number ? `#${item.export_number} · ` : ""}{title}</strong>{item.status === "pending" && item.stage ? <span className="rounded-full bg-[var(--tt-surface-quiet)] px-2 py-1 text-xs font-bold text-[var(--tt-link)]">{getExportStageLabel(item.stage, item.platform)}</span> : null}</div><p className="mt-1 truncate text-xs font-semibold text-[var(--color-on-surface-variant)]">{getPlatformLabel(item.platform)} · {getExportModeLabel(item.export_mode)}{item.file_name ? ` · ${item.file_name}` : ""}</p>{identifier ? <p className="mt-1 truncate font-mono text-xs text-[var(--color-outline)]" title={identifier}>{identifier}</p> : null}<ExportRowAction item={item} onRefreshed={onRefreshed} /></div><div className="flex items-center justify-between gap-4 text-xs font-bold text-[var(--color-on-surface-variant)] sm:block sm:text-right"><span className="sm:block">{creditLabel}</span>{item.duration_ms != null ? <span className="sm:mt-1 sm:block">{formatDuration(item.duration_ms)}</span> : null}<time className="sm:mt-1 sm:block" dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></div></div>;
+  return <div id={`export-row-${item.id}`} data-highlighted={highlighted ? "true" : undefined} className={`grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${highlighted ? "bg-[var(--tt-surface-faint)] ring-1 ring-inset ring-[var(--tt-ink)]" : "bg-[var(--tt-surface)]"}`}><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><strong className="tt-wrap text-sm font-semibold">{item.export_number ? `#${item.export_number} · ` : ""}{title}</strong>{item.status === "pending" && item.stage ? <span className="rounded-full bg-[var(--tt-surface-quiet)] px-2 py-1 tt-caption font-bold text-[var(--tt-link)]">{getExportStageLabel(item.stage, item.platform)}</span> : null}</div><p className="mt-1 truncate tt-caption font-semibold text-[var(--color-on-surface-variant)]">{getPlatformLabel(item.platform)} · {getExportModeLabel(item.export_mode)}{item.file_name ? ` · ${item.file_name}` : ""}</p>{identifier ? <p className="mt-1 truncate font-mono tt-caption text-[var(--color-outline)]" title={identifier}>{identifier}</p> : null}<ExportRowAction item={item} onRefreshed={onRefreshed} /></div><div className="flex items-center justify-between gap-4 tt-caption font-bold text-[var(--color-on-surface-variant)] sm:block sm:text-right"><span className="sm:block">{creditLabel}</span>{item.duration_ms != null ? <span className="sm:mt-1 sm:block">{formatDuration(item.duration_ms)}</span> : null}<time className="sm:mt-1 sm:block" dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></div></div>;
 }
 
 /**
@@ -341,11 +341,11 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
   if (item.status === "pending" && (item.platform === "android" || item.platform === "ios")) {
     return (
       <div className="mt-2">
-        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 text-xs font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void refreshStatus()} disabled={isWorking}>
+        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 tt-caption font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void refreshStatus()} disabled={isWorking}>
           <RefreshCw size={14} className={isWorking ? "animate-spin" : undefined} aria-hidden="true" />
           {isWorking ? "확인 중" : "상태 확인"}
         </button>
-        {error ? <p className="mt-1.5 text-xs font-bold text-[var(--color-error)]" role="alert">{error}</p> : null}
+        {error ? <p className="mt-1.5 tt-caption font-bold text-[var(--color-error)]" role="alert">{error}</p> : null}
       </div>
     );
   }
@@ -353,21 +353,21 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
   if (downloadState === "available") {
     return (
       <div className="mt-2">
-        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--tt-link)] px-3.5 text-xs font-semibold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void download()} disabled={isWorking}>
+        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--tt-link)] px-3.5 tt-caption font-semibold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void download()} disabled={isWorking}>
           <Download size={14} aria-hidden="true" />
           {isWorking ? "준비 중" : "다시 받기"}
         </button>
-        {error ? <p className="mt-1.5 text-xs font-bold text-[var(--color-error)]" role="alert">{error}</p> : null}
+        {error ? <p className="mt-1.5 tt-caption font-bold text-[var(--color-error)]" role="alert">{error}</p> : null}
       </div>
     );
   }
 
   if (downloadState === "expired") {
-    return <p className="mt-2 text-xs font-bold text-[var(--color-outline)]">보관 기간이 지나 결과 파일이 삭제됐습니다. 편집 화면에서 다시 내보내 주세요.</p>;
+    return <p className="mt-2 tt-caption font-bold text-[var(--color-outline)]">보관 기간이 지나 결과 파일이 삭제됐습니다. 편집 화면에서 다시 내보내 주세요.</p>;
   }
 
   if (downloadState === "unsupported") {
-    return <p className="mt-2 text-xs font-bold text-[var(--color-outline)]">iOS 결과 파일은 서버에 보관하지 않습니다. 내려받은 파일을 기기에 보관해 주세요.</p>;
+    return <p className="mt-2 tt-caption font-bold text-[var(--color-outline)]">iOS 결과 파일은 서버에 보관하지 않습니다. 내려받은 파일을 기기에 보관해 주세요.</p>;
   }
 
   return null;
@@ -387,7 +387,7 @@ function CreditLedgerPanel({ entries, signupBonus, isLoading }: { entries: reado
   }
 
   const pages = chunkIntoPages(entries, creditLedgerPageSize).map((page, index) => (
-    <ul key={index} className="divide-y divide-[var(--color-outline-variant)] overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)]">
+    <ul key={index} className="divide-y divide-tt-line border-t border-tt-line">
       {page.map((entry) => <CreditLedgerRow key={entry.id} entry={entry} signupBonus={signupBonus} />)}
     </ul>
   ));
@@ -396,7 +396,7 @@ function CreditLedgerPanel({ entries, signupBonus, isLoading }: { entries: reado
     <div className="grid gap-3">
       <AccountCarousel pages={pages} label="크레딧 내역" />
       {entries.length >= creditLedgerFetchLimit ? (
-        <p className="text-center text-xs font-semibold text-[var(--color-outline)]">최근 {creditLedgerFetchLimit}건까지 표시합니다.</p>
+        <p className="text-center tt-caption font-semibold text-[var(--color-outline)]">최근 {creditLedgerFetchLimit}건까지 표시합니다.</p>
       ) : null}
     </div>
   );
@@ -423,7 +423,7 @@ function ExportHistoryPanel({
   if (exports.length === 0) return <EmptyPanel>아직 받은 파일이 없어요</EmptyPanel>;
 
   const pages = chunkIntoPages(exports, creditLedgerPageSize).map((page, index) => (
-    <div key={index} className="divide-y divide-[var(--color-outline-variant)] overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)]">
+    <div key={index} className="divide-y divide-tt-line border-t border-tt-line">
       {page.map((item) => (
         <ExportRow
           key={item.id}
@@ -463,7 +463,7 @@ function CreditLedgerRow({ entry, signupBonus }: { entry: CreditLedgerEntryDto; 
     <li className="flex items-center justify-between gap-3 bg-[var(--tt-surface)] px-3.5 py-3 sm:px-4">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-[var(--color-on-surface)]">{label}</p>
-        <time className="mt-0.5 block text-xs font-semibold text-[var(--color-on-surface-variant)]" dateTime={entry.created_at}>
+        <time className="mt-0.5 block tt-caption font-semibold text-[var(--color-on-surface-variant)]" dateTime={entry.created_at}>
           {new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(entry.created_at))}
         </time>
       </div>
@@ -477,7 +477,7 @@ function CreditLedgerRow({ entry, signupBonus }: { entry: CreditLedgerEntryDto; 
 function StatusBadge({ status }: { status: string }) {
   const label = getExportStatusLabel(status);
   const className = status === "succeeded" ? "bg-[#e4f6ee] text-[#155d45]" : status === "failed" ? "bg-[var(--color-error-container)] text-[var(--color-on-error-container)]" : "bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-soft)]";
-  return <span className={`rounded-full px-2 py-1 text-xs font-semibold ${className}`}>{label}</span>;
+  return <span className={`rounded-full px-2 py-1 tt-caption font-semibold ${className}`}>{label}</span>;
 }
 
 function getPlatformLabel(platform: string) { return platform === "android" ? "Android" : platform === "ios" ? "iOS" : platform; }

@@ -9,6 +9,6 @@ export function GalleryTabs({ active, ai, onChange }: { active: GalleryTab; ai: 
       event.preventDefault();
       const next = tabs[event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length][0];
       onChange(next, "keyboard"); document.getElementById(`template-tab-${next}`)?.focus();
-    }} className={`relative min-h-11 rounded-lg px-2 text-sm font-semibold sm:px-3 sm:text-base focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] ${active === id ? "text-tt-ink" : "text-tt-ink-muted"}`}>{label}</button>)}
+    }} className={`relative min-h-11 rounded-lg px-2 text-sm sm:px-3 sm:text-base focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] ${active === id ? "font-bold text-tt-ink" : "font-semibold text-tt-ink-muted"}`}>{label}</button>)}
   </div>;
 }

@@ -238,7 +238,7 @@ function MobileSlotOption({ allSlots, slot, selected, status, appliedTitle, warn
     <div ref={containerRef} className="relative flex items-center">
       <button
         type="button"
-        className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "bg-tt-surface-quiet text-tt-link font-bold" : "text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
+        className={`flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "text-tt-link font-bold before:content-['✓']" : "text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
         aria-pressed={selected}
         onClick={onSelect}
       >

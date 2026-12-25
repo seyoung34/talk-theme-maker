@@ -194,7 +194,7 @@
 .tt-press,
 [data-platform-toggle] [aria-pressed] {
   transition:
-    transform var(--tt-time-press-return) var(--tt-ease-quick),
+    transform var(--tt-time-press-return) cubic-bezier(.2,0,0,1),
     color var(--tt-time-feedback) var(--tt-ease-standard),
     background-color var(--tt-time-feedback) var(--tt-ease-standard),
     border-color var(--tt-time-feedback) var(--tt-ease-standard),
@@ -226,7 +226,7 @@
 @keyframes tt-float-in { from { opacity: 0; transform: translate(var(--tt-from-x, 0), var(--tt-from-y, 0)) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes tt-float-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.97); } }
 
-.radix-dialog-overlay[data-state="open"] { animation: tt-dialog-overlay-in var(--tt-time-small-enter) var(--tt-ease-out); }
+.radix-dialog-overlay[data-state="open"] { animation: tt-dialog-overlay-in var(--std) var(--tt-ease-out); }
 .radix-dialog-overlay[data-state="closed"] { animation: tt-dialog-overlay-out var(--tt-time-dialog-exit) var(--tt-ease-exit) forwards; }
 .radix-dialog-content[data-state="open"] { animation: tt-dialog-in var(--std) cubic-bezier(.2,0,0,1) both; }
 .radix-dialog-content[data-state="closed"] { animation: tt-dialog-out var(--tt-time-dialog-exit) var(--tt-ease-exit) forwards; }
@@ -235,7 +235,7 @@
  * Hand-built dialogs (exit / external-browser notice) are not Radix: they mount and unmount
  * with their parent, so only the enter animation applies. Same motion as the Radix ones.
  */
-.tt-dialog-overlay { animation: tt-dialog-overlay-in var(--tt-time-small-enter) var(--tt-ease-out); }
+.tt-dialog-overlay { animation: tt-dialog-overlay-in var(--std) var(--tt-ease-out); }
 .tt-dialog-card { animation: tt-dialog-in var(--std) cubic-bezier(.2,0,0,1) both; }
 
 .radix-popover-content,
@@ -327,7 +327,7 @@
   transition: background-color var(--tt-duration-panel), box-shadow var(--tt-duration-panel);
 }
 .tt-editor-choice.tt-press {
-  transition: transform var(--tt-time-press-return) var(--tt-ease-quick), color var(--tt-time-feedback) var(--tt-ease-standard), background-color var(--tt-time-feedback) var(--tt-ease-standard), box-shadow var(--tt-time-feedback) var(--tt-ease-standard), opacity var(--tt-time-feedback) var(--tt-ease-standard);
+  transition: transform var(--tt-time-press-return) cubic-bezier(.2,0,0,1), color var(--tt-time-feedback) var(--tt-ease-standard), background-color var(--tt-time-feedback) var(--tt-ease-standard), box-shadow var(--tt-time-feedback) var(--tt-ease-standard), opacity var(--tt-time-feedback) var(--tt-ease-standard);
 }
 .tt-editor-choice.tt-press:active { transition-duration: var(--tt-time-press); transition-timing-function: var(--tt-ease-out); }
 .tt-editor-choice:hover { background-color: var(--tt-choice-hover); }
@@ -353,14 +353,14 @@
   font-weight: 700;
 }
 .tt-editor-button, .tt-editor-button-secondary { padding: 0 12px; font-size: 12px; }
-.tt-editor-button { background: var(--tt-ink); color: white; }
-.tt-editor-button-secondary { border: 1px solid var(--tt-line-strong); background: white; color: var(--tt-ink); }
+.tt-editor-button { background: var(--accent); color: var(--tt-on-ink); }
+.tt-editor-button-secondary { border: 1px solid var(--tt-line-strong); background: var(--bg-surface); color: var(--text-primary); }
 .tt-editor-icon { width: 40px; color: var(--tt-ink-soft); }
 .tt-editor-button:hover:enabled { background: var(--tt-ink-soft); }
 .tt-editor-button-secondary:hover:enabled, .tt-editor-icon:hover { background: var(--tt-surface-quiet); }
 .tt-editor-button:focus-visible, .tt-editor-button-secondary:focus-visible, .tt-editor-icon:focus-visible, .tt-editor-input:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-editor-button:disabled, .tt-editor-button-secondary:disabled { opacity: .45; cursor: not-allowed; }
-.tt-editor-input { height: 40px; border: 1px solid var(--tt-line-strong); border-radius: var(--tt-radius-control); background: white; }
+.tt-editor-input { height: 40px; border: 1px solid var(--tt-line-strong); border-radius: var(--tt-radius-control); background: var(--bg-surface); }
 .tt-edit-scroll, .tt-edit-scroll * {
   scrollbar-width: auto !important;
   scrollbar-color: auto !important;

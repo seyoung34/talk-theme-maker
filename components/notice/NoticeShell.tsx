@@ -18,14 +18,14 @@ export function NoticeShell({ title, backHref, backLabel, children }: {
       <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-8 md:py-12">
         <Link
           href={backHref}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tt-line)] bg-tt-surface px-3.5 py-2 text-xs font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tt-line)] bg-tt-surface px-3.5 py-2 tt-caption font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {backLabel}
         </Link>
 
         <header className="mt-6">
-          <h1 className="font-[var(--font-display)] text-2xl font-semibold tracking-[-0.04em] text-[var(--tt-ink)] sm:text-[28px]">
+          <h1 className="tt-h1 text-tt-ink">
             {title}
           </h1>
         </header>
@@ -38,7 +38,7 @@ export function NoticeShell({ title, backHref, backLabel, children }: {
 
 export function NoticeMeta({ notice }: { notice: Notice }) {
   return (
-    <span className="flex flex-wrap items-center gap-2 text-xs font-bold">
+    <span className="flex flex-wrap items-center gap-2 tt-caption font-bold">
       {notice.pinned ? (
         <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tt-surface-quiet)] px-2.5 py-1 text-[var(--tt-ink-soft)]">
           <Pin size={12} aria-hidden="true" />

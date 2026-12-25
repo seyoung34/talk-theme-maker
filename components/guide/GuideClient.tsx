@@ -49,7 +49,7 @@ function WebGuideClient({ initialPlatform }: GuideClientProps) {
   return (
     <Tabs.Root value={platform} onValueChange={selectPlatform}>
       <header className="grid gap-5 border-b border-[var(--tt-line)] pb-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-end">
-        <h1 className="text-2xl font-black leading-tight tracking-[-0.02em] text-tt-ink sm:text-[28px]">테마 만들기와 적용</h1>
+        <h1 className="tt-h1 text-tt-ink">테마 만들기와 적용</h1>
         <div className="grid gap-2.5">
           <Tabs.List className="grid w-full grid-cols-2 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] p-1" aria-label="가이드 플랫폼 선택">
             <PlatformTab value="android" label="Android" icon={<Smartphone size={17} aria-hidden="true" />} />
@@ -82,7 +82,7 @@ function PlatformTab({ value, label, icon }: { value: GuidePlatform; label: stri
   return (
     <Tabs.Trigger
       value={value}
-      className="flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-sm font-black text-[var(--tt-ink-soft)] transition data-[state=active]:bg-[var(--tt-link)] data-[state=active]:text-tt-on-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--tt-focus-ring)]"
+      className="flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[var(--tt-ink-soft)] transition data-[state=active]:bg-[var(--tt-link)] data-[state=active]:text-tt-on-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--tt-focus-ring)]"
     >
       {icon}{label}
     </Tabs.Trigger>
@@ -172,9 +172,9 @@ function TocLink({ href, index, label, active }: { href: string; index: string; 
     <a
       href={href}
       aria-current={active ? "location" : undefined}
-      className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-tt-control px-2.5 py-2 text-[13px] transition-colors hover:bg-tt-surface-quiet hover:text-tt-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] xl:min-h-10 xl:whitespace-normal ${active ? "bg-tt-surface-quiet font-bold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
+      className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-tt-control px-2.5 py-2 text-[13px] transition-colors hover:bg-tt-surface-quiet hover:text-tt-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] xl:min-h-10 xl:whitespace-normal ${active ? "bg-tt-surface-quiet font-semibold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
     >
-      <span className="w-3 shrink-0 text-center font-mono text-[10px] text-tt-ink-muted">{index}</span>
+      <span className="w-3 shrink-0 text-center tt-numeric tt-caption text-tt-ink-muted">{index}</span>
       {label}
     </a>
   );
@@ -225,7 +225,7 @@ function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: n
           <h3 className="text-lg font-black tracking-[-0.01em] text-[var(--color-on-background)] sm:text-xl">{step.title}</h3>
         </div>
         {step.hardStep ? (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1 text-[11px] font-black text-[var(--tt-ink-soft)]"><AlertTriangle size={12} aria-hidden="true" />가장 헷갈리는 곳</span>
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1 tt-caption font-black text-[var(--tt-ink-soft)]"><AlertTriangle size={12} aria-hidden="true" />가장 헷갈리는 곳</span>
         ) : null}
         <p className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">{step.caption}</p>
       </div>
@@ -250,7 +250,7 @@ function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: n
         <ol className="grid max-w-3xl gap-2 p-5 sm:p-7">
           {step.actions.map((action, actionIndex) => (
             <li key={action} className="grid grid-cols-[20px_minmax(0,1fr)] items-start gap-2.5">
-              <span className="mt-0.5 grid size-5 place-items-center rounded-full bg-[var(--tt-surface-quiet)] font-mono text-[10px] font-bold text-[var(--tt-link)]">{actionIndex + 1}</span>
+              <span className="mt-0.5 grid size-5 place-items-center rounded-full bg-[var(--tt-surface-quiet)] tt-numeric tt-caption font-bold text-[var(--tt-link)]">{actionIndex + 1}</span>
               <span className="text-sm font-medium leading-6 text-[var(--color-on-surface-variant)]">{action}</span>
             </li>
           ))}
@@ -294,10 +294,10 @@ function PlatformManual({ platform }: { platform: GuidePlatform }) {
             <h2 className="text-xl font-bold tracking-[-0.02em] text-tt-ink sm:text-2xl">{guide.label} 가이드 문서</h2>
             <p className="mt-2 max-w-2xl text-[15px] leading-7 text-tt-ink-soft">{guide.intro}</p>
           </div>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-xs md:min-w-[260px]">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 tt-caption md:min-w-[260px]">
             <div><dt className="font-bold text-tt-ink-muted">기준 샘플</dt><dd className="mt-1 font-extrabold text-[var(--color-on-background)]">{guide.sourceVersion}</dd></div>
             <div><dt className="font-bold text-tt-ink-muted">출력 형식</dt><dd className="mt-1 font-extrabold text-[var(--color-on-background)]">{guide.output}</dd></div>
-            {/* <div className="col-span-2 min-w-0"><dt className="font-bold text-tt-ink-muted">참조 경로</dt><dd className="mt-1 truncate font-mono text-[11px] font-bold" title={guide.sourcePath}>{guide.sourcePath}</dd></div> */}
+            {/* <div className="col-span-2 min-w-0"><dt className="font-bold text-tt-ink-muted">참조 경로</dt><dd className="mt-1 truncate tt-numeric tt-caption font-bold" title={guide.sourcePath}>{guide.sourcePath}</dd></div> */}
           </dl>
         </div>
       </div>
@@ -324,11 +324,11 @@ function GuideSectionBlock({ section }: { section: GuideSection }) {
             <ol className="mt-7 grid gap-0 border-y border-[var(--tt-line)]">
               {section.steps.map((step, index) => (
                 <li key={step.title} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 border-b border-[var(--tt-line)] py-4 last:border-b-0 sm:grid-cols-[40px_150px_minmax(0,1fr)] sm:gap-4">
-                  <span className="grid size-7 place-items-center rounded-full bg-[var(--tt-link)] font-mono text-[10px] font-bold text-tt-on-ink">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="grid size-7 place-items-center rounded-full bg-[var(--tt-link)] tt-numeric tt-caption font-bold text-tt-on-ink">{String(index + 1).padStart(2, "0")}</span>
                   <strong className="pt-1 text-sm font-extrabold text-[var(--color-on-background)]">{step.title}</strong>
                   <div className="col-start-2 text-sm font-medium leading-6 text-[var(--color-on-surface-variant)] sm:col-start-3">
                     <p>{step.body}</p>
-                    {step.note ? <p className="mt-1.5 flex items-start gap-1.5 text-xs font-bold text-[var(--tt-link)]"><Check className="mt-0.5 shrink-0" size={14} aria-hidden="true" />{step.note}</p> : null}
+                    {step.note ? <p className="mt-1.5 flex items-start gap-1.5 tt-caption font-bold text-[var(--tt-link)]"><Check className="mt-0.5 shrink-0" size={14} aria-hidden="true" />{step.note}</p> : null}
                   </div>
                 </li>
               ))}

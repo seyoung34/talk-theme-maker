@@ -398,7 +398,7 @@ export default function LoginClient() {
       <div className="mx-auto w-full max-w-md px-5 py-8 sm:py-12">
         <section aria-labelledby="auth-title">
           <div className="mb-6">
-            <h1 id="auth-title" className="text-[28px] font-bold tracking-[-0.03em] text-[var(--tt-ink)]">{context.title}</h1>
+            <h1 id="auth-title" className="tt-h1 text-tt-ink">{context.title}</h1>
             <p className="mt-2 text-sm leading-6 text-[var(--tt-ink-soft)]">{context.description}</p>
           </div>
 
@@ -410,12 +410,12 @@ export default function LoginClient() {
                 <p className="mt-2 text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">계정은 만들어졌지만 필수 정책 동의가 아직 저장되지 않았습니다. 아래 현재 버전에 동의해야 다음 단계로 이동합니다.</p>
               </div>
               <fieldset className="grid gap-2.5 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5 text-left">
-                <legend className="px-1 text-xs font-semibold text-[var(--tt-ink)]">필수 정책 동의</legend>
+                <legend className="px-1 tt-caption font-semibold text-[var(--tt-ink)]">필수 정책 동의</legend>
                 <MinimumAgeConfirmationCheck checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms} label={`이용약관(${currentPolicyVersions.terms} 버전)에 동의합니다.`} href="/terms" linkLabel="약관 보기" disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-privacy" checked={hasAcceptedPrivacy} onChange={setHasAcceptedPrivacy} label={`개인정보 처리방침(${currentPolicyVersions.privacy} 버전)에 동의합니다.`} href="/privacy" linkLabel="내용 보기" disabled={isSubmitting} />
                 <label className="flex gap-2 text-sm"><input type="checkbox" checked={hasAcceptedAi} onChange={event => setHasAcceptedAi(event.target.checked)} disabled={isSubmitting} />입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다.</label>
-                <p className="pl-7 text-xs leading-5 text-[var(--tt-ink-soft)]">동의한 정책 버전(만 14세 확인 {minimumAgeConfirmationVersion})과 시각은 계정에 기록됩니다.</p>
+                <p className="pl-7 tt-caption leading-5 text-[var(--tt-ink-soft)]">동의한 정책 버전(만 14세 확인 <span className="tt-code">{minimumAgeConfirmationVersion}</span>)과 시각은 계정에 기록됩니다.</p>
               </fieldset>
               {message ? <AuthMessage message={message} /> : null}
               <button type="button" className="min-h-11 rounded-full bg-[var(--tt-ink)] px-4 text-sm font-semibold text-[var(--tt-on-ink)] disabled:opacity-50" onClick={() => void retrySignupConsent()} disabled={isSubmitting || !hasAcceptedSignupRequirements}>
@@ -430,7 +430,7 @@ export default function LoginClient() {
                 <p className="mt-2 text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">
                   <strong className="text-[var(--tt-ink)]">{email.trim().toLowerCase()}</strong>로 8자리 인증번호를 보냈습니다. 아래에 입력하면 회원가입이 완료됩니다.
                 </p>
-                <p className="mt-2 text-xs font-semibold leading-5 text-[var(--tt-ink-soft)]">이미 가입한 이메일이라면 <button type="button" className="font-semibold text-[var(--tt-link)] underline underline-offset-2" onClick={() => changeMode("signin")} disabled={isSubmitting}>로그인</button>하거나 비밀번호를 재설정해 주세요.</p>
+                <p className="mt-2 tt-caption font-semibold leading-5 text-[var(--tt-ink-soft)]">이미 가입한 이메일이라면 <button type="button" className="font-semibold text-[var(--tt-link)] underline underline-offset-2" onClick={() => changeMode("signin")} disabled={isSubmitting}>로그인</button>하거나 비밀번호를 재설정해 주세요.</p>
               </div>
               <form className="grid gap-3" onSubmit={verifySignupEmail} noValidate>
                 <label className="grid gap-2 text-left text-sm font-semibold text-[var(--tt-ink)]">
@@ -455,7 +455,7 @@ export default function LoginClient() {
             </div>
           ) : (
             <>
-          <div className="mb-5 grid grid-cols-2 border-b border-[var(--tt-line)]" role="tablist" aria-label="인증 방식">
+          <div className="mt-6 mb-5 grid grid-cols-2 border-b border-[var(--tt-line)]" role="tablist" aria-label="인증 방식">
             {(["signin", "signup"] as const).map((item) => (
               <button key={item} type="button" role="tab" aria-selected={mode === item} className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${mode === item ? "border-[var(--tt-ink)] text-[var(--tt-ink)]" : "border-transparent text-[var(--tt-ink-muted)] hover:text-[var(--tt-ink)]"}`} onClick={() => changeMode(item)} disabled={isSubmitting}>
                 {item === "signin" ? "로그인" : "회원가입"}
@@ -466,12 +466,12 @@ export default function LoginClient() {
           {mode === "signup" ? (
             <div className="grid gap-4">
               <fieldset className="grid gap-2.5 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5">
-                <legend className="px-1 text-xs font-semibold text-[var(--tt-ink)]">필수 정책 동의</legend>
+                <legend className="px-1 tt-caption font-semibold text-[var(--tt-ink)]">필수 정책 동의</legend>
                 <MinimumAgeConfirmationCheck checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms} label="이용약관에 동의합니다." href="/terms" linkLabel="약관 보기" disabled={isSubmitting} />
                 <PolicyConsentCheck id="accept-privacy" checked={hasAcceptedPrivacy} onChange={setHasAcceptedPrivacy} label="개인정보 처리방침에 동의합니다." href="/privacy" linkLabel="내용 보기" disabled={isSubmitting} />
                 <label className="flex gap-2 text-sm"><input type="checkbox" checked={hasAcceptedAi} onChange={event => setHasAcceptedAi(event.target.checked)} disabled={isSubmitting} />입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다.</label>
-                <p className="pl-7 text-xs leading-5 text-[var(--tt-ink-soft)]">동의한 정책 버전과 시각은 계정에 기록됩니다.</p>
+                <p className="pl-7 tt-caption leading-5 text-[var(--tt-ink-soft)]">동의한 정책 버전과 시각은 계정에 기록됩니다.</p>
               </fieldset>
 
               <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEE500] px-4 py-3 text-sm font-semibold text-[rgba(0,0,0,0.85)] transition hover:bg-[#f2da00] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => void signInWithKakao()} disabled={isSubmitting || !hasAcceptedSignupRequirements}>
@@ -493,7 +493,7 @@ export default function LoginClient() {
                 카카오로 로그인
               </button>
 
-              <div className="my-5 flex items-center gap-3 text-xs font-semibold text-[var(--tt-ink-muted)]" aria-hidden="true"><span className="h-px flex-1 bg-[var(--tt-line)]" />또는 이메일로 계속<span className="h-px flex-1 bg-[var(--tt-line)]" /></div>
+              <div className="my-5 flex items-center gap-3 tt-caption font-semibold text-[var(--tt-ink-muted)]" aria-hidden="true"><span className="h-px flex-1 bg-[var(--tt-line)]" />또는 이메일로 계속<span className="h-px flex-1 bg-[var(--tt-line)]" /></div>
 
               <form className="grid gap-4" onSubmit={submit} noValidate>
             <label className="grid gap-2 text-sm font-semibold text-[var(--tt-ink)]">
@@ -520,7 +520,7 @@ export default function LoginClient() {
               </div>
             ) : null}
 
-                <button className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-5 py-3 text-sm font-semibold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" type="submit" disabled={isSubmitting}>
+                <button className="tt-press flex min-h-12 items-center justify-center gap-2 rounded-tt-control bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" type="submit" disabled={isSubmitting}>
                   {isSubmitting ? <><LoaderCircle className="animate-spin" size={18} aria-hidden="true" />처리 중</> : <>이메일로 로그인</>}
                 </button>
               </form>
@@ -571,7 +571,7 @@ function SignupEmailForm({
         <input className="h-12 w-full rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3.5 tt-mobile-input text-base font-semibold outline-none sm:text-sm transition placeholder:text-[var(--tt-ink-muted)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--tt-surface-quiet)] disabled:bg-[var(--tt-surface-faint)]" type={showPassword ? "text" : "password"} value={confirmPassword} onChange={(event) => onConfirmPasswordChange(event.currentTarget.value)} placeholder="비밀번호 다시 입력" required minLength={8} autoComplete="new-password" disabled={isSubmitting} aria-invalid={message?.tone === "error" && password !== confirmPassword} />
       </label>
       {message ? <AuthMessage message={message} /> : null}
-      <button className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-5 py-3 text-sm font-semibold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" type="submit" disabled={isSubmitting}>
+      <button className="tt-press flex min-h-12 items-center justify-center gap-2 rounded-tt-control bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" type="submit" disabled={isSubmitting}>
         {isSubmitting ? <><LoaderCircle className="animate-spin" size={18} aria-hidden="true" />처리 중</> : <>인증번호 보내기</>}
       </button>
     </form>
@@ -586,7 +586,7 @@ function AuthMessage({ message }: { message: Exclude<Message, null> }) {
 
 function MinimumAgeConfirmationCheck({ checked, onChange, disabled }: { checked: boolean; onChange: (checked: boolean) => void; disabled: boolean }) {
   return (
-    <div className="flex items-start gap-2.5 text-xs font-semibold leading-5 text-[var(--tt-ink-soft)]">
+    <div className="flex items-start gap-2.5 tt-caption font-semibold leading-5 text-[var(--tt-ink-soft)]">
       <input id="confirm-minimum-age" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--tt-link)]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} disabled={disabled} />
       <label htmlFor="confirm-minimum-age" className="cursor-pointer text-[var(--tt-ink)]">[필수] 만 14세 이상입니다.</label>
     </div>
@@ -595,7 +595,7 @@ function MinimumAgeConfirmationCheck({ checked, onChange, disabled }: { checked:
 
 function PolicyConsentCheck({ id, checked, onChange, label, href, linkLabel, disabled }: { id: string; checked: boolean; onChange: (checked: boolean) => void; label: string; href: string; linkLabel: string; disabled: boolean }) {
   return (
-    <div className="flex items-start gap-2.5 text-xs font-semibold leading-5 text-[var(--tt-ink-soft)]">
+    <div className="flex items-start gap-2.5 tt-caption font-semibold leading-5 text-[var(--tt-ink-soft)]">
       <input id={id} type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--tt-link)]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} disabled={disabled} />
       <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-3">
         <label htmlFor={id} className="cursor-pointer text-[var(--tt-ink)]">[필수] {label}</label>

@@ -24,7 +24,7 @@ export default async function NoticePage() {
       backLabel="서비스로 돌아가기"
     >
       {notices.length < 1 ? (
-        <p className="mt-7 border-y border-tt-line py-12 text-center text-sm text-tt-ink-muted">
+        <p className="mt-7 border-t border-tt-line py-8 text-center text-sm text-tt-ink-muted">
           아직 공지가 없어요
         </p>
       ) : (

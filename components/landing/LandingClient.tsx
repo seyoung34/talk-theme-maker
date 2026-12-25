@@ -21,7 +21,7 @@ const steps = [
 ];
 
 const primaryButton =
-  "tt-press inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-7 text-base font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]";
+  "tt-press inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-tt-control bg-[var(--accent)] px-7 text-base font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]";
 const sectionTitle = "text-balance text-[24px] font-bold leading-tight tracking-[-0.02em] sm:text-[36px]";
 
 export default function LandingClient() {
@@ -34,9 +34,9 @@ function WebLandingClient() {
     <main className="relative min-h-screen overflow-x-hidden break-keep bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       <SiteHeader />
 
-      <section className="mx-auto grid w-full max-w-6xl items-center gap-8 px-5 py-8 md:px-8 md:py-12 lg:min-h-[calc(100svh-73px)] lg:grid-cols-2 lg:gap-12">
+      <section className="mx-auto grid w-full max-w-[1080px] items-center gap-8 px-5 py-8 md:px-8 md:py-12 lg:min-h-[calc(100svh-73px)] lg:grid-cols-2 lg:gap-12">
         <div className="text-center lg:text-left">
-          <h1 className="text-[34px] font-bold leading-[1.2] tracking-[-0.03em] text-[var(--color-on-background)] sm:text-[52px] lg:text-[60px]">
+          <h1 className="tt-display text-tt-ink">
             {/* 화면 폭에 따라 끊기는 위치가 달라지지 않도록 두 줄로 고정한다. */}
             <span className="block">내 사진으로 만드는</span>
             {" "}
@@ -48,7 +48,7 @@ function WebLandingClient() {
           <div className="mt-6 hidden lg:block">
             <HeroActions viewportGroup="desktop" />
           </div>
-          <div className="mt-5 lg:hidden">
+          <div className="mt-6 lg:hidden">
             <HeroActions viewportGroup="mobile" />
           </div>
         </div>

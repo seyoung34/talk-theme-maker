@@ -34,3 +34,15 @@ it("keeps the overwrite choice and existing name when a template is open", () =>
   expect(screen.getAllByRole("radio")).toHaveLength(2);
   expect(screen.getByText("봄 테마")).toBeInTheDocument();
 });
+
+it("restores focus to the current trigger when a mounted root closes", async () => {
+  const callbacks = props();
+  const view = (open: boolean) => <><button>저장 열기</button><SaveTemplateDialog {...callbacks} open={open} /></>;
+  const { rerender } = render(view(false));
+  const trigger = screen.getByText("저장 열기");
+  trigger.focus();
+  rerender(view(true));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  rerender(view(false));
+  await waitFor(() => expect(trigger).toHaveFocus());
+});

@@ -56,7 +56,7 @@ export type TemplateAiPromptBarProps = {
   onOpenSuggestion: (id: string) => void;
 };
 
-const MAX_TEXTAREA_HEIGHT_PX = 160;
+const MAX_TEXTAREA_HEIGHT_PX = 108;
 
 export default function TemplateAiPromptBar({
   templateSelection,
@@ -350,7 +350,7 @@ export default function TemplateAiPromptBar({
         aria-label="한 줄로 테마 만들기"
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={spring.panel}
+        transition={{ duration: reducedMotion ? 0 : 0.32, ease: [0.2, 0, 0, 1] }}
         className="order-0 mx-auto w-full max-w-[760px]"
       >
 
@@ -364,9 +364,9 @@ export default function TemplateAiPromptBar({
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
           data-expanded={expanded ? "true" : "false"}
-          className={`tt-prompt-form relative border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 transition-[border-radius,border-color] duration-[var(--tt-time-control)] ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] ${
+          className={`tt-prompt-form relative border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 transition-[border-radius,border-color] duration-[var(--em)] motion-reduce:transition-none ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] ${
             expanded ? "rounded-[var(--tt-radius-panel)]" : "rounded-[24px] sm:rounded-[var(--tt-radius-pill)]"
-          } ${isDragOver ? "border-[var(--tt-ink)] ring-2 ring-[var(--tt-focus-ring)]/35" : "border-[var(--tt-line)]"}`}
+          } ${isDragOver ? "border-[var(--tt-ink)] ring-2 ring-[var(--tt-focus-ring)]/35" : "border-[var(--tt-line)] sm:border-[var(--border-strong)]"}`}
         >
           {attachments.length > 0 ? (
             <div className="mb-2.5 flex flex-wrap items-center gap-2 px-1">
@@ -412,7 +412,7 @@ export default function TemplateAiPromptBar({
             </button>
 
             <div className="relative flex min-w-0 flex-1 items-center">
-            {subjectMark && <div ref={mirrorRef} aria-hidden="true" className="tt-subject-mirror pointer-events-none absolute inset-0 whitespace-pre-wrap break-words py-1.5 text-base sm:text-sm font-medium leading-6">
+            {subjectMark && <div ref={mirrorRef} aria-hidden="true" className="tt-subject-mirror pointer-events-none absolute inset-0 whitespace-pre-wrap break-words py-1.5 text-base font-medium leading-6">
               {subjectMark.text.slice(0, subjectMark.text.indexOf(subjectMark.subject))}<mark>{subjectMark.subject}</mark>{subjectMark.text.slice(subjectMark.text.indexOf(subjectMark.subject) + subjectMark.subject.length)}
             </div>}
             <textarea
@@ -429,7 +429,7 @@ export default function TemplateAiPromptBar({
               onChange={handleConceptChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              className="tt-prompt-input w-full max-h-[160px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base sm:text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
+              className="tt-prompt-input tt-wrap w-full max-h-[108px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
             />
             </div>
 
