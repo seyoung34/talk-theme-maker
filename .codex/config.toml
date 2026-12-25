@@ -1,0 +1,3 @@
+# Codex가 셸을 띄울 때 사용자 프로필을 읽지 않게 한다(PowerShell에서는 `-NoProfile`).
+# 프로필의 `Set-Location`이 작업 폴더를 덮어써서 명령이 저장소 밖에서 실행되고, 프로필을 읽는 시간도 매번 든다.
+allow_login_shell = false
