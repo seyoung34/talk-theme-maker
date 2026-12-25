@@ -40,7 +40,7 @@ export function AiRevisionResult({ staged, current, ai, platform, templateId, on
   }, [staged, current, ai, platform, templateId, overwriteEdits]);
   useEffect(() => { onPreview(result?.ok ? result.platformView : null); return () => onPreview(null); }, [result, onPreview]);
   const kept = assembled?.kept ?? [];
-  return <section aria-label="AI 수정 결과" className="grid min-w-0 gap-2 break-words rounded-xl border border-tt-line p-3 text-xs">
+  return <section aria-label="AI 수정 결과" className="grid min-w-0 gap-2 break-words border-t border-tt-line pt-3 text-xs">
     <strong className="text-sm">수정 결과를 미리보기에서 확인해 주세요</strong>
     <p role="status" className="text-tt-ink-muted">{refunded ? "자동 전액 환불 · 무료 수정 횟수 복구" : charge === 0 ? "무료 수정 1회 사용" : charge != null ? `${charge}크레딧 사용` : "이번 수정의 사용 내역은 크레딧 내역에서 확인해 주세요."}</p>
     {staged.revision.state === "partial" && <p>일부 요소만 새 버전이에요.</p>}

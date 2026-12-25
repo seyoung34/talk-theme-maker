@@ -73,7 +73,8 @@ export function MobileGroupSlotList({
           <button
             key={group}
             type="button"
-            className={`min-h-11 shrink-0 whitespace-nowrap px-3 text-[12.5px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${group === activeGroup ? "text-tt-ink underline underline-offset-8" : "text-tt-ink-muted"}`}
+            aria-pressed={group === activeGroup}
+            className={`min-h-11 min-w-11 shrink-0 whitespace-nowrap rounded-xl px-3 text-[13px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${group === activeGroup ? "bg-tt-surface-quiet font-bold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
             onClick={() => {
               onSelectGroup(group);
               setPickerOpen(false);
@@ -97,7 +98,7 @@ export function MobileGroupSlotList({
             {selectedSlot ? (
               <SlotPreviewChip slot={selectedSlot} allSlots={allSlots} status={selectedStatus ?? ""} thumbnailUrl={getSlotThumbnailUrl(selectedSlot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} />
             ) : (
-              <span className="min-w-0 flex-1 text-[13px] font-semibold text-tt-ink-soft">슬롯을 선택하세요</span>
+              <span className="min-w-0 flex-1 text-[13px] font-semibold text-tt-ink-soft">요소 선택</span>
             )}
             {selectedWarning ? (
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">
@@ -131,7 +132,7 @@ export function MobileGroupSlotList({
                 <div className="grid gap-1 mt-1">
                   <button
                     type="button"
-                    className="flex min-h-10 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-tt-ink-soft transition hover:bg-tt-surface/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                    className="flex min-h-11 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-tt-ink-soft transition hover:bg-tt-surface/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
                     aria-expanded={advancedOpen}
                     onClick={() => setAdvancedOpen((current) => !current)}
                   >
@@ -160,7 +161,7 @@ export function MobileGroupSlotList({
                 <div className="grid gap-1 mt-1 border-t border-tt-line pt-1">
                   <button
                     type="button"
-                    className="flex min-h-10 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-tt-ink-soft transition hover:bg-tt-surface/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                    className="flex min-h-11 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-tt-ink-soft transition hover:bg-tt-surface/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
                     aria-expanded={compatibilityOpen}
                     onClick={() => setCompatibilityOpen((current) => !current)}
                   >
@@ -207,7 +208,7 @@ function SlotPreviewChip({ slot, allSlots, status, thumbnailUrl }: { slot: Theme
         {colorPreview ? <span className="block h-full w-full" style={{ backgroundColor: colorPreview }} /> : thumbnailUrl ? <span className="block h-full w-full bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${thumbnailUrl})` }} /> : <ImageOff size={11} className="text-tt-ink-muted" />}
       </span>
       <span className="flex-1 min-w-0">
-        <span className="block truncate text-[13px] font-bold text-[#111827]">{displayLabel}{badge ? <span className="ml-2 text-[11px] text-tt-ink-muted">{badge}</span> : null}</span>
+        <span className="block truncate text-[13px] font-bold text-tt-ink">{displayLabel}{badge ? <span className="ml-2 text-[11px] text-tt-ink-muted">{badge}</span> : null}</span>
       </span>
     </span>
   );

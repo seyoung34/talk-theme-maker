@@ -107,10 +107,10 @@ test.describe("템플릿 선택", () => {
   test("템플릿을 골라 Android 편집기로 들어간다", async ({ page }) => {
     await page.goto("/template");
 
-    // E2E 서버는 Supabase를 비활성화하므로 공개 시스템 템플릿이 없을 수 있다.
-    // 코드 base 템플릿을 갤러리 상품처럼 대신 노출하지 않는 것도 새 계약이다.
+    // E2E 서버는 Supabase를 비활성화하므로 공개 시스템 템플릿을 못 불러온다.
+    // 코드 base 템플릿을 갤러리 상품처럼 대신 노출하지 않고, 실패를 빈 목록으로 말하지도 않는다.
     const firstCard = templateCards(page).first();
-    const emptyState = page.getByText("공개된 템플릿이 없어요");
+    const emptyState = page.getByText(/공개된 템플릿이 없어요|목록을 불러오지 못했어요/);
     await expect(firstCard.or(emptyState)).toBeVisible();
     if (await emptyState.isVisible()) return;
 

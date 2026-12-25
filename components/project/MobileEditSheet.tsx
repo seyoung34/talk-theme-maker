@@ -12,7 +12,7 @@ const snapRatio: Record<MobileSheetSnap, number> = {
 };
 
 // 핸들 + 섹션 탭 + 하단 여백 + 상단 테두리. 프리뷰도 이 높이를 공유한다.
-const collapsedHeightPx = 40 + 52 + 12 + 1;
+const collapsedHeightPx = 44 + 52 + 12 + 1;
 
 export const mobileSheetHeight: Record<MobileSheetSnap, string> = {
   collapsed: `calc(${collapsedHeightPx - 12}px + max(12px, env(safe-area-inset-bottom)))`,
@@ -38,7 +38,6 @@ function getHandleLabel(snap: MobileSheetSnap): string {
 
 export function MobileEditSheet({
   snap,
-  aiMode = false,
   onSnapChange,
   liveHeightTargetRef,
   onDraggingChange,
@@ -46,7 +45,6 @@ export function MobileEditSheet({
   children,
 }: {
   snap: MobileSheetSnap;
-  aiMode?: boolean;
   onSnapChange: (snap: MobileSheetSnap) => void;
   /** 드래그 중 `--tt-mobile-sheet-live`를 직접 쓸 요소(프리뷰 영역 컨테이너). */
   liveHeightTargetRef?: RefObject<HTMLElement | null>;
@@ -172,7 +170,7 @@ export function MobileEditSheet({
     >
       <button
         type="button"
-        className={`grid ${aiMode ? "min-h-11" : "min-h-10"} touch-none place-items-center gap-1 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${isInteracting ? "bg-tt-surface-quiet" : "bg-transparent"}`}
+        className={`grid min-h-11 touch-none place-items-center gap-1 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${isInteracting ? "bg-tt-surface-quiet" : "bg-transparent"}`}
         aria-label={getHandleLabel(snap)}
         aria-controls={contentId}
         aria-expanded={snap !== "collapsed"}

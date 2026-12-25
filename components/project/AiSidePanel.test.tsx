@@ -82,7 +82,7 @@ describe("AiSidePanel", () => {
     const submit = vi.spyOn(result.current, "submit");
     fireEvent.keyDown(screen.getByRole("textbox", { name: "테마 컨셉" }), { key: "Enter" });
     expect(submit).not.toHaveBeenCalled();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "테마에 적용하기" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "테마에 적용" }).disabled).toBe(true);
   });
 
   it("shows arrived assets and keeps skeletons for the rest", () => {
@@ -144,9 +144,9 @@ describe("AiSidePanel", () => {
     const props = createProps({ lastSummary: null });
     vi.mocked(props.onApplyEngineResult).mockResolvedValue({ ok: true, summary: { name: "test", report: emptyReport(), unmapped: [], bubbleFallback: fallback ? { issues: ["stub"], canRetry: true } : null } });
     render(<AiSidePanel {...props} aiJob={aiJob} platform="ios" />);
-    fireEvent.click(screen.getByRole("button", { name: "테마에 적용하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "테마에 적용" }));
     await waitFor(() => expect(track).toHaveBeenCalledWith("ai_result_applied", { platform: "ios", applied_revision: fixture.manifest.revision, has_bubble_fallback: fallback }));
-    fireEvent.click(screen.getByRole("button", { name: "테마에 적용하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "테마에 적용" }));
     await waitFor(() => expect(props.onApplyEngineResult).toHaveBeenCalledTimes(2));
     expect(track.mock.calls.filter(([name]) => name === "ai_result_applied")).toHaveLength(1);
     track.mockRestore();
@@ -321,7 +321,7 @@ describe("AiSidePanel", () => {
     fireEvent.change(textarea, { target: { value: "지워지면 안 됨" } });
     fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
 
-    expect(await screen.findByText(/✳ 요청을 완료하지 못했어요/)).toBeTruthy();
+    expect(await screen.findByText(/요청을 완료하지 못했어요/)).toBeTruthy();
     expect(textarea.value).toBe("지워지면 안 됨");
   });
 
@@ -472,7 +472,7 @@ it("applies the first result while keeping direct edits, with no comparison scre
     .mockResolvedValue({ ok: true, summary: { report: emptyReport(), unmapped: [], name: "test", bubbleFallback: null } });
   const setNotice = vi.fn();
   render(<AiSidePanel {...props} aiJob={{ ...result.current, staged, setNotice }} />);
-  fireEvent.click(screen.getByRole("button", { name: "테마에 적용하기" }));
+  fireEvent.click(screen.getByRole("button", { name: "테마에 적용" }));
   await waitFor(() => expect(setNotice).toHaveBeenCalledWith("직접 고친 부분은 그대로 두고 적용했어요"));
   expect(vi.mocked(props.onApplyEngineResult).mock.calls[1][2]).toMatchObject({ overwriteRoles: [] });
   expect(screen.queryByRole("region", { name: "AI 수정 결과" })).toBeNull();
@@ -537,7 +537,7 @@ describe("revision capability gate", () => {
     expect(Boolean(screen.queryAllByText("기존 수정 대화").length)).toBe(canRevise);
     expect(Boolean(screen.queryByText("수정 실패 배너"))).toBe(canRevise);
     expect(Boolean(screen.queryByRole("region", { name: "AI 수정" }))).toBe(canRevise);
-    expect(screen.getByRole("button", { name: "테마에 적용하기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "테마에 적용" })).toBeTruthy();
     const [edit] = await screen.findAllByRole("button", { name: /색 바꾸기/ });
     fireEvent.click(edit);
     expect(onBubbleEdit).toHaveBeenCalledOnce();

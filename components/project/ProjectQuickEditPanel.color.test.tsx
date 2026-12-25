@@ -74,17 +74,17 @@ it.each(["android", "ios"] as const)("desktop background toggle disables all fou
  for (const role of ["main_background", "chat_background", "passcode_background", "tab_background_image"]) {
   const { onSelectCandidate, slot } = renderPanel(false, platform, role);
   expect(screen.queryByRole("button", { name: /이미지 사용 안 함/ })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "색상으로 설정" }));
+  fireEvent.click(screen.getByRole("button", { name: "색상" }));
   expect(onSelectCandidate).toHaveBeenCalledWith(slot, disabledImageCandidateId);
-  fireEvent.click(screen.getByRole("button", { name: "이미지로 설정" }));
-  expect(screen.getByRole("button", { name: "이미지로 설정" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "이미지" }));
+  expect(screen.getByRole("button", { name: "이미지" })).toHaveAttribute("aria-pressed", "true");
   cleanup();
  }
 });
 
 it("keeps iOS header color editing independent from the main background image", () => {
   const { onSelectCandidate, onColorChange, slot } = renderPanel(false, "ios", "main_background_color");
-  expect(screen.queryByRole("button", { name: "색상으로 설정" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "색상" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: `${slot.label} 색상 코드` }), { target: { value: "#112233" } });
   expect(onColorChange).toHaveBeenCalledWith(slot, expect.any(String));
   expect(onSelectCandidate).not.toHaveBeenCalled();
@@ -92,7 +92,7 @@ it("keeps iOS header color editing independent from the main background image", 
 
 it("desktop background color mode renders the desktop ColorEditor, not the mobile controls", () => {
   const { slot } = renderPanel(false, "android", "chat_background");
-  fireEvent.click(screen.getByRole("button", { name: "색상으로 설정" }));
+  fireEvent.click(screen.getByRole("button", { name: "색상" }));
   const colorSlot = getThemeSlots("android").find((item) => item.role === "chat_background_color")!;
   expect(screen.getByRole("heading", { name: colorSlot.label })).toBeTruthy();
   expect(screen.getByRole("radiogroup", { name: `${colorSlot.label} 색상 모드` })).toBeTruthy();

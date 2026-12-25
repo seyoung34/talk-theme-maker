@@ -35,7 +35,7 @@ export const mobileEdit = {
     await page.getByRole("button", { name: "배경", exact: true }).first().click();
     await hold(1);
 
-    await page.getByRole("button", { name: "색상으로 설정" }).first().click();
+    await page.getByRole("button", { name: "색상", exact: true }).first().click();
     await hold(0.7);
 
     // 색상 코드 입력은 sr-only 라벨을 가진다. 스와치보다 안정적인 선택자다.

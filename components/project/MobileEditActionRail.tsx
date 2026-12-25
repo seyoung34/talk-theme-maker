@@ -1,7 +1,7 @@
 "use client";
 
-import { AiReadyCallout } from "./AiReadyCallout";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { AiControlButton, type AiControl } from "./AiControlButton";
+import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { MobileEditorMenu } from "./MobileEditorMenu";
 import { MobileFullscreenButton } from "./MobileFullscreenButton";
@@ -40,7 +40,7 @@ export function MobileEditActionRail({
   readonly autosaveStatus: AutosaveStatus;
   readonly autosaveSavedAt: number | null;
   readonly platformControl?: ReactNode;
-  readonly aiControl?: { onOpen: () => void; busy: boolean; ready: boolean; resultKey?: string; open?: boolean };
+  readonly aiControl?: AiControl;
   readonly onBack: () => void;
   readonly onSave: () => void;
   readonly onExport: () => void;
@@ -73,7 +73,7 @@ export function MobileEditActionRail({
 
       <div className="pointer-events-auto flex flex-col items-end gap-1.5">
         <MobileEditorMenu platformControl={platformControl} isAdminMode={isAdminMode} isSaving={isSaving} isExporting={isPreparingExport || isExporting} onSave={onSave} onExport={onExport} />
-        {aiControl ? <div className="relative"><AiReadyCallout resultKey={aiControl.resultKey} open={Boolean(aiControl.open)} onOpen={aiControl.onOpen} /><button type="button" onClick={aiControl.onOpen} aria-pressed={Boolean(aiControl.open)} data-active={Boolean(aiControl.open)} aria-label={aiControl.busy ? "AI 생성 중" : aiControl.ready ? "AI 결과 준비됨" : "AI 열기"} className="data-[active=true]:bg-tt-ink data-[active=true]:text-tt-surface relative grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface text-tt-ink"><Sparkles size={18} aria-hidden="true" />{aiControl.busy || aiControl.ready ? <span aria-hidden="true" className={`absolute right-1 top-1 size-2 rounded-full bg-red-500 ${aiControl.busy ? "motion-safe:animate-pulse" : ""}`} /> : null}</button></div> : null}
+        {aiControl ? <AiControlButton control={aiControl} className="border border-tt-line bg-tt-surface" /> : null}
         <MobileFullscreenButton className="grid size-11 shrink-0 place-items-center rounded-xl border border-tt-line bg-tt-surface text-tt-ink" />
       </div>
     </div>

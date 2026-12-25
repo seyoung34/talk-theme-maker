@@ -45,7 +45,7 @@ export function CandidateCard({
         <button
           type="button"
           aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
-          className="absolute right-0 top-0 grid size-10 place-items-center rounded-full text-white transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--tt-link)] [&>svg]:rounded-full [&>svg]:bg-[var(--tt-ink-soft)] [&>svg]:shadow-sm [&>svg]:ring-2 [&>svg]:ring-white hover:[&>svg]:bg-[var(--tt-ink)]"
+          className="absolute right-0 top-0 grid size-11 place-items-center rounded-full text-white transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--tt-link)] [&>svg]:rounded-full [&>svg]:bg-[var(--tt-ink-soft)] [&>svg]:shadow-sm [&>svg]:ring-2 [&>svg]:ring-white hover:[&>svg]:bg-[var(--tt-ink)]"
           onClick={() => onRemove(candidate.id)}
         >
           <X size={14} strokeWidth={2.5} aria-hidden="true" />

@@ -36,6 +36,7 @@ type Props = {
 export function AiGenerationProgress({ aiJob, stepsExpanded, setStepsExpanded, stepsDetailsId }: Props) {
   const { isGenerating, jobStatus, downloading, pollingJobId, cancel } = aiJob;
   const progressSummary = jobStatus ? summarizeJobProgress(jobStatus) : null;
+  const failed = jobStatus?.status === "failed" || jobStatus?.status === "interrupted";
   const isServerConfirmed = Boolean(
     pollingJobId &&
       jobStatus &&
@@ -54,7 +55,7 @@ export function AiGenerationProgress({ aiJob, stepsExpanded, setStepsExpanded, s
             onClick={() => setStepsExpanded((prev) => !prev)}
           >
             <span className={`tt-ai-agent-spark ${isGenerating ? "is-active" : ""}`} aria-hidden="true">
-              {isGenerating ? <Loader2 size={17} /> : "✳"}
+              {isGenerating ? <Loader2 size={17} /> : failed ? <X size={17} className="text-red-600" /> : <Check size={17} />}
             </span>
             <span className="tt-ai-agent-heading-text">
               <strong aria-live="polite">
@@ -97,7 +98,7 @@ export function AiGenerationProgress({ aiJob, stepsExpanded, setStepsExpanded, s
                   <button
                     type="button"
                     onClick={cancel}
-                    className="rounded-lg px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft hover:text-tt-ink"
+                    className="min-h-9 rounded-lg px-2.5 py-1 text-xs font-semibold text-tt-ink-soft hover:text-tt-ink"
                   >
                     취소
                   </button>

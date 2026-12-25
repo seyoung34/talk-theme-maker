@@ -137,7 +137,7 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
     await page.goto("/account");
 
     await expect(page.getByText("iOS 파일 생성")).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "백그라운드에서 생성 중입니다." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "파일을 만들고 있어요" })).toBeVisible();
     await expect(page.getByRole("button", { name: "상태 확인" })).toBeVisible();
   });
 

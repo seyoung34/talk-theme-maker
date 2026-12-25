@@ -69,7 +69,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         autosaveStatus={autosaveStatus}
         autosaveSavedAt={autosaveSavedAt}
         platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
-        aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+        aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, failed: aiJob.progress.state === "failed", resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
         onBack={requestExit}
         onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
         onExport={() => requestExport()}
@@ -84,14 +84,14 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         }}
       >
         <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetDragging}>
-          <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} deviceFrame className="w-full h-full" />
+          <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey) || mobileSheetSnap !== "collapsed"} {...previewProps} deviceFrame className="w-full h-full" />
         </MobileScaledPreview>
         {activeSection === "passcode" && platform === "android" ? <div className="absolute left-1 z-20" style={{ bottom: `calc(${mobilePreviewClearance} + 0.5rem)` }}><PasscodeModeControls mobile visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
         {mobileActionRailVisible ? (
           <MobileEditActionRail
             snap={mobileSheetSnap}
             platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
-            aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+            aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, failed: aiJob.progress.state === "failed", resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
             isAdminMode={isAdminMode}
             isSaving={isAdminMode ? isSavingSystemTemplate : isSavingTemplate}
             isExporting={isExporting}
@@ -106,7 +106,6 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
       </div>
       <MobileEditSheet
         snap={mobileSheetSnap}
-        aiMode={mobileSheetMode === "ai"}
         onSnapChange={setMobileSheetSnap}
         liveHeightTargetRef={mobilePreviewAreaRef}
         onDraggingChange={setMobileSheetDragging}
@@ -137,7 +136,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
           />
         </div>
         {mobileSheetSnap !== "collapsed" ? (
-          <div className="relative isolate min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
+          <div className="relative isolate min-h-0 flex-1 overflow-y-auto touch-pan-y overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {showLocalReview && localReviewOpen && localReviewReport ? (
               <LocalReviewPanel
                 report={localReviewReport}

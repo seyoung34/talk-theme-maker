@@ -39,19 +39,24 @@ describe("section rail side panel", () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it("renders red dot badge on toggle for busy and ready states", () => {
+  it("marks progress with a ring, completion with a check, and only failures in red", () => {
     const { rerender } = render(
       <ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} drawerBadge={{ busy: true }} />,
     );
     const toggle = screen.getByRole("button", { name: "사이드 패널 열기" });
-    expect(toggle.querySelector(".tt-rail-badge-ping")).toBeTruthy();
+    const status = () => toggle.querySelector("[data-ai-status]")?.getAttribute("data-ai-status");
+    expect(status()).toBe("busy");
 
     rerender(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} drawerBadge={{ ready: true }} />);
-    expect(toggle.querySelector(".tt-rail-badge-ping")).toBeNull();
-    expect(toggle.querySelector(".bg-\\[\\#ef4444\\]")).toBeTruthy();
+    expect(status()).toBe("ready");
+    expect(toggle.querySelector(".bg-red-500")).toBeNull();
+
+    rerender(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} drawerBadge={{ failed: true }} />);
+    expect(status()).toBe("failed");
+    expect(toggle.querySelector(".bg-red-500")).toBeTruthy();
 
     rerender(<ProjectSectionRail {...props} drawerContent={<p>임시 내용</p>} drawerBadge={{}} />);
-    expect(toggle.querySelector(".bg-\\[\\#ef4444\\]")).toBeNull();
+    expect(status()).toBeUndefined();
   });
 
   it("does not show a panel or toggle without content", () => {

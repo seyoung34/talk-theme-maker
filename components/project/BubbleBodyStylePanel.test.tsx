@@ -26,7 +26,7 @@ it("resets overrides and keeps failed applies open", async () => {
  const draft = source(); draft.bubble.bodyStyle = { me: { fill: "#000000" } };
  const onApply = vi.fn(async () => { throw new Error("failed"); }), onClose = vi.fn();
  render(<BubbleBodyStylePanel draft={draft} onApply={onApply} onClose={onClose} />);
- fireEvent.click(screen.getByRole("button", { name: "AI 원본으로 되돌리기" }));
+ fireEvent.click(screen.getByRole("button", { name: "AI 원본 복원" }));
  await screen.findByRole("alert");
  expect(onApply).toHaveBeenCalledWith(undefined);
  expect(onClose).not.toHaveBeenCalled();

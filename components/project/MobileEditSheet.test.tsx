@@ -79,7 +79,7 @@ it.each([true, false])("uses the visual viewport and cleans up listeners (AI: %s
   viewport.height = 500; viewport.offsetTop = 10;
   vi.stubGlobal("visualViewport", viewport);
   const remove = vi.spyOn(viewport, "removeEventListener");
-  const { unmount } = render(<MobileEditSheet snap="half" aiMode={aiMode} onSnapChange={vi.fn()}><div /></MobileEditSheet>);
+  const { unmount } = render(<MobileEditSheet snap="half" onSnapChange={vi.fn()}><div /></MobileEditSheet>);
   expect(screen.getByRole("region")).toHaveStyle({ maxHeight: "440px" });
   unmount();
   expect(remove).toHaveBeenCalledTimes(2);

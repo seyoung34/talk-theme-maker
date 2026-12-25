@@ -121,7 +121,7 @@ test.describe("모바일 편집기", () => {
     await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
     await page.getByRole("button", { name: "편집 메뉴" }).click();
     await expect(page.getByRole("button", { name: "내 템플릿으로 저장", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "내보내기", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "다운로드", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
 
     // 편집 시트는 섹션 선택 상태로 접혀 시작한다.
@@ -315,12 +315,8 @@ test.describe("모바일 편집기", () => {
     }
   });
 
-  test("랜딩은 핵심 콘텐츠를 초기 DOM에 렌더링하고 모바일 오프닝을 생략한다", async ({ page }) => {
+  test("랜딩은 제목·시작 버튼·테마 예시를 첫 화면에 바로 보여 준다", async ({ page }) => {
     await page.goto("/");
-    const opening = page.getByTestId("hero-opening");
-    await expect(opening).toHaveCount(1);
-    await expect(opening).toBeHidden();
-
     const title = page.getByRole("heading", { level: 1 });
     await expect(title).toBeVisible();
 
@@ -352,8 +348,6 @@ test.describe("모바일 편집기", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
 
-    await expect(page.getByTestId("hero-opening")).toHaveCount(1);
-    await expect(page.getByTestId("hero-opening")).toBeHidden();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("hero-mockup")).toBeVisible();
     await expect(page.getByRole("link", { name: /무료로 시작하기/ }).first()).toBeVisible();

@@ -30,7 +30,7 @@ describe("MobileEditActionRail", () => {
     fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
     fireEvent.click(screen.getByRole("button", { name: "내 템플릿으로 저장" }));
     fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
-    fireEvent.click(screen.getByRole("button", { name: "내보내기" }));
+    fireEvent.click(screen.getByRole("button", { name: "다운로드" }));
 
     expect(props.onBack).toHaveBeenCalledTimes(1);
     expect(props.onSave).toHaveBeenCalledTimes(1);
@@ -73,7 +73,8 @@ it.each(["half", "full"] as const)("shows AI beside menu in %s", (snap) => {
   expect(screen.getByRole("button", { name: "편집 메뉴" }).parentElement).toHaveClass("flex-col");
   expect(screen.getByRole("button", { name: "편집 메뉴" }).nextElementSibling).toContainElement(button);
   expect(button).toHaveClass("size-11");
-  expect(button.querySelector("span")).not.toHaveClass("motion-safe:animate-pulse");
+  expect(button.querySelector('[data-ai-status="ready"]')).toBeInTheDocument();
+  expect(button.querySelector(".bg-red-500")).toBeNull();
   fireEvent.click(button);
   expect(onOpen).toHaveBeenCalledOnce();
 });

@@ -178,10 +178,10 @@ function DesktopColorEditor({
             const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
             (automatic ? buttons[buttons.length - 1] : buttons[0])?.focus();
           }}>
-            <button type="button" role="radio" aria-checked={automatic} tabIndex={automatic ? 0 : -1} disabled={!automatic && !derivedLink && !canApplyAutoColor} onClick={selectAuto} className={`rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50 ${automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>자동</button>
-            <button type="button" role="radio" aria-checked={!automatic} tabIndex={!automatic ? 0 : -1} onClick={makeDirect} className={`rounded-lg px-3 py-2 text-xs font-bold ${!automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>직접</button>
+            <button type="button" role="radio" aria-checked={automatic} tabIndex={automatic ? 0 : -1} disabled={!automatic && !derivedLink && !canApplyAutoColor} onClick={selectAuto} className={`min-h-11 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50 ${automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>자동</button>
+            <button type="button" role="radio" aria-checked={!automatic} tabIndex={!automatic ? 0 : -1} onClick={makeDirect} className={`min-h-11 rounded-lg px-3 py-2 text-xs font-bold ${!automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>직접</button>
           </div>
-          {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춰 조정 중` : "배경에 맞춰 조정 중"}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded-md" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
+          {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춤` : "배경에 맞춤"}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded-md" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
           <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
         </div> : null}
         <div className="grid min-w-0 gap-3">

@@ -9,13 +9,13 @@ export async function waitForEditorReady(page: Page) {
   await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
   // 배경은 기본 템플릿에 따라 이미지 또는 색상 모드로 열린다. 실제 슬롯 컨트롤을 확인한다.
   const slotControl = page.locator('input[type="file"]').or(
-    page.getByRole("button", { name: "색상으로 설정", exact: true, pressed: true }),
+    page.getByRole("button", { name: "색상", exact: true, pressed: true }),
   );
   await expect(slotControl).toHaveCount(1);
 }
 
 async function selectImageMode(page: Page) {
-  const imageMode = page.getByRole("button", { name: "이미지로 설정", exact: true });
+  const imageMode = page.getByRole("button", { name: "이미지", exact: true });
   if (await imageMode.count()) await imageMode.click();
   await expect(page.locator('input[type="file"]')).toHaveCount(1);
 }

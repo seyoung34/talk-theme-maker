@@ -20,7 +20,7 @@ function mode(channel: AppChannel, child: React.ReactNode) { return <AppChannelP
 it("keeps the web credit product and promotion UI", () => {
   render(mode("web", <CreditsClient />));
   expect(screen.getByText("충전 상품 선택")).toBeTruthy();
-  expect(screen.getByText("이벤트 코드가 있나요?")).toBeTruthy();
+  expect(screen.getByText("이벤트 코드 등록")).toBeTruthy();
 });
 it("replaces even a direct install guide mount with the saved notice", () => {
   const { container } = render(mode("android-play", <ExportInstallGuide result={{ platform: "android", mode: "apk", fileName: "theme.apk", downloadSessionId: "test", exportJobId: "test" }} onClose={vi.fn()} deviceTypeOverride="desktop" />));

@@ -3,7 +3,12 @@ import { useEffect, useRef } from "react";
 import type { AiRevisionVersionEntry, AiThreadEntry } from "@/lib/theme/engineResult/aiProject";
 export function AiThread({ entries, versions, onVersion }: { entries: readonly AiThreadEntry[]; versions?: AiRevisionVersionEntry[]; onVersion?: (v: AiRevisionVersionEntry) => void }) {
   const tail = useRef<HTMLDivElement>(null);
+  const previousLength = useRef(entries.length);
   useEffect(() => {
+    // 저장된 대화를 불러온 것은 새 답장이 아니다. 새로 이어진 말만 따라간다.
+    const previous = previousLength.current;
+    previousLength.current = entries.length;
+    if (entries.length <= previous || (previous === 0 && entries.length > 1)) return;
     const element = tail.current;
     const scroller = element?.closest(".tt-ai-drawer");
     if (element && (!scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160)) element.scrollIntoView?.({ block: "nearest" });

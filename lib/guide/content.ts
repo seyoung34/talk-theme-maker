@@ -8,7 +8,6 @@ export type GuideStep = {
 
 export type GuideSection = {
   id: string;
-  eyebrow: string;
   title: string;
   summary: string;
   steps?: GuideStep[];
@@ -177,13 +176,13 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
       },
       {
         title: "배경 고르기",
-        caption: "‘이미지로 설정’에서 배경을 고르면 미리보기에 바로 보여요. 내 사진을 올릴 수도 있어요.",
+        caption: "‘이미지’에서 배경을 고르면 미리보기에 바로 보여요. 내 사진을 올릴 수도 있어요.",
         actions: [
           "‘배경’ 그룹에서 바꾸고 싶은 배경을 골라요. 메인과 채팅방을 따로 정할 수 있어요.",
-          "‘이미지로 설정’으로 전환하면 준비된 배경을 고를 수 있어요. 내 사진은 ‘업로드’로 넣어요.",
+          "‘이미지’로 전환하면 준비된 배경을 고를 수 있어요. 내 사진은 ‘업로드’로 넣어요.",
           // 모르면 못 넘어가는 지점이라 여기 적는다. 이미지가 깔려 있으면 색은 투명한 부분에만
           // 보여서, 색만 쓰려고 골랐는데 아무것도 안 바뀌는 것처럼 느껴진다.
-          "배경을 색으로만 채우고 싶다면 ‘색상으로 설정’으로 전환한 뒤 색을 골라요. 사진을 쓰려면 ‘이미지로 설정’으로 전환해요.",
+          "배경을 색으로만 채우고 싶다면 ‘색상’으로 전환한 뒤 색을 골라요. 사진을 쓰려면 ‘이미지’로 전환해요.",
         ],
         media: {
           type: "video",
@@ -359,7 +358,6 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
     sections: [
       {
         id: "android-troubleshooting",
-        eyebrow: "01 · CHECKLIST",
         title: "문제가 생겼을 때",
         summary: "내보내기를 다시 하기 전에 아래 항목을 먼저 확인하세요.",
         steps: [
@@ -439,11 +437,11 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
       },
       {
         title: "배경 고르기",
-        caption: "‘이미지로 설정’에서 배경을 고르면 미리보기에 바로 보여요. 내 사진을 올릴 수도 있어요.",
+        caption: "‘이미지’에서 배경을 고르면 미리보기에 바로 보여요. 내 사진을 올릴 수도 있어요.",
         actions: [
           "‘배경’ 그룹에서 바꾸고 싶은 배경을 골라요. 메인과 채팅방을 따로 정할 수 있어요.",
-          "‘이미지로 설정’으로 전환하면 준비된 배경을 고를 수 있어요. 내 사진은 ‘업로드’로 넣어요.",
-          "배경을 색으로만 채우고 싶다면 ‘색상으로 설정’으로 전환한 뒤 색을 골라요. 사진을 쓰려면 ‘이미지로 설정’으로 전환해요.",
+          "‘이미지’로 전환하면 준비된 배경을 고를 수 있어요. 내 사진은 ‘업로드’로 넣어요.",
+          "배경을 색으로만 채우고 싶다면 ‘색상’으로 전환한 뒤 색을 골라요. 사진을 쓰려면 ‘이미지’로 전환해요.",
         ],
         media: {
           type: "video",
@@ -624,7 +622,6 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
     sections: [
       {
         id: "ios-troubleshooting",
-        eyebrow: "01 · CHECKLIST",
         title: "문제가 생겼을 때",
         summary: "파일을 다시 전달하기 전에 패키지와 이미지 형식을 확인하세요.",
         steps: [

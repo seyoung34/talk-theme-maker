@@ -430,7 +430,7 @@ function BubbleGeometryOverlay({
   const handle = (kind: DragKind, color: "emerald" | "sky") => {
     const active = activeKind === kind;
     const focusColor = color === "emerald" ? "focus-visible:outline-[#10b981]" : "focus-visible:outline-[#0ea5e9]";
-    return `pointer-events-auto absolute z-20 grid size-10 touch-none -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition-[transform,filter] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 ${focusColor} ${active ? "scale-110 drop-shadow-[0_5px_10px_rgba(15,23,42,0.2)]" : "hover:scale-105 active:scale-110"}`;
+    return `pointer-events-auto absolute z-20 grid size-11 touch-none -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition-[transform,filter] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 ${focusColor} ${active ? "scale-110 drop-shadow-[0_5px_10px_rgba(15,23,42,0.2)]" : "hover:scale-105 active:scale-110"}`;
   };
   const contentDot = (kind: DragKind) => <span className={`rounded-full border-2 border-white bg-[#10b981] shadow-[0_2px_8px_rgba(16,185,129,0.35)] transition-[width,height,box-shadow] duration-150 ${activeKind === kind ? "size-[18px] shadow-[0_4px_12px_rgba(16,185,129,0.5)]" : "size-3.5"}`} aria-hidden="true" />;
 
