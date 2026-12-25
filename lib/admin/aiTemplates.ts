@@ -4,7 +4,7 @@ export const thumbnailBucket = "ai-template-thumbnails";
 export const slugPattern = /^[a-z0-9][a-z0-9-]{1,39}$/;
 export type AiTemplateRow = {
   id: string; slug: string; title: string; prompt_ko: string; subject_highlight: string;
-  style_template_id: string | null; style_version: number | null; thumbnail_path: string | null; is_public: boolean; sort_order: number;
+  style_template_id: string | null; style_version: number | null; thumbnail_path: string | null; is_public: boolean; sort_order: number; updated_at?: string;
 };
 export function validThumbnailPath(path: unknown): path is string {
   return typeof path === "string" && (/^\/images\/ai-templates\/(handdrawn|paper|pixel|glossy-3d|silly-doodle)\.webp$/.test(path) || /^ai-templates\/[a-z0-9][a-z0-9-]{1,39}\/[a-f0-9]{64}\.webp$/.test(path));
@@ -30,6 +30,21 @@ export function parseTemplateBody(input: unknown, previous?: AiTemplateRow): AiT
   if (row.is_public && !row.thumbnail_path) throw new Error("공개하려면 썸네일이 필요합니다.");
   if (row.is_public && row.style_template_id && !row.style_version) throw new Error("공개하려면 먼저 그림체 문구 버전을 공개해 주세요.");
   return row;
+}
+/** The card state an admin was looking at when they clicked. */
+export type AiTemplateExpectation = { styleTemplateId: string | null; styleVersion: number | null; isPublic: boolean };
+const stateKeys = ["styleTemplateId", "styleVersion", "is_public"];
+/** Splits `expected` off a PATCH body. Changes to the style, its version or visibility must say what they were based on. */
+export function readExpectation(input: unknown): { changes: unknown; expected: AiTemplateExpectation | null } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { changes: input, expected: null };
+  const { expected, ...changes } = input as Record<string, unknown>;
+  if (expected === undefined) {
+    if (stateKeys.some(key => Object.hasOwn(changes, key))) throw new Error("화면을 새로고침한 뒤 다시 시도해 주세요.");
+    return { changes, expected: null };
+  }
+  const value = (expected ?? {}) as Partial<AiTemplateExpectation>;
+  if (!(value.styleTemplateId === null || typeof value.styleTemplateId === "string") || !(value.styleVersion === null || Number.isInteger(value.styleVersion)) || typeof value.isPublic !== "boolean") throw new Error("입력 형식이 올바르지 않습니다.");
+  return { changes, expected: { styleTemplateId: value.styleTemplateId, styleVersion: value.styleVersion as number | null, isPublic: value.isPublic } };
 }
 /** Everything here is public. Keep `style_version` and any style wording out. */
 export function publicTemplate(row: AiTemplateRow, thumbnailUrl: string | null) {

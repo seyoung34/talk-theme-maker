@@ -121,7 +121,7 @@ export default function AdminAiStylePanel({ card, onChanged, onDirtyChange }: Pr
     const effect = card.isPublic ? "다음 생성부터 바로 적용됩니다." : "카드는 계속 비공개입니다.";
     if (!window.confirm(`‘${card.title}’에 ${version}번 버전을 ${back ? "되돌려 적용" : "공개"}할까요? ${effect}`)) return;
     void run(async () => {
-      await request(`/api/admin/ai-templates/${card.id}`, send("PATCH", { styleVersion: version }));
+      await request(`/api/admin/ai-templates/${card.id}`, send("PATCH", { styleVersion: version, expected: { styleTemplateId: styleId, styleVersion, isPublic: card.isPublic } }));
       setMessage(`${version}번 버전${back ? "으로 되돌렸습니다." : "을 공개했습니다."} ${effect}`);
       await onChanged();
     });

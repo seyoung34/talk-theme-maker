@@ -8,7 +8,7 @@ it("shows publication validation errors without changing the switch", async () =
   fireEvent.click(await screen.findByRole("switch"));
   expect(await screen.findByRole("alert")).toHaveTextContent("공개하려면 썸네일이 필요합니다.");
   expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
-  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ is_public: true });
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ is_public: true, expected: { styleTemplateId: null, styleVersion: null, isPublic: false } });
 });
 it("creates an unspecified-style draft using the API field contract", async () => {
   const fetch = vi.fn().mockImplementation(async () => Response.json({ templates: [] }));
@@ -21,4 +21,14 @@ it("creates an unspecified-style draft using the API field contract", async () =
   fireEvent.submit(screen.getByRole("form", { name: "AI 템플릿 편집" }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
   expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({ slug: "sample", styleTemplateId: null, thumbnailPath: null, promptKo: "귀여운 강아지" });
+});
+it("sends only the edited fields with the card state the screen shows", async () => {
+  const item = { id: "id", slug: "sample", title: "예시", prompt_ko: "강아지", subject_highlight: "", style_template_id: null, style_version: null, thumbnail_path: null, sort_order: 10, is_public: true, thumbnailUrl: null };
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ templates: [item] }));
+  vi.stubGlobal("fetch", fetch); render(<AdminAiTemplatesClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "수정" }));
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "새 제목" } });
+  fireEvent.submit(screen.getByRole("form", { name: "AI 템플릿 편집" }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ title: "새 제목", expected: { styleTemplateId: null, styleVersion: null, isPublic: true } });
 });

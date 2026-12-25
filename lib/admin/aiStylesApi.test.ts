@@ -17,7 +17,7 @@ const post = (body: unknown) => new Request("http://localhost", { method: "POST"
 /** A chainable query that resolves to `result`, awaited directly or through maybeSingle. */
 function query(result: unknown) {
   const chain: Record<string, unknown> = { then: (done: (value: unknown) => unknown) => Promise.resolve(result).then(done), maybeSingle: async () => result };
-  for (const name of ["select", "eq", "order", "limit"]) chain[name] = vi.fn(() => chain);
+  for (const name of ["select", "eq", "lt", "order", "limit"]) chain[name] = vi.fn(() => chain);
   chain.insert = vi.fn(async () => result);
   return chain;
 }
@@ -26,6 +26,13 @@ beforeEach(() => {
   vi.mocked(denyNonAdmin).mockResolvedValue(null);
   engine.getEngineConfig.mockReturnValue({ baseUrl: "http://engine.invalid" });
   engine.getEngineHeaders.mockResolvedValue({ "X-Owner-Ref": "actor" });
+});
+
+it("refuses an oversized body before parsing, database or engine", async () => {
+  const body = JSON.stringify({ baseVersion: 0, definition: { ...definition, planDirection: "a".repeat(262144) } });
+  for (const reply of [await saveVersion(new Request("http://localhost", { method: "POST", body }), context()), await preview(new Request("http://localhost", { method: "POST", body }))]) expect(reply.status).toBe(413);
+  expect(db.from).not.toHaveBeenCalled();
+  expect(engine.fetchEngine).not.toHaveBeenCalled();
 });
 
 it.each([401, 403])("answers %i to everyone but admins, before any database or engine access", async status => {
@@ -43,6 +50,19 @@ describe("versions", () => {
     expect(reply.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await reply.json()).toEqual({ id: "fake-style", publishedVersion: 1, versions: [{ version: 2, definition, note: "둘째", createdAt: "t2" }, { version: 1, definition, note: "", createdAt: "t1" }] });
     expect((await getStyle(new Request("http://localhost"), context("../bad"))).status).toBe(400);
+  });
+  it("reads the whole history even when the API caps each answer", async () => {
+    const all = Array.from({ length: 1205 }, (_, i) => ({ version: 1205 - i, definition, note: "", created_at: "t" }));
+    db.from.mockImplementation(table => {
+      if (table !== "ai_style_versions") return query({ data: null, error: null });
+      let before = Infinity;
+      const chain: Record<string, unknown> = { then: (done: (value: unknown) => unknown) => Promise.resolve({ data: all.filter(row => row.version < before).slice(0, 400), error: null }).then(done) };
+      for (const name of ["select", "eq", "order", "limit"]) chain[name] = () => chain;
+      chain.lt = (_column: string, value: number) => { before = value; return chain; };
+      return chain;
+    });
+    const { versions } = await (await getStyle(new Request("http://localhost"), context())).json();
+    expect(versions.map((row: { version: number }) => row.version)).toEqual(all.map(row => row.version));
   });
   it("saves the next version with the actor and never touches the card", async () => {
     const insert = query({ data: null, error: null });

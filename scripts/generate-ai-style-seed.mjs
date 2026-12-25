@@ -3,7 +3,7 @@
 //   node scripts/generate-ai-style-seed.mjs <seed-styles.json> <output.sql>
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const SEED_SHA256 = "d7f06cab00ece65fa272308f3a71cef232043616df0e6091798286ab296be319";
@@ -44,15 +44,28 @@ commit;
 }
 
 export function assertOutsideRepository(path, root = join(dirname(fileURLToPath(import.meta.url)), "..")) {
-  const target = join(realpathSync(dirname(resolve(path))), "x");
+  // Resolves links in the folder part and returns the real path, so the check and the write use the same place.
+  const target = join(realpathSync(dirname(resolve(path))), basename(path));
   const inside = relative(realpathSync(root), target);
-  if (!inside.startsWith("..") && !isAbsolute(inside)) throw new Error("Write the seed SQL outside this public repository");
+  // Only a whole ".." segment leaves the repository; a folder named "..private" is still inside it.
+  const outside = inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
+  if (!outside) throw new Error("Write the seed SQL outside this public repository");
+  return target;
+}
+
+/** Creates the file and never replaces one: "wx" also refuses an existing symlink, which could point back into the repository. */
+export function writeSeedFile(path, sql, root) {
+  const target = assertOutsideRepository(path, root);
+  try { writeFileSync(target, sql, { encoding: "utf8", flag: "wx", mode: 0o600 }); }
+  catch (error) {
+    if (error.code === "EEXIST") throw new Error(`Already exists, choose a new file name or remove it first: ${target}`);
+    throw error;
+  }
+  return target;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [input, output] = process.argv.slice(2);
   if (!input || !output) throw new Error("Usage: node scripts/generate-ai-style-seed.mjs <seed-styles.json> <output.sql>");
-  assertOutsideRepository(output);
-  writeFileSync(output, buildSeedSql(readFileSync(input)), "utf8");
-  console.log(`Seed SQL written: ${resolve(output)}`);
+  console.log(`Seed SQL written: ${writeSeedFile(output, buildSeedSql(readFileSync(input)))}`);
 }

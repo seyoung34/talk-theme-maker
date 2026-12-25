@@ -6,6 +6,8 @@ import { isEngineStyleTemplateId } from "@/lib/theme/engineResult/styleTemplates
  */
 export const STYLE_SCHEMA = 1;
 export const STYLE_MAX_BYTES = 32768;
+/** Whole request: the definition may arrive as \uXXXX escapes, up to six bytes a character, plus the note or concept. */
+export const STYLE_REQUEST_MAX_BYTES = 262144;
 export const styleLimits = { planDirection: 3000, fixedSentence: 450, ownWords: 40, ownWord: 30, note: 200, subject: 200, scenes: 1500, states: 1500, drawing: 1500 } as const;
 export const tabSheetKeys = ["subject", "scenes", "states", "drawing"] as const;
 export type StyleTabSheet = Record<(typeof tabSheetKeys)[number], string>;
@@ -40,7 +42,7 @@ export function parseStyleDefinition(input: unknown): { ok: true; definition: St
   if (!Array.isArray(input.ownWords) || input.ownWords.length < 1 || input.ownWords.length > styleLimits.ownWords) add("ownWords", `단어를 1~${styleLimits.ownWords}개 입력해 주세요.`);
   else {
     definition.ownWords = input.ownWords.map(word => text(word, "ownWords", styleLimits.ownWord));
-    if (new Set(definition.ownWords.map(word => word.toLowerCase())).size !== definition.ownWords.length) add("ownWords", "같은 단어가 두 번 들어 있습니다.");
+    if (new Set(definition.ownWords).size !== definition.ownWords.length) add("ownWords", "같은 단어가 두 번 들어 있습니다.");
   }
   if (input.tabSheet !== undefined) {
     const sheet = input.tabSheet;

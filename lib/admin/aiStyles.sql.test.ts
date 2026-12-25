@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 // @ts-expect-error -- plain Node script without type declarations
-import { assertOutsideRepository, buildSeedSql } from "../../scripts/generate-ai-style-seed.mjs";
+import { assertOutsideRepository, buildSeedSql, writeSeedFile } from "../../scripts/generate-ai-style-seed.mjs";
 import { parseStyleDefinition } from "./aiStyles";
 
 // Runs the real migrations in PostgreSQL WASM. The seed uses invented wording: this repository is public.
@@ -55,6 +57,25 @@ it("migrates without any wording, then the operator seed versions the cards and 
 it("refuses a changed seed file and an output inside this repository", () => {
   expect(() => buildSeedSql(fakeSeed)).toThrow("SHA-256");
   expect(() => assertOutsideRepository("supabase/seed.sql")).toThrow("outside");
+  const base = mkdtempSync(join(tmpdir(), "ai-style-seed-"));
+  try {
+    const root = join(base, "repo");
+    for (const folder of ["repo/..private", "out"]) mkdirSync(join(base, folder), { recursive: true });
+    // A folder whose name merely starts with two dots is still inside; a link into the repository is too.
+    expect(() => writeSeedFile(join(root, "..private", "seed.sql"), "x", root)).toThrow("outside");
+    symlinkSync(root, join(base, "link"), "junction");
+    expect(() => writeSeedFile(join(base, "link", "seed.sql"), "x", root)).toThrow("outside");
+    const output = join(base, "out", "seed.sql");
+    writeSeedFile(output, "first", root);
+    expect(() => writeSeedFile(output, "second", root)).toThrow("Already exists");
+    expect(readFileSync(output, "utf8")).toBe("first");
+    // Creating a file symlink needs extra rights on Windows, so that part runs where it is allowed.
+    const alias = join(base, "out", "alias.sql");
+    let linked = true;
+    try { symlinkSync(join(root, "leak.sql"), alias, "file"); } catch { linked = false; }
+    if (linked) expect(() => writeSeedFile(alias, "x", root)).toThrow("Already exists");
+    expect(existsSync(join(root, "leak.sql"))).toBe(false);
+  } finally { rmSync(base, { recursive: true, force: true }); }
 });
 
 it.runIf(process.env.AI_STYLE_SEED_FILE && existsSync(process.env.AI_STYLE_SEED_FILE))("reads the real private styles back unchanged", async () => {

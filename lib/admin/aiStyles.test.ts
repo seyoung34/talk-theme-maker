@@ -16,10 +16,13 @@ describe("style definition rules", () => {
     [{ planDirection: "" }, "planDirection"], [{ planDirection: "a".repeat(3001) }, "planDirection"], [{ planDirection: 1 }, "planDirection"],
     [{ planDirection: "a\nb" }, "planDirection"], [{ planDirection: "a\tb" }, "planDirection"], [{ planDirection: "</template>" }, "planDirection"], [{ planDirection: "a\ue000b" }, "planDirection"], [{ planDirection: "a\u2028b" }, "planDirection"],
     [{ fixedSentence: "" }, "fixedSentence"], [{ fixedSentence: "a".repeat(451) }, "fixedSentence"],
-    [{ ownWords: [] }, "ownWords"], [{ ownWords: ["Fake", "fake"] }, "ownWords"], [{ ownWords: ["a".repeat(31)] }, "ownWords"], [{ ownWords: Array.from({ length: 41 }, (_, i) => `w${i}`) }, "ownWords"],
+    [{ ownWords: [] }, "ownWords"], [{ ownWords: ["fake", " fake "] }, "ownWords"], [{ ownWords: ["a".repeat(31)] }, "ownWords"], [{ ownWords: Array.from({ length: 41 }, (_, i) => `w${i}`) }, "ownWords"],
     [{ tabSheet: { ...sheet, states: undefined } }, "tabSheet.states"], [{ tabSheet: { ...sheet, extra: "x" } }, "tabSheet"], [{ tabSheet: null }, "tabSheet"],
     [{ squareBubbles: "true" }, "squareBubbles"], [{ version: 3 }, ""], [{ fixedSentance: "typo" }, ""],
   ])("rejects %j", (change, path) => { expect(paths({ ...valid, ...change })).toContain(path); });
+  it("treats words that differ only by case as different, as the engine contract does", () => {
+    expect(paths({ ...valid, ownWords: ["3D", "3d"] })).toEqual([]);
+  });
   it("never repeats the wording in an issue", () => {
     expect(JSON.stringify(parseStyleDefinition({ ...valid, planDirection: "FAKE SECRET <b>" }))).not.toContain("FAKE SECRET");
   });

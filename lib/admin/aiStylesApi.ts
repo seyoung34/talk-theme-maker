@@ -4,11 +4,12 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { denyNonAdmin } from "@/lib/notices/adminApi";
 import { fetchEngine, getEngineConfig, getEngineHeaders, readEngineJson } from "@/lib/theme/server/aiEngineProxy";
 import { isEngineStyleTemplateId } from "@/lib/theme/engineResult/styleTemplates";
-import { STYLE_SCHEMA, parseStyleDefinition, styleLimits, type StyleDefinition, type StyleIssue, type StylePreview, type StyleVersion } from "./aiStyles";
+import { BodyTooLargeError, readLimitedJson } from "./requestBody";
+import { STYLE_REQUEST_MAX_BYTES, STYLE_SCHEMA, parseStyleDefinition, styleLimits, type StyleDefinition, type StyleIssue, type StylePreview, type StyleVersion } from "./aiStyles";
 
 // The wording is secret: every reply is uncacheable, and no error or log line may carry a database error object (its details quote the row).
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
-const failed = () => json({ error: "요청을 처리하지 못했습니다." }, 500);
+const failed = (cause?: unknown) => cause instanceof BodyTooLargeError ? json({ error: "요청 크기가 너무 큽니다." }, 413) : json({ error: "요청을 처리하지 못했습니다." }, 500);
 
 async function guard(): Promise<Response | null> {
   const denied = await denyNonAdmin();
@@ -16,9 +17,23 @@ async function guard(): Promise<Response | null> {
   return denied;
 }
 async function readBody(request: Request, keys: string[]): Promise<Record<string, unknown> | null> {
-  const body: unknown = await request.json().catch(() => null);
+  const body: unknown = await readLimitedJson(request, STYLE_REQUEST_MAX_BYTES);
   if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some(key => !keys.includes(key))) return null;
   return body as Record<string, unknown>;
+}
+
+type VersionRow = { version: number; definition: StyleDefinition; note: string; created_at: string };
+/** Whole history, newest first. Pages by version number until version 1 or an empty page, so any API row cap is safe. */
+async function readVersions(admin: ReturnType<typeof createAdminClient>, id: string): Promise<VersionRow[] | null> {
+  const rows: VersionRow[] = [];
+  for (;;) {
+    let query = admin.from("ai_style_versions").select("version,definition,note,created_at").eq("style_id", id);
+    if (rows.length) query = query.lt("version", rows[rows.length - 1].version);
+    const { data, error } = await query.order("version", { ascending: false }).limit(500);
+    if (error) return null;
+    rows.push(...data as VersionRow[]);
+    if (!data.length || rows[rows.length - 1].version <= 1) return rows;
+  }
 }
 
 export async function getAdminStyle(id: string): Promise<Response> {
@@ -27,17 +42,16 @@ export async function getAdminStyle(id: string): Promise<Response> {
     if (denied) return denied;
     if (!isEngineStyleTemplateId(id)) return json({ error: "그림체 ID가 올바르지 않습니다." }, 400);
     const admin = createAdminClient();
-    const [versions, card] = await Promise.all([
-      admin.from("ai_style_versions").select("version,definition,note,created_at").eq("style_id", id).order("version", { ascending: false }),
+    const [rows, card] = await Promise.all([
+      readVersions(admin, id),
       admin.from("ai_prompt_templates").select("style_version").eq("style_template_id", id).eq("is_public", true).maybeSingle(),
     ]);
-    if (versions.error || card.error) return failed();
-    const rows = versions.data as { version: number; definition: StyleDefinition; note: string; created_at: string }[];
+    if (!rows || card.error) return failed();
     return json({
       id, publishedVersion: (card.data as { style_version: number | null } | null)?.style_version ?? null,
       versions: rows.map((row): StyleVersion => ({ version: row.version, definition: row.definition, note: row.note, createdAt: row.created_at })),
     });
-  } catch { return failed(); }
+  } catch (cause) { return failed(cause); }
 }
 
 export async function createAdminStyleVersion(request: Request, id: string): Promise<Response> {
@@ -61,7 +75,7 @@ export async function createAdminStyleVersion(request: Request, id: string): Pro
     const { error } = await admin.from("ai_style_versions").insert({ style_id: id, version: base + 1, definition: parsed.definition, note, created_by: actor });
     if (error) return error.code === "23505" ? conflict() : failed();
     return json({ id, version: base + 1 }, 201);
-  } catch { return failed(); }
+  } catch (cause) { return failed(cause); }
 }
 
 function readIssues(value: unknown): StyleIssue[] {
@@ -102,5 +116,5 @@ export async function previewAdminStyle(request: Request): Promise<Response> {
     if (upstream.status === 400) return json({ error: "엔진이 이 문구를 받아들이지 않았습니다.", issues: readIssues((payload as { issues?: unknown } | null)?.issues) }, 400);
     const preview = upstream.ok ? readPreview(payload) : null;
     return preview ? json(preview) : json({ error: "최종 지시문을 불러오지 못했습니다." }, 502);
-  } catch { return failed(); }
+  } catch (cause) { return failed(cause); }
 }

@@ -65,7 +65,7 @@ it("publishes a newer version and rolls back to an older one", async () => {
   await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
   fireEvent.click(screen.getByRole("button", { name: "1번 버전으로 되돌리기" }));
   await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
-  expect(calls).toEqual([3, 1].map(styleVersion => ({ url: "/api/admin/ai-templates/card-id", method: "PATCH", body: { styleVersion } })));
+  expect(calls).toEqual([3, 1].map(styleVersion => ({ url: "/api/admin/ai-templates/card-id", method: "PATCH", body: { styleVersion, expected: { styleTemplateId: "fake-style", styleVersion: 2, isPublic: true } } })));
   vi.mocked(window.confirm).mockReturnValue(false);
   fireEvent.click(screen.getByRole("button", { name: "버전 3 공개" }));
   expect(calls).toHaveLength(2);

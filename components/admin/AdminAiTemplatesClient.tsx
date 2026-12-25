@@ -7,6 +7,9 @@ import { useAdminNavigationGuard } from "./shell/AdminNavigationGuard";
 import type { AiTemplateRow } from "@/lib/admin/aiTemplates";
 const empty = { id: "", slug: "", title: "", promptKo: "", subjectHighlight: "", styleTemplateId: "", thumbnailPath: "", sortOrder: 0 };
 type Item = AiTemplateRow & { thumbnailUrl: string | null; latestStyleVersion?: number | null };
+const toForm = (item: Item) => ({ id: item.id, slug: item.slug, title: item.title, promptKo: item.prompt_ko, subjectHighlight: item.subject_highlight, styleTemplateId: item.style_template_id ?? "", thumbnailPath: item.thumbnail_path ?? "", sortOrder: item.sort_order });
+/** What this screen shows, so the server can refuse a change based on an outdated card. */
+const expectation = (item: Item) => ({ styleTemplateId: item.style_template_id, styleVersion: item.style_version ?? null, isPublic: item.is_public });
 const fieldClass = "mt-1 w-full rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-tt-ink";
 async function api(url: string, init?: RequestInit) {
   const response = await fetch(url, init); const data = await response.json();
@@ -16,6 +19,7 @@ async function api(url: string, init?: RequestInit) {
 export default function AdminAiTemplatesClient() {
   const [items, setItems] = useState<Item[]>([]);
   const [form, setForm] = useState(empty);
+  const [original, setOriginal] = useState(empty);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -41,15 +45,19 @@ export default function AdminAiTemplatesClient() {
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
   const saved = editing ? items.find(item => item.id === form.id) : undefined;
-  const edit = (item: Item) => { setForm({ id: item.id, slug: item.slug, title: item.title, promptKo: item.prompt_ko, subjectHighlight: item.subject_highlight, styleTemplateId: item.style_template_id ?? "", thumbnailPath: item.thumbnail_path ?? "", sortOrder: item.sort_order }); setEditing(true); };
+  const edit = (item: Item) => { setForm(toForm(item)); setOriginal(toForm(item)); setEditing(true); };
   return <main className={adminPageClassName}><div className={adminPageNarrowClassName}>
     <AdminPageHeader eyebrow="AI Templates" title="AI 템플릿" description="프롬프트와 썸네일을 관리하고 갤러리에 공개합니다." />
     <p className="my-4 text-sm text-tt-ink-muted">공개 상태 변경은 최대 1분 후 사용자 화면에 반영됩니다.</p>
     {error ? <p role="alert" className="mb-4 rounded-xl border border-tt-line p-4 text-red-600">{error}</p> : null}
     <div className="mb-4 flex gap-3"><button disabled={busy} onClick={() => { if (!mayLeave()) return; setForm(empty); setEditing(true); }} className="rounded-xl bg-tt-ink px-4 py-2 text-tt-surface">새 템플릿</button><button disabled={busy} onClick={() => void load()}>새로고침</button></div>
     {editing ? <form aria-label="AI 템플릿 편집" className="mb-6 grid gap-4 rounded-2xl border border-tt-line bg-tt-surface p-5" onSubmit={event => { event.preventDefault(); if (mayLeave()) void run(async () => {
-      const { id, ...body } = form;
-      await api(id ? `/api/admin/ai-templates/${id}` : "/api/admin/ai-templates", { method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, styleTemplateId: body.styleTemplateId || null, thumbnailPath: body.thumbnailPath || null }) });
+      const { id, ...fields } = form;
+      const body = { ...fields, styleTemplateId: fields.styleTemplateId || null, thumbnailPath: fields.thumbnailPath || null };
+      // An edit sends only what was changed here, so it cannot put back values someone else has replaced meanwhile.
+      const changed = Object.fromEntries(Object.entries(body).filter(([key]) => form[key as keyof typeof form] !== original[key as keyof typeof original]));
+      if (id && !saved) throw new Error("다른 곳에서 카드가 바뀌었습니다. 목록을 새로고침한 뒤 다시 시도해 주세요.");
+      if (!saved || Object.keys(changed).length) await api(saved ? `/api/admin/ai-templates/${id}` : "/api/admin/ai-templates", { method: saved ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(saved ? { ...changed, expected: expectation(saved) } : body) });
       setEditing(false); setForm(empty); await load();
     }); }}>
       <label>슬러그<input required disabled={!!form.id || busy} pattern="[a-z0-9][a-z0-9-]{1,39}" value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })} className={fieldClass} /></label>
@@ -66,7 +74,7 @@ export default function AdminAiTemplatesClient() {
     {loading ? <p role="status">불러오는 중…</p> : items.length === 0 ? <p className="rounded-2xl border border-tt-line p-8 text-center">등록된 AI 템플릿이 없습니다.</p> : <ul className="grid gap-3">{items.map(item => <li key={item.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-tt-line bg-tt-surface p-4">
       <span className="w-8 text-sm text-tt-ink-muted">{item.sort_order}</span>{item.thumbnailUrl ? <Image unoptimized src={item.thumbnailUrl} width={64} height={64} alt="" className="size-16 rounded-xl object-cover" /> : <span className="size-16 rounded-xl bg-tt-surface-quiet" />}
       <div className="min-w-0 flex-1"><strong>{item.title}</strong><p className="break-all text-sm text-tt-ink-muted">{item.slug} · {item.style_template_id ? `${item.style_template_id} · ${item.style_version ? `문구 버전 ${item.style_version}` : "공개된 문구 없음"}` : "그림체 지정 안 함"}</p>{item.latestStyleVersion && item.latestStyleVersion > (item.style_version ?? 0) ? <p className="mt-1 text-xs font-bold">미공개 수정 있음 · 버전 {item.latestStyleVersion}</p> : null}</div>
-      <button role="switch" aria-checked={item.is_public} aria-label={`${item.title} 공개`} disabled={busy} className="rounded-full border border-tt-line px-3 py-2 text-sm" onClick={() => void run(async () => { await api(`/api/admin/ai-templates/${item.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_public: !item.is_public }) }); await load(); })}>{item.is_public ? "공개" : "비공개"}</button>
+      <button role="switch" aria-checked={item.is_public} aria-label={`${item.title} 공개`} disabled={busy} className="rounded-full border border-tt-line px-3 py-2 text-sm" onClick={() => void run(async () => { await api(`/api/admin/ai-templates/${item.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_public: !item.is_public, expected: expectation(item) }) }); await load(); })}>{item.is_public ? "공개" : "비공개"}</button>
       <button disabled={busy} onClick={() => { if (item.id === saved?.id || mayLeave()) edit(item); }}>수정</button><button disabled={busy} onClick={() => { if (window.confirm(`‘${item.title}’ 템플릿을 삭제할까요?`)) void run(async () => { await api(`/api/admin/ai-templates/${item.id}`, { method: "DELETE" }); if (form.id === item.id) setEditing(false); await load(); }); }}>삭제</button>
     </li>)}</ul>}
   </div></main>;
