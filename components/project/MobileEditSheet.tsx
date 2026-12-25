@@ -163,6 +163,7 @@ export function MobileEditSheet({
   return (
     <div
       ref={sheetRef}
+      data-editor-sheet=""
       role="region"
       aria-label={ariaLabel ?? "편집 패널"}
       className="!duration-[var(--tt-time-settle)] !ease-[cubic-bezier(.2,.85,.24,1.06)] motion-reduce:!duration-[var(--tt-time-reduced)] fixed inset-x-0 bottom-0 z-40 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-t-[var(--radius-modal)] border-t border-tt-line bg-tt-surface shadow-[0_-16px_48px_rgb(0_0_0_/_0.18)]"

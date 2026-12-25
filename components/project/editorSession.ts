@@ -23,6 +23,11 @@ export function takeTemplateStartPayload(mode: "user" | "admin") {
   return sessionPayload;
 }
 
+/** 편집기가 가져가기 전에 되돌아간 시작 요청을 거둔다. 그사이 다른 시작이 썼으면 그대로 둔다. */
+export function discardPendingTemplateStart(handoffId: string) {
+  if (readTemplateStartPayload(templateStartStorageKey)?.handoffId === handoffId) localStorage.removeItem(templateStartStorageKey);
+}
+
 export function persistEditorSession(mode: "user" | "admin", payload: ThemeStartPayload) {
   localStorage.setItem(editorSessionStorageKey(mode), JSON.stringify(payload));
 }

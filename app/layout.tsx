@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { AppChannelProvider } from "@/components/runtime/AppChannelProvider";
 import AnalyticsProvider from "@/components/analytics/AnalyticsProvider";
 import SiteFooter from "@/components/layout/SiteFooter";
+import PhoneTransitionHost from "@/components/template/PhoneTransitionHost";
 import { createVerificationMetadata, metadataBaseUrl, siteDescription, siteName, siteTitleDefault } from "@/lib/seo/site";
 import "./globals.css";
 
@@ -51,6 +52,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <AppChannelProvider initialChannel={channel}>
         {children}
         <SiteFooter />
+        <PhoneTransitionHost />
         <AnalyticsProvider />
         </AppChannelProvider>
       </body>

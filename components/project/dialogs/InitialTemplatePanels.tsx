@@ -17,7 +17,7 @@ export function InitialTemplateLoadingPanel({
   return (
     // 로딩 표시는 한 화면을 넘지 않는다. `h-full`은 부모가 `min-h`만 가져서 auto로 풀리고, 그러면
     // 아래 스켈레톤 높이만큼 화면이 늘어나 로딩 중에 스크롤이 생겼다. 편집 화면과 같은 높이 계산을 쓴다.
-    <div className="grid h-[calc(var(--tt-dvh)-1.5rem)] place-items-center px-5 md:h-[calc(var(--tt-dvh)-2rem)] lg:h-full">
+    <div data-editor-loading="" className="grid h-[calc(var(--tt-dvh)-1.5rem)] place-items-center px-5 md:h-[calc(var(--tt-dvh)-2rem)] lg:h-full">
       <section className="grid max-h-full w-full max-w-3xl gap-5 overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-white/95 p-6 shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--tt-ink-muted)]">Loading template</p>
@@ -39,7 +39,7 @@ export function InitialTemplateLoadingPanel({
           되어, 제목과 진행률만으로 충분한 화면을 스크롤해야 하는 상태로 만든다.
           넓은 화면에서도 높이를 묶어 두어 창이 낮을 때 카드가 뷰포트를 넘지 않게 한다.
         */}
-        <div className="hidden gap-3 sm:grid sm:grid-cols-[220px_minmax(0,1fr)]">
+        <div data-editor-loading-skeleton="" className="hidden gap-3 sm:grid sm:grid-cols-[220px_minmax(0,1fr)]">
           <div className="aspect-[9/16] max-h-[34dvh] animate-pulse rounded-[18px] bg-[var(--tt-surface-quiet)]" />
           <div className="grid content-start gap-3">
             <span className="h-10 animate-pulse rounded-2xl bg-[var(--tt-surface-quiet)]" />

@@ -39,6 +39,8 @@ import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
+import { discardPendingTemplateStart } from "@/components/project/editorSession";
+import { beginPhoneTransition, cancelPhoneTransition, getPhoneTransitionState } from "@/components/template/phoneTransition";
 import { createTemplateStartHandoff, discardPreparedTemplateStart, prepareTemplateStart, type TemplateStartResources, type TemplateStartTarget } from "@/components/project/templateStartHandoff";
 import { loadSystemTemplateStart, loadUserTemplateStart, prefersReducedData } from "@/components/template/templateStartPreparation";
 import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
@@ -173,6 +175,7 @@ export default function TemplateGalleryClient() {
   const lastShownSuggestionKeyRef = useRef<string>("");
   /** 열어 본 내 템플릿의 저장 원본. 편집기에는 미리보기용 사본이 아니라 이것을 넘긴다. */
   const userTemplateSourceRef = useRef<UserTemplateRecord | null>(null);
+  const phoneFrameRef = useRef<HTMLDivElement | null>(null);
   const isMountedRef = useRef(true);
   useEffect(() => {
     isMountedRef.current = true;
@@ -208,6 +211,7 @@ export default function TemplateGalleryClient() {
   const userPreviewModel = selectedUserTemplateRecord ? createUserTemplatePreviewModel(selectedUserTemplateRecord, userTemplatePreviewUrls, startUserTemplate, (template, platform) => prepareStart(createUserStartRequest(template, platform)), handleDeleteUserTemplate) : null;
   const previewModel = selectedGalleryTemplate ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart, selectedGalleryTemplate.onIntent) : userPreviewModel;
   const isPreviewOpen = Boolean(previewModel);
+  const isPreviewLoading = selectedGalleryTemplate?.kind === "system" && detailPreviewReadyId !== selectedGalleryTemplate.id;
   useEffect(() => {
     if (isPreviewOpen) router.prefetch("/edit");
   }, [isPreviewOpen, router]);
@@ -590,6 +594,8 @@ export default function TemplateGalleryClient() {
   };
 
   const launchTemplateStart = (startRequest: PendingTemplateStart, autosaveAction?: ThemeStartPayload["autosaveAction"]) => {
+    // 이동하는 동안 한 번 더 누른 것은 같은 시작이다.
+    if (getPhoneTransitionState() !== "idle") return;
     const { analytics, payload } = startRequest;
     trackAnalyticsEvent("template_started", {
       template_key: analytics.templateKey,
@@ -602,6 +608,8 @@ export default function TemplateGalleryClient() {
     const handoffId = isDecidedNewStart ? createTemplateStartHandoff(toStartTarget(startRequest), (isWanted) => loadStartResources(startRequest, isWanted), startRequest.screenId) : undefined;
     localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}), ...(handoffId ? { handoffId } : {}) }));
     if (startRequest.preferredSystemPlatform) rememberSystemStartPlatform(startRequest.preferredSystemPlatform, payload.platform);
+    // 무엇을 열지 정해진 시작만 폰을 이어 준다. 스켈레톤이거나 만들지 못하면 그냥 이동한다.
+    if (handoffId) beginPhoneTransition({ frame: isPreviewLoading ? null : phoneFrameRef.current, screenId: startRequest.screenId, onAbandoned: () => discardPendingTemplateStart(handoffId) });
     router.push("/edit");
   };
 
@@ -666,6 +674,7 @@ export default function TemplateGalleryClient() {
   };
 
   const closePreview = () => {
+    cancelPhoneTransition();
     discardPreparedTemplateStart();
     userTemplateSourceRef.current = null;
     setSelectedGalleryTemplateId(null);
@@ -702,6 +711,7 @@ export default function TemplateGalleryClient() {
 
   const startSelectedTemplate = () => {
     if (!pendingTemplateStart) return;
+    setPendingTemplateStart(null);
     launchTemplateStart(pendingTemplateStart, "replace");
   };
 
@@ -955,8 +965,9 @@ export default function TemplateGalleryClient() {
         <TemplatePreviewModal
           preview={previewModel}
           roleStart={roleStart}
+          phoneFrameRef={phoneFrameRef}
           // 내 템플릿은 파일이 이미 손에 있어 기다릴 게 없다. 시스템 템플릿만 상세 에셋을 기다린다.
-          isPreviewLoading={selectedGalleryTemplate?.kind === "system" && detailPreviewReadyId !== selectedGalleryTemplate.id}
+          isPreviewLoading={isPreviewLoading}
           onClose={closePreview}
         />
       ) : null}

@@ -14,7 +14,7 @@ import { bubbleVariantFromRole } from "@/components/project/slotRoles";
 import { getSlotCapabilities } from "@/components/project/slotCapabilities";
 import { buildSlotEditorProps } from "@/components/project/slot-editor/buildSlotEditorProps";
 import { UploadPreviewUrlsProvider } from "@/components/project/slot-editor/UploadPreviewUrlsContext";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
@@ -25,6 +25,8 @@ import type { PendingBubbleCopy } from "@/components/project/dialogs/BubbleCopyC
 import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/components/project/dialogs/InitialTemplatePanels";
 import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
 import { persistEditorSession } from "@/components/project/editorSession";
+import { isSameStartScene } from "@/components/project/startScreenNavigation";
+import { arrivePhoneTransition, cancelPhoneTransition, handlePhoneTransitionUnsettled } from "@/components/template/phoneTransition";
 import type { ActiveSystemTemplate, ActiveUserTemplate, EditorRestoredState, InitialLoadState } from "@/components/project/editorTypes";
 import { HeaderNotice } from "@/components/project/HeaderNotice";
 import { getBubbleDesign } from "@/components/project/projectImporterHelpers";
@@ -89,9 +91,10 @@ type ProjectImporterClientProps = {
   drawerContent?: ReactNode;
 };
 
-/** 전환 측정용 기록(`performance` 항목). 사용자 데이터는 담지 않는다. */
-const markPreviewReady = ({ section, platform, rect, failedImages }: PreviewReadySignal) => {
+/** 첫 폰이 준비됐다. 측정용으로 기록하고(사용자 데이터는 담지 않는다) 갤러리에서 온 전환이 있으면 도착시킨다. */
+const handlePreviewReady = ({ section, platform, frame, rect, failedImages }: PreviewReadySignal) => {
   performance.mark("tt-edit-preview-ready", { detail: { section, platform, failedImages, x: rect.x, y: rect.y, width: rect.width, height: rect.height } });
+  arrivePhoneTransition(frame, (origin) => isSameStartScene(origin, { section, platform }));
 };
 
 export default function ProjectImporterClient({ mode = "user", drawerContent }: ProjectImporterClientProps) {
@@ -611,6 +614,12 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       }} /></>
     : null;
 
+  // 사용자가 답하거나 읽어야 하는 화면은 전환용 폰이 가리지 않는다.
+  const needsAttention = editorTabLockStatus === "blocked" || initialLoadState.status === "error" || Boolean(session.pendingAutosave);
+  useLayoutEffect(() => {
+    if (needsAttention) cancelPhoneTransition();
+  }, [needsAttention]);
+
   const tabLockScreen = editorTabLockScreen(editorTabLockStatus, isAdminMode, exitGuard.leaveEditor);
   if (tabLockScreen) return tabLockScreen;
 
@@ -705,14 +714,14 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           {viewportMode === "desktop" ? (
             <EditorDesktopLayout
               nav={nav} header={header} ai={ai} list={list} review={review}
-              notice={notice} dismissNotice={dismissNotice} previewProps={previewProps} onPreviewReady={markPreviewReady}
+              notice={notice} dismissNotice={dismissNotice} previewProps={previewProps} onPreviewReady={handlePreviewReady} onPreviewUnsettled={handlePhoneTransitionUnsettled}
               passcodeMode={passcodeMode} setPasscodeMode={setPasscodeMode}
               setSidePanelOpen={setSidePanelOpen} drawerOpenRequest={drawerOpenRequest} drawerContent={drawerContent}
               quickEditPanel={quickEditPanel}
             />
           ) : viewportMode === "mobile" ? (
             <EditorMobileLayout
-              nav={nav} header={header} ai={ai} list={list} review={review} previewProps={previewProps} onPreviewReady={markPreviewReady}
+              nav={nav} header={header} ai={ai} list={list} review={review} previewProps={previewProps} onPreviewReady={handlePreviewReady} onPreviewUnsettled={handlePhoneTransitionUnsettled}
               passcodeMode={passcodeMode} setPasscodeMode={setPasscodeMode}
               sheet={{
                 mode: mobileSheetMode, setMode: setMobileSheetMode,
