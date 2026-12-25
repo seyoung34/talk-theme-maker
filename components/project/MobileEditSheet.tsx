@@ -170,7 +170,7 @@ export function MobileEditSheet({
     >
       <button
         type="button"
-        className={`grid min-h-11 touch-none place-items-center gap-1 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${isInteracting ? "bg-tt-surface-quiet" : "bg-transparent"}`}
+        className={`grid min-h-11 touch-none place-items-center gap-1 py-2.5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-tt-focus-ring ${isInteracting ? "bg-tt-surface-quiet" : "bg-transparent"}`}
         aria-label={getHandleLabel(snap)}
         aria-controls={contentId}
         aria-expanded={snap !== "collapsed"}

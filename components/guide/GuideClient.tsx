@@ -116,7 +116,7 @@ function GuideToc({ platform }: { platform: GuidePlatform }) {
   }, [activeId]);
 
   return (
-    <nav className="sticky top-16 z-20 -mx-5 mb-2 bg-[var(--tt-canvas)] px-5 py-2 md:-mx-8 md:px-8 xl:static xl:mx-0 xl:p-0 xl:mb-0" aria-label={`${guide.label} 가이드 목차`}>
+    <nav className="sticky top-[60px] z-20 -mx-5 mb-2 bg-[var(--tt-canvas)] px-5 py-2 md:-mx-8 md:px-8 xl:static xl:mx-0 xl:p-0 xl:mb-0" aria-label={`${guide.label} 가이드 목차`}>
       {/*
         넓은 화면에서는 스크롤을 따라오게 붙이고, 좁은 화면에서는 가로로 눕혀 옆으로 넘긴다.
         좁은 화면에서 세로로 세우면 목차만 한 화면을 채워 정작 내용이 아래로 밀린다.
