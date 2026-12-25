@@ -3,6 +3,9 @@ import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PhoneTransitionHost from "@/components/template/PhoneTransitionHost";
 import { arrivePhoneTransition, beginPhoneTransition, cancelPhoneTransition, flipTransform, getPhoneTransitionState, handlePhoneTransitionUnsettled } from "@/components/template/phoneTransition";
+import { watchStartAbandon } from "@/components/template/startAbandonWatch";
+import { discardPendingTemplateStart, takeTemplateStartPayload } from "@/components/project/editorSession";
+import { templateStartStorageKey } from "@/lib/theme/templates";
 
 let pathname = "/template";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
@@ -196,15 +199,33 @@ describe("PhoneTransitionHost", () => {
     expectClean(source);
   });
 
-  it("편집기에 닿기 전에 뒤로 가면 시작 요청을 거두고, 이동이 시작된 뒤에는 거두지 않는다", () => {
-    const onAbandoned = vi.fn();
-    start({ onAbandoned });
-    window.dispatchEvent(new Event("popstate"));
-    expect(onAbandoned).toHaveBeenCalledOnce();
-    beginPhoneTransition({ frame: phone(modalRect), onAbandoned });
-    arrivePhoneTransition(editor().frame, same);
-    window.dispatchEvent(new Event("popstate"));
-    expect(onAbandoned).toHaveBeenCalledOnce();
+  it("이동 대기 만료 후 뒤로 가면 다음 편집기 방문에 replace가 전달되지 않는다", () => {
+    const { source } = start();
+    const payload = { templateId: "basic", platform: "android", autosaveAction: "replace", handoffId: "pending" };
+    localStorage.setItem(templateStartStorageKey, JSON.stringify(payload));
+    const stop = watchStartAbandon(() => discardPendingTemplateStart(payload.handoffId));
+    try {
+      vi.advanceTimersByTime(3_000);
+      expectClean(source);
+      expect(localStorage.getItem(templateStartStorageKey)).toBe(JSON.stringify(payload));
+      window.dispatchEvent(new Event("popstate"));
+      expect(localStorage.getItem(templateStartStorageKey)).toBeNull();
+      expect(takeTemplateStartPayload("user")?.autosaveAction).toBeUndefined();
+    } finally {
+      stop();
+      localStorage.removeItem(templateStartStorageKey);
+    }
+  });
+
+  it("폰이 3초에 먼저 사라져도 떠난 시작은 거둔다", () => {
+    const onAbandon = vi.fn();
+    watchStartAbandon(onAbandon);
+    const { view, source } = start();
+    vi.advanceTimersByTime(3_000);
+    expectClean(source);
+    pathname = "/guide";
+    act(() => view.rerender(<PhoneTransitionHost />));
+    expect(onAbandon).toHaveBeenCalledOnce();
   });
 
   it("편집기로 가는 동안은 유지하고 다른 경로로 가면 정리한다", () => {

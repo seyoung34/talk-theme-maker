@@ -43,7 +43,6 @@ type Run = {
   phone: HTMLElement;
   viewportWidth: number;
   late: boolean;
-  onAbandoned?: () => void;
   target?: HTMLElement;
   to?: Box;
   sameScene: boolean;
@@ -89,11 +88,9 @@ export function attachPhoneTransitionHost(layer: HTMLElement, status: HTMLElemen
  * 보던 폰을 그대로 붙들고 원본을 숨긴다. `router.push` 직전에 부른다.
  * 복제할 수 없으면 `false`를 돌려주고 아무것도 바꾸지 않는다. 호출부는 결과와 관계없이 이동한다.
  */
-export function beginPhoneTransition({ frame, screenId, onAbandoned }: {
+export function beginPhoneTransition({ frame, screenId }: {
   frame: HTMLElement | null;
   screenId?: PreviewScreenId;
-  /** 편집기에 닿기 전에 뒤로 갔다. 아직 쓰지 않은 시작 요청을 거둘 때 쓴다. */
-  onAbandoned?: () => void;
 }): boolean {
   cancelPhoneTransition();
   if (!host || !frame?.isConnected || readMode() === "off" || document.visibilityState === "hidden") return false;
@@ -109,7 +106,7 @@ export function beginPhoneTransition({ frame, screenId, onAbandoned }: {
   const current: Run = {
     state: "holding",
     origin: { screenId, platform: frame.dataset.previewFrame as ThemePlatform },
-    source: frame, from, box, phone, onAbandoned,
+    source: frame, from, box, phone,
     viewportWidth: window.innerWidth,
     late: false, sameScene: false, retargeted: false, motionEndsAt: 0,
     animations: [], timers: new Set(), listeners: new AbortController(),
@@ -122,10 +119,7 @@ export function beginPhoneTransition({ frame, screenId, onAbandoned }: {
   setState(current, "holding");
 
   const options = { signal: current.listeners.signal };
-  window.addEventListener("popstate", () => {
-    if (window.location.pathname !== editorPath) abandon(current);
-    dispose(current);
-  }, options);
+  window.addEventListener("popstate", () => dispose(current), options);
   window.addEventListener("pagehide", () => dispose(current), options);
   window.addEventListener("resize", () => handleResize(current), options);
   window.visualViewport?.addEventListener("resize", () => handleResize(current), options);
@@ -268,10 +262,6 @@ function dispose(current: Run) {
   hideNotice();
   current.state = "disposed";
   mark("disposed");
-}
-
-function abandon(current: Run) {
-  if (current.state === "holding") current.onAbandoned?.();
 }
 
 function handleResize(current: Run) {

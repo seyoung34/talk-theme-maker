@@ -40,6 +40,7 @@ import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/compone
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
 import { discardPendingTemplateStart } from "@/components/project/editorSession";
+import { watchStartAbandon } from "@/components/template/startAbandonWatch";
 import { beginPhoneTransition, cancelPhoneTransition, getPhoneTransitionState } from "@/components/template/phoneTransition";
 import { createTemplateStartHandoff, discardPreparedTemplateStart, prepareTemplateStart, type TemplateStartResources, type TemplateStartTarget } from "@/components/project/templateStartHandoff";
 import { loadSystemTemplateStart, loadUserTemplateStart, prefersReducedData } from "@/components/template/templateStartPreparation";
@@ -608,12 +609,16 @@ export default function TemplateGalleryClient() {
     const handoffId = isDecidedNewStart ? createTemplateStartHandoff(toStartTarget(startRequest), (isWanted) => loadStartResources(startRequest, isWanted), startRequest.screenId) : undefined;
     localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}), ...(handoffId ? { handoffId } : {}) }));
     if (startRequest.preferredSystemPlatform) rememberSystemStartPlatform(startRequest.preferredSystemPlatform, payload.platform);
+    // 편집기가 가져가기 전에 떠나면 요청을 거둔다. 남겨 두면 다음 /edit 방문이 이 시작(replace 포함)을 이어 쓴다.
+    if (handoffId) watchStartAbandon(() => discardPendingTemplateStart(handoffId));
     // 무엇을 열지 정해진 시작만 폰을 이어 준다. 스켈레톤이거나 만들지 못하면 그냥 이동한다.
-    if (handoffId) beginPhoneTransition({ frame: isPreviewLoading ? null : phoneFrameRef.current, screenId: startRequest.screenId, onAbandoned: () => discardPendingTemplateStart(handoffId) });
+    if (handoffId) beginPhoneTransition({ frame: isPreviewLoading ? null : phoneFrameRef.current, screenId: startRequest.screenId });
     router.push("/edit");
   };
 
   const requestTemplateStart = (startRequest: PendingTemplateStart) => {
+    // 이동을 기다리는 중에는 선택창도 다시 열지 않는다. 붙들고 있는 폰에 가려지고, 어느 답도 실행되지 않는다.
+    if (getPhoneTransitionState() !== "idle") return;
     if (recentWork) {
       setPendingTemplateStart(startRequest);
       return;

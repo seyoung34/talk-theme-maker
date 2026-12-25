@@ -173,6 +173,37 @@ test("이동을 기다리다 뒤로 가면 폰과 시작 요청을 함께 거둔
   release();
 });
 
+for (const [name, finish] of Object.entries({
+  "3초가 지나": async () => {},
+  "화면 폭이 바뀌어": async (page: Page) => { await page.setViewportSize({ width: 900, height: 700 }); },
+})) {
+  test(`${name} 폰이 먼저 사라진 뒤 뒤로 가도 시작 요청을 거둔다`, async ({ page }) => {
+    const release = await holdEditorRoute(page);
+    await openModal(page);
+    await startButton(page).click();
+    await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+    await finish(page);
+    await expectNoResidue(page);
+    expect(await page.evaluate((key) => localStorage.getItem(key), payloadKey)).not.toBeNull();
+    await page.goBack();
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), payloadKey)).toBeNull();
+    release();
+  });
+}
+
+test("이동을 기다리다 이전 문서로 돌아가도 시작 요청을 거둔다", async ({ page }) => {
+  await page.goto("/guide");
+  await page.goto("/template?tab=personal");
+  const release = await holdEditorRoute(page);
+  await openModal(page);
+  await startButton(page).click();
+  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/guide$/);
+  expect(await page.evaluate((key) => localStorage.getItem(key), payloadKey)).toBeNull();
+  release();
+});
+
 test("삭제된 템플릿의 오류 화면은 폰이 가리지 않는다", async ({ page }) => {
   await openModal(page);
   await page.evaluate(async () => {
@@ -196,14 +227,19 @@ test("다른 탭이 편집 중이면 잠금 화면을 가리지 않는다", asyn
   await expectNoResidue(page);
 });
 
-test("최근 작업이 있으면 새로 시작을 고른 뒤에만 폰을 옮긴다", async ({ page }) => {
+async function openModalWithRecentWork(page: Page, beforeGallery: () => Promise<void> = async () => {}) {
   await page.goto("/edit");
   await waitForEditorReady(page);
   await uploadSlotImage(page, { name: "recent.png", rgb: [40, 170, 120] });
   await expectAutosaveSaved(page);
+  await beforeGallery();
   await page.goto("/template");
   await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
   await openModal(page);
+}
+
+test("최근 작업이 있으면 새로 시작을 고른 뒤에만 폰을 옮긴다", async ({ page }) => {
+  await openModalWithRecentWork(page);
   await startButton(page).click();
   await expect(page.getByRole("dialog", { name: "최근 작업이 있어요" })).toBeVisible();
   expect(await marks(page)).toEqual([]);
@@ -211,6 +247,26 @@ test("최근 작업이 있으면 새로 시작을 고른 뒤에만 폰을 옮긴
   await waitForEditorReady(page);
   await expect.poll(() => marks(page)).toEqual(["holding", "measured", "moving", "revealed", "disposed"]);
   await expectNoResidue(page);
+});
+
+test("새로 시작한 뒤 이동을 기다리며 다시 눌러도 선택창이 열리지 않고, 폰이 사라지면 다시 고를 수 있다", async ({ page }) => {
+  let release = () => {};
+  // 모달을 열면 `/edit`를 미리 받으므로 그 전에 붙잡는다.
+  await openModalWithRecentWork(page, async () => { release = await holdEditorRoute(page); });
+  const conflict = page.getByRole("dialog", { name: "최근 작업이 있어요" });
+  await startButton(page).click();
+  await page.getByRole("button", { name: "새로 시작" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+  await startButton(page).click();
+  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+  await expect(conflict).toHaveCount(0);
+  await expectNoResidue(page);
+  await startButton(page).click();
+  await expect(conflict).toBeVisible();
+  await conflict.getByRole("button", { name: "최근 작업 계속하기" }).click();
+  release();
+  await expect(page).toHaveURL(/\/edit$/);
+  await waitForEditorReady(page);
 });
 
 test(`${roundTrips}번 오가도 남는 것이 없다`, async ({ page }) => {

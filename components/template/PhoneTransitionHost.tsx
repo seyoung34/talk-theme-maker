@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { handleStartRoute } from "@/components/template/startAbandonWatch";
 import { attachPhoneTransitionHost, handlePhoneTransitionRoute } from "@/components/template/phoneTransition";
 
 /**
@@ -23,6 +24,7 @@ export default function PhoneTransitionHost() {
     if (lastPathRef.current === pathname) return;
     lastPathRef.current = pathname;
     handlePhoneTransitionRoute(pathname);
+    handleStartRoute(pathname);
   }, [pathname]);
 
   return (
