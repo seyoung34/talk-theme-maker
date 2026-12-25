@@ -56,11 +56,11 @@ it.each(["//evil.com", "/credits", "/edit/../api/export", "/%5cevil.com"])("bloc
   expect(response.headers.get("location")).toBe(new URL("/account", process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").href);
 });
 
-it("serves inert fallback HTML", async () => {
-  const response = fallback();
+it("serves inert fallback HTML without return parameters", async () => {
+  const response = fallback(new NextRequest(origin + "/mobile/auth/return"));
   expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   expect(response.headers.get("cache-control")).toBe("no-store");
-  expect(await response.text()).not.toMatch(/script|code|nonce/i);
+  expect(await response.text()).not.toMatch(/script|code|nonce|intent:/i);
   expect(exchange).not.toHaveBeenCalled();
 });
 
