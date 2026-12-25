@@ -39,7 +39,7 @@ test.describe("공개 페이지", () => {
     await page.goto("/");
 
     const title = page.getByRole("heading", { level: 1 });
-    const result = page.getByRole("heading", { level: 2, name: "테마 예시" });
+    const result = page.getByRole("heading", { level: 2, name: "매일 여는 카톡이 달라져요" });
     await expect(title).toBeVisible();
     await expect(result).toBeVisible();
 

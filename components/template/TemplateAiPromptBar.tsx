@@ -364,9 +364,9 @@ export default function TemplateAiPromptBar({
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
           data-expanded={expanded ? "true" : "false"}
-          className={`tt-prompt-form relative border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 transition-[border-radius,border-color] duration-[var(--em)] motion-reduce:transition-none ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] ${
+          className={`tt-prompt-form relative border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 shadow-tt-card transition-[border-radius,border-color,box-shadow] duration-[var(--em)] motion-reduce:transition-none ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/25 ${
             expanded ? "rounded-[var(--tt-radius-panel)]" : "rounded-[24px] sm:rounded-[var(--tt-radius-pill)]"
-          } ${isDragOver ? "border-[var(--tt-ink)] ring-2 ring-[var(--tt-focus-ring)]/35" : "border-[var(--tt-line)] sm:border-[var(--border-strong)]"}`}
+          } ${isDragOver ? "border-[var(--tt-ink)] ring-2 ring-[var(--tt-focus-ring)]/35" : "border-transparent"}`}
         >
           {attachments.length > 0 ? (
             <div className="mb-2.5 flex flex-wrap items-center gap-2 px-1">

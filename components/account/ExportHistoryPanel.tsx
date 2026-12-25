@@ -55,10 +55,7 @@ export function ExportHistoryPanel({
 function SavedThemeRow({ item, highlighted }: { item: AccountExportDto; highlighted: boolean }) {
   return (
     <div id={`export-row-${item.id}`} data-highlighted={highlighted ? "true" : undefined} className={`flex items-center justify-between gap-3 py-3.5 ${highlighted ? "bg-tt-surface-faint ring-1 ring-inset ring-tt-ink" : ""}`}>
-      <div className="min-w-0">
-        <strong className="tt-wrap block text-sm font-semibold">{item.export_name || "이름 없는 테마"}</strong>
-        <p className="mt-1 tt-caption text-tt-ink-muted">{getPlatformLabel(item.platform)} · <time dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></p>
-      </div>
+      <ExportRowSummary item={item} title={item.export_name || "이름 없는 테마"} />
       <span className="shrink-0"><StatusBadge status={item.status} label={getSavedThemeStatusLabel(item)} /></span>
     </div>
   );
@@ -72,11 +69,23 @@ function getSavedThemeStatusLabel(item: AccountExportDto) {
   return state === "available" ? "저장 완료" : state === "expired" ? "보관 기간 지남" : "기록만 있음";
 }
 
+/** 웹용 한 줄. 왼쪽은 이름·플랫폼·날짜, 오른쪽은 지금 할 수 있는 일 하나만 둔다. */
 function ExportRow({ item, highlighted, onRefreshed }: { item: AccountExportDto; highlighted?: boolean; onRefreshed: () => void }) {
-  const creditLabel = item.status === "failed" ? "차감 없음" : item.credit_cost === 0 ? "무료" : `크레딧 ${item.credit_cost}개`;
-  const title = item.export_name || item.file_name || "이름 없는 테마";
-  const identifier = item.application_id ?? item.theme_identifier;
-  return <div id={`export-row-${item.id}`} data-highlighted={highlighted ? "true" : undefined} className={`grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${highlighted ? "bg-[var(--tt-surface-faint)] ring-1 ring-inset ring-[var(--tt-ink)]" : "bg-[var(--tt-surface)]"}`}><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><StatusBadge status={item.status} /><strong className="tt-wrap text-sm font-semibold">{item.export_number ? `#${item.export_number} · ` : ""}{title}</strong>{item.status === "pending" && item.stage ? <span className="rounded-full bg-[var(--tt-surface-quiet)] px-2 py-1 tt-caption font-bold text-[var(--tt-link)]">{getExportStageLabel(item.stage, item.platform)}</span> : null}</div><p className="mt-1 truncate tt-caption font-semibold text-[var(--color-on-surface-variant)]">{getPlatformLabel(item.platform)} · {getExportModeLabel(item.export_mode)}{item.file_name ? ` · ${item.file_name}` : ""}</p>{identifier ? <p className="mt-1 truncate font-mono tt-caption text-[var(--color-outline)]" title={identifier}>{identifier}</p> : null}<ExportRowAction item={item} onRefreshed={onRefreshed} /></div><div className="flex items-center justify-between gap-4 tt-caption font-bold text-[var(--color-on-surface-variant)] sm:block sm:text-right"><span className="sm:block">{creditLabel}</span>{item.duration_ms != null ? <span className="sm:mt-1 sm:block">{formatDuration(item.duration_ms)}</span> : null}<time className="sm:mt-1 sm:block" dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></div></div>;
+  return (
+    <div id={`export-row-${item.id}`} data-highlighted={highlighted ? "true" : undefined} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3.5 ${highlighted ? "bg-tt-surface-faint ring-1 ring-inset ring-tt-ink" : ""}`}>
+      <ExportRowSummary item={item} title={item.export_name || item.file_name || "이름 없는 테마"} />
+      <ExportRowAction item={item} onRefreshed={onRefreshed} />
+    </div>
+  );
+}
+
+function ExportRowSummary({ item, title }: { item: AccountExportDto; title: string }) {
+  return (
+    <div className="min-w-0">
+      <strong className="tt-wrap block text-sm font-semibold">{title}</strong>
+      <p className="mt-1 tt-caption text-tt-ink-muted">{getPlatformLabel(item.platform)} · <time dateTime={item.created_at}>{new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at))}</time></p>
+    </div>
+  );
 }
 
 /**
@@ -139,39 +148,46 @@ function ExportRowAction({ item, onRefreshed }: { item: AccountExportDto; onRefr
     }
   };
 
-  if (item.status === "pending" && (item.platform === "android" || item.platform === "ios")) {
+  // 오류 문구는 버튼 옆이 아니라 행 아래 전체 폭을 쓴다. 좁은 화면에서 이름을 밀어내지 않기 위해서다.
+  const errorMessage = error ? <p className="col-span-2 mt-1.5 tt-caption font-semibold text-[var(--color-error)]" role="alert">{error}</p> : null;
+
+  if (item.status === "pending") {
+    if (item.platform !== "android" && item.platform !== "ios") return <ExportRowNote>만드는 중</ExportRowNote>;
     return (
-      <div className="mt-2">
-        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 tt-caption font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void refreshStatus()} disabled={isWorking}>
-          <RefreshCw size={14} className={isWorking ? "animate-spin" : undefined} aria-hidden="true" />
-          {isWorking ? "확인 중" : "상태 확인"}
-        </button>
-        {error ? <p className="mt-1.5 tt-caption font-bold text-[var(--color-error)]" role="alert">{error}</p> : null}
-      </div>
+      <>
+        <div className="flex flex-wrap items-center justify-end gap-x-2.5">
+          <span className="tt-caption text-tt-ink-muted">만드는 중</span>
+          <button type="button" className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 tt-caption font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void refreshStatus()} disabled={isWorking}>
+            <RefreshCw size={14} className={isWorking ? "animate-spin" : undefined} aria-hidden="true" />
+            {isWorking ? "확인 중" : "상태 확인"}
+          </button>
+        </div>
+        {errorMessage}
+      </>
     );
   }
 
   if (downloadState === "available") {
     return (
-      <div className="mt-2">
-        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--tt-link)] px-3.5 tt-caption font-semibold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void download()} disabled={isWorking}>
+      <>
+        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--tt-link)] px-3.5 tt-caption font-semibold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={() => void download()} disabled={isWorking}>
           <Download size={14} aria-hidden="true" />
           {isWorking ? "준비 중" : "다시 받기"}
         </button>
-        {error ? <p className="mt-1.5 tt-caption font-bold text-[var(--color-error)]" role="alert">{error}</p> : null}
-      </div>
+        {errorMessage}
+      </>
     );
   }
 
-  if (downloadState === "expired") {
-    return <p className="mt-2 tt-caption font-bold text-[var(--color-outline)]">보관 기간이 지나 결과 파일이 삭제됐습니다. 편집 화면에서 다시 내보내 주세요.</p>;
-  }
-
-  if (downloadState === "unsupported") {
-    return <p className="mt-2 tt-caption font-bold text-[var(--color-outline)]">iOS 결과 파일은 서버에 보관하지 않습니다. 내려받은 파일을 기기에 보관해 주세요.</p>;
-  }
-
+  if (item.status === "failed") return <ExportRowNote>실패 · 차감 없음</ExportRowNote>;
+  if (downloadState === "expired") return <ExportRowNote>보관 기간 지남</ExportRowNote>;
+  if (downloadState === "unsupported") return <ExportRowNote>서버 보관 안 함</ExportRowNote>;
   return null;
+}
+
+/** 할 수 있는 일이 없는 행의 오른쪽 자리에 이유만 짧게 적는다. */
+function ExportRowNote({ children }: { children: ReactNode }) {
+  return <span className="whitespace-nowrap tt-caption text-tt-ink-muted">{children}</span>;
 }
 
 /** 두 목록이 같은 빈 상태·로딩 모양을 쓰도록 모아 둔다. */
@@ -187,18 +203,10 @@ export function ListSkeleton({ rows }: { rows: number }) {
   );
 }
 
-function StatusBadge({ status, label = getExportStatusLabel(status) }: { status: string; label?: string }) {
+function StatusBadge({ status, label }: { status: string; label: string }) {
   const className = status === "succeeded" ? "bg-[#e4f6ee] text-[#155d45]" : status === "failed" ? "bg-[var(--color-error-container)] text-[var(--color-on-error-container)]" : "bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-soft)]";
   return <span className={`rounded-full px-2 py-1 tt-caption font-semibold ${className}`}>{label}</span>;
 }
 
 function getPlatformLabel(platform: string) { return platform === "android" ? "Android" : platform === "ios" ? "iOS" : platform; }
 function getExportApiPlatform(platform: string) { return platform === "ios" ? "ios" : "android"; }
-function getExportModeLabel(mode: string) { return ({ project: "프로젝트", apk: "APK", "apk-zip": "APK ZIP", "theme-zip": "테마 ZIP", ktheme: "KTheme" } as Record<string, string>)[mode] ?? mode; }
-function getExportStatusLabel(status: string) { return ({ pending: "처리 중", succeeded: "완료", failed: "실패" } as Record<string, string>)[status] ?? status; }
-function getExportStageLabel(stage: string, platform: string) {
-  if (stage === "building") return platform === "ios" ? "iOS 파일 생성" : "APK 빌드";
-  if (stage === "packaging") return platform === "ios" ? "KTheme 압축" : "APK 압축";
-  return ({ queued: "대기 중", preparing: "리소스 준비", finalizing: "결과 정리" } as Record<string, string>)[stage] ?? stage;
-}
-function formatDuration(durationMs: number) { return durationMs >= 60_000 ? `${Math.floor(durationMs / 60_000)}분 ${Math.round((durationMs % 60_000) / 1000)}초` : `${Math.max(1, Math.round(durationMs / 1000))}초`; }

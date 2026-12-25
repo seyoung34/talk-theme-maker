@@ -28,6 +28,7 @@ tokens:
 - 모션 단계: quick / press / snappy / panel / settle / bounce / selection / drawer / reduced. `prefers-reduced-motion`을 따른다.
 - 다크 모드: 편집기 설정(`localStorage["tt-theme"]`)을 공개 페이지에서도 토큰으로 호환한다(공개 헤더 토글 추가는 보류). 핑크 팔레트 보류.
 - 리디 문서 원문은 쓰지 않는다.
+- 2026-12-25 프리뷰 피드백: 웹 랜딩은 운영 구성(교체 제목·떠 있는 목업·사용 예·가입 혜택 카드)을 유지한다. `/template`의 입력바와 카드는 외곽선 대신 `--tt-shadow-card`로 구분하고, 카드는 hover에서 살짝 떠오른다. 템플릿 미리보기 모달은 모든 폭에서 폰 아래에 시작 버튼을 두는 한 열이다.
 - 아래 이전 결정은 과거 디자인의 기록이며 현재 구현의 기준이 아니다.
 
 ## 모션 규칙

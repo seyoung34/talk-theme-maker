@@ -379,6 +379,10 @@ test.describe("모바일 편집기", () => {
 
   test("랜딩은 제목·시작 버튼·테마 예시를 첫 화면에 바로 보여 준다", async ({ page }) => {
     await page.goto("/");
+    // 오프닝 장식은 데스크톱에서만 덮는다.
+    const opening = page.getByTestId("hero-opening");
+    await expect(opening).toHaveCount(1);
+    await expect(opening).toBeHidden();
     const title = page.getByRole("heading", { level: 1 });
     await expect(title).toBeVisible();
 
@@ -410,6 +414,7 @@ test.describe("모바일 편집기", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
 
+    await expect(page.getByTestId("hero-opening")).toBeHidden();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("hero-mockup")).toBeVisible();
     await expect(page.getByRole("link", { name: /무료로 시작하기/ }).first()).toBeVisible();
