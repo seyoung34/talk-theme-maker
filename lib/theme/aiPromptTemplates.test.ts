@@ -19,3 +19,10 @@ describe("AI prompt template catalog", () => {
     }
   });
 });
+
+it("uses the cat subject shown in the pixel card thumbnail", () => {
+  const pixel = aiPromptTemplates.find((template) => template.id === "pixel");
+  expect(pixel?.subjectHighlight).toBe("고양이");
+  expect(pixel?.promptKo).toContain("고양이");
+  expect(pixel?.promptKo).not.toContain("강아지");
+});

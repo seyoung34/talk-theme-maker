@@ -1,6 +1,7 @@
 "use client";
 import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import { readTemplateConceptParam } from "./conceptHandoff";
+import { keyAfterFailure } from "./aiRequestKey";
 import { trackAiGenerationStarted, trackAiInteraction } from "@/lib/analytics/aiFunnel";
 
 import { showLocalTemplate } from "./localTemplate";
@@ -539,7 +540,7 @@ export default function TemplateGalleryClient() {
       const code = (cause instanceof AiEngineClientError ? cause.code : undefined) ?? "AI_PROMPT_FAILED";
       trackAnalyticsEvent("ai_prompt_failed", { code });
       // Refunded and closed server-side: the next attempt must use a fresh key, not hit a 409.
-      if (code === "AI_INTAKE_PAUSED") aiIdempotencyRef.current = null;
+      aiIdempotencyRef.current = keyAfterFailure(aiIdempotencyRef.current, idempotencyKey, cause);
       if (cause instanceof AiEngineClientError && cause.status === 401) {
         setAiLoginOpen(true);
       } else if (cause instanceof AiEngineClientError && (cause.code === "ENGINE_NOT_CONFIGURED" || (cause.status === 403 && cause.code !== "AI_CONSENT_REQUIRED"))) {

@@ -104,7 +104,7 @@ export async function POST(request: Request) {
     reservation = await reserveGeneration(access.ownerRef, idempotencyKey, "generate", null, references.length > 0);
     await historyBestEffort(() => saveGenerationHistory(reservation!, concept, incoming.get("platform")));
     if (reservation.engine_job_id) return NextResponse.json({ jobId: reservation.engine_job_id, created: false });
-    if (reservation.status === "refunded") return NextResponse.json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요." }, { status: 409 });
+    if (reservation.status === "refunded") return NextResponse.json({ error: "종료된 요청입니다. 새 요청으로 다시 시도해 주세요.", code: "AI_REQUEST_CLOSED" }, { status: 409 });
     outbound.set("idempotencyKey", reservation.id);
     await beginGenerationDispatch(reservation);
     const upstream = await fetchEngine(`${baseUrl}/api/engine/jobs`, {
@@ -116,17 +116,18 @@ export async function POST(request: Request) {
     if (!upstream.ok) {
       // A deliberate intake pause never accepted work: refund at once. Other 5xx may follow accepted work.
       if (upstream.status === 503 && (await readEngineErrorCode(upstream)) === "intake_paused") {
-        await refundGeneration(reservation, "intake_paused");
+        const refund = await refundGeneration(reservation, "intake_paused");
         return NextResponse.json(
-          { error: "지금은 테마 생성을 잠시 쉬고 있어요. 잠시 후 다시 시도해 주세요. 크레딧은 차감되지 않았어요.", code: AI_INTAKE_PAUSED_CODE },
+          { error: "지금은 테마 생성을 잠시 쉬고 있어요. 잠시 후 다시 시도해 주세요. 크레딧은 차감되지 않았어요.", ...(refund.status === "refunded" ? { code: AI_INTAKE_PAUSED_CODE } : {}) },
           { status: 503, headers: { "Cache-Control": "no-store" } },
         );
       }
+      let closed = false;
       if (upstream.status >= 500) await reconcileGeneration(reservation);
-      else await refundGeneration(reservation, "engine_rejected");
+      else closed = (await refundGeneration(reservation, "engine_rejected")).status === "refunded";
       await upstream.body?.cancel();
       return NextResponse.json(
-        { error: "엔진 작업 생성에 실패했습니다." },
+        { error: "엔진 작업 생성에 실패했습니다.", ...(closed ? { code: "AI_REQUEST_CLOSED" } : {}) },
         { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } },
       );
     }
