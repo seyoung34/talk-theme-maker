@@ -140,6 +140,16 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await expect(page.locator("[data-editor-loading]")).toBeAttached();
     await expect(page.getByText("편집기를 준비하고 있어요")).toBeVisible();
     await expect(page.locator("[data-editor-loading]")).toBeHidden();
+    // 가려진 화면은 클릭도 포커스도 받지 않는다.
+    const leaked = await page.evaluateHandle(() => {
+      const events: string[] = [];
+      for (const type of ["pointerdown", "click", "focusin"]) document.addEventListener(type, () => events.push(type));
+      return events;
+    });
+    await page.mouse.click(viewport.width / 2, 40);
+    await page.keyboard.press("Tab");
+    expect(await leaked.jsonValue()).toEqual([]);
+    expect(await marks(page)).toEqual(["holding"]);
     await expect.poll(() => marks(page)).toEqual(["holding", "measured", "moving", "revealed", "disposed"]);
     await expectNoResidue(page);
     const samples = await page.evaluate(() => { window.__phoneSampling = false; return window.__phoneSamples!; });

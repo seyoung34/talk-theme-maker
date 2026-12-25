@@ -140,8 +140,8 @@ vi.mock("@/components/project/ProjectSectionRail", () => ({
   },
 }));
 vi.mock("@/components/project/MobileEditSheet", () => ({
-  MobileEditSheet: ({ snap, onSnapChange, children }: { snap: string; onSnapChange: (snap: string) => void; children: ReactNode }) => (
-    <div data-testid="sheet" data-snap={snap}><button type="button" onClick={() => onSnapChange(snap === "collapsed" ? "half" : "collapsed")}>시트 여닫기</button>{children}</div>
+  MobileEditSheet: ({ snap, onSnapChange, onDraggingChange, children }: { snap: string; onSnapChange: (snap: string) => void; onDraggingChange: (dragging: boolean) => void; children: ReactNode }) => (
+    <div data-testid="sheet" data-snap={snap}><button type="button" onClick={() => onSnapChange(snap === "collapsed" ? "half" : "collapsed")}>시트 여닫기</button><button type="button" onPointerDown={() => onDraggingChange(true)} onPointerUp={() => onDraggingChange(false)}>시트 끌기</button>{children}</div>
   ),
   mobileSheetHeight: { collapsed: "0px", half: "0px", full: "0px" },
 }));
@@ -244,6 +244,11 @@ describe("ProjectImporterClient AI handoff", () => {
     expect(screen.getByTestId("sheet")).toHaveAttribute("data-snap", "half");
     expect(rail()).toBeNull();
     toggleSheet();
+    expect(rail()).not.toBeNull();
+    // 끌어올리는 동안에는 레일이 남지 않고 AI 패널이 바로 보인다.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "시트 끌기" }));
+    expect(rail()).toBeNull();
+    fireEvent.pointerUp(screen.getByRole("button", { name: "시트 끌기" }));
     expect(rail()).not.toBeNull();
     // 고르지 않고 다시 올리면 쓰던 AI 패널이 이어진다.
     toggleSheet();

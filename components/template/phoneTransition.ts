@@ -36,6 +36,8 @@ const retargetEasing = "cubic-bezier(.2,.6,.3,1)";
 /** 이보다 짧은 프레임이 이어지면 메인 스레드가 한가해진 것으로 본다. */
 const quietFrameMs = 34;
 const quietFrames = 2;
+/** 막에 가려진 화면으로 가면 안 되는 입력. */
+const blockedEvents = ["pointerdown", "mousedown", "touchstart", "click", "dblclick", "contextmenu", "wheel", "keydown"] as const;
 const stateAttribute = "data-phone-transition";
 const sourceAttribute = "data-phone-transition-source";
 const editorPath = "/edit";
@@ -134,6 +136,7 @@ export function beginPhoneTransition({ frame, screenId }: {
   setState(current, "holding");
 
   const options = { signal: current.listeners.signal };
+  for (const type of blockedEvents) window.addEventListener(type, (event) => blockHiddenInput(current, event), { ...options, capture: true, passive: false });
   window.addEventListener("popstate", () => dispose(current), options);
   window.addEventListener("pagehide", () => dispose(current), options);
   window.addEventListener("resize", () => handleResize(current), options);
@@ -145,6 +148,17 @@ export function beginPhoneTransition({ frame, screenId }: {
   });
   later(current, phoneTransitionTiming.editorExpireMs, () => dispose(current));
   return true;
+}
+
+/**
+ * 막이 화면을 덮고 있는 동안에는 보이지 않는 버튼이 눌리거나 포커스를 받지 않게 한다. 막이 걷히기 시작하면(`moving`) 다시 받는다.
+ * 레이어는 `inert`라 요소로는 막을 수 없어 문서 맨 앞에서 삼킨다. 새로 고침 같은 브라우저 단축키의 기본 동작은 남긴다.
+ */
+function blockHiddenInput(current: Run, event: Event) {
+  if (current.state !== "holding" && current.state !== "measured") return;
+  event.stopImmediatePropagation();
+  const shortcut = event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey || event.altKey || /^F\d+$/.test(event.key));
+  if (!shortcut && event.cancelable) event.preventDefault();
 }
 
 /** 편집기 폰이 준비됐다. 전환 중이 아니면 아무 일도 하지 않는다. */

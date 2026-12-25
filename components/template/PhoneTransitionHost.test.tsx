@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import GlobalRouteError from "@/app/error";
 import PhoneTransitionHost from "@/components/template/PhoneTransitionHost";
 import { arrivePhoneTransition, beginPhoneTransition, cancelPhoneTransition, flipTransform, getPhoneTransitionState, handlePhoneTransitionUnsettled } from "@/components/template/phoneTransition";
 import { watchStartAbandon } from "@/components/template/startAbandonWatch";
@@ -269,6 +270,42 @@ describe("PhoneTransitionHost", () => {
     pathname = "/guide";
     act(() => view.rerender(<PhoneTransitionHost />));
     expect(onAbandon).toHaveBeenCalledOnce();
+  });
+
+  it("편집기 렌더가 실패해 오류 화면이 뜨면 바로 비킨다", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { view, source } = start();
+    pathname = "/edit";
+    act(() => view.rerender(<PhoneTransitionHost />));
+    expect(getPhoneTransitionState()).toBe("holding");
+    render(<GlobalRouteError error={new Error("render")} reset={() => {}} />);
+    expectClean(source);
+  });
+
+  it("막이 덮고 있는 동안만 가려진 화면의 입력을 막고, 브라우저 단축키는 남긴다", () => {
+    const button = document.createElement("button");
+    document.body.append(button);
+    const received: string[] = [];
+    for (const type of ["pointerdown", "click", "keydown"]) button.addEventListener(type, () => received.push(type));
+    const send = (event: Event) => { button.dispatchEvent(event); return event.defaultPrevented; };
+    const init = { bubbles: true, cancelable: true };
+    const all = () => [new Event("pointerdown", init), new MouseEvent("click", init), new KeyboardEvent("keydown", { ...init, key: "Tab" })].map(send);
+
+    const { source } = start();
+    expect(all()).toEqual([true, true, true]);
+    expect(send(new KeyboardEvent("keydown", { ...init, key: "r", ctrlKey: true }))).toBe(false);
+    expect(send(new KeyboardEvent("keydown", { ...init, key: "F5" }))).toBe(false);
+    expect(received).toEqual([]);
+
+    arrivePhoneTransition(editor().frame, same);
+    settle();
+    expect(getPhoneTransitionState()).toBe("moving");
+    expect(all()).toEqual([false, false, false]);
+    expect(received).toEqual(["pointerdown", "click", "keydown"]);
+
+    cancelPhoneTransition();
+    expectClean(source);
+    expect(all()).toEqual([false, false, false]);
   });
 
   it("편집기로 가는 동안은 유지하고 다른 경로로 가면 정리한다", () => {

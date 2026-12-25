@@ -42,6 +42,15 @@ test.describe("모바일 편집기", () => {
     await expect(chatroom).toBeVisible();
     await expect.poll(async () => { const box = (await chatroom.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(844 - 12);
     if (process.env.PHONE_TRANSITION_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.PHONE_TRANSITION_SCREENSHOT_DIR}/mobile-ai-collapsed.png` });
+    // 끌어올리는 동안에는 레일 대신 이어질 AI 패널이 보이고, 도로 내리면 레일이 돌아온다.
+    const grip = page.getByRole("button", { name: "편집 패널 펼치기" });
+    await grip.hover(); // 시트가 멈출 때까지 기다린다.
+    const handle = (await grip.boundingBox())!;
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y - 200, { steps: 5 });
+    await expect(rail).toHaveCount(0);
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2, { steps: 5 });
+    await page.mouse.up();
     await chatroom.click();
     await expect(chatroom).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
