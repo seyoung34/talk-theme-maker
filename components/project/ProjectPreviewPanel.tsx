@@ -4,7 +4,7 @@ import { ChatroomPreview } from "@/components/preview/ChatroomPreview";
 import { CommonAssetsPreview } from "@/components/preview/CommonAssetsPreview";
 import { PasscodePreview } from "@/components/preview/PasscodePreview";
 import { ThemeScreensPreview } from "@/components/preview/ThemeScreensPreview";
-import { usePreviewReady, type PreviewReadySignal } from "@/components/project/hooks/usePreviewReady";
+import { usePreviewReady, type PreviewReadySignal, type PreviewUnsettledReason } from "@/components/project/hooks/usePreviewReady";
 import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
 import type { BubbleEditState, SlotCandidateSelections, SlotColors } from "@/components/project/projectModel";
 import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
@@ -33,6 +33,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   passcodeMode = "number",
   onPasscodeModeChange = () => {},
   onPreviewReady,
+  onPreviewUnsettled,
 }: {
   passcodeMode?: "number" | "pattern";
   onPasscodeModeChange?: (mode: "number" | "pattern") => void;
@@ -57,6 +58,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   onChatMessageTextChange?: ComponentProps<typeof ChatroomPreview>["onMessageTextChange"];
   /** 보이는 폰의 첫 장면이 다 그려지고 자리가 멈췄을 때 마운트당 한 번 부른다. 기기 프레임이 있는 화면에서만 온다. */
   onPreviewReady?: (signal: PreviewReadySignal) => void;
+  /** 기한 안에 준비되지 못했거나 그 전에 사라졌을 때 `onPreviewReady` 대신 한 번 부른다. */
+  onPreviewUnsettled?: (reason: PreviewUnsettledReason) => void;
 }) {
   const chatroomActive = activeSection === "chatroom";
   const framePlatform = analysis.summary.platform;
@@ -64,7 +67,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   const activeFrameRef = useRef<HTMLDivElement | null>(null);
   const [chatroomSettled, setChatroomSettled] = useState(false);
   const [screensSettled, setScreensSettled] = useState(false);
-  usePreviewReady({ frameRef: activeFrameRef, section: activeSection, platform: framePlatform, sceneSettled: chatroomActive ? chatroomSettled : screensSettled, onReady: onPreviewReady });
+  usePreviewReady({ frameRef: activeFrameRef, section: activeSection, platform: framePlatform, sceneSettled: chatroomActive ? chatroomSettled : screensSettled, onReady: onPreviewReady, onUnsettled: onPreviewUnsettled });
   const frame = (content: ReactNode, active: boolean) => (deviceFrame ? <PreviewPhoneFrame platform={framePlatform} frameRef={active ? activeFrameRef : undefined}>{content}</PreviewPhoneFrame> : content);
   const frameContainer = deviceFrame ? " [container-type:size]" : "";
 

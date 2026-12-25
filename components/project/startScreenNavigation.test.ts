@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getSectionGroups } from "@/components/project/projectModel";
-import { navigationForStartScreen } from "@/components/project/startScreenNavigation";
+import { isSameStartScene, navigationForStartScreen } from "@/components/project/startScreenNavigation";
 import { getAuthoringSlots } from "@/lib/theme/project/authoringPolicy";
 import { getThemeSlots } from "@/lib/theme/templates";
 
@@ -17,5 +17,18 @@ describe("navigationForStartScreen", () => {
   it("친구 화면은 기존 시작 상태와 같다", () => {
     expect(navigationForStartScreen(undefined, "android")).toEqual({ activeSection: "main", activeGroup: "background", selectedSlotId: undefined });
     expect(navigationForStartScreen(undefined, "ios").activeGroup).toBe("background");
+  });
+});
+
+describe("isSameStartScene", () => {
+  it.each([
+    ["friends", "android", "main", true],
+    ["chatroom", "android", "chatroom", true],
+    ["profile", "android", "main", false],
+    ["friends", "ios", "main", false],
+    ["chats", "android", "main", false],
+    [undefined, "android", "main", false],
+  ] as const)("%s(%s) → %s: %s", (screenId, platform, section, expected) => {
+    expect(isSameStartScene({ screenId, platform }, { section, platform: "android" })).toBe(expected);
   });
 });

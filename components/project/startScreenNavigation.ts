@@ -8,6 +8,11 @@ import type { ThemePlatform, ThemeSection } from "@/lib/theme/types";
 /** 갤러리 모달의 화면 → 편집기 섹션. 프로필은 전용 섹션이 없어 친구 화면으로 연다. */
 const sectionByScreen = { friends: "main", chats: "tabs", chatroom: "chatroom", profile: "main" } as const satisfies Record<PreviewScreenId, ThemeSection>;
 
+/** 갤러리에서 보던 화면과 편집기에 도착한 화면이 같은 장면인가. 프로필은 대신 친구 화면을 여는 것이라 다르다. */
+export function isSameStartScene(origin: { screenId?: PreviewScreenId; platform: ThemePlatform }, arrived: { section: ThemeSection; platform: ThemePlatform }): boolean {
+  return Boolean(origin.screenId) && origin.screenId !== "profile" && sectionByScreen[origin.screenId!] === arrived.section && origin.platform === arrived.platform;
+}
+
 /** 새 시작의 첫 탐색 상태. 갤러리에서 보던 화면을 모르면(만료·새로고침 등) 친구 화면이다. */
 export function navigationForStartScreen(screenId: PreviewScreenId | undefined, platform: ThemePlatform): EditorNavigationRestore {
   const activeSection = screenId ? sectionByScreen[screenId] : "main";
