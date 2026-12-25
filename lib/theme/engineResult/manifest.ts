@@ -78,7 +78,6 @@ export type EngineGenerationMode = "separated" | "integrated";
 export type EngineResultPlan = {
   mode?: "light" | "dark";
   backgroundDefault?: string;
-  artStyleKo?: string;
   titleKo?: string;
   summaryKo?: string;
   /** 0 내 말풍선 채움, 1 상대 채움, 2 외곽선, 3 강조. `#rrggbb`이거나 색 이름일 수 있다. */
@@ -427,7 +426,6 @@ function readPlan(value: unknown, issues: IssueList): EngineResultPlan | undefin
     palette, generationMode,
     ...(backgroundDefault !== undefined ? { backgroundDefault } : {}),
     ...(raw.mode === "light" || raw.mode === "dark" ? { mode: raw.mode } : {}),
-    ...(typeof raw.artStyleKo === "string" ? { artStyleKo: raw.artStyleKo } : {}),
     ...(titleKo !== undefined ? { titleKo } : {}),
     ...(summaryKo !== undefined ? { summaryKo } : {}),
     ...(bodyColor !== undefined ? { bodyColor } : {}),

@@ -7,6 +7,7 @@ import {
   readEngineJson,
   engineStatus,
   readEngineErrorCode,
+  readEngineErrorReason,
   AI_INTAKE_PAUSED_CODE,
   engineFetchError,
   engineNotConfiguredResponse,
@@ -16,6 +17,7 @@ import {
 import { requireAiConsent } from "@/lib/theme/server/aiConsentGate";
 
 import { isEngineStyleTemplateId } from "@/lib/theme/engineResult/styleTemplates";
+import { loadPublicStyle, withoutArtStyle } from "@/lib/theme/server/aiStyle";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +60,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "올바르지 않은 그림체 템플릿입니다." }, { status: 400 });
   }
   const outbound = new FormData();
-  if (styleTemplateId) outbound.set("styleTemplateId", styleTemplateId);
   outbound.set("concept", concept);
   outbound.set("ownerRef", access.ownerRef);
 
@@ -99,6 +100,14 @@ export async function POST(request: Request) {
     outbound.append("references", item, item.name || "reference.png");
   }
 
+  // The wording comes only from the database; a `style` field from the browser is never read. Runs before any credit is reserved.
+  if (styleTemplateId) {
+    const published = await loadPublicStyle(styleTemplateId);
+    if (!published.ok) return NextResponse.json({ error: published.error }, { status: published.status, headers: { "Cache-Control": "no-store" } });
+    outbound.set("styleTemplateId", styleTemplateId);
+    outbound.set("style", published.style);
+  }
+
   let reservation: GenerationJob | undefined;
   try {
     reservation = await reserveGeneration(access.ownerRef, idempotencyKey, "generate", null, references.length > 0);
@@ -122,6 +131,8 @@ export async function POST(request: Request) {
           { status: 503, headers: { "Cache-Control": "no-store" } },
         );
       }
+      const reason = styleTemplateId && upstream.status === 400 ? await readEngineErrorReason(upstream) : null;
+      if (reason) console.error("AI engine rejected the style.", { reason, styleTemplateId });
       let closed = false;
       if (upstream.status >= 500) await reconcileGeneration(reservation);
       else closed = (await refundGeneration(reservation, "engine_rejected")).status === "refunded";
@@ -135,7 +146,7 @@ export async function POST(request: Request) {
     if (typeof payload.jobId !== "string" || !payload.jobId) throw new Error("invalid_engine_response");
     await attachGeneration(reservation, payload.jobId);
     await historyBestEffort(() => saveGenerationHistory(reservation!, concept, incoming.get("platform"), payload.jobId as string));
-    return NextResponse.json(payload, { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(withoutArtStyle(payload), { status: engineStatus(upstream.status), headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const billing = generationError(error);
     if (billing) return NextResponse.json({ error: billing.error }, { status: billing.status });
