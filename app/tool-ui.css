@@ -221,22 +221,22 @@
  */
 @keyframes tt-dialog-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tt-dialog-overlay-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes tt-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes tt-dialog-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes tt-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.98); } }
 @keyframes tt-float-in { from { opacity: 0; transform: translate(var(--tt-from-x, 0), var(--tt-from-y, 0)) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes tt-float-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.97); } }
 
 .radix-dialog-overlay[data-state="open"] { animation: tt-dialog-overlay-in var(--tt-time-small-enter) var(--tt-ease-out); }
 .radix-dialog-overlay[data-state="closed"] { animation: tt-dialog-overlay-out var(--tt-time-dialog-exit) var(--tt-ease-exit) forwards; }
-.radix-dialog-content[data-state="open"] { animation: tt-dialog-in var(--tt-time-panel-enter) var(--tt-ease-panel) both; }
+.radix-dialog-content[data-state="open"] { animation: tt-dialog-in var(--std) cubic-bezier(.2,0,0,1) both; }
 .radix-dialog-content[data-state="closed"] { animation: tt-dialog-out var(--tt-time-dialog-exit) var(--tt-ease-exit) forwards; }
 
 /*
- * Hand-built dialogs (exit / save / external-browser notice) are not Radix: they mount and unmount
+ * Hand-built dialogs (exit / external-browser notice) are not Radix: they mount and unmount
  * with their parent, so only the enter animation applies. Same motion as the Radix ones.
  */
 .tt-dialog-overlay { animation: tt-dialog-overlay-in var(--tt-time-small-enter) var(--tt-ease-out); }
-.tt-dialog-card { animation: tt-dialog-in var(--tt-time-panel-enter) var(--tt-ease-panel) both; }
+.tt-dialog-card { animation: tt-dialog-in var(--std) cubic-bezier(.2,0,0,1) both; }
 
 .radix-popover-content,
 .radix-tooltip-content {
@@ -339,10 +339,10 @@
 [data-indicator-ready] > .tt-editor-choice[aria-pressed="true"][data-indicator-active] { background-color: transparent; }
 /* 화면은 굵기와 선, 그룹은 옅은 채움, 요소는 한 행 채움으로 단계를 나눈다. */
 .tt-section-choice[aria-current="page"] { background-color: transparent; }
-.tt-section-indicator { background: linear-gradient(var(--tt-ink), var(--tt-ink)) left center / 2px 20px no-repeat; box-shadow: none; }
-.tt-section-indicator-bottom { background: linear-gradient(var(--tt-ink), var(--tt-ink)) center bottom / 24px 2px no-repeat; }
+.tt-section-indicator { background: linear-gradient(var(--accent), var(--accent)) left center / 2px 20px no-repeat; box-shadow: none; }
+.tt-section-indicator-bottom { background: linear-gradient(var(--accent), var(--accent)) center bottom / 24px 2px no-repeat; }
 .tt-group-indicator { background: var(--tt-choice-selected); box-shadow: none; }
-.tt-slot-choice[aria-pressed="true"] { background: var(--tt-choice-slot-selected); animation: tt-slot-selected var(--tt-time-small-enter) var(--tt-ease-snappy); }
+.tt-slot-choice[aria-pressed="true"] { background: transparent; animation: tt-slot-selected var(--tt-time-small-enter) var(--tt-ease-snappy); }
 @keyframes tt-slot-selected { from { transform: scale(.98); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tt-slot-choice[aria-pressed="true"] { animation: none; } }
 .tt-editor-choice:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
@@ -477,3 +477,10 @@
 
 /* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. */
 html:has(.tt-edit-scroll), html:has(.tt-edit-scroll) body { overscroll-behavior-y: none; }
+
+.tt-display { font: var(--tt-type-display) var(--font-display); letter-spacing: -.035em; }
+.tt-h1 { font: var(--tt-type-h1) var(--font-display); letter-spacing: -.03em; }
+.tt-h2 { font: var(--tt-type-h2) var(--font-display); letter-spacing: -.025em; }
+.tt-caption { font: var(--tt-type-caption) var(--font-body); letter-spacing: 0; }
+.tt-wrap { overflow-wrap: anywhere; }
+.tt-code { font-family: ui-monospace, Consolas, monospace; }

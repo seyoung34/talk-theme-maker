@@ -1,12 +1,13 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useState } from "react";
+import { useRef } from "react";
 import { X } from "lucide-react";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 
 type ActiveUserTemplate = { id: string; name: string; createdAt: number };
 
-export function SaveTemplateDialog({ activeUserTemplate, isSaving, mode, name, onClose, onModeChange, onNameChange, onSubmit }: {
+export function SaveTemplateDialog({ open = true, activeUserTemplate, isSaving, mode, name, onClose, onModeChange, onNameChange, onSubmit }: {
+  open?: boolean;
   activeUserTemplate: ActiveUserTemplate | null;
   isSaving: boolean;
   mode: "overwrite" | "saveAs";
@@ -16,16 +17,18 @@ export function SaveTemplateDialog({ activeUserTemplate, isSaving, mode, name, o
   onNameChange: (value: string) => void;
   onSubmit: () => void;
 }) {
-  const [returnFocus] = useState(() => typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const canOverwrite = Boolean(activeUserTemplate);
   const nameValidation = validateTemplateName(name);
   const canSubmit = mode === "overwrite" ? canOverwrite : !nameValidation.error;
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open && !isSaving) onClose(); }}>
+    <Dialog.Root open={open} onOpenChange={(open) => { if (!open && !isSaving) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="tt-dialog-overlay fixed inset-0 z-[100] bg-[var(--tt-scrim)]" />
-        <Dialog.Content className="tt-dialog-card fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-32px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog focus:outline-none" onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus?.focus(); }} onEscapeKeyDown={(event) => { if (isSaving) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSaving) event.preventDefault(); }}>
+        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[100] bg-[var(--tt-scrim)]" />
+        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-32px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog focus:outline-none" onOpenAutoFocus={() => {
+          returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }); }} onEscapeKeyDown={(event) => { if (isSaving) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSaving) event.preventDefault(); }}>
         <div className="grid gap-1">
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title className="text-lg font-semibold text-[var(--tt-ink)]">내 템플릿 저장</Dialog.Title>

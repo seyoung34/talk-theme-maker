@@ -75,22 +75,21 @@ export function EditorDialogs({
         />
       ) : null}
       <BubbleCopyConfirmDialog pending={bubbleCopy.pending} onCancel={bubbleCopy.onCancel} onConfirm={bubbleCopy.onConfirm} />
-      {saveTemplate.open ? (
-        <SaveTemplateDialog
-          activeUserTemplate={saveTemplate.activeUserTemplate}
-          isSaving={persistence.isSavingTemplate}
-          mode={saveTemplate.mode}
-          name={saveTemplate.name}
-          onClose={() => {
-            if (!persistence.isSavingTemplate) saveTemplate.onClose();
-          }}
-          onModeChange={saveTemplate.onModeChange}
-          onNameChange={saveTemplate.onNameChange}
-          onSubmit={() => {
-            if (!blockWhileMaterializationPending()) void persistence.saveCurrentTemplate();
-          }}
-        />
-      ) : null}
+      <SaveTemplateDialog
+        open={saveTemplate.open}
+        activeUserTemplate={saveTemplate.activeUserTemplate}
+        isSaving={persistence.isSavingTemplate}
+        mode={saveTemplate.mode}
+        name={saveTemplate.name}
+        onClose={() => {
+          if (!persistence.isSavingTemplate) saveTemplate.onClose();
+        }}
+        onModeChange={saveTemplate.onModeChange}
+        onNameChange={saveTemplate.onNameChange}
+        onSubmit={() => {
+          if (!blockWhileMaterializationPending()) void persistence.saveCurrentTemplate();
+        }}
+      />
       {inAppGate.open && inAppGate.browser ? (
         <InAppBrowserExportGate
           browser={inAppGate.browser}
@@ -99,42 +98,41 @@ export function EditorDialogs({
           onContinue={inAppGate.onContinue}
         />
       ) : null}
-      {exportFlow.exportDialogOpen ? (
-        <ExportDialog
-          isExporting={exportFlow.isExporting}
-          isExportQueued={exportFlow.isExportQueued}
-          isPreparingExport={exportFlow.isPreparingExport}
-          downloadResult={exportFlow.exportDownloadResult}
-          preparationError={exportFlow.exportPreparationError}
-          platform={platform}
-          exportMode={exportMode}
-          exportName={exportName}
-          progressStep={exportFlow.exportProgressStep}
-          elapsedSeconds={exportFlow.exportElapsedSeconds}
-          accountState={exportFlow.accountState}
-          isAccountLoading={exportFlow.isAccountLoading}
-          onClose={() => {
-            if (!exportFlow.isExporting || exportFlow.isExportQueued) {
-              exportFlow.setExportDialogOpen(false);
-            }
-          }}
-          onModeChange={exportFlow.setExportMode}
-          onNameChange={(value) => {
-            exportFlow.setExportName(value);
-          }}
-          onLogin={() => void persistRecoveryThenNavigate("login_required", "login", { exportMode, name: exportName })}
-          onBuyCredits={() => {
-            trackAnalyticsEvent("export_blocked_insufficient_credits", { platform, export_mode: exportMode, credits_remaining: exportFlow.accountState?.credits ?? 0 });
-            void persistRecoveryThenNavigate("insufficient_credits", "credits", { exportMode, name: exportName });
-          }}
-          onRetryPreparation={() => {
-            if (!blockWhileMaterializationPending()) void exportFlow.openExportDialog();
-          }}
-          onSubmit={() => {
-            if (!blockWhileMaterializationPending()) void exportFlow.submitExport();
-          }}
-        />
-      ) : null}
+      <ExportDialog
+        open={exportFlow.exportDialogOpen}
+        isExporting={exportFlow.isExporting}
+        isExportQueued={exportFlow.isExportQueued}
+        isPreparingExport={exportFlow.isPreparingExport}
+        downloadResult={exportFlow.exportDownloadResult}
+        preparationError={exportFlow.exportPreparationError}
+        platform={platform}
+        exportMode={exportMode}
+        exportName={exportName}
+        progressStep={exportFlow.exportProgressStep}
+        elapsedSeconds={exportFlow.exportElapsedSeconds}
+        accountState={exportFlow.accountState}
+        isAccountLoading={exportFlow.isAccountLoading}
+        onClose={() => {
+          if (!exportFlow.isExporting || exportFlow.isExportQueued) {
+            exportFlow.setExportDialogOpen(false);
+          }
+        }}
+        onModeChange={exportFlow.setExportMode}
+        onNameChange={(value) => {
+          exportFlow.setExportName(value);
+        }}
+        onLogin={() => void persistRecoveryThenNavigate("login_required", "login", { exportMode, name: exportName })}
+        onBuyCredits={() => {
+          trackAnalyticsEvent("export_blocked_insufficient_credits", { platform, export_mode: exportMode, credits_remaining: exportFlow.accountState?.credits ?? 0 });
+          void persistRecoveryThenNavigate("insufficient_credits", "credits", { exportMode, name: exportName });
+        }}
+        onRetryPreparation={() => {
+          if (!blockWhileMaterializationPending()) void exportFlow.openExportDialog();
+        }}
+        onSubmit={() => {
+          if (!blockWhileMaterializationPending()) void exportFlow.submitExport();
+        }}
+      />
       {isAdminMode && adminForm.systemSaveDialogOpen ? (
         <SystemTemplateSaveDialog
           isSaving={persistence.isSavingSystemTemplate}

@@ -48,8 +48,8 @@
   --color-on-info-container: var(--tt-ink);
   --color-on-info-container-variant: var(--tt-ink-soft);
 
-  --font-display: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
-  --font-body: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
+  --font-display: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-body: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 
   --radius-sm: 0.25rem;
   --radius-default: 0.5rem;

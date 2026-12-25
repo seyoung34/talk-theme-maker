@@ -4,7 +4,7 @@ import { appSaveNotice, appSaveProgressSteps, appSaveWaitNotice, savedThemeMessa
 
 import * as Dialog from "@radix-ui/react-dialog";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef } from "react";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { Archive, Download, LoaderCircle, Package, X } from "lucide-react";
 import { getExportNotice, getExportProgressSteps, getExportWaitNotice } from "@/components/project/exportClient";
@@ -12,11 +12,12 @@ import { ExportInstallGuide } from "@/components/project/dialogs/ExportInstallGu
 import type { AccountState, ExportDownloadResult, ExportMode } from "@/components/project/exportModel";
 import type { ThemePlatform } from "@/lib/theme/types";
 
-export function ExportDialog({
+export function ExportDialog({ open = true,
   isExporting, isExportQueued, isPreparingExport, preparationError, downloadResult, platform, exportMode, exportName, progressStep,
   elapsedSeconds, accountState, isAccountLoading, onClose, onModeChange, onNameChange,
   onLogin, onBuyCredits, onRetryPreparation, onSubmit,
 }: {
+  open?: boolean;
   isExporting: boolean; isExportQueued: boolean; isPreparingExport: boolean; preparationError: string | null; downloadResult: ExportDownloadResult | null; platform: ThemePlatform; exportMode: ExportMode;
   exportName: string; progressStep: number; elapsedSeconds: number; accountState: AccountState | null;
   isAccountLoading: boolean; onClose: () => void; onModeChange: (mode: ExportMode) => void; onNameChange: (value: string) => void;
@@ -24,7 +25,7 @@ export function ExportDialog({
 }) {
   const { isAndroidPlayApp } = useAppChannel();
 
-  const [returnFocus] = useState(() => typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const steps = isAndroidPlayApp ? appSaveProgressSteps : getExportProgressSteps(exportMode);
   const exportNameError = platform === "ios" && (exportName.trim().length === 0 || exportName.trim().length > 80) ? "테마 이름은 1~80자로 입력해 주세요." : null;
   const canSubmit = exportName.trim().length > 0 && !exportNameError;
@@ -49,10 +50,12 @@ export function ExportDialog({
   const dialogDescription = isAndroidPlayApp ? "완성된 테마를 내 계정에 저장합니다." : downloadResult ? "아래 순서대로 휴대폰 카카오톡에 적용해 주세요." : null;
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open && canCloseWhileExporting) onClose(); }}>
+    <Dialog.Root open={open} onOpenChange={(open) => { if (!open && canCloseWhileExporting) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[100] bg-[var(--tt-scrim)]" />
-        <Dialog.Content {...(dialogDescription ? {} : { "aria-describedby": undefined })} className={`radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-24px)] w-[calc(100%-24px)] max-w-[620px] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] shadow-tt-dialog focus:outline-none ${downloadResult ? "max-sm:bottom-0 max-sm:top-auto max-sm:max-h-[calc(var(--tt-dvh)*0.9)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:w-full max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[18px] max-sm:border-b-0" : ""}`} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus?.focus(); }} onEscapeKeyDown={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }}>
+        <Dialog.Content {...(dialogDescription ? {} : { "aria-describedby": undefined })} className={`radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-24px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[var(--radius-modal)] border border-[var(--tt-line)] bg-[var(--tt-surface)] shadow-tt-dialog focus:outline-none ${downloadResult ? "max-sm:bottom-0 max-sm:top-auto max-sm:max-h-[calc(var(--tt-dvh)*0.9)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:w-full max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[18px] max-sm:border-b-0" : ""}`} onOpenAutoFocus={() => {
+          returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }); }} onEscapeKeyDown={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isExporting && !isExportQueued) event.preventDefault(); }}>
           <div className="flex items-center justify-between gap-4 border-b border-[var(--tt-line)] py-2.5 pl-5 pr-3">
             <div className="grid gap-0.5"><Dialog.Title className="text-lg font-bold text-[var(--tt-ink)]">{dialogTitle}</Dialog.Title>{dialogDescription ? <Dialog.Description className="text-sm text-[var(--tt-ink-muted)]">{dialogDescription}</Dialog.Description> : null}</div>
             <Dialog.Close asChild><button type="button" className="grid size-11 shrink-0 place-items-center rounded-full text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-40" disabled={!canCloseWhileExporting} aria-label={isAndroidPlayApp ? "저장 창 닫기" : "다운로드 창 닫기"}><X size={18} /></button></Dialog.Close>
