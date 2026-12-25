@@ -53,6 +53,7 @@ npm run test:e2e:report     # 마지막 실행 리포트
 | `mobile-editor.spec.ts` | 좁은 화면 편집 진입·시트 조작·업로드, 랜딩 가로 스크롤, 플랫폼 토글(플래그 켠 빌드) |
 | `editor-platform-toggle.spec.ts` | 플랫폼 토글·기기 프레임(2b-2b). `NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED=1`과 `NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1`을 켠 빌드에서만 노출 시나리오가 돌고, 토글 플래그를 끈 빌드에서는 "관리자여도 없음"만 돈다. 관리자 세션은 `page.route`로 `/api/session`을 덮어 만든다 |
 | `template-start-handoff.spec.ts` | 갤러리 → 편집기 인계. 내 템플릿이 기본 테마를 거치지 않고 열리는지, 미리보기 blob URL을 이어 쓰는지, 삭제된 템플릿의 복구 화면, 기본 시작 뒤 첫 편집 전까지 최근 작업 보존 |
+| `template-first-frame.spec.ts` | 갤러리 모달에서 보던 화면이 편집기 첫 장면으로 열리는지, 두 폰의 안쪽 화면 비율, 첫 장면 준비 기록(`tt-edit-preview-ready`). 데스크톱·모바일 폭 모두 |
 | `role-draft-side-record.spec.ts` | role 모델 S2 `roleDraft` 보조 레코드. 읽기 플래그를 켠 빌드에서만 본 시나리오가 돌고(구버전의 레코드 덮어쓰기는 IndexedDB 직접 `put`으로 흉내), 끈 빌드에서는 보조 키가 생기지 않는 것만 본다 |
 
 `editor-autosave.spec.ts`의 바이트 비교가 이 스위트의 핵심이다. 자동 저장은 업로드한 `File`을

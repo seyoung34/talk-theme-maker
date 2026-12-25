@@ -30,6 +30,7 @@ export function useChatroomPreview({
   onSelectSlot,
   compactScrollEnd = false,
   messageTexts,
+  onSceneSettled,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -44,6 +45,7 @@ export function useChatroomPreview({
   iosInputBarAppearance?: boolean;
   compactScrollEnd?: boolean;
   messageTexts?: ChatMessageTexts;
+  onSceneSettled?: (settled: boolean) => void;
 }) {
   const slotByRole = useMemo(
     () => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>,
@@ -71,6 +73,11 @@ export function useChatroomPreview({
   const [profileImage, setProfileImage] = useState<HTMLImageElement | null>(null);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [bubbleAssets, setBubbleAssets] = useState<Record<string, BubbleAsset | undefined>>({});
+  const [loadedBubbleSignature, setLoadedBubbleSignature] = useState<string | null>(null);
+  // 성공이든 실패든 결과가 난 주소. 지금 주소와 같으면 더 기다릴 것이 없다.
+  const [settledBackgroundUrl, setSettledBackgroundUrl] = useState<string | null>(null);
+  const [settledProfileUrl, setSettledProfileUrl] = useState<string | null>(null);
+  const [canvasDrawn, setCanvasDrawn] = useState(false);
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [contentCanvasHeight, setContentCanvasHeight] = useState(minScrollCanvasHeight);
   const [headerForeground, setHeaderForeground] = useState("#ffffff");
@@ -149,6 +156,7 @@ export function useChatroomPreview({
       } catch {
         if (!cancelled) setProfileImage(null);
       }
+      if (!cancelled) setSettledProfileUrl(profileImageUrl);
     }
 
     void load();
@@ -171,6 +179,7 @@ export function useChatroomPreview({
         // 이미지를 비운다. 막지 않으면 unhandled rejection으로 올라간다.
         if (!cancelled) setBackgroundImage(null);
       }
+      if (!cancelled) setSettledBackgroundUrl(backgroundImageUrl);
     }
 
     void load();
@@ -242,11 +251,15 @@ export function useChatroomPreview({
           } catch (error) {
             // 한 슬롯이 실패해도 나머지 말풍선과 배경은 그대로 보여 준다.
             console.error(error);
+            // 키를 남겨 "받지 못함"과 "아직 받는 중"을 가른다. 받지 못한 말풍선은 기본 모양으로 그린다.
+            nextAssets[slot.id] = undefined;
           }
         }),
       );
 
-      if (!cancelled) setBubbleAssets(nextAssets);
+      if (cancelled) return;
+      setBubbleAssets(nextAssets);
+      setLoadedBubbleSignature(bubbleFilesSignature);
     }
 
     void load();
@@ -260,7 +273,7 @@ export function useChatroomPreview({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    if (expectedBubbleAssetSlotIds.some((slotId) => !bubbleAssets[slotId])) return;
+    if (expectedBubbleAssetSlotIds.some((slotId) => !(slotId in bubbleAssets))) return;
 
     let active = true;
     const render = () => {
@@ -285,9 +298,16 @@ export function useChatroomPreview({
     });
     };
     render();
+    setCanvasDrawn(true);
     void document.fonts?.ready.then(render);
     return () => { active = false; };
   }, [analysis.previewDefaults, bubbleAssets, bubbleEdits, compactScrollEnd, contentCanvasHeight, expectedBubbleAssetSlotIds, friendBubbleTextColor, headerForeground, messageTexts, myBubbleTextColor, platform, profileImage, selectedSlotId, slotByRole, unreadCountColor]);
+
+  const sceneSettled = canvasDrawn
+    && loadedBubbleSignature === bubbleFilesSignature
+    && (!backgroundImageUrl || settledBackgroundUrl === backgroundImageUrl)
+    && (!profileImageUrl || settledProfileUrl === profileImageUrl);
+  useEffect(() => onSceneSettled?.(sceneSettled), [onSceneSettled, sceneSettled]);
 
   const backgroundSlot = slotByRole.chat_background;
   const inputSlot = slotByRole.chat_input_background_color;

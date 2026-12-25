@@ -185,6 +185,14 @@ export function usePreviewRoleUrls<R extends ThemeResourceRole>(
   files: Partial<Record<R, ThemeProjectFile>>,
   options: { stripNinePatch?: boolean } = {},
 ): Partial<Record<R, string>> {
+  return usePreviewRoleUrlState(files, options).urls;
+}
+
+/** `usePreviewRoleUrls`와 같고, 지금 파일들의 URL이 모두 정해졌는지(실패한 role 포함) 함께 돌려준다. */
+export function usePreviewRoleUrlState<R extends ThemeResourceRole>(
+  files: Partial<Record<R, ThemeProjectFile>>,
+  options: { stripNinePatch?: boolean } = {},
+): { urls: Partial<Record<R, string>>; settled: boolean } {
   const { stripNinePatch } = options;
   const keys = (Object.entries(files) as Array<[R, ThemeProjectFile | undefined]>)
     .filter((entry): entry is [R, ThemeProjectFile] => Boolean(entry[1]))
@@ -197,6 +205,7 @@ export function usePreviewRoleUrls<R extends ThemeResourceRole>(
   const entriesRef = useRef(new Map<R, PreviewRoleUrlEntry>());
   const retiredRef = useRef<string[]>([]);
   const [urls, setUrls] = useState<Partial<Record<R, string>>>({});
+  const [settledSignature, setSettledSignature] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,6 +244,7 @@ export function usePreviewRoleUrls<R extends ThemeResourceRole>(
       for (const entry of previous.values()) if (!kept.has(entry) && entry.owned) retiredRef.current.push(entry.url);
       entriesRef.current = next;
       setUrls(Object.fromEntries([...next].map(([role, entry]) => [role, entry.url])) as Partial<Record<R, string>>);
+      setSettledSignature(signature);
     });
 
     return () => { cancelled = true; };
@@ -252,5 +262,5 @@ export function usePreviewRoleUrls<R extends ThemeResourceRole>(
     entriesRef.current = new Map();
   }, []);
 
-  return urls;
+  return { urls, settled: settledSignature === signature };
 }

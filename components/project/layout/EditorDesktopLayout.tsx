@@ -28,6 +28,7 @@ export type EditorDesktopLayoutProps = {
   notice: ProjectNotice | null;
   dismissNotice: () => void;
   previewProps: ComponentProps<typeof ProjectPreviewPanel>;
+  onPreviewReady?: ComponentProps<typeof ProjectPreviewPanel>["onPreviewReady"];
   passcodeMode: "number" | "pattern";
   setPasscodeMode: (mode: "number" | "pattern") => void;
   setSidePanelOpen: (open: boolean) => void;
@@ -38,7 +39,7 @@ export type EditorDesktopLayoutProps = {
 };
 
 /** 데스크톱 레이아웃: 헤더 + (섹션 레일 | 그룹 레일·편집 패널 | 프리뷰). 상태는 모두 호출부가 가진다. */
-export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, review, notice, dismissNotice, previewProps, passcodeMode, setPasscodeMode, setSidePanelOpen, drawerOpenRequest, drawerContent, quickEditPanel }: EditorDesktopLayoutProps) {
+export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, review, notice, dismissNotice, previewProps, onPreviewReady, passcodeMode, setPasscodeMode, setSidePanelOpen, drawerOpenRequest, drawerContent, quickEditPanel }: EditorDesktopLayoutProps) {
   const { activeSection, activeGroup, previewSection, setPreviewSection, groups, visibleSlots, visibleCompatibilitySlots, localReviewOpen, setLocalReviewOpen, selectedSlot, selectSection, selectGroup, selectPreviewSlot, selectRailSlot } = nav;
   const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport } = headerBindings;
   const { aiJob, readyResultKey, lastAiJobId, aiSummary, showAiEntry, showAiSettings, isSignedIn, sidePanelProps: aiSidePanelProps, loginRequired: aiLoginRequired, openSettings } = ai;
@@ -159,6 +160,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
         <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)}
           {...previewProps}
           deviceFrame
+          onPreviewReady={onPreviewReady}
           className="aspect-[1080/2340] w-full"
         />
           </div>

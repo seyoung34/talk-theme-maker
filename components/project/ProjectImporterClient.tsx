@@ -54,6 +54,7 @@ import { useEditorFeatureFlags } from "@/components/project/hooks/useEditorFeatu
 import { useEditorNavigation } from "@/components/project/hooks/useEditorNavigation";
 import { useEditorNotice } from "@/components/project/hooks/useEditorNotice";
 import { useEditorReadyAnalytics } from "@/components/project/hooks/useEditorReadyAnalytics";
+import type { PreviewReadySignal } from "@/components/project/hooks/usePreviewReady";
 import { useEditorPreviewModel } from "@/components/project/hooks/useEditorPreviewModel";
 import { useEditorSessionPersistence } from "@/components/project/hooks/useEditorSessionPersistence";
 import { useInteractionAnalytics } from "@/components/project/hooks/useInteractionAnalytics";
@@ -86,6 +87,11 @@ const AiSettingsModal = dynamic(() => import("@/components/project/AiSettingsMod
 type ProjectImporterClientProps = {
   mode?: "user" | "admin";
   drawerContent?: ReactNode;
+};
+
+/** 전환 측정용 기록(`performance` 항목). 사용자 데이터는 담지 않는다. */
+const markPreviewReady = ({ section, platform, rect, failedImages }: PreviewReadySignal) => {
+  performance.mark("tt-edit-preview-ready", { detail: { section, platform, failedImages, x: rect.x, y: rect.y, width: rect.width, height: rect.height } });
 };
 
 export default function ProjectImporterClient({ mode = "user", drawerContent }: ProjectImporterClientProps) {
@@ -699,14 +705,14 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           {viewportMode === "desktop" ? (
             <EditorDesktopLayout
               nav={nav} header={header} ai={ai} list={list} review={review}
-              notice={notice} dismissNotice={dismissNotice} previewProps={previewProps}
+              notice={notice} dismissNotice={dismissNotice} previewProps={previewProps} onPreviewReady={markPreviewReady}
               passcodeMode={passcodeMode} setPasscodeMode={setPasscodeMode}
               setSidePanelOpen={setSidePanelOpen} drawerOpenRequest={drawerOpenRequest} drawerContent={drawerContent}
               quickEditPanel={quickEditPanel}
             />
           ) : viewportMode === "mobile" ? (
             <EditorMobileLayout
-              nav={nav} header={header} ai={ai} list={list} review={review} previewProps={previewProps}
+              nav={nav} header={header} ai={ai} list={list} review={review} previewProps={previewProps} onPreviewReady={markPreviewReady}
               passcodeMode={passcodeMode} setPasscodeMode={setPasscodeMode}
               sheet={{
                 mode: mobileSheetMode, setMode: setMobileSheetMode,

@@ -139,7 +139,11 @@ export function useEditorNavigation({ slots, authoringSlots, adminCompatibilityS
 
   /** 복원·새로 시작처럼 탐색 상태를 한 번에 되돌릴 때. 선택 기억은 호출부가 필요할 때만 비운다. */
   const restoreNavigation = useCallback((restore: EditorNavigationRestore) => {
-    if (restore.activeSection) setActiveSection(restore.activeSection);
+    if (restore.activeSection) {
+      setActiveSection(restore.activeSection);
+      // 위 effect를 기다리면 첫 커밋에서 이전 섹션의 미리보기가 한 번 그려진다.
+      setPreviewSection(restore.activeSection);
+    }
     if (restore.activeGroup) setActiveGroup(restore.activeGroup);
     setSelectedSlotId(restore.selectedSlotId);
   }, []);

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { useEditorNavigation } from "@/components/project/hooks/useEditorNavigation";
 import { getSectionGroups, isSlotVisibleInGroup, isSlotVisibleInSection } from "@/components/project/projectModel";
@@ -31,6 +32,17 @@ function firstSlotIn(section: Parameters<typeof isSlotVisibleInSection>[1], grou
 }
 
 describe("useEditorNavigation", () => {
+  it("탐색 상태를 되돌리면 첫 커밋부터 편집 섹션과 프리뷰 섹션이 같다", () => {
+    const committed: string[] = [];
+    const { result } = renderHook(() => {
+      const nav = useEditorNavigation({ slots, authoringSlots, adminCompatibilitySlots: [], viewportMode: "desktop", setMobileSheetSnap: vi.fn(), memoryResetKey: "a" });
+      useLayoutEffect(() => { committed.push(`${nav.activeSection}/${nav.previewSection}`); });
+      return nav;
+    });
+    act(() => result.current.restoreNavigation({ activeSection: "chatroom" }));
+    expect(new Set(committed)).toEqual(new Set(["main/main", "chatroom/chatroom"]));
+  });
+
   it("섹션을 바꾸면 그 섹션의 첫 그룹·첫 슬롯을 고르고 프리뷰 섹션도 따라간다", () => {
     const { view } = setup();
     act(() => view.result.current.selectSection("chatroom"));

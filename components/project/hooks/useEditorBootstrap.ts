@@ -6,6 +6,7 @@ import { persistEditorSession, takeTemplateStartPayload } from "@/components/pro
 import { clearAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import type { ActiveSystemTemplate, EditorRestoredState, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
 import { metadataFromSystemTemplate } from "@/components/project/systemTemplateMetadata";
+import { navigationForStartScreen } from "@/components/project/startScreenNavigation";
 import { getInitialPreviewSlotIds, planSystemTemplatePreview } from "@/components/project/initialPreviewSlots";
 import type { PreparedPreviewSlots } from "@/components/project/previewSlotHydration";
 import { claimTemplateStartHandoff, commitTemplateStartHandoff, releaseTemplateStartHandoff, watchAuthChange, type ClaimedTemplateStart } from "@/components/project/templateStartHandoff";
@@ -249,7 +250,7 @@ export function useEditorBootstrap({
         platform: payload.platform,
         draft: initialDraft,
         ...(roleDraftEnabled ? { roleDraft: createRoleDraftFromView(initialDraft, payload.platform, payload.templateId) } : {}),
-        navigation: { activeSection: "main", activeGroup: "background", selectedSlotId: undefined },
+        navigation: navigationForStartScreen(handoff?.screenId, payload.platform),
         projectName: null,
         activeUserTemplate: null,
         activeSystemTemplate: null,
