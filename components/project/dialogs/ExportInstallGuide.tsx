@@ -285,7 +285,7 @@ function WebExportInstallGuide({
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => trackAnalyticsEvent("install_help_requested", { platform: result.platform })}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--tt-line)] bg-white px-3 text-xs font-semibold text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--tt-line)] bg-white px-3 text-xs font-semibold text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
         >
           <span>상세 가이드 새 탭으로 보기</span>
           <ExternalLink size={13} aria-hidden="true" />
@@ -296,7 +296,7 @@ function WebExportInstallGuide({
         {answerState === "ok" ? (
           <div className="flex items-center gap-2 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-2.5 text-sm font-semibold text-[var(--tt-ink)]">
             <Check size={16} className="shrink-0" aria-hidden="true" />
-            <span>알려 주셔서 고마워요! 예쁘게 사용하세요.</span>
+            <span>알려 주셔서 고마워요.</span>
           </div>
         ) : (
           <>
@@ -305,7 +305,7 @@ function WebExportInstallGuide({
               <button
                 type="button"
                 onClick={handleOk}
-                className="min-h-10 rounded-xl border border-[var(--tt-ink)] bg-[var(--tt-ink)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
+                className="min-h-11 rounded-xl border border-[var(--tt-ink)] bg-[var(--tt-ink)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
               >
                 적용했어요
               </button>
@@ -313,7 +313,7 @@ function WebExportInstallGuide({
                 type="button"
                 onClick={handleBlocked}
                 aria-expanded={answerState === "blocked"}
-                className={`min-h-10 rounded-xl border px-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm ${
+                className={`min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm ${
                   answerState === "blocked"
                     ? "border-[var(--tt-ink)] bg-[var(--tt-surface-quiet)] text-[var(--tt-ink)]"
                     : "border-[var(--tt-line-strong)] bg-white text-[var(--tt-ink)] hover:bg-[var(--tt-surface-faint)]"
@@ -324,7 +324,7 @@ function WebExportInstallGuide({
               <button
                 type="button"
                 onClick={handleLater}
-                className="min-h-10 rounded-xl border border-[var(--tt-line)] bg-white px-2.5 text-xs font-semibold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
+                className="min-h-11 rounded-xl border border-[var(--tt-line)] bg-white px-2.5 text-xs font-semibold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
               >
                 나중에
               </button>
@@ -342,7 +342,7 @@ function WebExportInstallGuide({
                         type="button"
                         aria-pressed={active}
                         onClick={() => handleSelectReason(option.code)}
-                        className={`min-h-8 rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${
+                        className={`min-h-11 rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${
                           active
                             ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-white"
                             : "border-[var(--tt-line-strong)] bg-white text-[var(--tt-ink-soft)] hover:text-[var(--tt-ink)]"

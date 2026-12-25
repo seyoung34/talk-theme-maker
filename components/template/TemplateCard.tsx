@@ -25,7 +25,7 @@ export default function TemplateCard({
 }) {
   return (
     <article
-      className={`group relative grid min-h-0 w-full content-between gap-2 overflow-hidden rounded-[16px] bg-[var(--tt-surface)] p-2 text-left shadow-tt-card transition hover:-translate-y-1 hover:shadow-[var(--tt-shadow-card-hover)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)] focus-within:ring-offset-2 sm:gap-3 sm:rounded-[18px] sm:p-4 ${className}`}
+      className={`group relative grid min-h-0 w-full content-between gap-2 overflow-hidden rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-2 text-left transition-colors hover:border-[var(--tt-line-strong)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)] focus-within:ring-offset-2 sm:gap-3 sm:rounded-[18px] sm:p-4 ${className}`}
     >
       <button
         type="button"

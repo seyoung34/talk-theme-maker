@@ -19,5 +19,18 @@ it("keeps the dialog open while saving and prevents duplicate submission", async
   render(<SaveTemplateDialog {...callbacks} isSaving />);
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   expect(callbacks.onClose).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "저장 중.." })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "저장 중…" })).toBeDisabled();
+});
+
+it("asks only for a name when there is nothing to overwrite", () => {
+  render(<SaveTemplateDialog {...props()} />);
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(screen.getByLabelText(/^이름/)).toHaveValue("테마");
+  expect(screen.getByText("이 브라우저에만 저장돼요")).toBeInTheDocument();
+});
+
+it("keeps the overwrite choice and existing name when a template is open", () => {
+  render(<SaveTemplateDialog {...props()} activeUserTemplate={{ id: "t", name: "봄 테마", createdAt: 1 }} />);
+  expect(screen.getAllByRole("radio")).toHaveLength(2);
+  expect(screen.getByText("봄 테마")).toBeInTheDocument();
 });

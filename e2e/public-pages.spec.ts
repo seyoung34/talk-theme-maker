@@ -39,7 +39,7 @@ test.describe("공개 페이지", () => {
     await page.goto("/");
 
     const title = page.getByRole("heading", { level: 1 });
-    const result = page.getByRole("heading", { level: 2, name: "매일 여는 카톡이 달라져요" });
+    const result = page.getByRole("heading", { level: 2, name: "테마 예시" });
     await expect(title).toBeVisible();
     await expect(result).toBeVisible();
 
@@ -110,7 +110,7 @@ test.describe("템플릿 선택", () => {
     // E2E 서버는 Supabase를 비활성화하므로 공개 시스템 템플릿이 없을 수 있다.
     // 코드 base 템플릿을 갤러리 상품처럼 대신 노출하지 않는 것도 새 계약이다.
     const firstCard = templateCards(page).first();
-    const emptyState = page.getByText("현재 공개된 시스템 템플릿이 없습니다.");
+    const emptyState = page.getByText("공개된 템플릿이 없어요");
     await expect(firstCard.or(emptyState)).toBeVisible();
     if (await emptyState.isVisible()) return;
 

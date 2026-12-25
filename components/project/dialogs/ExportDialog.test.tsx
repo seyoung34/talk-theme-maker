@@ -50,6 +50,14 @@ it.each([[1, "테마 파일 받기"], [0, "크레딧 충전"]])("falls back to b
   expect(credits ? submit : buy).toHaveBeenCalledOnce();
 });
 
+it("skips the format picker when iOS has a single format", () => {
+  render(<ExportDialog isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
+    platform="ios" exportMode="ktheme" exportName="Theme" progressStep={0} elapsedSeconds={0}
+    accountState={null} isAccountLoading={false} onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()}
+    onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} />);
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+});
+
 it("keeps queued exports running when the dialog is closed without offering cancellation", () => {
   const onClose = vi.fn();
   render(<ExportDialog isExporting isExportQueued isPreparingExport={false} preparationError={null} downloadResult={null}
@@ -57,7 +65,7 @@ it("keeps queued exports running when the dialog is closed without offering canc
     accountState={null} isAccountLoading={false} onClose={onClose} onModeChange={vi.fn()} onNameChange={vi.fn()}
     onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} />);
   expect(screen.queryByRole("button", { name: /내보내기 취소|작업 취소/ })).toBeNull();
-  expect(screen.getByText(/이 창을 닫아도 계속 진행됩니다/)).toBeTruthy();
+  expect(screen.getByText(/닫아도 계속 만들어요/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "닫기" }));
   expect(onClose).toHaveBeenCalledOnce();
 });

@@ -16,7 +16,7 @@ describe("ExitConfirmDialog", () => {
       />,
     );
 
-    expect(screen.getByText("최근 변경 사항을 자동 저장한 뒤 종료합니다.")).toBeInTheDocument();
+    expect(screen.getByText("최근 변경 사항은 자동 저장돼요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "편집 종료하기" })).toBeEnabled();
   });
 

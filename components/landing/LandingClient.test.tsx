@@ -20,17 +20,16 @@ describe("landing interactions", () => {
     expect(assign).toHaveBeenCalledWith(destination);
     if (destination.startsWith("/login?")) expect(trackAnalyticsEvent).toHaveBeenCalledWith("landing_signup_cta_clicked", { destination: "login" });
   });
-  it("uses the correct Korean particle for each hero keyword", () => {
+  it("shows a fixed title that does not rotate", () => {
     vi.useFakeTimers();
     try {
-      render(<LandingClient />);
+      const { container } = render(<LandingClient />);
       const h1 = screen.getByRole("heading", { level: 1 });
-      expect(h1.textContent).toContain("캐릭터로");
-      act(() => { vi.advanceTimersByTime(3600); });
-      expect(h1.textContent).toContain("연인으로");
-      act(() => { vi.advanceTimersByTime(3600); });
-      expect(h1.textContent).toContain("반려동물로");
-      expect(h1.textContent).not.toMatch(/캐릭터으로|반려동물으로/);
+      expect(h1.textContent).toBe("내 사진으로 만드는 카톡 테마");
+      act(() => { vi.advanceTimersByTime(10_000); });
+      expect(h1.textContent).toBe("내 사진으로 만드는 카톡 테마");
+      expect(screen.getByTestId("hero-mockup")).toBeTruthy();
+      expect(container.querySelector('[data-testid="hero-opening"]')).toBeNull();
     } finally {
       vi.useRealTimers();
     }

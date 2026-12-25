@@ -104,8 +104,8 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
               테마 만들기
             </Link>
 
-            <Link href="/guide" aria-label="가이드 문서" aria-current={currentPath === "/guide" ? "page" : undefined} className={navLinkClassName(currentPath === "/guide")}>
-              <span className="sm:hidden">가이드</span><span className="hidden sm:inline">가이드 문서</span>
+            <Link href="/guide" aria-current={currentPath === "/guide" ? "page" : undefined} className={navLinkClassName(currentPath === "/guide")}>
+              가이드
             </Link>
 
             {/*
@@ -124,13 +124,13 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
                 </button>
               </Popover.Trigger>
               <Popover.Portal>
-                <Popover.Content align="end" sideOffset={10} collisionPadding={16} className="radix-popover-content z-50 w-[min(260px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface)] shadow-tt-dialog outline-none sm:w-[min(300px,calc(100vw-40px))]" aria-label="계정 메뉴">
+                <Popover.Content align="end" sideOffset={10} collisionPadding={16} className="radix-popover-content z-50 w-[min(260px,calc(100vw-32px))] overflow-hidden rounded-[var(--tt-radius-panel)] border border-[var(--tt-line)] bg-[var(--tt-surface)] shadow-tt-dialog outline-none sm:w-[min(300px,calc(100vw-40px))]" aria-label="계정 메뉴">
                   {session === null ? (
                     <div className="flex items-center gap-2 px-4 py-5 text-sm font-semibold text-[var(--tt-ink-muted)]" role="status"><LoaderCircle className="animate-spin text-[var(--tt-link)]" size={17} aria-hidden="true" />계정 확인 중</div>
                   ) : session.user ? (
                     <>
                       <div className="flex items-center gap-3 border-b border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-3.5">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--tt-ink)] text-[var(--tt-on-ink)] shadow-[0_6px_14px_rgba(0,0,0,0.12)]">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--tt-ink)] text-[var(--tt-on-ink)]">
                           <UserRound size={18} aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
@@ -149,8 +149,8 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
                     </>
                   ) : (
                     <div className="p-3">
-                      <div className="px-1 pb-3 pt-1"><p className="text-sm font-extrabold text-[var(--tt-ink)]">로그인이 필요해요</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--tt-ink-muted)]">크레딧과 Export 이력을 계정에서 관리하세요.</p></div>
-                      <Link href={currentPath && currentPath !== "/login" ? `/login?returnTo=${encodeURIComponent(currentPath)}` : "/login"} aria-current={currentPath === "/login" ? "page" : undefined} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tt-ink)] px-3 text-sm font-extrabold text-[var(--tt-on-ink)] shadow-[0_10px_22px_rgba(0,0,0,0.12)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={(event) => { setIsOpen(false); if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.location.pathname === "/login") return; event.preventDefault(); const target = `${window.location.pathname}${window.location.search}${window.location.hash}`; router.push(`/login?returnTo=${encodeURIComponent(target)}`); }}>
+                      <div className="px-1 pb-3 pt-1"><p className="text-sm font-extrabold text-[var(--tt-ink)]">로그인이 필요해요</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--tt-ink-muted)]">크레딧과 받은 파일을 확인할 수 있어요.</p></div>
+                      <Link href={currentPath && currentPath !== "/login" ? `/login?returnTo=${encodeURIComponent(currentPath)}` : "/login"} aria-current={currentPath === "/login" ? "page" : undefined} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--tt-ink)] px-3 text-sm font-extrabold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={(event) => { setIsOpen(false); if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || window.location.pathname === "/login") return; event.preventDefault(); const target = `${window.location.pathname}${window.location.search}${window.location.hash}`; router.push(`/login?returnTo=${encodeURIComponent(target)}`); }}>
                         <LogIn size={18} aria-hidden="true" />로그인 / 회원가입
                       </Link>
                     </div>
@@ -166,16 +166,15 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
       <Dialog.Root open={showSignOutConfirm} onOpenChange={(open) => { if (!isSigningOut) setShowSignOutConfirm(open); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[60] bg-[var(--tt-scrim)]" />
-          <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog outline-none" onOpenAutoFocus={(event) => { if (isSigningOut) event.preventDefault(); }} onEscapeKeyDown={(event) => { if (isSigningOut) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSigningOut) event.preventDefault(); }}>
-            <span className="mb-4 grid size-10 place-items-center rounded-xl bg-[var(--color-surface-low)]"><LogOut size={20} aria-hidden="true" /></span>
+          <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[var(--tt-radius-panel)] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog outline-none" onOpenAutoFocus={(event) => { if (isSigningOut) event.preventDefault(); }} onEscapeKeyDown={(event) => { if (isSigningOut) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSigningOut) event.preventDefault(); }}>
             <Dialog.Title className="text-xl font-extrabold">로그아웃할까요?</Dialog.Title>
-            <Dialog.Description className="mt-2 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">이 기기에서 로그아웃합니다. 크레딧과 Export 이력은 계정에 보관됩니다.</Dialog.Description>
+            <Dialog.Description className="mt-2 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">편집본은 이 브라우저에 그대로 남아요.</Dialog.Description>
             {signOutError ? <p className="mt-3 rounded-xl bg-[var(--color-error-container)] px-3 py-2 text-xs font-bold text-[var(--color-on-error-container)]" role="alert">{signOutError}</p> : null}
             <div className="mt-5 grid grid-cols-2 gap-2">
               <Dialog.Close asChild><button type="button" className="min-h-11 rounded-xl border border-[var(--color-outline-variant)] px-4 py-2.5 text-sm font-extrabold focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-55" disabled={isSigningOut}>취소</button></Dialog.Close>
               <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-inverse-surface)] px-4 py-2.5 text-sm font-extrabold text-[var(--color-inverse-on-surface)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-55" onClick={() => void signOut()} disabled={isSigningOut}>{isSigningOut ? <><LoaderCircle className="animate-spin" size={17} aria-hidden="true" />처리 중</> : "로그아웃"}</button>
             </div>
-            <Dialog.Close asChild><button type="button" className="absolute right-3 top-3 grid size-9 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:hidden" aria-label="닫기" disabled={isSigningOut}><X size={18} aria-hidden="true" /></button></Dialog.Close>
+            <Dialog.Close asChild><button type="button" className="absolute right-2 top-2 grid size-11 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:hidden" aria-label="닫기" disabled={isSigningOut}><X size={18} aria-hidden="true" /></button></Dialog.Close>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

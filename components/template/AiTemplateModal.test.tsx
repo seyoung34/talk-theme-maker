@@ -55,8 +55,8 @@ describe("AiTemplateModal", () => {
     expect(screen.getByLabelText("프롬프트")).toHaveValue(template.promptKo);
     expect(screen.getByRole("button", { name: "참고 사진 첨부 (0/4)" })).toBeEnabled();
     expect(screen.queryByText(/자동 환불/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "바로 생성하기" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "프롬프트 직접 수정하기" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "생성" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "입력창에서 편집" })).toBeEnabled();
     expect(await screen.findByText("생성 예상 1크레딧 · 보유 5크레딧")).toBeInTheDocument();
     expect(screen.queryByText(/자동 환불/)).not.toBeInTheDocument();
   });
@@ -85,7 +85,7 @@ describe("AiTemplateModal", () => {
     expect(screen.getByAltText("cat.png")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "참고 사진 첨부 (1/4)" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "바로 생성하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "생성" }));
     await waitFor(() => {
       expect(onGenerate).toHaveBeenCalledWith({
         concept: "삐뚤빼뚤한 손그림 고양이 테마",
@@ -117,7 +117,7 @@ describe("AiTemplateModal", () => {
     const file = new File(["img"], "rabbit.webp", { type: "image/webp" });
     fireEvent.change(fileInput, { target: { files: [file] } });
 
-    fireEvent.click(screen.getByRole("button", { name: "프롬프트 직접 수정하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "입력창에서 편집" }));
     expect(onEditPrompt).toHaveBeenCalledTimes(1);
     const call = onEditPrompt.mock.calls[0][0];
     expect(call.template).toBe(template);
@@ -208,6 +208,13 @@ describe("AiTemplateModal", () => {
     expect(document.body.style.overflow).toBe("auto");
     expect(trigger).toHaveFocus();
     trigger.remove();
+  });
+
+  it("does not open the keyboard by focusing the textarea on touch layouts", () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true })));
+    render(<AiTemplateModal template={aiPromptTemplates[0]} busy={false} error={null} onClose={vi.fn()} onGenerate={vi.fn(async () => true)} onEditPrompt={vi.fn()} />);
+    expect(screen.getByLabelText("프롬프트")).not.toHaveFocus();
+    expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
   });
 
   it("does not close on Escape when suppressDismiss, busy, or defaultPrevented", () => {
