@@ -124,6 +124,9 @@ When more than one worktree is active:
 Choose the smallest useful check set for the files changed; do not run the full suite by default.
 CI (`.github/workflows/ci.yml`) runs the full set on every PR, so local runs stay scoped to what you touched.
 
+- One PC runs every worktree and agent. Run heavy commands (full `npm test`, `npm run build`, `npm run cf:build`, `npm run test:e2e`) through the shared queue: `npm run heavy -- npm test`. It waits until no other heavy command is running, so allow for the wait in the command timeout. Scoped test files, single contract checks, and CI do not need it.
+- Within one session, run the full test suite, typecheck, lint, and build one after another. Overlapping them has repeatedly produced 5-second test timeouts unrelated to the change, followed by a second full run.
+- If a full run fails only with timeouts, rerun just the failed files alone before rerunning everything.
 - Docs, comments, or AGENTS-only changes: no build required.
 - Korean UI text changes: re-read touched lines as UTF-8 and run `npm run check:text`.
 - Slot metadata or iOS export mapping changes: `npm run check:ios-slots`.
