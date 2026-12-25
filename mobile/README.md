@@ -9,7 +9,7 @@ Install Node 22+, JDK 21 and Android SDK API 36 / Build Tools 36.0.0.
 From `mobile`: `npm ci`, `npm run sync`, `npm test`, `npm run check:policy`.
 From `mobile/android`: `./gradlew assembleDebug` or `./gradlew bundleRelease` (Windows: `gradlew.bat`).
 Set `ANDROID_HOME` or untracked `android/local.properties` to the SDK location.
-Release version is 1.0.0 (code 1); increment code for every Play upload.
+Release version is 1.0.1 (code 2); increment code for every Play upload.
 
 ## Signing and CI
 
