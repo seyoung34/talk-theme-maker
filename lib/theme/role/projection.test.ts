@@ -35,6 +35,7 @@ function fullRoleDraft(): RoleDraft {
 }
 
 describe("108 role 왕복", () => {
+  // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
   it("project → lift가 활성 플랫폼 role 값을 그대로 돌려준다(① lift(project(d,p),p,d)=d)", () => {
     const d = fullRoleDraft();
     for (const platform of platforms) {

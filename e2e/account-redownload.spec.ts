@@ -36,10 +36,19 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
 
     await page.goto("/account");
 
-    const row = page.locator("div", { hasText: "봄날 테마" }).last();
-    await expect(row.getByText("완료")).toBeVisible();
-
     const redownload = page.getByRole("button", { name: "다시 받기" });
+    const row = page.locator("#export-row-job-done");
+    // 파일 이름·번호·크레딧 같은 내부 정보는 보여 주지 않고, 버튼은 이름과 같은 줄 오른쪽 끝에 둔다.
+    await expect(row).not.toContainText(/spring\.apk|#7|APK|크레딧|완료/);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [rowBox, nameBox, buttonBox] = await Promise.all([row.boundingBox(), row.getByText("봄날 테마").boundingBox(), redownload.boundingBox()]);
+      expect(Math.abs(rowBox!.x + rowBox!.width - buttonBox!.x - buttonBox!.width)).toBeLessThanOrEqual(1);
+      expect(buttonBox!.x).toBeGreaterThanOrEqual(nameBox!.x + nameBox!.width);
+      expect(buttonBox!.y).toBeLessThan(nameBox!.y + nameBox!.height);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    }
+
     const firstDownload = page.waitForEvent("download");
     await redownload.click();
     await firstDownload;
@@ -57,7 +66,7 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
 
     await page.goto("/account");
 
-    await expect(page.getByText("보관 기간이 지나 결과 파일이 삭제됐습니다. 편집 화면에서 다시 내보내 주세요.")).toBeVisible();
+    await expect(page.getByText("보관 기간 지남")).toBeVisible();
     await expect(page.getByRole("button", { name: "다시 받기" })).toHaveCount(0);
   });
 
@@ -110,7 +119,7 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
     });
 
     await page.goto("/account");
-    await expect(page.getByText("APK 빌드")).toBeVisible();
+    await expect(page.getByText("만드는 중", { exact: true })).toBeVisible();
     // 계정 화면 진입 직후의 자동 확인은 작업을 끝내지 않고, 수동 확인에서만 정산하도록 구분한다.
     await expect.poll(() => statusCalls.length).toBeGreaterThan(0);
     const callsBeforeManualCheck = statusCalls.length;
@@ -118,13 +127,12 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
 
     await page.getByRole("button", { name: "상태 확인" }).click();
 
-    await expect(page.getByText("실패")).toBeVisible();
-    await expect(page.getByText("차감 없음")).toBeVisible();
+    await expect(page.getByText("실패 · 차감 없음")).toBeVisible();
     await expect.poll(() => statusCalls.length).toBeGreaterThan(callsBeforeManualCheck);
     expect(statusCalls[0]).toContain("jobId=job-stuck");
   });
 
-  test("진행 중인 iOS 작업은 같은 백그라운드 안내와 iOS 단계 문구를 보여 준다", async ({ page }) => {
+  test("진행 중인 iOS 작업은 같은 백그라운드 안내와 진행 상태를 보여 준다", async ({ page }) => {
     await mockAccountMe(page, () =>
       createMeResponse([
         createExportJob({ id: "job-ios-pending", platform: "ios", export_mode: "ktheme", status: "pending", stage: "building", completed_at: null }),
@@ -136,8 +144,8 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
 
     await page.goto("/account");
 
-    await expect(page.getByText("iOS 파일 생성")).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "백그라운드에서 생성 중입니다." })).toBeVisible();
+    await expect(page.getByText("만드는 중", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "파일을 만들고 있어요" })).toBeVisible();
     await expect(page.getByRole("button", { name: "상태 확인" })).toBeVisible();
   });
 
@@ -148,7 +156,7 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
 
     await page.goto("/account");
 
-    await expect(page.getByText("iOS 결과 파일은 서버에 보관하지 않습니다. 내려받은 파일을 기기에 보관해 주세요.")).toBeVisible();
+    await expect(page.getByText("서버 보관 안 함")).toBeVisible();
     await expect(page.getByRole("button", { name: "다시 받기" })).toHaveCount(0);
   });
 
@@ -158,6 +166,6 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
     await page.goto("/account");
 
     await expect(page.getByRole("heading", { level: 1, name: "마이페이지" })).toBeVisible();
-    await expect(page.getByText("아직 받은 테마 파일이 없습니다.")).toBeVisible();
+    await expect(page.getByText("아직 받은 파일이 없어요")).toBeVisible();
   });
 });

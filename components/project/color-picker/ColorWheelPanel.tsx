@@ -115,7 +115,7 @@ export function ColorWheelPanel({ value, label, onChange, suggestions = [], mixe
             ) : null)}
             {showHex || EyeDropper ? (
               <div className="flex items-start justify-end gap-2">
-                {EyeDropper ? <button type="button" aria-label="화면에서 색 고르기" onClick={() => void pickFromScreen()} className="grid size-10 place-items-center rounded-lg border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet"><Pipette size={17} aria-hidden="true" /></button> : null}
+                {EyeDropper ? <button type="button" aria-label="화면에서 색 고르기" onClick={() => void pickFromScreen()} className="grid size-11 place-items-center rounded-lg border border-tt-line bg-tt-surface text-tt-ink hover:bg-tt-surface-quiet"><Pipette size={17} aria-hidden="true" /></button> : null}
                 {showHex ? <HexField label="색상 코드 직접 입력" value={external} mixed={mixed} normalize={normalizeHex} onCommit={(hex) => change(parseColor(hex))} /> : null}
               </div>
             ) : null}

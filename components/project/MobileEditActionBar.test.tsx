@@ -5,6 +5,7 @@ import { MobileEditActionBar } from "@/components/project/MobileEditActionBar";
 afterEach(cleanup);
 
 describe("MobileEditActionBar", () => {
+  // @good-test 2026-12-12 로컬: components/project/MobileEditorMenu.tsx의 실수를 잡아냈다.
   it("shows the template context and every global action while the sheet is collapsed", () => {
     const onBack = vi.fn();
     const onSave = vi.fn();
@@ -27,10 +28,14 @@ describe("MobileEditActionBar", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "편집 종료" }));
-    fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
-    fireEvent.click(screen.getByRole("button", { name: "내 템플릿으로 저장" }));
-    fireEvent.click(screen.getByRole("button", { name: "편집 메뉴" }));
-    fireEvent.click(screen.getByRole("button", { name: "내보내기" }));
+    const trigger = screen.getByRole("button", { name: "편집 메뉴" });
+    for (const name of ["내 템플릿으로 저장", "다운로드"]) {
+      fireEvent.click(trigger);
+      const item = screen.getByRole("button", { name });
+      item.focus();
+      fireEvent.click(item);
+      expect(trigger).toHaveFocus();
+    }
 
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -38,6 +43,7 @@ describe("MobileEditActionBar", () => {
     expect(screen.getByText("메론소다")).toBeInTheDocument();
   });
 
+  // @good-test 2026-12-12 로컬: components/project/MobileEditorMenu.tsx의 실수를 잡아냈다.
   it("leaves the band out of the tab order once the sheet takes over", () => {
     render(
       <MobileEditActionBar
@@ -112,5 +118,6 @@ it("adds a hidden AI action outside the tab order", () => {
   const button = screen.getByLabelText("AI 생성 중");
   expect(button).toHaveAttribute("tabindex", "-1");
   expect(button).toHaveClass("size-11");
-  expect(button.querySelector("span")).toHaveClass("motion-safe:animate-pulse");
+  expect(button.querySelector('[data-ai-status="busy"]')).toHaveClass("motion-safe:animate-spin");
+  expect(button.querySelector(".bg-red-500")).toBeNull();
 });

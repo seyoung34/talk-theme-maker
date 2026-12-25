@@ -112,7 +112,7 @@ export function useEditorSessionPersistence({
   // 활성 플랫폼은 변경 감지(draftSignature)에는 넣지 않지만, 새로고침 뒤에 같은 플랫폼으로 돌아오도록 자동 저장 시점에는 반영한다.
   const aiProjectSignature = useMemo(() => JSON.stringify(aiProject), [aiProject]);
   const autosaveSignature = roleDraft ? `${draftSignature}|${platform}` : draftSignature;
-  const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave } = useEditorAutosave({
+  const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave, rebaseAutosave } = useEditorAutosave({
     // 관리자 시스템 템플릿 편집은 자동저장하지 않고 명시적 저장만 허용한다.
     arm: isAdminMode ? { state: "pending" } : autosaveArm,
     mode,
@@ -154,8 +154,9 @@ export function useEditorSessionPersistence({
   const resetBaseline = useCallback((signature: string) => {
     savedSignatureRef.current = signature;
     setHasUnsavedChanges(false);
-    resetAutosave();
-  }, [resetAutosave]);
+    // 갤러리에서 "새로 시작"을 골랐어도 첫 편집 전까지는 기존 최근 작업을 지우지 않는다.
+    rebaseAutosave();
+  }, [rebaseAutosave]);
 
   // 기준선은 부트스트랩이 끝난 뒤에 잡는다. 템플릿을 불러오는 동안의 초안 변경은 사용자 편집이 아니므로 경고 대상이 아니다.
   useEffect(() => {

@@ -63,6 +63,7 @@ it("직접 상태에서 자동 복귀와 전체 맞춤을 실행한다", () => {
   expect(onApplyAutoColorToAll).toHaveBeenCalledOnce();
 });
 
+// @good-test 2026-12-04 로컬: components/project/projectImporterHelpers.ts의 실수를 잡아냈다.
 it("투명도 미지원 플랫폼에서는 투명도 슬라이더를 숨긴다", () => {
   const { slot: iosSlot } = renderPanel(false, "ios");
   expect(screen.getByRole("textbox", { name: `${iosSlot.label} 색상 코드` })).toBeTruthy();
@@ -74,17 +75,17 @@ it.each(["android", "ios"] as const)("desktop background toggle disables all fou
  for (const role of ["main_background", "chat_background", "passcode_background", "tab_background_image"]) {
   const { onSelectCandidate, slot } = renderPanel(false, platform, role);
   expect(screen.queryByRole("button", { name: /이미지 사용 안 함/ })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "색상으로 설정" }));
+  fireEvent.click(screen.getByRole("button", { name: "색상" }));
   expect(onSelectCandidate).toHaveBeenCalledWith(slot, disabledImageCandidateId);
-  fireEvent.click(screen.getByRole("button", { name: "이미지로 설정" }));
-  expect(screen.getByRole("button", { name: "이미지로 설정" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "이미지" }));
+  expect(screen.getByRole("button", { name: "이미지" })).toHaveAttribute("aria-pressed", "true");
   cleanup();
  }
 });
 
 it("keeps iOS header color editing independent from the main background image", () => {
   const { onSelectCandidate, onColorChange, slot } = renderPanel(false, "ios", "main_background_color");
-  expect(screen.queryByRole("button", { name: "색상으로 설정" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "색상" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: `${slot.label} 색상 코드` }), { target: { value: "#112233" } });
   expect(onColorChange).toHaveBeenCalledWith(slot, expect.any(String));
   expect(onSelectCandidate).not.toHaveBeenCalled();
@@ -92,7 +93,7 @@ it("keeps iOS header color editing independent from the main background image", 
 
 it("desktop background color mode renders the desktop ColorEditor, not the mobile controls", () => {
   const { slot } = renderPanel(false, "android", "chat_background");
-  fireEvent.click(screen.getByRole("button", { name: "색상으로 설정" }));
+  fireEvent.click(screen.getByRole("button", { name: "색상" }));
   const colorSlot = getThemeSlots("android").find((item) => item.role === "chat_background_color")!;
   expect(screen.getByRole("heading", { name: colorSlot.label })).toBeTruthy();
   expect(screen.getByRole("radiogroup", { name: `${colorSlot.label} 색상 모드` })).toBeTruthy();

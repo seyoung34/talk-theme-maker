@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getInitialPreviewSlotIds } from "@/components/project/hooks/useEditorBootstrap";
+import { getInitialPreviewSlotIds } from "@/components/project/initialPreviewSlots";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { getThemeSlots } from "@/lib/theme/templates";
 

@@ -1,4 +1,4 @@
-import type { CreditLedgerEntryDto, CreditLedgerType } from "@/lib/billing/apiTypes";
+import type { CreditLedgerEntryDto, CreditLedgerType, SignupBonusDto } from "@/lib/billing/apiTypes";
 
 /**
  * 크레딧 내역을 사람이 읽는 형태로.
@@ -29,9 +29,16 @@ export type CreditLedgerDescription = {
   readonly tone: CreditLedgerTone;
 };
 
-export function describeCreditLedgerEntry(entry: Pick<CreditLedgerEntryDto, "type" | "amount">): CreditLedgerDescription {
+export function describeCreditLedgerEntry(entry: Pick<CreditLedgerEntryDto, "type" | "amount"> & { created_at?: string }, signupBonus?: SignupBonusDto | null): CreditLedgerDescription {
   const tone: CreditLedgerTone = entry.amount < 0 ? "debit" : "credit";
-  return { label: getCreditLedgerLabel(entry.type, entry.amount), tone };
+  const label = signupBonus && isSignupBonusEntry(entry, signupBonus) ? "가입 혜택" : getCreditLedgerLabel(entry.type, entry.amount);
+  return { label, tone };
+}
+
+/** 가입 혜택의 수령 기록과 원장은 한 트랜잭션에서 쓰이므로 시각과 수량이 같다. `reason`은 보지 않는다. */
+function isSignupBonusEntry(entry: Pick<CreditLedgerEntryDto, "type" | "amount"> & { created_at?: string }, bonus: SignupBonusDto): boolean {
+  if (entry.type !== "promotion" || entry.amount !== bonus.creditsGranted || !entry.created_at) return false;
+  return Math.abs(Date.parse(entry.created_at) - Date.parse(bonus.claimedAt)) < 1000;
 }
 
 function getCreditLedgerLabel(type: CreditLedgerType, amount: number): string {

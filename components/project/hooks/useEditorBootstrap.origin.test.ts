@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -157,7 +158,8 @@ describe("useEditorBootstrap 시스템 템플릿 출처 복원", () => {
     renderHook(() => useEditorBootstrap(options as never));
     await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
     expect(options.onTemplateAiRestored).not.toHaveBeenCalled();
-    expect(options.setNotice).toHaveBeenLastCalledWith(expect.objectContaining({ tone: "success" }));
+    expect(options.onRestored).toHaveBeenCalled();
+    expect(options.setNotice).not.toHaveBeenCalled();
   });
   it("내 템플릿을 열면 레코드의 출처 bundle을 복원한다", async () => {
     takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1", editMode: "user" });

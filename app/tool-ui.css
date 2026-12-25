@@ -26,8 +26,6 @@
 .tt-header-generation-track { display: block; width: min(180px, 100%); height: 6px; margin-inline: auto; border-radius: 999px; overflow: hidden; background: var(--tt-line); }
 .tt-header-generation-bar { display: block; width: 38%; height: 100%; background: currentColor; animation: tt-header-generation-slide 1.3s ease-in-out infinite; }
 @keyframes tt-header-generation-slide { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
-.tt-rail-badge-ping { animation: tt-rail-ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite; }
-@keyframes tt-rail-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
 
 /* AI side panel (ported from factory-v2 AssetDrawer + AssetGallery using tt-* tokens) */
 .tt-auto-scrollbar { scrollbar-gutter: stable; overflow-x: hidden; }
@@ -45,22 +43,24 @@
 /* 데스크톱의 고정 적용 영역은 아래 여백이 있으면 그 틈으로 내용이 비친다. */
 .tt-ai-drawer:not(.tt-ai-drawer-mobile) { padding-bottom: 0; }
 .tt-ai-request { display: grid; justify-items: end; margin: 0 0 16px; }
-.tt-ai-request-bubble { max-width: 88%; margin-left: auto; padding: 11px 15px; border-radius: 20px 20px 6px 20px; color: var(--tt-ink); background: var(--tt-choice-slot-selected); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; outline-offset: 3px; }
+.tt-ai-request-bubble { max-width: 88%; margin-left: auto; padding: 10px 12px; border-radius: 12px; color: var(--tt-ink); background: var(--tt-choice-slot-selected); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; outline-offset: 3px; }
+/* The prompt bubble ends the thread (only the screen-reader tail follows): keep it apart from the progress box below. */
+.tt-ai-thread > .tt-ai-request-bubble:nth-last-child(2) { margin-bottom: 16px; }
 .tt-ai-request-time { margin: 5px 6px 0 0; color: var(--tt-ink-muted); font-size: 11px; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(-3px); transition: opacity 220ms ease, transform 420ms var(--tt-ease-layout); }
 .tt-ai-request:hover .tt-ai-request-time, .tt-ai-request:focus-within .tt-ai-request-time { opacity: 1; transform: none; }
 
-.tt-ai-reply { max-width: 95%; margin: 0 0 12px; padding: 13px 15px; border-radius: 6px 18px 18px 18px; color: var(--tt-ink); background: var(--tt-field); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.tt-ai-reply { max-width: 95%; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; color: var(--tt-ink); background: var(--tt-field); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
 .tt-ai-reply strong { font-size: 12px; font-weight: 700; }
 .tt-ai-reply p { margin: 6px 0 0; white-space: pre-wrap; }
 .tt-ai-issue-reply { border: 1px solid var(--tt-line-strong); background: var(--tt-surface-quiet); }
 
-.tt-ai-agent { max-width: 95%; margin: 0 0 22px; padding: 13px 14px 12px; border: 1px solid var(--tt-line); border-radius: 6px 18px 18px 18px; background: var(--tt-field); }
+.tt-ai-agent { max-width: 95%; margin: 0 0 16px; padding: 10px 12px; border-radius: 12px; background: var(--tt-field); }
 .tt-ai-agent-heading { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--tt-ink); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .tt-ai-agent-heading:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 4px; }
 .tt-ai-agent-heading-text { display: grid; flex: 1; min-width: 0; gap: 2px; }
-.tt-ai-agent-chevron { flex: none; width: 16px; height: 16px; transition: transform .25s ease; }
+.tt-ai-agent-chevron { flex: none; width: 16px; height: 16px; transition: transform var(--tt-duration-panel) var(--tt-ease-layout); }
 .tt-ai-agent-heading[aria-expanded="false"] .tt-ai-agent-chevron { transform: rotate(-90deg); }
-.tt-ai-agent-details { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .25s ease, opacity .2s ease; }
+.tt-ai-agent-details { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows var(--tt-duration-panel) var(--tt-ease-layout), opacity var(--tt-duration-panel) var(--tt-ease-layout); }
 .tt-ai-agent-details[data-expanded="false"] { grid-template-rows: 0fr; opacity: 0; }
 .tt-ai-agent-details > div { min-height: 0; overflow: hidden; }
 .tt-ai-agent-spark { color: var(--tt-ink); font-size: 17px; line-height: 1; display: inline-flex; align-items: center; }
@@ -86,7 +86,7 @@
 .tt-ai-composer-attach { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--tt-ink-soft); padding: 0 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
 .tt-ai-composer-attach:focus-within { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-ai-composer-attach:hover { background: var(--tt-surface-quiet); color: var(--tt-ink); }
-.tt-ai-composer-go { display: grid; width: 30px; height: 30px; flex: none; place-items: center; margin-left: auto; padding: 0; border: 0; border-radius: 50%; color: var(--tt-surface); background: var(--tt-ink); cursor: pointer; }
+.tt-ai-composer-go { display: grid; width: 36px; height: 36px; flex: none; place-items: center; margin-left: auto; padding: 0; border: 0; border-radius: 50%; color: var(--tt-surface); background: var(--tt-ink); cursor: pointer; }
 .tt-ai-composer-go:disabled { opacity: .35; cursor: default; }
 .tt-ai-composer-go svg { width: 15px; height: 15px; }
 .tt-ai-composer-go .tt-ai-spinner { animation: tt-ai-spin .8s linear infinite; }
@@ -151,7 +151,6 @@
   .tt-ai-agent-details, .tt-ai-agent-chevron, .tt-ai-request-time { transition: none; }
   .tt-ai-agent-spark.is-active, .tt-ai-agent-steps li[data-status="running"] .tt-ai-agent-icon svg, .tt-ai-composer-go .tt-ai-spinner { animation: none; }
   .tt-header-generation-bar { animation: none; transform: translateX(80%); }
-  .tt-rail-badge-ping { animation: none; opacity: 0; }
 }
 
 /* Preview controls keep their theme fills; an inset outline signals a selectable target. */
@@ -197,7 +196,7 @@
 .tt-press,
 [data-platform-toggle] [aria-pressed] {
   transition:
-    transform var(--tt-time-press-return) var(--tt-ease-quick),
+    transform var(--tt-time-press-return) cubic-bezier(.2,0,0,1),
     color var(--tt-time-feedback) var(--tt-ease-standard),
     background-color var(--tt-time-feedback) var(--tt-ease-standard),
     border-color var(--tt-time-feedback) var(--tt-ease-standard),
@@ -224,22 +223,22 @@
  */
 @keyframes tt-dialog-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tt-dialog-overlay-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes tt-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes tt-dialog-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes tt-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.98); } }
 @keyframes tt-float-in { from { opacity: 0; transform: translate(var(--tt-from-x, 0), var(--tt-from-y, 0)) scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes tt-float-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.97); } }
 
-.radix-dialog-overlay[data-state="open"] { animation: tt-dialog-overlay-in var(--tt-time-small-enter) var(--tt-ease-out); }
+.radix-dialog-overlay[data-state="open"] { animation: tt-dialog-overlay-in var(--std) var(--tt-ease-out); }
 .radix-dialog-overlay[data-state="closed"] { animation: tt-dialog-overlay-out var(--tt-time-dialog-exit) var(--tt-ease-exit) forwards; }
-.radix-dialog-content[data-state="open"] { animation: tt-dialog-in var(--tt-time-panel-enter) var(--tt-ease-panel) both; }
+.radix-dialog-content[data-state="open"] { animation: tt-dialog-in var(--std) cubic-bezier(.2,0,0,1) both; }
 .radix-dialog-content[data-state="closed"] { animation: tt-dialog-out var(--tt-time-dialog-exit) var(--tt-ease-exit) forwards; }
 
 /*
- * Hand-built dialogs (exit / save / external-browser notice) are not Radix: they mount and unmount
+ * Hand-built dialogs (exit / external-browser notice) are not Radix: they mount and unmount
  * with their parent, so only the enter animation applies. Same motion as the Radix ones.
  */
-.tt-dialog-overlay { animation: tt-dialog-overlay-in var(--tt-time-small-enter) var(--tt-ease-out); }
-.tt-dialog-card { animation: tt-dialog-in var(--tt-time-panel-enter) var(--tt-ease-panel) both; }
+.tt-dialog-overlay { animation: tt-dialog-overlay-in var(--std) var(--tt-ease-out); }
+.tt-dialog-card { animation: tt-dialog-in var(--std) cubic-bezier(.2,0,0,1) both; }
 
 .radix-popover-content,
 .radix-tooltip-content {
@@ -330,19 +329,20 @@
   transition: background-color var(--tt-duration-panel), box-shadow var(--tt-duration-panel);
 }
 .tt-editor-choice.tt-press {
-  transition: transform var(--tt-time-press-return) var(--tt-ease-quick), color var(--tt-time-feedback) var(--tt-ease-standard), background-color var(--tt-time-feedback) var(--tt-ease-standard), box-shadow var(--tt-time-feedback) var(--tt-ease-standard), opacity var(--tt-time-feedback) var(--tt-ease-standard);
+  transition: transform var(--tt-time-press-return) cubic-bezier(.2,0,0,1), color var(--tt-time-feedback) var(--tt-ease-standard), background-color var(--tt-time-feedback) var(--tt-ease-standard), box-shadow var(--tt-time-feedback) var(--tt-ease-standard), opacity var(--tt-time-feedback) var(--tt-ease-standard);
 }
 .tt-editor-choice.tt-press:active { transition-duration: var(--tt-time-press); transition-timing-function: var(--tt-ease-out); }
 .tt-editor-choice:hover { background-color: var(--tt-choice-hover); }
 .tt-editor-choice[aria-pressed="true"], .tt-editor-choice[aria-current="page"] {
   background-color: var(--tt-choice-selected);
 }
+/* 화면·그룹·요소 선택은 모두 외곽선 없이 같은 배경색으로 채운다. */
+.tt-section-choice[aria-current="page"], .tt-group-choice[aria-pressed="true"] { background-color: var(--tt-choice-slot-selected); }
 /* Let the animated rail indicator remain visible once it has measured its target. */
 [data-indicator-ready] > .tt-editor-choice[aria-current="page"] { background-color: transparent; }
 [data-indicator-ready] > .tt-editor-choice[aria-pressed="true"][data-indicator-active] { background-color: transparent; }
-.tt-section-indicator { background: var(--tt-choice-selected); box-shadow: var(--tt-shadow-selection); }
-.tt-group-indicator { background: #d4d4d4; box-shadow: none; }
-[data-theme="dark"] .tt-group-indicator { background: #3a3a3a; box-shadow: none; }
+.tt-section-indicator-bottom { background: linear-gradient(var(--accent), var(--accent)) center bottom / 24px 2px no-repeat; }
+.tt-section-indicator, .tt-group-indicator { background: var(--tt-choice-slot-selected); }
 .tt-slot-choice[aria-pressed="true"] { background: var(--tt-choice-slot-selected); animation: tt-slot-selected var(--tt-time-small-enter) var(--tt-ease-snappy); }
 @keyframes tt-slot-selected { from { transform: scale(.98); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tt-slot-choice[aria-pressed="true"] { animation: none; } }
@@ -354,14 +354,14 @@
   font-weight: 700;
 }
 .tt-editor-button, .tt-editor-button-secondary { padding: 0 12px; font-size: 12px; }
-.tt-editor-button { background: var(--tt-ink); color: white; }
-.tt-editor-button-secondary { border: 1px solid var(--tt-line-strong); background: white; color: var(--tt-ink); }
+.tt-editor-button { background: var(--accent); color: var(--tt-on-ink); }
+.tt-editor-button-secondary { border: 1px solid var(--tt-line-strong); background: var(--bg-surface); color: var(--text-primary); }
 .tt-editor-icon { width: 40px; color: var(--tt-ink-soft); }
 .tt-editor-button:hover:enabled { background: var(--tt-ink-soft); }
 .tt-editor-button-secondary:hover:enabled, .tt-editor-icon:hover { background: var(--tt-surface-quiet); }
 .tt-editor-button:focus-visible, .tt-editor-button-secondary:focus-visible, .tt-editor-icon:focus-visible, .tt-editor-input:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-editor-button:disabled, .tt-editor-button-secondary:disabled { opacity: .45; cursor: not-allowed; }
-.tt-editor-input { height: 40px; border: 1px solid var(--tt-line-strong); border-radius: var(--tt-radius-control); background: white; }
+.tt-editor-input { height: 40px; border: 1px solid var(--tt-line-strong); border-radius: var(--tt-radius-control); background: var(--bg-surface); }
 .tt-edit-scroll, .tt-edit-scroll * {
   scrollbar-width: auto !important;
   scrollbar-color: auto !important;
@@ -394,34 +394,34 @@
 .tt-thin-scroll:hover::-webkit-scrollbar-thumb,
 .tt-thin-scroll:active::-webkit-scrollbar-thumb { background-color: var(--tt-ink-muted) !important; }
 .preview-phone-shell {
-  border: 2px solid #818a95;
-  border-radius: 42px;
+  border: calc(2 * var(--phone-unit, 1px)) solid #818a95;
+  border-radius: calc(42 * var(--phone-unit, 1px));
   background: linear-gradient(145deg, #d7dbe0 0%, #737c87 10%, #20252b 21%, #353c45 78%, #b5bbc2 100%);
   box-shadow: 0 20px 42px #17233430, 0 3px 8px #10182038, inset 0 1px 1px #ffffffa6, inset 0 0 0 2px #090b0d;
 }
 .preview-phone-shell::before, .preview-phone-shell::after {
   position: absolute;
   z-index: 2;
-  width: 3px;
+  width: calc(3 * var(--phone-unit, 1px));
   content: "";
 }
 .preview-phone-shell::before {
-  top: 23%; left: -4px; height: 38px;
+  top: 23%; left: calc(-4 * var(--phone-unit, 1px)); height: calc(38 * var(--phone-unit, 1px));
   border-radius: 3px 0 0 3px;
   background: linear-gradient(90deg, #656d76, #c2c7cd);
-  box-shadow: 0 53px 0 -0.2px #929aa3;
+  box-shadow: 0 calc(53 * var(--phone-unit, 1px)) 0 -0.2px #929aa3;
 }
 .preview-phone-shell::after {
-  top: 30%; right: -4px; height: 58px;
+  top: 30%; right: calc(-4 * var(--phone-unit, 1px)); height: calc(58 * var(--phone-unit, 1px));
   border-radius: 0 3px 3px 0;
   background: linear-gradient(90deg, #c2c7cd, #626a73);
-  box-shadow: 0 70px 0 -0.2px #8d959e;
+  box-shadow: 0 calc(70 * var(--phone-unit, 1px)) 0 -0.2px #8d959e;
 }
 
-.tt-ai-drawer-mobile { width: 100%; min-width: 0; padding: 12px; }
+.tt-ai-drawer-mobile { overscroll-behavior-y: contain; width: 100%; min-width: 0; padding: 12px; }
 .tt-ai-drawer-mobile button, .tt-ai-drawer-mobile label { min-height: 44px; }
 .tt-ai-drawer-mobile .tt-ai-composer { position: static; bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); z-index: 1; }
-.tt-ai-drawer-mobile .tt-ai-composer-go { width: 44px; height: 44px; }
+.tt-ai-drawer-mobile .tt-ai-composer-go, .tt-ai-drawer-mobile .tt-ai-composer-attach { width: 44px; height: 44px; }
 .tt-ai-drawer-mobile textarea, .tt-ai-drawer-mobile input { font-size: 16px; min-width: 0; }
 .tt-ai-drawer-mobile select { font-size: 16px; min-height: 44px; }
 .tt-ai-drawer-mobile .tt-ai-reference-remove { min-height: 16px; }
@@ -432,6 +432,37 @@
 
 @keyframes tt-editor-arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) { [data-editor-entry] { animation: tt-editor-arrive 550ms var(--tt-ease-layout) backwards; } }
+
+/*
+ * /template → /edit phone transition (components/template/phoneTransition.ts). `data-phone-transition` is on <html> only while a
+ * transition runs, so direct visits, reloads and resumes keep the normal entrance. The layer sits below dialogs (z 100+).
+ */
+.tt-phone-transition-layer { position: fixed; inset: 0; z-index: 95; overflow: hidden; pointer-events: none; }
+.tt-phone-transition-layer:empty, .tt-phone-transition-status:empty { display: none; }
+/*
+ * Fades in over the page being left and shows the editor skeleton (components/project/EditorSkeleton.tsx) until the editor is ready;
+ * phoneTransition.ts then fades it out over the real controls.
+ */
+/* 100vw: the page being left may show a classic scrollbar that /edit does not have, which would shift the measured phone slot. */
+[data-phone-transition-scrim] { position: absolute; inset: 0 auto 0 0; width: 100vw; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 240ms ease-out; }
+/* The travelling phone lands here, so the placeholder would be a second phone. */
+html[data-phone-transition] [data-editor-skeleton-phone] { visibility: hidden; }
+@keyframes tt-phone-scrim-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-phone-transition-scrim] { animation: none; } }
+[data-phone-transition-box] { position: absolute; transform-origin: 0 0; will-change: transform; }
+[data-phone-transition-phone], [data-phone-transition-phone] * { animation: none !important; transition: none !important; }
+[data-phone-transition-source] { opacity: 0 !important; }
+.tt-phone-transition-status, .tt-editor-loading-status { position: fixed; z-index: 96; top: max(18px, env(safe-area-inset-top)); left: 50%; margin: 0; padding: 8px 14px; transform: translateX(-50%); border-radius: 999px; background: var(--tt-ink); color: var(--tt-on-ink); font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+/* The arriving phone must not move while it is measured. */
+html[data-phone-transition] [data-editor-entry] { animation: none; }
+html[data-phone-transition] :is([data-preview-frame], [data-editor-preview-area], [data-editor-sheet], [data-mobile-scaled-preview] > div, [data-mobile-scaled-preview] > div > div) { transition: none !important; }
+html:is([data-phone-transition="flying"], [data-phone-transition="waiting"], [data-phone-transition="arriving"]) [data-editor-entry] :is([data-preview-frame], .preview-selection-motion > [role="status"]) { opacity: 0; }
+/* The transition layer already shows the same skeleton. A second one underneath would shine through while it fades. */
+html[data-phone-transition] [data-editor-loading] { visibility: hidden; }
+
+.tt-editor-skeleton-block { animation: tt-editor-skeleton-pulse 1.8s ease-in-out infinite; }
+@keyframes tt-editor-skeleton-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .tt-editor-skeleton-block { animation: none; } }
 
 .tt-ai-ready-callout { transform-origin: left 18px; animation: tt-ai-ready-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 .tt-ai-ready-callout[data-placement="below"] { transform-origin: right top; }
@@ -476,5 +507,14 @@
 :root { --tt-dvh: 100vh; }
 @supports (height: 100dvh) { :root { --tt-dvh: 100dvh; } }
 
-/* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. */
-html:has(.tt-edit-scroll), html:has(.tt-edit-scroll) body { overscroll-behavior-y: none; }
+/* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. `/template`에 숨겨 둔 준비 화면 원본(PhoneTransitionHost)은 편집기가 아니다. */
+html:has(.tt-edit-scroll:not([hidden] *)), html:has(.tt-edit-scroll:not([hidden] *)) body { overscroll-behavior-y: none; }
+
+.tt-display { font: var(--tt-type-display) var(--font-display); letter-spacing: -.035em; }
+.tt-h1 { font: var(--tt-type-h1) var(--font-display); letter-spacing: -.03em; }
+.tt-h2 { font: var(--tt-type-h2) var(--font-display); letter-spacing: -.025em; }
+@layer components {
+  .tt-caption { font: var(--tt-type-caption) var(--font-body); letter-spacing: 0; }
+}
+.tt-wrap { overflow-wrap: anywhere; }
+.tt-code { font-family: ui-monospace, Consolas, monospace; }

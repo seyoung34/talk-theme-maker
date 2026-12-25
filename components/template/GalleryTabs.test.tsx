@@ -19,7 +19,7 @@ function Harness({ ai = true }) {
 it("keeps tab order, ARIA selection and wrapping keyboard navigation", () => {
   render(<Harness />);
   const tabs = screen.getAllByRole("tab");
-  expect(tabs.map(t => t.textContent)).toEqual(["테마 템플릿", "AI 테마 생성 템플릿", "내 템플릿"]);
+  expect(tabs.map(t => t.textContent)).toEqual(["기본", "AI 생성", "내 템플릿"]);
   fireEvent.keyDown(tabs[0], { key: "End" });
   expect(tabs[2]).toHaveAttribute("aria-selected", "true");
   expect(tabs[2]).toHaveFocus();

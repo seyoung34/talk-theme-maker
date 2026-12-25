@@ -75,6 +75,10 @@ export type ThemeStartPayload = {
    * resume은 최근 작업을 즉시 복원하고, replace는 첫 실제 편집 전까지 기존 최근 작업을 보존한다.
    */
   autosaveAction?: "resume" | "replace";
+  /**
+   * 같은 탭의 메모리에 둔 준비물(`templateStartHandoff`)을 찾는 일회성 ID. 1회성 payload에만 있고 편집 세션에는 남기지 않는다.
+   */
+  handoffId?: string;
 };
 
 export type ThemeSlotCandidate = {

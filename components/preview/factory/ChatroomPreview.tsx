@@ -29,6 +29,7 @@ export function ChatroomPreview({
   compactScrollEnd = false,
   messageTexts,
   onMessageTextChange,
+  onSceneSettled,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -45,6 +46,8 @@ export function ChatroomPreview({
   /** 넘기지 않으면 컴포넌트 안에서만 문구를 보관한다. */
   messageTexts?: ChatMessageTexts;
   onMessageTextChange?: (messageIndex: number, text: string | undefined) => void;
+  /** 배경·프로필·말풍선을 모두 받아(실패 포함) 캔버스에 그렸는지 알린다. */
+  onSceneSettled?: (settled: boolean) => void;
 }) {
   const [localTexts, setLocalTexts] = useState<ChatMessageTexts>({});
   const texts = messageTexts ?? localTexts;
@@ -88,6 +91,7 @@ export function ChatroomPreview({
     iosInputBarAppearance,
     compactScrollEnd,
     messageTexts: texts,
+    onSceneSettled,
   });
 
   return (

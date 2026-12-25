@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppBack } from "@/components/runtime/useAppBack";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Moon, Sun, X } from "lucide-react";
@@ -54,7 +55,6 @@ type ColorThemeId = "default";
 type ColorThemeOption = {
   id: ColorThemeId;
   label: string;
-  description: string;
   swatches: readonly [string, string, string];
 };
 
@@ -62,7 +62,6 @@ const COLOR_THEME_OPTIONS: readonly ColorThemeOption[] = [
   {
     id: "default",
     label: "기본",
-    description: "TalkTheme 기본 중립 팔레트",
     swatches: ["#ffffff", "#f5f5f5", "#171717"],
   },
 ];
@@ -108,6 +107,8 @@ export function AiSettingsModal({
       requestAnimationFrame(() => target.focus());
     }
   }, [onClose]);
+
+  useAppBack(open, close);
 
   useEffect(() => {
     if (!open) return;
@@ -176,7 +177,7 @@ export function AiSettingsModal({
     <AnimatePresence>
       {open ? (
         <motion.div
-          className="fixed inset-0 z-[100] grid place-items-center overflow-clip bg-black/30 p-4 backdrop-blur-[6px]"
+          className="fixed inset-0 z-[100] grid place-items-center overflow-clip bg-[var(--tt-scrim)] p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -191,10 +192,10 @@ export function AiSettingsModal({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className="flex h-[min(520px,calc(100dvh-48px))] w-[min(640px,calc(100vw-32px))] flex-col overflow-hidden rounded-[26px] border border-tt-line bg-tt-surface p-[22px] text-tt-ink shadow-[0_18px_40px_rgba(0,0,0,0.14)] focus:outline-none"
-            initial={{ opacity: 0, scale: 0.9, y: 18 }}
+            className="flex h-[min(520px,calc(100dvh-48px))] w-[min(640px,calc(100vw-32px))] flex-col overflow-hidden rounded-tt-panel bg-tt-surface p-5 text-tt-ink shadow-tt-dialog focus:outline-none"
+            initial={{ opacity: 0, scale: 0.98, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8, transition: { duration: 0.12 } }}
+            exit={{ opacity: 0, scale: 0.98, y: 8, transition: { duration: 0.12 } }}
             transition={panelTransition}
           >
             <div className="mb-[18px] flex shrink-0 items-center justify-between">
@@ -205,7 +206,7 @@ export function AiSettingsModal({
                 type="button"
                 aria-label="설정 닫기"
                 onClick={close}
-                className="tt-press grid size-[34px] place-items-center rounded-full bg-tt-surface-quiet text-tt-ink-soft hover:bg-tt-line hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                className="tt-press grid size-11 place-items-center rounded-full bg-tt-surface-quiet text-tt-ink-soft hover:bg-tt-line hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
               >
                 <X size={16} aria-hidden="true" />
               </button>
@@ -214,7 +215,7 @@ export function AiSettingsModal({
             <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
               <nav aria-label="설정 항목" className="flex shrink-0 gap-2 sm:w-[140px] sm:flex-col">
                 {([ ["theme", "테마"], ["ai", "AI 엔진"] ] as const).map(([id, label]) => (
-                  <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)} className={`rounded-xl px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${section === id ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"}`}>{label}</button>
+                  <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)} className={`min-h-11 rounded-xl px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-tt-focus-ring ${section === id ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"}`}>{label}</button>
                 ))}
               </nav>
               <div className="tt-thin-scroll min-h-0 flex-1 overflow-y-auto pr-1">
@@ -238,7 +239,7 @@ export function AiSettingsModal({
                             aria-checked={selected}
                             data-indicator-active={selected ? "" : undefined}
                             onClick={() => selectThemeMode(mode.id)}
-                            className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${
+                            className={`relative z-10 inline-flex items-center min-h-11 gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${
                               selected ? "text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"
                             }`}
                           >
@@ -275,7 +276,6 @@ export function AiSettingsModal({
                               </span>
                               <span className="min-w-0">
                                 <span className="block text-[13px] font-bold text-tt-ink">{option.label}</span>
-                                <span className="block text-[11px] text-tt-ink-muted">{option.description}</span>
                               </span>
                             </div>
                             {selected ? (
@@ -335,9 +335,9 @@ export function AiSettingsModal({
                   );
                 })}
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-tt-ink-muted">
+              {!isProduction ? <p className="mt-2 text-[11px] leading-relaxed text-tt-ink-muted">
                 1단계에서는 개인 브라우저(localStorage)에만 저장되며, 실제 생성 요청 경로는 다음 단계에서 연결됩니다.
-              </p>
+              </p> : null}
             </fieldset>
 
             <fieldset className="mb-3 border-0 p-0">
@@ -354,9 +354,9 @@ export function AiSettingsModal({
               </div>
             </fieldset>
 
-            <p className="m-0 rounded-xl bg-tt-surface-quiet px-3 py-2 text-[11px] leading-relaxed text-tt-ink-soft">
+            {!isProduction ? <p className="m-0 rounded-xl bg-tt-surface-quiet px-3 py-2 text-[11px] leading-relaxed text-tt-ink-soft">
               로컬 시험용 설정은 서비스 결과와 품질이 다를 수 있습니다. 비밀값과 토큰은 표시하거나 저장하지 않습니다.
-            </p>
+            </p> : null}
               </>}
               </div>
             </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 const referenceSizeBySection: Record<string, { width: number; height: number }> = {
   chatroom: { width: 310, height: Math.round((310 * 2123) / 1080) },
@@ -36,7 +36,8 @@ export function MobileScaledPreview({
   const [scale, setScale] = useState(1);
   // 섹션 전환은 즉시 반영해야 하므로, section이 바뀐 커밋에서는 transition을 끈다.
   const [prevSection, setPrevSection] = useState(section);
-  const [sectionSwitching, setSectionSwitching] = useState(false);
+  // 첫 크기 보정도 같은 이유로 transition 없이 시작한다(기준 크기에서 줄어드는 모습이 보이지 않게).
+  const [sectionSwitching, setSectionSwitching] = useState(true);
   if (section !== prevSection) {
     setPrevSection(section);
     setSectionSwitching(true);
@@ -51,7 +52,8 @@ export function MobileScaledPreview({
     [reference.height, reference.width, scale],
   );
 
-  useEffect(() => {
+  // 첫 페인트 전에 재서 폰이 처음부터 최종 크기로 보이게 한다.
+  useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
@@ -83,8 +85,10 @@ export function MobileScaledPreview({
 
   const noTransition = isResizing || sectionSwitching;
 
+  // 여기서 자르지 않는다. 폰 아래 끝이 이 상자의 끝과 같아서, 자르면 폰 그림자가 시트 바로 위에서 가로선으로 끊긴다.
+  // 넘친 부분은 바깥 미리보기 영역(`data-editor-preview-area`)이 자르고 시트가 덮는다.
   return (
-    <div ref={containerRef} data-mobile-scaled-preview="" className={`flex h-full w-full justify-center overflow-hidden ${placement === "raised" ? "items-start" : "items-center"}`}>
+    <div ref={containerRef} data-mobile-scaled-preview="" className={`flex h-full w-full justify-center ${placement === "raised" ? "items-start" : "items-center"}`}>
       <div
         className="relative shrink-0"
         style={{

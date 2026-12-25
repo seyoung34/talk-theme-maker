@@ -38,7 +38,7 @@ export function HexField({ label, value, mixed = false, normalize, onCommit }: {
         spellCheck={false}
         placeholder={mixed ? "혼합" : undefined}
         value={draft}
-        className={`w-24 rounded-lg border bg-tt-surface p-2 font-mono text-base text-tt-ink placeholder:text-neutral-400 sm:text-sm ${invalid ? "border-[#ef4444]" : "border-tt-line"}`}
+        className={`w-24 rounded-lg border bg-tt-surface p-2 tt-code text-base text-tt-ink placeholder:text-neutral-400 sm:text-sm ${invalid ? "border-[#ef4444]" : "border-tt-line"}`}
         onChange={(event) => {
           setDraft(event.target.value);
           setInvalid(false);

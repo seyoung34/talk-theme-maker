@@ -276,7 +276,7 @@ export function useProjectExport({
         progressTimer = null;
       }
       setExportProgressStep(progressSteps.length - 1);
-      if (!downloadsAllowed()) throw new Error("테마 저장을 확인하지 못했어요. 마이페이지에서 저장 상태를 확인해 주세요.");
+      if (!downloadsAllowed()) throw new Error("테마 저장을 확인하지 못했어요. 내 테마에서 저장 상태를 확인해 주세요.");
       const blob = await response.blob();
       const fileName = getDownloadFileName(response.headers.get("content-disposition")) ?? `${exportName}-${platform}-export`;
       triggerDownload(blob, fileName);

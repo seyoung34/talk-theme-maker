@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -103,17 +104,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽기 플래그 켬)", () => {
-  it("shows a warning when merged metadata needs attention", async () => {
+  it("두 플랫폼의 값이 달라도 사용자가 여는 것은 정상 열기로 알린다", async () => {
     const realMerge = systemMerge.mergeSystemVariantViews;
     const spy = vi.spyOn(systemMerge, "mergeSystemVariantViews").mockImplementation((...args) => ({
       ...realMerge(...args),
-      conflicts: [{}] as never,
-      needsResize: [{}, {}] as never,
+      conflicts: [{ role: "chat_background" }] as never,
+      needsResize: [{ role: "tab_icon_chats" }] as never,
     }));
     try {
       const options = createOptions();
       await open("android", options);
-      expect(options.setNotice).toHaveBeenLastCalledWith({ tone: "warning", message: "이미지 충돌 1건: 현재 플랫폼 기준으로 적용했어요. 크기 조정이 필요한 이미지 2건을 확인해 주세요." });
+      expect(options.setNotice).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
     }

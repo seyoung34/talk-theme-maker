@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
@@ -209,6 +210,6 @@ it("uses saving-only start and insufficient-credit notices for the native UA", a
   await submitWithOpenDialog(view);
   const notices = view.setNotice.mock.calls.map(([notice]) => notice);
   expect(notices).toContainEqual(expect.objectContaining({ tone: "info", message: expect.stringContaining("저장") }));
-  expect(notices).toContainEqual(expect.objectContaining({ tone: "error", message: expect.stringContaining("Google Play") }));
+  expect(notices).toContainEqual(expect.objectContaining({ tone: "error", message: expect.stringContaining("크레딧이 부족해") }));
   for (const notice of notices) expect(notice.message).not.toMatch(/APK|다운로드|충전/);
 });

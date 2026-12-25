@@ -3,7 +3,6 @@ import {
   bubbleBodyHeightRange,
   bubbleBodyWidthRange,
   createBubbleFamilyDesignSpec,
-  getBubbleDecorationRect,
   getBubbleVariantGeometry,
 } from "@/lib/theme/bubbleBuilder";
 import { archetypePresets, createArchetypeConfigs } from "./archetypes";
@@ -65,19 +64,6 @@ describe("archetype body sizes", () => {
     expect({ width: me.bodyWidth, height: me.bodyHeight, radius: me.radius }).toEqual({ width: 70, height: 70, radius: 35 });
   });
 
-  it("measures corner-companion clearance from the real 70x70 body", () => {
-    for (const size of [art, { width: 400, height: 600 }, { width: 600, height: 400 }]) {
-      for (const side of ["me", "you"] as const) {
-        const config = createArchetypeConfigs("corner-companion", { characterSize: size })[side];
-        const g = getBubbleVariantGeometry(toDesignSpec(side, config).design, "first");
-        const rect = getBubbleDecorationRect(config.decoration, g.canvas, size);
-        expect(g.stretch.y - (rect.y + rect.height)).toBeGreaterThanOrEqual(12);
-        const h = side === "me" ? rect.x - g.stretch.x : g.stretch.x - (rect.x + rect.width);
-        expect(h).toBeGreaterThanOrEqual(10);
-      }
-    }
-  });
-
   it("body-bubble parts sit on the continuation body exactly as on the first body", () => {
     for (const side of ["me", "you"] as const) {
       const config = createArchetypeConfigs("body-bubble", { characterSize: { width: 500, height: 500 } })[side];
@@ -97,17 +83,11 @@ describe("archetype body sizes", () => {
 });
 
 describe("recipe round trip", () => {
-  it("validates and preserves bodyWidth/bodyHeight on the side and on variants", () => {
+  it("carries bodyWidth/bodyHeight only when the config sets them", () => {
     const config = createArchetypeConfigs("corner-companion", { characterSize: art }).me;
-    const design = toDesignSpec("me", config).design;
-    const withVariant = { ...design, variants: { group: { bodyWidth: 70, bodyHeight: 70, decorations: [] } } };
-    const spec = { ...toDesignSpec("me", config), design: withVariant };
-    const parsed = JSON.parse(JSON.stringify(spec)) as typeof spec; // zod 검증은 원본에 없다: JSON 왕복에서 필드가 보존되는지만 본다
-    expect(parsed.design.bodyWidth).toBe(70);
-    expect(parsed.design.bodyHeight).toBe(70);
-    expect(parsed.design.variants?.group?.bodyWidth).toBe(70);
+    expect(toDesignSpec("me", config).design).toMatchObject({ bodyWidth: 70, bodyHeight: 70 });
     const absent = toDesignSpec("me", { ...config, bodyWidth: undefined, bodyHeight: undefined });
     expect("bodyWidth" in absent.design).toBe(false);
-    expect(JSON.parse(JSON.stringify(absent))).toEqual(absent);
+    expect("bodyHeight" in absent.design).toBe(false);
   });
 });

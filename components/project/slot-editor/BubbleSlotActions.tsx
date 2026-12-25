@@ -16,7 +16,7 @@ export function BubbleSlotActions({ density, controller, bubbleColorAction, ...p
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition enabled:hover:border-[var(--tt-line-strong)] enabled:hover:bg-[var(--tt-surface-quiet)] enabled:hover:text-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-45"
                   onClick={(event) => {
                     event.stopPropagation();
                     onOpenBubbleBuilder();
@@ -28,7 +28,7 @@ export function BubbleSlotActions({ density, controller, bubbleColorAction, ...p
                 {pairedBubbleSlot ? (
                   <button
                     type="button"
-                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-3 py-2 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-quiet)] px-3 py-2 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-line)]"
                     onClick={(event) => {
                       event.stopPropagation();
                       onCopyBubbleToPair(slot);

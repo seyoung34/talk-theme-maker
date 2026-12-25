@@ -2,9 +2,12 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { makeRow, squareGeometry } from "../lib/theme/role/systemStore/testFixtures";
 import { formatBundleDetail, loadFromSupabase, normalizeDump, parseArgs, runAudit, toPublicSummary } from "./audit-system-template-roles.mjs";
+
+// 테스트마다 Node 프로세스를 새로 띄워, 다른 작업과 겹치면 기본 제한 5초를 넘긴다.
+vi.setConfig({ testTimeout: 20_000 });
 
 const scriptPath = path.resolve("scripts/audit-system-template-roles.mjs");
 const source = readFileSync(scriptPath, "utf8");

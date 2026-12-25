@@ -1,20 +1,24 @@
 "use client";
 import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import { readTemplateConceptParam } from "./conceptHandoff";
+import { keyAfterFailure } from "./aiRequestKey";
 import { trackAiGenerationStarted, trackAiInteraction } from "@/lib/analytics/aiFunnel";
 
 import { showLocalTemplate } from "./localTemplate";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import NextImage from "next/image";
 import * as Dialog from "@radix-ui/react-dialog";
-import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
 import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
-import { GalleryTabs } from "./GalleryTabs";
+import { GalleryTabs, parseGalleryTab, type GalleryTab } from "./GalleryTabs";
+import { AccountSavedThemes } from "@/components/account/AccountSavedThemes";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { useAppBack } from "@/components/runtime/useAppBack";
 import SiteHeader from "@/components/layout/SiteHeader";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
+import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
 import BubbleCanvasPreview from "@/components/preview/BubbleCanvasPreview";
 import TemplateCard from "@/components/template/TemplateCard";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
@@ -38,6 +42,12 @@ import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
+import { discardPendingTemplateStart } from "@/components/project/editorSession";
+import { watchStartAbandon } from "@/components/template/startAbandonWatch";
+import { beginPhoneTransition, cancelPhoneTransition, getPhoneTransitionState } from "@/components/template/phoneTransition";
+import { createTemplateStartHandoff, discardPreparedTemplateStart, prepareTemplateStart, type TemplateStartResources, type TemplateStartTarget } from "@/components/project/templateStartHandoff";
+import { loadSystemTemplateStart, loadUserTemplateStart, prefersReducedData } from "@/components/template/templateStartPreparation";
+import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
 import { rememberSystemStartPlatform, selectStartVariant } from "@/components/template/galleryStart";
 import TemplateAiPromptBar, { type TemplateAiPromptBarProps, type TemplateAiSuggestion } from "@/components/template/TemplateAiPromptBar";
 import AiTemplateModal from "@/components/template/AiTemplateModal";
@@ -73,7 +83,6 @@ type GalleryTemplateItem =
 
 type TemplatePreviewModel = {
   title: string;
-  description?: string;
   eyebrow: string;
   closeLabel: string;
   androidLabel: string;
@@ -86,7 +95,9 @@ type TemplatePreviewModel = {
   screenImages?: Partial<Record<PreviewScreenId, string>>;
   availablePlatforms?: ThemePlatform[];
   note?: string;
-  onStart: (platform: ThemePlatform) => void;
+  onStart: (platform: ThemePlatform, screenId?: PreviewScreenId) => void;
+  /** 시작 버튼에 focus·pointerdown이 들어왔다. 고른 플랫폼의 준비를 미리 시작한다. */
+  onIntent?: (platform: ThemePlatform) => void;
   onDelete?: () => void;
   deleteLabel?: string;
 };
@@ -95,6 +106,11 @@ type PendingTemplateStart = {
   payload: ThemeStartPayload;
   analytics: { templateKey: string; templateSource: "base" | "system" | "user" | "ai"; platform: ThemePlatform };
   preferredSystemPlatform?: ThemePlatform;
+  /** 갤러리가 본 레코드의 `updatedAt`. */
+  revision?: number;
+  /** 내 템플릿의 저장 원본. 미리보기용으로 가공한 레코드가 아니다. */
+  userRecord?: UserTemplateRecord;
+  screenId?: PreviewScreenId;
 };
 
 export default function TemplateGalleryClient() {
@@ -107,13 +123,13 @@ export default function TemplateGalleryClient() {
   const showAiPromptBar = true;
   const [aiLoginOpen, setAiLoginOpen] = useState(false);
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
-  const [galleryTab, setGalleryTab] = useState<"theme" | "ai" | "personal">("theme");
+  const { isAndroidPlayApp } = useAppChannel();
+  // 주소가 탭의 단일 출처다. 웹 탭, 앱 하단 탭, 브라우저 뒤로가기가 모두 주소만 바꾼다.
+  const galleryTab = parseGalleryTab(useSearchParams().get("tab"));
+  const openGalleryTab = (tab: GalleryTab) => { const url = new URL(window.location.href); url.searchParams.set("tab", tab); window.history.pushState(null, "", url); };
+  // 앱에는 갤러리 안의 탭이 없어 탭 패널 역할도 붙이지 않는다.
+  const tabPanel = (tab: GalleryTab) => ({ id: `template-panel-${tab}`, ...(isAndroidPlayApp ? {} : { role: "tabpanel", "aria-labelledby": `template-tab-${tab}` }) });
   const aiPromptTemplates = useAiTemplates(showAiPromptBar);
-  useEffect(() => {
-    const readTab = () => { const tab = new URLSearchParams(window.location.search).get("tab"); setGalleryTab(tab === "ai" || tab === "personal" ? tab : "theme"); };
-    readTab(); window.addEventListener("popstate", readTab);
-    return () => window.removeEventListener("popstate", readTab);
-  }, []);
   const activeGalleryTab = !showAiPromptBar && galleryTab === "ai" ? "theme" : galleryTab;
   const selectedAiCards = useRef(new Set<string>());
   const galleryAvailability = useRef<boolean | undefined>(undefined);
@@ -131,9 +147,13 @@ export default function TemplateGalleryClient() {
   const [isLoadingMoreTemplates, setIsLoadingMoreTemplates] = useState(false);
   const [systemTemplateCursor, setSystemTemplateCursor] = useState<string>();
   const [notice, setNotice] = useState<string | null>(null);
+  const [userTemplatesFailed, setUserTemplatesFailed] = useState(false);
+  const [userTemplatesReload, setUserTemplatesReload] = useState(0);
+  const [systemTemplatesFailed, setSystemTemplatesFailed] = useState(false);
+  const [systemTemplatesReload, setSystemTemplatesReload] = useState(0);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [selectedUserTemplateRecord, setSelectedUserTemplateRecord] = useState<UserTemplateRecord | null>(null);
   const [userTemplatePreviewUrls, setUserTemplatePreviewUrls] = useState<Record<string, string>>({});
-  const [userTemplateCardPreviewUrls, setUserTemplateCardPreviewUrls] = useState<Record<string, Record<string, string>>>({});
   const [userTemplateCardVisuals, setUserTemplateCardVisuals] = useState<Record<string, TemplatePreviewVisual>>({});
   const [isUserTemplatePreviewLoading, setIsUserTemplatePreviewLoading] = useState(false);
   const [recentWork, setRecentWork] = useState<EditorAutosaveDraft | null>(null);
@@ -156,6 +176,14 @@ export default function TemplateGalleryClient() {
   } | null>(null);
   const aiIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const lastShownSuggestionKeyRef = useRef<string>("");
+  /** 열어 본 내 템플릿의 저장 원본. 편집기에는 미리보기용 사본이 아니라 이것을 넘긴다. */
+  const userTemplateSourceRef = useRef<UserTemplateRecord | null>(null);
+  const phoneFrameRef = useRef<HTMLDivElement | null>(null);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
   const userTemplateCardPreviewUrlsRef = useRef<Record<string, Record<string, string>>>({});
   /*
    * 구운 합성 썸네일의 blob URL. **목록 effect 전용**이고 키는 템플릿 id다.
@@ -169,18 +197,29 @@ export default function TemplateGalleryClient() {
   const viewedTemplateRef = useRef<string | null>(null);
   const galleryTemplates = createGalleryTemplates(systemTemplates, systemUploadPreviewUrls, !isSystemTemplatesLoading).map((item) => ({
     ...item,
-    onStart: (platform: ThemePlatform) => {
+    onStart: (platform: ThemePlatform, screenId?: PreviewScreenId) => {
       if (item.kind === "system") {
-        const variant = selectStartVariant(item.variants, platform, item.previewTemplate, roleStart);
-        if (variant) startSystemTemplateWithPlatform(variant, variant.platform, roleStart ? platform : undefined);
+        const request = createSystemStartRequest(item, platform);
+        if (request) requestTemplateStart({ ...request, screenId });
       } else {
-        start(item.baseTemplate, platform);
+        start(item.baseTemplate, platform, screenId);
       }
+    },
+    onIntent: (platform: ThemePlatform) => {
+      const request = item.kind === "system" ? createSystemStartRequest(item, platform) : undefined;
+      if (request) prepareStart(request);
     },
   }));
   const selectedGalleryTemplate = galleryTemplates.find((template) => template.id === selectedGalleryTemplateId) ?? null;
-  const userPreviewModel = selectedUserTemplateRecord ? createUserTemplatePreviewModel(selectedUserTemplateRecord, userTemplatePreviewUrls, startUserTemplate, handleDeleteUserTemplate) : null;
-  const previewModel = selectedGalleryTemplate ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart) : userPreviewModel;
+  const userPreviewModel = selectedUserTemplateRecord ? createUserTemplatePreviewModel(selectedUserTemplateRecord, userTemplatePreviewUrls, startUserTemplate, (template, platform) => prepareStart(createUserStartRequest(template, platform)), handleDeleteUserTemplate) : null;
+  const previewModel = selectedGalleryTemplate ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart, selectedGalleryTemplate.onIntent) : userPreviewModel;
+  const isPreviewOpen = Boolean(previewModel);
+  const isPreviewLoading = selectedGalleryTemplate?.kind === "system" && detailPreviewReadyId !== selectedGalleryTemplate.id;
+  useEffect(() => {
+    if (isPreviewOpen) router.prefetch("/edit");
+  }, [isPreviewOpen, router]);
+  // 시작하지 않고 떠나면 예열한 것을 바로 놓는다. 시작한 요청은 편집기가 가져갈 때까지 남는다.
+  useEffect(() => () => discardPreparedTemplateStart(), []);
   const visibleAiHistory = visiblePersonalAiHistory(aiHistory, userTemplates);
   const hasPersonalItems = Boolean(recentWork) || userTemplates.length > 0 || visibleAiHistory.length > 0;
   // 최근 작업과 저장 목록이 모두 읽힌 뒤에야 "내 템플릿" 구역을 그린다(순서가 바뀌며 흔들리지 않게).
@@ -246,13 +285,14 @@ export default function TemplateGalleryClient() {
 
   useEffect(() => {
     return () => {
-      Object.values(userTemplatePreviewUrls).forEach((url) => URL.revokeObjectURL(url));
+      releasePreviewUrls(userTemplatePreviewUrls);
     };
   }, [userTemplatePreviewUrls]);
 
   useEffect(() => {
     return () => {
-      revokeNestedObjectUrls(userTemplateCardPreviewUrlsRef.current);
+      releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
+      userTemplateCardPreviewUrlsRef.current = {};
     };
   }, []);
 
@@ -290,14 +330,14 @@ export default function TemplateGalleryClient() {
       })
       .catch((error) => {
         console.error(error);
-        if (active) setNotice("최근 작업을 불러오지 못했습니다.");
+        if (active) setNotice("최근 작업을 불러오지 못했어요.");
       })
       .finally(() => {
         if (active) setIsRecentWorkResolved(true);
       });
     return () => {
       active = false;
-      revokeObjectUrls(previewUrls);
+      releasePreviewUrls(previewUrls);
       if (recentWorkThumbnailUrlRef.current) {
         URL.revokeObjectURL(recentWorkThumbnailUrlRef.current);
         recentWorkThumbnailUrlRef.current = null;
@@ -312,6 +352,7 @@ export default function TemplateGalleryClient() {
         // 목록 요약과 카드 렌더가 같은 레코드를 쓴다. 한 번만 읽고 요약을 파생시킨다.
         const records = await listUserTemplateRecords();
         if (!active) return;
+        setUserTemplatesFailed(false);
         setUserTemplates(records.map(toUserTemplateSummary));
         setIsUserTemplatesResolved(true);
         const nextUrls: Record<string, Record<string, string>> = {};
@@ -324,11 +365,9 @@ export default function TemplateGalleryClient() {
           nextUrls[record.id] = urls;
           nextVisuals[record.id] = createUserTemplatePreviewVisual(record, baseTemplate, urls);
         }
-        setUserTemplateCardPreviewUrls((current) => {
-          revokeNestedObjectUrls(current);
-          userTemplateCardPreviewUrlsRef.current = nextUrls;
-          return nextUrls;
-        });
+        // 참조를 세므로 정확히 한 번만 해제해야 한다. 두 번 실행될 수 있는 setState updater 안에서 하지 않는다.
+        releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
+        userTemplateCardPreviewUrlsRef.current = nextUrls;
         setUserTemplateCardVisuals(nextVisuals);
         // 이 ref에는 목록이 만든 것만 들어 있다. 최근 작업 썸네일은 별도 ref가 소유하므로 여기서 죽지 않는다.
         revokeObjectUrls(userTemplateCardThumbnailUrlsRef.current);
@@ -351,13 +390,10 @@ export default function TemplateGalleryClient() {
         console.error(error);
         if (active) {
           setUserTemplates([]);
-          setUserTemplateCardPreviewUrls((current) => {
-            revokeNestedObjectUrls(current);
-            userTemplateCardPreviewUrlsRef.current = {};
-            return {};
-          });
+          releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
+          userTemplateCardPreviewUrlsRef.current = {};
           setUserTemplateCardVisuals({});
-          setNotice("내 템플릿 목록을 불러오지 못했습니다.");
+          setUserTemplatesFailed(true);
           setIsUserTemplatesResolved(true);
         }
       }
@@ -368,7 +404,7 @@ export default function TemplateGalleryClient() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [userTemplatesReload]);
 
   useEffect(() => {
     let active = true;
@@ -377,6 +413,7 @@ export default function TemplateGalleryClient() {
       .then(async (page) => {
         const previewUrls = await createSystemTemplatePreviewUrls(page.items, systemUploadPreviewUrls);
         if (active) {
+          setSystemTemplatesFailed(false);
           setSystemTemplates(page.items);
           setSystemTemplateCursor(page.nextCursor);
           setSystemUploadPreviewUrls(previewUrls);
@@ -386,7 +423,7 @@ export default function TemplateGalleryClient() {
         console.error(error);
         if (active) {
           setSystemTemplates([]);
-          setNotice("공개 템플릿을 불러오지 못했습니다.");
+          setSystemTemplatesFailed(true);
         }
       })
       .finally(() => {
@@ -396,12 +433,15 @@ export default function TemplateGalleryClient() {
     return () => {
       active = false;
     };
-  }, []);
+    // 다시 시도할 때만 다시 받는다. 받은 서명 URL이 바뀌었다고 목록을 새로 부르지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [systemTemplatesReload]);
 
   const loadMoreSystemTemplates = async () => {
     if (!systemTemplateCursor || isLoadingMoreTemplates) return;
     try {
       setIsLoadingMoreTemplates(true);
+      setLoadMoreFailed(false);
       const page = await systemTemplateRepository.listPage({ cursor: systemTemplateCursor, limit: 12, publicOnly: true });
       const previewUrls = await createSystemTemplatePreviewUrls(page.items, systemUploadPreviewUrls);
       setSystemTemplates((current) => [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))]);
@@ -409,7 +449,7 @@ export default function TemplateGalleryClient() {
       setSystemUploadPreviewUrls(previewUrls);
     } catch (error) {
       console.error(error);
-      setNotice("템플릿을 더 불러오지 못했습니다.");
+      setLoadMoreFailed(true);
     } finally {
       setIsLoadingMoreTemplates(false);
     }
@@ -508,7 +548,7 @@ export default function TemplateGalleryClient() {
       const code = (cause instanceof AiEngineClientError ? cause.code : undefined) ?? "AI_PROMPT_FAILED";
       trackAnalyticsEvent("ai_prompt_failed", { code });
       // Refunded and closed server-side: the next attempt must use a fresh key, not hit a 409.
-      if (code === "AI_INTAKE_PAUSED") aiIdempotencyRef.current = null;
+      aiIdempotencyRef.current = keyAfterFailure(aiIdempotencyRef.current, idempotencyKey, cause);
       if (cause instanceof AiEngineClientError && cause.status === 401) {
         setAiLoginOpen(true);
       } else if (cause instanceof AiEngineClientError && (cause.code === "ENGINE_NOT_CONFIGURED" || (cause.status === 403 && cause.code !== "AI_CONSENT_REQUIRED"))) {
@@ -557,18 +597,30 @@ export default function TemplateGalleryClient() {
   };
 
   const launchTemplateStart = (startRequest: PendingTemplateStart, autosaveAction?: ThemeStartPayload["autosaveAction"]) => {
+    // 이동하는 동안 한 번 더 누른 것은 같은 시작이다.
+    if (getPhoneTransitionState() !== "idle") return;
     const { analytics, payload } = startRequest;
     trackAnalyticsEvent("template_started", {
       template_key: analytics.templateKey,
       template_source: analytics.templateSource,
       platform: analytics.platform,
     });
-    localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}) }));
+    // 최근 작업 결정이 끝난 새 시작만 준비물을 넘긴다. 이어하기와 AI 시작은 다른 내용을 연다.
+    const isDecidedNewStart = isRecentWorkResolved && autosaveAction !== "resume" && analytics.templateSource !== "ai";
+    if (!isDecidedNewStart) discardPreparedTemplateStart();
+    const handoffId = isDecidedNewStart ? createTemplateStartHandoff(toStartTarget(startRequest), (isWanted) => loadStartResources(startRequest, isWanted), startRequest.screenId) : undefined;
+    localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}), ...(handoffId ? { handoffId } : {}) }));
     if (startRequest.preferredSystemPlatform) rememberSystemStartPlatform(startRequest.preferredSystemPlatform, payload.platform);
+    // 편집기가 가져가기 전에 떠나면 요청을 거둔다. 남겨 두면 다음 /edit 방문이 이 시작(replace 포함)을 이어 쓴다.
+    if (handoffId) watchStartAbandon(() => discardPendingTemplateStart(handoffId));
+    // 무엇을 열지 정해진 시작만 폰을 이어 준다. 스켈레톤이거나 만들지 못하면 그냥 이동한다.
+    if (handoffId) beginPhoneTransition({ frame: isPreviewLoading ? null : phoneFrameRef.current, screenId: startRequest.screenId });
     router.push("/edit");
   };
 
   const requestTemplateStart = (startRequest: PendingTemplateStart) => {
+    // 이동을 기다리는 중에는 선택창도 다시 열지 않는다. 붙들고 있는 폰에 가려지고, 어느 답도 실행되지 않는다.
+    if (getPhoneTransitionState() !== "idle") return;
     if (recentWork) {
       setPendingTemplateStart(startRequest);
       return;
@@ -576,20 +628,33 @@ export default function TemplateGalleryClient() {
     launchTemplateStart(startRequest);
   };
 
-  const start = (template: ThemeTemplate, platform: ThemePlatform) => {
+  const start = (template: ThemeTemplate, platform: ThemePlatform, screenId?: PreviewScreenId) => {
     requestTemplateStart({
+      screenId,
       payload: { templateId: template.id, platform },
       analytics: { templateKey: template.id, templateSource: "base", platform },
     });
   };
 
-  function startUserTemplate(template: UserTemplateSummary, platform?: ThemePlatform) {
+  function createUserStartRequest(template: UserTemplateSummary, platform?: ThemePlatform): PendingTemplateStart {
     const useRoleStartPlatform = roleStart && Boolean(selectedUserTemplateRecord?.roleDraft);
     const startPlatform = useRoleStartPlatform && platform ? platform : template.platform;
-    requestTemplateStart({
+    const source = userTemplateSourceRef.current;
+    return {
       payload: { templateId: template.templateId, platform: startPlatform, userTemplateId: template.id, ...(useRoleStartPlatform ? { useRoleStartPlatform: true } : {}) },
       analytics: { templateKey: "user_template", templateSource: "user", platform: startPlatform },
-    });
+      revision: template.updatedAt,
+      ...(source?.id === template.id ? { userRecord: source } : {}),
+    };
+  }
+
+  function startUserTemplate(template: UserTemplateSummary, platform?: ThemePlatform, screenId?: PreviewScreenId) {
+    requestTemplateStart({ ...createUserStartRequest(template, platform), screenId });
+  }
+
+  function prepareStart(request: PendingTemplateStart) {
+    if (prefersReducedData()) return;
+    prepareTemplateStart(toStartTarget(request), (isWanted) => loadStartResources(request, isWanted));
   }
 
   const openUserTemplatePreview = async (template: UserTemplateSummary) => {
@@ -601,6 +666,9 @@ export default function TemplateGalleryClient() {
         return;
       }
       const previewRecord = { ...record, uploads: await preparePersonalPreviewUploads(record.uploads) };
+      // 떠난 뒤에 URL을 획득하면 놓아 줄 쪽이 없다.
+      if (!isMountedRef.current) return;
+      userTemplateSourceRef.current = record;
       setSelectedGalleryTemplateId(null);
       setSelectedUserTemplateRecord(previewRecord);
       setUserTemplatePreviewUrls(createUserTemplatePreviewUrls(previewRecord));
@@ -613,18 +681,25 @@ export default function TemplateGalleryClient() {
   };
 
   const closePreview = () => {
+    cancelPhoneTransition();
+    discardPreparedTemplateStart();
+    userTemplateSourceRef.current = null;
     setSelectedGalleryTemplateId(null);
     setSelectedUserTemplateRecord(null);
     setUserTemplatePreviewUrls({});
   };
 
-  const startSystemTemplateWithPlatform = (template: SystemTemplateSummary, platform: ThemePlatform, preferredSystemPlatform?: ThemePlatform) => {
-    requestTemplateStart({
-      payload: { templateId: template.baseTemplateId, platform, systemTemplateId: template.id, systemTemplateBundleId: template.bundleId ?? template.id, editMode: "user" },
-      analytics: { templateKey: `system:${template.bundleId ?? template.id}`, templateSource: "system", platform },
-      ...(preferredSystemPlatform ? { preferredSystemPlatform } : {}),
-    });
-  };
+  function createSystemStartRequest(item: Extract<GalleryTemplateItem, { kind: "system" }>, platform: ThemePlatform): PendingTemplateStart | undefined {
+    const variant = selectStartVariant(item.variants, platform, item.previewTemplate, roleStart);
+    if (!variant) return undefined;
+    const bundleId = variant.bundleId ?? variant.id;
+    return {
+      payload: { templateId: variant.baseTemplateId, platform: variant.platform, systemTemplateId: variant.id, systemTemplateBundleId: bundleId, editMode: "user" },
+      analytics: { templateKey: `system:${bundleId}`, templateSource: "system", platform: variant.platform },
+      revision: variant.updatedAt,
+      ...(roleStart ? { preferredSystemPlatform: platform } : {}),
+    };
+  }
 
   const continueRecentWork = () => {
     if (!recentWork) return;
@@ -643,6 +718,7 @@ export default function TemplateGalleryClient() {
 
   const startSelectedTemplate = () => {
     if (!pendingTemplateStart) return;
+    setPendingTemplateStart(null);
     launchTemplateStart(pendingTemplateStart, "replace");
   };
 
@@ -680,13 +756,8 @@ export default function TemplateGalleryClient() {
     try {
       await deleteUserTemplate(template.id);
       setUserTemplates((current) => current.filter((item) => item.id !== template.id));
-      setUserTemplateCardPreviewUrls((current) => {
-        const next = { ...current };
-        revokeObjectUrls(next[template.id]);
-        delete next[template.id];
-        userTemplateCardPreviewUrlsRef.current = next;
-        return next;
-      });
+      releasePreviewUrls(userTemplateCardPreviewUrlsRef.current[template.id]);
+      delete userTemplateCardPreviewUrlsRef.current[template.id];
       setUserTemplateCardVisuals((current) => {
         const next = { ...current };
         delete next[template.id];
@@ -698,35 +769,30 @@ export default function TemplateGalleryClient() {
         delete userTemplateCardThumbnailUrlsRef.current[template.id];
       }
       closePreview();
-      setNotice("내 템플릿을 삭제했습니다.");
+      setNotice("내 템플릿을 삭제했어요.");
     } catch (error) {
       console.error(error);
-      setNotice("템플릿을 삭제하지 못했습니다.");
+      setNotice("템플릿을 삭제하지 못했어요. 다시 시도해 주세요.");
     }
   }
 
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       {consentDialog}
-      {/* 랜딩과 동일한 결의 단일 배경 레이어 */}
-      <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute left-[-9rem] top-[4%] h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_68%)] blur-3xl" />
-        <div className="absolute right-[-9rem] top-[10%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_70%)] blur-3xl" />
-        <div className="absolute left-[-8rem] bottom-[6%] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle,var(--tt-decor),transparent_70%)] blur-3xl" />
-      </div>
-      <SiteHeader currentPath="/template" />
+      <SiteHeader currentPath="/template" appTitle={{ theme: "템플릿", ai: "AI 만들기", personal: "내 테마" }[activeGalleryTab]} />
 
-      <div className="grid gap-8 px-5 py-8 mx-auto max-w-7xl md:px-8 md:py-10">
+      <div className="grid gap-8 px-5 py-8 app:gap-6 app:px-4 app:py-4 mx-auto max-w-7xl md:px-8 md:py-10">
         <InAppBrowserNotice ready={isRecentWorkResolved} hasRecentWork={Boolean(recentWork)} />
 
 
         {notice ? (
-          <div role="status" className="fixed inset-x-4 top-20 z-[100] mx-auto flex max-w-xl items-center gap-3 rounded-[18px] bg-[var(--tt-surface)] px-4 py-3 text-sm font-bold text-[var(--color-on-surface-variant)] shadow-tt-card">
-            <span className="flex-1">{notice}</span><button type="button" aria-label="알림 닫기" className="size-10 shrink-0" onClick={() => setNotice(null)}>×</button>
+          <div role="status" className="fixed inset-x-4 bottom-[calc(var(--app-tab-bar-height,0px)+max(1rem,env(safe-area-inset-bottom)))] z-[100] mx-auto flex max-w-xl items-center gap-3 rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)] py-1 pl-4 pr-1 text-sm font-medium text-[var(--color-on-surface-variant)] shadow-tt-card">
+            <span className="flex-1">{notice}</span><button type="button" aria-label="알림 닫기" className="grid size-11 shrink-0 place-items-center" onClick={() => setNotice(null)}><X className="size-4" aria-hidden="true" /></button>
           </div>
         ) : null}
 
         {showAiPromptBar ? (
+          <div className="contents" hidden={isAndroidPlayApp && activeGalleryTab !== "ai"}>
           <TemplateAiPromptBar
             templateSelection={templateSelection}
             initialConcept={initialAiConcept}
@@ -741,10 +807,15 @@ export default function TemplateGalleryClient() {
             onSubmit={handleAiPromptSubmit}
             onOpenSuggestion={handleOpenAiSuggestion}
           />
+          </div>
         ) : null}
 
+        {isAndroidPlayApp && activeGalleryTab === "personal" ? <div className="order-3"><AccountSavedThemes /></div> : null}
+
         {isPersonalResolved && activeGalleryTab === "personal" ? (
-        <section id="template-panel-personal" role="tabpanel" aria-labelledby="template-tab-personal" className="order-2 grid gap-5">
+        <section {...tabPanel("personal")} className="order-2 grid gap-5">
+          {isAndroidPlayApp ? <h2 className="-mb-2 text-base font-bold">이 휴대폰에서 편집한 테마</h2> : null}
+          {userTemplatesFailed ? <ListLoadError onRetry={() => setUserTemplatesReload((count) => count + 1)} /> : null}
           {hasPersonalItems ? (
             <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
               {recentWork ? (
@@ -752,7 +823,6 @@ export default function TemplateGalleryClient() {
                   title="최근 작업"
                   onOpen={continueRecentWork}
                   openLabel="최근 작업 계속하기"
-                  className="border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)]"
                   mobileVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="thumb" /> : <div className="aspect-[16/15] rounded-[12px] bg-[var(--tt-surface-quiet)]" />}
                   desktopVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="card" /> : <div className="aspect-[16/15] rounded-[20px] bg-[var(--tt-surface-quiet)]" />}
                   desktopContent={<RecentWorkDesktopContent record={recentWork} />}
@@ -782,13 +852,13 @@ export default function TemplateGalleryClient() {
                 return <TemplateCard key={item.jobId} title={title} openLabel={`${title} 이어서 편집`} onOpen={() => router.push(`/edit?aiJob=${encodeURIComponent(item.engineJobId!)}`)} mobileVisual={visual} desktopVisual={visual} desktopContent={<div className="flex items-center justify-between gap-2"><span className="truncate font-bold">{title}</span><ArrowRight className="size-4 shrink-0" aria-hidden="true" /></div>} />;
               })}
             </div>
-          ) : (
-            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-semibold text-[var(--color-on-surface-variant)]">
+          ) : userTemplatesFailed ? null : (
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-medium text-[var(--color-on-surface-variant)]">
               아직 저장된 템플릿이 없어요 ·
               <button
                 type="button"
-                className="inline-flex items-center gap-1 font-black text-[var(--color-on-surface)] underline-offset-4 hover:underline"
-                onClick={() => setGalleryTab("theme")}
+                className="inline-flex min-h-11 items-center gap-1 font-semibold text-[var(--color-on-surface)] underline-offset-4 hover:underline"
+                onClick={() => openGalleryTab("theme")}
               >
                 템플릿 보기
                 <ArrowRight className="size-4" />
@@ -800,29 +870,37 @@ export default function TemplateGalleryClient() {
 
         {/* ===========템플릿 갤러리=========== */}
         <section className="order-1 grid gap-5">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="sm:border-b sm:border-tt-line">
             <div>
               {/* 상단 소개 문구를 없앴으므로 갤러리 제목이 페이지의 h1이다 */}
               <h1 className="sr-only">템플릿 갤러리</h1>
-              <GalleryTabs active={activeGalleryTab} ai={showAiPromptBar} onChange={(tab, method) => { if (tab !== activeGalleryTab) trackAiInteraction("template_tab_changed", { tab, from_tab: activeGalleryTab, method }); setGalleryTab(tab); const url = new URL(window.location.href); url.searchParams.set("tab", tab); window.history.pushState(null, "", url); }} />
+              {isAndroidPlayApp ? null : <GalleryTabs active={activeGalleryTab} ai={showAiPromptBar} onChange={(tab, method) => { if (tab !== activeGalleryTab) trackAiInteraction("template_tab_changed", { tab, from_tab: activeGalleryTab, method }); openGalleryTab(tab); }} />}
             </div>
           </div>
 
-          {showAiPromptBar ? <div id="template-panel-ai" role="tabpanel" aria-labelledby="template-tab-ai" hidden={activeGalleryTab !== "ai"}>
-            {aiPromptTemplates.length === 0 ? <p className="rounded-2xl bg-tt-surface-quiet p-8 text-center text-tt-ink-muted">공개된 AI 템플릿이 아직 없어요.</p> : null}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-              {aiPromptTemplates.map((template, position) => (
-                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); aiModalSessionRef.current += 1; setAiPromptError(null); setSelectedAiTemplate(template); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
-                  <div className="relative aspect-square overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface-quiet)]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={template.thumbnail} alt="" className="size-full object-cover transition-transform motion-safe:group-hover:scale-105" />
-                  </div>
-                  <span className="mt-3 block px-1 text-sm font-bold text-[var(--tt-ink)] sm:text-base">{template.title}</span>
-                </button>
-              ))}
+          {showAiPromptBar ? <div {...tabPanel("ai")} hidden={activeGalleryTab !== "ai"}>
+            {aiPromptTemplates.length === 0 ? <p className="py-10 text-center text-sm font-medium text-tt-ink-muted">공개된 AI 템플릿이 없어요</p> : null}
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
+              {aiPromptTemplates.map((template, position) => {
+                // eslint-disable-next-line @next/next/no-img-element
+                const visual = <img src={template.thumbnail} alt="" className="aspect-[16/15] w-full object-cover" />;
+                return (
+                  <TemplateCard
+                    key={template.id}
+                    title={template.title}
+                    openLabel={template.title}
+                    disabled={isSubmittingAiPrompt}
+                    onOpen={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); aiModalSessionRef.current += 1; setAiPromptError(null); setSelectedAiTemplate(template); }}
+                    framedVisual
+                    mobileVisual={visual}
+                    desktopVisual={visual}
+                    desktopContent={<GalleryTemplateDesktopContent template={{ title: template.title, description: "" }} />}
+                  />
+                );
+              })}
             </div>
           </div> : null}
-          <div id="template-panel-theme" role="tabpanel" aria-labelledby="template-tab-theme" hidden={activeGalleryTab !== "theme"}>
+          <div {...tabPanel("theme")} hidden={activeGalleryTab !== "theme"}>
           <div className="grid gap-5">
           <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
             {showLocalTemplate(process.env.NODE_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL, isSystemTemplatesLoading, systemTemplates.length) ? (
@@ -844,13 +922,12 @@ export default function TemplateGalleryClient() {
             ))}
             {isSystemTemplatesLoading ? <TemplateGallerySkeletonCards count={5} /> : null}
           </div>
-          {!isSystemTemplatesLoading && galleryTemplates.length === 0 ? (
-            <div className="rounded-[24px] border border-dashed border-[var(--color-outline-variant)] bg-[color-mix(in_srgb,var(--tt-surface)_70%,transparent)] px-5 py-10 text-center">
-              <p className="text-sm font-black text-[var(--color-on-surface)]">현재 공개된 시스템 템플릿이 없습니다.</p>
-              <p className="mt-2 text-sm font-semibold text-[var(--color-on-surface-variant)]">새 템플릿이 등록되면 이곳에 표시됩니다.</p>
-            </div>
+          {systemTemplatesFailed ? <ListLoadError onRetry={() => { setIsSystemTemplatesLoading(true); setSystemTemplatesReload((count) => count + 1); }} /> : null}
+          {!systemTemplatesFailed && !isSystemTemplatesLoading && galleryTemplates.length === 0 ? (
+            <p className="py-10 text-center text-sm font-medium text-[var(--color-on-surface-variant)]">공개된 템플릿이 없어요</p>
           ) : null}
-          {systemTemplateCursor ? (
+          {loadMoreFailed ? <ListLoadError onRetry={() => void loadMoreSystemTemplates()} /> : null}
+          {systemTemplateCursor && !loadMoreFailed ? (
             <button type="button" className="mx-auto min-h-11 rounded-full border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-5 text-sm font-black text-[var(--color-on-surface)] transition hover:bg-[var(--color-surface-low)] disabled:opacity-50" onClick={() => void loadMoreSystemTemplates()} disabled={isLoadingMoreTemplates}>
               {isLoadingMoreTemplates ? "불러오는 중" : "템플릿 더 보기"}
             </button>
@@ -908,8 +985,9 @@ export default function TemplateGalleryClient() {
         <TemplatePreviewModal
           preview={previewModel}
           roleStart={roleStart}
+          phoneFrameRef={phoneFrameRef}
           // 내 템플릿은 파일이 이미 손에 있어 기다릴 게 없다. 시스템 템플릿만 상세 에셋을 기다린다.
-          isPreviewLoading={selectedGalleryTemplate?.kind === "system" && detailPreviewReadyId !== selectedGalleryTemplate.id}
+          isPreviewLoading={isPreviewLoading}
           onClose={closePreview}
         />
       ) : null}
@@ -925,7 +1003,6 @@ export default function TemplateGalleryClient() {
       {pendingAiSubmission && recentWork ? (
         <RecentWorkConflictDialog
           record={recentWork}
-          startSelectedLabel="새 AI 테마로 시작"
           onContinueRecent={() => {
             pendingAiSubmission.resolve(false);
             setPendingAiSubmission(null);
@@ -1019,17 +1096,34 @@ function preloadPreviewImages(urls: string[]) {
   );
 }
 
+function toStartTarget({ payload, preferredSystemPlatform, revision }: PendingTemplateStart): TemplateStartTarget {
+  return {
+    mode: "user",
+    baseTemplateId: payload.templateId,
+    platform: payload.platform,
+    preferredPlatform: preferredSystemPlatform ?? payload.platform,
+    systemTemplateId: payload.systemTemplateId,
+    systemTemplateBundleId: payload.systemTemplateBundleId,
+    userTemplateId: payload.userTemplateId,
+    revision,
+  };
+}
+
+function loadStartResources({ payload, userRecord }: PendingTemplateStart, isWanted: () => boolean): TemplateStartResources {
+  if (payload.systemTemplateId) return loadSystemTemplateStart(payload.systemTemplateId, isWanted);
+  return userRecord ? loadUserTemplateStart(userRecord) : {};
+}
+
 function createUserTemplatePreviewUrls(record: UserTemplateRecord) {
   const urls: Record<string, string> = {};
   for (const entries of Object.values(record.uploads)) {
     for (const entry of entries ?? []) {
-      // catalog 참조만 있는 항목은 원격 preview URL을 그대로 쓴다. 이 값은 blob URL이 아니라
-      // `revokeObjectURL`이 무시하므로(blob store에 없는 주소는 no-op) 정리 경로를 건드리지 않는다.
+      // catalog 참조만 있는 항목은 원격 preview URL을 그대로 쓴다. 공유 캐시에 없는 주소라 `releaseSharedImageUrl`이 무시한다.
       if (!entry.file) {
         if (entry.catalog?.previewUrl) urls[entry.id] = entry.catalog.previewUrl;
         continue;
       }
-      urls[entry.id] = URL.createObjectURL(entry.file);
+      urls[entry.id] = acquireSharedImageUrl(entry.file);
     }
   }
   return urls;
@@ -1039,8 +1133,13 @@ function revokeObjectUrls(urls: Record<string, string> | undefined) {
   Object.values(urls ?? {}).forEach((url) => URL.revokeObjectURL(url));
 }
 
-function revokeNestedObjectUrls(urls: Record<string, Record<string, string>>) {
-  Object.values(urls).forEach(revokeObjectUrls);
+/** `createUserTemplatePreviewUrls`가 획득한 참조를 놓는다. 마지막 소비자가 놓을 때만 실제로 revoke된다. */
+function releasePreviewUrls(urls: Record<string, string> | undefined) {
+  Object.values(urls ?? {}).forEach(releaseSharedImageUrl);
+}
+
+function releaseNestedPreviewUrls(urls: Record<string, Record<string, string>>) {
+  Object.values(urls).forEach(releasePreviewUrls);
 }
 
 function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserTemplateRecord {
@@ -1067,7 +1166,7 @@ function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserTemplate
   };
 }
 
-function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPreviewUrls: Record<string, string>, onStart: (template: UserTemplateSummary, platform: ThemePlatform) => void, onDelete: (template: UserTemplateSummary) => void): TemplatePreviewModel {
+function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPreviewUrls: Record<string, string>, onStart: (template: UserTemplateSummary, platform: ThemePlatform, screenId?: PreviewScreenId) => void, onIntent: (template: UserTemplateSummary, platform: ThemePlatform) => void, onDelete: (template: UserTemplateSummary) => void): TemplatePreviewModel {
   const baseTemplate = themeTemplates.find((template) => template.id === record.templateId) ?? themeTemplates[0];
   const visual = createUserTemplatePreviewVisual(record, baseTemplate, uploadPreviewUrls);
   const summary: UserTemplateSummary = {
@@ -1083,15 +1182,14 @@ function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPrevie
 
   return {
     title: record.name,
-    description: "저장한 색상과 업로드 이미지를 실제 편집에 들어가기 전에 확인합니다. 편집 데이터는 현재 브라우저에 저장됩니다.",
     eyebrow: "내 템플릿 미리보기",
     closeLabel: "닫기",
     androidLabel: record.platform === "android" ? "Android 편집 계속하기" : "Android 사용 불가",
     iosLabel: record.platform === "ios" ? "iOS 편집 계속하기" : "iOS 사용 불가",
     visual,
     availablePlatforms: [record.platform],
-    note: `내보내기를 시작하면 파일 생성에 필요한 이미지와 설정이 서버로 일시 전송됩니다. ${persistenceNotice.aiTransfer}`,
-    onStart: (platform) => onStart(summary, platform),
+    onStart: (platform, screenId) => onStart(summary, platform, screenId),
+    onIntent: (platform) => onIntent(summary, platform),
     onDelete: () => onDelete(summary),
     deleteLabel: "삭제",
   };
@@ -1159,11 +1257,10 @@ function findSlotByRole(slots: ThemeAssetSlot[], role: ThemeResourceRole) {
 }
 
 //템플릿 프리뷰 정보들
-function createGalleryTemplatePreviewModel(template: GalleryTemplateItem, onStart: (platform: ThemePlatform) => void): TemplatePreviewModel {
+function createGalleryTemplatePreviewModel(template: GalleryTemplateItem, onStart: TemplatePreviewModel["onStart"], onIntent: TemplatePreviewModel["onIntent"]): TemplatePreviewModel {
   if (template.kind === "system") {
     return {
       title: template.title,
-      description: template.description ?? "플랫폼을 고른 뒤 필요한 이미지와 색상만 바꿔 시작할 수 있습니다.",
       eyebrow: "공개 템플릿 미리보기",
       closeLabel: "닫기",
       androidLabel: "Android로 시작",
@@ -1173,12 +1270,12 @@ function createGalleryTemplatePreviewModel(template: GalleryTemplateItem, onStar
       availablePlatforms: Object.keys(template.variants) as ThemePlatform[],
       note: "템플릿 이미지는 시작 후 내 업로드 이미지로 자유롭게 교체할 수 있습니다.",
       onStart,
+      onIntent,
     };
   }
 
   return {
     title: template.title,
-    description: template.baseTemplate.previewNote || "처음부터 직접 만드는 기본 템플릿입니다. 이미지를 올리지 않으면 기본 색상 중심으로 시작합니다.",
     eyebrow: "기본 템플릿 미리보기",
     closeLabel: "닫기",
     androidLabel: "Android로 시작",
@@ -1224,7 +1321,7 @@ function CardTitleArrow() {
 }
 
 // 시스템 템플릿은 모두 Android/iOS를 지원하므로 플랫폼 표기는 두지 않는다.
-function GalleryTemplateDesktopContent({ template }: { template: GalleryTemplateItem }) {
+function GalleryTemplateDesktopContent({ template }: { template: Pick<GalleryTemplateItem, "title" | "description"> }) {
   return (
     <div className="grid gap-1">
       <div className="flex items-center justify-between gap-3">
@@ -1350,12 +1447,12 @@ function TemplateGallerySkeletonCards({ count }: { count: number }) {
  * "이쪽으로 넘어간다"가 분명하고, 누를 때는 살짝 줄여 hover가 없는 터치에서도 반응이 보이게 한다.
  */
 const screenStepButtonClassName =
-  "group grid size-8 shrink-0 place-items-center rounded-full text-[var(--color-on-surface-variant)] transition-colors hover:text-[var(--color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-on-surface)] sm:size-9";
+  "group grid size-11 shrink-0 place-items-center rounded-full text-[var(--color-on-surface-variant)] transition-colors hover:text-[var(--color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-on-surface)] sm:size-9";
 
 // 움직임을 싫어하는 사용자에게는 색 변화만 남긴다.
 const screenStepIconClassName = "size-5 transition-transform duration-150 ease-out motion-safe:group-active:scale-90";
 
-export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = false, onClose }: { preview: TemplatePreviewModel; roleStart: boolean; isPreviewLoading?: boolean; onClose: () => void }) {
+export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = false, phoneFrameRef, onClose }: { preview: TemplatePreviewModel; roleStart: boolean; isPreviewLoading?: boolean; /** 전환의 출발 위치를 재는 폰 바깥 상자. */ phoneFrameRef?: Ref<HTMLDivElement>; onClose: () => void }) {
   const [activeScreenIndex, setActiveScreenIndex] = useState(0);
   // 바깥을 눌러서 시작한 클릭만 닫는다. 모달 안에서 드래그하다 바깥에서 손을 떼면 click은 공통 조상인
   // 배경에서 발생하므로, 눌린 곳을 따로 기억하지 않으면 글자를 긁다가 창이 닫힌다.
@@ -1371,6 +1468,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
     canStartIos ? { platform: "ios" as const, label: preview.iosLabel, className: "bg-[var(--color-primary-container)] text-[var(--color-on-primary-container)]" } : null,
   ].filter((action): action is { platform: ThemePlatform; label: string; className: string } => Boolean(action));
 
+  useAppBack(true, onClose);
   // 바깥 클릭으로 닫을 수 있으면 키보드에도 같은 수준의 탈출구가 있어야 한다.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1393,21 +1491,15 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
         if (event.target === event.currentTarget && backdropPressRef.current) onClose();
       }}
     >
-      <section className="grid h-[min(92dvh,780px)] w-full max-w-3xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-[var(--tt-surface)] shadow-tt-dialog sm:rounded-[32px]">
-        <header className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4">
-          <div>
-            <h2 className="mt-1 font-[var(--font-display)] text-2xl font-semibold leading-tight text-[var(--color-on-surface)] sm:text-3xl">{preview.title}</h2>
-            {/*
-              좁은 화면에서는 설명을 접는다. 프리뷰 자체가 이미 무엇인지 보여 주는데 두 줄을 더 쓰면
-              정작 볼 것이 그만큼 밀린다. `hidden sm:block`이 아니라 `max-sm:hidden`을 쓰는 이유는
-              `line-clamp-2`가 `display: -webkit-box`라, sm에서 `block`을 덮어쓰면 줄 제한이 풀리기 때문이다.
-            */}
-            {preview.description ? <p className="mt-1 line-clamp-2 max-w-2xl text-xs leading-5 text-[var(--color-on-surface-variant)] max-sm:hidden sm:text-sm">{preview.description}</p> : null}
+      <section className="grid max-h-[min(92dvh,780px)] w-full max-w-md grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface)] shadow-tt-dialog">
+        <header className="flex items-center justify-between gap-3 py-2 pl-4 pr-2 sm:py-3 sm:pl-5 sm:pr-3">
+          <div className="min-w-0">
+            <h2 className="truncate font-[var(--font-display)] text-xl font-semibold leading-tight text-[var(--color-on-surface)] sm:text-2xl">{preview.title}</h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {preview.onDelete ? (
               <button
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-3 py-2 text-xs font-black text-[var(--color-error)] transition hover:bg-[var(--color-error-container)] sm:px-4 sm:text-sm"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--color-error)] transition hover:bg-[var(--color-error-container)] focus-visible:outline-2 focus-visible:outline-[var(--color-error)]"
                 type="button"
                 onClick={preview.onDelete}
               >
@@ -1426,8 +1518,9 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
           </div>
         </header>
 
-        <div className="grid min-h-0 gap-4 overflow-auto p-3 sm:grid-cols-[minmax(0,1fr)_240px] sm:p-5">
-          <div className="grid content-start min-h-0 gap-3 pt-1 justify-items-center">
+        {/* 폰과 화살표 줄이 좁은 화면의 안쪽 폭보다 넓다. 열을 묶어 두지 않으면 시작 버튼까지 같이 넓어져 오른쪽으로 쏠린다. */}
+        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-auto p-3 sm:p-5">
+          <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start justify-items-center gap-3 pt-1">
             <div className="flex items-center gap-2 sm:gap-3">
               <button
                 type="button"
@@ -1438,7 +1531,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
                 <ArrowLeft className={`${screenStepIconClassName} motion-safe:group-hover:-translate-x-1`} strokeWidth={2.2} aria-hidden="true" />
               </button>
 
-              <ModalScreenFrame>
+              <ModalScreenFrame platform={preview.visual.platform} frameRef={phoneFrameRef}>
                 {isPreviewLoading ? <ScreenPreviewSkeleton /> : activeScreenImage ? (
                   // 활성 화면만 렌더하므로 브라우저는 지금 보는 한 장만 받는다.
                   // next/image를 쓰지 않는다 — 이미 굽는 단계에서 표시 크기·WebP로 맞춰 둔 이미지라
@@ -1481,9 +1574,9 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
             {/* {preview.note ? <p className="max-w-[280px] text-center text-xs font-semibold leading-5 text-[var(--color-on-surface-variant)]">{preview.note}</p> : null} */}
           </div>
 
-          <div className="grid content-start min-h-0 grid-cols-2 gap-2 sm:grid-cols-1">
-            {roleStart ? <button className="col-span-2 whitespace-nowrap rounded-full bg-[var(--color-primary-container)] px-2.5 py-3 text-[12px] font-black text-[var(--color-on-primary-container)] transition hover:scale-[0.98] sm:col-span-1 sm:px-4 sm:text-sm" type="button" onClick={() => preview.onStart(readLastPlatform())}>선택한 템플릿으로 시작</button> : actions.map((action) => (
-              <button key={action.platform} className={`whitespace-nowrap rounded-full px-2.5 py-3 text-[12px] font-black transition hover:scale-[0.98] sm:px-4 sm:text-sm ${action.className}`} type="button" onClick={() => preview.onStart(action.platform)}>
+          <div className="grid content-start min-h-0 grid-cols-2 gap-2">
+            {roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
+              <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" onFocus={() => preview.onIntent?.(action.platform)} onPointerDown={() => preview.onIntent?.(action.platform)} onClick={() => preview.onStart(action.platform, activeScreen.id)}>
                 {action.label}
               </button>
             ))}
@@ -1529,12 +1622,12 @@ function ScreenPreviewSkeleton() {
   );
 }
 
-function ModalScreenFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative aspect-9/19.5 h-[min(calc(74vw*19.5/9),62dvh,540px)] w-auto shrink-0 overflow-hidden rounded-[32px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] shadow-tt-card">
-      {children}
-    </div>
-  );
+const modalPhoneHeight = "min(74vw * 19.5 / 9, 62dvh, 540px)";
+// 편집기 폰의 기준 크기(310×671.67)에 대한 비율. 두 폰의 테두리·안쪽 화면·라운드가 같은 비율로 겹친다.
+const modalPhoneStyle = { height: modalPhoneHeight, "--phone-unit": `calc(${modalPhoneHeight} / 671.67)` } as CSSProperties;
+
+function ModalScreenFrame({ platform, frameRef, children }: { platform: ThemePlatform; frameRef?: Ref<HTMLDivElement>; children: ReactNode }) {
+  return <PreviewPhoneFrame platform={platform} frameRef={frameRef} sizeClassName="w-auto shrink-0" style={modalPhoneStyle}>{children}</PreviewPhoneFrame>;
 }
 
 function ScreenAvatar({ src, sizeClass = "size-10" }: { src?: string; sizeClass?: string }) {
@@ -1700,7 +1793,7 @@ function ChatroomScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
       className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto] bg-cover bg-center"
       style={{ backgroundColor: visual.chatBackgroundColor, backgroundImage: visual.chatBackgroundImage ? `url(${visual.chatBackgroundImage})` : undefined }}
     >
-      <div className="flex items-center gap-2 rounded-t-[31px] bg-black/5 px-3 py-2.5 text-[var(--color-on-surface)] backdrop-blur-sm">
+      <div className="flex items-center gap-2 rounded-t-[calc(32*var(--phone-unit))] bg-black/5 px-3 py-2.5 text-[var(--color-on-surface)] backdrop-blur-sm">
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         <strong className="flex-1 truncate text-[12px] font-bold">수아</strong>
         <Search className="size-3.5" aria-hidden="true" />
@@ -1713,7 +1806,7 @@ function ChatroomScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5 rounded-b-[31px] bg-white/85 px-2.5 py-2 backdrop-blur-sm">
+      <div className="flex items-center gap-1.5 rounded-b-[calc(32*var(--phone-unit))] bg-white/85 px-2.5 py-2 backdrop-blur-sm">
         <Plus className="size-3.5 shrink-0 text-[#868e96]" aria-hidden="true" />
         <span className="flex-1 truncate rounded-full bg-white px-2.5 py-1 text-[10px] font-medium text-[#868e96] shadow-sm">메시지 입력</span>
         <Smile className="size-3.5 shrink-0 text-[#868e96]" aria-hidden="true" />
@@ -1770,7 +1863,7 @@ function ProfileScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
 
 function RecentWorkConflictDialog({
   record,
-  startSelectedLabel = "선택한 템플릿으로 시작",
+  startSelectedLabel = "새로 시작",
   onContinueRecent,
   onStartSelected,
   onCancel,
@@ -1781,27 +1874,28 @@ function RecentWorkConflictDialog({
   onStartSelected: () => void;
   onCancel: () => void;
 }) {
+  useAppBack(true, onCancel);
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center bg-[var(--tt-scrim)] p-4" role="dialog" aria-modal="true" aria-labelledby="recent-work-conflict-title">
-      <section className="relative w-full max-w-lg rounded-[28px] bg-[var(--tt-surface)] p-5 shadow-tt-dialog sm:p-6">
+      <section className="relative w-full max-w-md rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog sm:p-6">
         <button
           type="button"
-          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full text-[var(--color-on-surface-variant)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:right-5 sm:top-5"
+          className="absolute right-2 top-2 grid size-11 place-items-center rounded-full text-[var(--color-on-surface-variant)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
           onClick={onCancel}
           aria-label="최근 작업 선택 닫기"
         >
           <X size={20} aria-hidden="true" />
         </button>
-        <span className="inline-flex rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1.5 text-xs font-bold tt-numeric text-[var(--tt-link)]">자동 저장 · {formatDate(record.updatedAt)}</span>
-        <h2 id="recent-work-conflict-title" className="mt-4 pr-10 text-xl font-bold text-[var(--color-on-surface)]">최근 작업이 남아 있습니다</h2>
-        <p className="mt-2 pr-4 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">
-          선택한 템플릿으로 시작하면, 새 편집기에서 내용을 처음 바꿀 때 최근 작업이 교체됩니다.
+        <h2 id="recent-work-conflict-title" className="pr-10 text-xl font-bold text-[var(--color-on-surface)]">최근 작업이 있어요</h2>
+        <p className="mt-2 text-sm leading-6 text-[var(--color-on-surface-variant)]">
+          새 테마를 처음 수정하면 최근 작업이 교체돼요.
         </p>
-        <div className="mt-5 grid grid-cols-2 gap-2.5">
-          <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onContinueRecent}>
+        <p className="tt-numeric mt-1 text-xs text-[var(--color-on-surface-variant)]">최근 저장 {formatDate(record.updatedAt)}</p>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          <button type="button" className="tt-press min-h-12 rounded-xl bg-[var(--tt-ink)] px-3 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onContinueRecent}>
             최근 작업 계속하기
           </button>
-          <button type="button" className="min-h-14 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface)] px-3 py-2 text-sm font-black leading-5 text-[var(--tt-ink)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-link)] active:border-[var(--tt-line-strong)] active:bg-[var(--tt-surface-quiet)] active:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onStartSelected}>
+          <button type="button" className="tt-press min-h-12 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface)] px-3 text-sm font-bold text-[var(--tt-ink)] transition-colors hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onStartSelected}>
             {startSelectedLabel}
           </button>
         </div>
@@ -1810,11 +1904,21 @@ function RecentWorkConflictDialog({
   );
 }
 
+/** 실패한 목록 자리에 그대로 두는 안내. 떠 있는 알림은 입력창을 가리고 곧 사라져 다시 시도할 수 없다. */
+function ListLoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <p role="alert" className="flex flex-wrap items-center justify-center gap-x-1.5 py-6 text-sm font-medium text-[var(--color-on-surface-variant)]">
+      목록을 불러오지 못했어요 ·
+      <button type="button" className="min-h-11 px-1 font-semibold text-[var(--tt-ink)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onRetry}>다시 시도</button>
+    </p>
+  );
+}
+
 function TemplatePreviewLoadingOverlay() {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--tt-scrim)] p-4" role="status" aria-live="polite">
-      <div className="rounded-[24px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-5 py-4 text-sm font-black text-[var(--color-on-surface)] shadow-tt-dialog">
-        내 템플릿 미리보기를 준비하는 중
+      <div className="rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface)] px-5 py-4 text-sm font-semibold text-[var(--color-on-surface)] shadow-tt-dialog">
+        미리보기 준비 중
       </div>
     </div>
   );

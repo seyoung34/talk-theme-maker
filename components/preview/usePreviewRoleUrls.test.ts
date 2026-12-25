@@ -1,6 +1,7 @@
+// @vitest-environment happy-dom
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { usePreviewRoleUrls } from "@/components/preview/previewResourceUtils";
+import { usePreviewRoleUrls, usePreviewRoleUrlState } from "@/components/preview/previewResourceUtils";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeResourceRole } from "@/lib/theme/types";
@@ -42,13 +43,6 @@ describe("usePreviewRoleUrls", () => {
     expect(revokeObjectURL).not.toHaveBeenCalled();
     preview.unmount();
     expect(revokeObjectURL).toHaveBeenCalledTimes(1);
-  });
-
-  it("모든 role을 처음 한 번 로드한다", async () => {
-    const files: Files = { main_background: uploaded("bg.png"), profile_image_1: uploaded("p1.png") };
-    const { result } = renderHook(() => usePreviewRoleUrls(files, { stripNinePatch: false }));
-    await waitFor(() => expect(Object.keys(result.current)).toHaveLength(2));
-    expect(createObjectURL).toHaveBeenCalledTimes(2);
   });
 
   it("role 일부만 바뀌면 바뀐 role만 다시 로드하고 나머지 URL은 재사용한다", async () => {
@@ -98,5 +92,17 @@ describe("usePreviewRoleUrls", () => {
     await waitFor(() => expect(Object.keys(result.current)).toHaveLength(2));
     unmount();
     expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it("파일이 바뀌면 새 URL이 정해질 때까지 settled가 아니고, 실패한 role도 정해진 것으로 센다", async () => {
+    createObjectURL.mockImplementation((file: File) => { if (file.name === "broken.png") throw new Error("broken"); return `blob:${file.name}`; });
+    const { result, rerender } = renderHook(({ files }: { files: Files }) => usePreviewRoleUrlState(files, { stripNinePatch: false }), { initialProps: { files: { main_background: uploaded("a.png") } as Files } });
+    expect(result.current.settled).toBe(false);
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.urls.main_background).toBe("blob:a.png");
+    rerender({ files: { main_background: uploaded("a.png"), profile_image_1: uploaded("broken.png") } });
+    expect(result.current.settled).toBe(false);
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.urls).toEqual({ main_background: "blob:a.png" });
   });
 });

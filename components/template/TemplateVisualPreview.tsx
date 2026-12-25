@@ -25,21 +25,10 @@ export default function TemplateVisualPreview({
 
   if (isThumb) {
     return (
-      <div className="relative aspect-[16/15] overflow-hidden rounded-[12px] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]">
-        <div className="grid h-full grid-cols-[0.84fr_1fr] gap-1 p-1">
-          <div
-            className="rounded-[8px] bg-cover bg-center"
-            style={{ backgroundColor: visual.mainBackgroundColor, backgroundImage: visual.mainBackgroundImage ? `url(${visual.mainBackgroundImage})` : undefined }}
-          />
-          <div
-            className="grid grid-rows-3 gap-0.5 rounded-[8px] bg-cover bg-center p-1"
-            style={{ backgroundColor: visual.chatBackgroundColor, backgroundImage: visual.chatBackgroundImage ? `url(${visual.chatBackgroundImage})` : undefined }}
-          >
-            <MiniBubbleSwatch visual={visual} tone="friend" width="w-[70%]" />
-            <MiniBubbleSwatch visual={visual} tone="me" width="w-[78%]" />
-            <MiniBubbleSwatch visual={visual} tone="friend" width="w-[85%]" />
-          </div>
-        </div>
+      <div className="grid aspect-[16/15] content-center gap-3 rounded-xl bg-cover bg-center p-3"
+        style={{ backgroundColor: visual.chatBackgroundColor, backgroundImage: visual.chatBackgroundImage ? `url(${visual.chatBackgroundImage})` : undefined }}>
+        <MiniBubble visual={visual} tone="friend" />
+        <MiniBubble visual={visual} tone="me" />
       </div>
     );
   }
@@ -65,13 +54,12 @@ export default function TemplateVisualPreview({
           <MiniTabBar visual={visual} />
         </div>
         <div
-          className="relative grid min-h-0 content-between overflow-hidden rounded-[18px] bg-cover bg-center p-2.5 shadow-tt-card"
+          className="relative grid min-h-0 grid-rows-1 overflow-hidden rounded-[18px] bg-cover bg-center p-2.5 shadow-tt-card"
           style={{ backgroundColor: visual.chatBackgroundColor, backgroundImage: visual.chatBackgroundImage ? `url(${visual.chatBackgroundImage})` : undefined }}
         >
-          <div className="grid h-full w-full grid-rows-3 gap-1.5">
-            <MiniBubble visual={visual} tone="friend" width="w-[72%]" />
-            <MiniBubble visual={visual} tone="me" width="w-[78%]" />
-            <MiniBubble visual={visual} tone="friend" width="w-[88%]" />
+          <div className="grid h-full content-center gap-3 pb-9">
+            <MiniBubble visual={visual} tone="friend" />
+            <MiniBubble visual={visual} tone="me" />
           </div>
           <div className="absolute bottom-1 left-2 grid w-[90%] grid-cols-[18px_minmax(0,1fr)_18px] items-center gap-1.5 rounded-full bg-white/82 p-1.5">
             <Plus className="h-3.5 w-3.5 justify-self-center text-[var(--color-on-surface-variant)]" />
@@ -111,28 +99,17 @@ function MiniTabBar({ visual }: { visual: TemplatePreviewVisual }) {
   );
 }
 
-function MiniBubble({ visual, tone, width }: { visual: TemplatePreviewVisual; tone: "me" | "friend"; width: string }) {
+function MiniBubble({ visual, tone }: { visual: TemplatePreviewVisual; tone: "me" | "friend" }) {
   const mine = tone === "me";
-  const bubbleImage = mine ? visual.myBubbleImage : visual.friendBubbleImage;
-  if (bubbleImage) {
-    return (
-      <span className={`${width} relative block h-full min-h-0 overflow-hidden ${mine ? "justify-self-end" : ""}`}>
-        <img src={bubbleImage} alt="" className="absolute inset-[-2px] h-[calc(100%+4px)] w-[calc(100%+4px)] max-w-none object-fill" />
-      </span>
-    );
-  }
-  return <span className={`${width} h-7 rounded-[12px] ${mine ? "justify-self-end" : ""}`} style={{ backgroundColor: mine ? visual.myBubbleFillColor : visual.friendBubbleFillColor }} />;
-}
-
-function MiniBubbleSwatch({ visual, tone, width }: { visual: TemplatePreviewVisual; tone: "me" | "friend"; width: string }) {
-  const mine = tone === "me";
-  const bubbleImage = mine ? visual.myBubbleImage : visual.friendBubbleImage;
-  if (bubbleImage) {
-    return (
-      <span className={`${width} relative block h-full min-h-0 overflow-hidden ${mine ? "justify-self-end" : ""}`}>
-        <img src={bubbleImage} alt="" className="absolute inset-[-2px] h-[calc(100%+4px)] w-[calc(100%+4px)] max-w-none object-fill" />
-      </span>
-    );
-  }
-  return <span className={`${width} h-full rounded-full ${mine ? "justify-self-end" : ""}`} style={{ backgroundColor: mine ? visual.myBubbleFillColor : visual.friendBubbleFillColor }} />;
+  const image = mine ? visual.myBubbleImage : visual.friendBubbleImage;
+  const fill = mine ? visual.myBubbleFillColor : visual.friendBubbleFillColor;
+  return (
+    <span
+      className={`relative isolate rounded-xl px-3 py-2 text-[13px] leading-5 ${mine ? "justify-self-end" : "justify-self-start"}`}
+      style={{ backgroundColor: image ? undefined : fill, color: mine ? visual.myBubbleTextColor : visual.friendBubbleTextColor }}
+    >
+      {image ? <img src={image} alt="" className="absolute inset-0 -z-10 size-full object-fill" /> : null}
+      {mine ? "반가워!" : "안녕!"}
+    </span>
+  );
 }

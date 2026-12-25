@@ -1,5 +1,7 @@
 "use client";
 
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession } from "@/components/project/editorSession";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
@@ -63,6 +65,8 @@ type UseTemplatePersistenceOptions = {
 };
 
 export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
+  const { channel } = useAppChannel();
+  const notice = getPersistenceNotice(channel);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
   const [isSavingSystemTemplate, setIsSavingSystemTemplate] = useState(false);
   const [systemRoleSaveResult, setSystemRoleSaveResult] = useState<SystemRoleSaveResult | null>(null);
@@ -115,16 +119,16 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       options.setActiveUserTemplate({ id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt, aiJobId: savedTemplate.aiJobId });
       persistEditorSession(options.mode, { templateId: savedTemplate.templateId, platform: savedTemplate.platform, userTemplateId: savedTemplate.id, editMode: options.mode });
       options.setSaveDialogOpen(false);
-      options.setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 이 브라우저에 저장했습니다.` });
+      options.setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 ${notice.savedTemplateWhere}` });
       options.onTemplateSaved?.();
       trackAnalyticsEvent("template_save_completed", { save_mode: options.saveMode, platform: options.platform });
     } catch (error) {
       console.error(error);
-      options.setNotice({ tone: "error", message: "내 템플릿 저장 중 오류가 발생했습니다. 브라우저 저장소 권한을 확인하세요." });
+      options.setNotice({ tone: "error", message: notice.templateSaveFailed });
     } finally {
       setIsSavingTemplate(false);
     }
-  }, [options]);
+  }, [notice, options]);
 
   const saveSystemTemplate = useCallback(async () => {
     if (!options.isAdminMode) {

@@ -113,7 +113,7 @@ async function loadPlatform(platform: ThemePlatform) {
 }
 
 /** iOS가 활성이고 숨겨진 Android 전용 색을 가진 편집 상태를 부트스트랩이 하는 방식 그대로 심는다. */
-async function loadIosStateWithHiddenAndroidValue() {
+async function loadIosStateWithHiddenAndroidValue(expectedUpdatedAt: number | null = null) {
   const iosView = createInitialThemeDraft("ios", "basic");
   iosView.colors[slotId(iosOnlyRole, "ios")] = "#FF778899";
   const roleDraft: RoleDraft = createRoleDraftFromView(iosView, "ios", "basic");
@@ -121,7 +121,7 @@ async function loadIosStateWithHiddenAndroidValue() {
   await act(async () => {
     harness.bootstrap!.onRestored({ templateId: "basic", platform: "ios", draft: iosView, roleDraft: roleDraft } as never);
     harness.bootstrap!.setInitialLoadState({ status: "ready" } as never);
-    harness.bootstrap!.onAutosaveArmed(null as never);
+    harness.bootstrap!.onAutosaveArmed(expectedUpdatedAt as never);
   });
 }
 
@@ -154,11 +154,13 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     });
     // 지우기 전에 둘 다 실제로 있어야 "지워졌다"는 단언이 의미가 있다. 복구 초안은 토큰으로만 읽힌다.
     resumeToken = recovery.resume.token;
-    expect(await readAutosaveDraft("user")).not.toBeNull();
+    const existing = await readAutosaveDraft("user");
+    expect(existing).not.toBeNull();
     expect((await readRecoveryDraft("user", resumeToken))?.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
 
     render(<ProjectImporterClient mode="user" />);
-    await loadIosStateWithHiddenAndroidValue();
+    // 갤러리에서 "새로 시작"을 고른 경우처럼, 부트스트랩이 기존 레코드의 시각을 조건부 교체 기준으로 넘긴다.
+    await loadIosStateWithHiddenAndroidValue(existing!.updatedAt);
     expect(debug().snapshot().roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
     expect(debug().snapshot().roleDraft?.colors[iosOnlyRole]).toBe("#FF778899");
     expect(debug().getPlatform()).toBe("ios");
@@ -191,10 +193,9 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     expect(Object.values(quickProps().colors)).not.toContain("#FF778899");
   });
 
-  it("자동 저장 레코드와 복구 초안을 모두 지운다", async () => {
+  it("복구 초안은 지우고, 기존 자동 저장은 편집하기 전까지 그대로 둔다", async () => {
     await renderIosStateThenStartDefault();
     await waitFor(async () => {
-      expect(await readAutosaveDraft("user")).toBeNull();
       // 같은 토큰으로 읽어도 이제 없다(토큰이 틀려서 null인 것이 아님을 위 precondition이 보장한다).
       expect(await readRecoveryDraft("user", resumeToken)).toBeNull();
     });
@@ -202,7 +203,12 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
     const { withThemeDatabaseStore, themeDatabaseStores } = await import("@/lib/theme/localDatabase");
     const recovery = await withThemeDatabaseStore(themeDatabaseStores.editorRecoveryDrafts, "readonly", (store) => store.get("editor-recovery:user"));
     expect(recovery).toBeUndefined();
-  });
+    // debounce(2.5초)가 지나도 초안을 기본값으로 바꾼 것 자체는 편집으로 저장되지 않는다.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3000)); });
+    const kept = await readAutosaveDraft("user");
+    expect(kept?.source.platform).toBe("ios");
+    expect(kept?.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
+  }, 15000);
 
   it("이후 자동 저장·내 템플릿 저장에도 이전 숨겨진 값이 실리지 않는다", async () => {
     await renderIosStateThenStartDefault();
@@ -220,19 +226,34 @@ describe("ProjectImporterClient: 기본 템플릿으로 시작 (정본 초기화
 });
 
 describe("ProjectImporterClient: 플래그 꺼짐", () => {
-  it("기본 템플릿으로 시작은 정본 없이 이전과 같이 동작하고 자동 저장·복구 초안을 지운다", async () => {
+  it("기본 템플릿으로 시작은 정본 없이 동작하고, 첫 편집이 기존 자동 저장을 교체할 때 숨겨진 값을 이어받지 않는다", async () => {
     vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "0");
     const view: ThemeDraft = createInitialThemeDraft("android", "basic");
-    await writeAutosaveDraft({ mode: "user", source: { templateId: "basic", platform: "android", templateName: "x" }, editor: { activeSection: "main", activeGroup: "background" }, draft: view }, null);
+    const hidden = createRoleDraftFromView(view, "android", "basic");
+    hidden.colors[iosOnlyRole] = "#FF778899";
+    // 새로 여는 기본 템플릿과 식별 값이 같은 작업이다. 같은 작업으로 오인하면 숨겨진 값이 섞인다.
+    const saved = await writeAutosaveDraft({ mode: "user", source: { templateId: "basic", platform: "android", templateName: "x" }, editor: { activeSection: "main", activeGroup: "background" }, draft: view, roleDraft: hidden }, null);
+    const before = saved.status === "saved" ? saved.record : undefined;
+    expect(before?.roleDraft?.colors[iosOnlyRole]).toBe("#FF778899");
     render(<ProjectImporterClient mode="user" />);
     await act(async () => {
       harness.bootstrap!.setInitialLoadState({ status: "error", message: "불러오지 못했습니다." } as never);
+      harness.bootstrap!.onAutosaveArmed(before!.updatedAt as never);
     });
     await userEvent.click(await screen.findByRole("button", { name: "기본 템플릿으로 시작" }));
-    await waitFor(async () => expect(await readAutosaveDraft("user")).toBeNull());
+    await waitFor(() => expect(harness.quickEditProps).toBeDefined());
+    expect((await readAutosaveDraft("user"))?.updatedAt).toBe(before!.updatedAt);
     expect(debug().snapshot().roleDraft).toBeNull();
     expect(debug().switchPlatform("ios")).toEqual({ ok: false, reason: "disabled" });
-  });
+
+    await act(async () => { quickProps().onColorChange({ id: slotId("main_title_color", "android"), role: "main_title_color", kind: "color", section: "main" }, "#FF010203"); });
+    await waitFor(async () => {
+      const record = await readAutosaveDraft("user");
+      expect(record!.updatedAt).not.toBe(before!.updatedAt);
+      expect(record!.roleDraft?.colors.main_title_color).toBe("#FF010203");
+      expect(record!.roleDraft?.colors[iosOnlyRole]).toBeUndefined();
+    }, { timeout: 8000 });
+  }, 15000);
 });
 
 describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플랫폼 전환", () => {
@@ -243,6 +264,7 @@ describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플�
   };
   const androidSlot = (role: string) => getThemeSlots("android").find((slot) => slot.role === role)!;
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/editorState.ts의 실수를 잡아냈다.
   it("추천 에셋 파일을 변환하는 동안에는 전환을 막고, 끝난 뒤 결과는 원래 플랫폼 슬롯에 쓰이며 전환이 가능해진다", async () => {
     const deferred = defer<File>();
     adminAssetToFile.mockReturnValue(deferred.promise);
@@ -268,6 +290,7 @@ describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플�
     expect(Object.keys(quickProps().uploads)).not.toContain(slot.id);
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/editorState.ts의 실수를 잡아냈다.
   it("말풍선 짝 복사가 실패해도 대기 횟수가 풀려 전환할 수 있다", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("network"))));
     render(<ProjectImporterClient mode="user" />);
@@ -279,6 +302,7 @@ describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플�
     vi.unstubAllGlobals();
   });
 
+  // @good-test 2026-12-03 CI: components/project/hooks/useAiJob.ts의 실수를 잡아냈다.
   it("말풍선 짝 복사의 fetch가 진행 중이면 전환을 막고, 끝난 뒤 복사본은 원래 플랫폼 슬롯에 쓰인다", async () => {
     const deferred = defer<Response>();
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {

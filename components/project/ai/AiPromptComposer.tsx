@@ -108,18 +108,18 @@ export function AiPromptError({ aiJob, handleRetry }: { aiJob: UseAiJobReturn; h
           <div className="flex items-start gap-2">
             <AlertTriangle size={14} className="mt-0.5 shrink-0 text-tt-ink" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <strong>✳ 요청을 완료하지 못했어요</strong>
+              <strong>요청을 완료하지 못했어요</strong>
               <p>{error}</p>
               {aiJob.generationFailure?.status === 402 && <BillingLink href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</BillingLink>}
               {aiJob.generationFailure && !isGenerating && <div>
-                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : aiJob.generationFailure.kind === "paused" ? "잠시 쉬고 있어요. 조금 뒤에 같은 내용으로 다시 시도하거나, 그동안 템플릿으로 시작할 수도 있어요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
+                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : aiJob.generationFailure.kind === "paused" ? "잠시 후 다시 시도하세요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
                 <Link href={buildTemplateHref(aiJob.submittedRequest?.concept, { safety: aiJob.generationFailure.kind === "safety" })} onClick={() => trackAnalyticsEvent("ai_failure_template_clicked", { failure_kind: aiJob.generationFailure!.kind })}>템플릿 둘러보기</Link>
               </div>}
               {canRetry && aiJob.generationFailure && !isGenerating && (
                 <button
                   type="button"
                   onClick={handleRetry}
-                  className="tt-press mt-2 inline-flex items-center gap-1 rounded-full border border-tt-line-strong bg-tt-surface px-2.5 py-1 text-[11px] font-semibold text-tt-ink hover:bg-tt-surface-quiet"
+                  className="tt-press mt-2 inline-flex min-h-9 items-center gap-1 rounded-full border border-tt-line-strong bg-tt-surface px-2.5 py-1 text-[11px] font-semibold text-tt-ink hover:bg-tt-surface-quiet"
                 >
                   <RotateCcw size={12} aria-hidden="true" />
                   <span>재시도</span>

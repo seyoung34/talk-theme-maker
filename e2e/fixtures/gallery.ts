@@ -1,4 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
+import { waitForEditorReady } from "./editor";
 
 /**
  * 템플릿 갤러리 카드.
@@ -16,4 +17,31 @@ export function templateCards(page: Page): Locator {
 
 export function templateCard(page: Page, text: string): Locator {
   return templateCards(page).filter({ hasText: text });
+}
+
+/** 배경 이미지가 있는 내 템플릿(`handoff-test`)을 심고 갤러리의 "내 템플릿" 탭을 연다. E2E 빌드에는 시스템 템플릿이 없다. */
+export async function openGalleryWithUserTemplate(page: Page, templateName: string) {
+  await page.goto("/edit");
+  await waitForEditorReady(page);
+  await page.evaluate(async (name) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 90; canvas.height = 160;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#2255aa"; context.fillRect(0, 0, 90, 160);
+    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), "image/png"));
+    const db = await new Promise<IDBDatabase>((resolve, reject) => { const request = indexedDB.open("kakaotalk-theme-maker"); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("user-templates", "readwrite");
+      tx.objectStore("user-templates").put({
+        id: "handoff-test", name, templateId: "basic", platform: "android", createdAt: 1, updatedAt: 1, colors: {},
+        uploads: { "android-main-background": [{ id: "bg", file: new File([blob], "bg.png", { type: "image/png" }), source: "user" }] },
+        candidateSelections: { "android-main-background": "bg" },
+        bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} },
+      });
+      tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, templateName);
+  await page.goto("/template");
+  await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
 }

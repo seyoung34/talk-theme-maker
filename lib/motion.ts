@@ -27,12 +27,16 @@ export const spring = {
   immediate: { duration: 0 },
 } as const;
 
+/** Height/opacity of an expanding list. No overshoot, so the content below never bounces. */
+export const disclosure = { type: "tween", duration: 0.24, ease: [0.22, 1, 0.36, 1] } as const;
+
 const segmented = { type: "spring", stiffness: 500, damping: 38 } as const;
 const calm = { type: "spring", stiffness: 340, damping: 32 } as const;
+const tab = { type: "tween", duration: 0.2, ease: "easeOut" } as const;
 export const selectionPresets = {
   segmented: { lead: segmented, trail: segmented },
   calm: { lead: calm, trail: calm },
-  tab: { lead: { type: "spring", stiffness: 620, damping: 40 }, trail: { type: "spring", stiffness: 170, damping: 19 } },
+  tab: { lead: tab, trail: tab },
 } as const;
 
 /**

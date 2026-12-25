@@ -1,9 +1,9 @@
-import { memo, type ComponentProps, type ReactNode } from "react";
-import { PreviewHint } from "./PreviewHint";
+import { memo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ChatroomPreview } from "@/components/preview/ChatroomPreview";
 import { CommonAssetsPreview } from "@/components/preview/CommonAssetsPreview";
 import { PasscodePreview } from "@/components/preview/PasscodePreview";
 import { ThemeScreensPreview } from "@/components/preview/ThemeScreensPreview";
+import { usePreviewReady, type PreviewReadySignal, type PreviewUnsettledReason } from "@/components/project/hooks/usePreviewReady";
 import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
 import type { BubbleEditState, SlotCandidateSelections, SlotColors } from "@/components/project/projectModel";
 import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
@@ -24,13 +24,14 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   selectionPulseKey = 0,
   className,
   deviceFrame = false,
-  hintSuppressed = false,
   onSelectSlot,
   onNavigate,
   chatMessageTexts,
   onChatMessageTextChange,
   passcodeMode = "number",
   onPasscodeModeChange = () => {},
+  onPreviewReady,
+  onPreviewUnsettled,
 }: {
   passcodeMode?: "number" | "pattern";
   onPasscodeModeChange?: (mode: "number" | "pattern") => void;
@@ -48,20 +49,27 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   className?: string;
   /** 채팅방·메인·탭·더보기 미리보기를 기기 프레임 안에 그린다(플랫폼 토글이 보이는 조건과 같을 때만). 잠금·공통 화면은 그대로다. */
   deviceFrame?: boolean;
-  hintSuppressed?: boolean;
   onSelectSlot: (slotId: string | undefined) => void;
   onNavigate?: (section: ThemeSection) => void;
   chatMessageTexts?: ComponentProps<typeof ChatroomPreview>["messageTexts"];
   onChatMessageTextChange?: ComponentProps<typeof ChatroomPreview>["onMessageTextChange"];
+  /** 보이는 폰의 첫 장면이 다 그려지고 자리가 멈췄을 때 마운트당 한 번 부른다. 기기 프레임이 있는 화면에서만 온다. */
+  onPreviewReady?: (signal: PreviewReadySignal) => void;
+  /** 기한 안에 준비되지 못했거나 그 전에 사라졌을 때 `onPreviewReady` 대신 한 번 부른다. */
+  onPreviewUnsettled?: (reason: PreviewUnsettledReason) => void;
 }) {
   const chatroomActive = activeSection === "chatroom";
   const framePlatform = analysis.summary.platform;
-  const frame = (content: ReactNode) => (deviceFrame ? <PreviewPhoneFrame platform={framePlatform}>{content}</PreviewPhoneFrame> : content);
+  // 채팅방 폰은 다른 화면에서도 숨은 채로 함께 있다. 앵커는 보이는 폰에만 건다.
+  const activeFrameRef = useRef<HTMLDivElement | null>(null);
+  const [chatroomSettled, setChatroomSettled] = useState(false);
+  const [screensSettled, setScreensSettled] = useState(false);
+  usePreviewReady({ frameRef: activeFrameRef, section: activeSection, platform: framePlatform, sceneSettled: chatroomActive ? chatroomSettled : screensSettled, onReady: onPreviewReady, onUnsettled: onPreviewUnsettled });
+  const frame = (content: ReactNode, active: boolean) => (deviceFrame ? <PreviewPhoneFrame platform={framePlatform} frameRef={active ? activeFrameRef : undefined}>{content}</PreviewPhoneFrame> : content);
   const frameContainer = deviceFrame ? " [container-type:size]" : "";
 
   return (
-    <aside onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className={`relative preview-selection-motion grid min-h-0 place-items-center text-[13px] leading-[1.45]  ${deviceFrame && activeSection !== "common" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2}>
-      <PreviewHint suppressed={hintSuppressed} />
+    <aside className={`relative preview-selection-motion grid min-h-0 place-items-center text-[13px] leading-[1.45]  ${deviceFrame && activeSection !== "common" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2}>
       <div
         className={`col-start-1 row-start-1 grid h-full min-h-0 w-full min-w-0 place-items-center${frameContainer} ${chatroomActive ? "" : "pointer-events-none invisible"}`}
         aria-hidden={!chatroomActive}
@@ -80,7 +88,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
           onBack={() => onNavigate?.("tabs")}
           messageTexts={chatMessageTexts}
           onMessageTextChange={onChatMessageTextChange}
-        />)}
+          onSceneSettled={setChatroomSettled}
+        />, chatroomActive)}
       </div>
       {!chatroomActive ? (
         <div className={`grid w-full min-w-0 h-full min-h-0 col-start-1 row-start-1 place-items-center${deviceFrame && activeSection !== "common" && activeSection !== "passcode" ? frameContainer : ""}`}>
@@ -95,7 +104,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
           ) : activeSection === "passcode" ? (
             <PasscodePreview mode={passcodeMode} onModeChange={onPasscodeModeChange} analysis={analysis} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} deviceFrame={deviceFrame} />
           ) : (
-            frame(<ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} />)
+            frame(<ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} onSceneSettled={setScreensSettled} />, true)
           )}
         </div>
       ) : null}

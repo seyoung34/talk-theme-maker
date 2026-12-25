@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { buildMarketingDestination, campaigns, getMarketingLink, marketingLinks } from "@/lib/marketing/links";
 import { getAcquisitionContext, saveAnalyticsConsent } from "@/lib/analytics/ga4";

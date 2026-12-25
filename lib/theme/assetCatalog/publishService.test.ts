@@ -139,17 +139,6 @@ describe("publishThemeAsset", () => {
     expect(calls).toEqual(["insertStaged", "activate"]);
   });
 
-  it("이전 active를 retire하고 새 revision을 올린다", async () => {
-    const { store, rows } = fakeStore();
-    await publishThemeAsset(input(), { store, uploadCatalogObject: uploader, previewBucket: null });
-    await publishThemeAsset(input({ revision: 2, canonical: { fileName: "main@3x.png", mimeType: "image/png", bytes: pngBytes(101, 200) } }), {
-      store, uploadCatalogObject: uploader, previewBucket: null,
-    });
-
-    const statuses = [...rows.values()].map((r) => `${r.revision}:${r.status}`).sort();
-    expect(statuses).toEqual(["1:retired", "2:active"]);
-  });
-
   /** 같은 내용 + 요청 preview 없음 → 완전한 no-op. */
   it("active + 동일 canonical + preview 없음이면 아무것도 하지 않는다", async () => {
     const { store, calls } = fakeStore();

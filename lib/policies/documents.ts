@@ -10,7 +10,6 @@ export type PolicySection = {
 
 export type PolicyDocument = {
   slug: "terms" | "privacy" | "refund" | "support" | "copyright";
-  eyebrow: string;
   title: string;
   summary: string;
   effectiveDate: string;
@@ -20,7 +19,6 @@ export type PolicyDocument = {
 export const policyDocuments: Record<PolicyDocument["slug"], PolicyDocument> = {
   terms: {
     slug: "terms",
-    eyebrow: "Terms of service",
     title: "이용약관",
     summary: "TalkTheme의 계정, 편집, 크레딧과 테마 파일 서비스를 이용할 때 적용되는 기본 조건입니다.",
     effectiveDate: "2026-12-07",
@@ -37,7 +35,6 @@ export const policyDocuments: Record<PolicyDocument["slug"], PolicyDocument> = {
   },
   privacy: {
     slug: "privacy",
-    eyebrow: "Privacy notice",
     title: "개인정보 처리방침",
     summary: "TalkTheme가 어떤 개인정보를 왜 처리하고, 어디에 얼마나 보관하며, 이용자가 어떤 권리를 행사할 수 있는지 안내합니다.",
     effectiveDate: "2026-12-07",
@@ -146,7 +143,7 @@ export const policyDocuments: Record<PolicyDocument["slug"], PolicyDocument> = {
           "이용자는 개인정보 열람, 정정·삭제, 처리정지, 동의 철회와 회원 탈퇴를 요청할 수 있습니다.",
           "권리 행사는 고객지원 또는 아래 개인정보 문의처를 통해 접수할 수 있으며, 본인 또는 정당한 대리인인지 확인할 수 있습니다.",
           "법령에서 정한 사유로 요청을 제한하거나 거절하는 경우 그 사유와 이의 제기 방법을 안내합니다.",
-          "분석 동의는 화면 왼쪽 아래의 쿠키 설정에서 언제든 변경할 수 있습니다.",
+          "분석 동의는 화면 왼쪽 아래의 쿠키 설정(앱에서는 마이의 이용 분석 설정)에서 언제든 변경할 수 있습니다.",
         ],
       },
       {
@@ -184,7 +181,6 @@ export const policyDocuments: Record<PolicyDocument["slug"], PolicyDocument> = {
   },
   refund: {
     slug: "refund",
-    eyebrow: "Refund policy",
     title: "환불·청약철회 안내",
     summary: "크레딧 구매와 디지털 결과물 생성 여부를 기준으로 처리 원칙을 안내합니다. 최종 정책은 결제 운영 기능과 사업자 정보 확정 후 법률 검토를 거칩니다.",
     effectiveDate: "2026-12-07",
@@ -199,7 +195,6 @@ export const policyDocuments: Record<PolicyDocument["slug"], PolicyDocument> = {
   },
   support: {
     slug: "support",
-    eyebrow: "Support",
     title: "고객지원·사업자 정보",
     summary: "서비스 문의, 결제·환불, 개인정보 요청과 장애 신고를 한곳에서 안내합니다.",
     effectiveDate: "2026-12-07",
@@ -213,7 +208,6 @@ export const policyDocuments: Record<PolicyDocument["slug"], PolicyDocument> = {
   },
   copyright: {
     slug: "copyright",
-    eyebrow: "Rights report",
     title: "저작권·권리침해 신고",
     summary: "TalkTheme가 공개한 콘텐츠가 권리를 침해한다고 판단되는 경우 노출 중단과 확인을 요청할 수 있습니다.",
     effectiveDate: "2026-12-07",

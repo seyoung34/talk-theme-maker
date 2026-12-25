@@ -2,9 +2,9 @@
 
 import { applyPlatformColorAlpha, applySplitAlpha, getPreviewColorRole, getSplitAlphaSourceRole } from "@/lib/theme/project/platformColor";
 import { Bell, CalendarCheck2, CalendarClock, ChevronRight, Cloud, Gamepad2, Gift, IdCard, ListPlus, MessageCirclePlus, PackageOpen, PawPrint, Percent, Radio, Scan, Search, Settings, Share2, Smile, Store, UserPlus } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { getResolvedColor, type SlotCandidateSelections } from "@/components/project/projectModel";
-import { findBestFile, usePreviewRoleUrls } from "@/components/preview/previewResourceUtils";
+import { findBestFile, usePreviewRoleUrlState } from "@/components/preview/previewResourceUtils";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole, ThemeSection } from "@/lib/theme/types";
@@ -55,6 +55,7 @@ export function ThemeScreensPreview({
   template,
   templateId,
   onSelectSlot,
+  onSceneSettled,
 }: {
   analysis: ThemeProjectAnalysis;
   section: Extract<ThemeSection, "main" | "tabs" | "more">;
@@ -65,9 +66,12 @@ export function ThemeScreensPreview({
   template: ThemeTemplate;
   templateId: ThemeTemplateId;
   onSelectSlot?: (slotId: string) => void;
+  /** 지금 초안의 이미지 주소가 모두 화면에 반영됐는지 알린다. */
+  onSceneSettled?: (settled: boolean) => void;
 }) {
   const files = useMemo(() => selectRoleFiles(analysis), [analysis]);
-  const urls = usePreviewRoleUrls(files);
+  const { urls, settled } = usePreviewRoleUrlState(files);
+  useEffect(() => onSceneSettled?.(settled), [onSceneSettled, settled]);
   const platform = analysis.summary.platform;
   const slotByRole = useMemo(
     () => Object.fromEntries(slots.map((slot) => [slot.role, slot])) as Partial<Record<ThemeResourceRole, ThemeAssetSlot>>,

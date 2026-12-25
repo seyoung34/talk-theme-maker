@@ -1,6 +1,7 @@
+// @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
+import { autosaveDebounceMs, useEditorAutosave, type AutosaveArm } from "@/components/project/hooks/useEditorAutosave";
 import type { EditorAutosaveInput } from "@/lib/theme/project/autosaveDraft";
 
 const mocks = vi.hoisted(() => ({
@@ -112,5 +113,39 @@ describe("useEditorAutosave.flushAutosave", () => {
     expect(second).toBe("conflict");
     expect(mocks.writeAutosaveDraft).toHaveBeenCalledTimes(1);
     expect(result.current.status).toBe("conflict");
+  });
+});
+
+describe("useEditorAutosave.rebaseAutosave", () => {
+  const render = () => renderHook(
+    ({ draftSignature }) => useEditorAutosave({ arm: { state: "armed", expectedUpdatedAt: 77 }, mode: "user", draftSignature, getSnapshot: () => snapshot }),
+    { initialProps: { draftSignature: "failed-start" } },
+  );
+
+  it("새 시작 상태로 바꿔도 기존 레코드를 지우거나 덮어쓰지 않고, 첫 편집에서 기존 기준 시각으로 교체한다", async () => {
+    const { result, rerender } = render();
+    // 초안 교체와 기준선 이동은 한 배치에서 일어난다. 렌더된 새 서명이 기준선이어야 한다.
+    act(() => { result.current.rebaseAutosave(); rerender({ draftSignature: "default" }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(autosaveDebounceMs * 2); });
+    expect(mocks.clearAutosaveDraft).not.toHaveBeenCalled();
+    expect(mocks.writeAutosaveDraft).not.toHaveBeenCalled();
+    expect(await result.current.flushAutosave()).toBe("unchanged");
+
+    rerender({ draftSignature: "first-edit" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(autosaveDebounceMs); });
+    expect(mocks.writeAutosaveDraft).toHaveBeenCalledExactlyOnceWith(snapshot, 77, { startsNewWork: true });
+
+    // 교체는 한 번뿐이다. 이후에는 방금 쓴 레코드를 이어 쓴다.
+    rerender({ draftSignature: "second-edit" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(autosaveDebounceMs); });
+    expect(mocks.writeAutosaveDraft).toHaveBeenLastCalledWith(snapshot, 1234);
+  });
+
+  it("초안 서명이 그대로여도 다음 편집은 저장한다", async () => {
+    const { result, rerender } = render();
+    act(() => result.current.rebaseAutosave());
+    rerender({ draftSignature: "first-edit" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(autosaveDebounceMs); });
+    expect(mocks.writeAutosaveDraft).toHaveBeenCalledExactlyOnceWith(snapshot, 77, { startsNewWork: true });
   });
 });

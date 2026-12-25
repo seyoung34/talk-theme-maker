@@ -14,7 +14,7 @@ import { bubbleVariantFromRole } from "@/components/project/slotRoles";
 import { getSlotCapabilities } from "@/components/project/slotCapabilities";
 import { buildSlotEditorProps } from "@/components/project/slot-editor/buildSlotEditorProps";
 import { UploadPreviewUrlsProvider } from "@/components/project/slot-editor/UploadPreviewUrlsContext";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "motion/react";
@@ -25,6 +25,8 @@ import type { PendingBubbleCopy } from "@/components/project/dialogs/BubbleCopyC
 import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/components/project/dialogs/InitialTemplatePanels";
 import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
 import { persistEditorSession } from "@/components/project/editorSession";
+import { isSameStartScene } from "@/components/project/startScreenNavigation";
+import { arrivePhoneTransition, cancelPhoneTransition, handlePhoneTransitionUnsettled } from "@/components/template/phoneTransition";
 import type { ActiveSystemTemplate, ActiveUserTemplate, EditorRestoredState, InitialLoadState } from "@/components/project/editorTypes";
 import { HeaderNotice } from "@/components/project/HeaderNotice";
 import { getBubbleDesign } from "@/components/project/projectImporterHelpers";
@@ -54,9 +56,11 @@ import { useEditorFeatureFlags } from "@/components/project/hooks/useEditorFeatu
 import { useEditorNavigation } from "@/components/project/hooks/useEditorNavigation";
 import { useEditorNotice } from "@/components/project/hooks/useEditorNotice";
 import { useEditorReadyAnalytics } from "@/components/project/hooks/useEditorReadyAnalytics";
+import type { PreviewReadySignal } from "@/components/project/hooks/usePreviewReady";
 import { useEditorPreviewModel } from "@/components/project/hooks/useEditorPreviewModel";
 import { useEditorSessionPersistence } from "@/components/project/hooks/useEditorSessionPersistence";
 import { useInteractionAnalytics } from "@/components/project/hooks/useInteractionAnalytics";
+import { platformSwitchMergeMessage } from "@/components/project/systemTemplateMergeNotice";
 import { useLatestCallback } from "@/components/project/hooks/useLatestCallback";
 import { useMaterializationTracker } from "@/components/project/hooks/useMaterializationTracker";
 import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAssetUploads";
@@ -86,6 +90,12 @@ const AiSettingsModal = dynamic(() => import("@/components/project/AiSettingsMod
 type ProjectImporterClientProps = {
   mode?: "user" | "admin";
   drawerContent?: ReactNode;
+};
+
+/** 첫 폰이 준비됐다. 측정용으로 기록하고(사용자 데이터는 담지 않는다) 갤러리에서 온 전환이 있으면 도착시킨다. */
+const handlePreviewReady = ({ section, platform, frame, rect, failedImages }: PreviewReadySignal) => {
+  performance.mark("tt-edit-preview-ready", { detail: { section, platform, failedImages, x: rect.x, y: rect.y, width: rect.width, height: rect.height } });
+  arrivePhoneTransition(frame, (origin) => isSameStartScene(origin, { section, platform }));
 };
 
 export default function ProjectImporterClient({ mode = "user", drawerContent }: ProjectImporterClientProps) {
@@ -189,6 +199,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const { aiProject, aiProjectRef, changeAiProject, aiPreview, aiJob } = bridge;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const { setSelectedSlotId } = nav;
+  const carriedNoticeRef = useRef<string | undefined>(undefined);
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
     if (showPlatformToggle) saveLastPlatform(next);
     // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
@@ -197,7 +208,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setPendingBubbleCopy(null);
     setBubbleBuilderOpen(false);
     setCandidateOpen(false);
-  }, [setSelectedSlotId, showPlatformToggle]);
+    // 같은 템플릿에서 오갈 때마다 되풀이하지 않는다.
+    const carried = !isAdminMode && !activeUserTemplate && activeSystemTemplate && carriedNoticeRef.current !== activeSystemTemplate.id
+      ? platformSwitchMergeMessage(activeSystemTemplate.roleMerge, next) : null;
+    if (!carried) return;
+    carriedNoticeRef.current = activeSystemTemplate?.id;
+    setNotice({ tone: "info", message: carried });
+  }, [activeSystemTemplate, activeUserTemplate, isAdminMode, setNotice, setSelectedSlotId, showPlatformToggle]);
   const { roleDraft, seedRoleDraft, getRoleDraft, getSwitchBlock, switchPlatform } = useRoleEditorState({
     enabled: roleDraftEnabled,
     platform,
@@ -473,7 +490,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     nav.restoreNavigation({ activeSection: "main", activeGroup: "background", selectedSlotId: undefined });
     const defaultDraft = createInitialThemeDraft("android", "basic");
     replaceDraft(defaultDraft);
-    // 숨겨진 role 값까지 새로 시작한다. 자동 저장·복구 초안도 아래에서 지운다(내 템플릿은 그대로).
+    // 숨겨진 role 값까지 새로 시작한다. 기존 자동 저장은 첫 편집이 저장될 때 교체된다(내 템플릿은 그대로).
     const defaultRoleDraft = roleDraftEnabled ? createRoleDraftFromView(defaultDraft, "android", "basic") : undefined;
     seedRoleDraft(defaultRoleDraft);
     const defaultSystemMetadata = adminForm.resetToDefault(getThemeTemplate("basic").name);
@@ -605,6 +622,12 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       }} /></>
     : null;
 
+  // 사용자가 답하거나 읽어야 하는 화면은 전환용 폰이 가리지 않는다.
+  const needsAttention = editorTabLockStatus === "blocked" || initialLoadState.status === "error" || Boolean(session.pendingAutosave);
+  useLayoutEffect(() => {
+    if (needsAttention) cancelPhoneTransition();
+  }, [needsAttention]);
+
   const tabLockScreen = editorTabLockScreen(editorTabLockStatus, isAdminMode, exitGuard.leaveEditor);
   if (tabLockScreen) return tabLockScreen;
 
@@ -631,7 +654,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 배경을 비우면 `body`의 채도 높은 파란 배경이 비쳐, 사용자가 자기 테마 색을 판단하는 자리가 동시대비로 왜곡된다.
     // 채도를 낮추면서 흰 패널과 면 대비가 남는 `bg-tt-canvas`(#eef1f5)를 쓴다. 로딩·오류 상태와 같은 값이다.
     <UploadPreviewUrlsProvider value={uploadPreviewUrls}>
-    <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-tt-ink md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
+    <main className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-tt-ink md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
       {bodyStyleOpen && canRecolor && roleDraft && <BubbleBodyStylePanel draft={roleDraft} initialRole={bodyStyleInitialRole} onApply={applyBodyStyle} onClose={() => setBodyStyleOpen(false)} />}
       <EditorDialogs
         platform={platform}
@@ -685,7 +708,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           total={initialLoadState.total}
         />
       ) : null}
-      {initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} onStartDefault={startDefaultTemplate} /> : null}
+      {initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} detail={initialLoadState.detail} onRetry={() => window.location.reload()} onStartDefault={startDefaultTemplate} /> : null}
 
       {/*
         `/template`에서만 안내하면 정작 편집을 시작한 뒤에는 경고가 사라진다. 브라우저를 옮기는 순간
@@ -699,14 +722,14 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           {viewportMode === "desktop" ? (
             <EditorDesktopLayout
               nav={nav} header={header} ai={ai} list={list} review={review}
-              notice={notice} dismissNotice={dismissNotice} previewProps={previewProps}
+              notice={notice} dismissNotice={dismissNotice} previewProps={previewProps} onPreviewReady={handlePreviewReady} onPreviewUnsettled={handlePhoneTransitionUnsettled}
               passcodeMode={passcodeMode} setPasscodeMode={setPasscodeMode}
               setSidePanelOpen={setSidePanelOpen} drawerOpenRequest={drawerOpenRequest} drawerContent={drawerContent}
               quickEditPanel={quickEditPanel}
             />
           ) : viewportMode === "mobile" ? (
             <EditorMobileLayout
-              nav={nav} header={header} ai={ai} list={list} review={review} previewProps={previewProps}
+              nav={nav} header={header} ai={ai} list={list} review={review} previewProps={previewProps} onPreviewReady={handlePreviewReady} onPreviewUnsettled={handlePhoneTransitionUnsettled}
               passcodeMode={passcodeMode} setPasscodeMode={setPasscodeMode}
               sheet={{
                 mode: mobileSheetMode, setMode: setMobileSheetMode,

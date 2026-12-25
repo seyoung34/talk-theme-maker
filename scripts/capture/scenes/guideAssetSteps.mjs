@@ -55,7 +55,7 @@ export const guidePickBackground = {
     await hold(0.6);
 
     // 배경 이미지 슬롯 카드. 누르면 가운데 패널에 추천 에셋 목록이 열린다.
-    await click(page.getByRole("button", { name: "이미지로 설정", exact: true }).first());
+    await click(page.getByRole("button", { name: "이미지", exact: true }).first());
     await hold(0.8);
 
     await pickFirstRecommendedAsset(ctx);
@@ -167,7 +167,7 @@ export const guidePickBackgroundMobile = {
 
     await click(page.getByRole("button", { name: "배경", exact: true }).first());
     await hold(0.6);
-    await click(page.getByRole("button", { name: "이미지로 설정" }).first());
+    await click(page.getByRole("button", { name: "이미지", exact: true }).first());
     await hold(0.7);
 
     await pickFirstCandidateMobile(ctx);
@@ -319,7 +319,7 @@ async function pickFirstRecommendedAsset(ctx) {
  *
  *   업로드           aria-pressed 없음
  *   후보 펼쳐 보기    aria-pressed 있음, 라벨이 고정 문구
- *   이미지로 설정     aria-pressed 있음, aria-label 없음
+ *   이미지     aria-pressed 있음, aria-label 없음
  *   파스텔 글라스     aria-pressed 있음, aria-label이 에셋 제목   ← 후보
  *
  * 색상 탭의 견본은 `#RRGGBB`가 라벨이라 함께 걸러낸다.

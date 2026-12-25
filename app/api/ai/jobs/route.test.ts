@@ -50,6 +50,7 @@ describe("AI engine proxy routes", () => {
     consent.requireAiConsent.mockResolvedValue(null);
     billing.findGeneration.mockResolvedValue({ id: "db-job", user_id: "admin", kind: "generate" });
     billing.reserveGeneration.mockResolvedValue({ id: "db-request", status: "reserved" });
+    billing.refundGeneration.mockReset().mockResolvedValue({ status: "refunded" });
     process.env = { ...originalEnv };
     delete process.env.TALKTHEME_ENGINE_URL;
     delete process.env.ENGINE_API_TOKEN;
@@ -223,6 +224,7 @@ describe("AI engine proxy routes", () => {
     expect(fetchSpy.mock.calls[2]![0]).toBe("http://127.0.0.1:3210/api/engine/jobs/job-1/assets/kit/icon.png");
   });
 
+  // @good-test 2026-12-18 로컬: lib/theme/server/aiGenerationHistory.ts의 실수를 잡아냈다.
   it("proxies manifests with access headers and rejects invalid IDs", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: { user_id: "admin-1", role: "admin" }, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";
@@ -335,6 +337,22 @@ describe("AI engine proxy routes", () => {
     const oversized = new Request("http://localhost", { method: "POST" });
     vi.spyOn(oversized.headers, "get").mockReturnValue(String(42 * 1024 * 1024));
     expect((await createJob(oversized)).status).toBe(413);
+  });
+
+  it("marks a request closed only after a confirmed refund or an already refunded reservation", async () => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    const submit = () => { const form = new FormData(); form.set("concept", "cat"); return createJob(new Request("http://localhost", { method: "POST", body: form })); };
+    fetchSpy.mockResolvedValueOnce(Response.json({}, { status: 400 }));
+    expect(await (await submit()).json()).toMatchObject({ code: "AI_REQUEST_CLOSED" });
+    expect(billing.refundGeneration).toHaveBeenCalledWith(expect.objectContaining({ id: "db-request" }), "engine_rejected");
+    billing.refundGeneration.mockResolvedValueOnce({ status: "running" });
+    fetchSpy.mockResolvedValueOnce(Response.json({}, { status: 400 }));
+    expect(await (await submit()).json()).not.toHaveProperty("code");
+    billing.reserveGeneration.mockResolvedValueOnce({ id: "db-request", status: "refunded" });
+    const closed = await submit();
+    expect(closed.status).toBe(409);
+    expect(await closed.json()).toMatchObject({ code: "AI_REQUEST_CLOSED" });
   });
 
   it("refunds at once and returns AI_INTAKE_PAUSED when the engine intake is paused, but reconciles other 503s", async () => {

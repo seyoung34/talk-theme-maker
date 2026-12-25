@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AiReadyCallout } from "./AiReadyCallout";
+import { AiStatusMark } from "./AiControlButton";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { motion, useReducedMotion } from "motion/react";
 import { spring } from "@/lib/motion";
@@ -32,7 +33,7 @@ export function ProjectSectionRail({
   devPreview?: boolean;
   onOpenSettings?: () => void;
   localReview?: { active: boolean; onSelect: () => void };
-  drawerBadge?: { busy?: boolean; ready?: boolean; resultKey?: string };
+  drawerBadge?: { busy?: boolean; ready?: boolean; failed?: boolean; resultKey?: string };
   onDrawerOpenChange?: (open: boolean) => void;
   openRequest?: number;
 }) {
@@ -105,7 +106,6 @@ export function ProjectSectionRail({
   }
 
   const hasSettingsButton = onOpenSettings != null;
-  const showDrawerBadge = Boolean(drawerBadge?.busy || drawerBadge?.ready);
   const toggleButton = panelContent != null && (
     <Tooltip.Provider delayDuration={260}>
       <Tooltip.Root>
@@ -120,17 +120,7 @@ export function ProjectSectionRail({
             onClick={() => saveDrawer(drawerWidth, !drawerOpen)}
           >
             {drawerOpen ? <PanelLeftClose size={17} aria-hidden="true" /> : <PanelLeftOpen size={17} aria-hidden="true" />}
-            {showDrawerBadge && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-1 top-1 flex size-2.5 items-center justify-center"
-              >
-                {drawerBadge?.busy && (
-                  <span className="tt-rail-badge-ping absolute inline-flex size-full rounded-full bg-[#ef4444] opacity-75" />
-                )}
-                <span className="relative inline-flex size-2 rounded-full bg-[#ef4444] ring-2 ring-tt-surface" />
-              </span>
-            )}
+            <AiStatusMark busy={drawerBadge?.busy} ready={drawerBadge?.ready} failed={drawerBadge?.failed} />
           </button>
         </Tooltip.Trigger>
         <Tooltip.Portal>
@@ -142,10 +132,10 @@ export function ProjectSectionRail({
     </Tooltip.Provider>
   );
   const rail = (
-    <aside className={hasSettingsButton ? "relative flex h-full w-[116px] shrink-0 flex-col border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]" : "relative h-full w-[116px] shrink-0 border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5 shadow-[8px_0_28px_-14px_rgba(0,0,0,0.28)]"}>
+    <aside className={hasSettingsButton ? "relative flex h-full w-[116px] shrink-0 flex-col border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5" : "relative h-full w-[116px] shrink-0 border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5"}>
       <div className="relative">{toggleButton}<AiReadyCallout resultKey={drawerBadge?.resultKey} open={drawerOpen} onOpen={() => saveDrawer(drawerWidth, true)} /></div>
       <nav className={hasSettingsButton ? "relative grid flex-1 content-start gap-1" : "relative grid gap-1"} aria-label="화면 선택">
-        <SelectionIndicator preset="calm" activeKey={localReview?.active ? "review" : activeSection} className="tt-section-indicator rounded-xl" />
+        <SelectionIndicator preset="calm" activeKey={localReview?.active ? "review" : activeSection} className="tt-section-indicator rounded-[14px]" />
         {visibleSections.map((section) => {
           const sectionActive = !localReview?.active && activeSection === section;
           return (
@@ -155,7 +145,7 @@ export function ProjectSectionRail({
               data-indicator-active={sectionActive ? "" : undefined}
               aria-current={sectionActive ? "page" : undefined}
               onClick={() => onSelectSection(section)}
-              className={`tt-editor-choice tt-press relative flex min-h-10 min-w-0 items-center overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${sectionActive ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}
+              className={`tt-editor-choice tt-section-choice tt-press relative flex min-h-10 min-w-0 items-center overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${sectionActive ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}
             >
               <span className="whitespace-nowrap">{sectionLabels[section]}</span>
             </button>
@@ -167,7 +157,7 @@ export function ProjectSectionRail({
             data-indicator-active={localReview.active ? "" : undefined}
             aria-current={localReview.active ? "page" : undefined}
             onClick={localReview.onSelect}
-            className={`tt-editor-choice tt-press relative flex min-h-10 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${localReview.active ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}
+            className={`tt-editor-choice tt-section-choice tt-press relative flex min-h-10 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-[14px] px-[9px] text-left text-[13px] hover:text-tt-ink ${localReview.active ? "font-extrabold text-tt-ink" : "font-semibold text-tt-ink-soft"}`}
           >
             <span className="whitespace-nowrap">검토</span>
             <span

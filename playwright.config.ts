@@ -41,7 +41,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // 로컬 기본값(코어 절반)은 Chromium을 9개까지 띄운다. 필요하면 `--workers`로 바꾼다.
+  workers: process.env.CI ? 1 : 3,
   reporter: process.env.CI
     ? [["github"], ["html", { open: "never" }]]
     : [["list"], ["html", { open: "never" }]],

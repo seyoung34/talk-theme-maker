@@ -42,6 +42,8 @@ import type { AiRevisionStaged } from "./hooks/useAiJob";
 import { AiFollowupSection } from "./ai/AiFollowupSection";
 import { AiGenerationProgress } from "./ai/AiGenerationProgress";
 import { AiPromptComposer, AiPromptError } from "./ai/AiPromptComposer";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { AiResultGallery, AssetPreviewDialog, type ImagePreview } from "./ai/AiResultGallery";
 
 import { AI_GENERATION_QUALITY } from "./aiQuality";
@@ -113,6 +115,7 @@ export function AiSidePanel({
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const conceptId = useId();
   const stepsDetailsId = useId();
+  const { channel } = useAppChannel();
   const [concept, setConcept] = useState("");
   const [newGeneration, setNewGeneration] = useState(false);
   const submitting = useRef(false);
@@ -293,13 +296,14 @@ export function AiSidePanel({
       onScroll={onScrollActivity}
     >
       {consentDialog}
-      {presentation === "mobile" && isGenerating ? <div role="status" className="sticky top-0 z-20 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs font-bold text-tt-ink">{downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}</div> : null}
+      {presentation === "mobile" && isGenerating ? <div role="status" className="sticky top-0 z-20 mb-3 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs font-bold text-tt-ink">{downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}</div> : null}
 
       {canRevise && <AiThread versions={aiProject?.versions} onVersion={v => { if (aiProject) aiJob.resumeRevision(aiProject.jobId, v.revisionId, v.baseManifestRevision, v.chargedCredits); }} entries={aiJob.thread.length ? aiJob.thread : aiProject?.thread ?? (submittedRequest ? [{ id: "initial", at: submittedRequest.createdAt, kind: "user", text: submittedRequest.concept }] : [])} />}
 
       {!staged && partial?.plan && (
-        <section className="tt-ai-reply" aria-label="테마 기획 요약" aria-live="polite">
-          <strong>✳ {partial.plan.titleKo ?? "테마를 이렇게 준비할게요"}</strong>
+        <section className="tt-ai-reply" aria-label="생성 계획" aria-live="polite">
+          <strong>생성 계획</strong>
+          {partial.plan.titleKo && <p>{partial.plan.titleKo}</p>}
           {partial.plan.summaryKo && <p>{partial.plan.summaryKo}</p>}
         </section>
       )}
@@ -320,7 +324,7 @@ export function AiSidePanel({
       {selectedSlot && isCanonicalRole(selectedSlot.role) && canResetAiRole?.(selectedSlot.role) && onResetAiRole && <button type="button" className="mt-3 min-h-9 rounded-full border border-tt-line-strong px-3 text-xs font-semibold text-tt-ink disabled:opacity-45" disabled={applying} onClick={async () => {
         if (!isCanonicalRole(selectedSlot.role)) return;
         const result = await onResetAiRole(selectedSlot.role);
-        if (result.ok) { trackAiInteraction("ai_role_reset_to_default", { section: selectedSlot.section ?? "ai", slot_role: selectedSlot.role }); setNotice("AI 기본값으로 되돌렸어요."); }
+        if (result.ok) { trackAiInteraction("ai_role_reset_to_default", { section: selectedSlot.section ?? "ai", slot_role: selectedSlot.role }); setNotice("AI 기본값 복원됨"); }
         else setError(result.issues?.[0] ?? "AI 기본값으로 되돌리지 못했습니다.");
       }}>AI 기본값으로 되돌리기</button>}
       <footer className={`mt-auto bg-tt-surface ${presentation === "mobile" ? "pt-4" : "sticky bottom-0 z-10 py-3"}`}>
@@ -330,11 +334,11 @@ export function AiSidePanel({
               disabled={!staged || applying || isGenerating || aiJob.restoring}
               className="tt-press inline-flex min-h-9 w-full items-center justify-center rounded-full border border-tt-line-strong bg-tt-ink px-3 py-2 text-xs font-bold text-tt-surface transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-45"
             >
-              {applying ? "적용 중..." : "테마에 적용하기"}
+              {applying ? "적용 중..." : "테마에 적용"}
             </button>
 {isGenerating && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">생성이 끝나면 적용할 수 있어요</p>}
 {aiJob.restoring && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">불러온 뒤에 요청하고 적용할 수 있어요</p>}
-<p className="mt-2 text-center text-[11px] text-tt-ink-muted">AI 원본은 계정에 · 직접 편집은 이 기기에 저장돼요</p>
+<p className="mt-2 text-center text-[11px] text-tt-ink-muted">{getPersistenceNotice(channel).aiSplit}</p>
 </footer>
       {previewImage && <AssetPreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />}
     </div>

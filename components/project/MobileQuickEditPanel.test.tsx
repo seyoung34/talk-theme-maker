@@ -312,20 +312,22 @@ describe("initial asset loading", () => {
   it("announces initial loading even when no more-page cursor exists", () => {
     const { rerender } = renderPanel({ isLoadingAdminAssets: true, hasMoreAdminAssets: false });
     expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
-    expect(screen.getByText("추천 에셋 불러오는 중")).toBeTruthy();
+    expect(screen.getByText("추천 이미지 불러오는 중")).toBeTruthy();
     rerender({ isLoadingAdminAssets: false, hasMoreAdminAssets: false });
-    expect(screen.queryByText("추천 에셋 불러오는 중")).toBeNull();
+    expect(screen.queryByText("추천 이미지 불러오는 중")).toBeNull();
   });
 
   it("keeps existing recommendations visible during pagination without an initial loader", () => {
     renderPanel({ isLoadingAdminAssets: true, adminAssets: adminAssetsFor(tabIconSlot.role, 1) });
-    expect(screen.queryByText("추천 에셋 불러오는 중")).toBeNull();
+    expect(screen.queryByText("추천 이미지 불러오는 중")).toBeNull();
     expect(screen.getByRole("button", { name: "추천 에셋 더 보기" }).hasAttribute("disabled")).toBe(true);
   });
 });
 
 it.each(["theme_icon", "tab_background_image"])("renders an empty recommended picker for %s", (role) => {
   renderPanel({ slot: slots.find((slot) => slot.role === role)!, adminAssets: [], hasMoreAdminAssets: false, isLoadingAdminAssets: false });
+  // 기본 템플릿은 배경 이미지를 꺼 두므로 배경 슬롯은 색상 모드로 시작한다.
+  if (role === "tab_background_image") fireEvent.click(screen.getByRole("button", { name: "이미지" }));
   expect(loadMoreTile()).toBeNull();
   expect(screen.getByRole("button", { name: "업로드" })).toBeEnabled();
 });

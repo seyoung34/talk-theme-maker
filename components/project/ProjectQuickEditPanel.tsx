@@ -83,7 +83,7 @@ function StandaloneQuickEditPanel({
     <div key={capabilities?.candidateContextKey} className={`tt-slot-enter grid min-h-0 content-start ${slot.kind === "color" ? "gap-0" : "gap-tt-6"}`}>
       {slot.kind !== "color" ? candidatePicker : null}
 
-      <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "" : "rounded-xl border border-[var(--tt-line)] bg-white p-tt-4 shadow-[0_12px_28px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
+      <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "" : "rounded-xl border border-[var(--tt-line)] bg-tt-surface p-tt-4 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
         {slot.kind === "color" ? (
           <ColorEditorCore density="desktop" slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} palette={candidatePicker} themeColors={getThemeSwatchColors(candidates)} />
         ) : (
@@ -203,7 +203,7 @@ function CandidatePicker({
     : "flex max-h-60 flex-wrap gap-2 overflow-y-auto pb-1 pr-1 [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet";
 
   return (
-    <Tooltip.Provider delayDuration={0}><section className={slot.kind === "color" ? "overflow-hidden" : "overflow-hidden rounded-xl border border-[var(--tt-line)] bg-white px-4 py-4 shadow-[0_10px_24px_rgba(15,23,42,0.04)] lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none"}>
+    <Tooltip.Provider delayDuration={0}><section className={slot.kind === "color" ? "overflow-hidden" : "overflow-hidden rounded-xl border border-[var(--tt-line)] bg-tt-surface px-4 py-4 lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none"}>
       <div className="flex items-start justify-between gap-3">
         <div className={`relative flex min-w-0 flex-1 items-center gap-1 ${layoutKind === "color" ? "overflow-x-auto [&>button]:shrink-0" : "flex-wrap"}`}>
           {slot.kind !== "color" ? <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2> : null}
@@ -213,7 +213,7 @@ function CandidatePicker({
               key={group.key}
               type="button"
               data-indicator-active={activeGroup.key === group.key ? "" : undefined}
-              className="tt-editor-choice tt-press relative z-10 inline-flex h-10 items-center rounded-xl px-2 text-[12px] font-semibold text-[var(--tt-ink)]"
+              className="tt-editor-choice tt-press relative z-10 inline-flex h-11 items-center lg:h-10 rounded-xl px-2 text-[12px] font-semibold text-[var(--tt-ink)]"
               aria-pressed={activeGroup.key === group.key}
               onClick={() => setActiveTab(group.key)}
             >
@@ -228,7 +228,7 @@ function CandidatePicker({
         {canToggle ? (
           <Tooltip.Provider delayDuration={260} skipDelayDuration={100}><Tooltip.Root><Tooltip.Trigger asChild><button
             type="button"
-            className="tt-press grid size-10 shrink-0 place-items-center rounded-lg text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+            className="tt-press grid size-11 shrink-0 lg:size-10 place-items-center rounded-lg text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-quiet)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
             onClick={onToggle}
             aria-expanded={isOpen}
             aria-label={isOpen ? "간단히 보기" : "전체 보기"}
@@ -265,7 +265,7 @@ function CandidatePicker({
             ) : null}
           </div>
           {activeGroup.key === "admin" && isLoadingAdminAssets ? (
-            <p className="sr-only" role="status">추천 에셋을 불러오는 중입니다.</p>
+            <p className="sr-only" role="status">추천 이미지 불러오는 중</p>
           ) : null}
         </div>
       ) : null}

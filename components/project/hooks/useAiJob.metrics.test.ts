@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useAiJob } from "./useAiJob";
@@ -42,6 +43,7 @@ it("automatic resume and fixture do not report TTFP", async () => {
   act(() => result.current.loadFixture());
   expect(trackAnalyticsEvent).not.toHaveBeenCalled();
 });
+// @good-test 2026-12-07 로컬: components/project/hooks/useAiJob.ts의 실수를 잡아냈다.
 it("separates pre-acceptance safety rejection from apply errors", async () => {
   vi.mocked(createAiJob).mockRejectedValue(new AiEngineClientError("refused", 403, "MODERATION_BLOCKED"));
   const { result } = renderHook(() => useAiJob());

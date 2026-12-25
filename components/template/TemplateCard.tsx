@@ -13,6 +13,8 @@ export default function TemplateCard({
   desktopContent,
   desktopFooter,
   className = "",
+  framedVisual = false,
+  disabled = false,
 }: {
   title: string;
   onOpen: () => void;
@@ -22,16 +24,22 @@ export default function TemplateCard({
   desktopContent: ReactNode;
   desktopFooter?: ReactNode;
   className?: string;
+  /** 미리보기를 카드 끝까지 채우지 않고, 카드 안쪽 여백 안의 액자에 담는다. */
+  framedVisual?: boolean;
+  disabled?: boolean;
 }) {
+  const frameClass = "overflow-hidden rounded-lg border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] sm:rounded-[var(--tt-radius-control)]";
+  const bleedClass = "overflow-hidden [&_img]:!rounded-none [&>*]:!rounded-none";
   return (
     <article
-      className={`group relative grid min-h-0 w-full content-between gap-2 overflow-hidden rounded-[16px] bg-[var(--tt-surface)] p-2 text-left shadow-tt-card transition hover:-translate-y-1 hover:shadow-[var(--tt-shadow-card-hover)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)] focus-within:ring-offset-2 sm:gap-3 sm:rounded-[18px] sm:p-4 ${className}`}
+      className={`group relative grid min-h-0 w-full content-between gap-2 overflow-hidden rounded-[var(--tt-radius-control)] bg-[var(--tt-surface)] p-2 text-left shadow-tt-card transition motion-safe:hover:-translate-y-1 hover:shadow-[var(--tt-shadow-card-hover)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)] focus-within:ring-offset-2 has-[:disabled]:opacity-50 sm:gap-3 sm:rounded-[var(--radius-card)] sm:p-4 ${className}`}
     >
       <button
         type="button"
         aria-label={openLabel ?? `${title} 열기`}
         className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-none"
         onClick={onOpen}
+        disabled={disabled}
       />
 
       {/* 모바일: 썸네일 + 템플릿 이름 + 모달 여는 버튼 */}
@@ -41,16 +49,16 @@ export default function TemplateCard({
           3중 구조(카드 → 회색 영역 → 화면)를 줄이기 위해서다. 모서리는 카드의 overflow-hidden이 자르므로
           안쪽 둥근 모서리는 없앤다.
         */}
-        <div className="-mx-2 -mt-2 overflow-hidden [&_img]:!rounded-none [&>*]:!rounded-none">{mobileVisual}</div>
+        <div className={framedVisual ? frameClass : `-mx-2 -mt-2 ${bleedClass}`}>{mobileVisual}</div>
         <div className="flex min-w-0 items-center justify-between gap-2">
           <span className="min-w-0 truncate text-[13px] font-bold text-[var(--color-on-surface)]">{title}</span>
-          <ArrowRight className="size-4 shrink-0 text-[var(--color-on-surface-variant)] transition group-hover:text-[var(--tt-link)]" aria-hidden="true" />
+          <ArrowRight className="size-4 shrink-0 text-[var(--color-on-surface-variant)] transition-colors group-hover:text-[var(--tt-link)]" aria-hidden="true" />
         </div>
       </div>
 
       {/* 데스크톱: 각 호출부가 채우는 상세 레이아웃 */}
       <div className="hidden sm:grid sm:gap-3">
-        <div className="-mx-4 -mt-4 overflow-hidden [&_img]:!rounded-none [&>*]:!rounded-none">{desktopVisual}</div>
+        <div className={framedVisual ? frameClass : `-mx-4 -mt-4 ${bleedClass}`}>{desktopVisual}</div>
         {desktopContent}
       </div>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditLedgerPageSize, describeCreditLedgerEntry, formatCreditLedgerAmount } from "@/lib/billing/creditLedger";
+import { describeCreditLedgerEntry, formatCreditLedgerAmount } from "@/lib/billing/creditLedger";
 
 describe("describeCreditLedgerEntry", () => {
   it.each([
@@ -21,6 +21,15 @@ describe("describeCreditLedgerEntry", () => {
     expect(describeCreditLedgerEntry({ type: "export", amount: 1 }).label).toBe("내보내기 취소 환불");
   });
 
+  it("가입 혜택은 수령 시각과 수량이 같은 지급에만 붙인다", () => {
+    const bonus = { campaignKey: "signup_bonus_v1", creditsGranted: 3, claimedAt: "2026-12-01T00:00:00.123Z" };
+    const entry = { type: "promotion" as const, amount: 3, created_at: "2026-12-01T00:00:00.123+00:00" };
+    expect(describeCreditLedgerEntry(entry, bonus).label).toBe("가입 혜택");
+    expect(describeCreditLedgerEntry({ ...entry, created_at: "2026-12-05T00:00:00Z" }, bonus).label).toBe("혜택 지급");
+    expect(describeCreditLedgerEntry({ ...entry, amount: 1 }, bonus).label).toBe("혜택 지급");
+    expect(describeCreditLedgerEntry(entry, null).label).toBe("혜택 지급");
+  });
+
   it("음수만 차감으로 본다", () => {
     expect(describeCreditLedgerEntry({ type: "export", amount: -1 }).tone).toBe("debit");
     expect(describeCreditLedgerEntry({ type: "purchase", amount: 5 }).tone).toBe("credit");
@@ -31,12 +40,5 @@ describe("formatCreditLedgerAmount", () => {
   it("지급에는 부호를 붙이고 차감은 그대로 둔다", () => {
     expect(formatCreditLedgerAmount(3)).toBe("+3");
     expect(formatCreditLedgerAmount(-1)).toBe("-1");
-  });
-});
-
-/** 두 목록이 같은 장 크기를 써야 나란히 놓인 카드 높이가 어긋나지 않는다. */
-describe("creditLedgerPageSize", () => {
-  it("한 장에 5건을 담는다", () => {
-    expect(creditLedgerPageSize).toBe(5);
   });
 });

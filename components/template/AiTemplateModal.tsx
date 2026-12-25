@@ -1,6 +1,7 @@
 "use client";
 import { BillingLink } from "@/components/runtime/BillingLink";
 
+import { useAppBack } from "@/components/runtime/useAppBack";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import Link from "next/link";
 import { ImagePlus, LoaderCircle, X } from "lucide-react";
@@ -58,6 +59,7 @@ export default function AiTemplateModal({
   const backdropPressRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   const previewImageRef = useRef<HTMLImageElement>(null);
   const previewFrameRef = useRef<HTMLDivElement>(null);
   const attachmentsRef = useRef<AttachedReference[]>([]);
@@ -93,7 +95,9 @@ export default function AiTemplateModal({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    textareaRef.current?.focus({ preventScroll: true });
+    // 좁은 화면에서 입력창에 포커스를 주면 키보드가 올라와 미리보기와 비용을 가린다. 탭할 때만 연다.
+    const isTouchLayout = window.matchMedia?.("(max-width: 639px), (pointer: coarse)").matches;
+    (isTouchLayout ? dialogRef : textareaRef).current?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = previousOverflow;
       if (previousFocus && previousFocus.isConnected) {
@@ -110,6 +114,8 @@ export default function AiTemplateModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [busy, onClose, suppressDismiss]);
+
+  useAppBack(true, () => { if (!busy && !suppressDismiss) onClose(); });
 
   const addFiles = useCallback((incoming: File[]) => {
     const result = validateIncomingReferenceFiles(incoming, attachmentsRef.current.length);
@@ -184,13 +190,12 @@ export default function AiTemplateModal({
         if (event.target === event.currentTarget && backdropPressRef.current && !busy && !suppressDismiss) onClose();
       }}
     >
-      <section className="grid max-h-[min(92dvh,760px)] w-full max-w-2xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[28px] bg-[var(--tt-surface)] shadow-tt-dialog sm:rounded-[32px]">
-        <header className="flex items-start justify-between gap-3 border-b border-[var(--tt-line)] px-4 py-3 sm:px-6 sm:py-4">
+      <section ref={dialogRef} tabIndex={-1} className="grid max-h-[min(92dvh,760px)] w-full max-w-2xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface)] shadow-tt-dialog outline-none">
+        <header className="flex items-center justify-between gap-3 border-b border-[var(--tt-line)] py-2 pl-4 pr-2 sm:py-3 sm:pl-6 sm:pr-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wide text-[var(--tt-ink-muted)]">AI 테마 생성 템플릿</p>
             <h2
               id="ai-template-modal-title"
-              className="mt-0.5 truncate font-[var(--font-display)] text-xl font-semibold leading-tight text-[var(--tt-ink)] sm:text-2xl"
+              className="truncate font-[var(--font-display)] text-xl font-semibold leading-tight text-[var(--tt-ink)] sm:text-2xl"
             >
               {template.title}
             </h2>
@@ -200,7 +205,7 @@ export default function AiTemplateModal({
             onClick={onClose}
             disabled={busy}
             aria-label="닫기"
-            className="grid size-10 shrink-0 place-items-center rounded-full text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
           >
             <X className="size-5" strokeWidth={2.2} aria-hidden="true" />
           </button>
@@ -211,7 +216,7 @@ export default function AiTemplateModal({
             <div className="grid min-w-0">
               <div
                 ref={previewFrameRef}
-                className="relative mx-auto aspect-square w-full max-w-[180px] overflow-hidden rounded-[20px] border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] sm:max-w-none"
+                className="relative mx-auto aspect-square w-full max-w-[120px] overflow-hidden rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] sm:max-w-none"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -225,12 +230,19 @@ export default function AiTemplateModal({
 
             <div className="grid min-w-0 gap-4">
               <div className="grid min-w-0 gap-2">
-                <label
-                  htmlFor="ai-template-subject-input"
-                  className="text-sm font-bold text-[var(--tt-ink)]"
-                >
-                  프롬프트
-                </label>
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="ai-template-subject-input" className="text-sm font-semibold text-[var(--tt-ink)]">
+                    프롬프트
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleEditPromptClick}
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--tt-ink-soft)] underline underline-offset-4 hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
+                  >
+                    입력창에서 편집
+                  </button>
+                </div>
                 <div
                   className={`flex min-w-0 flex-col rounded-[18px] border transition focus-within:border-[var(--tt-focus-ring)] focus-within:bg-[var(--tt-surface)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/20 ${
                     isDragOver
@@ -255,8 +267,8 @@ export default function AiTemplateModal({
                       setPrompt(event.target.value);
                       if (validationError) setValidationError(null);
                     }}
-                    placeholder="원하는 주인공이나 분위기를 입력해 보세요"
-                    className="min-h-[140px] w-full min-w-0 resize-none bg-transparent px-3.5 pb-2 pt-3 text-sm font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60 sm:min-h-[168px]"
+                    placeholder="주인공과 분위기"
+                    className="min-h-[140px] w-full min-w-0 resize-none bg-transparent px-3.5 pb-2 pt-3 text-base font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60 sm:min-h-[168px] sm:text-sm"
                   />
 
                   <div className="flex items-end justify-between gap-2 px-2.5 pb-2.5 pt-1">
@@ -296,7 +308,7 @@ export default function AiTemplateModal({
                       title={`참고 사진 첨부 (${attachments.length}/${MAX_REFERENCES})`}
                       disabled={busy || attachments.length >= MAX_REFERENCES}
                       onClick={() => fileInputRef.current?.click()}
-                      className="tt-press grid size-9 shrink-0 place-items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] text-[var(--tt-ink-soft)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-40"
+                      className="tt-press grid size-11 shrink-0 place-items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] text-[var(--tt-ink-soft)] transition hover:border-[var(--tt-line-strong)] hover:bg-[var(--tt-surface-quiet)] hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-40"
                     >
                       <ImagePlus className="size-4" aria-hidden="true" />
                     </button>
@@ -312,55 +324,46 @@ export default function AiTemplateModal({
                   {displayError}
                 </p>
               ) : null}
-
-              <div className="grid gap-2.5 pt-1">
-                {billing ? (
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-[var(--tt-ink-muted)]">
-                    <span>
-                      {billing.generateCost === 0
-                        ? "무료로 바로 생성할 수 있어요."
-                        : `생성 예상 ${billing.generateCost}크레딧 · 보유 ${billing.credits}크레딧`}
-                    </span>
-                    {isInsufficientCredits ? (
-                      <BillingLink
-                        href="/credits?entry=ai_template_modal"
-                        className="font-bold text-[var(--tt-ink)] underline underline-offset-4"
-                      >
-                        크레딧 충전
-                      </BillingLink>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    disabled={!canGenerate}
-                    onClick={handleGenerateClick}
-                    className="tt-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-4 py-2.5 text-sm font-bold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
-                  >
-                    {busy ? (
-                      <>
-                        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                        생성 준비 중
-                      </>
-                    ) : (
-                      "바로 생성하기"
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleEditPromptClick}
-                    className="tt-press inline-flex min-h-11 w-full items-center justify-center rounded-full border border-[var(--tt-line-strong)] bg-[var(--tt-surface)] px-4 py-2.5 text-sm font-bold text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
-                  >
-                    프롬프트 직접 수정하기
-                  </button>
-                </div>
-              </div>
             </div>
           </div>
         </div>
+
+        <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--tt-line)] px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-3 text-sm text-[var(--tt-ink-soft)]">
+            {billing ? (
+              <>
+                <span className="tt-numeric">
+                  {billing.generateCost === 0
+                    ? "무료"
+                    : `생성 예상 ${billing.generateCost}크레딧 · 보유 ${billing.credits}크레딧`}
+                </span>
+                {isInsufficientCredits ? (
+                  <BillingLink
+                    href="/credits?entry=ai_template_modal"
+                    className="inline-flex min-h-11 items-center font-semibold text-[var(--tt-ink)] underline underline-offset-4"
+                  >
+                    크레딧 충전
+                  </BillingLink>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            disabled={!canGenerate}
+            onClick={handleGenerateClick}
+            className="tt-press inline-flex min-h-11 min-w-28 items-center justify-center gap-2 rounded-full bg-[var(--tt-ink)] px-5 text-sm font-bold text-[var(--tt-on-ink)] transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-50"
+          >
+            {busy ? (
+              <>
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                생성 준비 중
+              </>
+            ) : (
+              "생성"
+            )}
+          </button>
+        </footer>
       </section>
     </div>
   );

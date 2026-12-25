@@ -26,7 +26,7 @@ async function renderPreview() {
   return { ...view, bubble, canvasHeight };
 }
 
-const dialog = () => screen.queryByRole("dialog", { name: "메시지 수정" });
+const dialog = () => screen.queryByRole("dialog", { name: "미리보기 문구 수정" });
 const textbox = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "메시지 내용" });
 
 describe("chat message edit", () => {

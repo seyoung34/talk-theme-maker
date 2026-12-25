@@ -30,16 +30,11 @@ const dummyVisual: TemplatePreviewVisual = {
 };
 
 describe("TemplateAiPromptBar", () => {
-  it("shows the subject hint once and dismisses it on typing", () => {
-    localStorage.removeItem("tt:subject-hint:v1");
-    const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit: vi.fn(), onOpenSuggestion: vi.fn() };
-    const view = render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[0], revision: 1 }} />);
-    expect(screen.getByText("주제만 바꿔 보세요")).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("textbox"), { key: "a" });
-    expect(screen.queryByText("주제만 바꿔 보세요")).toBeNull();
-    view.unmount();
-    render(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 2 }} />);
-    expect(screen.queryByText("주제만 바꿔 보세요")).toBeNull();
+  it("uses one fixed placeholder and keeps errors in the page flow", () => {
+    render(<TemplateAiPromptBar platform="ios" busy={false} error="생성 실패" suggestions={[]} onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()} />);
+    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "어떤 테마를 만들까요?");
+    // 떠 있는 알림은 좁은 화면에서 입력창을 가린다.
+    expect(screen.getByRole("alert").className).not.toContain("fixed");
   });
   it("fills a selected card, selects its subject and only submits plain input explicitly", async () => {
     const onSubmit = vi.fn(async () => false);
@@ -59,9 +54,9 @@ describe("TemplateAiPromptBar", () => {
     fireEvent.scroll(input);
     expect(mirror.scrollTop).toBe(24);
     expect(mirror.scrollLeft).toBe(8);
-    expect(screen.queryByText("프롬프트를 바꿨어요")).not.toBeInTheDocument();
+    expect(screen.queryByText("입력 변경")).not.toBeInTheDocument();
     view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template, revision: 2 }} />);
-    expect(screen.queryByText("프롬프트를 바꿨어요")).not.toBeInTheDocument();
+    expect(screen.queryByText("입력 변경")).not.toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({ concept: template.promptKo, files: [], quality: 4, styleTemplateId: template.styleTemplateId });
@@ -71,7 +66,7 @@ describe("TemplateAiPromptBar", () => {
     const props = { platform: "ios" as const, busy: false, error: null, suggestions: [], onConceptChange: vi.fn(), onSubmit: vi.fn(async () => false), onOpenSuggestion: vi.fn() };
     const view = render(<TemplateAiPromptBar {...props} initialConcept="내가 쓰던 문장" />);
     view.rerender(<TemplateAiPromptBar {...props} templateSelection={{ template: aiPromptTemplates[1], revision: 1 }} />);
-    expect(screen.getByText("프롬프트를 바꿨어요")).toBeInTheDocument();
+    expect(screen.getByText("입력 변경")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
     expect(screen.getByRole("textbox")).toHaveValue("내가 쓰던 문장");
     expect(props.onConceptChange).toHaveBeenLastCalledWith("내가 쓰던 문장");
@@ -96,8 +91,6 @@ describe("TemplateAiPromptBar", () => {
     const view = render(<TemplateAiPromptBar {...props} initialConcept="봄 고양이" />);
     expect(screen.getByRole("textbox", { name: "테마 컨셉" })).toHaveValue("봄 고양이");
     expect(screen.getByRole("region", { name: "한 줄로 테마 만들기" })).toBeInTheDocument();
-    expect(screen.queryByText("한 줄로 만들기")).not.toBeInTheDocument();
-    expect(screen.queryByText(/약 2분 걸리고/)).not.toBeInTheDocument();
     view.rerender(<TemplateAiPromptBar {...props} initialConcept="봄 고양이" />);
     expect(onConceptChange).toHaveBeenCalledExactlyOnceWith("봄 고양이");
   });

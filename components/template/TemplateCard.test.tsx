@@ -25,4 +25,29 @@ describe("TemplateCard", () => {
     fireEvent.click(buttons[0]);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps the visual inside the card padding when framed and blocks opening when disabled", () => {
+    const onOpen = vi.fn();
+
+    render(
+      <TemplateCard
+        title="픽셀 아트"
+        openLabel="픽셀 아트"
+        onOpen={onOpen}
+        framedVisual
+        disabled
+        mobileVisual={<span>모바일 액자</span>}
+        desktopVisual={<span>데스크톱 액자</span>}
+        desktopContent={<span>픽셀 아트</span>}
+      />,
+    );
+
+    for (const text of ["모바일 액자", "데스크톱 액자"]) {
+      const frame = screen.getByText(text).parentElement;
+      expect(frame?.className).toContain("border");
+      expect(frame?.className).not.toMatch(/-m[xt]-/);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "픽셀 아트" }));
+    expect(onOpen).not.toHaveBeenCalled();
+  });
 });

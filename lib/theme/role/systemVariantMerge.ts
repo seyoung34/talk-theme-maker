@@ -58,7 +58,7 @@ export type SystemVariantMergeResult = {
   roleDraft: RoleDraft;
   /** 정본을 활성 플랫폼으로 투영한 편집 뷰(반대 variant가 채운 공통 role 값 포함). */
   view: ThemeDraft;
-  /** 반대 variant의 값이 정본에 못 들어가고 버려진 항목(색은 `shadow`에 남으므로 여기 없다). 화면에 표시하지 않고 상태에만 남긴다. */
+  /** 반대 variant의 값이 정본에 못 들어가고 버려진 항목(색은 `shadow`에 남으므로 여기 없다). 오류가 아니라 두 플랫폼 값이 다르다는 기록이다. 안내는 `systemTemplateMergeNotice`가 정한다. */
   conflicts: SystemTemplateMergeConflict[];
   /** 정본이 더 큰 정사각 이미지라 반대 플랫폼 크기로는 줄여야 하는 role. */
   needsResize: SystemTemplateMergeResize[];
@@ -82,6 +82,21 @@ export function sameRemoteUnit(a: RemoteUploadEntry[], b: RemoteUploadEntry[]) {
   return a.length === b.length && a.every((entry, index) => sameRemoteEntry(entry, b[index]!));
 }
 
+/**
+ * 같은 그림의 사본인가. 저장은 variant마다 새 업로드 id와 자기 접두 경로로 바이트를 복사하고 catalog 에셋 id도 업로드 id에서 만든다.
+ * 그래서 양쪽에 같은 파일을 넣어도 좌표·경로는 절대 같아지지 않는다. 내용 해시가 없으므로 이름·종류·바이트 수(아는 경우 픽셀 크기까지)로 본다
+ * (`mergePlatformRoleDrafts`가 업로드 파일을 비교하는 기준과 같다). 자르기 등으로 고친 그림은 원본 정보까지 같아야 한다.
+ */
+function sameRemoteContent(a: RemoteUploadEntry, b: RemoteUploadEntry) {
+  if (!(a.size > 0) || a.size !== b.size || a.fileName !== b.fileName || a.mimeType !== b.mimeType) return false;
+  if (a.imageEdit?.originalName !== b.imageEdit?.originalName || a.imageEdit?.originalSize !== b.imageEdit?.originalSize) return false;
+  const [metaA, metaB] = [a.catalogMetadata, b.catalogMetadata];
+  return !metaA || !metaB || (metaA.width === metaB.width && metaA.height === metaB.height);
+}
+
+const sameRemotePicture = (a: RemoteUploadEntry[], b: RemoteUploadEntry[]) =>
+  a.length === b.length && a.every((entry, index) => sameRemoteEntry(entry, b[index]!) || sameRemoteContent(entry, b[index]!));
+
 /** 그 role의 대표 ref(선택된 항목, 없으면 첫 항목)의 크기. `catalogMetadata`가 없으면(legacy storagePath ref) 모른다. */
 export function remoteImageSize(draft: RoleDraft, role: CanonicalRole): ImageSize | undefined {
   const refs = draft.remoteUploadRefs[role];
@@ -102,7 +117,7 @@ export type RemoteImagePairVerdict =
  * 같은 규칙을 쓰도록 한 곳에 둔다. 같은 에셋이면 하나, 둘 다 정사각이고 크기가 다르면 큰 쪽이 정본, 그 밖에는 판정 불가다.
  */
 export function judgeRemoteImagePair(a: RemoteUploadEntry[], o: RemoteUploadEntry[], sizeA: ImageSize | undefined, sizeO: ImageSize | undefined): RemoteImagePairVerdict {
-  if (sameRemoteUnit(a, o)) return { verdict: "same-asset" };
+  if (sameRemotePicture(a, o)) return { verdict: "same-asset" };
   if (sizeA && sizeO && sizeA.width === sizeA.height && sizeO.width === sizeO.height && sizeA.width !== sizeO.width) {
     return { verdict: "larger-wins", sizeA, sizeO, otherIsLarger: sizeO.width > sizeA.width };
   }
@@ -155,7 +170,7 @@ function dropBubbleValues(draft: RoleDraft, role: CanonicalRole) {
  * 두 뷰의 플랫폼이 같으면 합칠 수 없으므로 던진다(호출하는 쪽이 항상 반대 플랫폼을 넘긴다).
  *
  * 이미지는 합치기 전에 role 단위로 정리한다(2a `engineResult/toRoleDraft`의 결정 D와 같은 규칙):
- * - 같은 에셋(`sameRemoteEntry`)이면 하나만 남긴다.
+ * - 같은 에셋(`sameRemoteEntry`)이거나 같은 그림의 사본(`sameRemoteContent`)이면 하나만 남긴다.
  * - 다르지만 둘 다 `catalogMetadata` 크기를 알고 정사각이며 크기가 다르면 **큰 쪽이 정본**이다. 줄이는 일은 하지 않고 `needsResize`에 남긴다.
  * - 그 밖에(크기를 모름·정사각 아님·같은 크기의 다른 파일) 활성 이미지를 남기고 `conflicts`에 `unresolved-size`로 남긴다.
  * 말풍선 geometry·반전·옛 편집값은 그림에 속한다: 활성 variant에 그림이 있는데 값이 없으면, 두 그림이 같거나 크기가 같다고 확인될 때만 반대 값을 채운다.

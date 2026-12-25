@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
+import { AppTabBar } from "@/components/runtime/AppTabBar";
+import { appChannelBootScript } from "@/lib/runtime/appChannel";
+import { Suspense } from "react";
 import { AppChannelProvider } from "@/components/runtime/AppChannelProvider";
 import AnalyticsProvider from "@/components/analytics/AnalyticsProvider";
 import SiteFooter from "@/components/layout/SiteFooter";
+import PhoneTransitionHost from "@/components/template/PhoneTransitionHost";
 import { createVerificationMetadata, metadataBaseUrl, siteDescription, siteName, siteTitleDefault } from "@/lib/seo/site";
 import "./globals.css";
 
@@ -45,12 +49,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="ko" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: appChannelBootScript }} />
         <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("tt-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}` }} />
       </head>
       <body>
         <AppChannelProvider initialChannel={channel}>
         {children}
         <SiteFooter />
+        <Suspense fallback={null}><AppTabBar /></Suspense>
+        <PhoneTransitionHost />
         <AnalyticsProvider />
         </AppChannelProvider>
       </body>

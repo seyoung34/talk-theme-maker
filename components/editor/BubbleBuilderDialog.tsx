@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { ImagePlus, Info, LoaderCircle, Sparkles, X } from "lucide-react";
+import { ImagePlus, Info, LoaderCircle, X } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
 import { BubbleBuilderEditorProps, BubbleBuilderDialogProps, BubbleBuilderEditorHandle } from "./bubble-builder/types";
@@ -146,12 +146,12 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
   ] as const;
 
   const applyButton = (
-    <button type="button" disabled={isApplying || hasPendingDecorationReads} className="inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-tt-ink px-4 text-sm font-black text-tt-surface hover:bg-tt-ink-soft disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void apply()}>{isApplying ? <LoaderCircle size={18} className="animate-spin" /> : <Sparkles size={18} />}{isApplying ? "만드는 중" : "적용하기"}</button>
+    <button type="button" disabled={isApplying || hasPendingDecorationReads} className="inline-flex min-h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-tt-ink px-4 text-sm font-black text-tt-surface hover:bg-tt-ink-soft disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void apply()}>{isApplying ? <LoaderCircle size={18} className="animate-spin" /> : null}{isApplying ? "만드는 중" : "적용하기"}</button>
   );
 
   const helpPopover = (
     <Popover.Root>
-      <Popover.Trigger className="grid size-9 place-items-center rounded-full text-tt-ink-muted hover:bg-tt-surface-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring focus-visible:ring-offset-2 min-[360px]:size-10" aria-label="도움말"><Info size={20} /></Popover.Trigger>
+      <Popover.Trigger className="grid size-11 place-items-center rounded-full text-tt-ink-muted hover:bg-tt-surface-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring focus-visible:ring-offset-2 " aria-label="도움말"><Info size={20} /></Popover.Trigger>
       <Popover.Portal>
         <Popover.Content sideOffset={8} align="end" className="z-[92] w-64 rounded-2xl border border-tt-line bg-tt-surface p-4 text-xs font-medium leading-5 text-tt-ink-soft shadow-xl focus:outline-none">
           <p className="mb-2 text-sm font-black text-tt-ink">미리보기 안내</p>
@@ -167,7 +167,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
   );
 
   const closeButton = onClose
-    ? <button type="button" disabled={isApplying || hasPendingDecorationReads} onClick={requestClose} className="grid size-9 shrink-0 place-items-center rounded-full text-tt-ink-muted hover:bg-tt-surface-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring focus-visible:ring-offset-2 disabled:opacity-50 min-[360px]:size-10" aria-label="닫기"><X size={20} /></button>
+    ? <button type="button" disabled={isApplying || hasPendingDecorationReads} onClick={requestClose} className="grid size-11 shrink-0 place-items-center rounded-full text-tt-ink-muted hover:bg-tt-surface-quiet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-focus-ring focus-visible:ring-offset-2 disabled:opacity-50 " aria-label="닫기"><X size={20} /></button>
     : null;
 
   const preview = (
@@ -201,7 +201,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
           role="tab"
           aria-selected={activeTab === tab.id}
           aria-controls="bubble-builder-tabpanel"
-          className={`min-h-10 border-b-2 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tt-focus-ring ${activeTab === tab.id ? "border-tt-ink text-tt-ink" : "border-transparent text-tt-ink-muted hover:text-tt-ink-soft"}`}
+          className={`min-h-11 border-b-2 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tt-focus-ring ${activeTab === tab.id ? "border-tt-ink text-tt-ink" : "border-transparent text-tt-ink-muted hover:text-tt-ink-soft"}`}
           onClick={() => setActiveTab(tab.id)}
         >
           {tab.name}
@@ -239,10 +239,10 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
             type="button"
             disabled={isApplying || hasPendingDecorationReads}
             aria-label={isApplying ? "말풍선 만드는 중" : "적용하기"}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-tt-ink px-2 text-sm font-black text-tt-surface hover:bg-tt-ink-soft disabled:cursor-not-allowed disabled:opacity-50 min-[360px]:px-3.5"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-tt-ink px-2 text-sm font-black text-tt-surface hover:bg-tt-ink-soft disabled:cursor-not-allowed disabled:opacity-50 min-[360px]:px-3.5"
             onClick={() => void apply()}
           >
-            {isApplying ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />}
+            {isApplying ? <LoaderCircle size={16} className="animate-spin" /> : null}
             <span aria-hidden="true">{isApplying ? <><span className="min-[360px]:hidden">처리 중</span><span className="hidden min-[360px]:inline">만드는 중</span></> : <>적용<span className="hidden min-[360px]:inline">하기</span></>}</span>
           </button>
         </header>
@@ -329,7 +329,7 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
 /**
  * 닫기 전 되묻기.
  *
- * `적용하고 나가기`를 맨 위에 둔다. 여기까지 온 사람은 대체로 적용하기를 못 찾았을 뿐이라
+ * `적용 후 닫기`를 맨 위에 둔다. 여기까지 온 사람은 대체로 적용하기를 못 찾았을 뿐이라
  * 되묻기의 기본 답이 곧 원래 하려던 일이다. 버리는 쪽은 마지막에 두고 색으로만 구분한다.
  */
 export function CloseConfirm({ busy, onKeepEditing, onDiscard, onApplyAndClose }: {
@@ -339,15 +339,15 @@ export function CloseConfirm({ busy, onKeepEditing, onDiscard, onApplyAndClose }
   onApplyAndClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[95] grid place-items-center bg-tt-ink/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="말풍선 편집 종료 확인">
-      <section className="grid w-full max-w-[360px] gap-4 rounded-3xl bg-tt-surface p-5 text-tt-ink shadow-2xl">
+    <div className="fixed inset-0 z-[95] grid place-items-center bg-[var(--tt-scrim)] p-4" role="dialog" aria-modal="true" aria-label="말풍선 편집 종료 확인">
+      <section className="grid w-full max-w-[360px] gap-4 rounded-tt-panel bg-tt-surface p-5 text-tt-ink shadow-tt-dialog">
         <div className="grid gap-1">
           <h3 className="text-lg font-black">적용하지 않은 변경 사항이 있어요</h3>
           <p className="text-sm font-medium leading-6 text-tt-ink-muted">지금 나가면 이번에 바꾼 색·모양과 올린 꾸미기 이미지가 사라져요.</p>
         </div>
         <div className="grid gap-2">
           <button type="button" disabled={busy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-tt-ink px-4 text-sm font-black text-tt-surface hover:bg-tt-ink-soft disabled:cursor-not-allowed disabled:opacity-50" onClick={onApplyAndClose}>
-            {busy ? <LoaderCircle size={18} className="animate-spin" /> : <Sparkles size={18} />}{busy ? "만드는 중" : "적용하고 나가기"}
+            {busy ? <LoaderCircle size={18} className="animate-spin" /> : null}{busy ? "만드는 중" : "적용 후 닫기"}
           </button>
           <button type="button" disabled={busy} className="min-h-12 rounded-xl border border-tt-line px-4 text-sm font-black text-tt-ink-soft hover:bg-tt-surface-faint disabled:opacity-50" onClick={onKeepEditing}>계속 편집하기</button>
           <button type="button" disabled={busy} className="min-h-11 rounded-xl px-4 text-sm font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50" onClick={onDiscard}>적용하지 않고 나가기</button>
@@ -368,7 +368,7 @@ export function BubbleBuilderDialog({ open, onOpenChange, ...editorProps }: Bubb
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (next) onOpenChange(true); else editorRef.current?.requestClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[90] bg-tt-ink/45 backdrop-blur-sm" />
+        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[90] bg-[var(--tt-scrim)]" />
         {/*
           어느 쪽이든 바깥 스크롤이 없다.
 
@@ -376,7 +376,7 @@ export function BubbleBuilderDialog({ open, onOpenChange, ...editorProps }: Bubb
           위아래로 움직인다. 높이를 여기서 확정하고 안에서 넘치는 부분만 스크롤시킨다.
           `44rem` 상한은 큰 모니터에서 모달이 화면 끝까지 늘어나지 않게 하는 선이다.
         */}
-        <Dialog.Content className="radix-dialog-content fixed inset-0 z-[91] overflow-hidden bg-tt-surface focus:outline-none lg:inset-x-3 lg:top-1/2 lg:mx-auto lg:inset-y-auto lg:h-[min(92dvh,44rem)] lg:min-w-0 lg:w-auto lg:max-w-4xl lg:-translate-y-1/2 lg:rounded-3xl lg:shadow-2xl">
+        <Dialog.Content className="radix-dialog-content fixed inset-0 z-[91] overflow-hidden bg-tt-surface focus:outline-none lg:inset-x-3 lg:top-1/2 lg:mx-auto lg:inset-y-auto lg:h-[min(92dvh,44rem)] lg:min-w-0 lg:w-auto lg:max-w-4xl lg:-translate-y-1/2 lg:rounded-tt-panel lg:shadow-tt-dialog">
           <BubbleBuilderEditor {...editorProps} ref={editorRef} active={open} fill onClose={() => onOpenChange(false)} />
         </Dialog.Content>
       </Dialog.Portal>

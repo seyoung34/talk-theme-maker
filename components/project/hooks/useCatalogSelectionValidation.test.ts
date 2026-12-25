@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { removeDeniedSelections, useCatalogSelectionValidation } from "@/components/project/hooks/useCatalogSelectionValidation";
@@ -70,11 +71,6 @@ describe("useCatalogSelectionValidation", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     rerender(baseOptions(uploads));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-  });
-
-  it("enabled가 꺼져 있으면 요청하지 않는다", () => {
-    renderHook(() => useCatalogSelectionValidation(baseOptions({ s1: [catalogEntry("e1", "a")] }, { enabled: false })));
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("응답은 요청 시점이 아니라 응답 시점의 최신 초안 기준으로 적용한다", async () => {

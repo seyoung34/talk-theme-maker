@@ -119,11 +119,28 @@ When more than one worktree is active:
 - Do not rewrite `.ts`, `.tsx`, `.md`, `.json`, or `.css` with PowerShell `Set-Content`, `Out-File`, `>`, `>>`, or `echo`.
 - Do not treat terminal mojibake as file corruption; re-read with UTF-8 before changing text.
 
+## Waiting And Searching
+
+Past sessions lost hours to blocked tool calls, not to the commands themselves. Do not hold a turn open just to wait.
+
+- CI: run `gh pr checks <N> --watch --interval 20` as a background command when the agent supports one (Claude Code: `run_in_background`), then continue other work or end the turn; the completion notice resumes it. Do not write `sleep` loops around `gh pr checks`. Never merge or report success before reading the final result.
+- Your own background commands: wait for the completion notice. Do not `sleep` and then `cat` the output file.
+- Codex: poll a running command with one long wait (`yield_time_ms` 30000), not repeated 1-second polls.
+- Search with `git grep` or `rg`. `grep -rn <text> . | grep -v node_modules` still reads all of `node_modules` first (13s vs 0.2s here, over a minute under load). For untracked files use `rg`, or `grep --exclude-dir=node_modules`. Do not run `du` on `node_modules`.
+
 ## Verification Budget
 
 Choose the smallest useful check set for the files changed; do not run the full suite by default.
 CI (`.github/workflows/ci.yml`) runs the full set on every PR, so local runs stay scoped to what you touched.
 
+- One PC runs every worktree and agent. Run heavy commands (full `npm test`, `npm run build`, `npm run cf:build`, `npm run test:e2e`) through the shared queue: `npm run heavy -- npm test`. It waits until no other heavy command is running, so allow for the wait in the command timeout. Scoped test files, single contract checks, and CI do not need it.
+- Within one session, run the full test suite, typecheck, lint, and build one after another. Overlapping them has repeatedly produced 5-second test timeouts unrelated to the change, followed by a second full run.
+- While iterating, run `git fetch origin develop` then `npm run test:changed` to select tests by imports since `origin/develop`, including uncommitted changes. CI still runs the full suite.
+  - Changes to `package.json` or `vitest.config.*` trigger the full suite. Use `npm run heavy -- npm run test:changed` in that case.
+  - Run affected tests or checks explicitly for files read via `fs`, child processes (e.g. `scripts/verify-android-bundled-assets.mjs`), deleted dependencies or Git-quoted paths. Import matching can miss these even when other tests run.
+  - Zero matches fail. For non-code changes, choose an applicable check such as `npm run check:static` or review docs-only edits directly.
+- If a full run fails only with timeouts, rerun just the failed files alone before rerunning everything.
+- The only exception to the serial rule above is parallelism inside `npm run check:static` (4 typechecks, lint, 7 contract checks, up to 4 processes at once). Use it for multiple static checks and run it separately from full tests and builds.
 - Docs, comments, or AGENTS-only changes: no build required.
 - Korean UI text changes: re-read touched lines as UTF-8 and run `npm run check:text`.
 - Slot metadata or iOS export mapping changes: `npm run check:ios-slots`.
@@ -156,6 +173,7 @@ CI (`.github/workflows/ci.yml`) runs the full set on every PR, so local runs sta
 - Changes to `lib/theme` pure functions or other unit-tested logic: `npm test` (Vitest). Add/extend a `*.test.ts` beside the changed module when practical.
 - Code quality / catching unused vars and hook-deps issues: `npm run lint` (ESLint flat config; `next/core-web-vitals` + `next/typescript`). CI gates on `--max-warnings 42`, the count when CI was introduced: `error` must stay 0 and warnings must not grow. Lower the baseline in `ci.yml` as warnings get cleaned up; never raise it.
 - Broad route/config/export packaging changes or release confidence pass: `npm run build`.
+- Low disk space (`ENOSPC`): `npm run clean:build-cache` previews regenerable output (`.next/cache`, `.open-next`, Playwright reports); add `-- --apply` to delete it. `--all-worktrees` also touches worktrees other sessions may be building in, so confirm they are idle before combining it with `--apply`.
 - Editor bootstrap/autosave, `/account` export history, or cross-page navigation changes: `npm run test:e2e` (Playwright). It runs a fresh `next build` with Supabase disabled, so it takes a few minutes and overwrites `.next` — run it only when a change crosses component/API/browser-storage boundaries, and re-run `npm run build` before `npm run start`. See `e2e/AGENTS.md`.
 
 Useful commands:
@@ -166,6 +184,7 @@ npm run check:text
 npm run check:ios-slots
 npm run check:android-colors
 npm run check:all      # all 7 contract checks, same set CI runs
+npm run check:static   # typechecks + lint + check:all, in parallel
 npx tsc --noEmit
 npm test
 npm run lint
@@ -198,7 +217,7 @@ New tables must grant `service_role` explicitly. It inherits only `REFERENCES`, 
 at the table grant — before RLS is consulted. Verify RLS by querying PostgREST directly rather than
 through the UI, so "the screen hides it" is not mistaken for "the database blocks it".
 
-Testing/lint setup: Vitest (`vitest.config.ts`, happy-dom env, `@/` alias, setup in `vitest.setup.ts`) with `@testing-library/react`; Playwright (`playwright.config.ts`, specs in `e2e/`, `e2e/**` excluded from Vitest); ESLint 9 flat config (`eslint.config.mjs`). `scripts/**` are Node-only and excluded from lint. All are devDependencies (no bundle/edge impact).
+Testing/lint setup: Vitest (`vitest.config.ts`; `*.test.tsx` runs in happy-dom and `*.test.ts`/`.mjs` in node — put `// @vitest-environment happy-dom` on the first line of a `.ts` test that needs the DOM or covers a `typeof window` branch; `@/` alias, setup in `vitest.setup.ts`) with `@testing-library/react`; Playwright (`playwright.config.ts`, specs in `e2e/`, `e2e/**` excluded from Vitest); ESLint 9 flat config (`eslint.config.mjs`). `scripts/**` are Node-only and excluded from lint. All are devDependencies (no bundle/edge impact).
 
 Next 15 uses `./.next/types/routes.d.ts` for generated route types in this project; keep `next-env.d.ts` on that path.
 

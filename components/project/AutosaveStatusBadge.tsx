@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, LoaderCircle, Users } from "lucide-react";
 import { getAutosaveStatusLabel, type AutosaveStatus } from "@/components/project/autosaveStatus";
-import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 
 const toneClassName: Record<Exclude<AutosaveStatus, "idle">, string> = {
   saving: "text-tt-ink-muted",
@@ -27,6 +28,7 @@ export function AutosaveStatusBadge({
   savedAt: number | null;
   className?: string;
 }) {
+  const { channel } = useAppChannel();
   const [now, setNow] = useState(() => Date.now());
 
   // "방금"이 30분째 방금으로 남아 있으면 오히려 신뢰를 잃는다. 저장된 상태일 때만 주기적으로 갱신한다.
@@ -46,7 +48,7 @@ export function AutosaveStatusBadge({
       className={`tt-save-badge items-center gap-1 text-xs font-semibold ${toneClassName[status]} ${className}`}
       role="status"
       aria-live="polite"
-      title={status === "saved" ? persistenceNotice.browserDetailed : undefined}
+      title={status === "saved" ? getPersistenceNotice(channel).browserDetailed : undefined}
     >
       <Icon size={13} className={status === "saving" ? "animate-spin" : undefined} aria-hidden="true" />
       {label}

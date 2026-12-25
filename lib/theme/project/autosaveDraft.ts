@@ -104,10 +104,12 @@ export async function readAutosaveDraft(mode: EditorMode): Promise<WithSideRoleD
 /**
  * `expectedUpdatedAt`은 이 탭이 마지막으로 확인한 레코드의 `updatedAt`이다.
  * `null`은 "레코드가 없어야 한다"는 뜻으로, 새로 시작했거나 방금 정리한 직후에 쓴다.
+ * `startsNewWork`면 기존 레코드를 새 작업으로 교체한다. 식별 값이 우연히 같아도(둘 다 기본 템플릿) 숨겨진 role과 생성 시각을 이어받지 않는다.
  */
 export async function writeAutosaveDraft(
   input: EditorAutosaveInput,
   expectedUpdatedAt: number | null,
+  { startsNewWork = false }: { startsNewWork?: boolean } = {},
 ): Promise<AutosaveWriteResult> {
   const now = Date.now();
   const stateRoleDraft = input.roleDraft;
@@ -144,11 +146,11 @@ export async function writeAutosaveDraft(
           if (stateRoleDraft) {
             written = { ...record, ...buildRoleDraftFieldsFromState(stateRoleDraft, record.draft, stripVolatileUploadFields) };
           } else {
-            const base = existing && isSameWork(existing, record) ? readRoleDraftBase(existing) : undefined;
+            const base = existing && !startsNewWork && isSameWork(existing, record) ? readRoleDraftBase(existing) : undefined;
             written = { ...record, ...buildRoleDraftFields(record.draft, record.source.platform, base) };
           }
           // createdAt은 최초 저장 시각을 유지한다. "언제부터 편집 중인지"를 잃지 않기 위해서다.
-          if (existing) written = { ...written, createdAt: existing.createdAt };
+          if (existing && !startsNewWork) written = { ...written, createdAt: existing.createdAt };
           store.put(written);
           setResult("saved");
         };

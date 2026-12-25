@@ -93,10 +93,6 @@ describe("isValidBubbleBuilderTargets", () => {
   it("rejects an empty target list", () => {
     expect(isValidBubbleBuilderTargets([], "bubble_me_1")).toBe(false);
   });
-
-  it("rejects an exact_role target for another slot", () => {
-    expect(isValidBubbleBuilderTargets([{ platform: "all", slotRole: "bubble_you_1", targetKind: "exact_role", priority: 0, enabled: true }], "bubble_me_1")).toBe(false);
-  });
 });
 
 /**

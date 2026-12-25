@@ -1,5 +1,7 @@
 "use client";
 
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+
 import type { ComponentProps, ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -28,6 +30,8 @@ export type EditorDesktopLayoutProps = {
   notice: ProjectNotice | null;
   dismissNotice: () => void;
   previewProps: ComponentProps<typeof ProjectPreviewPanel>;
+  onPreviewReady?: ComponentProps<typeof ProjectPreviewPanel>["onPreviewReady"];
+  onPreviewUnsettled?: ComponentProps<typeof ProjectPreviewPanel>["onPreviewUnsettled"];
   passcodeMode: "number" | "pattern";
   setPasscodeMode: (mode: "number" | "pattern") => void;
   setSidePanelOpen: (open: boolean) => void;
@@ -38,7 +42,8 @@ export type EditorDesktopLayoutProps = {
 };
 
 /** 데스크톱 레이아웃: 헤더 + (섹션 레일 | 그룹 레일·편집 패널 | 프리뷰). 상태는 모두 호출부가 가진다. */
-export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, review, notice, dismissNotice, previewProps, passcodeMode, setPasscodeMode, setSidePanelOpen, drawerOpenRequest, drawerContent, quickEditPanel }: EditorDesktopLayoutProps) {
+export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, review, notice, dismissNotice, previewProps, onPreviewReady, onPreviewUnsettled, passcodeMode, setPasscodeMode, setSidePanelOpen, drawerOpenRequest, drawerContent, quickEditPanel }: EditorDesktopLayoutProps) {
+  const { isAndroidPlayApp } = useAppChannel();
   const { activeSection, activeGroup, previewSection, setPreviewSection, groups, visibleSlots, visibleCompatibilitySlots, localReviewOpen, setLocalReviewOpen, selectedSlot, selectSection, selectGroup, selectPreviewSlot, selectRailSlot } = nav;
   const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport } = headerBindings;
   const { aiJob, readyResultKey, lastAiJobId, aiSummary, showAiEntry, showAiSettings, isSignedIn, sidePanelProps: aiSidePanelProps, loginRequired: aiLoginRequired, openSettings } = ai;
@@ -52,7 +57,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
             type="button"
             onClick={requestExit}
             aria-label="편집 종료"
-            className="tt-press grid h-10 w-10 shrink-0 place-items-center rounded-tt-control border border-tt-line bg-tt-surface-faint text-xl font-bold leading-none text-tt-ink transition hover:bg-tt-surface"
+            className="tt-press grid h-10 w-10 shrink-0 place-items-center rounded-tt-control text-xl font-bold leading-none text-tt-ink transition hover:bg-tt-surface"
           >
             &larr;
           </button>
@@ -87,7 +92,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
             ) : (
               <>
                 <HeaderIconButton label="내 템플릿으로 저장" onClick={openSaveDialog} busy={isSavingTemplate} />
-                <HeaderIconButton label="다운로드" onClick={() => requestExport()} busy={isPreparingExport || isExporting} primary />
+                <HeaderIconButton label={isAndroidPlayApp ? "계정에 저장" : "다운로드"} onClick={() => requestExport()} busy={isPreparingExport || isExporting} primary />
               </>
             )}
           </Tooltip.Provider>
@@ -101,7 +106,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
             slots={authoringSlots}
             onSelectSection={selectSection}
             localReview={showLocalReview ? { active: localReviewOpen, onSelect: () => setLocalReviewOpen(true) } : undefined}
-            drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey }}
+            drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, failed: aiJob.progress.state === "failed", resultKey: readyResultKey }}
             onDrawerOpenChange={setSidePanelOpen}
             openRequest={drawerOpenRequest}
             drawerContent={
@@ -146,7 +151,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
           />
 
           <div className="grid h-full max-h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden">
-            <div className="min-h-0 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1] lg:h-full lg:rounded-xl lg:bg-tt-surface lg:p-4 lg:ring-1 lg:ring-inset lg:ring-tt-line">
+            <div className="min-h-0 overflow-y-auto pr-1 tt-thin-scroll lg:h-full lg:rounded-xl lg:bg-tt-surface lg:p-4 lg:ring-1 lg:ring-inset lg:ring-tt-line">
               {quickEditPanel}
             </div>
           </div>
@@ -156,9 +161,11 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
         {/* 프리뷰섹션 */}
         <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
           <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
-        <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)}
+        <ProjectPreviewPanel
           {...previewProps}
           deviceFrame
+          onPreviewReady={onPreviewReady}
+          onPreviewUnsettled={onPreviewUnsettled}
           className="aspect-[1080/2340] w-full"
         />
           </div>
