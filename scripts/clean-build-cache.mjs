@@ -7,7 +7,7 @@
 // `.wrangler`(로컬 KV·D1 상태), `tmp`, `node_modules`, `docs`는 대상이 아니다. 다시 만들 수 있다고
 // 단정할 수 없거나 다시 받는 비용이 크다.
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -15,7 +15,49 @@ export const TARGETS = [".next/cache", ".open-next", "test-results", "playwright
 
 /** `git worktree list --porcelain` 출력에서 경로만 읽는다. */
 export function parseWorktrees(output) {
-  return output.split(/\r?\n/).filter((line) => line.startsWith("worktree ")).map((line) => line.slice("worktree ".length));
+  const separator = output.includes("\0") ? "\0" : "\n";
+  return output.split(separator + separator)
+    .map((record) => record.split(separator))
+    .filter(([first, ...fields]) => first.startsWith("worktree ") &&
+      !fields.some((field) => /^prunable(?: |$)/.test(field)))
+    .map(([first]) => first.slice("worktree ".length));
+}
+
+function git(...params) {
+  const env = { ...process.env };
+  for (const key of ["GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE"]) delete env[key];
+  return execFileSync("git", params, { encoding: "utf8", env, stdio: ["ignore", "pipe", "pipe"] }).trimEnd();
+}
+
+function activeRoots() {
+  return parseWorktrees(git("worktree", "list", "--porcelain", "-z")).map((root) => path.resolve(root));
+}
+
+export function isActiveRoot(root, common) {
+  try {
+    const marker = path.join(root, ".git");
+    if (lstatSync(root).isSymbolicLink() || lstatSync(marker).isSymbolicLink()) return false;
+    const canonical = realpathSync(root);
+    if (!activeRoots().includes(root)) return false;
+    const [top, shared, dir] = git("-C", root, "rev-parse", "--path-format=absolute",
+      "--show-toplevel", "--git-common-dir", "--absolute-git-dir").split(/\r?\n/);
+    if (realpathSync(top) !== canonical || realpathSync(shared) !== common) return false;
+    const gitDir = realpathSync(dir);
+    if (gitDir === common) return realpathSync(marker) === common;
+    // A copied .git file may point at a different checkout of this same repository.
+    const backlink = readFileSync(path.join(gitDir, "gitdir"), "utf8").trimEnd();
+    return realpathSync(path.resolve(gitDir, backlink)) === realpathSync(marker);
+  } catch {
+    return false;
+  }
+}
+
+function safeTarget(root, target) {
+  for (let current = target; ; current = path.dirname(current)) {
+    if (lstatSync(current).isSymbolicLink()) return false;
+    if (current === root) return true;
+    if (current === path.dirname(current)) return false;
+  }
 }
 
 function sizeOf(target) {
@@ -28,12 +70,7 @@ function sizeOf(target) {
 export function findTargets(root) {
   return TARGETS.map((name) => path.join(root, name))
     .filter((target) => existsSync(target))
-    .filter((target) => {
-      for (let current = target; current !== root; current = path.dirname(current)) {
-        if (lstatSync(current).isSymbolicLink()) return false;
-      }
-      return true;
-    })
+    .filter((target) => safeTarget(root, target))
     .map((target) => ({ target, bytes: sizeOf(target) }));
 }
 
@@ -44,17 +81,23 @@ function main(args) {
     return 1;
   }
   const apply = args.includes("--apply");
-  const git = (...params) => execFileSync("git", params, { encoding: "utf8" }).trim();
+  const common = realpathSync(git("rev-parse", "--path-format=absolute", "--git-common-dir"));
   const roots = args.includes("--all-worktrees")
-    ? parseWorktrees(git("worktree", "list", "--porcelain"))
+    ? activeRoots()
     : [git("rev-parse", "--show-toplevel")];
 
   let total = 0;
   let failed = false;
   for (const root of roots.map((root) => path.resolve(root)).filter((root) => existsSync(root))) {
+    if (!isActiveRoot(root, common)) {
+      console.error(`건너뜀: ${root}`);
+      failed = true;
+      continue;
+    }
     for (const { target, bytes } of findTargets(root)) {
       if (apply) {
         try {
+          if (!isActiveRoot(root, common) || !safeTarget(root, target)) throw new Error("worktree changed");
           rmSync(target, { recursive: true, force: true });
         } catch (error) {
           // 실행 중인 서버나 빌드가 파일을 쥐고 있으면 Windows가 거부한다. 나머지는 계속 처리한다.
