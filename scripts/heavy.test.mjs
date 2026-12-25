@@ -1,7 +1,8 @@
 // @vitest-environment node
+import { EventEmitter } from "node:events";
 import net from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { readOwner, tryAcquire, waitForTurn } from "./heavy.mjs";
+import { invocation, runCommand, readOwner, tryAcquire, waitForTurn } from "./heavy.mjs";
 
 const open = [];
 const track = (server) => (server && open.push(server), server);
@@ -42,11 +43,45 @@ describe("heavy 대기열", () => {
     await expect(waitForTurn({ port, owner, maxWaitMs: 30, pollMs: 10, log: () => {} })).rejects.toThrow("차례가 오지 않아");
   });
 
-  it("다른 프로그램이 포트를 쓰면 막히지 않는다", async () => {
+  it("passes literal arguments without shell expansion", async () => {
+    const literal = '%PATH% "$HOME" & spaces';
+    expect(invocation(["npm", "test", literal], "npm-cli.js")).toEqual([process.execPath, "npm-cli.js", "test", literal]);
+    expect(await runCommand([process.execPath, "-e", "process.exit(process.argv[1] === " + JSON.stringify(literal) + " ? 0 : 2)", literal])).toBe(0);
+  });
+
+  it.each(["SIGINT", "SIGTERM"])("stops the child on %s before returning", async (signal) => {
+    const signals = new EventEmitter();
+    const port = await freePort();
+    const listener = `require("node:net").createServer(s => s.end("{}")).listen(${port}, "127.0.0.1"); setTimeout(() => process.exit(), 4000)`;
+    const parent = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(listener)}])`;
+    const running = runCommand([process.execPath, "-e", parent], signals);
+    const deadline = Date.now() + 2500;
+    while ((await readOwner(port)).state === "gone") {
+      if (Date.now() > deadline) throw new Error("grandchild did not start");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    signals.emit(signal);
+    expect(await running).toBe(1);
+    expect(track(await tryAcquire(port, owner))).not.toBeNull();
+    expect(signals.listenerCount(signal)).toBe(0);
+  });
+
+  it.each([1, 20000])("bounds continuous input (%i bytes)", async (size) => {
+    const other = track(net.createServer((socket) => {
+      socket.on("error", () => {});
+      const interval = setInterval(() => socket.write(Buffer.alloc(size)), 5);
+      socket.on("close", () => clearInterval(interval));
+    }));
+    await new Promise((resolve) => other.listen(0, "127.0.0.1", resolve));
+    expect(await readOwner(other.address().port, size === 1 ? 50 : 10000)).toEqual({ state: "foreign" });
+  });
+
+  it("requires opt-in for an unrelated listener", async () => {
     const port = await freePort();
     const other = net.createServer((socket) => socket.end("not ours"));
     await new Promise((resolve) => other.listen(port, "127.0.0.1", resolve));
     track(other);
-    expect(await waitForTurn({ port, owner, maxWaitMs: 5_000, pollMs: 5, log: () => {} })).toBeNull();
+    await expect(waitForTurn({ port, owner, maxWaitMs: 5_000, pollMs: 5 })).rejects.toThrow("충돌");
+    expect(await waitForTurn({ port, owner, allowUnlocked: true, maxWaitMs: 5_000, pollMs: 5, log: () => {} })).toBeNull();
   });
 });

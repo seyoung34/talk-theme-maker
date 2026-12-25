@@ -8,7 +8,7 @@
 //
 // **왜 잠금 파일이 아니라 포트인가.** 프로세스가 강제 종료돼도 OS가 포트를 돌려준다. 잠금 파일은
 // 남은 파일을 누가 치울지 정해야 하고, 그 판정이 틀리면 영원히 막히거나 둘이 같이 돈다.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import net from "node:net";
 import { pathToFileURL } from "node:url";
 
@@ -28,17 +28,27 @@ export function tryAcquire(port, owner) {
 }
 
 /** 잠금 주인을 묻는다. 우리 잠금이 아니면 `foreign`, 그 사이 풀렸으면 `gone`. */
-export function readOwner(port) {
+export function readOwner(port, timeoutMs = 2_000) {
   return new Promise((resolve) => {
-    let body = "";
+    const chunks = [];
+    let bytes = 0;
     const socket = net.connect({ port, host: "127.0.0.1" });
-    socket.setTimeout(2_000, () => socket.destroy(new Error("timeout")));
-    socket.on("data", (chunk) => (body += chunk));
+    const rejectPeer = () => {
+      socket.destroy();
+      resolve({ state: "foreign" });
+    };
+    const timer = setTimeout(rejectPeer, timeoutMs);
+    socket.once("close", () => clearTimeout(timer));
+    socket.on("data", (chunk) => {
+      bytes += chunk.length;
+      if (bytes > 16_384) return rejectPeer();
+      chunks.push(chunk);
+    });
     socket.on("error", (error) => resolve({ state: error.code === "ECONNREFUSED" || error.code === "ECONNRESET" ? "gone" : "foreign" }));
     socket.on("end", () => {
       try {
-        const owner = JSON.parse(body);
-        resolve(owner.signature === SIGNATURE ? { state: "held", ...owner } : { state: "foreign" });
+        const owner = JSON.parse(Buffer.concat(chunks).toString());
+        resolve(owner.signature === SIGNATURE ? { ...owner, state: "held" } : { state: "foreign" });
       } catch {
         resolve({ state: "foreign" });
       }
@@ -46,18 +56,20 @@ export function readOwner(port) {
   });
 }
 
-/** 차례가 올 때까지 기다린다. 다른 프로그램이 포트를 쓰고 있으면 잠금 없이 진행한다(null). */
-export async function waitForTurn({ port, owner, maxWaitMs, pollMs = 1_000, log = console.error }) {
+/** 차례가 올 때까지 기다린다. 충돌 시 TALKTHEME_HEAVY_ALLOW_UNLOCKED=1로만 우회한다. */
+export async function waitForTurn({ port, owner, maxWaitMs, pollMs = 1_000, allowUnlocked = false, log = console.error }) {
   const deadline = Date.now() + maxWaitMs;
   let announced = "";
   let foreign = 0;
-  for (;;) {
+  while (Date.now() < deadline) {
     const server = await tryAcquire(port, owner);
     if (server) return server;
-    const current = await readOwner(port);
+    const current = await readOwner(port, Math.min(2_000, deadline - Date.now()));
+    if (Date.now() >= deadline) break;
     // 응답 지연 한 번을 다른 프로그램으로 단정하지 않는다.
     foreign = current.state === "foreign" ? foreign + 1 : 0;
     if (foreign >= 3) {
+      if (!allowUnlocked) throw new Error(`[heavy] 포트 ${port} 충돌로 실행하지 않았습니다.`);
       log(`[heavy] 포트 ${port}를 다른 프로그램이 쓰고 있어 대기열 없이 실행합니다.`);
       return null;
     }
@@ -66,8 +78,53 @@ export async function waitForTurn({ port, owner, maxWaitMs, pollMs = 1_000, log 
       announced = key;
       log(`[heavy] 대기 중: PID ${current.pid} "${current.command}" (${current.cwd})`);
     }
-    if (Date.now() >= deadline) throw new Error(`[heavy] ${Math.round(maxWaitMs / 60_000)}분 동안 차례가 오지 않아 실행하지 않았습니다.`);
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
+    await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, deadline - Date.now())));
+  }
+  throw new Error(`[heavy] ${Math.round(maxWaitMs / 60_000)}분 동안 차례가 오지 않아 실행하지 않았습니다.`);
+}
+
+export function invocation([file, ...args], npmPath = process.env.npm_execpath) {
+  if (/^npm(?:\.cmd)?$/i.test(file) && npmPath) return [process.execPath, npmPath, ...args];
+  return [file, ...args];
+}
+
+export async function runCommand(command, signals = process) {
+  const [file, ...args] = invocation(command);
+  const windows = process.platform === "win32";
+  const child = spawn(file, args, {
+    // Isolate the tree from console Ctrl+C so its root survives until taskkill.
+    detached: true, windowsHide: true, shell: false, stdio: "inherit",
+    env: { ...process.env, TALKTHEME_HEAVY_HELD: "1" },
+  });
+  let interrupted = false;
+  const stop = () => {
+    if (interrupted || !child.pid) return;
+    interrupted = true;
+    // Wait synchronously so the child's exit event cannot release the lock mid-kill.
+    if (windows) {
+      const result = spawnSync("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true });
+      if (result.status !== 0) {
+        console.error("[heavy] taskkill failed, waiting for child exit");
+        interrupted = false;
+      }
+    } else {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch (error) {
+        if (error.code !== "ESRCH") console.error(error.message);
+      }
+    }
+  };
+  signals.on("SIGINT", stop);
+  signals.on("SIGTERM", stop);
+  try {
+    return await new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", (code) => resolve(interrupted ? 1 : (code ?? 1)));
+    });
+  } finally {
+    signals.off("SIGINT", stop);
+    signals.off("SIGTERM", stop);
   }
 }
 
@@ -84,20 +141,14 @@ async function main() {
     : await waitForTurn({
         port: Number(process.env.TALKTHEME_HEAVY_PORT ?? DEFAULT_PORT),
         owner: { pid: process.pid, cwd: process.cwd(), command: command.join(" ") },
+        allowUnlocked: process.env.TALKTHEME_HEAVY_ALLOW_UNLOCKED === "1",
         maxWaitMs: 30 * 60_000,
       });
-  const code = await new Promise((resolve) => {
-    // 셸을 거쳐야 Windows에서 npm.cmd를 실행할 수 있다. 공백이나 `&` 같은 셸 문자가 든 인자는 다시 감싼다.
-    const line = command.map((part) => (/^[\w@%+=:,./\\-]+$/.test(part) ? part : `"${part}"`)).join(" ");
-    const child = spawn(line, { shell: true, stdio: "inherit", env: { ...process.env, TALKTHEME_HEAVY_HELD: "1" } });
-    child.on("error", (error) => {
-      console.error(error.message);
-      resolve(1);
-    });
-    child.on("exit", (exitCode, signal) => resolve(signal ? 1 : (exitCode ?? 0)));
-  });
-  server?.close();
-  return code;
+  try {
+    return await runCommand(command);
+  } finally {
+    server?.close();
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
