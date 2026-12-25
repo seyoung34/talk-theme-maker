@@ -43,7 +43,7 @@ export function AiConsentDialog({ saving, error, onAccept, onCancel }: AiConsent
         className="w-[min(440px,calc(100vw-32px))] rounded-tt-panel bg-tt-surface p-5 text-tt-ink shadow-tt-dialog focus:outline-none"
       >
         <h2 id={titleId} className="m-0 text-[18px] font-extrabold tracking-[-0.03em]">AI 테마 생성 전 확인</h2>
-        <p className="mt-2 text-[13px] leading-6 text-tt-ink-soft">동의 기록은 마이페이지에서 확인할 수 있어요.</p>
+        <p className="mt-2 text-[13px] leading-6 text-tt-ink-soft">동의 기록은 계정에 저장돼요.</p>
         <div className="mt-4 grid gap-3">
           <label className="flex cursor-pointer items-start gap-2.5 text-[13px] font-semibold leading-6">
             <input type="checkbox" className="mt-1.5 size-4 shrink-0 accent-[var(--tt-ink,#111)]" checked={transfer} onChange={(event) => setTransfer(event.target.checked)} />

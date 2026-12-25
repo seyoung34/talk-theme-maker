@@ -33,7 +33,7 @@ export function AutosaveResumeDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[120] bg-[var(--tt-scrim)]" />
         <Dialog.Content
-          className="radix-dialog-content fixed left-1/2 top-1/2 z-[121] w-[calc(100vw-32px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-[18px] border border-[var(--tt-line)] bg-white p-6 shadow-tt-dialog outline-none"
+          className="radix-dialog-content fixed left-1/2 top-1/2 z-[121] w-[calc(100vw-32px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-[18px] border border-[var(--tt-line)] bg-tt-surface p-6 shadow-tt-dialog outline-none"
           onEscapeKeyDown={(event) => event.preventDefault()}
           onPointerDownOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
@@ -61,14 +61,14 @@ export function AutosaveResumeDialog({
           <div className="mt-5 grid gap-2 sm:grid-cols-2">
             <button
               type="button"
-              className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 text-sm font-semibold text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+              className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-tt-surface px-3 text-sm font-semibold text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
               onClick={onDiscard}
             >
               새로 시작
             </button>
             <button
               type="button"
-              className="tt-press min-h-11 rounded-xl bg-[var(--tt-ink)] px-3 text-sm font-semibold text-white transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+              className="tt-press min-h-11 rounded-xl bg-[var(--tt-ink)] px-3 text-sm font-semibold text-tt-on-ink transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
               onClick={onResume}
               autoFocus
             >

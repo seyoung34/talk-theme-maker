@@ -481,6 +481,8 @@ html:has(.tt-edit-scroll), html:has(.tt-edit-scroll) body { overscroll-behavior-
 .tt-display { font: var(--tt-type-display) var(--font-display); letter-spacing: -.035em; }
 .tt-h1 { font: var(--tt-type-h1) var(--font-display); letter-spacing: -.03em; }
 .tt-h2 { font: var(--tt-type-h2) var(--font-display); letter-spacing: -.025em; }
-.tt-caption { font: var(--tt-type-caption) var(--font-body); letter-spacing: 0; }
+@layer components {
+  .tt-caption { font: var(--tt-type-caption) var(--font-body); letter-spacing: 0; }
+}
 .tt-wrap { overflow-wrap: anywhere; }
 .tt-code { font-family: ui-monospace, Consolas, monospace; }

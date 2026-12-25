@@ -257,7 +257,7 @@ export default function AccountClient() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <input className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] px-3 text-base font-medium outline-none focus:border-[var(--color-error)] sm:text-sm focus:ring-2 focus:ring-[var(--color-error-container)]" value={deletionConfirmation} onChange={(event) => setDeletionConfirmation(event.currentTarget.value)} autoComplete="off" disabled={isDeleting} aria-label="회원탈퇴 확인 문구" />
-                      <button type="submit" className="h-11 rounded-xl bg-[var(--color-error)] px-5 text-sm font-semibold text-[var(--tt-on-ink)] disabled:opacity-50" disabled={isDeleting}>{isDeleting ? "처리 중" : "탈퇴"}</button>
+                      <button type="submit" className="h-11 rounded-xl bg-[var(--color-error)] px-5 text-sm font-semibold text-[var(--color-on-error)] disabled:opacity-50" disabled={isDeleting}>{isDeleting ? "처리 중" : "탈퇴"}</button>
                     </div>
                     {deletionError ? <p className="rounded-xl bg-[var(--color-error-container)] px-3.5 py-3 text-sm font-semibold text-[var(--color-on-error-container)]" role="alert">{deletionError}</p> : null}
                     <button type="button" className="min-h-11 justify-self-end px-2 text-sm font-medium text-[var(--color-on-surface-variant)] underline underline-offset-2" onClick={() => { setIsDeletionOpen(false); setDeletionConfirmation(""); setDeletionError(null); }} disabled={isDeleting}>취소</button>

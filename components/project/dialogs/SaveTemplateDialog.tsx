@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRef } from "react";
+import { useEditorDialogFocus } from "./useEditorDialogFocus";
 import { X } from "lucide-react";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
@@ -17,7 +17,7 @@ export function SaveTemplateDialog({ open = true, activeUserTemplate, isSaving, 
   onNameChange: (value: string) => void;
   onSubmit: () => void;
 }) {
-  const returnFocus = useRef<HTMLElement | null>(null);
+  const dialogFocus = useEditorDialogFocus();
   const canOverwrite = Boolean(activeUserTemplate);
   const nameValidation = validateTemplateName(name);
   const canSubmit = mode === "overwrite" ? canOverwrite : !nameValidation.error;
@@ -26,9 +26,7 @@ export function SaveTemplateDialog({ open = true, activeUserTemplate, isSaving, 
     <Dialog.Root open={open} onOpenChange={(open) => { if (!open && !isSaving) onClose(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[100] bg-[var(--tt-scrim)]" />
-        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-32px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog focus:outline-none" onOpenAutoFocus={() => {
-          returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        }} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus.current?.focus({ preventScroll: true }); }} onEscapeKeyDown={(event) => { if (isSaving) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSaving) event.preventDefault(); }}>
+        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-32px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog focus:outline-none" {...dialogFocus} onEscapeKeyDown={(event) => { if (isSaving) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSaving) event.preventDefault(); }}>
         <div className="grid gap-1">
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title className="text-lg font-semibold text-[var(--tt-ink)]">내 템플릿 저장</Dialog.Title>

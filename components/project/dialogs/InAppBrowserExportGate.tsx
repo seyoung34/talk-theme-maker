@@ -29,7 +29,7 @@ export function InAppBrowserExportGate({
 
   return (
     <div className="tt-dialog-overlay fixed inset-0 z-[120] grid place-items-center bg-[var(--tt-scrim)] p-4" role="dialog" aria-modal="true" aria-label="외부 브라우저 안내">
-      <section className="tt-dialog-card grid w-full max-w-[420px] gap-4 rounded-[18px] border border-[var(--tt-line)] bg-white p-5 shadow-tt-dialog">
+      <section className="tt-dialog-card grid w-full max-w-[420px] gap-4 rounded-[18px] border border-[var(--tt-line)] bg-tt-surface p-5 shadow-tt-dialog">
         <div className="grid gap-1">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-[var(--tt-ink)]">{isInstagram ? "인스타그램 앱 안에서는 받을 수 없어요" : "앱 안의 브라우저에서는 받기 어려워요"}</h2>
@@ -59,12 +59,12 @@ export function InAppBrowserExportGate({
             target={isAndroid ? undefined : "_blank"}
             rel="noopener noreferrer"
             onClick={onClose}
-            className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--tt-ink)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--tt-ink-soft)]"
+            className="tt-press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[var(--tt-ink)] px-4 text-sm font-semibold text-tt-on-ink transition hover:bg-[var(--tt-ink-soft)]"
           >
             <ExternalLink size={15} aria-hidden="true" />
             외부 브라우저에서 열기
           </a>
-          <button type="button" className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)]" onClick={onContinue}>
+          <button type="button" className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-tt-surface px-4 text-sm font-semibold text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)]" onClick={onContinue}>
             그래도 여기서 계속
           </button>
           {!isAndroid ? <p className="text-center text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">iPhone은 오른쪽 아래 … 메뉴에서 “브라우저에서 열기”를 선택해 주세요.</p> : null}

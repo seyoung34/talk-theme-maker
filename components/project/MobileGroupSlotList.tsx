@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ChevronDown, ImageOff, Info } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ImageOff, Info } from "lucide-react";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
 import { buildSlotCandidates, groupLabels, isSlotColorLinked, slotStatusLabel, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/components/project/projectModel";
@@ -238,10 +238,11 @@ function MobileSlotOption({ allSlots, slot, selected, status, appliedTitle, warn
     <div ref={containerRef} className="relative flex items-center">
       <button
         type="button"
-        className={`flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "text-tt-link font-bold before:content-['✓']" : "text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
+        className={`flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "text-tt-link font-bold" : "text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
         aria-pressed={selected}
         onClick={onSelect}
       >
+        <span aria-hidden="true" className="size-4 shrink-0">{selected ? <Check size={16} /> : null}</span>
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{displayLabel}</span>
         {badge ? <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-tt-ink-muted">{badge}</span> : null}
         {linked ? <span className="shrink-0 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[11px] font-bold text-tt-ink-soft">자동</span> : null}
