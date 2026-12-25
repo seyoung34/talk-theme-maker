@@ -22,13 +22,6 @@ describe("preview screen 목록", () => {
   it("탭은 카카오톡 하단 5개다", () => {
     expect(previewTabs.map((tab) => tab.key)).toEqual(["friends", "chats", "now", "shopping", "more"]);
   });
-
-  it("탭바의 친구·채팅이 화면 id와 이어진다", () => {
-    // 탭바 활성 표시는 화면 id로 고른다. 이름이 갈라지면 활성 탭이 엉뚱한 곳에 켜진다.
-    const tabKeys = previewTabs.map((tab) => tab.key);
-    expect(tabKeys).toContain("friends");
-    expect(tabKeys).toContain("chats");
-  });
 });
 
 describe("preview screen 굽는 크기", () => {

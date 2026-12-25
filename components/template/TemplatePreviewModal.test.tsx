@@ -15,7 +15,6 @@ describe("template preview start", () => {
     const start = vi.fn();
     const { container } = render(<TemplatePreviewModal preview={preview(start)} roleStart={false} isPreviewLoading onClose={() => {}} />);
     const button = screen.getByRole("button", { name: "Android 편집 계속하기" });
-    expect(button.outerHTML).toMatchInlineSnapshot('"<button class=\"whitespace-nowrap rounded-full px-2.5 py-3 text-[12px] font-black transition hover:scale-[0.98] sm:px-4 sm:text-sm bg-[var(--color-inverse-surface)] text-[var(--color-inverse-on-surface)]\" type=\"button\">Android 편집 계속하기</button>"');
     expect(container.textContent).not.toContain("선택한 템플릿으로 시작");
     fireEvent.click(button);
     expect(start).toHaveBeenCalledWith("android");

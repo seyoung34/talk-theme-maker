@@ -159,6 +159,7 @@ CI (`.github/workflows/ci.yml`) runs the full set on every PR, so local runs sta
 - Changes to `lib/theme` pure functions or other unit-tested logic: `npm test` (Vitest). Add/extend a `*.test.ts` beside the changed module when practical.
 - Code quality / catching unused vars and hook-deps issues: `npm run lint` (ESLint flat config; `next/core-web-vitals` + `next/typescript`). CI gates on `--max-warnings 42`, the count when CI was introduced: `error` must stay 0 and warnings must not grow. Lower the baseline in `ci.yml` as warnings get cleaned up; never raise it.
 - Broad route/config/export packaging changes or release confidence pass: `npm run build`.
+- Low disk space (`ENOSPC`): `npm run clean:build-cache` previews regenerable output (`.next/cache`, `.open-next`, Playwright reports); add `-- --apply` to delete it. `--all-worktrees` also touches worktrees other sessions may be building in, so confirm they are idle before combining it with `--apply`.
 - Editor bootstrap/autosave, `/account` export history, or cross-page navigation changes: `npm run test:e2e` (Playwright). It runs a fresh `next build` with Supabase disabled, so it takes a few minutes and overwrites `.next` — run it only when a change crosses component/API/browser-storage boundaries, and re-run `npm run build` before `npm run start`. See `e2e/AGENTS.md`.
 
 Useful commands:

@@ -6,3 +6,9 @@ if (typeof document !== "undefined") {
 // node와 happy-dom 모두 IndexedDB를 제공하지 않는다. 사용자 템플릿·복구 draft·자동 저장이 모두 IndexedDB에
 // 있으므로, 저장소 계약을 실제 트랜잭션으로 검증할 수 있도록 in-memory 구현을 붙인다.
 import "fake-indexeddb/auto";
+import { afterEach } from "vitest";
+
+// `globals: false`라서 Testing Library가 전역 `afterEach`를 찾지 못하고 자동 정리를 등록하지 않는다. 그러면 마운트된
+// 채로 남은 컴포넌트가 테스트 파일이 끝나 `window`가 사라진 뒤에 다시 그리려다 `window is not defined`를 던져,
+// 테스트가 전부 통과해도 CI가 실패한다. 전역만 열어 두면 Testing Library를 쓰는 파일에서만 스스로 등록한다.
+Object.assign(globalThis, { afterEach });

@@ -100,6 +100,7 @@ describe("composedBubblesToRoleDraft: 말풍선 그림 하나(테두리 없는 a
         }
       });
 
+      // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
       it("Android 투영은 같은 artwork·geometry를 쓴다(다시 그리지 않음). 마커 테두리는 내보낼 때 geometry에서 붙는다", () => {
         const projected = projectDraftToPlatform(draft, "android", { imageSize: () => ({ width: 250, height: 230 }) }).draft;
         for (const role of ["bubble_me_1", "bubble_you_2"] as const) {

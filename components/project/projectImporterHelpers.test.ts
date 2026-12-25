@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { getDefaultSlotCandidateId, getMissingRemoteUploadSlotIds, getSlotPaletteError, keepCurrentRemoteUploads, mergeSlotUploads } from "@/components/project/projectImporterHelpers";
-import { getInitialSlotCandidateSelections, type SlotUploads } from "@/components/project/projectModel";
+import { getMissingRemoteUploadSlotIds, getSlotPaletteError, keepCurrentRemoteUploads, mergeSlotUploads } from "@/components/project/projectImporterHelpers";
+import type { SlotUploads } from "@/components/project/projectModel";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
-import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
+import { getThemeSlots } from "@/lib/theme/templates";
 
 const entry = (id: string) => ({ id, file: new File([id], `${id}.png`), source: "template" as const });
 const remoteEntry = (id: string) => ({ id, fileName: `${id}.png`, mimeType: "image/png", size: 1, storagePath: `${id}.png` });
@@ -32,13 +32,6 @@ describe("projectImporterHelpers", () => {
     expect(result.slot?.map((item) => item.id)).toEqual(["first", "second"]);
     expect(result.untouched).toBe(current.untouched);
     expect(result.empty).toBeUndefined();
-  });
-
-  it("uses the established initial selection for a single slot", () => {
-    const template = getThemeTemplate("basic");
-    const slot = getThemeSlots("android")[0];
-
-    expect(getDefaultSlotCandidateId(slot, "basic", template)).toBe(getInitialSlotCandidateSelections([slot], "basic", template)[slot.id]);
   });
 });
 

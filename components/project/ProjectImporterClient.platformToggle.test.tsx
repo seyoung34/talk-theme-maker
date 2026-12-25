@@ -165,6 +165,7 @@ it("개별 자동 맞춤을 취소해 이전 색을 복구하고 다른 슬롯 �
   expect(screen.getByText("되돌렸어요")).toBeTruthy();
 });
 
+// @good-test 2026-12-14 로컬: components/project/HeaderNotice.tsx의 실수를 잡아냈다.
 it("자동 맞춤 대상 색을 다시 직접 편집하면 실행 취소가 만료된다", async () => {
   const slot = getThemeSlots("android").find((item) => item.role === "main_title_color")!;
   harness.recommendations = { [slot.id]: "#ABCDEF" };
@@ -247,6 +248,7 @@ describe("플랫폼 토글 노출 조건", () => {
     expect(sessionCalls).toHaveBeenCalledTimes(1);
   });
 
+  // @good-test 2026-12-12 로컬: components/project/ProjectImporterClient.tsx의 실수를 잡아냈다.
   it("모바일에서도 같은 조건으로 액션바에 토글이 들어간다", async () => {
     harness.viewport = "mobile";
     await renderEditor({ isAdmin: false });
@@ -271,6 +273,7 @@ describe("플랫폼 토글 동작", () => {
     await userEvent.click(ios);
     expect(debug().getPlatform()).toBe("android");
   });
+  // @good-test 2026-11-30 로컬: components/project/ProjectImporterClient.tsx의 실수를 잡아냈다.
   it("클릭하면 switchPlatform으로 전환하고 활성 플랫폼만 바뀐다", async () => {
     await renderEditor();
     expect(debug().getPlatform()).toBe("android");

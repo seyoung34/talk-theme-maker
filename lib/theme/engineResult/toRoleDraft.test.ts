@@ -64,6 +64,7 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
     describe(`활성 플랫폼 ${active}`, () => {
       const result = roleDraftOk(manifest, active);
 
+      // @good-test 2026-11-29 로컬: lib/theme/engineResult/toRoleDraft.ts의 실수를 잡아냈다.
       it("같은 에셋(sha256+바이트)은 role당 업로드 하나, 큰 정사각이 정본, 서로 다른 값 보고는 비어 있다", () => {
         const slotsByRole = new Map(manifest.slots[active].map((slot) => [slot.role, slot]));
         const other = platforms.find((platform) => platform !== active)!;
@@ -83,6 +84,7 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
         expect(result.unmapped).toEqual([]);
       });
 
+      // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
       it("정사각 role은 큰 쪽(iOS 162·240)이 정본이고 줄여야 할 플랫폼 크기를 알린다", () => {
         expect(result.report.needsResize).toEqual(
           expect.arrayContaining([
@@ -150,6 +152,7 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
     for (const platform of platforms) expect(result.report.byPlatform[platform]).toEqual(platformImport(manifest, platform).report);
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
   it("활성 플랫폼이 바뀌어도 정본 값이 같다(같은 에셋은 활성 항목, 큰 정사각은 항상 iOS)", () => {
     const ios = roleDraftOk(manifest, "ios").draft;
     const android = roleDraftOk(manifest, "android").draft;
@@ -211,6 +214,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     return { slot, asset: value.assets.find((item: { path: string }) => item.path === slot.assetPath) };
   };
 
+  // @good-test 2026-11-29 로컬: lib/theme/engineResult/toRoleDraft.ts의 실수를 잡아냈다.
   it("경로·파일명이 달라도 sha256과 바이트 수가 같으면 같은 에셋이다(role당 하나)", () => {
     const { draft } = roleDraftOk(load(), "ios");
     expect(draft.uploads.tab_icon_friends).toHaveLength(1);
@@ -220,6 +224,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     expect(result.report.conflicts.map((entry) => entry.role)).toEqual(["tab_icon_chats"]);
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/engineResult/toRoleDraft.ts의 실수를 잡아냈다.
   it("바이트 수만 달라도 같은 에셋이 아니다", () => {
     const changed = load((value) => {
       const { asset } = assetOf(value, "android", "tab_icon_chats");
@@ -229,6 +234,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     expect(result.ok && result.report.conflicts.map((entry) => entry.role)).toEqual(["tab_icon_chats"]);
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
   it("크기가 달라도 정사각이 아니면 큰 쪽 규칙을 쓰지 않고 활성 값 + 충돌 보고(조용한 폐기 금지)", () => {
     const changed = load((value) => {
       const a = assetOf(value, "android", "tab_icon_chats");
@@ -242,6 +248,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     }
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
   it("정사각이고 크기만 다르면 활성 플랫폼과 상관없이 큰 쪽이 정본이다(Android가 클 때도)", () => {
     const flipped = load((value) => {
       const a = assetOf(value, "android", "tab_icon_chats");
@@ -300,6 +307,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     expect(ios.draft.colors["android-main-header-color"]).toBeUndefined();
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
   it("missing: 보고서에 남기고, 반대 플랫폼에 에셋이 있으면 그 role은 그 에셋을 함께 쓴다(shared 보고)", () => {
     const withMissing = load((value) => {
       const index = value.slots.android.findIndex((slot: { role: string }) => slot.role === "tab_icon_chats");

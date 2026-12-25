@@ -179,12 +179,12 @@ describe("ExportInstallGuide", () => {
   });
 
   it.each([
-    ["다운로드 위치 못 찾음", "download_location", "/account#exports"],
-    ["공유 대상 없음", "share_target", "/guide?platform=ios"],
-    ["보안 경고", "security_warning", "/guide?platform=ios"],
-    ["테마 목록에 안 보임", "theme_list_missing", "/account#exports"],
-    ["모양이 다름", "visual_mismatch", "/guide?platform=ios"],
-  ] as const)("handles [막혔어요] reason '%s' -> %s with instant help and dedupes answer", (label, code, href) => {
+    ["다운로드 위치 못 찾음", "download_location"],
+    ["공유 대상 없음", "share_target"],
+    ["보안 경고", "security_warning"],
+    ["테마 목록에 안 보임", "theme_list_missing"],
+    ["모양이 다름", "visual_mismatch"],
+  ] as const)("handles [막혔어요] reason '%s' -> %s with instant help and dedupes answer", (label, code) => {
     render(
       <ExportInstallGuide
         result={{ platform: "ios", mode: "ktheme", fileName: "blocked.ktheme", downloadSessionId: `s-blocked-${code}` }}
@@ -209,9 +209,6 @@ describe("ExportInstallGuide", () => {
     const altLabel = label === "모양이 다름" ? "공유 대상 없음" : "모양이 다름";
     fireEvent.click(screen.getByRole("button", { name: altLabel }));
     expect(trackMock.mock.calls.filter(([name]) => name === "install_answer")).toHaveLength(1);
-
-    // Check help link for the initial reason was shown before switching
-    expect(href).toBeTruthy();
   });
 
   it("shows exact link target for download_location help", () => {

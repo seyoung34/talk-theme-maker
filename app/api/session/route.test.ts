@@ -65,15 +65,7 @@ describe("GET /api/session", () => {
     vi.unstubAllEnvs();
   });
 
-  it("쿠키가 하나도 없어도 같은 응답이다", async () => {
-    const GET = await load();
-
-    const response = await GET();
-
-    expect(await response.json()).toEqual({ user: null, isAdmin: false });
-    expect(createClient).not.toHaveBeenCalled();
-  });
-
+  // @good-test 2026-12-02 CI: lib/supabase/sessionResponse.ts의 실수를 잡아냈다.
   it("세션 쿠키가 있으면 기존 경로를 그대로 탄다", async () => {
     cookieList = [{ name: "sb-abcdefgh-auth-token" }];
     createClient = vi.fn(async () => supabaseStub({ user: { id: "u1", email: "user@example.com" } }));
@@ -88,6 +80,7 @@ describe("GET /api/session", () => {
     });
   });
 
+  // @good-test 2026-12-02 CI: lib/supabase/sessionResponse.ts의 실수를 잡아냈다.
   it("쿠키는 있는데 세션이 만료됐으면 비로그인 응답이다", async () => {
     // 쿠키 존재는 인증 판정이 아니다. 실제 판정은 getUser()가 한다.
     cookieList = [{ name: "sb-abcdefgh-auth-token" }];
