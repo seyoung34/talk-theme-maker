@@ -17,7 +17,7 @@ describe("template preview start", () => {
     const button = screen.getByRole("button", { name: "Android 편집 계속하기" });
     expect(container.textContent).not.toContain("선택한 템플릿으로 시작");
     fireEvent.click(button);
-    expect(start).toHaveBeenCalledWith("android");
+    expect(start).toHaveBeenCalledWith("android", "friends");
   });
 
   it("uses the remembered platform with the gate on", () => {
@@ -26,7 +26,7 @@ describe("template preview start", () => {
     render(<TemplatePreviewModal preview={preview(start)} roleStart isPreviewLoading onClose={() => {}} />);
     expect(screen.queryByText("Android 편집 계속하기")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "선택한 템플릿으로 시작" }));
-    expect(start).toHaveBeenCalledWith("android");
+    expect(start).toHaveBeenCalledWith("android", "friends");
     localStorage.clear();
   });
 });

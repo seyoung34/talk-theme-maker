@@ -47,6 +47,8 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
 
   const savedSignatureRef = useRef<string | null>(null);
   const expectedUpdatedAtRef = useRef<number | null>(null);
+  // 기존 레코드를 남긴 채 새 작업을 시작했다. 다음 저장 한 번이 그 레코드를 이어 쓰지 않고 교체한다.
+  const startsNewWorkRef = useRef(false);
   // 다른 탭이 같은 레코드를 쓰고 있으면 이 탭의 저장을 멈춘다. 되살리려면 새로고침해야 한다.
   const stoppedRef = useRef(false);
   const timerRef = useRef<number | null>(null);
@@ -87,13 +89,14 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
         // 이전 실패 문구를 지워 둔다. 남겨 두면 재시도가 성공해도 오류 안내가 다시 떠오른다.
         setMessage(null);
         try {
-          const result = await writeAutosaveDraft(getSnapshotRef.current(), expectedUpdatedAtRef.current);
+          const result = await writeAutosaveDraft(getSnapshotRef.current(), expectedUpdatedAtRef.current, ...(startsNewWorkRef.current ? [{ startsNewWork: true }] : []));
           if (result.status === "stale") {
             stoppedRef.current = true;
             setStatus("conflict");
             setMessage("다른 탭에서 같은 편집기를 열어 자동 저장을 멈췄습니다. 이 탭의 변경은 저장되지 않습니다.");
             return "conflict";
           }
+          startsNewWorkRef.current = false;
           savedSignatureRef.current = signature;
           expectedUpdatedAtRef.current = result.record.updatedAt;
           setLastSavedAt(result.record.updatedAt);
@@ -117,6 +120,14 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
       }),
     [enqueue, mode, onSaved],
   );
+
+  // 새 초안은 요청과 같은 배치에서 렌더된다. 렌더된 서명을 기준선으로 삼아야 초안 교체 자체가 편집으로 저장되지 않는다.
+  // 저장 effect보다 먼저 선언해 같은 커밋에서 기준선이 앞서 바뀐다. 무장 전이면 무장할 때 기준선이 잡힌다.
+  const [rebaseRequest, setRebaseRequest] = useState(0);
+  useEffect(() => {
+    if (rebaseRequest === 0 || savedSignatureRef.current === null) return;
+    savedSignatureRef.current = draftSignatureRef.current;
+  }, [rebaseRequest]);
 
   useEffect(() => {
     if (armState !== "armed" || stoppedRef.current) return;
@@ -159,6 +170,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
       timerRef.current = null;
     }
     stoppedRef.current = false;
+    startsNewWorkRef.current = false;
     savedSignatureRef.current = draftSignatureRef.current;
     expectedUpdatedAtRef.current = null;
     setStatus("idle");
@@ -167,5 +179,18 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
     void enqueue(() => clearAutosaveDraft(mode)).catch((error) => console.error(error));
   }, [enqueue, mode]);
 
-  return { status, lastSavedAt, message, flushAutosave, resetAutosave };
+  /**
+   * 초안을 새 시작 상태로 바꾸면서 기준선만 옮긴다. 기존 레코드와 `expectedUpdatedAt`은 그대로 두어,
+   * 첫 실제 편집이 저장될 때 조건부로 교체된다. 초안을 바꾸는 setState와 같은 이벤트에서 부른다.
+   */
+  const rebaseAutosave = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    startsNewWorkRef.current = true;
+    setRebaseRequest((count) => count + 1);
+  }, []);
+
+  return { status, lastSavedAt, message, flushAutosave, resetAutosave, rebaseAutosave };
 }

@@ -473,7 +473,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     nav.restoreNavigation({ activeSection: "main", activeGroup: "background", selectedSlotId: undefined });
     const defaultDraft = createInitialThemeDraft("android", "basic");
     replaceDraft(defaultDraft);
-    // 숨겨진 role 값까지 새로 시작한다. 자동 저장·복구 초안도 아래에서 지운다(내 템플릿은 그대로).
+    // 숨겨진 role 값까지 새로 시작한다. 기존 자동 저장은 첫 편집이 저장될 때 교체된다(내 템플릿은 그대로).
     const defaultRoleDraft = roleDraftEnabled ? createRoleDraftFromView(defaultDraft, "android", "basic") : undefined;
     seedRoleDraft(defaultRoleDraft);
     const defaultSystemMetadata = adminForm.resetToDefault(getThemeTemplate("basic").name);
@@ -685,7 +685,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           total={initialLoadState.total}
         />
       ) : null}
-      {initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} onStartDefault={startDefaultTemplate} /> : null}
+      {initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} detail={initialLoadState.detail} onRetry={() => window.location.reload()} onStartDefault={startDefaultTemplate} /> : null}
 
       {/*
         `/template`에서만 안내하면 정작 편집을 시작한 뒤에는 경고가 사라진다. 브라우저를 옮기는 순간

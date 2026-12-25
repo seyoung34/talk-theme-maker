@@ -194,8 +194,9 @@ test.describe("편집기 자동 저장", () => {
     await waitForEditorReady(page);
 
     // 아무것도 바꾸지 않고 나왔으므로 replace 의도는 아직 실행되지 않아야 한다.
+    // 불러온 템플릿 자체가 기준선이라 잃을 변경이 없고, 이탈 확인도 묻지 않는다.
     await page.getByRole("button", { name: "편집 종료" }).click();
-    await page.getByRole("button", { name: "편집 종료하기" }).click();
+    await expect(page).toHaveURL(/\/template/);
     await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
     await expect(templateCard(page, "최근 작업")).toBeVisible();
   });
