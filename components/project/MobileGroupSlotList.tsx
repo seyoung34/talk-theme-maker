@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, ImageOff, Info } from "lucide-react";
+import { AlertTriangle, ChevronDown, ImageOff, Info } from "lucide-react";
+import { SelectionIndicator } from "@/components/common/SelectionIndicator";
+import { MobileDisclosure } from "@/components/project/MobileDisclosure";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
 import { buildSlotCandidates, groupLabels, isSlotColorLinked, slotStatusLabel, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/components/project/projectModel";
@@ -69,12 +71,14 @@ export function MobileGroupSlotList({
     // 그룹 탭의 sticky 범위를 슬롯 목록이 아닌 전체 시트 콘텐츠로 잡는다.
     <div className="contents">
       <div className="sticky top-0 z-40 flex min-w-0 gap-1.5 bg-tt-surface overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <SelectionIndicator preset="calm" activeKey={activeGroup} className="tt-group-indicator rounded-xl" />
         {groups.map((group) => (
           <button
             key={group}
             type="button"
             aria-pressed={group === activeGroup}
-            className={`min-h-11 min-w-11 shrink-0 whitespace-nowrap rounded-xl px-3 text-[13px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${group === activeGroup ? "bg-tt-surface-quiet font-bold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
+            data-indicator-active={group === activeGroup ? "" : undefined}
+            className={`tt-editor-choice tt-group-choice relative min-h-11 min-w-11 shrink-0 whitespace-nowrap rounded-xl px-3 text-[13px] ${group === activeGroup ? "font-bold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
             onClick={() => {
               onSelectGroup(group);
               setPickerOpen(false);
@@ -88,7 +92,7 @@ export function MobileGroupSlotList({
       </div>
 
       {!hideSlotPicker ? (
-        <div className="grid gap-1.5">
+        <div>
           <button
             type="button"
             className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-tt-line-strong bg-tt-surface-quiet px-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
@@ -110,8 +114,8 @@ export function MobileGroupSlotList({
             <ChevronDown size={16} className={`shrink-0 text-tt-ink transition-transform ${pickerOpen ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
 
-          {pickerOpen ? (
-            <div className="grid divide-y divide-tt-line">
+          <MobileDisclosure open={pickerOpen}>
+            <div className="grid gap-0.5 pt-1.5">
               {basicSlots.map((slot) => (
                 <MobileSlotOption
                   key={slot.id}
@@ -129,47 +133,51 @@ export function MobileGroupSlotList({
                 />
               ))}
               {advancedSlots.length > 0 ? (
-                <div className="grid gap-1 mt-1">
+                <div className="mt-1 border-t border-tt-line pt-1">
                   <button
                     type="button"
-                    className="flex min-h-11 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-tt-ink-soft transition hover:bg-tt-surface/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-tt-ink-soft transition hover:bg-tt-surface/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
                     aria-expanded={advancedOpen}
                     onClick={() => setAdvancedOpen((current) => !current)}
                   >
                     <span>고급 옵션</span>
                     <ChevronDown size={14} className={`shrink-0 text-tt-ink-muted transition-transform ${advancedOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                   </button>
-                  {advancedOpen ? advancedSlots.map((slot) => (
-                    <MobileSlotOption
-                      key={slot.id}
-                      allSlots={allSlots}
-                      slot={slot}
-                      selected={selectedSlotId === slot.id}
-                      status={slotStatusLabel(slot, uploads, colors, selections, templateId, template, allSlots)}
-                      appliedTitle={getAppliedCandidateTitle(slot, uploads, colors, selections, templateId, template, allSlots, adminAssets)}
-                      warning={contrastWarnings[slot.id]}
-                      linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)}
-                      onSelect={() => {
-                        onSelectSlot(slot);
-                        setPickerOpen(false);
-                      }}
-                    />
-                  )) : null}
+                  <MobileDisclosure open={advancedOpen}>
+                    <div className="grid gap-0.5 pt-1">
+                      {advancedSlots.map((slot) => (
+                        <MobileSlotOption
+                          key={slot.id}
+                          allSlots={allSlots}
+                          slot={slot}
+                          selected={selectedSlotId === slot.id}
+                          status={slotStatusLabel(slot, uploads, colors, selections, templateId, template, allSlots)}
+                          appliedTitle={getAppliedCandidateTitle(slot, uploads, colors, selections, templateId, template, allSlots, adminAssets)}
+                          warning={contrastWarnings[slot.id]}
+                          linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)}
+                          onSelect={() => {
+                            onSelectSlot(slot);
+                            setPickerOpen(false);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </MobileDisclosure>
                 </div>
               ) : null}
               {compatibilitySlots.length > 0 ? (
-                <div className="grid gap-1 mt-1 border-t border-tt-line pt-1">
+                <div className="mt-1 border-t border-tt-line pt-1">
                   <button
                     type="button"
-                    className="flex min-h-11 items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-tt-ink-soft transition hover:bg-tt-surface/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-2 text-left text-[11.5px] font-bold text-tt-ink-soft transition hover:bg-tt-surface/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
                     aria-expanded={compatibilityOpen}
                     onClick={() => setCompatibilityOpen((current) => !current)}
                   >
                     <span>고급 호환 에셋</span>
                     <ChevronDown size={14} className={`shrink-0 text-tt-ink-muted transition-transform ${compatibilityOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                   </button>
-                  {compatibilityOpen ? (
-                    <>
+                  <MobileDisclosure open={compatibilityOpen}>
+                    <div className="grid gap-0.5 pt-1">
                       <p className="px-2 pb-1 text-[11px] font-medium leading-relaxed text-tt-ink-soft">이전 Android 리소스와 개별 호환 출력을 점검할 때만 수정하세요.</p>
                       {compatibilitySlots.map((slot) => (
                         <MobileSlotOption
@@ -187,12 +195,12 @@ export function MobileGroupSlotList({
                           }}
                         />
                       ))}
-                    </>
-                  ) : null}
+                    </div>
+                  </MobileDisclosure>
                 </div>
               ) : null}
             </div>
-          ) : null}
+          </MobileDisclosure>
         </div>
       ) : null}
     </div>
@@ -238,12 +246,11 @@ function MobileSlotOption({ allSlots, slot, selected, status, appliedTitle, warn
     <div ref={containerRef} className="relative flex items-center">
       <button
         type="button"
-        className={`flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "text-tt-link font-bold" : "text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
+        className={`flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "bg-[var(--tt-choice-slot-selected)] text-tt-ink" : "text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
         aria-pressed={selected}
         onClick={onSelect}
       >
-        <span aria-hidden="true" className="size-4 shrink-0">{selected ? <Check size={16} /> : null}</span>
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{displayLabel}</span>
+        <span className={`min-w-0 flex-1 truncate text-[12.5px] ${selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
         {badge ? <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-tt-ink-muted">{badge}</span> : null}
         {linked ? <span className="shrink-0 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[11px] font-bold text-tt-ink-soft">자동</span> : null}
         {warning ? <AlertTriangle size={12} className="shrink-0 text-amber-600" aria-hidden="true" /> : null}

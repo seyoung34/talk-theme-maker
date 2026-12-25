@@ -135,7 +135,7 @@ export function ProjectSectionRail({
     <aside className={hasSettingsButton ? "relative flex h-full w-[116px] shrink-0 flex-col border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5" : "relative h-full w-[116px] shrink-0 border-x border-tt-line bg-tt-surface px-2 pb-3 pt-2.5"}>
       <div className="relative">{toggleButton}<AiReadyCallout resultKey={drawerBadge?.resultKey} open={drawerOpen} onOpen={() => saveDrawer(drawerWidth, true)} /></div>
       <nav className={hasSettingsButton ? "relative grid flex-1 content-start gap-1" : "relative grid gap-1"} aria-label="화면 선택">
-        <SelectionIndicator preset="calm" activeKey={localReview?.active ? "review" : activeSection} className="tt-section-indicator" />
+        <SelectionIndicator preset="calm" activeKey={localReview?.active ? "review" : activeSection} className="tt-section-indicator rounded-[14px]" />
         {visibleSections.map((section) => {
           const sectionActive = !localReview?.active && activeSection === section;
           return (

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MobileGroupSlotList } from "@/components/project/MobileGroupSlotList";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
@@ -47,6 +47,35 @@ describe("MobileGroupSlotList", () => {
     fireEvent.click(screen.getByRole("button", { name: /모바일 호환 테스트 에셋.*개/ }));
 
     expect(screen.getAllByText("모바일 호환 테스트 에셋")).toHaveLength(2);
+  });
+
+  it("선택한 요소는 체크 아이콘 없이 배경색으로만 표시한다", () => {
+    renderList();
+    fireEvent.click(screen.getByRole("button", { name: /개$/ }));
+    const selected = screen.getAllByRole("button", { pressed: true }).find((button) => button.textContent?.includes(bubbleSlots[0].label))!;
+    expect(selected.className).toContain("bg-[var(--tt-choice-slot-selected)]");
+    expect(selected.querySelector(".lucide-check")).toBeNull();
+    const other = screen.getAllByRole("button", { pressed: false })[0];
+    expect(other.className).not.toContain("bg-[var(--tt-choice-slot-selected)]");
+  });
+
+  it("접히는 목록은 바로 조작할 수 없게 하고 전환이 끝나면 없앤다", async () => {
+    renderList();
+    const trigger = screen.getByRole("button", { name: /개$/ });
+    fireEvent.click(trigger);
+    const panel = screen.getByRole("button", { name: /고급 호환 에셋/ }).closest<HTMLElement>("[style]")!;
+    expect(panel.hasAttribute("inert")).toBe(false);
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.hasAttribute("inert")).toBe(true);
+    await waitFor(() => expect(panel.isConnected).toBe(false));
+  });
+
+  it("그룹 탭은 이동 표시기 하나로 선택을 나타낸다", () => {
+    renderList();
+    const active = screen.getByRole("button", { name: "말풍선" });
+    expect(active.hasAttribute("data-indicator-active")).toBe(true);
+    expect(active.parentElement!.querySelectorAll(".tt-group-indicator")).toHaveLength(1);
   });
 });
 

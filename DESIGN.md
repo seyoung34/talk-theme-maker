@@ -41,6 +41,7 @@ tokens:
 | 섹션·그룹·플랫폼 선택 이동 | 항목들을 감싸는 컨테이너에 `SelectionIndicator` 하나와 `data-indicator-active`; `selectionPresets.segmented` (토글), `selectionPresets.calm` (레일), `selectionPresets.tab` (갤러리) |
 | 패널·대화상자 등장 | `spring.panel` 또는 `--tt-ease-panel`, `--tt-time-panel-enter`; Radix에는 기존 `radix-dialog-*`, `radix-popover-content` 클래스 |
 | 서랍 | 너비는 `spring.drawer`, 내부 전환은 `--tt-ease-drawer-inner`와 시간 토큰; 직접 드래그 중에는 `spring.immediate` |
+| 모바일 목록 펼침·접힘 | `MobileDisclosure` (`disclosure`); 높이와 불투명도를 함께 바꾼다 |
 | 퇴장 | CSS `--tt-ease-exit`과 `--tt-time-dialog-exit` / `--tt-time-popover-exit` / `--tt-time-tooltip-exit` |
 
 - 임의의 지속시간·곡선·spring 수치를 컴포넌트에 직접 쓰지 않는다. 필요한 새 동작은 공통 토큰과 사용처를 함께 정한다. 즉시 전환은 `spring.immediate` 또는 CSS `--tt-time-instant`를 쓴다.
