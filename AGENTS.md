@@ -126,7 +126,10 @@ CI (`.github/workflows/ci.yml`) runs the full set on every PR, so local runs sta
 
 - One PC runs every worktree and agent. Run heavy commands (full `npm test`, `npm run build`, `npm run cf:build`, `npm run test:e2e`) through the shared queue: `npm run heavy -- npm test`. It waits until no other heavy command is running, so allow for the wait in the command timeout. Scoped test files, single contract checks, and CI do not need it.
 - Within one session, run the full test suite, typecheck, lint, and build one after another. Overlapping them has repeatedly produced 5-second test timeouts unrelated to the change, followed by a second full run.
-- While iterating, use `npm run test:changed` instead of the full suite. It runs only test files whose import graph reaches a file changed since `origin/develop` (committed or not); run `git fetch origin develop` first. It cannot see files read through `fs` or run as child processes (JSON manifests, SQL, `scripts/*.mjs` CLIs, sample assets), and it exits 0 when nothing matches, so read the file count and name those tests explicitly. It does not replace the full CI run.
+- While iterating, run `git fetch origin develop` then `npm run test:changed` to select tests by imports since `origin/develop`, including uncommitted changes. CI still runs the full suite.
+  - Changes to `package.json` or `vitest.config.*` trigger the full suite. Use `npm run heavy -- npm run test:changed` in that case.
+  - Run affected tests or checks explicitly for files read via `fs`, child processes (e.g. `scripts/verify-android-bundled-assets.mjs`), deleted dependencies or Git-quoted paths. Import matching can miss these even when other tests run.
+  - Zero matches fail. For non-code changes, choose an applicable check such as `npm run check:static` or review docs-only edits directly.
 - If a full run fails only with timeouts, rerun just the failed files alone before rerunning everything.
 - Docs, comments, or AGENTS-only changes: no build required.
 - Korean UI text changes: re-read touched lines as UTF-8 and run `npm run check:text`.
