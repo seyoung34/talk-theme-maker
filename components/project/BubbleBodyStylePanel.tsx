@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppBack } from "@/components/runtime/useAppBack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Minus, Plus, X } from "lucide-react";
 import { ColorWheelPanel } from "./color-picker/ColorWheelPanel";
@@ -87,6 +88,7 @@ export function BubbleBodyStylePanel({ draft, initialRole, onApply, onClose }: {
     }),
     [draft.bubble.designs, baseStyle],
   );
+  useAppBack(true, () => { if (!busy) onClose(); });
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   // 장식 bitmap은 모달이 열려 있는 동안 공유하고 닫힐 때 해제한다.

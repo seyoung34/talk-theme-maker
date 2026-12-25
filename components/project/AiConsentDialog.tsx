@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppBack } from "@/components/runtime/useAppBack";
 import { useEffect, useId, useRef, useState } from "react";
 
 type AiConsentDialogProps = {
@@ -24,6 +25,8 @@ export function AiConsentDialog({ saving, error, onAccept, onCancel }: AiConsent
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onCancel, saving]);
+
+  useAppBack(true, () => { if (!saving) onCancel(); });
 
   const ready = transfer && rights && !saving;
 

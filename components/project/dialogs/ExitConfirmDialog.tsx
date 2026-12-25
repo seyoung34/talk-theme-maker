@@ -1,3 +1,5 @@
+import { useAppBack } from "@/components/runtime/useAppBack";
+
 type ExitConfirmDialogProps = {
   hasUnsavedChanges: boolean;
   isExporting: boolean;
@@ -17,6 +19,7 @@ export function ExitConfirmDialog({
   onConfirm,
   onDiscard,
 }: ExitConfirmDialogProps) {
+  useAppBack(true, () => { if (!isSaving) onCancel(); });
   const description = saveFailed
     ? "지금 종료하면 최근 변경 사항이 사라져요."
     : isExporting

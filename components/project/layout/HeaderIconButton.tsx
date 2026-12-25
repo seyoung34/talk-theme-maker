@@ -1,11 +1,13 @@
 "use client";
 
-import { Download, LoaderCircle, Save } from "lucide-react";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { CloudUpload, Download, LoaderCircle, Save } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 
 export function HeaderIconButton({ label, onClick, busy, primary = false }: { label: string; onClick: () => void; busy: boolean; primary?: boolean }) {
-  const Icon = busy ? LoaderCircle : primary ? Download : Save;
-  const accessibleLabel = busy ? (primary ? "다운로드 준비 중" : label === "시스템 템플릿으로 저장" ? "시스템 템플릿 저장 중" : "저장 중") : label;
+  const { isAndroidPlayApp } = useAppChannel();
+  const Icon = busy ? LoaderCircle : !primary ? Save : isAndroidPlayApp ? CloudUpload : Download;
+  const accessibleLabel = busy ? (primary ? isAndroidPlayApp ? "저장 준비 중" : "다운로드 준비 중" : label === "시스템 템플릿으로 저장" ? "시스템 템플릿 저장 중" : "저장 중") : label;
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>

@@ -1,4 +1,6 @@
 "use client";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { adminTemplateMergeMessage } from "../systemTemplateMergeNotice";
 
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
@@ -85,6 +87,9 @@ export function useEditorBootstrap({
   roleDraftEnabled = false,
   systemVariantTimeoutMs = defaultSystemVariantTimeoutMs,
 }: UseEditorBootstrapOptions) {
+  const { channel } = useAppChannel();
+  const templateMissingRef = useRef("");
+  templateMissingRef.current = getPersistenceNotice(channel).templateMissing;
   // 일회성 요청은 저장소에서 한 번만 꺼낼 수 있다. Strict Mode가 effect를 다시 실행해도 시작 상태를 확정하기
   // 전이면 같은 요청(replace 결정 포함)을 이어서 쓴다. 확정한 뒤의 재실행은 기존처럼 세션 사본을 읽는다.
   const pendingStartRef = useRef<{ mode: "user" | "admin"; payload: ThemeStartPayload } | null>(null);
@@ -402,7 +407,7 @@ export function useEditorBootstrap({
         const storedTemplate = await getUserTemplate(payload.userTemplateId);
         if (!active) return;
         if (!storedTemplate) {
-          setInitialLoadState({ status: "error", message: "저장한 템플릿을 찾을 수 없습니다.", detail: "삭제됐거나 이 브라우저에 없는 템플릿입니다. 다른 템플릿을 고르거나 기본 템플릿으로 시작할 수 있습니다." });
+          setInitialLoadState({ status: "error", message: "저장한 템플릿을 찾을 수 없습니다.", detail: templateMissingRef.current });
           return;
         }
         // 저장본을 다시 읽어 같은 버전일 때만 갤러리가 쥔 원본을 쓴다. File 객체가 같아야 이미 만든 미리보기 URL을 이어 쓴다.

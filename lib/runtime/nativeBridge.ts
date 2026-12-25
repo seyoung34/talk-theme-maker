@@ -1,4 +1,5 @@
 import { channelFromUserAgent, type AppChannel } from "./appChannel";
+import { dismissTopLayer } from "./appBack";
 type NativeResult = { supported: false } | { supported: true; completed: boolean };
 export interface NativeBridge {
   shareNative(input: { title: string; text?: string; url?: string }): Promise<NativeResult>;
@@ -10,6 +11,7 @@ declare global {
     Capacitor?: {
       isNativePlatform?: () => boolean; getPlatform?: () => string;
       Plugins?: {
+        SplashScreen?: { hide?(): Promise<void> };
         Share?: { share(input: { title: string; text?: string; url?: string }): Promise<unknown> };
         Browser?: {
           open(options: { url: string }): Promise<void>;
@@ -44,12 +46,24 @@ export const shareNative: NativeBridge["shareNative"] = async (input) => {
 export function registerNativeBackButton(): () => void {
   const app = isNativeApp() ? window.Capacitor?.Plugins?.App : undefined;
   if (!app) return () => {};
+  // 열린 창 → 편집 시트 → (탭 화면이면) 템플릿 탭 → 이전 화면 → 앱 내리기. 앞의 셋은 `appBack`에 등록된 것이 맡는다.
   const listener = Promise.resolve(app.addListener("backButton", ({ canGoBack }) => {
-    if (canGoBack && !["/", "/template"].includes(window.location.pathname)) window.history.back();
-    else void app.minimizeApp().catch(() => {});
+    if (dismissTopLayer()) return;
+    if (["/", "/template"].includes(window.location.pathname)) void app.minimizeApp().catch(() => {});
+    else if (canGoBack) window.history.back();
+    else window.location.replace("/template");
   }));
   void listener.catch(() => {});
   return () => { void listener.then((handle) => handle.remove()).catch(() => {}); };
+}
+/** 첫 화면이 준비됐음을 네이티브에 알린다. 웹·구버전 앱처럼 플러그인이 없거나 이미 숨겨졌으면 아무 일도 없다. */
+export function hideNativeSplash(): void {
+  if (!isNativeApp()) return;
+  try {
+    void Promise.resolve(window.Capacitor?.Plugins?.SplashScreen?.hide?.()).catch(() => {});
+  } catch {
+    // 스플래시는 시간이 지나면 스스로 걷힌다.
+  }
 }
 export const requestRewardedAd: NativeBridge["requestRewardedAd"] = async () => ({ supported: false });
 export const purchaseCreditPack: NativeBridge["purchaseCreditPack"] = async () => ({ supported: false });
