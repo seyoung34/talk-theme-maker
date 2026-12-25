@@ -17,13 +17,13 @@ runs:
       run: node -e "const [major, minor, patch] = process.versions.node.split('.').map(Number); console.log('Node', process.versions.node); if (major !== 24 || minor < 22 || (minor === 22 && patch < 1)) process.exit(1)"
 
     # npm 다운로드 캐시(`cache: npm`)는 적중해도 패키지 1,000여 개를 매번 다시 풀어 `npm ci`에 1분 가까이 걸렸다.
-    # 설치 결과를 통째로 캐시한다. lockfile이나 Node 버전이 다르면 재사용하지 않도록 restore-keys는 두지 않는다.
+    # 설치 결과를 통째로 캐시한다. package.json, lockfile 또는 Node 버전이 다르면 재사용하지 않도록 restore-keys는 두지 않는다.
     - name: Cache node_modules
       id: modules
       uses: actions/cache@v4
       with:
         path: node_modules
-        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json') }}
 
     - name: Install dependencies
       if: steps.modules.outputs.cache-hit != 'true'
