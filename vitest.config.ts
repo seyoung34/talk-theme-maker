@@ -11,6 +11,9 @@ export default defineConfig({
     globals: false,
     // 기본값(논리 코어 수 - 1)은 이 PC에서 worker 17개를 띄워 RAM을 고갈시키고, 코드와 무관한 5초 시간
     // 초과를 만들었다. CI 러너는 격리돼 있어 기본값을 그대로 쓴다. 필요하면 `--maxWorkers`로 바꾼다.
+    // 테스트 파일마다 프로세스를 새로 띄우는 `forks`보다 시작이 빠르다. 파일별 격리는 그대로 유지된다.
+    // `process.chdir()`은 worker thread에서 쓸 수 없다. 필요한 테스트는 자식 프로세스에서 실행한다.
+    pool: "threads",
     maxWorkers: process.env.CI ? undefined : Math.min(6, Math.max(1, availableParallelism() - 1)),
     exclude: [
       "mobile/**",
