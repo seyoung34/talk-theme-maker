@@ -326,6 +326,8 @@ describe("initial asset loading", () => {
 
 it.each(["theme_icon", "tab_background_image"])("renders an empty recommended picker for %s", (role) => {
   renderPanel({ slot: slots.find((slot) => slot.role === role)!, adminAssets: [], hasMoreAdminAssets: false, isLoadingAdminAssets: false });
+  // 기본 템플릿은 배경 이미지를 꺼 두므로 배경 슬롯은 색상 모드로 시작한다.
+  if (role === "tab_background_image") fireEvent.click(screen.getByRole("button", { name: "이미지" }));
   expect(loadMoreTile()).toBeNull();
   expect(screen.getByRole("button", { name: "업로드" })).toBeEnabled();
 });

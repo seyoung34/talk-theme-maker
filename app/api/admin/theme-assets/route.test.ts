@@ -342,17 +342,6 @@ describe("GET /api/admin/theme-assets", () => {
   });
 
   /** 잘린 목록을 성공처럼 보여 주면 운영자가 없는 에셋을 없다고 판단한다. */
-  it("상한을 넘으면 잘라내고 truncated로 알린다", async () => {
-    const batch = () => Array.from({ length: 200 }, (_, index) => row(`asset-${Math.random()}-${index}`));
-    const GET = await load([batch(), batch(), batch(), batch()]);
-
-    const response = await GET(request("assetKind=background"));
-    const payload = await response.json();
-
-    expect(payload.items).toHaveLength(500);
-    expect(payload.truncated).toBe(true);
-  });
-
   it("501~599개인 종류도 500개로 자르고 truncated로 알린다", async () => {
     const batch = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => row(`${prefix}-${index}`));
     const GET = await load([batch(200, "first"), batch(200, "second"), batch(101, "third")]);

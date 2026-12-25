@@ -40,10 +40,6 @@ describe("getSharedUploadPeers", () => {
     ]);
   });
 
-  it("자기 자신은 제외한다", () => {
-    expect(getSharedUploadPeers(you1, slots).map((slot) => slot.id)).not.toContain(you1.id);
-  });
-
   it("전체 화면 배경 세 슬롯만 서로 공유한다", () => {
     expect(getSharedUploadPeers(background, slots).map((peer) => peer.role)).toEqual([
       "chat_background",

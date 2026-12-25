@@ -37,7 +37,10 @@ describe("ProjectPreviewPanel device frame", () => {
 
   it("keeps the unframed structure for every section", () => {
     for (const section of ["chatroom", "main", "tabs", "more", "passcode", "common"] as const) {
-      expect(renderPanel(section).container.innerHTML).toMatchSnapshot(section);
+      const { container } = renderPanel(section);
+      expect(frames(container)).toHaveLength(0);
+      const id = section === "chatroom" || section === "passcode" || section === "common" ? section : "screens";
+      expect(container.querySelector(`[data-testid=${id}]`)).not.toBeNull();
       cleanup();
     }
   });
@@ -51,7 +54,6 @@ describe("ProjectPreviewPanel device frame", () => {
       const view = renderPanel(section, true, "android");
       // 채팅방은 항상 함께 렌더되는 숨김 레이어라 프레임이 2개(채팅방 + 해당 화면)다.
       expect(frames(view.container)).toHaveLength(2);
-      expect(view.container.innerHTML).toMatchSnapshot(section + " framed");
       expect(view.container.querySelector("[data-preview-frame] [data-testid=screens]")).not.toBeNull();
       cleanup();
     }

@@ -3,7 +3,10 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+
+// 테스트마다 Node 프로세스를 새로 띄워, 다른 작업과 겹치면 기본 제한 5초를 넘긴다.
+vi.setConfig({ testTimeout: 20_000 });
 const script=path.resolve("scripts/prepare-worker-public-config.mjs");
 // Child runs like `npm run cf:build`: no inherited public values, not NODE_ENV=test.
 const {WORKERS_CI:_ci,NEXT_PUBLIC_SITE_URL:_site,NEXT_PUBLIC_SUPABASE_URL:_url,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:_key,NODE_ENV:_mode,NEXT_RUNTIME:_runtime,...baseEnv}=process.env;

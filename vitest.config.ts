@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
@@ -8,6 +9,9 @@ export default defineConfig({
   test: {
     setupFiles: ["./vitest.setup.ts"],
     globals: false,
+    // 기본값(논리 코어 수 - 1)은 이 PC에서 worker 17개를 띄워 RAM을 고갈시키고, 코드와 무관한 5초 시간
+    // 초과를 만들었다. CI 러너는 격리돼 있어 기본값을 그대로 쓴다. 필요하면 `--maxWorkers`로 바꾼다.
+    maxWorkers: process.env.CI ? undefined : Math.min(6, Math.max(1, availableParallelism() - 1)),
     exclude: [
       "mobile/**",
       "node_modules/**",

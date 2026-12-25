@@ -63,6 +63,7 @@ it("직접 상태에서 자동 복귀와 전체 맞춤을 실행한다", () => {
   expect(onApplyAutoColorToAll).toHaveBeenCalledOnce();
 });
 
+// @good-test 2026-12-04 로컬: components/project/projectImporterHelpers.ts의 실수를 잡아냈다.
 it("투명도 미지원 플랫폼에서는 투명도 슬라이더를 숨긴다", () => {
   const { slot: iosSlot } = renderPanel(false, "ios");
   expect(screen.getByRole("textbox", { name: `${iosSlot.label} 색상 코드` })).toBeTruthy();

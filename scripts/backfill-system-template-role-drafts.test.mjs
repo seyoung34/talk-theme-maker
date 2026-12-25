@@ -2,9 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeRow } from "../lib/theme/role/systemStore/testFixtures";
 import { parseArgs, run } from "./backfill-system-template-role-drafts.mjs";
+
+// 테스트마다 Node 프로세스를 새로 띄워, 다른 작업과 겹치면 기본 제한 5초를 넘긴다.
+vi.setConfig({ testTimeout: 20_000 });
 
 describe("role draft backfill", () => {
   it("sets CLI exit status for verification failures while retaining stdout", () => {

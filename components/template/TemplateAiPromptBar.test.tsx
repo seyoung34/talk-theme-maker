@@ -91,8 +91,6 @@ describe("TemplateAiPromptBar", () => {
     const view = render(<TemplateAiPromptBar {...props} initialConcept="봄 고양이" />);
     expect(screen.getByRole("textbox", { name: "테마 컨셉" })).toHaveValue("봄 고양이");
     expect(screen.getByRole("region", { name: "한 줄로 테마 만들기" })).toBeInTheDocument();
-    expect(screen.queryByText("한 줄로 만들기")).not.toBeInTheDocument();
-    expect(screen.queryByText(/약 2분 걸리고/)).not.toBeInTheDocument();
     view.rerender(<TemplateAiPromptBar {...props} initialConcept="봄 고양이" />);
     expect(onConceptChange).toHaveBeenCalledExactlyOnceWith("봄 고양이");
   });

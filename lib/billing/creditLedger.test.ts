@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creditLedgerPageSize, describeCreditLedgerEntry, formatCreditLedgerAmount } from "@/lib/billing/creditLedger";
+import { describeCreditLedgerEntry, formatCreditLedgerAmount } from "@/lib/billing/creditLedger";
 
 describe("describeCreditLedgerEntry", () => {
   it.each([
@@ -40,12 +40,5 @@ describe("formatCreditLedgerAmount", () => {
   it("지급에는 부호를 붙이고 차감은 그대로 둔다", () => {
     expect(formatCreditLedgerAmount(3)).toBe("+3");
     expect(formatCreditLedgerAmount(-1)).toBe("-1");
-  });
-});
-
-/** 두 목록이 같은 장 크기를 써야 나란히 놓인 카드 높이가 어긋나지 않는다. */
-describe("creditLedgerPageSize", () => {
-  it("한 장에 5건을 담는다", () => {
-    expect(creditLedgerPageSize).toBe(5);
   });
 });

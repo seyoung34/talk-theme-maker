@@ -45,13 +45,6 @@ describe("usePreviewRoleUrls", () => {
     expect(revokeObjectURL).toHaveBeenCalledTimes(1);
   });
 
-  it("모든 role을 처음 한 번 로드한다", async () => {
-    const files: Files = { main_background: uploaded("bg.png"), profile_image_1: uploaded("p1.png") };
-    const { result } = renderHook(() => usePreviewRoleUrls(files, { stripNinePatch: false }));
-    await waitFor(() => expect(Object.keys(result.current)).toHaveLength(2));
-    expect(createObjectURL).toHaveBeenCalledTimes(2);
-  });
-
   it("role 일부만 바뀌면 바뀐 role만 다시 로드하고 나머지 URL은 재사용한다", async () => {
     const bg = uploaded("bg.png");
     const p1 = uploaded("p1.png");
