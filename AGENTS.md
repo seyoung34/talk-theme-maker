@@ -140,6 +140,7 @@ CI (`.github/workflows/ci.yml`) runs the full set on every PR, so local runs sta
   - Run affected tests or checks explicitly for files read via `fs`, child processes (e.g. `scripts/verify-android-bundled-assets.mjs`), deleted dependencies or Git-quoted paths. Import matching can miss these even when other tests run.
   - Zero matches fail. For non-code changes, choose an applicable check such as `npm run check:static` or review docs-only edits directly.
 - If a full run fails only with timeouts, rerun just the failed files alone before rerunning everything.
+- The only exception to the serial rule above is parallelism inside `npm run check:static` (4 typechecks, lint, 7 contract checks, up to 4 processes at once). Use it for multiple static checks and run it separately from full tests and builds.
 - Docs, comments, or AGENTS-only changes: no build required.
 - Korean UI text changes: re-read touched lines as UTF-8 and run `npm run check:text`.
 - Slot metadata or iOS export mapping changes: `npm run check:ios-slots`.
@@ -183,6 +184,7 @@ npm run check:text
 npm run check:ios-slots
 npm run check:android-colors
 npm run check:all      # all 7 contract checks, same set CI runs
+npm run check:static   # typechecks + lint + check:all, in parallel
 npx tsc --noEmit
 npm test
 npm run lint
