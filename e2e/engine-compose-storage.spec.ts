@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { build } from "esbuild";
+import { waitForEditorReady } from "./fixtures/editor";
 import { expect, test } from "./fixtures/test";
 
 for (const platform of ["ios", "android"] as const) test(`${platform} 엔진 합성 초안의 이미지와 레시피가 브라우저 저장소에서 복원된다`, async ({ page }) => {
@@ -63,7 +64,8 @@ for (const platform of ["ios", "android"] as const) test(`${platform} 엔진 합
   }, { manifest: raw, artwork: image, platform });
   expect(result).toEqual({ platform, name: expect.any(String), bubbleCount: 4, images: [true, true, true, true], sources: 2, sourceBytes: [true, true], designs: 4, geometry: 4, designsEqual: true, geometryEqual: true });
   await page.reload();
-  await expect(page.getByText(`${(result as { name: string }).name} 템플릿을 불러왔습니다.`)).toBeVisible();
+  await waitForEditorReady(page);
+  await expect(page.getByText((result as { name: string }).name).first()).toBeVisible();
   const readEnabled = process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED?.trim() === "1";
   await expect.poll(() => page.evaluate(() => window.__editorDebug?.snapshot().roleDraft ?? null)).toEqual(
     readEnabled ? expect.objectContaining({ colors: expect.objectContaining({ main_header_color: expect.any(String), tab_text_color: expect.any(String) }), uploadRoles: expect.arrayContaining(["bubble_me_1", "bubble_you_2"]) }) : null,

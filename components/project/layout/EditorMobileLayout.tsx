@@ -97,7 +97,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         }}
       >
         <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetDragging}>
-          <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey) || mobileSheetSnap !== "collapsed"} {...previewProps} deviceFrame onPreviewReady={onPreviewReady} onPreviewUnsettled={onPreviewUnsettled} className="w-full h-full" />
+          <ProjectPreviewPanel {...previewProps} deviceFrame onPreviewReady={onPreviewReady} onPreviewUnsettled={onPreviewUnsettled} className="w-full h-full" />
         </MobileScaledPreview>
         {activeSection === "passcode" && platform === "android" ? <div className="absolute left-1 z-20" style={{ bottom: `calc(${mobilePreviewClearance} + 0.5rem)` }}><PasscodeModeControls mobile visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
         {mobileActionRailVisible ? (
