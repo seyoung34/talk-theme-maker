@@ -29,6 +29,7 @@
     "assets:landing": "node scripts/optimize-landing-images.mjs",
     "assets:guide": "node scripts/optimize-guide-images.mjs",
     "capture": "node scripts/capture/run.mjs",
+    "clean:build-cache": "node scripts/clean-build-cache.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
