@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "shop.talktheme.app",
+      "sha256_cert_fingerprints": [
+        "8E:C1:52:E1:EE:AB:04:9E:08:BF:E8:1A:6C:46:C0:B8:DA:6A:02:1C:E9:6C:96:EB:19:2F:89:21:C9:3E:03:DA",
+        "5E:DD:57:D9:6C:30:2B:17:2F:2B:68:EE:A2:91:0E:CC:2A:6E:F6:18:92:19:12:0F:D3:B3:41:AE:5E:87:1B:7C"
+      ]
+    }
+  }
+]
