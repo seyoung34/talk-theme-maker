@@ -14,9 +14,13 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 type FakeAnimation = { keyframes: Keyframe[]; options: KeyframeAnimationOptions; onfinish: (() => void) | null; readonly currentTime: number; cancel: ReturnType<typeof vi.fn> };
 let animations: FakeAnimation[] = [];
 let reducedMotion = false;
+/** 준비 화면의 폰 자리. `null`이면 자리를 미리 알 수 없다. */
+let slotRect: DOMRect | null = null;
+const editorRect = new DOMRect(900, 100, 332, 720);
 const root = document.documentElement;
 const layer = () => document.querySelector<HTMLElement>(".tt-phone-transition-layer")!;
 const box = () => layer().querySelector<HTMLElement>("[data-phone-transition-box]");
+const scrim = () => layer().querySelector<HTMLElement>("[data-phone-transition-scrim]");
 const status = () => document.querySelector(".tt-phone-transition-status")!.textContent;
 const same = () => true;
 
@@ -29,7 +33,7 @@ function phone(rect: DOMRect, parent: HTMLElement = document.body) {
   return frame;
 }
 
-function editor(rect = new DOMRect(900, 100, 332, 720)) {
+function editor(rect = editorRect) {
   const entry = document.createElement("div");
   entry.setAttribute("data-editor-entry", "");
   entry.innerHTML = "<h1>내 테마</h1>";
@@ -43,6 +47,13 @@ beforeEach(() => {
   pathname = "/template";
   animations = [];
   reducedMotion = false;
+  slotRect = editorRect;
+  // happy-dom은 배치를 계산하지 않는다. 준비 화면의 자리와, 스타일로 놓은 상자의 자리만 흉내 낸다.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.hasAttribute("data-editor-skeleton-phone")) return slotRect ?? new DOMRect();
+    const { left, top, width, height } = this.style;
+    return this.hasAttribute("data-phone-transition-box") ? new DOMRect(parseFloat(left), parseFloat(top), parseFloat(width), parseFloat(height)) : new DOMRect();
+  });
   drawImage.mockReset();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ({ drawImage })) as never);
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query.includes("reduced-motion") ? reducedMotion : true }) as MediaQueryList);
@@ -63,7 +74,8 @@ afterEach(() => {
 });
 
 /** 준비 신호 뒤 조용한 프레임 두 번. */
-const settle = () => vi.advanceTimersByTime(48); // 32ms에 출발하고 16ms 움직인 상태다.
+const settle = () => vi.advanceTimersByTime(48);
+const land = () => { vi.advanceTimersByTime(600); animations[0].onfinish!(); };
 const modalRect = new DOMRect(595, 150, 249, 540);
 function start(options: Partial<Parameters<typeof beginPhoneTransition>[0]> = {}) {
   const view = render(<PhoneTransitionHost />);
@@ -83,10 +95,10 @@ describe("PhoneTransitionHost", () => {
   it("같은 자리에 격리된 복제본을 두고 원본만 숨긴다", () => {
     const { source, started } = start();
     expect(started).toBe(true);
-    expect(getPhoneTransitionState()).toBe("holding");
+    expect(getPhoneTransitionState()).toBe("flying");
     expect(layer().getAttribute("aria-hidden")).toBe("true");
     expect(layer().hasAttribute("inert")).toBe(true);
-    expect(box()!.style).toMatchObject({ left: "595px", top: "150px", width: "249px", height: "540px" });
+    expect(box()!.querySelector<HTMLElement>("[data-phone-transition-phone]")!.style).toMatchObject({ width: "249px", height: "540px" });
     expect(box()!.textContent).toBe("친구");
     expect(box()!.querySelector("[id], [tabindex], [data-preview-frame]")).toBeNull();
     expect(drawImage).toHaveBeenCalledWith(source.querySelector("canvas"), 0, 0);
@@ -106,30 +118,78 @@ describe("PhoneTransitionHost", () => {
     expectClean(source);
   });
 
-  it("편집기가 조용해지면 도착한 폰으로 옮기고, 완전히 착지한 뒤에 실제 폰으로 바꾼다", () => {
+  it("누르는 즉시 편집기 준비 화면의 폰 자리로 떠난다", () => {
+    start();
+    expect(getPhoneTransitionState()).toBe("flying");
+    expect(animations).toHaveLength(1);
+    expect(animations[0].options).toMatchObject({ duration: 600, easing: "cubic-bezier(.22,1,.36,1)" });
+    expect(animations[0].keyframes[0].transform).toBe(flipTransform(modalRect, editorRect));
+    expect(box()!.style).toMatchObject({ left: "900px", top: "100px", width: "332px", height: "720px" });
+    expect(scrim()!.querySelector("[data-editor-skeleton]")).not.toBeNull();
+    land();
+    expect(getPhoneTransitionState()).toBe("waiting");
+  });
+
+  it("착지한 뒤 편집기가 준비되면 준비 화면을 걷고 나서 실제 폰으로 바꾼다", () => {
     const { source } = start();
+    land();
     const { entry, frame } = editor();
     arrivePhoneTransition(frame, (origin) => origin.screenId === "friends" && origin.platform === "android");
-    expect(getPhoneTransitionState()).toBe("measured");
-    expect(animations).toHaveLength(0);
+    expect(getPhoneTransitionState()).toBe("waiting");
     settle();
-    expect(getPhoneTransitionState()).toBe("moving");
-    expect(animations[0].options).toMatchObject({ duration: 460, easing: "cubic-bezier(.4,0,.2,1)" });
-    expect(animations[0].keyframes[0].transform).toBe(flipTransform(modalRect, new DOMRect(900, 100, 332, 720)));
-    expect(box()!.style.left).toBe("900px");
-    vi.advanceTimersByTime(460);
-    expect(getPhoneTransitionState()).toBe("moving");
-    animations[0].onfinish!();
-    expect(getPhoneTransitionState()).toBe("revealed");
-    expect(animations[1].options.duration).toBe(80);
+    expect(getPhoneTransitionState()).toBe("arriving");
+    // 자리가 같으면 다시 움직이지 않는다. 두 번째는 준비 화면이 걷히는 것이다.
+    expect(animations).toHaveLength(2);
+    expect(animations[1].options.duration).toBe(240);
     animations[1].onfinish!();
+    expect(getPhoneTransitionState()).toBe("revealed");
+    expect(animations[2].options.duration).toBe(80);
+    animations[2].onfinish!();
     expectClean(source);
     // 표식을 떼어도 편집기 등장 효과가 뒤늦게 시작되지 않는다.
     expect(entry.style.animation).toContain("none");
     expect(document.activeElement).toBe(entry.querySelector("h1"));
   });
 
-  it("밀린 프레임이 있으면 지나간 뒤 최신 자리로 출발하고, 계속 바빠도 300ms 안에는 출발한다", () => {
+  it("이동 중에 편집기가 준비되면 준비 화면만 먼저 걷고, 착지한 뒤에 바꾼다", () => {
+    start();
+    arrivePhoneTransition(editor().frame, same);
+    settle();
+    expect(getPhoneTransitionState()).toBe("arriving");
+    expect(animations[0].cancel).not.toHaveBeenCalled();
+    animations[1].onfinish!();
+    expect(getPhoneTransitionState()).toBe("arriving");
+    animations[0].onfinish!();
+    expect(getPhoneTransitionState()).toBe("revealed");
+  });
+
+  it("실제 자리가 예상과 다르면 보이는 자리에서 이어서 맞춘 뒤에 바꾼다", () => {
+    start();
+    land();
+    const actual = new DOMRect(904, 96, 332, 720);
+    arrivePhoneTransition(editor(actual).frame, same);
+    settle();
+    expect(animations).toHaveLength(3);
+    expect(animations[2].options.duration).toBe(180);
+    expect(animations[2].keyframes[0].transform).toBe(flipTransform(editorRect, actual));
+    animations[1].onfinish!();
+    expect(getPhoneTransitionState()).toBe("arriving");
+    animations[2].onfinish!();
+    expect(getPhoneTransitionState()).toBe("revealed");
+  });
+
+  it("자리를 미리 알 수 없으면 제자리에서 기다렸다가 편집기 자리로 옮긴다", () => {
+    slotRect = null;
+    start();
+    expect(getPhoneTransitionState()).toBe("waiting");
+    expect(box()!.style.left).toBe("595px");
+    arrivePhoneTransition(editor().frame, same);
+    settle();
+    expect(animations[1].options.duration).toBe(600);
+    expect(animations[1].keyframes[0].transform).toBe(flipTransform(modalRect, editorRect));
+  });
+
+  it("밀린 프레임이 있으면 지나간 뒤 최신 자리로 맞추고, 계속 바빠도 300ms 안에는 시작한다", () => {
     let frameCallback: FrameRequestCallback | undefined;
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { frameCallback = callback; return 1; });
     const frameAfter = (ms: number) => { vi.advanceTimersByTime(ms); frameCallback!(0); };
@@ -140,23 +200,23 @@ describe("PhoneTransitionHost", () => {
     frameAfter(120);
     frame.getBoundingClientRect = () => new DOMRect(880, 90, 332, 720);
     frameAfter(16);
-    expect(getPhoneTransitionState()).toBe("measured");
+    expect(getPhoneTransitionState()).toBe("flying");
     frameAfter(16);
-    expect(getPhoneTransitionState()).toBe("moving");
+    expect(getPhoneTransitionState()).toBe("arriving");
     expect(box()!.style.left).toBe("880px");
     cancelPhoneTransition();
 
     beginPhoneTransition({ frame: phone(modalRect) });
     arrivePhoneTransition(frame, same);
     for (let elapsed = 0; elapsed < 300; elapsed += 60) frameAfter(60);
-    expect(getPhoneTransitionState()).toBe("moving");
+    expect(getPhoneTransitionState()).toBe("arriving");
   });
 
   it("이동이 끝나지 않으면 기한 뒤에 치운다", () => {
     const { source } = start();
     arrivePhoneTransition(editor().frame, same);
     settle();
-    vi.advanceTimersByTime(1_800);
+    vi.advanceTimersByTime(2_200);
     expectClean(source);
   });
 
@@ -168,11 +228,10 @@ describe("PhoneTransitionHost", () => {
     document.body.append(dialog);
     arrivePhoneTransition(frame, () => false);
     settle();
-    vi.advanceTimersByTime(300);
-    expect(getPhoneTransitionState()).toBe("moving");
-    animations[0].onfinish!();
-    expect(animations[1].options.duration).toBe(160);
     animations[1].onfinish!();
+    animations[0].onfinish!();
+    expect(animations[2].options.duration).toBe(160);
+    animations[2].onfinish!();
     expectClean();
     expect(document.activeElement).not.toBe(entry.querySelector("h1"));
   });
@@ -181,9 +240,11 @@ describe("PhoneTransitionHost", () => {
     ["움직임 줄이기", () => { reducedMotion = true; }],
     ["still 플래그", () => vi.stubEnv("NEXT_PUBLIC_PHONE_TRANSITION", "still")],
     ["Web Animations 미지원", () => { HTMLElement.prototype.animate = undefined as never; }],
-  ])("%s이면 이동 없이 바로 바꾼다", (_name, arrange) => {
-    const { source } = start();
+  ])("%s이면 이동 없이 준비 화면의 자리에 놓고 바로 바꾼다", (_name, arrange) => {
     arrange();
+    const { source } = start();
+    expect(getPhoneTransitionState()).toBe("waiting");
+    expect(box()!.style.left).toBe("900px");
     arrivePhoneTransition(editor().frame, same);
     expect(animations).toHaveLength(0);
     expectClean(source);
@@ -196,28 +257,31 @@ describe("PhoneTransitionHost", () => {
     expectClean(source);
   });
 
-  it("이동이 열리지 않으면 400ms에 안내하고 3초에 치운다", () => {
+  it("이동이 열리지 않으면 800ms에 안내하고 3초에 치운다", () => {
     const { source } = start();
-    vi.advanceTimersByTime(399);
+    vi.advanceTimersByTime(799);
     expect(status()).toBe("");
     vi.advanceTimersByTime(1);
     expect(status()).toBe("편집기를 준비하고 있어요");
-    vi.advanceTimersByTime(2_600);
+    vi.advanceTimersByTime(2_200);
     expectClean(source);
   });
 
-  it("편집기가 열렸으면 준비가 늦어도 폰을 붙들고, 늦게 도착해도 옮겨 간다", () => {
+  it("편집기가 열렸으면 준비가 늦어도 폰과 준비 화면을 유지하고, 늦게 도착해도 이어서 바꾼다", () => {
     const { view } = start();
     pathname = "/edit";
     act(() => view.rerender(<PhoneTransitionHost />));
-    vi.advanceTimersByTime(9_000);
-    expect(getPhoneTransitionState()).toBe("holding");
+    // 경로가 바뀌어 원본이 사라져도 복제한 준비 화면은 남는다.
+    expect(document.querySelectorAll("[data-editor-skeleton]")).toHaveLength(1);
+    land();
+    vi.advanceTimersByTime(8_400);
+    expect(getPhoneTransitionState()).toBe("waiting");
     expect(status()).toBe("편집기를 준비하고 있어요");
-    expect(layer().querySelector("[data-phone-transition-scrim]")).not.toBeNull();
+    expect(scrim()!.querySelector("[data-editor-skeleton]")).not.toBeNull();
     arrivePhoneTransition(editor().frame, same);
     settle();
-    expect(getPhoneTransitionState()).toBe("moving");
-    expect(animations).toHaveLength(1);
+    expect(getPhoneTransitionState()).toBe("arriving");
+    expect(status()).toBe("");
   });
 
   it("편집기가 끝내 준비되지 않으면 12초에 로딩 화면을 돌려준다", () => {
@@ -277,12 +341,12 @@ describe("PhoneTransitionHost", () => {
     const { view, source } = start();
     pathname = "/edit";
     act(() => view.rerender(<PhoneTransitionHost />));
-    expect(getPhoneTransitionState()).toBe("holding");
+    expect(getPhoneTransitionState()).toBe("flying");
     render(<GlobalRouteError error={new Error("render")} reset={() => {}} />);
     expectClean(source);
   });
 
-  it("막이 덮고 있는 동안만 가려진 화면의 입력을 막고, 브라우저 단축키는 남긴다", () => {
+  it("준비 화면이 덮고 있는 동안만 가려진 화면의 입력을 막고, 브라우저 단축키는 남긴다", () => {
     const button = document.createElement("button");
     document.body.append(button);
     const received: string[] = [];
@@ -299,7 +363,7 @@ describe("PhoneTransitionHost", () => {
 
     arrivePhoneTransition(editor().frame, same);
     settle();
-    expect(getPhoneTransitionState()).toBe("moving");
+    expect(getPhoneTransitionState()).toBe("arriving");
     expect(all()).toEqual([false, false, false]);
     expect(received).toEqual(["pointerdown", "click", "keydown"]);
 
@@ -312,7 +376,7 @@ describe("PhoneTransitionHost", () => {
     const { view, source } = start();
     pathname = "/edit";
     act(() => view.rerender(<PhoneTransitionHost />));
-    expect(getPhoneTransitionState()).toBe("holding");
+    expect(getPhoneTransitionState()).toBe("flying");
     pathname = "/template";
     act(() => view.rerender(<PhoneTransitionHost />));
     expectClean(source);
@@ -321,30 +385,43 @@ describe("PhoneTransitionHost", () => {
   it("기다리는 중 레이아웃이 바뀌어 폰이 다시 마운트되면 새 폰을 기다린다", () => {
     start();
     handlePhoneTransitionUnsettled("cancelled");
-    expect(getPhoneTransitionState()).toBe("holding");
+    expect(getPhoneTransitionState()).toBe("flying");
     arrivePhoneTransition(editor().frame, same);
     handlePhoneTransitionUnsettled("cancelled");
     expectClean();
   });
 
-  it("이동 중 자리가 바뀌면 한 번만 다시 겨누고, 또 바뀌면 바로 바꾼다", () => {
+  it("편집기가 준비된 뒤 자리가 바뀌면 한 번만 다시 겨누고, 또 바뀌면 바로 바꾼다", () => {
     start();
     const { frame } = editor();
     arrivePhoneTransition(frame, same);
     settle();
     window.dispatchEvent(new Event("resize"));
-    expect(animations).toHaveLength(1);
+    expect(animations).toHaveLength(2);
     box()!.getBoundingClientRect = () => new DOMRect(700, 120, 280, 607);
     frame.getBoundingClientRect = () => new DOMRect(800, 100, 332, 720);
     vi.advanceTimersByTime(100);
     window.dispatchEvent(new Event("resize"));
-    expect(animations[1].options.duration).toBe(344);
-    expect(animations[1].keyframes[0].transform).toBe(flipTransform(new DOMRect(700, 120, 280, 607), new DOMRect(800, 100, 332, 720)));
-    vi.advanceTimersByTime(100);
-    expect(getPhoneTransitionState()).toBe("moving");
+    expect(animations[0].cancel).toHaveBeenCalled();
+    expect(animations[2].options.duration).toBe(452);
+    expect(animations[2].keyframes[0].transform).toBe(flipTransform(new DOMRect(700, 120, 280, 607), new DOMRect(800, 100, 332, 720)));
+    expect(getPhoneTransitionState()).toBe("arriving");
     frame.getBoundingClientRect = () => new DOMRect(810, 100, 332, 720);
     window.dispatchEvent(new Event("resize"));
     expectClean();
+  });
+
+  it("기다리는 중 높이만 바뀌면 준비 화면의 자리를 따라가고, 폭이 바뀌면 정리한다", () => {
+    const { source } = start();
+    land();
+    slotRect = new DOMRect(900, 80, 332, 720);
+    window.dispatchEvent(new Event("resize"));
+    expect(getPhoneTransitionState()).toBe("flying");
+    expect(box()!.style.top).toBe("80px");
+    vi.stubGlobal("innerWidth", window.innerWidth + 10);
+    window.dispatchEvent(new Event("resize"));
+    vi.unstubAllGlobals();
+    expectClean(source);
   });
 
   it("전환이 없으면 도착 신호와 해제가 아무것도 바꾸지 않는다", () => {

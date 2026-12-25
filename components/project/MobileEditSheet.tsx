@@ -1,23 +1,15 @@
 "use client";
 
+import { collapsedHeightPx, mobileSheetHeight, type MobileSheetSnap } from "@/components/project/mobileSheetHeight";
 import { mobileSheetLiveVar } from "@/components/project/mobileSheetLiveVar";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 
-export type MobileSheetSnap = "collapsed" | "half" | "full";
+export { mobileSheetHeight, type MobileSheetSnap };
 
 const snapRatio: Record<MobileSheetSnap, number> = {
   collapsed: 0.12,
   half: 0.5,
   full: 0.88,
-};
-
-// 핸들 + 섹션 탭 + 하단 여백 + 상단 테두리. 프리뷰도 이 높이를 공유한다.
-const collapsedHeightPx = 44 + 52 + 12 + 1;
-
-export const mobileSheetHeight: Record<MobileSheetSnap, string> = {
-  collapsed: `calc(${collapsedHeightPx - 12}px + max(12px, env(safe-area-inset-bottom)))`,
-  half: "calc(var(--tt-dvh) * 0.5)",
-  full: "calc(var(--tt-dvh) * 0.88)",
 };
 
 const snapOrder: MobileSheetSnap[] = ["collapsed", "half", "full"];
