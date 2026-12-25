@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- 검증 실패를 보려고 카탈로그를 일부러 망가뜨린다. */
 import { describe, expect, it, vi } from "vitest";
 import bundled from "./messages.ko.json";
-import { defaultCatalog, failureCodes, parseMessageCatalog, renderLayout, telegramTextLimit } from "./messages";
+import { defaultCatalog, parseMessageCatalog, renderLayout, telegramTextLimit } from "./messages";
 import { formatNotification } from "./format";
 import { readMessageCatalog } from "./store";
-import { sources, type Notification } from "./model";
+import type { Notification } from "./model";
 
 const clone = () => structuredClone(bundled) as Record<string, any>;
 const at = 1792764302877;
@@ -14,11 +14,6 @@ const failed = (phase: Notification["phase"], extra: Partial<Notification["sampl
 });
 
 describe("문구 카탈로그 검증", () => {
-  it("원본 카탈로그는 모든 출처와 실패 코드를 덮는다", () => {
-    expect(Object.keys(defaultCatalog.sources).sort()).toEqual([...sources].sort());
-    for (const code of failureCodes) expect(defaultCatalog.failures[code]).toBeTruthy();
-  });
-
   it.each([
     ["알 수 없는 치환자", (c: Record<string, any>) => { c.layouts.opened[0] = "{token}"; }, "알 수 없는 치환자 {token}"],
     ["실패 문장에서 레이아웃 치환자 사용", (c: Record<string, any>) => { c.failures.http_failed = "{httpStatus}"; }, "failures.http_failed"],

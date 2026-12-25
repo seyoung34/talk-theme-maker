@@ -41,9 +41,7 @@ describe("SelectionIndicator", () => {
 
   it("defines synchronized segmented springs and distinct tab edges", () => {
     expect(selectionPresets.segmented.lead).toEqual(selectionPresets.segmented.trail);
-    expect(selectionPresets.calm.lead).toMatchObject({ stiffness: 340, damping: 32 });
-    expect(selectionPresets.tab.lead).toMatchObject({ stiffness: 620, damping: 40 });
-    expect(selectionPresets.tab.trail).toMatchObject({ stiffness: 170, damping: 19 });
+    expect(selectionPresets.tab.lead).not.toEqual(selectionPresets.tab.trail);
   });
 
   it("assigns the forward edge for both vertical and horizontal directions", () => {

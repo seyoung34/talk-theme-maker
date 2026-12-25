@@ -165,9 +165,13 @@ it("queries recent problems and owner UUID safely", async () => {
     ).status,
   ).toBe(400);
 });
-it.each(["moderation_blocked", "timeout", "failed"])(
-  "supports %s filtering",
-  async (status) => {
+it.each([
+  ["moderation_blocked", ["error_code", "moderation_blocked"]],
+  ["timeout", ["error_code", "%timeout%"]],
+  ["failed", ["status", "failed"]],
+])(
+  "filters %s jobs by the matching column",
+  async (status, filter) => {
     m.results.push({ data: [], error: null });
     expect(
       (
@@ -176,6 +180,7 @@ it.each(["moderation_blocked", "timeout", "failed"])(
         )
       ).status,
     ).toBe(200);
+    expect(m.filters).toHaveBeenCalledWith(...filter);
   },
 );
 it("requires two confirmations and verifies database owner", async () => {

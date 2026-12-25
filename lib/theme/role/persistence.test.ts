@@ -128,6 +128,7 @@ describe("mirrorSig: Blob 크기", () => {
 });
 
 describe("readRoleDraftFromRecord: 경우별 결과", () => {
+  // @good-test 2026-11-29 로컬: lib/theme/role/ownedId.ts의 실수를 잡아냈다.
   it("① roleDraft가 없는 v1 레코드: 최상위에서 올린다(반대 플랫폼 role은 비어 있다)", () => {
     const result = readRoleDraftFromRecord(source("ios"));
     expect(result).toMatchObject({ ok: true, via: "lifted" });
@@ -162,6 +163,7 @@ describe("readRoleDraftFromRecord: 경우별 결과", () => {
     expect(result.roleDraft.colors.main_header_color).toBe("#FF334455");
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
   it("③ mirrorSig가 다르면(구버전이 최상위만 덮어씀) 활성 플랫폼만 최상위로 갱신하고 숨겨진 role은 roleDraft 값을 보존한다", () => {
     const hidden = roleDraftWithHidden("ios");
     const stale = createMirrorSignature(topLevel("ios", "#FF111111"));
@@ -175,6 +177,7 @@ describe("readRoleDraftFromRecord: 경우별 결과", () => {
     expect(hidden.colors.main_title_color).toBe("#FF111111"); // 입력은 바뀌지 않는다
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/persistence.ts의 실수를 잡아냈다.
   it("③ 구버전이 최상위에서 값을 지웠으면 활성 플랫폼 role은 지워진 채로 읽는다(숨겨진 role만 남는다)", () => {
     const hidden = roleDraftWithHidden("ios");
     const result = readRoleDraftFromRecord(source("ios", { schema: 2, roleDraft: hidden, mirrorSig: createMirrorSignature(topLevel("ios")), draft: createEmptyThemeDraft() }));

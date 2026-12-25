@@ -5,6 +5,7 @@ import { MobileEditActionBar } from "@/components/project/MobileEditActionBar";
 afterEach(cleanup);
 
 describe("MobileEditActionBar", () => {
+  // @good-test 2026-12-12 로컬: components/project/MobileEditorMenu.tsx의 실수를 잡아냈다.
   it("shows the template context and every global action while the sheet is collapsed", () => {
     const onBack = vi.fn();
     const onSave = vi.fn();
@@ -38,6 +39,7 @@ describe("MobileEditActionBar", () => {
     expect(screen.getByText("메론소다")).toBeInTheDocument();
   });
 
+  // @good-test 2026-12-12 로컬: components/project/MobileEditorMenu.tsx의 실수를 잡아냈다.
   it("leaves the band out of the tab order once the sheet takes over", () => {
     render(
       <MobileEditActionBar

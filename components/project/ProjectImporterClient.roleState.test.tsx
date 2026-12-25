@@ -243,6 +243,7 @@ describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플�
   };
   const androidSlot = (role: string) => getThemeSlots("android").find((slot) => slot.role === role)!;
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/editorState.ts의 실수를 잡아냈다.
   it("추천 에셋 파일을 변환하는 동안에는 전환을 막고, 끝난 뒤 결과는 원래 플랫폼 슬롯에 쓰이며 전환이 가능해진다", async () => {
     const deferred = defer<File>();
     adminAssetToFile.mockReturnValue(deferred.promise);
@@ -268,6 +269,7 @@ describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플�
     expect(Object.keys(quickProps().uploads)).not.toContain(slot.id);
   });
 
+  // @good-test 2026-11-29 로컬: lib/theme/role/editorState.ts의 실수를 잡아냈다.
   it("말풍선 짝 복사가 실패해도 대기 횟수가 풀려 전환할 수 있다", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("network"))));
     render(<ProjectImporterClient mode="user" />);
@@ -279,6 +281,7 @@ describe("ProjectImporterClient: 슬롯 키로 쓰는 비동기 작업 중 플�
     vi.unstubAllGlobals();
   });
 
+  // @good-test 2026-12-03 CI: components/project/hooks/useAiJob.ts의 실수를 잡아냈다.
   it("말풍선 짝 복사의 fetch가 진행 중이면 전환을 막고, 끝난 뒤 복사본은 원래 플랫폼 슬롯에 쓰인다", async () => {
     const deferred = defer<Response>();
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {

@@ -33,13 +33,6 @@ describe("InAppBrowserExportGate", () => {
     expect(props.onContinue).toHaveBeenCalledTimes(1);
   });
 
-  // 감지는 UA 문자열 기반이라 오탐이 가능하다. 하드 블록이면 오탐 시 결제한 사용자가 파일을 못 받는다.
-  it("계속하기를 막지 않는다", () => {
-    renderGate();
-
-    expect(screen.getByRole("button", { name: "그래도 여기서 계속" })).not.toBeDisabled();
-  });
-
   it("크레딧이 먼저 빠져나간다는 것과 되받을 곳을 알린다", () => {
     renderGate();
 

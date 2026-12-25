@@ -11,27 +11,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: typecheck / lint / test / contract checks
+  static:
+    name: typecheck / lint / contract checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
 
-      # verify-ios-export-hardening.mjs imports .ts sources directly and relies on
-      # native type stripping, so the major version must stay >= 24.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          check-latest: true
-          cache: npm
-
-      - name: Verify Node security baseline
-        run: node -e "const [major, minor, patch] = process.versions.node.split('.').map(Number); console.log('Node', process.versions.node); if (major !== 24 || minor < 22 || (minor === 22 && patch < 1)) process.exit(1)"
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup
 
       - name: Typecheck
         run: npx tsc --noEmit
@@ -57,10 +45,8 @@ jobs:
       # Baseline is the warning count at the time CI was introduced. Errors always fail.
       # Lower this number as warnings get cleaned up; never raise it.
       - name: Lint
+        if: '!cancelled()'
         run: npx eslint . --max-warnings 42
-
-      - name: Unit tests
-        run: npm test
 
       # Contract checks. Each guards a cross-cutting invariant that a focused change
       # can silently break, so they run on every PR rather than on demand.
@@ -92,6 +78,42 @@ jobs:
         if: '!cancelled()'
         run: npm run check:admin-asset-domain
 
+  # 유닛 테스트가 CI 시간의 절반을 넘게 차지해 파일 단위로 나눠 동시에 돌린다.
+  unit:
+    name: unit tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+
+      - name: Unit tests
+        run: npm test -- --shard=${{ matrix.shard }}/4
+
+  # main 브랜치 보호 규칙이 이 이름의 체크를 요구한다. 이름을 바꾸면 PR을 병합할 수 없다.
+  # `always()`가 없으면 앞 job이 실패했을 때 건너뛴 것으로 처리되고, GitHub은 건너뛴 필수 체크를 통과로 본다.
+  verify:
+    name: typecheck / lint / test / contract checks
+    if: always()
+    needs: [static, unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Require every job to succeed
+        env:
+          STATIC: ${{ needs.static.result }}
+          UNIT: ${{ needs.unit.result }}
+        run: |
+          echo "static=$STATIC unit=$UNIT"
+          [ "$STATIC" = success ] && [ "$UNIT" = success ]
+
   # E2E는 next build까지 포함해 10분 남짓 걸리므로 PR마다 돌리지 않고 main push에서만 돌린다.
   # 대신 픽셀 방향처럼 단위 테스트가 닿지 못하는 계약(e2e/AGENTS.md 참조)의 회귀는 머지 직후
   # 여기서 잡힌다. PR 단계에서 확인이 필요하면 로컬에서 `npm run test:e2e`를 돌린다.
@@ -104,17 +126,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          check-latest: true
-          cache: npm
-
-      - name: Verify Node security baseline
-        run: node -e "const [major, minor, patch] = process.versions.node.split('.').map(Number); console.log('Node', process.versions.node); if (major !== 24 || minor < 22 || (minor === 22 && patch < 1)) process.exit(1)"
-
-      - name: Install dependencies
-        run: npm ci
+      - uses: ./.github/actions/setup
 
       - name: Cache Next.js build
         uses: actions/cache@v4

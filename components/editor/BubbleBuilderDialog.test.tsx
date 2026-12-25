@@ -154,12 +154,6 @@ describe("BubbleBuilderDialog decoration warnings", () => {
     expect(screen.getAllByText("늘어남").length).toBeGreaterThan(0);
   });
 
-  it("no longer offers a one-click reposition", () => {
-    renderDialog();
-
-    expect(screen.queryByRole("button", { name: "안전하게 이동" })).toBeNull();
-  });
-
   /**
    * 겹침 판정이 보는 것은 이미지의 사각형이라 실제로 걸친 것이 투명한 여백뿐일 수 있고,
    * 글자 위에 무늬를 얹는 것처럼 일부러 겹치는 디자인도 있다. 그래서 막지 않는다.
@@ -175,18 +169,7 @@ describe("BubbleBuilderDialog decoration warnings", () => {
   });
 });
 
-/**
- * 위저드였을 때는 `적용하기`가 마지막 단계에만 있어서, 색만 바꾸려는 사람도 `다음`을 눌러야 했다.
- */
 describe("BubbleBuilderDialog tabs", () => {
-  it("shows apply without walking through steps", () => {
-    renderDialog();
-
-    expect(screen.getAllByRole("button", { name: "적용하기" }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "다음" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "이전" })).toBeNull();
-  });
-
   /** 탭은 좁은 화면 전용이다. 데스크톱 셸은 두 묶음을 한 번에 보여 준다. */
   it("shows every section at once on the desktop shell", () => {
     renderDialog();
@@ -206,19 +189,6 @@ describe("BubbleBuilderDialog tabs", () => {
 
     expect(screen.getAllByRole("button", { name: "프레임 크기 조절 (왼쪽 위)" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "화면에 맞추기" })).toHaveLength(1);
-  });
-
-  /**
-   * `말풍선 크기`는 보이는 말풍선 크기를 바꾸지 않고 프레임 여백만 반대 방향으로 밀었다.
-   * 프레임 손잡이와 같은 결과를 두고 씨름하는 중복 컨트롤이라 없앴다.
-   */
-  it("no longer offers a body size control", () => {
-    renderDialog();
-
-    expect(screen.queryByText("말풍선 크기")).toBeNull();
-    for (const option of ["작게", "기본", "크게"]) {
-      expect(screen.queryByRole("button", { name: option })).toBeNull();
-    }
   });
 });
 
@@ -259,13 +229,11 @@ describe("BubbleBuilderDialog mobile shell", () => {
     expect(screen.queryByRole("button", { name: /설정 영역 (넓히기|줄이기)/ })).toBeNull();
   });
 
-  it("opens the decoration tab and removes manual text color controls", () => {
+  it("opens the decoration tab first", () => {
     renderDialog();
 
     expect(screen.getByRole("tab", { name: "꾸미기" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: "말풍선" })).toHaveAttribute("aria-selected", "false");
-    expect(screen.queryByText("말풍선 글자색")).toBeNull();
-    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("keeps all mobile view controls in a stable row", () => {

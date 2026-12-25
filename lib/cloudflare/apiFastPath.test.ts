@@ -20,6 +20,7 @@ function sessionCookie(expired = false) {
 afterEach(() => {vi.restoreAllMocks();vi.unstubAllGlobals();vi.unstubAllEnvs();vi.doUnmock("next/headers");vi.resetModules();});
 
 describe("session Next fallback / Worker HTTP contract with real Supabase SDK", () => {
+  // @good-test 2026-12-02 CI: lib/supabase/sessionResponse.ts의 실수를 잡아냈다.
   it.each(["anon","auth","admin","profile-error","admin-error","invalid","refresh","expired","missing-name","duplicate-cookie"])("matches %s", async scenario => {
     vi.resetModules();
     vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date("2026-10-25T12:00:00Z"));

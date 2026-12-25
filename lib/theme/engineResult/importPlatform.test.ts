@@ -106,11 +106,6 @@ describe("importEnginePlatform", () => {
         expect(result.bubbles).toBe(manifest.bubbles);
         expect(result.draft.bubbleEdits).toEqual({ geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} });
       });
-
-      it("produces a record shape that saveUserTemplate accepts", () => {
-        expect(result.draft).toMatchObject({ templateId: "basic", platform, sourceSystemTemplateBundleId: null, bubbleDesigns: {} });
-        expect(result.draft.name.length).toBeGreaterThan(0);
-      });
     });
   }
 

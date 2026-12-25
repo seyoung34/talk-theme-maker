@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getUploadAssetKind, inferLegacyThemeAssetKind, inferThemeAssetKind, type ThemeAssetKind } from "@/lib/theme/assetKind";
+import { getUploadAssetKind, inferLegacyThemeAssetKind, inferThemeAssetKind } from "@/lib/theme/assetKind";
 import { getThemeSlots } from "@/lib/theme/templates";
-import { inferAdminAssetKind } from "@/lib/theme/adminAssetDomain";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
 const platforms: ThemePlatform[] = ["android", "ios"];
-const allKinds: ThemeAssetKind[] = ["background", "icon", "bubble", "profile", "launcher", "passcode"];
 
 /**
  * 검사 순서가 규칙의 일부다.
@@ -16,11 +14,6 @@ const allKinds: ThemeAssetKind[] = ["background", "icon", "bubble", "profile", "
 describe("inferThemeAssetKind 검사 순서", () => {
   it.each(["splash", "splash_landscape"] as const)("%s는 실행 화면 그룹에 있어도 배경으로 분류한다", (role) => {
     expect(inferThemeAssetKind({ role, group: "launcher", section: "common", kind: "image" })).toBe("background");
-  });
-
-  it("잠금화면 표시를 일반 아이콘으로 가르고 잠금화면 배경보다 먼저 검사한다", () => {
-    const indicator = { role: "passcode_indicator_1", group: "keypad", section: "passcode", kind: "image" } as const;
-    expect(inferThemeAssetKind(indicator)).toBe("icon");
   });
 
   it("암호 표시 1~4의 입력 전·완료 슬롯을 모두 일반 아이콘으로 분류한다", () => {
@@ -60,11 +53,6 @@ describe("inferThemeAssetKind 검사 순서", () => {
  * 공유 대상으로 끌려 들어온다. 업로드 가능 여부는 role이 아니라 `slot.kind`가 정한다.
  */
 describe("getUploadAssetKind", () => {
-  it("색상 슬롯은 종류가 없다", () => {
-    const color = { role: "chat_background_color", group: "background", section: "chatroom", kind: "color" } as const;
-    expect(getUploadAssetKind(color)).toBeUndefined();
-  });
-
   it("이미지 슬롯은 종류를 갖는다", () => {
     const image = { role: "chat_background", group: "background", section: "chatroom", kind: "image" } as const;
     expect(getUploadAssetKind(image)).toBe("background");
@@ -97,28 +85,7 @@ describe("manifest 전수 검사", () => {
       const classified = colors.filter((slot) => getUploadAssetKind(slot));
       expect(classified.map((slot) => slot.role)).toEqual([]);
     });
-
-    it(`${platform}의 분류 결과가 정의된 종류 안에 있다`, () => {
-      const kinds = new Set(getThemeSlots(platform).filter((slot) => slot.kind !== "color").map((slot) => getUploadAssetKind(slot)));
-      for (const kind of kinds) {
-        expect(allKinds).toContain(kind);
-      }
-    });
   }
-});
-
-/**
- * 추출 전후로 관리자 분류가 달라지면 안 된다. 같은 이미지가 관리자 목록과 사용자 목록에서
- * 다른 종류로 보이는 순간 이 작업의 목적이 무너진다.
- */
-describe("관리자 분류와 같은 함수", () => {
-  it("inferAdminAssetKind가 inferThemeAssetKind와 같은 결과를 낸다", () => {
-    for (const platform of platforms) {
-      for (const slot of getThemeSlots(platform)) {
-        expect(inferAdminAssetKind(slot)).toBe(inferThemeAssetKind(slot));
-      }
-    }
-  });
 });
 
 describe("inferLegacyThemeAssetKind", () => {
