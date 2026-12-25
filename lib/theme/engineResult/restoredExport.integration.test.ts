@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createExportFormData } from "@/components/project/exportClient";
 import { createEmptyThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";

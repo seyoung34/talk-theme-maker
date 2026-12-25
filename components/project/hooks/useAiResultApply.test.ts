@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import * as bubbleRecolor from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { useCallback, useRef, useState } from "react";

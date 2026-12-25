@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateCatalogPreviewUrls } from "@/lib/theme/project/catalogPreviewHydration";
 import { getThemeAssetSignedUrls } from "@/lib/theme/remoteAssets";
