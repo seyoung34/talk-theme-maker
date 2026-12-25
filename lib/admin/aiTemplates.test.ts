@@ -38,7 +38,8 @@ describe("AI template validation", () => {
     expect(() => validateWebp(new Uint8Array(20), "image/png")).toThrow();
   });
   it("accepts the existing static WebP thumbnails", () => {
-    for (const name of ["handdrawn", "paper", "pixel"]) {
+    for (const name of ["handdrawn", "paper", "pixel", "glossy-3d"]) {
+      expect(parseTemplateBody({ ...body, thumbnailPath: `/images/ai-templates/${name}.webp` }).thumbnail_path).toContain(name);
       expect(() => validateWebp(readFileSync(`public/images/ai-templates/${name}.webp`), "image/webp")).not.toThrow();
     }
   });
