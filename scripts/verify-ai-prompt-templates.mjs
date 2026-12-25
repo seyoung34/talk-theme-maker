@@ -59,7 +59,7 @@ const glossy = readFileSync('supabase/migrations/20261226090000_add_glossy_3d_ai
 await fresh.exec(glossy);
 await fresh.exec(glossy);
 assert.deepEqual((await fresh.query("select slug from ai_prompt_templates where is_public order by sort_order")).rows.map(r=>r.slug),['handdrawn','pixel','glossy-3d']);
-assert.equal((await fresh.query("select count(*)::int as n from ai_prompt_templates where slug='glossy-3d' and style_template_id='glossy-3d'")).rows[0].n,1);
+assert.equal((await fresh.query("select count(*)::int as n from ai_prompt_templates where slug='glossy-3d' and style_template_id='glossy-3d' and subject_highlight='고양이' and prompt_ko like '%고양이 테마%'")).rows[0].n,1);
 assert.equal((await fresh.query("select count(*)::int as n from pg_trigger where tgname='audit_ai_prompt_templates' and tgenabled='O'")).rows[0].n,1);
 console.log('PGlite: glossy-3d migration is idempotent and keeps the audit trigger enabled');
 await fresh.close();
