@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { themeAssetSignedUrlTtlSeconds } from "@/lib/theme/themeAssetSigning";
 import type { SystemTemplatePreviewMetadata } from "@/lib/theme/systemTemplates/types";

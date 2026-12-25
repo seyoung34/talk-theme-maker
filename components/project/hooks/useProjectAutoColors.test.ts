@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { shouldReleaseAutoBackgroundLink, useProjectAutoColors } from "@/components/project/hooks/useProjectAutoColors";
