@@ -127,6 +127,7 @@ CI (`.github/workflows/ci.yml`) runs the full set on every PR, so local runs sta
 - One PC runs every worktree and agent. Run heavy commands (full `npm test`, `npm run build`, `npm run cf:build`, `npm run test:e2e`) through the shared queue: `npm run heavy -- npm test`. It waits until no other heavy command is running, so allow for the wait in the command timeout. Scoped test files, single contract checks, and CI do not need it.
 - Within one session, run the full test suite, typecheck, lint, and build one after another. Overlapping them has repeatedly produced 5-second test timeouts unrelated to the change, followed by a second full run.
 - If a full run fails only with timeouts, rerun just the failed files alone before rerunning everything.
+- To run more than one static check, use `npm run check:static` (4 typechecks, lint, 7 contract checks; about 10 seconds warm) instead of chaining them. It caps itself at 4 processes and reports every failure in one pass. Do not overlap it with a full test run or build.
 - Docs, comments, or AGENTS-only changes: no build required.
 - Korean UI text changes: re-read touched lines as UTF-8 and run `npm run check:text`.
 - Slot metadata or iOS export mapping changes: `npm run check:ios-slots`.
@@ -170,6 +171,7 @@ npm run check:text
 npm run check:ios-slots
 npm run check:android-colors
 npm run check:all      # all 7 contract checks, same set CI runs
+npm run check:static   # typechecks + lint + check:all, in parallel
 npx tsc --noEmit
 npm test
 npm run lint
