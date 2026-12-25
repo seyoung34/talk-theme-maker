@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
-import { aiPromptTemplates } from "./aiPromptTemplates";
-import { engineStyleTemplateIds, isEngineStyleTemplateId } from "./engineResult/styleTemplates";
+import { DEFAULT_AI_PROMPT_TEMPLATES, aiPromptTemplates } from "./aiPromptTemplates";
+import { isEngineStyleTemplateId } from "./engineResult/styleTemplates";
 
 describe("AI prompt template catalog", () => {
-  it("provides two unique (paper is hidden) plain prompt records with local thumbnails and selectable subjects", () => {
-    expect(aiPromptTemplates).toHaveLength(2);
-    expect(new Set(aiPromptTemplates.map((item) => item.id)).size).toBe(2);
+  it("provides four unique (paper is hidden) plain prompt records with local thumbnails and selectable subjects", () => {
+    expect(aiPromptTemplates).toHaveLength(4);
+    expect(new Set(aiPromptTemplates.map((item) => item.id)).size).toBe(4);
     expect(aiPromptTemplates.map((item) => item.id)).not.toContain("paper");
     for (const item of aiPromptTemplates) {
       expect(item.promptKo.length).toBeGreaterThanOrEqual(40);
@@ -15,14 +15,17 @@ describe("AI prompt template catalog", () => {
       expect(existsSync(`public${item.thumbnail}`)).toBe(true);
       expect(item.styleTemplateId).toBeDefined();
       expect(isEngineStyleTemplateId(item.styleTemplateId)).toBe(true);
-      expect(engineStyleTemplateIds).toContain(item.styleTemplateId);
     }
   });
 });
 
-it("uses the cat subject shown in the pixel card thumbnail", () => {
-  const pixel = aiPromptTemplates.find((template) => template.id === "pixel");
-  expect(pixel?.subjectHighlight).toBe("고양이");
-  expect(pixel?.promptKo).toContain("고양이");
-  expect(pixel?.promptKo).not.toContain("강아지");
+it("keeps the unpublished doodle card out of the fallback every visitor sees", () => {
+  expect(DEFAULT_AI_PROMPT_TEMPLATES.map((item) => item.id)).toEqual(["handdrawn", "pixel", "glossy-3d"]);
+});
+
+it.each(["pixel", "glossy-3d", "silly-doodle"])("uses the cat subject shown in the %s card thumbnail", (id) => {
+  const card = aiPromptTemplates.find((template) => template.id === id);
+  expect(card?.subjectHighlight).toBe("고양이");
+  expect(card?.promptKo).toContain("고양이");
+  expect(card?.promptKo).not.toContain("강아지");
 });

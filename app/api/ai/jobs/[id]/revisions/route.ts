@@ -1,4 +1,5 @@
 import { historyBestEffort, appendHistoryThread } from "@/lib/theme/server/aiGenerationHistory";
+import { withoutArtStyle } from "@/lib/theme/server/aiStyle";
 import { isAdminUser } from "@/lib/supabase/auth";
 import { NextResponse } from "next/server";
 import { fetchEngine, readEngineJson, engineStatus, readEngineErrorCode, AI_INTAKE_PAUSED_CODE, engineFetchError, getEngineHeaders, engineNotConfiguredResponse, getEngineConfig, isValidJobId, requireAiPilotAccess } from "@/lib/theme/server/aiEngineProxy";
@@ -69,7 +70,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       else if (["ready", "confirm", "unsupported", "nothing", "busy"].includes(String(payload.status))) await refundGeneration(reservation, `revision_not_queued:${payload.status}`);
       else throw new Error("invalid_revision_response");
     }
-    return json(payload, upstream.status);
+    return json(withoutArtStyle(payload), upstream.status);
   } catch (error) {
     const billing = generationError(error);
     if (billing) return json({ error: billing.error }, billing.status);

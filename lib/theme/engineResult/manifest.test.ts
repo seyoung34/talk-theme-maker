@@ -273,9 +273,10 @@ it("preserves optional plan extensions and ignores invalid optional values", () 
   raw.plan.mode = "dark";
   raw.plan.artStyleKo = "paper";
   const parsed = parseEngineResultManifest(raw);
-  expect(parsed.ok && parsed.manifest.plan).toMatchObject({ mode: "dark", artStyleKo: "paper" });
+  expect(parsed.ok && parsed.manifest.plan).toMatchObject({ mode: "dark" });
+  // The engine can put hidden style wording here, so it must never reach the browser.
+  expect(JSON.stringify(parsed)).not.toContain("artStyleKo");
   raw.plan.mode = 12;
-  raw.plan.artStyleKo = {};
   const legacy = parseEngineResultManifest(raw);
   expect(legacy.ok).toBe(true);
   if (legacy.ok) expect(legacy.manifest.plan.mode).toBeUndefined();

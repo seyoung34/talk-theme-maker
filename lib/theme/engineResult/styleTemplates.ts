@@ -1,5 +1,5 @@
-export const engineStyleTemplateIds = ["wobbly-handdrawn", "soft-paper-cut", "pixel-art"] as const;
-export type EngineStyleTemplateId = typeof engineStyleTemplateIds[number];
-export function isEngineStyleTemplateId(value: unknown): value is EngineStyleTemplateId {
-  return typeof value === "string" && (engineStyleTemplateIds as readonly string[]).includes(value);
+const styleIdPattern = /^[a-z0-9][a-z0-9-]{1,39}$/;
+/** Format check only. Which styles exist is decided by the database when a job is created, so new styles need no app deploy. */
+export function isEngineStyleTemplateId(value: unknown): value is string {
+  return typeof value === "string" && styleIdPattern.test(value);
 }
