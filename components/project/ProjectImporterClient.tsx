@@ -4,7 +4,6 @@ import { captureBaseline, userModifiedRoles } from "@/lib/theme/engineResult/aiP
 import { BubbleBodyStylePanel } from "./BubbleBodyStylePanel";
 import { canRecolorBubbles, getChangedRecolorRoles, recolorBubbles, recolorRoles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import { isBubbleBodyRole, type BubbleBodyRole, type BubbleBodyStyleMap } from "@/lib/theme/engineResult/compose/bodyStyle";
-import { isCanonicalRole } from "@/lib/theme/role/registry";
 import { projectDraftToPlatform } from "@/lib/theme/role/projection";
 
 import { openAiBubbleEditor } from "./aiBubbleEdit";
@@ -357,19 +356,27 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     replaceDraft,
     flushAutosave: session.flushAutosave,
   });
-  useAiHistoryResume({
-    ready: loadReady && roleDraftEnabled,
-    apply: aiResultApply.applyEngineResult,
-    notice: message => setNotice({ tone: "info", message }),
-    currentJobId: () => aiProjectRef.current?.jobId,
+  // AI 이력으로 시작하면 결과를 적용할 때까지 로딩 화면을 유지한다. 먼저 열면 다른 테마가 잠깐 보인다.
+  const [aiHistoryStart, setAiHistoryStart] = useState<{ jobId: string; replacesRecentWork: boolean } | null>(null);
+  const handleAiJobStart = useCallback((jobId: string, options: { replacesRecentWork: boolean }) => setAiHistoryStart({ jobId, ...options }), []);
+  const retryAiHistory = useAiHistoryResume({
+    jobId: aiHistoryStart?.jobId ?? null,
+    apply: (manifest, files, options) => aiResultApply.applyEngineResult(manifest, files, { ...options, skipAutosave: aiHistoryStart?.replacesRecentWork }),
     platform,
     beginRestore: aiJob.beginRestore,
-    hasLocalEdits: () => {
-      const current = getRoleDraft();
-      if (!current) return false;
-      if (aiProjectRef.current) return userModifiedRoles(current, aiProjectRef.current).length > 0;
-      return Object.keys(current.setBy ?? {}).filter(isCanonicalRole).some(role => current.setBy?.[role] === "operator");
+    onLoaded: (title) => {
+      // AI 테마는 새 작업이다. 이전 템플릿의 정체성이 남으면 저장 창이 그 템플릿을 덮어쓰려 한다.
+      setProjectName(title);
+      setActiveUserTemplate(null);
+      setActiveSystemTemplate(null);
+      setSystemTemplateBundleId(null);
+      setSourceSystemTemplateBundleId(null);
+      if (aiHistoryStart?.replacesRecentWork) session.rebaseToLoadedDraft();
+      else setNotice({ tone: "info", message: "저장된 AI 생성 결과를 불러왔어요." });
+      setAiHistoryStart(null);
+      setInitialLoadState({ status: "ready" });
     },
+    onFailed: () => setInitialLoadState({ status: "error", source: "ai", message: "AI 테마를 불러오지 못했어요", detail: "연결이 불안정하거나 삭제된 테마일 수 있어요. 이전 작업과 내 템플릿은 그대로 남아 있어요." }),
   });
   const { localReviewOpen } = nav;
   const localReviewReport = useMemo(
@@ -462,6 +469,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     mode,
     onRestored: handleRestored,
     onAutosaveArmed: session.armAutosave,
+    onAiJobStart: handleAiJobStart,
     onAutosaveRestored: handleAutosaveRestored,
     onRecoveryRestored: handleRecoveryRestored,
     requestAutosaveDecision: session.requestAutosaveDecision,
@@ -674,8 +682,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         autosaveResume={{
           record: session.pendingAutosave,
           onAnswer: session.answerAutosaveDecision,
-          // resume/discard 어느 쪽도 답하지 않는다 — answer를 부르면 useEditorBootstrap의 대기 중인 결정이 "resume 아님"으로
-          // 풀리면서 clearAutosaveDraft가 초안을 지운다. 화면만 닫고 나가서 초안을 그대로 남긴다.
+          // resume/replace 어느 쪽도 답하지 않는다 — answer를 부르면 useEditorBootstrap의 대기 중인 결정이 풀리면서
+          // 나가는 동안 새 테마가 열린다. 화면만 닫고 나가서 초안을 그대로 남긴다.
           onClose: () => { session.dismissAutosaveDecision(); exitGuard.leaveEditor(); },
         }}
         bubbleCopy={{ pending: pendingBubbleCopy, onCancel: () => setPendingBubbleCopy(null), onConfirm: (copy) => { setPendingBubbleCopy(null); void mutations.copyBubbleToPair(copy.sourceSlot, copy.targetSlot); } }}
@@ -708,7 +716,14 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           total={initialLoadState.total}
         />
       ) : null}
-      {initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} detail={initialLoadState.detail} onRetry={() => window.location.reload()} onStartDefault={startDefaultTemplate} /> : null}
+      {initialLoadState.status === "error" && initialLoadState.source === "ai" ? (
+        <InitialTemplateErrorPanel
+          message={initialLoadState.message ?? "AI 테마를 불러오지 못했어요"}
+          detail={initialLoadState.detail}
+          onRetry={() => { setInitialLoadState({ status: "loading", message: "AI 테마를 불러오는 중이에요." }); retryAiHistory(); }}
+          backLink={{ href: "/template?tab=personal", label: "내 테마로" }}
+        />
+      ) : initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} detail={initialLoadState.detail} onRetry={() => window.location.reload()} onStartDefault={startDefaultTemplate} /> : null}
 
       {/*
         `/template`에서만 안내하면 정작 편집을 시작한 뒤에는 경고가 사라진다. 브라우저를 옮기는 순간

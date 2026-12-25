@@ -28,7 +28,14 @@ export function InitialTemplateLoadingPanel({
   );
 }
 
-export function InitialTemplateErrorPanel({ message, detail, onRetry, onStartDefault }: { message: string; detail?: string; onRetry?: () => void; onStartDefault: () => void }) {
+export function InitialTemplateErrorPanel({ message, detail, onRetry, onStartDefault, backLink = { href: "/template", label: "템플릿으로 돌아가기" } }: {
+  message: string;
+  detail?: string;
+  onRetry?: () => void;
+  /** 없으면 기본 템플릿으로 여는 선택지를 두지 않는다. */
+  onStartDefault?: () => void;
+  backLink?: { href: string; label: string };
+}) {
   return (
     // 로딩 화면과 같은 높이 계산을 쓴다. `h-full`은 부모의 `min-h` 아래에서 auto로 풀려 가운데 정렬이 무너진다.
     <div className="grid h-[calc(var(--tt-dvh)-1.5rem)] place-items-center px-5 md:h-[calc(var(--tt-dvh)-2rem)] lg:h-full">
@@ -39,9 +46,9 @@ export function InitialTemplateErrorPanel({ message, detail, onRetry, onStartDef
           <p className="mt-2 text-sm font-semibold leading-6 text-[var(--tt-ink-muted)]">{detail ?? "네트워크 또는 Storage 권한을 확인한 뒤 다시 시도하거나 기본 템플릿으로 시작할 수 있습니다."}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/template" className="rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)]">템플릿으로 돌아가기</Link>
+          <Link href={backLink.href} className="rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)]">{backLink.label}</Link>
           {onRetry ? <button type="button" className="rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)] transition hover:bg-[var(--tt-surface-faint)]" onClick={onRetry}>다시 시도</button> : null}
-          <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--tt-ink-soft)]" onClick={onStartDefault}>기본 템플릿으로 시작</button>
+          {onStartDefault ? <button type="button" className="tt-press rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--tt-ink-soft)]" onClick={onStartDefault}>기본 템플릿으로 시작</button> : null}
         </div>
       </section>
     </div>

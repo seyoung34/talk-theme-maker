@@ -140,6 +140,7 @@ export function readTemplateStartPayload(storageKey: string): ThemeStartPayload 
         editMode: parsed.editMode === "admin" || parsed.editMode === "user" ? parsed.editMode : undefined,
         autosaveAction: parsed.autosaveAction === "resume" || parsed.autosaveAction === "replace" ? parsed.autosaveAction : undefined,
         ...(typeof parsed.handoffId === "string" && /^[\w-]{1,64}$/.test(parsed.handoffId) ? { handoffId: parsed.handoffId } : {}),
+        ...(typeof parsed.aiJobId === "string" && parsed.aiJobId ? { aiJobId: parsed.aiJobId } : {}),
       };
     }
     return null;

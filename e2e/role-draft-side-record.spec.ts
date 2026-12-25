@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures/test";
 import { expectAutosaveSaved, uploadSlotImage, waitForEditorReady } from "./fixtures/editor";
+import { openGalleryWithUserTemplate, startButton, templateCard } from "./fixtures/gallery";
 import type { Page } from "@playwright/test";
 
 /**
@@ -159,7 +160,6 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     expect(main.schema).toBeUndefined();
 
     await page.goto("/edit");
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     const state = await settledSnapshot(page);
     expect(state.platform).toBe("ios");
@@ -231,20 +231,27 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     await oldBuildOverwrite(page, { titleColor: "#FF123456", recreate: true });
 
     await page.goto("/edit");
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     const state = await settledSnapshot(page);
     expect(state.roleDraft?.colors[androidOnlyRole]).toBeUndefined();
   });
 
-  test("새로 시작하면 본 레코드와 보조 레코드가 함께 지워진다", async ({ page }) => {
+  test("새 테마로 시작하면 첫 편집이 저장될 때 본 레코드와 보조 레코드가 함께 교체된다", async ({ page }) => {
     await makeHiddenValues(page);
     expect(await readAutosaveStore(page, sideKey)).not.toBeNull();
 
-    await page.reload();
-    await page.getByRole("button", { name: "새로 시작" }).click();
+    // 내 템플릿으로 새로 시작한다. 편집하기 전에는 이전 작업이 그대로 남는다.
+    await openGalleryWithUserTemplate(page, "새로 시작할 템플릿");
+    await templateCard(page, "새로 시작할 템플릿").click();
+    await startButton(page).click();
+    await page.getByRole("button", { name: "새 테마로 시작" }).click();
     await waitForEditorReady(page);
-    // 새 편집기의 초기 자동 저장이 아직 없을 수 있다. 어느 쪽이든 옛 숨겨진 값이 보조 레코드에 남아 있으면 안 된다.
+    expect(((await readAutosaveStore(page, sideKey)) as { roleDraft: { colors: Record<string, string> } }).roleDraft.colors[androidOnlyRole]).toBe("#FF334455");
+
+    await uploadSlotImage(page, { name: "e2e-side-new.png", rgb: [20, 80, 200], size: 24 });
+    // "저장됨" 배지는 이전 작업의 저장 때문에 이미 떠 있다. debounce(2.5초)가 끝나 새 내용이 저장될 때까지 기다린다.
+    await page.waitForTimeout(autosaveDebounceMs + 1_000);
+    await expectAutosaveSaved(page);
     const side = (await readAutosaveStore(page, sideKey)) as { roleDraft: { colors: Record<string, string> } } | null;
     expect(side?.roleDraft.colors[androidOnlyRole]).toBeUndefined();
     expect(side?.roleDraft.colors[iosOnlyRole]).toBeUndefined();

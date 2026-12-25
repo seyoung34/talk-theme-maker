@@ -22,8 +22,11 @@ export const autosaveDebounceMs = 2500;
  */
 export type AutosaveArm =
   | { state: "pending" }
-  /** `expectedUpdatedAt`은 이 탭이 이어받은 레코드의 시각. 새로 시작했으면 null. */
-  | { state: "armed"; expectedUpdatedAt: number | null };
+  /**
+   * `expectedUpdatedAt`은 이 탭이 이어받은 레코드의 시각. 새로 시작했으면 null.
+   * `startsNewWork`면 그 레코드를 이어 쓰지 않고 첫 저장에서 새 작업으로 교체한다(숨겨진 role 값을 물려받지 않는다).
+   */
+  | { state: "armed"; expectedUpdatedAt: number | null; startsNewWork?: boolean };
 
 export type AutosaveFlushResult = "saved" | "unchanged" | "conflict" | "failed" | "unavailable";
 
@@ -67,6 +70,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
 
   const armState = arm.state;
   const armExpectedUpdatedAt = arm.state === "armed" ? arm.expectedUpdatedAt : null;
+  const armStartsNewWork = arm.state === "armed" && arm.startsNewWork === true;
 
   // 무장 시점의 초안이 기준선이다. 방금 확정한 내용을 곧바로 다시 쓰지 않기 위해서다.
   useEffect(() => {
@@ -77,11 +81,12 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
     if (savedSignatureRef.current !== null) return;
     savedSignatureRef.current = draftSignatureRef.current;
     expectedUpdatedAtRef.current = armExpectedUpdatedAt;
+    if (armStartsNewWork) startsNewWorkRef.current = true;
     if (armExpectedUpdatedAt !== null) {
       setLastSavedAt(armExpectedUpdatedAt);
       setStatus("saved");
     }
-  }, [armState, armExpectedUpdatedAt]);
+  }, [armState, armExpectedUpdatedAt, armStartsNewWork]);
 
   const save = useCallback(
     (signature: string): Promise<AutosaveFlushResult> =>

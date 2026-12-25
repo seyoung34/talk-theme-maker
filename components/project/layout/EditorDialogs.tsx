@@ -31,8 +31,8 @@ export type EditorDialogsProps = {
   bubbleBuilder: ComponentProps<typeof BubbleBuilderDialogComponent> | null;
   autosaveResume: {
     record: EditorAutosaveDraft | null;
-    onAnswer: (decision: "resume" | "discard") => void;
-    /** resume/discard 어느 쪽도 답하지 않고 화면만 닫고 나간다. */
+    onAnswer: (decision: "resume" | "replace") => void;
+    /** resume/replace 어느 쪽도 답하지 않고 화면만 닫고 나간다. */
     onClose: () => void;
   };
   bubbleCopy: { pending: PendingBubbleCopy | null; onCancel: () => void; onConfirm: (copy: PendingBubbleCopy) => void };
@@ -70,7 +70,7 @@ export function EditorDialogs({
         <AutosaveResumeDialog
           record={autosaveResume.record}
           onResume={() => autosaveResume.onAnswer("resume")}
-          onDiscard={() => autosaveResume.onAnswer("discard")}
+          onStartNew={() => autosaveResume.onAnswer("replace")}
           onClose={autosaveResume.onClose}
         />
       ) : null}

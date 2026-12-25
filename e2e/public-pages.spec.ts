@@ -1,6 +1,5 @@
 import { expect, test } from "./fixtures/test";
 import { waitForEditorReady } from "./fixtures/editor";
-import { templateCards } from "./fixtures/gallery";
 
 /**
  * 비로그인 사용자가 랜딩에서 편집기까지 도달하는 경로. 감사 보고서 시나리오 1·2다.
@@ -109,8 +108,10 @@ test.describe("템플릿 선택", () => {
 
     // E2E 서버는 Supabase를 비활성화하므로 공개 시스템 템플릿을 못 불러온다.
     // 코드 base 템플릿을 갤러리 상품처럼 대신 노출하지 않고, 실패를 빈 목록으로 말하지도 않는다.
-    const firstCard = templateCards(page).first();
-    const emptyState = page.getByText(/공개된 템플릿이 없어요|목록을 불러오지 못했어요/);
+    // 숨은 탭(AI 생성)의 카드도 DOM에 있으므로 보이는 "기본" 탭 안에서만 찾는다.
+    const panel = page.getByRole("tabpanel", { name: "기본", exact: true });
+    const firstCard = panel.locator("article").first();
+    const emptyState = panel.getByText(/공개된 템플릿이 없어요|목록을 불러오지 못했어요/);
     await expect(firstCard.or(emptyState)).toBeVisible();
     if (await emptyState.isVisible()) return;
 
@@ -119,7 +120,7 @@ test.describe("템플릿 선택", () => {
     expect(templateName).toBeTruthy();
 
     await firstCard.click();
-    await page.getByRole("button", { name: "Android로 시작" }).click();
+    await page.getByRole("button", { name: /^(Android로 시작|선택한 템플릿으로 시작)$/ }).click();
 
     await expect(page).toHaveURL(/\/edit$/);
     await waitForEditorReady(page);

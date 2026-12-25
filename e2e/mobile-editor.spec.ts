@@ -216,7 +216,6 @@ test.describe("모바일 편집기", () => {
       await expect(toggle).toBeVisible();
 
       await page.reload();
-      await page.getByRole("button", { name: "이어서 편집" }).click();
       await page.getByRole("button", { name: "편집 메뉴" }).click();
       await expect(page.getByRole("group", { name: "편집 플랫폼" }).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
     });

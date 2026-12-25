@@ -70,21 +70,21 @@ export function useEditorSessionPersistence({
   // 답하기도 전에 기존 레코드를 덮어쓴다.
   const [autosaveArm, setAutosaveArm] = useState<AutosaveArm>({ state: "pending" });
   const [pendingAutosave, setPendingAutosave] = useState<EditorAutosaveDraft | null>(null);
-  const autosaveDecisionRef = useRef<((decision: "resume" | "discard") => void) | null>(null);
+  const autosaveDecisionRef = useRef<((decision: "resume" | "replace") => void) | null>(null);
   const autosaveNoticeRef = useRef<Notice | null>(null);
 
-  const armAutosave = useCallback((expectedUpdatedAt: number | null) => {
-    setAutosaveArm({ state: "armed", expectedUpdatedAt });
+  const armAutosave = useCallback((expectedUpdatedAt: number | null, startsNewWork = false) => {
+    setAutosaveArm({ state: "armed", expectedUpdatedAt, startsNewWork });
   }, []);
 
   const requestAutosaveDecision = useCallback((record: EditorAutosaveDraft) => {
     setPendingAutosave(record);
-    return new Promise<"resume" | "discard">((resolve) => {
+    return new Promise<"resume" | "replace">((resolve) => {
       autosaveDecisionRef.current = resolve;
     });
   }, []);
 
-  const answerAutosaveDecision = useCallback((decision: "resume" | "discard") => {
+  const answerAutosaveDecision = useCallback((decision: "resume" | "replace") => {
     if (decision === "resume" && isAdminMode && pendingAutosave?.editor.systemTemplateMetadata) {
       systemTemplateMetadataInitializedRef.current = true;
     }
@@ -94,7 +94,7 @@ export function useEditorSessionPersistence({
     resolve?.(decision);
   }, [isAdminMode, pendingAutosave, systemTemplateMetadataInitializedRef]);
 
-  /** 답하지 않고 대화상자만 닫는다. 대기 중인 결정이 풀리면 초안이 지워지므로 Promise는 그대로 버린다. */
+  /** 답하지 않고 대화상자만 닫는다. 대기 중인 결정을 풀면 나가는 동안 새 테마가 열리므로 Promise는 그대로 버린다. */
   const dismissAutosaveDecision = useCallback(() => setPendingAutosave(null), []);
 
   const handleAutosaveSaved = useCallback(() => {
@@ -110,7 +110,8 @@ export function useEditorSessionPersistence({
   }, [activeSystemTemplate, activeUserTemplate, mode, platform, setNotice, systemTemplateBundleId, templateId]);
 
   // 활성 플랫폼은 변경 감지(draftSignature)에는 넣지 않지만, 새로고침 뒤에 같은 플랫폼으로 돌아오도록 자동 저장 시점에는 반영한다.
-  const aiProjectSignature = useMemo(() => JSON.stringify(aiProject), [aiProject]);
+  // `plan` 항목은 결과를 불러올 때 앱이 스스로 덧붙이고 다시 열면 또 만든다. 편집으로 세면 AI 테마를 열어 보기만 해도 이전 최근 작업이 교체된다.
+  const aiProjectSignature = useMemo(() => JSON.stringify(aiProject && { ...aiProject, thread: (aiProject.thread ?? []).filter((entry) => entry.kind !== "plan") }), [aiProject]);
   const autosaveSignature = roleDraft ? `${draftSignature}|${platform}` : draftSignature;
   const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave, rebaseAutosave } = useEditorAutosave({
     // 관리자 시스템 템플릿 편집은 자동저장하지 않고 명시적 저장만 허용한다.
@@ -158,6 +159,16 @@ export function useEditorSessionPersistence({
     rebaseAutosave();
   }, [rebaseAutosave]);
 
+  /**
+   * 로딩 화면 뒤에서 초안을 통째로 바꿨다(AI 이력 열기). 다음 렌더의 초안을 기준선으로 삼아, 여는 것만으로 최근 작업이 교체되지 않게 한다.
+   * 초안을 바꾸는 setState와 같은 이벤트에서 부른다.
+   */
+  const rebaseToLoadedDraft = useCallback(() => {
+    savedSignatureRef.current = null;
+    setHasUnsavedChanges(false);
+    rebaseAutosave();
+  }, [rebaseAutosave]);
+
   // 기준선은 부트스트랩이 끝난 뒤에 잡는다. 템플릿을 불러오는 동안의 초안 변경은 사용자 편집이 아니므로 경고 대상이 아니다.
   useEffect(() => {
     if (!loadReady) return;
@@ -195,7 +206,7 @@ export function useEditorSessionPersistence({
   }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, aiProjectRef, blockWhileMaterializationPending, getDraft, mode, platform, roleDraft, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId]);
 
   return {
-    draftSignature, hasUnsavedChanges, markDraftSaved, resetBaseline,
+    draftSignature, hasUnsavedChanges, markDraftSaved, resetBaseline, rebaseToLoadedDraft,
     armAutosave, requestAutosaveDecision, answerAutosaveDecision, dismissAutosaveDecision, pendingAutosave,
     autosaveStatus, autosaveSavedAt, flushAutosave, resetAutosave, persistRecoveryThenNavigate,
   };

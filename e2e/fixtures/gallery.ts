@@ -19,6 +19,11 @@ export function templateCard(page: Page, text: string): Locator {
   return templateCards(page).filter({ hasText: text });
 }
 
+/** 모달의 시작 버튼. 플랫폼 토글을 켠 빌드에서는 플랫폼별 버튼 대신 하나만 보인다. */
+export function startButton(page: Page): Locator {
+  return page.getByRole("dialog").getByRole("button", { name: /^(Android 편집 계속하기|선택한 템플릿으로 시작)$/ });
+}
+
 /** 배경 이미지가 있는 내 템플릿(`handoff-test`)을 심고 갤러리의 "내 템플릿" 탭을 연다. E2E 빌드에는 시스템 템플릿이 없다. */
 export async function openGalleryWithUserTemplate(page: Page, templateName: string) {
   await page.goto("/edit");

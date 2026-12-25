@@ -79,7 +79,6 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
     await page.waitForTimeout(3_500);
     await expectAutosaveSaved(page);
     await page.reload();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     await expect(toggle(page).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
     expect((await readRenderedUploadImage(page)).rgb).toEqual([...uploaded.rgb]);
@@ -141,7 +140,6 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
       db.close();
     });
     await page.reload();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     await expect(toggle(page).getByRole("button", { name: "iOS" })).toBeDisabled();
     await expect(toggle(page).getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "true");
@@ -157,7 +155,6 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
     await expectAutosaveSaved(page);
     await markAutosaveAsSystemTemplate(page, { variantIds: { android: "system-template:e2e-android", ios: "system-template:e2e-ios" } });
     await page.reload();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     await expect(toggle(page).getByRole("button", { name: "iOS" })).toBeDisabled();
     await expect(page.getByText("내 템플릿 저장 후 전환")).toBeVisible();
@@ -174,7 +171,6 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
     // 합침 자체(서버 variant 두 개 읽기)는 e2e 빌드에 Supabase가 없어 Vitest(useEditorBootstrap.systemMerge)가 덮는다.
     await markAutosaveAsSystemTemplate(page, { variantIds: { android: "system-template:e2e-android", ios: "system-template:e2e-ios" } });
     await page.reload();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     await expect(toggle(page).getByRole("button", { name: "iOS" })).toBeEnabled();
     await expect(page.getByText("내 템플릿 저장 후 전환")).toHaveCount(0);
@@ -186,7 +182,6 @@ test.describe("플랫폼 토글 (토글·읽기 플래그를 켠 빌드)", () =>
     await page.waitForTimeout(3_500);
     await expectAutosaveSaved(page);
     await page.reload();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     await expect(toggle(page).getByRole("button", { name: "iOS" })).toHaveAttribute("aria-pressed", "true");
     await expect(toggle(page).getByRole("button", { name: "Android" })).toBeEnabled();

@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures/test";
 import type { Page } from "@playwright/test";
 import { autosaveSettleTimeoutMs, expectAutosaveSaved, uploadSlotImage, waitForEditorReady } from "./fixtures/editor";
-import { openGalleryWithUserTemplate, templateCard } from "./fixtures/gallery";
+import { openGalleryWithUserTemplate, startButton, templateCard } from "./fixtures/gallery";
 
 type Probe = { starts: string[]; firstEditorText: string | null };
 declare global { interface Window { __handoffProbe?: Probe } }
@@ -41,7 +41,7 @@ test("내 템플릿은 최종 초안으로 처음 열리고 갤러리의 미리�
   const dialog = page.getByRole("dialog");
   await expect.poll(() => dialog.innerHTML()).toContain("blob:");
   const modalUrl = (await dialog.innerHTML()).match(/blob:[^"')&\s]+/)![0];
-  await dialog.getByRole("button", { name: "Android 편집 계속하기" }).click();
+  await startButton(page).click();
   await expect(page).toHaveURL(/\/edit$/);
   await waitForEditorReady(page);
 
@@ -58,7 +58,7 @@ test("내 템플릿은 최종 초안으로 처음 열리고 갤러리의 미리�
 test("그사이 삭제된 내 템플릿은 기본 테마 대신 복구 화면을 보인다", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeVisible();
   await deleteTemplate(page);
-  await page.getByRole("dialog").getByRole("button", { name: "Android 편집 계속하기" }).click();
+  await startButton(page).click();
   await expect(page.getByRole("heading", { name: "저장한 템플릿을 찾을 수 없습니다." })).toBeVisible();
   await expect(page.getByRole("button", { name: "다시 시도" })).toBeVisible();
   if (process.env.HANDOFF_SCREENSHOT_DIR) {
@@ -94,8 +94,8 @@ test("새로 시작이 실패해 기본 템플릿으로 열어도 첫 편집 전
   await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
   await templateCard(page, templateName).click();
   await deleteTemplate(page);
-  await page.getByRole("button", { name: "Android 편집 계속하기" }).click();
-  await page.getByRole("button", { name: "새로 시작" }).click();
+  await startButton(page).click();
+  await page.getByRole("button", { name: "새 테마로 시작" }).click();
   await page.getByRole("button", { name: "기본 템플릿으로 시작" }).click();
   await waitForEditorReady(page);
   // 자동 저장 debounce(2.5초)가 지나도 편집하지 않았으면 같은 레코드가 그대로 있어야 한다.
