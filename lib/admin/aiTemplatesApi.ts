@@ -22,7 +22,7 @@ async function latestStyleVersions(admin: ReturnType<typeof createAdminClient>, 
 }
 export async function listTemplates(publicOnly = false) {
   const admin = createAdminClient();
-  let query = admin.from("ai_prompt_templates").select(publicOnly ? publicColumns : `${publicColumns},style_version`).order("sort_order").order("created_at");
+  let query = admin.from("ai_prompt_templates").select(publicOnly ? publicColumns : `${publicColumns},style_version`).order("sort_order").order("created_at").order("id");
   if (publicOnly) query = query.eq("is_public", true);
   const { data, error } = await query;
   if (error) throw new Error("목록을 불러오지 못했습니다.");
@@ -35,6 +35,34 @@ export async function adminTemplates(request: Request, id?: string) {
   const response = await handleAdminTemplates(request, id);
   response.headers.set("Cache-Control", "private, no-store");
   return response;
+}
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isIdList = (value: unknown): value is string[] => Array.isArray(value) && value.length > 0 && value.length <= 200
+  && value.every(id => typeof id === "string" && uuidPattern.test(id)) && new Set(value).size === value.length;
+/** `ids` is the new order of every card; `expected` is the order the admin started from. */
+export async function adminTemplateOrder(request: Request) {
+  const response = await handleTemplateOrder(request);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
+async function handleTemplateOrder(request: Request) {
+  const denied = await denyNonAdmin();
+  if (denied) return denied;
+  try {
+    let body: { ids?: unknown; expected?: unknown };
+    try { body = (await readLimitedJson(request, TEMPLATE_REQUEST_MAX_BYTES) ?? {}) as typeof body; }
+    catch (error) {
+      if (error instanceof BodyTooLargeError) return NextResponse.json({ error: "요청 크기가 너무 큽니다." }, { status: 413 });
+      throw error;
+    }
+    const { ids, expected } = body;
+    if (!isIdList(ids) || !isIdList(expected) || ids.length !== expected.length || ids.some(id => !expected.includes(id)))
+      return NextResponse.json({ error: "순서 목록이 올바르지 않습니다." }, { status: 400 });
+    const auth = await getCurrentAdmin();
+    const { data, error } = await createAdminClient().rpc("reorder_ai_prompt_templates", { p_ids: ids, p_expected: expected, p_actor: auth.user!.id });
+    if (error) throw error;
+    return data ? NextResponse.json({ ok: true }) : changedElsewhere();
+  } catch { return NextResponse.json({ error: "순서를 저장하지 못했습니다." }, { status: 500 }); }
 }
 const changedElsewhere = () => NextResponse.json({ error: "다른 곳에서 카드가 바뀌었습니다. 목록을 새로고침한 뒤 다시 시도해 주세요." }, { status: 409 });
 /**
@@ -56,7 +84,7 @@ async function handleAdminTemplates(request: Request, id?: string) {
   if (denied) return denied;
   try {
     if (request.method === "GET") return NextResponse.json({ templates: await listTemplates() });
-    if (id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return NextResponse.json({ error: "식별자가 올바르지 않습니다." }, { status: 400 });
+    if (id && !uuidPattern.test(id)) return NextResponse.json({ error: "식별자가 올바르지 않습니다." }, { status: 400 });
     const admin = createAdminClient();
     const auth = await getCurrentAdmin();
     let previous: AiTemplateRow | undefined;
