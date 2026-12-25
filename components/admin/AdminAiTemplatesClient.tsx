@@ -4,7 +4,7 @@ import Image from "next/image";
 import AdminPageHeader, { adminPageClassName, adminPageNarrowClassName } from "./shell/AdminPageHeader";
 import { engineStyleTemplateIds } from "@/lib/theme/engineResult/styleTemplates";
 import type { AiTemplateRow } from "@/lib/admin/aiTemplates";
-const labels: Record<string, string> = { "wobbly-handdrawn": "삐뚤빼뚤 손그림", "soft-paper-cut": "포근한 색종이", "pixel-art": "픽셀 아트" };
+const labels: Record<string, string> = { "wobbly-handdrawn": "삐뚤빼뚤 손그림", "soft-paper-cut": "포근한 색종이", "pixel-art": "픽셀 아트", "glossy-3d": "탱글탱글 3D" };
 const empty = { id: "", slug: "", title: "", promptKo: "", subjectHighlight: "", styleTemplateId: "", thumbnailPath: "", sortOrder: 0 };
 type Item = AiTemplateRow & { thumbnailUrl: string | null };
 const fieldClass = "mt-1 w-full rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-tt-ink";

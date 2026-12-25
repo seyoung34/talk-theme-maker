@@ -7,7 +7,7 @@ export type AiTemplateRow = {
   style_template_id: string | null; thumbnail_path: string | null; is_public: boolean; sort_order: number;
 };
 export function validThumbnailPath(path: unknown): path is string {
-  return typeof path === "string" && (/^\/images\/ai-templates\/(handdrawn|paper|pixel)\.webp$/.test(path) || /^ai-templates\/[a-z0-9][a-z0-9-]{1,39}\/[a-f0-9]{64}\.webp$/.test(path));
+  return typeof path === "string" && (/^\/images\/ai-templates\/(handdrawn|paper|pixel|glossy-3d)\.webp$/.test(path) || /^ai-templates\/[a-z0-9][a-z0-9-]{1,39}\/[a-f0-9]{64}\.webp$/.test(path));
 }
 export function parseTemplateBody(input: unknown, previous?: AiTemplateRow): AiTemplateRow {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("입력 형식이 올바르지 않습니다.");
