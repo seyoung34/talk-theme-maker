@@ -26,12 +26,11 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); vi.clearAllMocks(); });
 
 it("downloads once when resuming from history with the panel open", async () => {
-  window.history.replaceState({}, "", `/edit?aiJob=${jobId}`);
   download.mockImplementation(async (_id, options) => { await options.beforeFiles(); return { ...fixture, changes: null }; });
   const { result } = renderHook(() => {
     const [restored, setRestored] = useState<AiProjectState>();
     const job = useAiJob({ restoredProject: restored, panelOpen: true, platform: "ios" });
-    useAiHistoryResume({ ready: true, notice: () => {}, beginRestore: job.beginRestore, apply: async () => { setRestored(project); return { ok: true } as never; } });
+    useAiHistoryResume({ jobId, onLoaded: () => {}, onFailed: () => {}, beginRestore: job.beginRestore, apply: async () => { setRestored(project); return { ok: true } as never; } });
     return job;
   });
   await waitFor(() => expect(result.current.staged?.jobId).toBe(jobId));

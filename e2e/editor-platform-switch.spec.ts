@@ -56,7 +56,6 @@ test.describe("편집기 플랫폼 전환 (정본 투영 재선택)", () => {
 
     // 새로고침: 활성 플랫폼(iOS)과 두 전용 값이 모두 돌아온다.
     await page.reload();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     state = await snapshot(page);
     expect(state.platform).toBe("ios");
@@ -82,7 +81,6 @@ test.describe("편집기 플랫폼 전환 (정본 투영 재선택)", () => {
     await expectAutosaveSaved(page);
 
     await page.reload();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
     expect((await snapshot(page)).platform).toBe("ios");
   });
@@ -144,7 +142,7 @@ test.describe("편집기 플랫폼 전환 (정본 투영 재선택)", () => {
     expect(after.roleDraft?.colors[iosOnlyRole]).toBeUndefined();
   });
 
-  test("새로 시작하면 숨겨진 role 값까지 지워진다", async ({ page }) => {
+  test("새 테마로 시작하면 숨겨진 role 값까지 지워진다", async ({ page }) => {
     await page.goto("/edit");
     await waitForEditorReady(page);
     expect(await setColor(page, androidOnlyRole, "#FF334455")).toBe(true);
@@ -153,17 +151,14 @@ test.describe("편집기 플랫폼 전환 (정본 투영 재선택)", () => {
     await page.waitForTimeout(autosaveDebounceMs + 1_000);
     await expectAutosaveSaved(page);
 
-    await page.reload();
-    await page.getByRole("button", { name: "새로 시작" }).click();
-    await waitForEditorReady(page);
+    // `?aiJob` 직접 진입만 편집기 안에서 묻는다. 새 테마를 고르면 이전 작업의 숨은 값 없이 기본 정본에서 시작한다.
+    await page.route("**/api/ai/jobs/**", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+    await page.goto("/edit?aiJob=missing");
+    await page.getByRole("button", { name: "새 테마로 시작" }).click();
+    await expect(page.getByRole("heading", { name: "AI 테마를 불러오지 못했어요" })).toBeVisible();
     const state = await snapshot(page);
     expect(state.roleDraft?.colors[androidOnlyRole]).toBeUndefined();
     expect(state.roleDraft?.colors[iosOnlyRole]).toBeUndefined();
-
-    await page.reload();
-    await waitForEditorReady(page);
-    await expect(page.getByRole("button", { name: "이어서 편집" })).toHaveCount(0);
-    expect((await snapshot(page)).roleDraft?.colors[androidOnlyRole]).toBeUndefined();
   });
 });
 

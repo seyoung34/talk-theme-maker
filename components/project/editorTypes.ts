@@ -59,6 +59,8 @@ export type InitialLoadState = {
   detail?: string;
   current?: number;
   total?: number;
+  /** AI 이력을 열지 못했다. 다른 템플릿으로 대신 열지 않고 다시 시도하거나 내 테마로 돌아가게 한다. */
+  source?: "ai";
 };
 
 /**

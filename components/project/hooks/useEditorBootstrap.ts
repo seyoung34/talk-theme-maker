@@ -4,7 +4,8 @@ import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { adminTemplateMergeMessage } from "../systemTemplateMergeNotice";
 
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import { persistEditorSession, takeTemplateStartPayload } from "@/components/project/editorSession";
+import { clearUrlAiJobId, readUrlAiJobId } from "@/components/project/aiJobUrl";
+import { persistEditorSession, takeTemplateStartPayload, type TakenTemplateStart } from "@/components/project/editorSession";
 import { clearAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import type { ActiveSystemTemplate, EditorRestoredState, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
 import { metadataFromSystemTemplate } from "@/components/project/systemTemplateMetadata";
@@ -47,9 +48,17 @@ type UseEditorBootstrapOptions = {
   onRestored: (state: EditorRestoredState) => void;
   onRecoveryRestored: (options: RecoveryExportOptions) => void;
   /** 자동 저장 초안이 있을 때 이어할지 사용자에게 묻는다. 답을 받기 전에는 부트스트랩이 진행되지 않는다. */
-  requestAutosaveDecision: (record: EditorAutosaveDraft) => Promise<"resume" | "discard">;
-  /** 시작 상태가 확정된 뒤 자동 저장을 켠다. 확정 전에 저장하면 사용자가 답하기 전에 레코드를 덮어쓴다. */
-  onAutosaveArmed: (expectedUpdatedAt: number | null) => void;
+  requestAutosaveDecision: (record: EditorAutosaveDraft) => Promise<"resume" | "replace">;
+  /**
+   * 시작 상태가 확정된 뒤 자동 저장을 켠다. 확정 전에 저장하면 사용자가 답하기 전에 레코드를 덮어쓴다.
+   * `startsNewWork`면 남아 있는 최근 작업을 첫 수정이 저장될 때 새 작업으로 교체한다.
+   */
+  onAutosaveArmed: (expectedUpdatedAt: number | null, startsNewWork?: boolean) => void;
+  /**
+   * 빈 기본 상태가 준비됐으니 이 AI 작업의 결과를 불러와 적용한다. 그때까지 로딩 화면을 유지하고, `ready`와 오류 표시는 받는 쪽이 정한다.
+   * `replacesRecentWork`면 적용한 것만으로 최근 작업을 덮어쓰지 않는다.
+   */
+  onAiJobStart?: (jobId: string, options: { replacesRecentWork: boolean }) => void;
   onAutosaveRestored: () => void;
   resumeToken: string | null;
   setInitialLoadState: Dispatch<SetStateAction<InitialLoadState>>;
@@ -81,6 +90,7 @@ export function useEditorBootstrap({
   requestAutosaveDecision,
   onAutosaveArmed,
   onAutosaveRestored,
+  onAiJobStart,
   resumeToken,
   setInitialLoadState,
   setNotice,
@@ -92,16 +102,15 @@ export function useEditorBootstrap({
   templateMissingRef.current = getPersistenceNotice(channel).templateMissing;
   // 일회성 요청은 저장소에서 한 번만 꺼낼 수 있다. Strict Mode가 effect를 다시 실행해도 시작 상태를 확정하기
   // 전이면 같은 요청(replace 결정 포함)을 이어서 쓴다. 확정한 뒤의 재실행은 기존처럼 세션 사본을 읽는다.
-  const pendingStartRef = useRef<{ mode: "user" | "admin"; payload: ThemeStartPayload } | null>(null);
+  const pendingStartRef = useRef<{ mode: "user" | "admin"; payload: TakenTemplateStart } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     let restoreSession: import("./useAiJob").AiRestoreSession | undefined;
-    const payload = pendingStartRef.current?.mode === mode ? pendingStartRef.current.payload : takeTemplateStartPayload(mode);
+    const payload = pendingStartRef.current?.mode === mode ? pendingStartRef.current.payload : takeTemplateStartPayload(mode, mode === "user" ? readUrlAiJobId() : null);
     const handoffId = payload?.handoffId;
-    pendingStartRef.current = payload && handoffId ? { mode, payload } : null;
-    const resumedAfterReload = isPageReload();
+    pendingStartRef.current = payload && !payload.fromSession ? { mode, payload } : null;
     // 부트스트랩이 끝나고 자동 저장을 켤 때 넘길 기준선. 이어받은 경우에만 값이 생긴다.
     let autosaveExpectedUpdatedAt: number | null = null;
     let deferredReplacement = false;
@@ -150,7 +159,7 @@ export function useEditorBootstrap({
         editMode: mode,
       });
       setInitialLoadState({ status: "ready" });
-      setNotice({ tone: "success", message: "저장하지 않았던 편집 내용을 복원했어요." });
+      setNotice({ tone: "success", message: "이전 편집을 이어서 열었어요" });
       onAutosaveRestored();
       return true;
     };
@@ -206,32 +215,27 @@ export function useEditorBootstrap({
           });
       if (!active) return;
       if (autosave) {
-        // 편집 중 새로고침은 같은 작업을 계속하려는 의도가 명확하다. 이 경우에는
-        // "새로 시작" 선택지를 보여 주지 않고 마지막 자동 저장 상태를 바로 복원한다.
-        // 반면 새 탭·직접 /edit 진입은 의도를 알 수 없으므로 기존 확인 모달을 유지한다.
-        // App Router의 페이지 이동은 문서를 새로 열지 않는다. 따라서 이전에 새로고침했던
-        // navigation entry가 /template → /edit 이동 뒤에도 "reload"로 남아 있을 수 있다.
-        // 새 템플릿을 명시적으로 고른 payload가 있으면 그 선택이 항상 자동 저장보다 우선한다.
-        if (payload?.autosaveAction === "resume" || (!payload && resumedAfterReload)) {
+        // 새로 고른 테마가 없으면(새로고침·`/edit` 직접 진입) 하던 작업을 계속하려는 것이므로 묻지 않고 바로 복원한다.
+        // 새로 고른 테마가 있는데 최근 작업을 어떻게 할지 아직 정하지 않았을 때만 묻는다.
+        if (!payload || payload.fromSession || payload.autosaveAction === "resume") {
           if (await applyAutosave(autosave)) autosaveExpectedUpdatedAt = autosave.updatedAt;
           return;
         }
-        if (payload?.autosaveAction === "replace") {
-          // 갤러리에서 이미 새 템플릿 시작을 선택했다. 기존 레코드는 첫 실제 변경이 저장될 때
-          // expectedUpdatedAt 조건으로 한 번에 교체하며, 아무것도 바꾸지 않고 나가면 그대로 둔다.
-          autosaveExpectedUpdatedAt = autosave.updatedAt;
-          deferredReplacement = true;
-        } else {
+        if (payload.autosaveAction !== "replace") {
           setInitialLoadState(createInitialLoadProgress("이전 편집 내용을 확인하는 중입니다.", 0, 1));
           const decision = await requestAutosaveDecision(autosave);
           if (!active) return;
           if (decision === "resume") {
+            // 이전 작업을 골랐으므로 주소에 남은 AI 작업은 열지 않는다. 새로고침해도 다시 묻지 않게 함께 지운다.
+            clearUrlAiJobId();
             if (await applyAutosave(autosave)) autosaveExpectedUpdatedAt = autosave.updatedAt;
             return;
           }
-          await clearAutosaveDraft(mode).catch((error) => console.error(error));
-          if (!active) return;
         }
+        // 새 테마로 시작한다. 기존 레코드는 첫 실제 변경이 저장될 때 expectedUpdatedAt 조건으로 한 번에 교체하며,
+        // 아무것도 바꾸지 않고 나가면 그대로 둔다.
+        autosaveExpectedUpdatedAt = autosave.updatedAt;
+        deferredReplacement = true;
       }
 
       if (!payload) {
@@ -242,7 +246,7 @@ export function useEditorBootstrap({
       if (!resumeToken) void clearRecoveryDraft(mode).catch((error) => console.error(error));
       const requiresSystemTemplateLoad = Boolean(payload.systemTemplateId || (payload.sourceSystemTemplateId && payload.systemTemplateBundleId));
       // 내 템플릿도 최종 초안을 적용할 때까지 ready를 미룬다. 먼저 열면 기본 테마가 잠깐 보인다.
-      setInitialLoadState(requiresSystemTemplateLoad
+      setInitialLoadState(payload.aiJobId ? { status: "loading", message: "AI 테마를 불러오는 중이에요." } : requiresSystemTemplateLoad
         ? createInitialLoadProgress("템플릿 정보를 확인하는 중입니다.", 0, 3)
         : payload.userTemplateId ? { status: "loading", message: "내 템플릿을 불러오는 중입니다." } : { status: "ready" });
       // 탭 잠금과 복원 결정을 모두 지난 새 시작에서만 준비물을 빌린다.
@@ -261,7 +265,12 @@ export function useEditorBootstrap({
         activeSystemTemplate: null,
         systemTemplateBundleId: payload.systemTemplateBundleId ?? null,
         sourceSystemTemplateBundleId: null,
+        ...(payload.aiJobId ? { aiProject: null } : {}),
       });
+      if (payload.aiJobId) {
+        onAiJobStart?.(payload.aiJobId, { replacesRecentWork: deferredReplacement });
+        return;
+      }
 
       for (let restarts = 0; ; restarts += 1) {
         let authChanged = false;
@@ -494,7 +503,9 @@ export function useEditorBootstrap({
         if (active && deferredReplacement) {
           setNotice({ tone: "warning", message: "이 템플릿을 변경하면 기존 최근 작업이 새 작업으로 교체됩니다." });
         }
-        if (active) onAutosaveArmed(autosaveExpectedUpdatedAt);
+        if (!active) return;
+        if (deferredReplacement) onAutosaveArmed(autosaveExpectedUpdatedAt, true);
+        else onAutosaveArmed(autosaveExpectedUpdatedAt);
       });
     return () => {
       active = false;
@@ -502,7 +513,7 @@ export function useEditorBootstrap({
       // 버려질 복원이 로딩·오류 표시와 전송 차단을 남기지 않게 한다(끝난 세션에는 아무 일도 없다).
       restoreSession?.cancel();
     };
-  }, [isActiveUserTemplate, beginAiRestore, enabled, hydratePreviewUploads, mode, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
+  }, [isActiveUserTemplate, beginAiRestore, enabled, hydratePreviewUploads, mode, onAiJobStart, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
     requestAutosaveDecision, resumeToken, roleDraftEnabled, setInitialLoadState, setNotice, systemVariantTimeoutMs,
   ]);
 }
@@ -595,12 +606,6 @@ async function mergeCounterpartSystemVariant({
 function withoutEditorBaseline(template: ActiveSystemTemplate | null | undefined): ActiveSystemTemplate | null {
   if (!template?.roleMerge) return template ?? null;
   return { ...template, roleMerge: { ...template.roleMerge, editorBaseline: undefined } };
-}
-
-function isPageReload() {
-  if (typeof performance === "undefined") return false;
-  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-  return navigation?.type === "reload";
 }
 
 function createInitialLoadProgress(message: string, current: number, total: number, detail?: string): InitialLoadState {

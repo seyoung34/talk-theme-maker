@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { clearUrlAiJobId } from "@/components/project/aiJobUrl";
 
 type ExitSaveState = "idle" | "saving" | "error";
 
@@ -73,6 +74,8 @@ export function useEditorExitGuard({
         return;
       }
       // 저장할 내용이 있는 상태에서 사용자가 실제로 뒤로가기를 눌렀다. 가드를 다시 장전하고 확인창을 띄운다.
+      // 가드 아래 엔트리의 주소에는 이미 연 `?aiJob`이 남아 있을 수 있다. 되살리면 새로고침이 AI 원본을 다시 연다.
+      clearUrlAiJobId();
       window.history.pushState({ kakaoThemeEditorExitGuard: true }, "", window.location.href);
       setExitSaveState("idle");
       setExitConfirmOpen(true);

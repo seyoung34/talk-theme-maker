@@ -128,7 +128,7 @@ export function useAiResultApply({
     async (
       rawManifest: unknown,
       files: ReadonlyMap<string, Blob>,
-      options?: { name?: string; thread?: AiThreadEntry[]; prompt?: string; quality?: number; overwriteRoles?: readonly CanonicalRole[] },
+      options?: { name?: string; thread?: AiThreadEntry[]; prompt?: string; quality?: number; overwriteRoles?: readonly CanonicalRole[]; /** 적용한 직후 저장하지 않는다. 첫 수정 전까지 기존 최근 작업을 남겨 둘 때 쓴다. */ skipAutosave?: boolean },
     ): Promise<ApplyEngineResultOutcome> => {
       if (!roleDraftEnabled) return { ok: false, reason: "disabled" };
       if (isBusy() || applyingRef.current) return { ok: false, reason: "busy" };
@@ -174,7 +174,7 @@ export function useAiResultApply({
           ? { manifest: assembled.manifest, files }
           : null;
 
-        const issues = await flushIssue(flushAutosave, saveFailed);
+        const issues = options?.skipAutosave ? undefined : await flushIssue(flushAutosave, saveFailed);
         if (issues) return { ok: false, reason: "autosave", applied: true, issues };
         return { ok: true, summary: assembled.summary };
       } finally {

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { aiJobEditPath } from "@/components/project/aiJobUrl";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
@@ -31,7 +32,7 @@ export default function AiHistoryList() {
       {item.thumbnailUrl ? <Image unoptimized src={item.thumbnailUrl} alt="" width={72} height={72} className="mb-2 h-18 w-18 rounded-lg object-contain" /> : null}
       <h3 className="break-words font-semibold">{item.titleKo?.trim() || (item.concept.trim() ? "AI 테마" : "이전 AI 테마")}</h3><p className="mt-1 break-words text-sm text-tt-ink-soft">{item.concept}</p>
       <p className="mt-2 text-xs text-tt-ink-muted">{new Date(item.createdAt).toLocaleDateString("ko-KR")} · {item.cleanupState === "deleted" ? "삭제됨" : ({ settled:"완료", running:"생성 중", reserved:"대기 중", refunded:"종료", reconciling:"확인 중" } as Record<string,string>)[item.status] || "확인 중"}</p>
-      {item.engineJobId && item.cleanupState !== "deleted" ? <Link className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={`/edit?aiJob=${encodeURIComponent(item.engineJobId)}`}>이어서 편집</Link> : null}
+      {item.engineJobId && item.cleanupState !== "deleted" ? <Link className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4" href={aiJobEditPath(item.engineJobId)}>이어서 편집</Link> : null}
     </li>)}</ul>
     {busy ? <p role="status" className="mt-3 text-sm">불러오는 중</p> : cursor ? <button className="mt-4 min-h-11 rounded-xl border border-tt-line-strong px-4 text-sm font-semibold" onClick={() => void load(cursor)}>더 보기</button> : null}
   </section>;

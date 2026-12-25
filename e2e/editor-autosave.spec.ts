@@ -5,7 +5,10 @@ import {
   uploadSlotImage,
   waitForEditorReady,
 } from "./fixtures/editor";
-import { templateCard } from "./fixtures/gallery";
+import { openGalleryWithUserTemplate, startButton, templateCard } from "./fixtures/gallery";
+
+const resumeHeading = "편집하던 테마가 있어요";
+const restoredNotice = "이전 편집을 이어서 열었어요";
 
 /**
  * UX-001 / SQ-20~25 — 저장하지 않은 편집 상태의 자동 저장과 복구.
@@ -25,7 +28,6 @@ test.describe("편집기 자동 저장", () => {
     await input.press("Enter");
     await expectAutosaveSaved(page);
     await page.reload();
-    await page.getByRole("button", { name: "이어서 편집", exact: true }).click();
     await waitForEditorReady(page);
     await expect(page.getByRole("button", { name: "이름 자동 저장", exact: true }).filter({ visible: true })).toBeVisible();
   });
@@ -43,11 +45,10 @@ test.describe("편집기 자동 저장", () => {
 
     await page.reload();
 
-    // 자동으로 덮어쓰지 않고 반드시 묻는다. 이 확인 자체가 SQ-23의 계약이다.
-    await expect(page.getByRole("heading", { name: "이어서 편집할까요?" })).toBeVisible();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
-
+    // 새로고침은 하던 작업을 계속하겠다는 뜻이다. 묻지 않고 복원한 뒤 알린다.
     await waitForEditorReady(page);
+    await expect(page.getByText(restoredNotice).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: resumeHeading })).toHaveCount(0);
 
     const after = await readRenderedUploadImage(page);
     expect(after).toEqual(before);
@@ -69,6 +70,7 @@ test.describe("편집기 자동 저장", () => {
     const recentWorkCard = templateCard(page, "최근 작업");
     await expect(recentWorkCard).toBeVisible();
     await recentWorkCard.click();
+    await page.getByRole("dialog").getByRole("button", { name: "이어서 편집" }).click();
     await expect(page).toHaveURL(/\/edit$/);
     await waitForEditorReady(page);
 
@@ -76,49 +78,60 @@ test.describe("편집기 자동 저장", () => {
     expect(restored.rgb).toEqual([...uploaded.rgb]);
   });
 
-  test("새로 시작을 고르면 초안이 지워지고 프롬프트가 다시 뜨지 않는다", async ({ page }) => {
+  test("새 테마로 시작하면 첫 편집이 저장될 때 최근 작업을 교체한다", async ({ page }) => {
     await page.goto("/edit");
     await waitForEditorReady(page);
     await uploadSlotImage(page, { name: "e2e-discard.png", rgb: [30, 120, 240] });
     await expectAutosaveSaved(page);
 
-    await page.reload();
-    await page.getByRole("button", { name: "새로 시작" }).click();
-
+    await openGalleryWithUserTemplate(page, "교체할 템플릿");
+    await templateCard(page, "교체할 템플릿").click();
+    await startButton(page).click();
+    await page.getByRole("button", { name: "새 테마로 시작" }).click();
     await waitForEditorReady(page);
-    await expect(page.getByText("e2e-discard.png")).toHaveCount(0);
+    await uploadSlotImage(page, { name: "e2e-replacement.png", rgb: [200, 60, 60] });
+    // "저장됨" 배지는 이전 작업의 저장 때문에 이미 떠 있다. debounce(2.5초)가 끝나 새 내용이 저장될 때까지 기다린다.
+    await page.waitForTimeout(3_500);
+    await expectAutosaveSaved(page);
 
     await page.reload();
     await waitForEditorReady(page);
-    await expect(page.getByRole("button", { name: "이어서 편집" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: resumeHeading })).toHaveCount(0);
+    expect((await readRenderedUploadImage(page)).rgb).toEqual([200, 60, 60]);
   });
 
-  test("닫기를 누르면 결정 없이 나가고, 초안은 남아 있어 다음에 다시 물어본다", async ({ page }) => {
+  test("확인창을 닫거나 ESC를 누르면 보던 미리보기로 돌아가고, 최근 작업은 남는다", async ({ page }) => {
     await page.goto("/edit");
     await waitForEditorReady(page);
     await uploadSlotImage(page, { name: "e2e-close-dialog.png", rgb: [90, 40, 210] });
     await expectAutosaveSaved(page);
 
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "이어서 편집할까요?" })).toBeVisible();
+    await openGalleryWithUserTemplate(page, "확인창 템플릿");
+    await templateCard(page, "확인창 템플릿").click();
+    const start = startButton(page);
+    const conflict = page.getByRole("dialog", { name: resumeHeading });
+    await start.click();
+    await conflict.getByRole("button", { name: "닫기" }).click();
+    await expect(conflict).toHaveCount(0);
+    await start.click();
+    await expect(conflict).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(conflict).toHaveCount(0);
+    await expect(start).toBeVisible();
+    await expect(page).toHaveURL(/\/template/);
 
-    // resume도 discard도 아니다 — 결정을 미루고 이전 화면으로 나간다.
-    await page.getByRole("button", { name: "닫기 (결정하지 않고 나가기)" }).click();
-    await expect(page).toHaveURL(/\/template$/);
-
-    // 초안이 지워지지 않았으므로 다시 들어오면 같은 질문을 다시 띄운다.
-    await page.goto("/edit");
-    await expect(page.getByRole("heading", { name: "이어서 편집할까요?" })).toBeVisible();
-    await page.getByRole("button", { name: "이어서 편집" }).click();
+    // 결정을 미뤘으므로 최근 작업은 그대로다.
+    await start.click();
+    await conflict.getByRole("button", { name: "이어서 편집" }).click();
     await waitForEditorReady(page);
 
     const restored = await readRenderedUploadImage(page);
     expect(restored.rgb).toEqual([90, 40, 210]);
   });
 
-  test("아무것도 편집하지 않으면 이어하기 프롬프트를 만들지 않는다", async ({ page }) => {
+  test("아무것도 편집하지 않으면 최근 작업을 만들지 않는다", async ({ page }) => {
     // 템플릿 로드와 배경 hydration을 사용자 변경으로 세면, 열어만 두고 나간 사용자에게도
-    // 프롬프트가 떠서 신뢰를 잃는다. 코드리뷰에서 실제로 발견됐던 회귀다.
+    // 복원 안내와 확인창이 떠서 신뢰를 잃는다. 코드리뷰에서 실제로 발견됐던 회귀다.
     await page.clock.install();
     await page.goto("/edit");
     await waitForEditorReady(page);
@@ -127,7 +140,7 @@ test.describe("편집기 자동 저장", () => {
     await page.reload();
 
     await waitForEditorReady(page);
-    await expect(page.getByRole("button", { name: "이어서 편집" })).toHaveCount(0);
+    await expect(page.getByText(restoredNotice)).toHaveCount(0);
   });
 
   test("내 템플릿으로 저장하면 자동 저장 초안을 정리한다", async ({ page }) => {
@@ -145,7 +158,7 @@ test.describe("편집기 자동 저장", () => {
 
     await page.reload();
     await waitForEditorReady(page);
-    await expect(page.getByRole("button", { name: "이어서 편집" })).toHaveCount(0);
+    await expect(page.getByText(restoredNotice)).toHaveCount(0);
   });
 
   test("최근 작업은 내 템플릿 최상단에서 계속할 수 있다", async ({ page }) => {
@@ -163,6 +176,12 @@ test.describe("편집기 자동 저장", () => {
     await expect(recentWorkCard).toBeVisible();
     await expect(recentWorkCard.getByText("자동 저장", { exact: true })).toBeVisible();
     await recentWorkCard.click();
+
+    // 다른 카드와 같이 미리보기를 먼저 보이고, 거기서 이어서 편집한다.
+    const preview = page.getByRole("dialog");
+    await expect(preview).toBeVisible();
+    await expect(page).toHaveURL(/\/template/);
+    await preview.getByRole("button", { name: "이어서 편집" }).click();
 
     await expect(page).toHaveURL(/\/edit$/);
     await waitForEditorReady(page);
@@ -188,9 +207,9 @@ test.describe("편집기 자동 저장", () => {
 
     await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
     await templateCard(page, "저장본 미리보기").click();
-    await page.getByRole("button", { name: "Android 편집 계속하기" }).click();
-    await expect(page.getByRole("heading", { name: "최근 작업이 있어요" })).toBeVisible();
-    await page.getByRole("button", { name: "새로 시작" }).click();
+    await startButton(page).click();
+    await expect(page.getByRole("heading", { name: resumeHeading })).toBeVisible();
+    await page.getByRole("button", { name: "새 테마로 시작" }).click();
     await waitForEditorReady(page);
 
     // 아무것도 바꾸지 않고 나왔으므로 replace 의도는 아직 실행되지 않아야 한다.

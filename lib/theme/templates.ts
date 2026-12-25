@@ -79,6 +79,8 @@ export type ThemeStartPayload = {
    * 같은 탭의 메모리에 둔 준비물(`templateStartHandoff`)을 찾는 일회성 ID. 1회성 payload에만 있고 편집 세션에는 남기지 않는다.
    */
   handoffId?: string;
+  /** 서버 AI 이력에서 시작했다. 같은 작업을 가리키는 `/edit?aiJob=` 진입에서만 유효하며 편집 세션에는 남기지 않는다. */
+  aiJobId?: string;
 };
 
 export type ThemeSlotCandidate = {

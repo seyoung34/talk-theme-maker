@@ -44,7 +44,7 @@ function setupEditor() {
   const spies = {
     hydratePreviewUploads: vi.fn(async () => ({})),
     onRecoveryRestored: vi.fn(),
-    requestAutosaveDecision: vi.fn(async () => "discard" as const),
+    requestAutosaveDecision: vi.fn(async () => "replace" as const),
     onAutosaveArmed: vi.fn(),
     onAutosaveRestored: vi.fn(),
   };
