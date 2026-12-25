@@ -199,7 +199,7 @@ New tables must grant `service_role` explicitly. It inherits only `REFERENCES`, 
 at the table grant — before RLS is consulted. Verify RLS by querying PostgREST directly rather than
 through the UI, so "the screen hides it" is not mistaken for "the database blocks it".
 
-Testing/lint setup: Vitest (`vitest.config.ts`, happy-dom env, `@/` alias, setup in `vitest.setup.ts`) with `@testing-library/react`; Playwright (`playwright.config.ts`, specs in `e2e/`, `e2e/**` excluded from Vitest); ESLint 9 flat config (`eslint.config.mjs`). `scripts/**` are Node-only and excluded from lint. All are devDependencies (no bundle/edge impact).
+Testing/lint setup: Vitest (`vitest.config.ts`; `*.test.tsx` runs in happy-dom and `*.test.ts`/`.mjs` in node — put `// @vitest-environment happy-dom` on the first line of a `.ts` test that needs the DOM or covers a `typeof window` branch; `@/` alias, setup in `vitest.setup.ts`) with `@testing-library/react`; Playwright (`playwright.config.ts`, specs in `e2e/`, `e2e/**` excluded from Vitest); ESLint 9 flat config (`eslint.config.mjs`). `scripts/**` are Node-only and excluded from lint. All are devDependencies (no bundle/edge impact).
 
 Next 15 uses `./.next/types/routes.d.ts` for generated route types in this project; keep `next-env.d.ts` on that path.
 

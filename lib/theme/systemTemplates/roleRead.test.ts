@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSystemRoleDraft } from "@/lib/theme/role/systemStore/draft";
 import * as projection from "@/lib/theme/role/systemStore/projection";

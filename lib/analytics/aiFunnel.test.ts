@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from "vitest";
 import { createFirstPreviewReporter, createRevisionResultReporter, trackAiInteraction, trackAiResultAppliedOnce, trackAiExportStarted, trackAiGenerationStarted } from "./aiFunnel";
 import { trackAnalyticsEvent } from "./ga4";

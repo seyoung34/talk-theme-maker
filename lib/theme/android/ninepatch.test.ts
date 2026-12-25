@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { collectInvalidBorderPixels, defaultMarkers, exportNinePatch, parseMarkers, parsePlainImage, shrinkFixed, type BorderPixels } from "@/lib/theme/android/ninepatch";
 
