@@ -64,6 +64,8 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
     if (list && scrollPosition.current.key === selectionKey) list.scrollTop = scrollPosition.current.top;
   }, [selectionKey]);
   const { mode: mobileSheetMode, setMode: setMobileSheetMode, snap: mobileSheetSnap, setSnap: setMobileSheetSnap, dragging: mobileSheetDragging, setDragging: setMobileSheetDragging, raised: mobileSheetRaised, actionRailVisible: mobileActionRailVisible, previewClearance: mobilePreviewClearance, previewAreaRef: mobilePreviewAreaRef } = sheet;
+  // 접힌 시트는 AI를 쓰던 중에도 섹션 레일을 보인다. 레일에서 고르면 그 섹션의 편집으로 넘어간다.
+  const sectionRailVisible = mobileSheetMode === "edit" || mobileSheetSnap === "collapsed";
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
       <MobileEditActionBar
@@ -125,17 +127,18 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
             {isSignedIn ? <AiSidePanel {...aiSidePanelProps} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { clearPreview(); setMobileSheetMode("edit"); }} /> : aiLoginRequired}
           </MobileAiSheetContent>
         </div> : null}
-        {mobileSheetMode === "edit" ? <>
+        {sectionRailVisible ? <>
         <div className="relative z-20 shrink-0 bg-tt-surface">
           <MobileSectionNav
             activeSection={activeSection}
             slots={authoringSlots}
-            onSelectSection={selectSection}
+            onSelectSection={(section) => { setMobileSheetMode("edit"); selectSection(section); }}
             localReview={
               showLocalReview
                 ? {
                     active: localReviewOpen,
                     onSelect: () => {
+                      setMobileSheetMode("edit");
                       setLocalReviewOpen(true);
                       setMobileSheetSnap((current) => (current === "collapsed" ? "half" : current));
                     },

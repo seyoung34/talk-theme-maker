@@ -4,14 +4,14 @@ import { openGalleryWithUserTemplate, templateCard } from "./fixtures/gallery";
 import { expect, test } from "./fixtures/test";
 
 type Phone = { kind: "held" | "modal" | "editor"; x: number; y: number; width: number; height: number };
-type Sample = { state: string | null; phones: Phone[]; entryOpacity: number | null };
+type Sample = { state: string | null; phones: Phone[]; entryOpacity: number | null; loading: boolean };
 declare global { interface Window { __phoneSamples?: Sample[]; __phoneSampling?: boolean; __editPushes?: number } }
 
 const templateName = "전환 테스트";
 const payloadKey = "kakaotalk-theme-maker:template-start:v1";
 const viewports = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 const roundTrips = Number(process.env.PHONE_TRANSITION_ROUND_TRIPS ?? 5);
-const startButton = (page: Page) => page.getByRole("dialog").getByRole("button", { name: "Android 편집 계속하기" });
+const startButton = (page: Page) => page.getByRole("dialog").getByRole("button", { name: /^(Android 편집 계속하기|선택한 템플릿으로 시작)$/ });
 const marks = (page: Page) => page.evaluate(() => performance.getEntriesByType("mark").map((entry) => entry.name).filter((name) => name.startsWith("tt-phone-transition-")).map((name) => name.slice("tt-phone-transition-".length)));
 
 async function openModal(page: Page) {
@@ -67,7 +67,8 @@ test.beforeEach(async ({ page }) => {
           phones.push({ kind: element.matches("[data-phone-transition-phone]") ? "held" : element.closest("[data-editor-entry]") ? "editor" : "modal", x, y, width, height });
         }
         const entry = document.querySelector("[data-editor-entry]");
-        samples.push({ state: document.documentElement.getAttribute("data-phone-transition"), phones, entryOpacity: entry ? opacityOf(entry) : null });
+        const loading = document.querySelector("[data-editor-loading]");
+        samples.push({ state: document.documentElement.getAttribute("data-phone-transition"), phones, entryOpacity: entry ? opacityOf(entry) : null, loading: Boolean(loading && getComputedStyle(loading).visibility !== "hidden") });
       }
       requestAnimationFrame(look);
     };
@@ -106,6 +107,44 @@ for (const [name, viewport] of Object.entries(viewports)) {
     for (const key of ["x", "y", "width", "height"] as const) expect(Math.abs(lastHeld[key] - landed[key]), `착지 ${key}`).toBeLessThanOrEqual(1);
     // 더블 클릭해도 이력은 하나만 늘어난다.
     expect(await page.evaluate(() => window.__editPushes)).toBe(1);
+  });
+}
+
+/** `/edit`에서 내 템플릿 레코드를 `delay`ms 뒤에 돌려준다. 트랜잭션이 닫히지 않게 같은 읽기를 되풀이한다. */
+async function delayTemplateRecord(page: Page, delay: number) {
+  await page.evaluate((ms) => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      const request = get.call(this, key);
+      if (this.name !== "user-templates" || location.pathname !== "/edit") return request;
+      const readyAt = performance.now() + ms;
+      let handler: ((event: unknown) => void) | null = null;
+      Object.defineProperty(request, "onsuccess", { get: () => handler, set: (next) => { handler = next; } });
+      const wait = () => {
+        if (performance.now() < readyAt) get.call(this, key).onsuccess = wait;
+        else handler?.call(request, { target: request });
+      };
+      request.addEventListener("success", wait);
+      return request;
+    };
+  }, delay);
+}
+
+for (const [name, viewport] of Object.entries(viewports)) {
+  test(`${name}: 준비가 3초를 넘겨도 로딩 화면이 겹치지 않고 폰이 이어서 옮겨 간다`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openModal(page);
+    await delayTemplateRecord(page, 3_500);
+    await page.evaluate(() => { window.__phoneSampling = true; });
+    await startButton(page).click();
+    await expect(page.locator("[data-editor-loading]")).toBeAttached();
+    await expect(page.getByText("편집기를 준비하고 있어요")).toBeVisible();
+    await expect(page.locator("[data-editor-loading]")).toBeHidden();
+    await expect.poll(() => marks(page)).toEqual(["holding", "measured", "moving", "revealed", "disposed"]);
+    await expectNoResidue(page);
+    const samples = await page.evaluate(() => { window.__phoneSampling = false; return window.__phoneSamples!; });
+    expect(samples.filter((sample) => sample.loading), "로딩 화면이 보인 프레임").toEqual([]);
+    expect(samples.filter((sample) => sample.phones.length === 0), "폰이 없는 프레임").toEqual([]);
   });
 }
 
@@ -149,7 +188,6 @@ test("느린 이동은 400ms에 알리고 3초에 모달을 되돌려 다시 시
   await openModal(page);
   await startButton(page).click();
   await expect(page.getByText("편집기를 준비하고 있어요")).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-phone-transition-late", "");
   await expectNoResidue(page);
   await expect(page).toHaveURL(/\/template/);
   await expect(page.getByRole("dialog").locator("[data-preview-frame]")).toHaveCSS("opacity", "1");

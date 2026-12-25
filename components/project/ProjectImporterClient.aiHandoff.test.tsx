@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aiStartHandoffKey, writeAiStartHandoff } from "@/components/project/aiStartHandoff";
@@ -131,7 +131,6 @@ vi.mock("@/components/project/MobileScaledPreview", () => ({
   MobileScaledPreview: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/components/project/MobileEditActionRail", () => ({ MobileEditActionRail: () => null }));
-vi.mock("@/components/project/MobileSectionNav", () => ({ MobileSectionNav: () => null }));
 vi.mock("@/components/project/MobileGroupSlotList", () => ({ MobileGroupSlotList: () => null }));
 vi.mock("@/components/project/ProjectGroupRail", () => ({ ProjectGroupRail: () => null }));
 vi.mock("@/components/project/ProjectSectionRail", () => ({
@@ -141,7 +140,9 @@ vi.mock("@/components/project/ProjectSectionRail", () => ({
   },
 }));
 vi.mock("@/components/project/MobileEditSheet", () => ({
-  MobileEditSheet: ({ snap, children }: { snap: string; children: ReactNode }) => <div data-testid="sheet" data-snap={snap}>{children}</div>,
+  MobileEditSheet: ({ snap, onSnapChange, children }: { snap: string; onSnapChange: (snap: string) => void; children: ReactNode }) => (
+    <div data-testid="sheet" data-snap={snap}><button type="button" onClick={() => onSnapChange(snap === "collapsed" ? "half" : "collapsed")}>시트 여닫기</button>{children}</div>
+  ),
   mobileSheetHeight: { collapsed: "0px", half: "0px", full: "0px" },
 }));
 vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
@@ -228,6 +229,31 @@ describe("ProjectImporterClient AI handoff", () => {
     expect(screen.queryByRole("button", { name: "편집 패널로 돌아가기" })).toBeNull();
     renderResult.rerender(<ProjectImporterClient mode="user" />);
     expect(harness.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("AI를 쓰다 시트를 접으면 섹션 레일이 보이고, 섹션을 고르면 그 편집으로 넘어간다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_AI_SETTINGS_ENABLED", "1");
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    harness.viewport = "mobile";
+    await renderReadyEditor();
+    const rail = () => screen.queryByRole("navigation", { name: "화면 선택" });
+    const toggleSheet = () => fireEvent.click(screen.getByRole("button", { name: "시트 여닫기" }));
+    const aiButton = screen.getByRole("button", { name: "AI 열기" });
+    expect(aiButton.querySelector("svg.lucide-sparkles")).not.toBeNull();
+    fireEvent.click(aiButton);
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-snap", "half");
+    expect(rail()).toBeNull();
+    toggleSheet();
+    expect(rail()).not.toBeNull();
+    // 고르지 않고 다시 올리면 쓰던 AI 패널이 이어진다.
+    toggleSheet();
+    expect(rail()).toBeNull();
+    toggleSheet();
+    fireEvent.click(screen.getByRole("button", { name: "채팅방" }));
+    expect(screen.getByRole("button", { name: "채팅방" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("sheet")).toHaveAttribute("data-snap", "collapsed");
+    toggleSheet();
+    expect(rail()).not.toBeNull();
   });
 
   it("returns to AI without opening export after login recovery", async () => {

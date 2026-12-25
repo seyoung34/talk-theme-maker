@@ -78,6 +78,23 @@ describe("mergeSystemVariantViews: 이미지 — 같은 에셋·큰 정사각 �
     expect(merged.conflicts).toEqual([]);
   });
 
+  it("variant마다 따로 저장된 같은 파일은 경로와 catalog 에셋 id가 달라도 같은 그림이다", () => {
+    const copy = (platform: ThemePlatform, id: string, change: object = {}) => {
+      const side = withRef(platform, role, { id, storagePath: `system-templates/${platform}/${id}.png`, catalog: { assetId: `template:${id}`, revision: 1, variantKey: "canonical" }, size: { width: 1080, height: 2340 } });
+      Object.assign(side.view.remoteUploadRefs[slotId(role, platform)]![0]!, { fileName: "background.png", size: 48_213 }, change);
+      return side;
+    };
+    const merged = merge(copy("android", "a"), copy("ios", "i"));
+    expect(merged.conflicts).toEqual([]);
+    expect(merged.needsResize).toEqual([]);
+    expect(merged.roleDraft.remoteUploadRefs[role]?.map((entry) => entry.id)).toEqual(["a"]);
+
+    // 이름만 같고 바이트 수가 다르거나, 한쪽만 잘라 쓴 그림은 다른 그림이다.
+    for (const change of [{ size: 48_214 }, { imageEdit: { originalName: "o.png", originalSize: 9, editedAt: 1, state: {} } }]) {
+      expect(merge(copy("android", "a"), copy("ios", "i", change)).conflicts).toHaveLength(1);
+    }
+  });
+
   it("둘 다 정사각이고 반대 쪽이 크면 반대 이미지가 정본이다(업로드·선택까지 한 단위) + needsResize", () => {
     const file = new File(["x"], "i.png", { type: "image/png" });
     const merged = merge(

@@ -60,6 +60,7 @@ import type { PreviewReadySignal } from "@/components/project/hooks/usePreviewRe
 import { useEditorPreviewModel } from "@/components/project/hooks/useEditorPreviewModel";
 import { useEditorSessionPersistence } from "@/components/project/hooks/useEditorSessionPersistence";
 import { useInteractionAnalytics } from "@/components/project/hooks/useInteractionAnalytics";
+import { platformSwitchMergeMessage } from "@/components/project/systemTemplateMergeNotice";
 import { useLatestCallback } from "@/components/project/hooks/useLatestCallback";
 import { useMaterializationTracker } from "@/components/project/hooks/useMaterializationTracker";
 import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAssetUploads";
@@ -198,6 +199,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const { aiProject, aiProjectRef, changeAiProject, aiPreview, aiJob } = bridge;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const { setSelectedSlotId } = nav;
+  const carriedNoticeRef = useRef<string | undefined>(undefined);
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
     if (showPlatformToggle) saveLastPlatform(next);
     // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
@@ -206,7 +208,13 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setPendingBubbleCopy(null);
     setBubbleBuilderOpen(false);
     setCandidateOpen(false);
-  }, [setSelectedSlotId, showPlatformToggle]);
+    // 같은 템플릿에서 오갈 때마다 되풀이하지 않는다.
+    const carried = !isAdminMode && !activeUserTemplate && activeSystemTemplate && carriedNoticeRef.current !== activeSystemTemplate.id
+      ? platformSwitchMergeMessage(activeSystemTemplate.roleMerge, next) : null;
+    if (!carried) return;
+    carriedNoticeRef.current = activeSystemTemplate?.id;
+    setNotice({ tone: "info", message: carried });
+  }, [activeSystemTemplate, activeUserTemplate, isAdminMode, setNotice, setSelectedSlotId, showPlatformToggle]);
   const { roleDraft, seedRoleDraft, getRoleDraft, getSwitchBlock, switchPlatform } = useRoleEditorState({
     enabled: roleDraftEnabled,
     platform,

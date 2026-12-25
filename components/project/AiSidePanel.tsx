@@ -293,7 +293,7 @@ export function AiSidePanel({
       onScroll={onScrollActivity}
     >
       {consentDialog}
-      {presentation === "mobile" && isGenerating ? <div role="status" className="sticky top-0 z-20 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs font-bold text-tt-ink">{downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}</div> : null}
+      {presentation === "mobile" && isGenerating ? <div role="status" className="sticky top-0 z-20 mb-3 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs font-bold text-tt-ink">{downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}</div> : null}
 
       {canRevise && <AiThread versions={aiProject?.versions} onVersion={v => { if (aiProject) aiJob.resumeRevision(aiProject.jobId, v.revisionId, v.baseManifestRevision, v.chargedCredits); }} entries={aiJob.thread.length ? aiJob.thread : aiProject?.thread ?? (submittedRequest ? [{ id: "initial", at: submittedRequest.createdAt, kind: "user", text: submittedRequest.concept }] : [])} />}
 

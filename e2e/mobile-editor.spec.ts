@@ -27,6 +27,59 @@ test.describe("모바일 편집기", () => {
     await page.getByRole("dialog").getByRole("button", { name: "로그인" }).click();
     await expect(page).toHaveURL(/\/login\?returnTo=%2Ftemplate/);
   });
+  test("AI 패널을 접으면 섹션 레일이 보이고, 고른 섹션의 편집으로 이어진다", async ({ page }) => {
+    test.skip(process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED?.trim() !== "1" || process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED?.trim() !== "1", "AI 진입을 켠 빌드에서만 실행한다.");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/edit");
+    const ai = page.getByRole("button", { name: "AI 열기" }).first();
+    await expect(ai.locator("svg.lucide-sparkles")).toBeVisible();
+    expect(await ai.evaluate((element: HTMLElement) => Math.min(element.offsetWidth, element.offsetHeight))).toBeGreaterThanOrEqual(44);
+    await ai.click();
+    const rail = page.getByRole("navigation", { name: "화면 선택" });
+    await expect(rail).toHaveCount(0);
+    await page.getByRole("button", { name: "편집 패널 접기" }).click();
+    const chatroom = rail.getByRole("button", { name: "채팅방", exact: true });
+    await expect(chatroom).toBeVisible();
+    await expect.poll(async () => { const box = (await chatroom.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(844 - 12);
+    if (process.env.PHONE_TRANSITION_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.PHONE_TRANSITION_SCREENSHOT_DIR}/mobile-ai-collapsed.png` });
+    await chatroom.click();
+    await expect(chatroom).toHaveAttribute("aria-current", "page");
+    await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
+    await expect(rail).toBeVisible();
+    await expect(page.getByRole("button", { name: "말풍선", exact: true })).toBeVisible();
+  });
+  test("AI 생성 대기 중에 요청 말풍선과 상태 박스가 떨어져 있고, 폰 그림자가 시트 위에서 잘리지 않는다", async ({ page }) => {
+    test.skip(process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED?.trim() !== "1" || process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED?.trim() !== "1", "AI 진입을 켠 빌드에서만 실행한다.");
+    await page.route("**/api/session", (route) => route.fulfill({ json: { user: { id: "admin-e2e", email: "admin@example.test" }, isAdmin: true } }));
+    await page.route("**/api/ai/config**", (route) => route.fulfill({ json: { canRevise: true, engineConfigured: true, engineHost: null, billing: null } }));
+    await page.route("**/api/ai/consent", (route) => route.fulfill({ json: { consented: true, version: "e2e" } }));
+    await page.route("**/api/ai/jobs", (route) => route.fulfill({ json: { jobId: "job-e2e", created: true } }));
+    await page.route("**/api/ai/jobs/job-e2e**", (route) => route.fulfill({ json: { id: "job-e2e", status: "queued", done: false, steps: [], issues: [] } }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/edit");
+    await page.getByRole("button", { name: "AI 열기" }).first().click();
+    await page.getByRole("textbox", { name: "테마 컨셉" }).fill("삐뚤빼뚤한 손그림 일러스트 느낌의 강아지 테마");
+    await page.getByRole("button", { name: "생성 요청" }).click();
+    const progress = page.getByRole("region", { name: "생성 진행 상태" });
+    await expect(progress).toBeVisible();
+    // 시트가 움직이는 중이라 위치는 한 번에 읽는다.
+    const gaps = await page.locator(".tt-ai-drawer-mobile").evaluate((drawer) => {
+      const box = (selector: string) => drawer.querySelector(selector)!.getBoundingClientRect();
+      const [pinned, bubble, progress] = [box(":scope > [role=status]"), box(".tt-ai-request-bubble"), box(".tt-ai-agent")];
+      return [bubble.top - pinned.bottom, progress.top - bubble.bottom];
+    });
+    expect(Math.min(...gaps)).toBeGreaterThan(11);
+    // 폰 아래 끝은 미리보기 상자의 끝과 같다. 그 사이의 어떤 상자도 그림자를 자르면 안 된다.
+    const clipping = await page.locator("[data-preview-frame]:visible").evaluate((frame) => {
+      const found: string[] = [];
+      for (let node = frame.parentElement; node && !node.hasAttribute("data-editor-preview-area"); node = node.parentElement) {
+        if (getComputedStyle(node).overflowY !== "visible") found.push(node.className);
+      }
+      return found;
+    });
+    expect(clipping).toEqual([]);
+    if (process.env.PHONE_TRANSITION_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.PHONE_TRANSITION_SCREENSHOT_DIR}/mobile-ai-waiting.png` });
+  });
   test("full 시트에서 한 번에 프리뷰로 돌아간다", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/edit");
