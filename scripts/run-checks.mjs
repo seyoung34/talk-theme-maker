@@ -23,9 +23,12 @@ export function scriptArgs(scripts, name) {
 
 /** 경고 기준은 ci.yml 한 곳에서만 관리한다. */
 export function maxWarnings(workflow) {
-  const value = workflow.match(/eslint \. --max-warnings (\d+)/)?.[1];
-  if (!value) throw new Error("ci.yml에서 --max-warnings 기준을 찾지 못했습니다.");
-  return value;
+  const pattern = /^[ \t]*(?:-[ \t]+)?run:[ \t]+npx[ \t]+eslint[ \t]+\.[ \t]+--max-warnings[ \t]+(\d+)[ \t]*(?:#.*)?$/gm;
+  const matches = [...workflow.matchAll(pattern)];
+  if (matches.length !== 1) {
+    throw new Error(`ci.yml에 ESLint --max-warnings 실행 행이 1개 필요합니다. 발견한 행은 ${matches.length}개입니다.`);
+  }
+  return matches[0][1];
 }
 
 /** 순서를 지켜 시작하되 동시에 `limit`개까지만 돌린다. 앞 작업이 실패해도 나머지를 계속한다. */
@@ -42,14 +45,19 @@ export async function runAll(jobs, limit, run) {
   return results;
 }
 
-export function execute({ name, args }) {
+export function execute({ name, args }, children = new Set(), launch = spawn) {
   return new Promise((resolve) => {
     const started = performance.now();
     const chunks = [];
-    const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = launch(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    children.add(child);
     child.stdout.on("data", (chunk) => chunks.push(chunk));
     child.stderr.on("data", (chunk) => chunks.push(chunk));
+    let settled = false;
     const finish = (ok, extra = "") => {
+      if (settled) return;
+      settled = true;
+      children.delete(child);
       const seconds = ((performance.now() - started) / 1000).toFixed(1);
       console.log(`${ok ? "통과" : "실패"} ${name} (${seconds}s)`);
       const output = Buffer.concat(chunks).toString().trim() + extra;
@@ -86,9 +94,31 @@ function buildJobs(contractsOnly) {
   ];
 }
 
+export async function runChecks(jobs, signals = process, launch = spawn) {
+  const children = new Set();
+  let interrupted = 0;
+  const stop = (code) => {
+    interrupted ||= code;
+    for (const child of children) {
+      if (!child.killed) child.kill();
+    }
+  };
+  const onInterrupt = () => stop(130);
+  const onTerminate = () => stop(143);
+  signals.on("SIGINT", onInterrupt);
+  signals.on("SIGTERM", onTerminate);
+  try {
+    const results = await runAll(jobs, CONCURRENCY, (job) => interrupted ? false : execute(job, children, launch));
+    if (interrupted) return interrupted;
+    const failed = results.filter((ok) => !ok).length;
+    console.log(failed ? `${results.length}개 중 ${failed}개 실패` : `${results.length}개 모두 통과`);
+    return failed ? 1 : 0;
+  } finally {
+    signals.off("SIGINT", onInterrupt);
+    signals.off("SIGTERM", onTerminate);
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const results = await runAll(buildJobs(process.argv.includes("--contracts")), CONCURRENCY, execute);
-  const failed = results.filter((ok) => !ok).length;
-  console.log(failed ? `${results.length}개 중 ${failed}개 실패` : `${results.length}개 모두 통과`);
-  process.exitCode = failed ? 1 : 0;
+  process.exitCode = await runChecks(buildJobs(process.argv.includes("--contracts")));
 }
