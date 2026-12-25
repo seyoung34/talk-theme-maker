@@ -114,7 +114,7 @@ describe("useEditorBootstrap: 시스템 템플릿을 role 단위로 열기 (읽�
     try {
       const options = createOptions();
       await open("android", options);
-      expect(options.setNotice).toHaveBeenLastCalledWith({ tone: "success", message: "봄 템플릿 시스템 템플릿을 불러왔습니다." });
+      expect(options.setNotice).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
     }

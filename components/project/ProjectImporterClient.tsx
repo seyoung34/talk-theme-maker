@@ -654,7 +654,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 배경을 비우면 `body`의 채도 높은 파란 배경이 비쳐, 사용자가 자기 테마 색을 판단하는 자리가 동시대비로 왜곡된다.
     // 채도를 낮추면서 흰 패널과 면 대비가 남는 `bg-tt-canvas`(#eef1f5)를 쓴다. 로딩·오류 상태와 같은 값이다.
     <UploadPreviewUrlsProvider value={uploadPreviewUrls}>
-    <main onClickCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} onChangeCapture={() => document.dispatchEvent(new Event("tt-preview-interaction"))} className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-tt-ink md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
+    <main className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-tt-ink md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
       {bodyStyleOpen && canRecolor && roleDraft && <BubbleBodyStylePanel draft={roleDraft} initialRole={bodyStyleInitialRole} onApply={applyBodyStyle} onClose={() => setBodyStyleOpen(false)} />}
       <EditorDialogs
         platform={platform}

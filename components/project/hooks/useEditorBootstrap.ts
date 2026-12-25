@@ -343,7 +343,8 @@ export function useEditorBootstrap({
               ? `${savedTemplate.title}의 Android/iOS 기반 템플릿이 달라 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다.`
               : `${savedTemplate.title}의 반대 플랫폼 버전이 없어 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다. 관리자 목록에서 반대 버전을 먼저 추가해 주세요.`
             : null;
-          setNotice(mergeMessage ? { tone: "warning", message: mergeMessage } : adminSingleMessage ? { tone: "warning", message: adminSingleMessage } : { tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
+          const openWarning = mergeMessage ?? adminSingleMessage;
+          if (openWarning) setNotice({ tone: "warning", message: openWarning });
           setInitialLoadState({ status: "ready" });
         } catch (error) {
           if (!active) return;
@@ -393,7 +394,6 @@ export function useEditorBootstrap({
             ...(roleDraftEnabled ? { roleDraft: createRoleDraftFromView(convertedDraft, payload.platform, sourceTemplate.baseTemplateId) } : {}),
             systemTemplateMetadata: metadataFromSystemTemplate(sourceTemplate),
           });
-          setNotice({ tone: "success", message: `${sourceTemplate.title} 시스템 템플릿을 ${payload.platform === "android" ? "Android" : "iOS"} 기준으로 변환했습니다.` });
           setInitialLoadState({ status: "ready" });
         } catch (error) {
           console.error(error);
@@ -457,7 +457,6 @@ export function useEditorBootstrap({
           sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId),
         });
         setInitialLoadState({ status: "ready" });
-        setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 불러왔습니다.` });
         if (savedTemplate.aiJobId && !new URL(window.location.href).searchParams.has("aiJob")) {
           const aiJobId = savedTemplate.aiJobId;
           const isStale = () => !active || isActiveUserTemplate?.(savedTemplate.id) === false;
