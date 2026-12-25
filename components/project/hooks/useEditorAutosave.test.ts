@@ -133,7 +133,12 @@ describe("useEditorAutosave.rebaseAutosave", () => {
 
     rerender({ draftSignature: "first-edit" });
     await act(async () => { await vi.advanceTimersByTimeAsync(autosaveDebounceMs); });
-    expect(mocks.writeAutosaveDraft).toHaveBeenCalledExactlyOnceWith(snapshot, 77);
+    expect(mocks.writeAutosaveDraft).toHaveBeenCalledExactlyOnceWith(snapshot, 77, { startsNewWork: true });
+
+    // 교체는 한 번뿐이다. 이후에는 방금 쓴 레코드를 이어 쓴다.
+    rerender({ draftSignature: "second-edit" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(autosaveDebounceMs); });
+    expect(mocks.writeAutosaveDraft).toHaveBeenLastCalledWith(snapshot, 1234);
   });
 
   it("초안 서명이 그대로여도 다음 편집은 저장한다", async () => {
@@ -141,6 +146,6 @@ describe("useEditorAutosave.rebaseAutosave", () => {
     act(() => result.current.rebaseAutosave());
     rerender({ draftSignature: "first-edit" });
     await act(async () => { await vi.advanceTimersByTimeAsync(autosaveDebounceMs); });
-    expect(mocks.writeAutosaveDraft).toHaveBeenCalledExactlyOnceWith(snapshot, 77);
+    expect(mocks.writeAutosaveDraft).toHaveBeenCalledExactlyOnceWith(snapshot, 77, { startsNewWork: true });
   });
 });

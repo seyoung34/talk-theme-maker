@@ -47,6 +47,8 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
 
   const savedSignatureRef = useRef<string | null>(null);
   const expectedUpdatedAtRef = useRef<number | null>(null);
+  // 기존 레코드를 남긴 채 새 작업을 시작했다. 다음 저장 한 번이 그 레코드를 이어 쓰지 않고 교체한다.
+  const startsNewWorkRef = useRef(false);
   // 다른 탭이 같은 레코드를 쓰고 있으면 이 탭의 저장을 멈춘다. 되살리려면 새로고침해야 한다.
   const stoppedRef = useRef(false);
   const timerRef = useRef<number | null>(null);
@@ -87,13 +89,14 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
         // 이전 실패 문구를 지워 둔다. 남겨 두면 재시도가 성공해도 오류 안내가 다시 떠오른다.
         setMessage(null);
         try {
-          const result = await writeAutosaveDraft(getSnapshotRef.current(), expectedUpdatedAtRef.current);
+          const result = await writeAutosaveDraft(getSnapshotRef.current(), expectedUpdatedAtRef.current, ...(startsNewWorkRef.current ? [{ startsNewWork: true }] : []));
           if (result.status === "stale") {
             stoppedRef.current = true;
             setStatus("conflict");
             setMessage("다른 탭에서 같은 편집기를 열어 자동 저장을 멈췄습니다. 이 탭의 변경은 저장되지 않습니다.");
             return "conflict";
           }
+          startsNewWorkRef.current = false;
           savedSignatureRef.current = signature;
           expectedUpdatedAtRef.current = result.record.updatedAt;
           setLastSavedAt(result.record.updatedAt);
@@ -167,6 +170,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
       timerRef.current = null;
     }
     stoppedRef.current = false;
+    startsNewWorkRef.current = false;
     savedSignatureRef.current = draftSignatureRef.current;
     expectedUpdatedAtRef.current = null;
     setStatus("idle");
@@ -184,6 +188,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    startsNewWorkRef.current = true;
     setRebaseRequest((count) => count + 1);
   }, []);
 
