@@ -118,6 +118,14 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
     [enqueue, mode, onSaved],
   );
 
+  // 새 초안은 요청과 같은 배치에서 렌더된다. 렌더된 서명을 기준선으로 삼아야 초안 교체 자체가 편집으로 저장되지 않는다.
+  // 저장 effect보다 먼저 선언해 같은 커밋에서 기준선이 앞서 바뀐다. 무장 전이면 무장할 때 기준선이 잡힌다.
+  const [rebaseRequest, setRebaseRequest] = useState(0);
+  useEffect(() => {
+    if (rebaseRequest === 0 || savedSignatureRef.current === null) return;
+    savedSignatureRef.current = draftSignatureRef.current;
+  }, [rebaseRequest]);
+
   useEffect(() => {
     if (armState !== "armed" || stoppedRef.current) return;
     if (savedSignatureRef.current === null || savedSignatureRef.current === draftSignature) return;
@@ -167,5 +175,17 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
     void enqueue(() => clearAutosaveDraft(mode)).catch((error) => console.error(error));
   }, [enqueue, mode]);
 
-  return { status, lastSavedAt, message, flushAutosave, resetAutosave };
+  /**
+   * 초안을 새 시작 상태로 바꾸면서 기준선만 옮긴다. 기존 레코드와 `expectedUpdatedAt`은 그대로 두어,
+   * 첫 실제 편집이 저장될 때 조건부로 교체된다. 초안을 바꾸는 setState와 같은 이벤트에서 부른다.
+   */
+  const rebaseAutosave = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setRebaseRequest((count) => count + 1);
+  }, []);
+
+  return { status, lastSavedAt, message, flushAutosave, resetAutosave, rebaseAutosave };
 }

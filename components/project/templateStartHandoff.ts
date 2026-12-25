@@ -91,16 +91,19 @@ function restartTtl(entry: Entry) {
   }, templateStartHandoffTtlMs);
 }
 
-/** 준비한 뒤 로그아웃하거나 계정이 바뀌면 폐기한다. 같은 사용자의 토큰 갱신은 무시한다. */
-function watchAuth(entry: Entry): (() => void) | undefined {
+/** 로그아웃하거나 다른 계정으로 바뀌면 한 번 알린다. 같은 사용자의 토큰 갱신은 무시한다. 돌려준 함수로 감시를 끝낸다. */
+export function watchAuthChange(onChange: () => void): (() => void) | undefined {
   if (!hasSupabaseBrowserConfig()) return undefined;
   try {
     let known = false;
+    let changed = false;
     let userId: string | undefined;
     const { data } = createClient().auth.onAuthStateChange((event, session) => {
+      if (changed) return;
       const nextUserId = session?.user?.id;
       if (event === "SIGNED_OUT" || (known && nextUserId !== userId)) {
-        drop(entry);
+        changed = true;
+        onChange();
         return;
       }
       known = true;
@@ -108,7 +111,7 @@ function watchAuth(entry: Entry): (() => void) | undefined {
     });
     return () => data.subscription.unsubscribe();
   } catch (error) {
-    console.warn("Template start handoff could not watch auth changes.", error);
+    console.warn("Template start could not watch auth changes.", error);
     return undefined;
   }
 }
@@ -127,7 +130,7 @@ function ensureEntry(target: TemplateStartTarget, load: (isWanted: () => boolean
   const entry: Entry = { target, resources: {}, createdAt: Date.now(), claimed: false, dropped: false };
   current = entry;
   entry.resources = load(() => !entry.dropped);
-  entry.stopAuthWatch = watchAuth(entry);
+  entry.stopAuthWatch = watchAuthChange(() => drop(entry));
   restartTtl(entry);
   return entry;
 }

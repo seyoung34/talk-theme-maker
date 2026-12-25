@@ -8,7 +8,7 @@ import type { ActiveSystemTemplate, EditorRestoredState, InitialLoadState, Proje
 import { metadataFromSystemTemplate } from "@/components/project/systemTemplateMetadata";
 import { getInitialPreviewSlotIds, planSystemTemplatePreview } from "@/components/project/initialPreviewSlots";
 import type { PreparedPreviewSlots } from "@/components/project/previewSlotHydration";
-import { claimTemplateStartHandoff, commitTemplateStartHandoff, releaseTemplateStartHandoff } from "@/components/project/templateStartHandoff";
+import { claimTemplateStartHandoff, commitTemplateStartHandoff, releaseTemplateStartHandoff, watchAuthChange, type ClaimedTemplateStart } from "@/components/project/templateStartHandoff";
 import { createInitialThemeDraft, normalizeThemeDraft, getSystemVariantIdForPlatform, type SystemTemplateRoleMerge, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploads } from "@/components/project/projectModel";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
@@ -62,6 +62,9 @@ type UseEditorBootstrapOptions = {
 
 /** 시스템 템플릿의 반대 플랫폼 variant를 읽어 합치는 데 기다리는 기본 시간. 넘기면 합치지 않고 이 variant만 연다. */
 export const defaultSystemVariantTimeoutMs = 8000;
+
+/** 읽는 동안 계정이 바뀌면 처음부터 다시 읽는다. 계속 바뀌면 이 횟수에서 멈추고 복구 화면을 보인다. */
+const maxAuthRestarts = 2;
 
 export function useEditorBootstrap({
   enabled = true,
@@ -254,16 +257,37 @@ export function useEditorBootstrap({
         sourceSystemTemplateBundleId: null,
       });
 
+      for (let restarts = 0; ; restarts += 1) {
+        let authChanged = false;
+        const stopAuthWatch = watchAuthChange(() => { authChanged = true; });
+        // 폐기된 준비물은 다음 시도에 넘기지 않는다. 다시 읽는 것은 모두 현재 인증으로 요청한다.
+        const attemptHandoff = restarts === 0 ? handoff : null;
+        const outcome = await openSavedTemplate(payload, attemptHandoff, () => authChanged || Boolean(attemptHandoff?.isRevoked())).finally(() => stopAuthWatch?.());
+        if (!active || outcome !== "auth-changed") return;
+        if (restarts >= maxAuthRestarts) {
+          setInitialLoadState({ status: "error", message: "템플릿을 불러오지 못했습니다.", detail: "불러오는 동안 로그인 상태가 바뀌었습니다. 다시 시도하거나 기본 템플릿으로 시작할 수 있습니다." });
+          return;
+        }
+      }
+    };
+
+    /**
+     * 저장된 템플릿을 읽어 적용한다. 읽는 동안 계정이 바뀌면 이전 계정으로 받은 자료를 적용하지 않고 `"auth-changed"`를 돌려준다.
+     * 검사는 await마다가 아니라 적용 직전에 한다. 검사와 `onRestored` 사이에 await를 넣지 않는다.
+     */
+    const openSavedTemplate = async (payload: ThemeStartPayload, handoff: ClaimedTemplateStart | null, isAuthStale: () => boolean): Promise<"auth-changed" | void> => {
       if (payload.systemTemplateId) {
         try {
           setInitialLoadState(createInitialLoadProgress("템플릿 정보를 확인하는 중입니다.", 0, 3));
           const prepared = await handoff?.resources.system;
           if (!active) return;
-          // 갤러리가 본 버전과 다르거나 기다리는 동안 계정이 바뀌었으면 준비물을 버리고 다시 조회한다.
-          const reusable = prepared && !handoff?.isRevoked() && prepared.record.id === payload.systemTemplateId && prepared.record.updatedAt === handoff?.revision ? prepared : undefined;
+          if (isAuthStale()) return "auth-changed";
+          // 갤러리가 본 버전과 다르면 준비물을 버리고 다시 조회한다.
+          const reusable = prepared && prepared.record.id === payload.systemTemplateId && prepared.record.updatedAt === handoff?.revision ? prepared : undefined;
           const savedTemplate = reusable?.record ?? await systemTemplateRepository.getMetadata(payload.systemTemplateId);
           if (!active) return;
           if (!savedTemplate) {
+            if (isAuthStale()) return "auth-changed";
             setInitialLoadState({ status: "error", message: "시스템 템플릿을 찾을 수 없습니다." });
             return;
           }
@@ -295,6 +319,7 @@ export function useEditorBootstrap({
               })
             : null;
           if (!active) return;
+          if (isAuthStale()) return "auth-changed";
           setInitialLoadState(createInitialLoadProgress("편집 화면을 구성하는 중입니다.", progressTotal - 1, progressTotal));
           // 합친 경우 뷰는 합친 정본의 활성 플랫폼 투영이다(반대 variant가 채운 공통 role 값 포함). 전환은 저장 없이 이 정본을 다시 투영한다.
           // 합치지 못했다면 이 variant만 올리고 반대 플랫폼 role은 비워 둔다. 전환은 "내 템플릿 저장 후"만 된다.
@@ -314,6 +339,9 @@ export function useEditorBootstrap({
           setNotice(mergeMessage ? { tone: "warning", message: mergeMessage } : adminSingleMessage ? { tone: "warning", message: adminSingleMessage } : { tone: "success", message: `${savedTemplate.title} 시스템 템플릿을 불러왔습니다.` });
           setInitialLoadState({ status: "ready" });
         } catch (error) {
+          if (!active) return;
+          // 로그아웃으로 거절된 요청일 수 있다. 현재 인증으로 다시 읽은 결과로 판단한다.
+          if (isAuthStale()) return "auth-changed";
           console.error(error);
           setInitialLoadState({ status: "error", message: "시스템 템플릿 에셋을 불러오는 중 오류가 발생했습니다." });
         }
@@ -376,7 +404,7 @@ export function useEditorBootstrap({
           return;
         }
         // 저장본을 다시 읽어 같은 버전일 때만 갤러리가 쥔 원본을 쓴다. File 객체가 같아야 이미 만든 미리보기 URL을 이어 쓴다.
-        const heldTemplate = handoff && !handoff.isRevoked() ? handoff.resources.userRecord : undefined;
+        const heldTemplate = handoff?.resources.userRecord;
         const savedTemplate = heldTemplate && heldTemplate.id === storedTemplate.id && heldTemplate.createdAt === storedTemplate.createdAt && heldTemplate.updatedAt === storedTemplate.updatedAt
           ? { ...heldTemplate, sideRoleDraft: storedTemplate.sideRoleDraft }
           : storedTemplate;
@@ -391,6 +419,7 @@ export function useEditorBootstrap({
         const startPlatform = payload.useRoleStartPlatform && savedTemplate.roleDraft && resolved.roleDraft ? payload.platform : savedTemplate.platform;
         const prepared = await prepareRestoredEditorState(resolved, startPlatform, savedTemplate.templateId, hydrateCatalogPreviewUrls);
         if (!active) return;
+        if (isAuthStale()) return "auth-changed";
         const restoredDraft = normalizeThemeDraft(prepared.draft);
         const normalizedOverrides = normalizeLegacyColorOverrides(startPlatform, restoredDraft.colors, restoredDraft.candidateSelections, {
           templateId: savedTemplate.templateId,
@@ -441,8 +470,9 @@ export function useEditorBootstrap({
           restoreAi();
         }
       } catch (error) {
-        console.error(error);
         if (!active) return;
+        if (isAuthStale()) return "auth-changed";
+        console.error(error);
         setInitialLoadState({ status: "error", message: "저장한 템플릿을 불러오지 못했습니다.", detail: "저장된 템플릿은 그대로 남아 있습니다. 다시 시도하거나 기본 템플릿으로 시작할 수 있습니다." });
       }
     };

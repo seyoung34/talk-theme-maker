@@ -473,7 +473,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     nav.restoreNavigation({ activeSection: "main", activeGroup: "background", selectedSlotId: undefined });
     const defaultDraft = createInitialThemeDraft("android", "basic");
     replaceDraft(defaultDraft);
-    // 숨겨진 role 값까지 새로 시작한다. 자동 저장·복구 초안도 아래에서 지운다(내 템플릿은 그대로).
+    // 숨겨진 role 값까지 새로 시작한다. 기존 자동 저장은 첫 편집이 저장될 때 교체된다(내 템플릿은 그대로).
     const defaultRoleDraft = roleDraftEnabled ? createRoleDraftFromView(defaultDraft, "android", "basic") : undefined;
     seedRoleDraft(defaultRoleDraft);
     const defaultSystemMetadata = adminForm.resetToDefault(getThemeTemplate("basic").name);

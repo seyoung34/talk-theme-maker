@@ -8,17 +8,30 @@ const clearAutosaveDraft = vi.fn(async () => undefined);
 const getUserTemplate = vi.fn();
 const getMetadata = vi.fn();
 const hydrateUploads = vi.fn();
+const getVariantMetadataByBundle = vi.fn();
+const hydrateCatalogPreviewUrls = vi.fn();
+type AuthListener = (event: string, session: { user: { id: string } } | null) => void;
+const auth = vi.hoisted(() => ({ configured: false, listeners: new Set<unknown>() }));
+vi.mock("@/lib/supabase/config", () => ({ hasSupabaseBrowserConfig: () => auth.configured }));
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: () => ({ auth: { onAuthStateChange: (listener: AuthListener) => {
+    auth.listeners.add(listener);
+    listener("INITIAL_SESSION", { user: { id: "user-a" } });
+    return { data: { subscription: { unsubscribe: () => auth.listeners.delete(listener) } } };
+  } } }),
+}));
+const switchAccount = () => { for (const listener of [...auth.listeners] as AuthListener[]) listener("SIGNED_IN", { user: { id: "user-b" } }); };
 vi.mock("@/lib/theme/project/autosaveDraft", () => ({
   readAutosaveDraft: (...args: unknown[]) => readAutosaveDraft(...args),
   clearAutosaveDraft: () => clearAutosaveDraft(),
 }));
 vi.mock("@/lib/theme/project/recoveryDraft", () => ({ readRecoveryDraft: vi.fn(async () => null), clearRecoveryDraft: vi.fn(async () => undefined) }));
 vi.mock("@/lib/theme/userTemplates", () => ({ getUserTemplate: (...args: unknown[]) => getUserTemplate(...args) }));
-vi.mock("@/lib/theme/project/catalogPreviewHydration", () => ({ hydrateCatalogPreviewUrls: vi.fn(async (uploads: unknown) => uploads) }));
+vi.mock("@/lib/theme/project/catalogPreviewHydration", () => ({ hydrateCatalogPreviewUrls: (...args: unknown[]) => hydrateCatalogPreviewUrls(...args) }));
 vi.mock("@/lib/theme/systemTemplates", () => ({
   systemTemplateRepository: {
     getMetadata: (...args: unknown[]) => getMetadata(...args),
-    getVariantMetadataByBundle: vi.fn(async () => null),
+    getVariantMetadataByBundle: (...args: unknown[]) => getVariantMetadataByBundle(...args),
     get: vi.fn(),
     hydrateUploads: (...args: unknown[]) => hydrateUploads(...args),
     prewarmUploads: vi.fn(async () => undefined),
@@ -69,6 +82,9 @@ const run = async (options: Options, wrapper?: typeof StrictMode) => {
 let handoffId = "";
 beforeEach(() => {
   localStorage.clear();
+  auth.configured = false;
+  getVariantMetadataByBundle.mockReset().mockResolvedValue(null);
+  hydrateCatalogPreviewUrls.mockReset().mockImplementation(async (uploads: unknown) => uploads);
   readAutosaveDraft.mockReset().mockResolvedValue(null);
   clearAutosaveDraft.mockClear();
   getUserTemplate.mockReset();
@@ -78,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
   commitTemplateStartHandoff(handoffId);
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const startSystem = (extra: Partial<ThemeStartPayload> = {}, revision = 2) => {
@@ -217,4 +234,87 @@ it("미리보기 URL은 갤러리가 놓아도 인계 항목이 놓을 때까지
   // 다른 대상을 준비하면 이전 항목이 폐기되며 마지막 참조가 풀린다.
   handoffId = createTemplateStartHandoff(targetOf(systemPayload), () => ({}));
   expect(revoke).toHaveBeenCalledExactlyOnceWith(galleryUrl);
+});
+
+describe("읽는 동안 계정이 바뀌면 이전 계정의 자료를 적용하지 않는다", () => {
+  const oldFile = new File(["old"], "old.png");
+  const newFile = new File(["new"], "new.png");
+  const uploadsOf = (file: File) => ({ [mainBackground]: [{ id: "bg", file }] });
+  const appliedFiles = (options: Options) => options.onRestored.mock.calls.map(([state]) => state.draft.uploads[mainBackground]?.[0].file).filter(Boolean);
+  beforeEach(() => { auth.configured = true; });
+
+  it("시스템: 슬롯을 받는 중에 바뀌면 메타데이터부터 다시 읽는다", async () => {
+    let finish!: (uploads: unknown) => void;
+    hydrateUploads.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; })).mockResolvedValue(uploadsOf(newFile));
+    startSystem();
+    const options = createOptions();
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(options.hydratePreviewUploads).toHaveBeenCalled());
+    switchAccount();
+    finish(uploadsOf(oldFile));
+    await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
+    expect(getMetadata).toHaveBeenCalledTimes(2);
+    expect(appliedFiles(options)).toEqual([newFile]);
+    expect(statuses(options).at(-1)).toBe("ready");
+    expect(auth.listeners.size).toBe(0);
+  });
+
+  it("시스템: 반대 variant를 합치는 중에 바뀌어도 다시 읽는다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", "1");
+    let finish!: (record: null) => void;
+    getVariantMetadataByBundle.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    hydrateUploads.mockResolvedValueOnce(uploadsOf(oldFile)).mockResolvedValue(uploadsOf(newFile));
+    startSystem();
+    const options = { ...createOptions(), roleDraftEnabled: true };
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(getVariantMetadataByBundle).toHaveBeenCalled());
+    switchAccount();
+    finish(null);
+    await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
+    expect(appliedFiles(options)).toEqual([newFile]);
+  });
+
+  it("시스템: 바뀐 계정에 권한이 없으면 열지 않는다", async () => {
+    let finish!: (uploads: unknown) => void;
+    hydrateUploads.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    startSystem();
+    const options = createOptions();
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(options.hydratePreviewUploads).toHaveBeenCalled());
+    getMetadata.mockResolvedValue(null);
+    switchAccount();
+    finish(uploadsOf(oldFile));
+    await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
+    expect(appliedFiles(options)).toEqual([]);
+    expect(statuses(options).at(-1)).toBe("error");
+  });
+
+  it("내 템플릿: 미리보기를 준비하는 중에 바뀌면 저장본을 다시 읽는다", async () => {
+    const held = userRecord();
+    const stored = userRecord();
+    getUserTemplate.mockResolvedValue(stored);
+    let finish!: () => void;
+    hydrateCatalogPreviewUrls.mockImplementationOnce((uploads: unknown) => new Promise((resolve) => { finish = () => resolve(uploads); }));
+    handoffId = createTemplateStartHandoff(targetOf(userPayload), () => ({ userRecord: held as never }));
+    store({ ...userPayload, handoffId });
+    const options = createOptions();
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(hydrateCatalogPreviewUrls).toHaveBeenCalled());
+    switchAccount();
+    finish();
+    await waitFor(() => expect(options.onAutosaveArmed).toHaveBeenCalled());
+    expect(getUserTemplate).toHaveBeenCalledTimes(2);
+    expect(appliedFiles(options)).toEqual([stored.uploads[mainBackground][0].file]);
+  });
+
+  it("계속 바뀌면 무한히 다시 읽지 않고 복구 화면을 보인다", async () => {
+    getUserTemplate.mockImplementation(async () => userRecord());
+    hydrateCatalogPreviewUrls.mockImplementation(async (uploads: unknown) => { switchAccount(); return uploads; });
+    store(userPayload);
+    const options = createOptions();
+    await run(options);
+    expect(getUserTemplate).toHaveBeenCalledTimes(3);
+    expect(appliedFiles(options)).toEqual([]);
+    expect(statuses(options).at(-1)).toBe("error");
+  });
 });
