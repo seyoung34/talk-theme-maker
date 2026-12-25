@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ComponentProps } from "react";
+import { createRef, type ComponentProps } from "react";
 import { TemplatePreviewModal } from "./TemplateGalleryClient";
 
 const preview = (onStart: (platform: "android" | "ios") => void): ComponentProps<typeof TemplatePreviewModal>["preview"] => ({
@@ -28,5 +28,18 @@ describe("template preview start", () => {
     fireEvent.click(screen.getByRole("button", { name: "선택한 템플릿으로 시작" }));
     expect(start).toHaveBeenCalledWith("android", "friends");
     localStorage.clear();
+  });
+
+  it("편집기와 같은 폰 앵커를 쓰고, 보고 있던 화면 ID를 넘긴다", () => {
+    const start = vi.fn();
+    const frameRef = createRef<HTMLDivElement>();
+    const model = preview(start);
+    render(<TemplatePreviewModal preview={{ ...model, visual: { ...model.visual, platform: "ios" }, screenImages: { friends: "/f.webp", chats: "/c.webp", chatroom: "/r.webp", profile: "/p.webp" } }} roleStart={false} phoneFrameRef={frameRef} onClose={() => {}} />);
+    expect(frameRef.current?.getAttribute("data-preview-frame")).toBe("ios");
+    expect(frameRef.current?.querySelector("[data-preview-screen] img")?.getAttribute("src")).toBe("/f.webp");
+    fireEvent.click(screen.getByRole("button", { name: "다음 화면" }));
+    fireEvent.click(screen.getByRole("button", { name: "다음 화면" }));
+    fireEvent.click(screen.getByRole("button", { name: "Android 편집 계속하기" }));
+    expect(start).toHaveBeenCalledWith("android", "chatroom");
   });
 });

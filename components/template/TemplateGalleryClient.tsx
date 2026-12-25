@@ -5,7 +5,7 @@ import { trackAiGenerationStarted, trackAiInteraction } from "@/lib/analytics/ai
 
 import { showLocalTemplate } from "./localTemplate";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import NextImage from "next/image";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -14,6 +14,7 @@ import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Menu, SendHorizontal, Plus, Sea
 import { GalleryTabs } from "./GalleryTabs";
 import SiteHeader from "@/components/layout/SiteHeader";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
+import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
 import BubbleCanvasPreview from "@/components/preview/BubbleCanvasPreview";
 import TemplateCard from "@/components/template/TemplateCard";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
@@ -1422,7 +1423,7 @@ const screenStepButtonClassName =
 // 움직임을 싫어하는 사용자에게는 색 변화만 남긴다.
 const screenStepIconClassName = "size-5 transition-transform duration-150 ease-out motion-safe:group-active:scale-90";
 
-export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = false, onClose }: { preview: TemplatePreviewModel; roleStart: boolean; isPreviewLoading?: boolean; onClose: () => void }) {
+export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = false, phoneFrameRef, onClose }: { preview: TemplatePreviewModel; roleStart: boolean; isPreviewLoading?: boolean; /** 전환의 출발 위치를 재는 폰 바깥 상자. */ phoneFrameRef?: Ref<HTMLDivElement>; onClose: () => void }) {
   const [activeScreenIndex, setActiveScreenIndex] = useState(0);
   // 바깥을 눌러서 시작한 클릭만 닫는다. 모달 안에서 드래그하다 바깥에서 손을 떼면 click은 공통 조상인
   // 배경에서 발생하므로, 눌린 곳을 따로 기억하지 않으면 글자를 긁다가 창이 닫힌다.
@@ -1505,7 +1506,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
                 <ArrowLeft className={`${screenStepIconClassName} motion-safe:group-hover:-translate-x-1`} strokeWidth={2.2} aria-hidden="true" />
               </button>
 
-              <ModalScreenFrame>
+              <ModalScreenFrame platform={preview.visual.platform} frameRef={phoneFrameRef}>
                 {isPreviewLoading ? <ScreenPreviewSkeleton /> : activeScreenImage ? (
                   // 활성 화면만 렌더하므로 브라우저는 지금 보는 한 장만 받는다.
                   // next/image를 쓰지 않는다 — 이미 굽는 단계에서 표시 크기·WebP로 맞춰 둔 이미지라
@@ -1596,12 +1597,12 @@ function ScreenPreviewSkeleton() {
   );
 }
 
-function ModalScreenFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative aspect-9/19.5 h-[min(calc(74vw*19.5/9),62dvh,540px)] w-auto shrink-0 overflow-hidden rounded-[32px] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] shadow-tt-card">
-      {children}
-    </div>
-  );
+const modalPhoneHeight = "min(74vw * 19.5 / 9, 62dvh, 540px)";
+// 편집기 폰의 기준 크기(310×671.67)에 대한 비율. 두 폰의 테두리·안쪽 화면·라운드가 같은 비율로 겹친다.
+const modalPhoneStyle = { height: modalPhoneHeight, "--phone-unit": `calc(${modalPhoneHeight} / 671.67)` } as CSSProperties;
+
+function ModalScreenFrame({ platform, frameRef, children }: { platform: ThemePlatform; frameRef?: Ref<HTMLDivElement>; children: ReactNode }) {
+  return <PreviewPhoneFrame platform={platform} frameRef={frameRef} sizeClassName="w-auto shrink-0" style={modalPhoneStyle}>{children}</PreviewPhoneFrame>;
 }
 
 function ScreenAvatar({ src, sizeClass = "size-10" }: { src?: string; sizeClass?: string }) {
@@ -1767,7 +1768,7 @@ function ChatroomScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
       className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto] bg-cover bg-center"
       style={{ backgroundColor: visual.chatBackgroundColor, backgroundImage: visual.chatBackgroundImage ? `url(${visual.chatBackgroundImage})` : undefined }}
     >
-      <div className="flex items-center gap-2 rounded-t-[31px] bg-black/5 px-3 py-2.5 text-[var(--color-on-surface)] backdrop-blur-sm">
+      <div className="flex items-center gap-2 rounded-t-[calc(32*var(--phone-unit))] bg-black/5 px-3 py-2.5 text-[var(--color-on-surface)] backdrop-blur-sm">
         <ArrowLeft className="size-3.5" aria-hidden="true" />
         <strong className="flex-1 truncate text-[12px] font-bold">수아</strong>
         <Search className="size-3.5" aria-hidden="true" />
@@ -1780,7 +1781,7 @@ function ChatroomScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5 rounded-b-[31px] bg-white/85 px-2.5 py-2 backdrop-blur-sm">
+      <div className="flex items-center gap-1.5 rounded-b-[calc(32*var(--phone-unit))] bg-white/85 px-2.5 py-2 backdrop-blur-sm">
         <Plus className="size-3.5 shrink-0 text-[#868e96]" aria-hidden="true" />
         <span className="flex-1 truncate rounded-full bg-white px-2.5 py-1 text-[10px] font-medium text-[#868e96] shadow-sm">메시지 입력</span>
         <Smile className="size-3.5 shrink-0 text-[#868e96]" aria-hidden="true" />

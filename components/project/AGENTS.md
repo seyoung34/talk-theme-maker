@@ -17,6 +17,7 @@ Main `/edit` editor UI. Key files: `ProjectImporterClient.tsx` orchestrates edit
 - A system template opened with both variants merged (`activeSystemTemplate.roleMerge`, role-model 3a) may switch platform without saving only when `NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED=1` too; do not infer this from `activeSystemTemplate` alone, and never write the server variants from the editor state.
 - Reloading a saved AI result goes through one `useAiJob` restore session (`beginRestore` → `onFile`/`done`/`fail`); hand the downloaded files to `done` so the panel never downloads them twice. Do not cancel it on `projectScope` changes: for my templates `loadReady`, the scope change and the restore start all land in the same tick.
 - `templateStartHandoff.ts` is a single in-memory `/template` → `/edit` handoff, never a source of truth: the editor claims it only after the tab lock and autosave/recovery decisions, and anything unverifiable falls back to the repository path. Do not persist its files or put gallery preview WebPs in it, and keep `ready` unset for my templates until the final draft is applied (an early `ready` flashes the base theme).
+- `PreviewPhoneFrame` is the one phone shell for both the gallery modal and the editor; size its bezel with `--phone-unit`, never fixed px, or the two phones stop overlapping. `hooks/usePreviewReady.ts` reports the first settled editor phone once per mount (assets decoded or failed, canvas drawn, rect stable); it is a transition signal, not a save/edit gate.
 
 ## Avoid
 

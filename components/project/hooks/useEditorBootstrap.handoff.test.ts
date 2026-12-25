@@ -114,6 +114,14 @@ describe("시스템 템플릿 인계", () => {
     expect(statuses(options).at(-1)).toBe("ready");
   });
 
+  it("갤러리에서 보던 화면으로 열고, 최종 초안을 적용할 때 되돌리지 않는다", async () => {
+    handoffId = createTemplateStartHandoff(targetOf(systemPayload), (isWanted) => loadSystemTemplateStart("v-android", isWanted), "chatroom");
+    store({ ...systemPayload, handoffId });
+    const options = createOptions();
+    await run(options);
+    expect(options.onRestored.mock.calls.map(([state]) => state.navigation?.activeSection)).toEqual(["chatroom", undefined]);
+  });
+
   it("일회성 ID는 세션에 남지 않고 두 번째 진입에서 준비물을 다시 쓰지 않는다", async () => {
     startSystem();
     await run(createOptions());

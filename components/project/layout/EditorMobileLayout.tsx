@@ -43,6 +43,7 @@ export type EditorMobileLayoutProps = {
   review: EditorReviewBindings;
   sheet: EditorMobileSheetBindings;
   previewProps: ComponentProps<typeof ProjectPreviewPanel>;
+  onPreviewReady?: ComponentProps<typeof ProjectPreviewPanel>["onPreviewReady"];
   passcodeMode: "number" | "pattern";
   setPasscodeMode: (mode: "number" | "pattern") => void;
   /** 모바일 편집 패널(`MobileQuickEditPanel`). */
@@ -50,7 +51,7 @@ export type EditorMobileLayoutProps = {
 };
 
 /** 모바일 레이아웃: 액션 바 + 프리뷰 + 하단 편집 시트. 상태는 모두 호출부가 가진다. */
-export function EditorMobileLayout({ nav, header: headerBindings, ai, list, review, sheet, previewProps, passcodeMode, setPasscodeMode, mobileEditPanel }: EditorMobileLayoutProps) {
+export function EditorMobileLayout({ nav, header: headerBindings, ai, list, review, sheet, previewProps, onPreviewReady, passcodeMode, setPasscodeMode, mobileEditPanel }: EditorMobileLayoutProps) {
   const scrollPosition = useRef({ key: "", top: 0 });
   const { activeSection, activeGroup, previewSection, setPreviewSection, groups, visibleSlots, visibleCompatibilitySlots, localReviewOpen, setLocalReviewOpen, selectedSlot, selectSection, selectGroup, selectPreviewSlot, requestMobileSlotChange } = nav;
   const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport } = headerBindings;
@@ -90,7 +91,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         }}
       >
         <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetDragging}>
-          <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey) || mobileSheetSnap !== "collapsed"} {...previewProps} deviceFrame className="w-full h-full" />
+          <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey) || mobileSheetSnap !== "collapsed"} {...previewProps} deviceFrame onPreviewReady={onPreviewReady} className="w-full h-full" />
         </MobileScaledPreview>
         {activeSection === "passcode" && platform === "android" ? <div className="absolute left-1 z-20" style={{ bottom: `calc(${mobilePreviewClearance} + 0.5rem)` }}><PasscodeModeControls mobile visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
         {mobileActionRailVisible ? (

@@ -393,28 +393,28 @@
 .tt-thin-scroll:hover::-webkit-scrollbar-thumb,
 .tt-thin-scroll:active::-webkit-scrollbar-thumb { background-color: var(--tt-ink-muted) !important; }
 .preview-phone-shell {
-  border: 2px solid #818a95;
-  border-radius: 42px;
+  border: calc(2 * var(--phone-unit, 1px)) solid #818a95;
+  border-radius: calc(42 * var(--phone-unit, 1px));
   background: linear-gradient(145deg, #d7dbe0 0%, #737c87 10%, #20252b 21%, #353c45 78%, #b5bbc2 100%);
   box-shadow: 0 20px 42px #17233430, 0 3px 8px #10182038, inset 0 1px 1px #ffffffa6, inset 0 0 0 2px #090b0d;
 }
 .preview-phone-shell::before, .preview-phone-shell::after {
   position: absolute;
   z-index: 2;
-  width: 3px;
+  width: calc(3 * var(--phone-unit, 1px));
   content: "";
 }
 .preview-phone-shell::before {
-  top: 23%; left: -4px; height: 38px;
+  top: 23%; left: calc(-4 * var(--phone-unit, 1px)); height: calc(38 * var(--phone-unit, 1px));
   border-radius: 3px 0 0 3px;
   background: linear-gradient(90deg, #656d76, #c2c7cd);
-  box-shadow: 0 53px 0 -0.2px #929aa3;
+  box-shadow: 0 calc(53 * var(--phone-unit, 1px)) 0 -0.2px #929aa3;
 }
 .preview-phone-shell::after {
-  top: 30%; right: -4px; height: 58px;
+  top: 30%; right: calc(-4 * var(--phone-unit, 1px)); height: calc(58 * var(--phone-unit, 1px));
   border-radius: 0 3px 3px 0;
   background: linear-gradient(90deg, #c2c7cd, #626a73);
-  box-shadow: 0 70px 0 -0.2px #8d959e;
+  box-shadow: 0 calc(70 * var(--phone-unit, 1px)) 0 -0.2px #8d959e;
 }
 
 .tt-ai-drawer-mobile { overscroll-behavior-y: contain; width: 100%; min-width: 0; padding: 12px; }

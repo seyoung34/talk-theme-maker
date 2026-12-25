@@ -1,9 +1,10 @@
-import { memo, type ComponentProps, type ReactNode } from "react";
+import { memo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { PreviewHint } from "./PreviewHint";
 import { ChatroomPreview } from "@/components/preview/ChatroomPreview";
 import { CommonAssetsPreview } from "@/components/preview/CommonAssetsPreview";
 import { PasscodePreview } from "@/components/preview/PasscodePreview";
 import { ThemeScreensPreview } from "@/components/preview/ThemeScreensPreview";
+import { usePreviewReady, type PreviewReadySignal } from "@/components/project/hooks/usePreviewReady";
 import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
 import type { BubbleEditState, SlotCandidateSelections, SlotColors } from "@/components/project/projectModel";
 import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
@@ -31,6 +32,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   onChatMessageTextChange,
   passcodeMode = "number",
   onPasscodeModeChange = () => {},
+  onPreviewReady,
 }: {
   passcodeMode?: "number" | "pattern";
   onPasscodeModeChange?: (mode: "number" | "pattern") => void;
@@ -53,10 +55,17 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   onNavigate?: (section: ThemeSection) => void;
   chatMessageTexts?: ComponentProps<typeof ChatroomPreview>["messageTexts"];
   onChatMessageTextChange?: ComponentProps<typeof ChatroomPreview>["onMessageTextChange"];
+  /** 보이는 폰의 첫 장면이 다 그려지고 자리가 멈췄을 때 마운트당 한 번 부른다. 기기 프레임이 있는 화면에서만 온다. */
+  onPreviewReady?: (signal: PreviewReadySignal) => void;
 }) {
   const chatroomActive = activeSection === "chatroom";
   const framePlatform = analysis.summary.platform;
-  const frame = (content: ReactNode) => (deviceFrame ? <PreviewPhoneFrame platform={framePlatform}>{content}</PreviewPhoneFrame> : content);
+  // 채팅방 폰은 다른 화면에서도 숨은 채로 함께 있다. 앵커는 보이는 폰에만 건다.
+  const activeFrameRef = useRef<HTMLDivElement | null>(null);
+  const [chatroomSettled, setChatroomSettled] = useState(false);
+  const [screensSettled, setScreensSettled] = useState(false);
+  usePreviewReady({ frameRef: activeFrameRef, section: activeSection, platform: framePlatform, sceneSettled: chatroomActive ? chatroomSettled : screensSettled, onReady: onPreviewReady });
+  const frame = (content: ReactNode, active: boolean) => (deviceFrame ? <PreviewPhoneFrame platform={framePlatform} frameRef={active ? activeFrameRef : undefined}>{content}</PreviewPhoneFrame> : content);
   const frameContainer = deviceFrame ? " [container-type:size]" : "";
 
   return (
@@ -80,7 +89,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
           onBack={() => onNavigate?.("tabs")}
           messageTexts={chatMessageTexts}
           onMessageTextChange={onChatMessageTextChange}
-        />)}
+          onSceneSettled={setChatroomSettled}
+        />, chatroomActive)}
       </div>
       {!chatroomActive ? (
         <div className={`grid w-full min-w-0 h-full min-h-0 col-start-1 row-start-1 place-items-center${deviceFrame && activeSection !== "common" && activeSection !== "passcode" ? frameContainer : ""}`}>
@@ -95,7 +105,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
           ) : activeSection === "passcode" ? (
             <PasscodePreview mode={passcodeMode} onModeChange={onPasscodeModeChange} analysis={analysis} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} deviceFrame={deviceFrame} />
           ) : (
-            frame(<ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} />)
+            frame(<ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} onSceneSettled={setScreensSettled} />, true)
           )}
         </div>
       ) : null}

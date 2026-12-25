@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures/test";
 import type { Page } from "@playwright/test";
 import { autosaveSettleTimeoutMs, expectAutosaveSaved, uploadSlotImage, waitForEditorReady } from "./fixtures/editor";
-import { templateCard } from "./fixtures/gallery";
+import { openGalleryWithUserTemplate, templateCard } from "./fixtures/gallery";
 
 type Probe = { starts: string[]; firstEditorText: string | null };
 declare global { interface Window { __handoffProbe?: Probe } }
@@ -23,29 +23,7 @@ test.beforeEach(async ({ page }) => {
       if (entry && entry.textContent && probe.firstEditorText === null) probe.firstEditorText = entry.textContent;
     }).observe(document, { childList: true, subtree: true });
   });
-  await page.goto("/edit");
-  await waitForEditorReady(page);
-  await page.evaluate(async (name) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 90; canvas.height = 160;
-    const context = canvas.getContext("2d")!;
-    context.fillStyle = "#2255aa"; context.fillRect(0, 0, 90, 160);
-    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), "image/png"));
-    const db = await new Promise<IDBDatabase>((resolve, reject) => { const request = indexedDB.open("kakaotalk-theme-maker"); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction("user-templates", "readwrite");
-      tx.objectStore("user-templates").put({
-        id: "handoff-test", name, templateId: "basic", platform: "android", createdAt: 1, updatedAt: 1, colors: {},
-        uploads: { "android-main-background": [{ id: "bg", file: new File([blob], "bg.png", { type: "image/png" }), source: "user" }] },
-        candidateSelections: { "android-main-background": "bg" },
-        bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} },
-      });
-      tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, templateName);
-  await page.goto("/template");
-  await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
+  await openGalleryWithUserTemplate(page, templateName);
   await templateCard(page, templateName).click();
 });
 
