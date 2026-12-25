@@ -34,6 +34,7 @@
     "start": "next start",
     "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "test": "vitest run",
+    "test:changed": "vitest run --changed origin/develop",
     "test:watch": "vitest",
     "heavy": "node scripts/heavy.mjs",
     "test:e2e": "playwright test",
