@@ -312,22 +312,18 @@ function WebCreditsClient() {
   };
 
   return (
-    <main className="min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--tt-ink)]">
+    <main className="tt-numeric min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--tt-ink)]">
       <SiteHeader currentPath="/credits" />
       <div className="relative mx-auto w-full max-w-7xl px-5 py-8 md:px-8 md:py-11">
         <Link href="/account" className="mb-4 inline-flex items-center gap-1.5 px-0 py-1 text-sm font-extrabold text-[var(--tt-ink-soft)] transition hover:text-[var(--tt-link)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"><ArrowLeft size={17} aria-hidden="true" />마이페이지</Link>
         <header className="mb-7 flex flex-col gap-4 border-b border-[var(--tt-line)] pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--tt-ink-soft)]">크레딧 충전</p>
-            <h1 className="mt-1 max-w-3xl font-[var(--font-display)] text-[30px] font-semibold leading-tight tracking-[-0.05em] text-[var(--tt-ink)] sm:text-[38px]">
-              추가 내보내기와 AI 작업에 사용할 크레딧을 충전하세요.
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">
-              내보내기는 매일 1회 무료이며 한국 시간 자정에 초기화돼요. 추가 내보내기와 AI 테마 생성에 크레딧을 사용해요.
-            </p>
+            <h1 className="tt-h1 text-tt-ink">크레딧 충전</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--tt-ink-soft)]">내보내기 하루 1회 무료 · 한국 시간 자정 초기화</p>
+            <p className="text-sm leading-6 text-[var(--tt-ink-soft)]">크레딧은 추가 내보내기와 AI 테마 생성에 사용해요.</p>
           </div>
-          <div className="inline-flex w-fit shrink-0 items-baseline gap-2 rounded-2xl border border-[var(--tt-line)] bg-white/90 px-4 py-2.5 text-right shadow-sm sm:self-end">
-            <span className="text-[11px] font-black uppercase tracking-[0.12em] text-[var(--tt-ink-soft)]">보유 크레딧</span>
+          <div className="inline-flex w-fit shrink-0 items-baseline gap-2 sm:self-end">
+            <span className="text-sm font-semibold text-[var(--tt-ink-soft)]">보유 크레딧</span>
             <strong className="text-2xl font-extrabold tracking-[-0.04em] text-[var(--tt-link)]">{isLoading ? "—" : me?.credits ?? 0}</strong>
           </div>
         </header>
@@ -339,77 +335,80 @@ function WebCreditsClient() {
 
         <div className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
           <section aria-labelledby="product-title">
-            <div className="mb-3 flex items-end justify-between gap-4"><div><h2 id="product-title" className="text-xl font-extrabold">충전 상품 선택</h2><p className="mt-1 text-xs font-semibold text-[var(--tt-ink-soft)]">필요한 만큼 선택하세요.</p></div></div>
-            <fieldset className="grid gap-3 sm:grid-cols-3" disabled={chargePhase !== "idle"}>
+            <h2 id="product-title" className="mb-3 text-lg font-bold">충전 상품 선택</h2>
+            <fieldset className="grid gap-2 sm:grid-cols-3 sm:gap-3" disabled={chargePhase !== "idle"}>
               <legend className="sr-only">크레딧 상품</legend>
               {creditProducts.map((product) => {
                 const selected = selectedProduct.id === product.id;
                 const savings = product.credits * singleCreditPrice - product.amount;
                 const discountRate = savings > 0 ? Math.round((savings / (product.credits * singleCreditPrice)) * 100) : 0;
+                const unitPrice = Math.round(product.amount / product.credits).toLocaleString("ko-KR");
                 const badge = "badge" in product ? product.badge : null;
                 return (
-                  <label key={product.id} className={`relative flex min-h-44 cursor-pointer flex-col overflow-hidden rounded-[18px] border bg-white/90 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.06)] transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--tt-focus-ring)] sm:p-5 ${selected ? "-translate-y-0.5 border-[var(--tt-link)] shadow-[0_14px_34px_rgba(0,0,0,0.14)]" : "border-[var(--tt-line)] hover:-translate-y-0.5 hover:border-[var(--tt-line-strong)]"}`}>
-                    <span className={`pointer-events-none absolute inset-x-0 top-0 h-20 ${selected ? "bg-[linear-gradient(180deg,rgba(242,242,242,0.98),rgba(255,255,255,0))]" : "bg-[linear-gradient(180deg,rgba(248,248,248,0.95),rgba(255,255,255,0))]"}`} />
+                  <label key={product.id} className={`relative flex min-h-16 cursor-pointer items-center gap-3 rounded-tt-control border bg-tt-surface px-4 py-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--tt-focus-ring)] sm:min-h-44 sm:flex-col sm:items-stretch sm:gap-0 sm:rounded-tt-panel sm:p-5 ${selected ? "border-tt-ink ring-1 ring-tt-ink" : "border-tt-line hover:border-tt-line-strong"}`}>
                     <input className="sr-only" type="radio" name="credit-product" value={product.id} checked={selected} onChange={() => setSelectedProductId(product.id)} />
-                    <div className="relative flex min-h-6 items-start justify-between gap-2">
-                      {badge ? <span className={`inline-flex min-h-6 items-center rounded-full border px-2.5 py-1 text-[11px] font-black leading-none ${getProductBadgeClassName(badge.tone)}`}>{badge.label}</span> : <span className="h-6" aria-hidden="true" />}
-                      <span className={`grid size-5 shrink-0 place-items-center rounded-full border ${selected ? "border-[var(--tt-focus-ring)] bg-[var(--tt-focus-ring)] text-white" : "border-[var(--tt-line)] bg-white/70"}`}>{selected ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}</span>
-                    </div>
-                    <strong className="relative mt-3 text-[21px] font-extrabold tracking-[-0.03em] sm:text-2xl">{product.label}</strong>
-                    <span className="relative mt-0.5 text-sm font-semibold text-[var(--tt-ink-soft)]">테마 다운로드 {product.credits}회</span>
-                    <div className="relative mt-auto pt-4">
-                      <strong className="block text-2xl font-extrabold">{product.amount.toLocaleString("ko-KR")}원</strong>
-                      <span className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-[11px] font-semibold leading-4 text-[var(--tt-ink-soft)] sm:text-xs">크레딧당 {Math.round(product.amount / product.credits).toLocaleString("ko-KR")}원{savings > 0 ? <span className="font-extrabold text-[var(--tt-link)]">· 약 {discountRate}% 할인</span> : null}</span>
-                    </div>
+                    <span className="contents sm:flex sm:min-h-6 sm:items-start sm:justify-between sm:gap-2">
+                      {badge ? <span className={`hidden min-h-6 items-center rounded-full border px-2.5 py-1 tt-caption font-bold leading-none sm:inline-flex ${getProductBadgeClassName(badge.tone)}`}>{badge.label}</span> : <span className="hidden h-6 sm:block" aria-hidden="true" />}
+                      <span className={`grid size-5 shrink-0 place-items-center rounded-full border ${selected ? "border-tt-ink bg-tt-ink text-tt-on-ink" : "border-tt-line-strong bg-tt-surface"}`}>{selected ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}</span>
+                    </span>
+                    <span className="min-w-0 flex-1 sm:mt-3 sm:flex-none">
+                      <strong className="block text-base font-bold tracking-[-0.02em] sm:text-2xl">{product.label}{badge ? <span className="ml-2 tt-caption font-bold tracking-normal text-tt-ink-muted sm:hidden">{badge.label}</span> : null}</strong>
+                      <span className="hidden text-sm text-tt-ink-soft sm:mt-0.5 sm:block">테마 다운로드 {product.credits}회</span>
+                      <span className="tt-numeric mt-0.5 block tt-caption leading-4 text-tt-ink-soft sm:hidden">크레딧당 {unitPrice}원{savings > 0 ? ` · 약 ${discountRate}% 할인` : ""}</span>
+                    </span>
+                    <span className="shrink-0 text-right sm:mt-auto sm:pt-4 sm:text-left">
+                      <strong className="tt-numeric block text-base font-bold sm:text-2xl">{product.amount.toLocaleString("ko-KR")}원</strong>
+                      <span className="tt-numeric mt-1 hidden tt-caption leading-4 text-tt-ink-soft sm:block">크레딧당 {unitPrice}원{savings > 0 ? ` · 약 ${discountRate}% 할인` : ""}</span>
+                    </span>
                   </label>
                 );
               })}
             </fieldset>
           </section>
 
-          <aside className="rounded-[18px] border border-[var(--tt-line)] bg-white/90 p-4 shadow-[0_12px_34px_rgba(0,0,0,0.08)] backdrop-blur lg:sticky lg:top-24 sm:p-5" aria-labelledby="checkout-title">
+          <aside className="rounded-tt-panel border border-tt-line bg-tt-surface p-4 lg:sticky lg:top-24 sm:p-5" aria-labelledby="checkout-title">
             <div className="flex items-center gap-2"><CreditCard size={18} className="text-[var(--tt-focus-ring)]" aria-hidden="true" /><h2 id="checkout-title" className="text-base font-extrabold">결제 정보</h2></div>
-            <dl className="mt-4 grid gap-2.5 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5 text-sm">
-              <div className="flex justify-between gap-4"><dt className="font-semibold text-[var(--tt-ink-soft)]">선택 상품</dt><dd className="font-extrabold">{selectedProduct.label}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="font-semibold text-[var(--tt-ink-soft)]">지급 크레딧</dt><dd className="font-extrabold">크레딧 {selectedProduct.credits}개</dd></div>
-              <div className="flex items-end justify-between gap-4 pt-2"><dt className="font-extrabold">결제 금액</dt><dd className="text-xl font-extrabold">{selectedProduct.amount.toLocaleString("ko-KR")}원</dd></div>
+            <dl className="mt-4 grid gap-2.5 text-sm">
+              <div className="flex justify-between gap-4"><dt className="font-semibold text-[var(--tt-ink-soft)]">선택 상품</dt><dd className="font-semibold">{selectedProduct.label}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="font-semibold text-[var(--tt-ink-soft)]">지급 크레딧</dt><dd className="font-semibold">크레딧 {selectedProduct.credits}개</dd></div>
+              <div className="flex items-end justify-between gap-4 pt-2"><dt className="font-semibold">결제 금액</dt><dd className="text-right text-xl leading-7 font-bold">{selectedProduct.amount.toLocaleString("ko-KR")}원</dd></div>
             </dl>
 
             {me?.user ? (
               <>
-                {me.billingHold ? <div className="mt-5 rounded-2xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] p-3 text-xs font-bold leading-5 text-[var(--tt-ink-soft)]" role="alert">환불 조정 중인 계정입니다. 새 결제나 내보내기 전에 <Link href="/support" className="underline underline-offset-2">고객지원</Link>에 문의해 주세요.</div> : null}
-                <button type="button" className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--tt-ink)] px-4 py-3 text-sm font-extrabold text-[#ffffff] shadow-none transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => void chargeCredits()} disabled={chargePhase !== "idle" || isLoading || me.billingHold}>
+                {me.billingHold ? <div className="mt-5 rounded-2xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] p-3 tt-caption font-bold leading-5 text-[var(--tt-ink-soft)]" role="alert">환불 조정 중인 계정입니다. 새 결제나 내보내기 전에 <Link href="/support" className="underline underline-offset-2">고객지원</Link>에 문의해 주세요.</div> : null}
+                <button type="button" className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--tt-ink)] px-4 py-3 text-sm font-extrabold text-tt-on-ink shadow-none transition hover:bg-[var(--tt-ink-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => void chargeCredits()} disabled={chargePhase !== "idle" || isLoading || me.billingHold}>
                   {chargePhase === "preparing" ? <><LoaderCircle className="animate-spin" size={18} aria-hidden="true" />결제 요청 준비 중</> : chargePhase === "redirecting" ? <><LoaderCircle className="animate-spin" size={18} aria-hidden="true" />그로블로 이동 중</> : <>{selectedProduct.amount.toLocaleString("ko-KR")}원 결제하기</>}
                 </button>
-                <p className="mt-3 flex items-start gap-2 text-xs font-semibold leading-5 text-[var(--tt-ink-soft)]"><ShieldCheck className="mt-0.5 shrink-0" size={14} aria-hidden="true" />결제 후 크레딧이 자동으로 반영됩니다. 결제는 그로블 결제창에서 진행됩니다.</p>
-                <p className="mt-3 text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">결제하면 <Link href="/terms" className="underline underline-offset-2">이용약관</Link>과 <Link href="/refund" className="underline underline-offset-2">환불·청약철회 안내</Link>를 확인한 것으로 처리됩니다. 문의는 <Link href="/support" className="underline underline-offset-2">고객지원</Link>에서 접수할 수 있습니다.</p>
+                <p className="mt-3 flex items-start gap-2 tt-caption font-semibold leading-5 text-[var(--tt-ink-soft)]"><ShieldCheck className="mt-0.5 shrink-0" size={14} aria-hidden="true" />결제 후 크레딧이 자동으로 반영됩니다. 결제는 그로블 결제창에서 진행됩니다.</p>
+                <p className="mt-3 tt-caption font-semibold leading-5 text-[var(--tt-ink-muted)]">결제하면 <Link href="/terms" className="underline underline-offset-2">이용약관</Link>과 <Link href="/refund" className="underline underline-offset-2">환불·청약철회 안내</Link>를 확인한 것으로 처리됩니다. 문의는 <Link href="/support" className="underline underline-offset-2">고객지원</Link>에서 접수할 수 있습니다.</p>
               </>
             ) : (
-              <div className="mt-5 rounded-[18px] bg-[var(--tt-surface-faint)] p-4"><p className="text-sm font-extrabold">결제하려면 로그인이 필요합니다.</p><Link href={`/login?returnTo=${encodeURIComponent(creditsPath)}&reason=billing`} className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-[var(--tt-link)] px-4 py-2.5 text-sm font-extrabold text-white">로그인</Link></div>
+              <div className="mt-5 rounded-[18px] bg-[var(--tt-surface-faint)] p-4"><p className="text-sm font-extrabold">결제하려면 로그인이 필요합니다.</p><Link href={`/login?returnTo=${encodeURIComponent(creditsPath)}&reason=billing`} className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-[var(--tt-link)] px-4 py-2.5 text-sm font-extrabold text-tt-on-ink">로그인</Link></div>
             )}
 
-            <p className="mt-3 text-[11px] font-semibold leading-5 text-[var(--tt-ink-muted)]">결제 완료 후 이 페이지로 돌아오면 잔액을 확인할 수 있습니다.</p>
+            <p className="mt-3 tt-caption font-semibold leading-5 text-[var(--tt-ink-muted)]">결제 완료 후 이 페이지로 돌아오면 잔액을 확인할 수 있습니다.</p>
           </aside>
         </div>
 
         <details className="group mb-6 border-y border-[var(--tt-line)]">
           <summary className="flex cursor-pointer list-none items-center gap-3 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] [&::-webkit-details-marker]:hidden">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--tt-surface-quiet)] text-[var(--tt-ink-soft)]"><Gift size={18} aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1"><strong id="grant-code-title" className="block text-sm font-extrabold">이벤트 코드가 있나요?</strong><span className="mt-0.5 block text-xs font-semibold text-[var(--tt-ink-soft)]">코드를 등록하면 크레딧을 받을 수 있어요.</span></span>
+            <span className="min-w-0 flex-1"><strong id="grant-code-title" className="block text-sm font-bold">이벤트 코드 등록</strong></span>
             <ChevronDown className="shrink-0 text-[var(--tt-ink-muted)] transition-transform group-open:rotate-180" size={18} aria-hidden="true" />
           </summary>
           <div className="grid gap-4 pb-4 sm:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)] sm:items-end">
-            <p className="text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">이벤트나 캠페인에서 받은 코드를 등록하면 크레딧이 즉시 지급됩니다. 코드는 계정당 한 번만 사용할 수 있습니다.</p>
+            <p className="text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">계정당 한 번만 사용할 수 있어요.</p>
             {me?.user ? (
               <form className="grid gap-2" onSubmit={redeemGrantCode} noValidate>
-                <label htmlFor="grant-code" className="text-xs font-extrabold text-[var(--tt-ink-soft)]">지급 코드</label>
+                <label htmlFor="grant-code" className="tt-caption font-extrabold text-[var(--tt-ink-soft)]">지급 코드</label>
                 <div className="flex gap-2">
-                  <input id="grant-code" className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--tt-line)] bg-white px-3.5 text-sm font-extrabold uppercase tracking-[0.08em] outline-none transition placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--tt-ink-muted)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--tt-surface-quiet)] disabled:bg-[var(--tt-surface-faint)]" value={grantCode} onChange={(event) => { setGrantCode(event.currentTarget.value.toUpperCase()); setRedeemMessage(null); }} maxLength={32} autoComplete="off" spellCheck={false} disabled={isRedeeming} aria-invalid={redeemMessage?.tone === "error"} aria-describedby="grant-code-message" />
-                  <button type="submit" className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--tt-link)] px-4 py-2.5 text-sm font-extrabold text-white shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" disabled={isRedeeming || !grantCode.trim()}>{isRedeeming ? <LoaderCircle className="animate-spin" size={17} aria-hidden="true" /> : null}등록</button>
+                  <input id="grant-code" className="h-11 min-w-0 flex-1 rounded-xl border border-[var(--tt-line)] bg-tt-surface px-3.5 text-sm font-extrabold uppercase tracking-[0.08em] outline-none transition placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--tt-ink-muted)] focus:border-[var(--tt-focus-ring)] focus:ring-3 focus:ring-[var(--tt-surface-quiet)] disabled:bg-[var(--tt-surface-faint)]" value={grantCode} onChange={(event) => { setGrantCode(event.currentTarget.value.toUpperCase()); setRedeemMessage(null); }} maxLength={32} autoComplete="off" spellCheck={false} disabled={isRedeeming} aria-invalid={redeemMessage?.tone === "error"} aria-describedby="grant-code-message" />
+                  <button type="submit" className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--tt-link)] px-4 py-2.5 text-sm font-extrabold text-tt-on-ink shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" disabled={isRedeeming || !grantCode.trim()}>{isRedeeming ? <LoaderCircle className="animate-spin" size={17} aria-hidden="true" /> : null}등록</button>
                 </div>
-                {redeemMessage ? <p id="grant-code-message" className={`flex items-start gap-1.5 text-xs font-bold leading-5 ${redeemMessage.tone === "success" ? "text-[#155d45]" : "text-[var(--color-error)]"}`} role={redeemMessage.tone === "success" ? "status" : "alert"}>{redeemMessage.tone === "success" ? <CheckCircle2 className="mt-0.5 shrink-0" size={14} aria-hidden="true" /> : <AlertCircle className="mt-0.5 shrink-0" size={14} aria-hidden="true" />}{redeemMessage.text}</p> : null}
+                {redeemMessage ? <p id="grant-code-message" className={`flex items-start gap-1.5 tt-caption font-bold leading-5 ${redeemMessage.tone === "success" ? "text-[#155d45]" : "text-[var(--color-error)]"}`} role={redeemMessage.tone === "success" ? "status" : "alert"}>{redeemMessage.tone === "success" ? <CheckCircle2 className="mt-0.5 shrink-0" size={14} aria-hidden="true" /> : <AlertCircle className="mt-0.5 shrink-0" size={14} aria-hidden="true" />}{redeemMessage.text}</p> : null}
               </form>
-            ) : <Link href={`/login?returnTo=${encodeURIComponent(creditsPath)}&reason=billing`} className="flex min-h-11 items-center justify-center rounded-xl bg-[var(--tt-link)] px-4 py-2.5 text-sm font-extrabold text-white">로그인하고 코드 등록</Link>}
+            ) : <Link href={`/login?returnTo=${encodeURIComponent(creditsPath)}&reason=billing`} className="flex min-h-11 items-center justify-center rounded-xl bg-[var(--tt-link)] px-4 py-2.5 text-sm font-extrabold text-tt-on-ink">로그인하고 코드 등록</Link>}
           </div>
         </details>
 
@@ -424,5 +423,5 @@ function PaymentNotice({ outcome, onRetry }: { outcome: NonNullable<PaymentOutco
       : outcome.status === "pending" || outcome.status === "checking" ? { Icon: Clock3, className: "border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] text-[var(--tt-ink-soft)]", title: outcome.status === "checking" ? "결제 결과 확인 중" : "결제 승인 대기 중" }
       : outcome.status === "canceled" ? { Icon: XCircle, className: "border-[var(--tt-line)] bg-[var(--tt-surface-faint)] text-[var(--tt-ink-soft)]", title: "결제가 취소되었습니다" }
         : { Icon: AlertCircle, className: "border-[#f1b7b1] bg-[var(--color-error-container)] text-[var(--color-on-error-container)]", title: "결제를 완료하지 못했습니다" };
-  return <div className={`mb-6 flex items-start gap-3 rounded-[18px] border px-4 py-3.5 shadow-sm ${config.className}`} role={outcome.status === "failed" ? "alert" : "status"}><config.Icon className={outcome.status === "checking" ? "mt-0.5 shrink-0 animate-pulse" : "mt-0.5 shrink-0"} size={19} aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-sm font-extrabold">{config.title}</p><p className="mt-0.5 text-xs font-semibold leading-5">{outcome.message}</p>{outcome.status === "paid" ? <Link href="/account" className="mt-2 inline-block text-xs font-extrabold underline underline-offset-2">마이페이지에서 잔액 확인</Link> : null}</div>{onRetry && (outcome.status === "pending" || outcome.status === "failed" || outcome.status === "returned") ? <button type="button" className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold underline underline-offset-2" onClick={onRetry}><RefreshCw size={13} aria-hidden="true" />{outcome.status === "returned" ? "상태 확인" : "다시 확인"}</button> : null}</div>;
+  return <div className={`mb-6 flex items-start gap-3 rounded-[18px] border px-4 py-3.5 shadow-sm ${config.className}`} role={outcome.status === "failed" ? "alert" : "status"}><config.Icon className={outcome.status === "checking" ? "mt-0.5 shrink-0 animate-pulse" : "mt-0.5 shrink-0"} size={19} aria-hidden="true" /><div className="min-w-0 flex-1"><p className="text-sm font-extrabold">{config.title}</p><p className="mt-0.5 tt-caption font-semibold leading-5">{outcome.message}</p>{outcome.status === "paid" ? <Link href="/account" className="mt-2 inline-block tt-caption font-extrabold underline underline-offset-2">마이페이지에서 잔액 확인</Link> : null}</div>{onRetry && (outcome.status === "pending" || outcome.status === "failed" || outcome.status === "returned") ? <button type="button" className="inline-flex shrink-0 items-center gap-1 tt-caption font-extrabold underline underline-offset-2" onClick={onRetry}><RefreshCw size={13} aria-hidden="true" />{outcome.status === "returned" ? "상태 확인" : "다시 확인"}</button> : null}</div>;
 }

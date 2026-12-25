@@ -21,6 +21,15 @@ describe("describeCreditLedgerEntry", () => {
     expect(describeCreditLedgerEntry({ type: "export", amount: 1 }).label).toBe("내보내기 취소 환불");
   });
 
+  it("가입 혜택은 수령 시각과 수량이 같은 지급에만 붙인다", () => {
+    const bonus = { campaignKey: "signup_bonus_v1", creditsGranted: 3, claimedAt: "2026-12-01T00:00:00.123Z" };
+    const entry = { type: "promotion" as const, amount: 3, created_at: "2026-12-01T00:00:00.123+00:00" };
+    expect(describeCreditLedgerEntry(entry, bonus).label).toBe("가입 혜택");
+    expect(describeCreditLedgerEntry({ ...entry, created_at: "2026-12-05T00:00:00Z" }, bonus).label).toBe("혜택 지급");
+    expect(describeCreditLedgerEntry({ ...entry, amount: 1 }, bonus).label).toBe("혜택 지급");
+    expect(describeCreditLedgerEntry(entry, null).label).toBe("혜택 지급");
+  });
+
   it("음수만 차감으로 본다", () => {
     expect(describeCreditLedgerEntry({ type: "export", amount: -1 }).tone).toBe("debit");
     expect(describeCreditLedgerEntry({ type: "purchase", amount: 5 }).tone).toBe("credit");

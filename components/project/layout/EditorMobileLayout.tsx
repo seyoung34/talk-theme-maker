@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useRef } from "react";
 import type { ComponentProps, Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import dynamic from "next/dynamic";
 import { MobileAiSheetContent } from "@/components/project/MobileAiSheetContent";
@@ -50,11 +51,16 @@ export type EditorMobileLayoutProps = {
 
 /** 모바일 레이아웃: 액션 바 + 프리뷰 + 하단 편집 시트. 상태는 모두 호출부가 가진다. */
 export function EditorMobileLayout({ nav, header: headerBindings, ai, list, review, sheet, previewProps, passcodeMode, setPasscodeMode, mobileEditPanel }: EditorMobileLayoutProps) {
+  const scrollPosition = useRef({ key: "", top: 0 });
   const { activeSection, activeGroup, previewSection, setPreviewSection, groups, visibleSlots, visibleCompatibilitySlots, localReviewOpen, setLocalReviewOpen, selectedSlot, selectSection, selectGroup, selectPreviewSlot, requestMobileSlotChange } = nav;
   const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport } = headerBindings;
   const { aiJob, readyResultKey, lastAiJobId, aiSummary, showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn, sidePanelProps: aiSidePanelProps, loginRequired: aiLoginRequired, clearPreview } = ai;
   const { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings, adminAssetsWithPreview } = list;
   const { showLocalReview, localReviewReport } = review;
+  const selectionKey = JSON.stringify([activeSection, activeGroup, selectedSlot?.id]);
+  const restorePosition = useCallback((list: HTMLDivElement | null) => {
+    if (list && scrollPosition.current.key === selectionKey) list.scrollTop = scrollPosition.current.top;
+  }, [selectionKey]);
   const { mode: mobileSheetMode, setMode: setMobileSheetMode, snap: mobileSheetSnap, setSnap: setMobileSheetSnap, dragging: mobileSheetDragging, setDragging: setMobileSheetDragging, raised: mobileSheetRaised, actionRailVisible: mobileActionRailVisible, previewClearance: mobilePreviewClearance, previewAreaRef: mobilePreviewAreaRef } = sheet;
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
@@ -69,7 +75,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         autosaveStatus={autosaveStatus}
         autosaveSavedAt={autosaveSavedAt}
         platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
-        aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+        aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, failed: aiJob.progress.state === "failed", resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
         onBack={requestExit}
         onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
         onExport={() => requestExport()}
@@ -84,14 +90,14 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         }}
       >
         <MobileScaledPreview section={activeSection} framed placement={mobileSheetSnap === "collapsed" ? "center" : "raised"} isResizing={mobileSheetDragging}>
-          <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey)} {...previewProps} deviceFrame className="w-full h-full" />
+          <ProjectPreviewPanel hintSuppressed={Boolean(readyResultKey) || mobileSheetSnap !== "collapsed"} {...previewProps} deviceFrame className="w-full h-full" />
         </MobileScaledPreview>
         {activeSection === "passcode" && platform === "android" ? <div className="absolute left-1 z-20" style={{ bottom: `calc(${mobilePreviewClearance} + 0.5rem)` }}><PasscodeModeControls mobile visible mode={passcodeMode} onChange={setPasscodeMode} /></div> : null}
         {mobileActionRailVisible ? (
           <MobileEditActionRail
             snap={mobileSheetSnap}
             platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
-            aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+            aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, failed: aiJob.progress.state === "failed", resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
             isAdminMode={isAdminMode}
             isSaving={isAdminMode ? isSavingSystemTemplate : isSavingTemplate}
             isExporting={isExporting}
@@ -106,7 +112,6 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
       </div>
       <MobileEditSheet
         snap={mobileSheetSnap}
-        aiMode={mobileSheetMode === "ai"}
         onSnapChange={setMobileSheetSnap}
         liveHeightTargetRef={mobilePreviewAreaRef}
         onDraggingChange={setMobileSheetDragging}
@@ -137,7 +142,9 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
           />
         </div>
         {mobileSheetSnap !== "collapsed" ? (
-          <div className="relative isolate min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
+          <div ref={restorePosition} onScroll={(event) => {
+            scrollPosition.current = { key: selectionKey, top: event.currentTarget.scrollTop };
+          }} className="relative isolate min-h-0 flex-1 overflow-y-auto touch-pan-y overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {showLocalReview && localReviewOpen && localReviewReport ? (
               <LocalReviewPanel
                 report={localReviewReport}

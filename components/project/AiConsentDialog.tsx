@@ -29,7 +29,7 @@ export function AiConsentDialog({ saving, error, onAccept, onCancel }: AiConsent
 
   return (
     <div
-      className="fixed inset-0 z-[110] grid place-items-center bg-black/30 p-4 backdrop-blur-[6px]"
+      className="fixed inset-0 z-[110] grid place-items-center bg-[var(--tt-scrim)] p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !saving) onCancel();
       }}
@@ -40,10 +40,10 @@ export function AiConsentDialog({ saving, error, onAccept, onCancel }: AiConsent
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-[min(440px,calc(100vw-32px))] rounded-[22px] border border-tt-line bg-tt-surface p-5 text-tt-ink shadow-[0_18px_40px_rgba(0,0,0,0.14)] focus:outline-none"
+        className="w-[min(440px,calc(100vw-32px))] rounded-tt-panel bg-tt-surface p-5 text-tt-ink shadow-tt-dialog focus:outline-none"
       >
         <h2 id={titleId} className="m-0 text-[18px] font-extrabold tracking-[-0.03em]">AI 테마 생성 전 확인</h2>
-        <p className="mt-2 text-[13px] leading-6 text-tt-ink-soft">처음 한 번만 확인합니다. 동의 내용은 계정에 기록되며 마이페이지 정책 문서에서 다시 볼 수 있습니다.</p>
+        <p className="mt-2 text-[13px] leading-6 text-tt-ink-soft">동의 기록은 계정에 저장돼요.</p>
         <div className="mt-4 grid gap-3">
           <label className="flex cursor-pointer items-start gap-2.5 text-[13px] font-semibold leading-6">
             <input type="checkbox" className="mt-1.5 size-4 shrink-0 accent-[var(--tt-ink,#111)]" checked={transfer} onChange={(event) => setTransfer(event.target.checked)} />
@@ -56,8 +56,8 @@ export function AiConsentDialog({ saving, error, onAccept, onCancel }: AiConsent
         </div>
         {error ? <p role="alert" className="mt-3 text-[12px] font-bold text-tt-ink">{error}</p> : null}
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onCancel} disabled={saving} className="tt-press rounded-xl bg-tt-surface-quiet px-4 py-2 text-sm font-bold text-tt-ink-soft hover:text-tt-ink disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-tt-focus-ring">취소</button>
-          <button type="button" onClick={onAccept} disabled={!ready} className="tt-press rounded-xl bg-tt-ink px-4 py-2 text-sm font-bold text-tt-surface disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring">
+          <button type="button" onClick={onCancel} disabled={saving} className="tt-press min-h-11 rounded-xl bg-tt-surface-quiet px-4 py-2 text-sm font-bold text-tt-ink-soft hover:text-tt-ink disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-tt-focus-ring">취소</button>
+          <button type="button" onClick={onAccept} disabled={!ready} className="tt-press min-h-11 rounded-xl bg-tt-ink px-4 py-2 text-sm font-bold text-tt-surface disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring">
             {saving ? "저장 중" : "동의하고 계속"}
           </button>
         </div>

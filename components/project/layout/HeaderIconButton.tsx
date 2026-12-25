@@ -9,7 +9,7 @@ export function HeaderIconButton({ label, onClick, busy, primary = false }: { la
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <button type="button" aria-label={accessibleLabel} aria-busy={busy} onClick={onClick} disabled={busy} className={`tt-press grid size-10 shrink-0 place-items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:cursor-wait disabled:opacity-60 ${primary ? "bg-tt-ink text-tt-surface hover:bg-tt-ink-soft" : "border border-tt-line-strong bg-tt-surface text-tt-ink-soft hover:bg-tt-surface-faint"}`}>
+        <button type="button" aria-label={accessibleLabel} aria-busy={busy} onClick={busy ? undefined : onClick} aria-disabled={busy} className={`tt-press grid size-11 shrink-0 place-items-center rounded-tt-control transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring aria-disabled:cursor-wait aria-disabled:opacity-50 ${primary ? "bg-tt-ink text-tt-surface hover:bg-tt-ink-soft" : "text-tt-ink-soft hover:bg-tt-surface-quiet hover:text-tt-ink"}`}>
           <Icon size={18} aria-hidden="true" className={busy ? "animate-spin motion-reduce:animate-none" : undefined} />
         </button>
       </Tooltip.Trigger>

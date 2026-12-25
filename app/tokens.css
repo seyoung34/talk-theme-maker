@@ -1,16 +1,33 @@
-:root {
+:root, .preview-selection-motion > div:not([role="status"]) {
+  --fast: 120ms;
+  --std: 200ms;
+  --em: 320ms;
+  --spring: 320ms;
+  --radius-card: 16px;
+  --radius-modal: 20px;
+  --tt-space-7: 28px;
+  --tt-type-display: 750 34px/40px;
+  --tt-type-h1: 700 28px/36px;
+  --tt-type-h2: 700 20px/28px;
+  --tt-type-body: 400 16px/26px;
+  --tt-type-label: 600 14px/20px;
+  --tt-type-caption: 500 13px/20px;
+  --tt-type-numeric: 600 16px/24px;
+  --tt-success: #176748;
+  --tt-danger: #b42332;
+  --tt-accent: #202329;
   /* text */
-  --tt-ink: #1a1a1a;
+  --tt-ink: #191b1f;
   --tt-on-ink: #ffffff;
-  --tt-ink-soft: #444444;
-  --tt-ink-muted: #666666;
+  --tt-ink-soft: #414751;
+  --tt-ink-muted: #606772;
   /* lines */
-  --tt-line: #e5e5e5;
-  --tt-line-strong: #d0d0d0;
+  --tt-line: #dfe2e5;
+  --tt-line-strong: #747981;
   --tt-line-dashed: #bdbdbd;
   /* quiet surfaces */
   --tt-surface-faint: #f8f8f8;
-  --tt-surface-quiet: #f2f2f2;
+  --tt-surface-quiet: #eceef0;
   --tt-choice-hover: var(--tt-surface-faint);
   --tt-choice-selected: var(--tt-surface-quiet);
   --tt-choice-slot-selected: #e8e8e8;
@@ -24,10 +41,10 @@
   --tt-note-bg: #eeeeee;
   --tt-note-ink: #333333;
   --tt-surface: #ffffff;
-  --tt-canvas: #f7f7f7;
+  --tt-canvas: #f5f6f7;
   --tt-field: #f5f5f5;
   --tt-stage: #efefef;
-  --tt-scrim: rgb(0 0 0 / 0.45);
+  --tt-scrim: rgb(0 0 0 / 0.4);
   --tt-header-glass: color-mix(in srgb, var(--tt-canvas) 92%, transparent);
   --tt-decor: rgb(0 0 0 / 0.06);
   --tt-radius-control: 12px;
@@ -45,27 +62,27 @@
   --tt-shadow-panel: 0 8px 24px rgb(0 0 0 / 0.08);
   --tt-shadow-card: 0 8px 28px rgb(0 0 0 / 0.10);
   --tt-shadow-card-hover: 0 22px 46px rgb(0 0 0 / 0.12);
-  --tt-shadow-dialog: 0 24px 72px rgb(0 0 0 / 0.20);
+  --tt-shadow-dialog: 0 20px 56px #0003;
   --tt-duration-quick: 100ms;
   --tt-duration-panel: 200ms;
   --tt-duration-reduced: 100ms;
   /* CSS motion timings: see lib/motion.ts and DESIGN.md for usage. */
   --tt-time-instant: 0ms;
   --tt-time-reduced: 0.01ms;
-  --tt-time-press: 110ms;
+  --tt-time-press: var(--fast);
   --tt-time-feedback: 150ms;
   --tt-time-drawer-exit: 160ms;
   --tt-time-small-enter: 180ms;
-  --tt-time-control: 200ms;
+  --tt-time-control: var(--std);
   --tt-time-tooltip-enter: 220ms;
   --tt-time-badge: 240ms;
   --tt-time-popover-enter: 260ms;
   --tt-time-progress: 300ms;
-  --tt-time-panel-enter: 360ms;
-  --tt-time-settle: 440ms;
-  --tt-time-press-return: 520ms;
+  --tt-time-panel-enter: var(--std);
+  --tt-time-settle: var(--spring);
+  --tt-time-press-return: var(--std);
   --tt-time-popover-exit: 120ms;
-  --tt-time-dialog-exit: 140ms;
+  --tt-time-dialog-exit: var(--fast);
   --tt-time-tooltip-exit: 100ms;
   --tt-time-spinner: 1s;
   --tt-ease-standard: ease;
@@ -85,7 +102,7 @@
   --tt-ease-settle: linear(0, 0.047, 0.155, 0.287, 0.422, 0.546, 0.654, 0.744, 0.816, 0.871, 0.913, 0.944, 0.966, 0.981, 0.991, 0.998, 1.001, 1.003, 1.004, 1.004, 1.004, 1.003, 1.003, 1.002, 1);
   /* Leaving is quicker than arriving and never overshoots. */
   --tt-ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --tt-press-scale: scale(0.98);
+  --tt-press-scale: scale(0.975);
 }
 
 @theme inline {
@@ -124,8 +141,11 @@
 }
 
 [data-theme="dark"] {
-  --tt-canvas: #171717; --tt-surface: #242424; --tt-surface-quiet: #303030; --tt-surface-faint: #292929;
-  --tt-ink: #f2f2f2; --tt-on-ink: #171717; --tt-ink-soft: #cccccc; --tt-ink-muted: #aaaaaa; --tt-line: #444444; --tt-line-strong: #606060;
+  --tt-success: #78d6aa;
+  --tt-danger: #ff939b;
+  --tt-accent: #f0f2f6;
+  --tt-canvas: #141619; --tt-surface: #202328; --tt-surface-quiet: #2b2f35; --tt-surface-faint: #292929;
+  --tt-ink: #f6f7fa; --tt-on-ink: #171717; --tt-ink-soft: #d2d7df; --tt-ink-muted: #adb5c1; --tt-line: #393e46; --tt-line-strong: #939ba7;
   --tt-line-dashed: #777777; --tt-field: #303030; --tt-stage: #1f1f1f; --tt-link: #eeeeee; --tt-focus-ring: #dddddd;
   --tt-choice-slot-selected: #3c3c3c; --tt-note-bg: #333333; --tt-note-ink: #eeeeee;
   --tt-scrim: rgb(0 0 0 / 0.6); --tt-decor: rgb(255 255 255 / 0.04);
@@ -134,3 +154,27 @@
 
 /* Numeric metadata keeps stable column widths as counts update. */
 @utility tt-numeric { font-variant-numeric: tabular-nums; }
+
+:root, [data-theme="dark"] {
+  --bg-canvas: var(--tt-canvas);
+  --bg-surface: var(--tt-surface);
+  --bg-subtle: var(--tt-surface-quiet);
+  --border-subtle: var(--tt-line);
+  --border-strong: var(--tt-line-strong);
+  --text-primary: var(--tt-ink);
+  --text-secondary: var(--tt-ink-soft);
+  --text-tertiary: var(--tt-ink-muted);
+  --accent: var(--tt-accent);
+  --danger: var(--tt-danger);
+  --success: var(--tt-success);
+  --tt-choice-selected: var(--bg-subtle);
+  --tt-choice-hover: var(--tt-surface-faint);
+  --tt-choice-border: var(--border-strong);
+}
+@media (min-width: 640px) {
+  :root {
+    --tt-type-display: 750 56px/64px;
+    --tt-type-h1: 700 32px/40px;
+    --tt-type-h2: 700 22px/30px;
+  }
+}

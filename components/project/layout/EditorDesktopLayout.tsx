@@ -52,7 +52,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
             type="button"
             onClick={requestExit}
             aria-label="편집 종료"
-            className="tt-press grid h-10 w-10 shrink-0 place-items-center rounded-tt-control border border-tt-line bg-tt-surface-faint text-xl font-bold leading-none text-tt-ink transition hover:bg-tt-surface"
+            className="tt-press grid h-10 w-10 shrink-0 place-items-center rounded-tt-control text-xl font-bold leading-none text-tt-ink transition hover:bg-tt-surface"
           >
             &larr;
           </button>
@@ -101,7 +101,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
             slots={authoringSlots}
             onSelectSection={selectSection}
             localReview={showLocalReview ? { active: localReviewOpen, onSelect: () => setLocalReviewOpen(true) } : undefined}
-            drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, resultKey: readyResultKey }}
+            drawerBadge={{ busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, failed: aiJob.progress.state === "failed", resultKey: readyResultKey }}
             onDrawerOpenChange={setSidePanelOpen}
             openRequest={drawerOpenRequest}
             drawerContent={
@@ -146,7 +146,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
           />
 
           <div className="grid h-full max-h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden">
-            <div className="min-h-0 overflow-y-auto pr-1 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1] lg:h-full lg:rounded-xl lg:bg-tt-surface lg:p-4 lg:ring-1 lg:ring-inset lg:ring-tt-line">
+            <div className="min-h-0 overflow-y-auto pr-1 tt-thin-scroll lg:h-full lg:rounded-xl lg:bg-tt-surface lg:p-4 lg:ring-1 lg:ring-inset lg:ring-tt-line">
               {quickEditPanel}
             </div>
           </div>

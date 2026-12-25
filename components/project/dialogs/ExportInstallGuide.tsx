@@ -203,7 +203,7 @@ function WebExportInstallGuide({
   return (
     <div className="grid gap-4 text-left" role="status" aria-live="polite">
       <div className="flex items-center gap-3 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-[var(--tt-line)] bg-white text-[var(--tt-ink)]">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-[var(--tt-line)] bg-tt-surface text-[var(--tt-ink)]">
           <FileDown size={16} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
@@ -216,10 +216,10 @@ function WebExportInstallGuide({
         </div>
       </div>
 
-      <ol className="grid gap-2.5 rounded-xl border border-[var(--tt-line)] bg-white p-3.5 text-sm leading-5 text-[var(--tt-ink-soft)]">
+      <ol className="grid gap-2.5 rounded-xl border border-[var(--tt-line)] bg-tt-surface p-3.5 text-sm leading-5 text-[var(--tt-ink-soft)]">
         {steps.map((step, index) => (
           <li key={step} className="flex items-start gap-2.5">
-            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--tt-ink)] text-[11px] font-bold text-white">
+            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--tt-ink)] text-[11px] font-bold text-tt-on-ink">
               {index + 1}
             </span>
             <span className="min-w-0 break-words font-medium text-[var(--tt-ink)]">{step}</span>
@@ -285,7 +285,7 @@ function WebExportInstallGuide({
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => trackAnalyticsEvent("install_help_requested", { platform: result.platform })}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--tt-line)] bg-white px-3 text-xs font-semibold text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--tt-line)] bg-tt-surface px-3 text-xs font-semibold text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
         >
           <span>상세 가이드 새 탭으로 보기</span>
           <ExternalLink size={13} aria-hidden="true" />
@@ -296,7 +296,7 @@ function WebExportInstallGuide({
         {answerState === "ok" ? (
           <div className="flex items-center gap-2 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-2.5 text-sm font-semibold text-[var(--tt-ink)]">
             <Check size={16} className="shrink-0" aria-hidden="true" />
-            <span>알려 주셔서 고마워요! 예쁘게 사용하세요.</span>
+            <span>알려 주셔서 고마워요.</span>
           </div>
         ) : (
           <>
@@ -305,7 +305,7 @@ function WebExportInstallGuide({
               <button
                 type="button"
                 onClick={handleOk}
-                className="min-h-10 rounded-xl border border-[var(--tt-ink)] bg-[var(--tt-ink)] px-2.5 text-xs font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
+                className="min-h-11 rounded-xl border border-[var(--tt-ink)] bg-[var(--tt-ink)] px-2.5 text-xs font-semibold text-tt-on-ink transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
               >
                 적용했어요
               </button>
@@ -313,10 +313,10 @@ function WebExportInstallGuide({
                 type="button"
                 onClick={handleBlocked}
                 aria-expanded={answerState === "blocked"}
-                className={`min-h-10 rounded-xl border px-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm ${
+                className={`min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm ${
                   answerState === "blocked"
                     ? "border-[var(--tt-ink)] bg-[var(--tt-surface-quiet)] text-[var(--tt-ink)]"
-                    : "border-[var(--tt-line-strong)] bg-white text-[var(--tt-ink)] hover:bg-[var(--tt-surface-faint)]"
+                    : "border-[var(--tt-line-strong)] bg-tt-surface text-[var(--tt-ink)] hover:bg-[var(--tt-surface-faint)]"
                 }`}
               >
                 막혔어요
@@ -324,7 +324,7 @@ function WebExportInstallGuide({
               <button
                 type="button"
                 onClick={handleLater}
-                className="min-h-10 rounded-xl border border-[var(--tt-line)] bg-white px-2.5 text-xs font-semibold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
+                className="min-h-11 rounded-xl border border-[var(--tt-line)] bg-tt-surface px-2.5 text-xs font-semibold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
               >
                 나중에
               </button>
@@ -342,10 +342,10 @@ function WebExportInstallGuide({
                         type="button"
                         aria-pressed={active}
                         onClick={() => handleSelectReason(option.code)}
-                        className={`min-h-8 rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${
+                        className={`min-h-11 rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${
                           active
-                            ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-white"
-                            : "border-[var(--tt-line-strong)] bg-white text-[var(--tt-ink-soft)] hover:text-[var(--tt-ink)]"
+                            ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-tt-on-ink"
+                            : "border-[var(--tt-line-strong)] bg-tt-surface text-[var(--tt-ink-soft)] hover:text-[var(--tt-ink)]"
                         }`}
                       >
                         {option.label}
@@ -355,7 +355,7 @@ function WebExportInstallGuide({
                 </div>
 
                 {selectedReasonOption ? (
-                  <div className="grid gap-1.5 rounded-lg border border-[var(--tt-line)] bg-white px-3 py-2.5 text-xs leading-5 text-[var(--tt-ink-soft)]">
+                  <div className="grid gap-1.5 rounded-lg border border-[var(--tt-line)] bg-tt-surface px-3 py-2.5 text-xs leading-5 text-[var(--tt-ink-soft)]">
                     <p>{selectedReasonOption.help}</p>
                     <div>
                       <Link

@@ -2,7 +2,7 @@
 
 import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, Info, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Info, SlidersHorizontal } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
@@ -98,10 +98,10 @@ export function ProjectGroupRail({
             </button>
           ))}
         </div>
-        <div className="h-px bg-[#e5e7eb]" />
-        <div className="grid min-w-0 content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cbd5e1]">
+        <div className="h-px bg-tt-line" />
+        <div className="grid min-w-0 content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5 tt-thin-scroll">
         {basicSlots.map((slot) => (
-          <SlotRailItem desktop={variant === "panel"} allSlots={allSlots}
+          <SlotRailItem allSlots={allSlots}
             key={slot.id}
             slot={slot}
             selected={selectedSlotId === slot.id || allSlots.some((item) => item.id === selectedSlotId && getBackgroundSourcePair(item, allSlots)?.imageSlot.id === slot.id)}
@@ -113,39 +113,39 @@ export function ProjectGroupRail({
           />
         ))}
         {advancedSlots.length > 0 ? (
-          <div className="mt-1 grid gap-2 border-t border-[#dbe3ed] pt-2">
+          <div className="mt-1 grid gap-2 border-t border-tt-line pt-2">
             <button
               type="button"
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               aria-expanded={advancedOpen}
               onClick={() => setAdvancedOpen((current) => !current)}
             >
               <SlidersHorizontal size={15} aria-hidden="true" />
               <span className="min-w-0 flex-1">고급 옵션</span>
-              <span className="rounded-full bg-[#e2e8f0] px-1.5 py-0.5 text-[10px] text-[#334155]">{modifiedAdvancedCount}/{advancedSlots.length}</span>
+              <span className="rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] text-tt-ink-soft">{modifiedAdvancedCount}/{advancedSlots.length}</span>
               <ChevronDown size={14} className={`transition-transform ${advancedOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
-            {advancedOpen ? advancedSlots.map((slot) => <SlotRailItem desktop={variant === "panel"} allSlots={allSlots} key={slot.id} slot={slot} selected={selectedSlotId === slot.id} status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)} thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} warning={contrastWarnings[slot.id]} linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)} onSelect={() => onSelectSlot(slot)} />) : null}
+            {advancedOpen ? advancedSlots.map((slot) => <SlotRailItem allSlots={allSlots} key={slot.id} slot={slot} selected={selectedSlotId === slot.id} status={getSlotDisplayStatus(slot, uploads, colors, selections, templateId, template, allSlots)} thumbnailUrl={getSlotThumbnailUrl(slot, uploads, selections, templateId, template, allSlots, uploadPreviewUrls)} warning={contrastWarnings[slot.id]} linked={isSlotColorLinked(slot, colors, selections, templateId, template, allSlots)} onSelect={() => onSelectSlot(slot)} />) : null}
           </div>
         ) : null}
         {compatibilitySlots.length > 0 ? (
-          <div className="mt-1 grid gap-2 border-t border-[#dbe3ed] pt-2">
+          <div className="mt-1 grid gap-2 border-t border-tt-line pt-2">
             <button
               type="button"
-              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-[#475569] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
+              className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
               aria-expanded={compatibilityOpen}
               onClick={() => setCompatibilityOpen((current) => !current)}
             >
               <SlidersHorizontal size={15} aria-hidden="true" />
               <span className="min-w-0 flex-1">고급 호환 에셋</span>
-              <span className="rounded-full bg-[#e2e8f0] px-1.5 py-0.5 text-[10px] text-[#334155]">{compatibilitySlots.length}</span>
+              <span className="rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] text-tt-ink-soft">{compatibilitySlots.length}</span>
               <ChevronDown size={14} className={`transition-transform ${compatibilityOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
             {compatibilityOpen ? (
               <>
-                <p className="px-2 text-[11px] font-medium leading-relaxed text-[#64748b]">시스템 템플릿의 이전 Android 리소스와 개별 호환 출력을 점검할 때만 수정하세요.</p>
+                <p className="px-2 text-[11px] font-medium leading-relaxed text-tt-ink-muted">시스템 템플릿의 이전 Android 리소스와 개별 호환 출력을 점검할 때만 수정하세요.</p>
                 {compatibilitySlots.map((slot) => (
-                  <SlotRailItem desktop={variant === "panel"} allSlots={allSlots}
+                  <SlotRailItem allSlots={allSlots}
                     key={slot.id}
                     slot={slot}
                     selected={selectedSlotId === slot.id}
@@ -187,17 +187,17 @@ function getSlotDisplayStatus(
   return getSelectedUpload(slot, uploads, selections, allSlots) ? "내 업로드" : "기본 이미지";
 }
 
-function SlotRailItem({ desktop, allSlots, slot, selected, status, thumbnailUrl, warning, linked, onSelect }: { desktop: boolean; allSlots: ThemeAssetSlot[]; slot: ThemeAssetSlot; selected: boolean; status: string; thumbnailUrl?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
+function SlotRailItem({ allSlots, slot, selected, status, thumbnailUrl, warning, linked, onSelect }: { allSlots: ThemeAssetSlot[]; slot: ThemeAssetSlot; selected: boolean; status: string; thumbnailUrl?: string; warning?: SlotContrastWarning; linked?: boolean; onSelect: () => void }) {
   const helpText = getSlotHelpText(slot);
   const { displayLabel, badge } = getSlotCapabilities(slot, allSlots);
   const colorPreview = slot.kind === "color" || status.startsWith("색상 ·") ? getStatusColorPreview(status) : null;
   const isImageSlot = slot.kind !== "color";
   return (
     <div className="group relative">
-      <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press ${desktop ? "tt-slot-choice" : "bg-white"} w-full rounded-xl px-3 py-3 pr-10 text-left`} onClick={onSelect}>
+      <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press tt-slot-choice min-h-12 w-full rounded-xl px-3 py-3 pr-10 text-left`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
-          {desktop && selected ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-tt-ink" /> : null}
-          <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${desktop && selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
+          {selected ? <Check aria-hidden="true" className="size-4 shrink-0 text-[var(--accent)]" /> : null}
+          <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
           {badge ? <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-tt-ink-muted">{badge}</span> : null}
           {linked ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-ink-soft">
@@ -211,7 +211,7 @@ function SlotRailItem({ desktop, allSlots, slot, selected, status, thumbnailUrl,
             </span>
           ) : null}
         </span>
-        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-[#6b7280]">
+        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-tt-ink-muted">
           {colorPreview ? (
             <span
               className="relative size-4 shrink-0 overflow-hidden rounded-[5px] border border-black/10 bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%),linear-gradient(-45deg,#e2e8f0_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#e2e8f0_75%),linear-gradient(-45deg,transparent_75%,#e2e8f0_75%)] bg-[length:6px_6px] bg-[position:0_0,0_3px,3px_-3px,-3px_0px] shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
@@ -231,8 +231,8 @@ function SlotRailItem({ desktop, allSlots, slot, selected, status, thumbnailUrl,
         </span>
       </button>
       <Tooltip.Root>
-        <Tooltip.Trigger asChild><span tabIndex={0} aria-label={`${slot.label} 안내`} className="absolute right-1 top-1 grid size-10 cursor-help place-items-center text-[#64748b] transition-colors hover:text-tt-link focus-visible:rounded-lg focus-visible:text-tt-link focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tt-focus-ring"><Info size={18} strokeWidth={2} aria-hidden="true" /></span></Tooltip.Trigger>
-        <Tooltip.Portal><Tooltip.Content side="right" align="start" sideOffset={10} collisionPadding={12} className="radix-tooltip-content z-[70] w-[min(248px,calc(100vw-24px))] rounded-xl border border-[#dbe3ed] bg-white p-3.5 text-left shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none"><div className="flex items-start gap-2.5"><span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg ${warning ? "bg-amber-100 text-amber-700" : "bg-tt-surface-quiet text-tt-link"}`}>{warning ? <AlertTriangle size={15} strokeWidth={2.2} aria-hidden="true" /> : <Info size={15} strokeWidth={2.2} aria-hidden="true" />}</span><div className="min-w-0"><p className="text-xs font-bold text-[#0f172a]">{slot.label}</p><p className="mt-1 text-[12px] font-medium leading-[1.55] text-[#64748b]">{helpText}</p>{warning ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-[1.45] text-amber-900">{warning.message} 현재 {warning.ratio.toFixed(1)}:1 / 권장 {warning.minimumRatio}:1 이상</p> : null}</div></div><Tooltip.Arrow className="fill-white" width={12} height={6} /></Tooltip.Content></Tooltip.Portal>
+        <Tooltip.Trigger asChild><span tabIndex={0} aria-label={`${slot.label} 안내`} className="absolute right-1 top-1 grid size-10 cursor-help place-items-center text-tt-ink-muted transition-colors hover:text-tt-link focus-visible:rounded-lg focus-visible:text-tt-link focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tt-focus-ring"><Info size={18} strokeWidth={2} aria-hidden="true" /></span></Tooltip.Trigger>
+        <Tooltip.Portal><Tooltip.Content side="right" align="start" sideOffset={10} collisionPadding={12} className="radix-tooltip-content z-[70] w-[min(248px,calc(100vw-24px))] rounded-xl border border-tt-line bg-tt-surface p-3.5 text-left shadow-[0_16px_38px_rgba(15,23,42,0.16)] outline-none"><div className="flex items-start gap-2.5"><span className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg ${warning ? "bg-amber-100 text-amber-700" : "bg-tt-surface-quiet text-tt-link"}`}>{warning ? <AlertTriangle size={15} strokeWidth={2.2} aria-hidden="true" /> : <Info size={15} strokeWidth={2.2} aria-hidden="true" />}</span><div className="min-w-0"><p className="text-xs font-bold text-tt-ink">{slot.label}</p><p className="mt-1 text-[12px] font-medium leading-[1.55] text-tt-ink-muted">{helpText}</p>{warning ? <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-[1.45] text-amber-900">{warning.message} 현재 {warning.ratio.toFixed(1)}:1 / 권장 {warning.minimumRatio}:1 이상</p> : null}</div></div><Tooltip.Arrow className="fill-white" width={12} height={6} /></Tooltip.Content></Tooltip.Portal>
       </Tooltip.Root>
     </div>
   );

@@ -137,7 +137,7 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
     await page.goto("/account");
 
     await expect(page.getByText("iOS 파일 생성")).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "백그라운드에서 생성 중입니다." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "파일을 만들고 있어요" })).toBeVisible();
     await expect(page.getByRole("button", { name: "상태 확인" })).toBeVisible();
   });
 
@@ -158,6 +158,6 @@ test.describe("마이페이지 내보내기 결과 복구", () => {
     await page.goto("/account");
 
     await expect(page.getByRole("heading", { level: 1, name: "마이페이지" })).toBeVisible();
-    await expect(page.getByText("아직 받은 테마 파일이 없습니다.")).toBeVisible();
+    await expect(page.getByText("아직 받은 파일이 없어요")).toBeVisible();
   });
 });

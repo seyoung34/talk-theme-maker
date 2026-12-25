@@ -1,12 +1,13 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useState } from "react";
+import { useEditorDialogFocus } from "./useEditorDialogFocus";
 import { X } from "lucide-react";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
 
 type ActiveUserTemplate = { id: string; name: string; createdAt: number };
 
-export function SaveTemplateDialog({ activeUserTemplate, isSaving, mode, name, onClose, onModeChange, onNameChange, onSubmit }: {
+export function SaveTemplateDialog({ open = true, activeUserTemplate, isSaving, mode, name, onClose, onModeChange, onNameChange, onSubmit }: {
+  open?: boolean;
   activeUserTemplate: ActiveUserTemplate | null;
   isSaving: boolean;
   mode: "overwrite" | "saveAs";
@@ -16,20 +17,16 @@ export function SaveTemplateDialog({ activeUserTemplate, isSaving, mode, name, o
   onNameChange: (value: string) => void;
   onSubmit: () => void;
 }) {
-  const [returnFocus] = useState(() => typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const dialogFocus = useEditorDialogFocus();
   const canOverwrite = Boolean(activeUserTemplate);
   const nameValidation = validateTemplateName(name);
   const canSubmit = mode === "overwrite" ? canOverwrite : !nameValidation.error;
 
   return (
-    <Dialog.Root open onOpenChange={(open) => { if (!open && !isSaving) onClose(); }}>
+    <Dialog.Root open={open} onOpenChange={(open) => { if (!open && !isSaving) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="tt-dialog-overlay fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm" />
-        <Dialog.Content className="tt-dialog-card fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-32px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 shadow-xl focus:outline-none" onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus?.focus(); }} onEscapeKeyDown={(event) => { if (isSaving) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSaving) event.preventDefault(); }}>
-        {/*
-          닫기를 제목과 같은 줄에 두고 안내문은 그 아래에서 카드 폭을 다 쓴다. 안내문 옆에 글자 버튼을
-          세우면 문단이 좁아져 여러 줄로 늘어나는 대신, 버튼 아래는 빈 공간으로 남는다.
-        */}
+        <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[100] bg-[var(--tt-scrim)]" />
+        <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[101] grid max-h-[calc(var(--tt-dvh)-32px)] w-[calc(100%-32px)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--tt-line)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog focus:outline-none" {...dialogFocus} onEscapeKeyDown={(event) => { if (isSaving) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSaving) event.preventDefault(); }}>
         <div className="grid gap-1">
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title className="text-lg font-semibold text-[var(--tt-ink)]">내 템플릿 저장</Dialog.Title>
@@ -43,15 +40,50 @@ export function SaveTemplateDialog({ activeUserTemplate, isSaving, mode, name, o
               <X size={18} strokeWidth={2.2} aria-hidden="true" />
             </button>
           </div>
-          <Dialog.Description className="text-sm leading-6 text-[var(--tt-ink-muted)]">{persistenceNotice.browserDetailed} {persistenceNotice.exportTemporary}</Dialog.Description>
+          <Dialog.Description className="text-sm leading-6 text-[var(--tt-ink-muted)]">{persistenceNotice.browserShort}</Dialog.Description>
         </div>
-        <div className="grid min-w-0 gap-3 [&_input[type=text]]:min-w-0 [&_input[type=text]]:w-full [&_label]:min-w-0 [&_label]:[overflow-wrap:anywhere] [&_label>div]:min-w-0">
-          {canOverwrite ? <label className={`grid gap-2 rounded-2xl border px-4 py-3 ${mode === "overwrite" ? "border-[var(--tt-link)] bg-[var(--tt-surface-quiet)]" : "border-[var(--tt-line)] bg-white"}`}><div className="flex items-center gap-3"><input type="radio" name="save-mode" checked={mode === "overwrite"} onChange={() => onModeChange("overwrite")} /><div className="grid gap-0.5"><span className="text-sm font-semibold text-[var(--tt-ink)]">기존 템플릿에 저장</span><span className="text-xs text-[var(--tt-ink-muted)]">{activeUserTemplate?.name}</span></div></div></label> : null}
-          <label className={`grid gap-3 rounded-2xl border px-4 py-3 ${mode === "saveAs" ? "border-[var(--tt-link)] bg-[var(--tt-surface-quiet)]" : "border-[var(--tt-line)] bg-white"}`}><div className="flex items-center gap-3"><input type="radio" name="save-mode" checked={mode === "saveAs"} onChange={() => onModeChange("saveAs")} /><span className="text-sm font-semibold text-[var(--tt-ink)]">다른 이름으로 저장</span></div><input type="text" value={name} onChange={(event) => onNameChange(event.currentTarget.value)} disabled={mode !== "saveAs" || isSaving} placeholder="템플릿 이름" maxLength={templateNameMaxLength * 2} aria-invalid={mode === "saveAs" && Boolean(nameValidation.error)} className="h-11 rounded-xl border border-[var(--tt-line-strong)] bg-white px-3 tt-mobile-input text-base font-medium sm:text-sm text-[var(--tt-ink)] outline-none transition focus:border-[var(--tt-focus-ring)] disabled:bg-[var(--tt-surface-faint)] disabled:text-[var(--tt-ink-muted)]" /><div className="flex items-start justify-between gap-3 text-xs"><span className={mode === "saveAs" && nameValidation.error ? "font-semibold text-[var(--tt-ink)]" : "text-[var(--tt-ink-muted)]"}>{mode === "saveAs" ? nameValidation.error ?? "" : ""}</span><span className="shrink-0 text-[var(--tt-ink-muted)]">{Array.from(name.trim()).length}/{templateNameMaxLength}</span></div></label>
+        <div className="grid min-w-0 gap-3">
+          {activeUserTemplate ? (
+            <>
+              <SaveModeOption checked={mode === "overwrite"} onSelect={() => onModeChange("overwrite")} disabled={isSaving} label="기존 템플릿에 저장" detail={activeUserTemplate.name} />
+              <SaveModeOption checked={mode === "saveAs"} onSelect={() => onModeChange("saveAs")} disabled={isSaving} label="다른 이름으로 저장" />
+            </>
+          ) : null}
+          {mode === "saveAs" ? (
+            <label className="grid min-w-0 gap-2">
+              <span className="text-sm font-semibold text-[var(--tt-ink)]">이름</span>
+              <input
+                type="text"
+                value={name}
+                onChange={(event) => onNameChange(event.currentTarget.value)}
+                disabled={isSaving}
+                placeholder="템플릿 이름"
+                maxLength={templateNameMaxLength * 2}
+                aria-invalid={Boolean(nameValidation.error)}
+                className="tt-mobile-input h-11 w-full min-w-0 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface)] px-3 text-base font-medium text-[var(--tt-ink)] outline-none transition focus:border-[var(--tt-focus-ring)] disabled:bg-[var(--tt-surface-faint)] disabled:text-[var(--tt-ink-muted)] sm:text-sm"
+              />
+              <span className="flex items-start justify-between gap-3 text-xs text-[var(--tt-ink-muted)]">
+                <span className={nameValidation.error ? "font-medium text-[var(--tt-ink)]" : ""}>{nameValidation.error ?? ""}</span>
+                <span className="tt-numeric shrink-0">{Array.from(name.trim()).length}/{templateNameMaxLength}</span>
+              </span>
+            </label>
+          ) : null}
         </div>
-        <div className="flex justify-end gap-2"><button type="button" className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-white px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)]" onClick={onClose} disabled={isSaving}>취소</button><button type="button" className="tt-press min-h-11 rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={onSubmit} disabled={!canSubmit || isSaving}>{isSaving ? "저장 중.." : "저장"}</button></div>
+        <div className="flex justify-end gap-2"><button type="button" className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface)] px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)]" onClick={onClose} disabled={isSaving}>취소</button><button type="button" className="tt-press min-h-11 rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-[var(--tt-on-ink)] disabled:cursor-not-allowed disabled:opacity-50" onClick={onSubmit} disabled={!canSubmit || isSaving}>{isSaving ? "저장 중…" : "저장"}</button></div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+function SaveModeOption({ checked, onSelect, disabled, label, detail }: { checked: boolean; onSelect: () => void; disabled: boolean; label: string; detail?: string }) {
+  return (
+    <label className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 ${checked ? "border-[var(--tt-ink)]" : "border-[var(--tt-line)]"}`}>
+      <input type="radio" name="save-mode" checked={checked} onChange={onSelect} disabled={disabled} className="accent-[var(--tt-ink)]" />
+      <span className="grid min-w-0">
+        <span className="text-sm font-semibold text-[var(--tt-ink)]">{label}</span>
+        {detail ? <span className="truncate text-xs text-[var(--tt-ink-muted)]">{detail}</span> : null}
+      </span>
+    </label>
   );
 }

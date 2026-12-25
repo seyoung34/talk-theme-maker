@@ -32,7 +32,7 @@ export function MobileQuickEditPanel(props: MobileQuickEditPanelProps) {
   const { slot, slots, file } = props;
 
   if (!slot) {
-    return <p className="px-1 py-6 text-center text-[13px] font-medium text-tt-ink-muted">편집할 슬롯을 선택하세요.</p>;
+    return <p className="px-1 py-6 text-center text-[13px] font-medium text-tt-ink-muted">요소 선택</p>;
   }
 
   const { backgroundPair } = getSlotCapabilities(slot, slots);
@@ -185,7 +185,7 @@ function ImageControls({
       {isLoadingAdminAssets && !candidates.some((candidate) => candidate.source === "admin") ? (
         <div role="status" aria-busy="true" className="flex items-center gap-2 rounded-xl bg-tt-surface-quiet px-3 py-3 text-xs font-semibold text-tt-ink-soft">
           <LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true" />
-          추천 에셋 불러오는 중
+          추천 이미지 불러오는 중
         </div>
       ) : null}
       <div className="min-w-0">

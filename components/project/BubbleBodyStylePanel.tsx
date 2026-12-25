@@ -58,7 +58,7 @@ function BubbleCanvas({ draft, style, role, cache }: { draft: RoleDraft; style: 
   // Artwork keeps its native aspect ratio, including transparent decoration margins.
   return <>
     <canvas ref={canvas} aria-hidden="true" data-role={role} className={loaded ? "h-full w-full object-contain" : "hidden"} />
-    {!loaded && <span className="text-xs text-neutral-500">미리보기 준비 중</span>}
+    {!loaded && <span className="text-xs text-tt-ink-muted">미리보기 준비 중</span>}
   </>;
 }
 /** 좁은 화면에서는 펼친 피커가 화면 아래에 생기므로 보이는 곳까지 스크롤한다. */
@@ -128,18 +128,18 @@ export function BubbleBodyStylePanel({ draft, initialRole, onApply, onClose }: {
       onClose();
     } catch { setError("말풍선을 적용하지 못했어요. 다시 시도해 주세요."); } finally { setBusy(false); }
   };
-  return <dialog ref={dialog} aria-label="말풍선 색" onCancel={e => { e.preventDefault(); if (busy) return; if (openKey) setOpenKey(null); else onClose(); }} className="m-auto max-h-[calc(var(--tt-dvh)-2rem)] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto overscroll-contain rounded-2xl border-0 bg-white p-0 text-sm text-neutral-900 shadow-xl backdrop:bg-black/30">
+  return <dialog ref={dialog} aria-label="말풍선 색" onCancel={e => { e.preventDefault(); if (busy) return; if (openKey) setOpenKey(null); else onClose(); }} className="m-auto max-h-[calc(var(--tt-dvh)-2rem)] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto overscroll-contain rounded-tt-panel border-0 bg-tt-surface p-0 text-sm text-tt-ink shadow-xl backdrop:bg-black/30">
     <div className="space-y-5 p-4 sm:p-6">
-      <header className="flex items-center justify-between"><strong className="text-lg">말풍선 색</strong><button aria-label="닫기" disabled={busy} onClick={onClose} className="grid size-10 place-items-center rounded-full hover:bg-neutral-100"><X size={20} aria-hidden="true" /></button></header>
+      <header className="flex items-center justify-between"><strong className="text-lg">말풍선 색</strong><button aria-label="닫기" disabled={busy} onClick={onClose} className="grid size-11 place-items-center rounded-full hover:bg-tt-surface-quiet"><X size={20} aria-hidden="true" /></button></header>
       <div className="grid grid-cols-4 gap-2" aria-label="편집할 말풍선">
-        {bubbleBodyRoles.map((key, i) => <button key={key} disabled={busy || !draft.bubble.designs[key]} aria-label={labels[i]} aria-pressed={selected.includes(key)} onClick={() => setSelected(s => s.includes(key) ? s.filter(r => r !== key) : [...s, key])} className={`relative min-w-0 rounded-xl border p-2 text-center text-[11px] disabled:opacity-40 ${selected.includes(key) ? "border-neutral-900 ring-1 ring-neutral-900" : "border-neutral-200"}`}>
+        {bubbleBodyRoles.map((key, i) => <button key={key} disabled={busy || !draft.bubble.designs[key]} aria-label={labels[i]} aria-pressed={selected.includes(key)} onClick={() => setSelected(s => s.includes(key) ? s.filter(r => r !== key) : [...s, key])} className={`relative min-w-0 rounded-xl border p-2 text-center text-[11px] disabled:opacity-40 ${selected.includes(key) ? "border-tt-ink ring-1 ring-tt-ink" : "border-tt-line"}`}>
           <span className="flex h-16 items-center justify-center sm:h-20"><BubbleCanvas cache={cache} draft={draft} style={previewStyle} role={key} /></span>
-          <span>{labels[i]}</span>{selected.includes(key) && <Check size={14} className="absolute right-1 top-1 rounded-full bg-neutral-900 text-white" aria-hidden="true" />}
+          <span>{labels[i]}</span>{selected.includes(key) && <Check size={14} className="absolute right-1 top-1 rounded-full bg-tt-ink text-tt-surface" aria-hidden="true" />}
         </button>)}
       </div>
       {/* 피커를 펼쳐도 결과가 보이도록 미리보기를 위에 붙여 둔다. */}
-      <div className={`flex items-center justify-center rounded-xl bg-neutral-100 p-4 ${openKey ? "sticky top-0 z-20 h-28 sm:h-36" : "h-40 sm:h-52"}`} aria-label="말풍선 미리보기"><BubbleCanvas key={role} cache={cache} draft={draft} style={previewStyle} role={role} /></div>
-      <p className="text-xs text-neutral-500">{selected.length ? `${selected.length}개 선택 · 변경한 속성만 선택한 말풍선에 적용해요.` : "편집할 말풍선을 선택해 주세요."}</p>
+      <div className={`flex items-center justify-center rounded-xl bg-tt-surface-quiet p-4 ${openKey ? "sticky top-0 z-20 h-28 sm:h-36" : "h-40 sm:h-52"}`} aria-label="말풍선 미리보기"><BubbleCanvas key={role} cache={cache} draft={draft} style={previewStyle} role={role} /></div>
+      <p className="text-xs text-tt-ink-muted">{selected.length ? `${selected.length}개 선택 · 바꾼 항목만 적용` : "편집할 말풍선을 선택해 주세요."}</p>
       <fieldset disabled={busy || !selected.length} className="min-w-0 space-y-3 disabled:opacity-40">
         {(["fill", "borderColor"] as const).map(key => {
           const isMixed = mixed[key];
@@ -148,23 +148,24 @@ export function BubbleBodyStylePanel({ draft, initialRole, onApply, onClose }: {
           const open = openKey === key;
           return <div key={key} className="space-y-3">
             <div className="flex items-center gap-3">
-              <span className="flex-1">{label}{isMixed && <span className="ml-1.5 text-[11px] text-neutral-400">혼합</span>}</span>
-              <button type="button" aria-label={`${label} 선택`} aria-expanded={open} onClick={() => setOpenKey(open ? null : key)} className={`size-11 shrink-0 rounded-xl border border-black/15 ${open ? "ring-2 ring-neutral-900 ring-offset-2" : ""} ${isMixed ? "opacity-50" : ""}`} style={{ backgroundColor: color }} />
+              <span className="flex-1">{label}{isMixed && <span className="ml-1.5 text-[11px] text-tt-ink-muted">혼합</span>}</span>
+              <button type="button" aria-label={`${label} 선택`} aria-expanded={open} onClick={() => setOpenKey(open ? null : key)} className={`size-11 shrink-0 rounded-xl border border-black/15 ${open ? "ring-2 ring-tt-ink ring-offset-2" : ""} ${isMixed ? "opacity-50" : ""}`} style={{ backgroundColor: color }} />
               <HexField key={`${selected.join(",")}-${key}`} label={key === "fill" ? "바탕색 HEX" : "외곽선 HEX"} value={color} mixed={isMixed} normalize={normalizeBodyColor} onCommit={next => update({ [key]: next })} />
             </div>
-            {open && !busy && selected.length > 0 && <div ref={revealPicker} className="rounded-xl border border-neutral-200 p-3">
+            {key === "fill" && !isMixed && hasBubbleContrastWarning(design.fill, design.textColor) && <p role="status" className="text-xs">글자색 대비가 4.5:1 미만이에요.</p>}
+            {open && !busy && selected.length > 0 && <div ref={revealPicker} className="rounded-xl border border-tt-line p-3">
               <ColorWheelPanel key={key} wide showHex={false} label={label} value={color} mixed={isMixed} suggestions={themeColors} onChange={next => update({ [key]: next })} />
             </div>}
           </div>;
         })}
         <div className="flex items-center gap-3">
-          <span className="flex-1">외곽선 두께{mixed.borderWidth && <span className="ml-1.5 text-[11px] text-neutral-400">혼합</span>}</span>
-          <div className="flex items-center rounded-xl border border-neutral-200">
+          <span className="flex-1">외곽선 두께{mixed.borderWidth && <span className="ml-1.5 text-[11px] text-tt-ink-muted">혼합</span>}</span>
+          <div className="flex items-center rounded-xl border border-tt-line">
             {/* 혼합 상태에서는 다른 말풍선의 값을 알 수 없으므로 경계에서도 잠그지 않는다. */}
-            <button type="button" aria-label="외곽선 두께 줄이기" disabled={!mixed.borderWidth && design.borderWidth <= 0} onClick={() => stepBorderWidth(-0.5)} className="grid size-11 place-items-center rounded-l-xl hover:bg-neutral-100 disabled:opacity-30"><Minus size={16} aria-hidden="true" /></button>
+            <button type="button" aria-label="외곽선 두께 줄이기" disabled={!mixed.borderWidth && design.borderWidth <= 0} onClick={() => stepBorderWidth(-0.5)} className="grid size-11 place-items-center rounded-l-xl hover:bg-tt-surface-quiet disabled:opacity-30"><Minus size={16} aria-hidden="true" /></button>
             <input
               aria-label="외곽선 두께"
-              className="w-11 bg-transparent text-center text-base tabular-nums [appearance:textfield] placeholder:text-xs placeholder:text-neutral-400 sm:text-sm [&::-webkit-inner-spin-button]:appearance-none"
+              className="w-11 bg-transparent text-center text-base tabular-nums [appearance:textfield] placeholder:text-xs placeholder:text-tt-ink-muted sm:text-sm [&::-webkit-inner-spin-button]:appearance-none"
               type="number"
               inputMode="decimal"
               min={0}
@@ -178,15 +179,14 @@ export function BubbleBodyStylePanel({ draft, initialRole, onApply, onClose }: {
                 if (Number.isFinite(num)) update({ borderWidth: clampBorderWidth(num) });
               }}
             />
-            <button type="button" aria-label="외곽선 두께 늘리기" disabled={!mixed.borderWidth && design.borderWidth >= 6} onClick={() => stepBorderWidth(0.5)} className="grid size-11 place-items-center rounded-r-xl hover:bg-neutral-100 disabled:opacity-30"><Plus size={16} aria-hidden="true" /></button>
+            <button type="button" aria-label="외곽선 두께 늘리기" disabled={!mixed.borderWidth && design.borderWidth >= 6} onClick={() => stepBorderWidth(0.5)} className="grid size-11 place-items-center rounded-r-xl hover:bg-tt-surface-quiet disabled:opacity-30"><Plus size={16} aria-hidden="true" /></button>
           </div>
         </div>
       </fieldset>
-      {!mixed.fill && hasBubbleContrastWarning(design.fill, design.textColor) && <p role="status">글자색 대비가 4.5:1 미만이에요.</p>}
       {error && <p role="alert">{error}</p>}
-      <footer className="flex gap-3 border-t border-neutral-100 pt-4">
-        <button disabled={busy || !draft.bubble.bodyStyle} className="min-h-11 flex-1 rounded-lg border border-neutral-200 px-2 text-xs disabled:opacity-40" onClick={() => void apply()}>AI 원본으로 되돌리기</button>
-        <button disabled={busy || !selected.length} className="min-h-11 flex-1 rounded-lg bg-neutral-900 text-white disabled:opacity-40" onClick={() => void apply(previewStyle)}>{busy ? "적용 중…" : "적용"}</button>
+      <footer className="flex gap-3 border-t border-tt-line pt-4">
+        <button disabled={busy || !draft.bubble.bodyStyle} className="min-h-11 flex-1 rounded-lg border border-tt-line px-2 text-xs disabled:opacity-40" onClick={() => void apply()}>AI 원본 복원</button>
+        <button disabled={busy || !selected.length} className="min-h-11 flex-1 rounded-lg bg-tt-ink text-tt-surface disabled:opacity-40" onClick={() => void apply(previewStyle)}>{busy ? "적용 중…" : "적용"}</button>
       </footer>
     </div>
   </dialog>;

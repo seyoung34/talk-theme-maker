@@ -73,7 +73,7 @@ export default function AccountCarousel({
       {pageCount > 1 ? (
         <nav className="flex items-center justify-center gap-2" aria-label={`${label} 페이지`}>
           <CarouselStepButton direction="previous" disabled={pageIndex === 0} onClick={() => goToPage(pageIndex - 1)} />
-          <span className="min-w-14 text-center text-xs font-extrabold tabular-nums text-[var(--color-on-surface-variant)]" aria-live="polite">
+          <span className="min-w-14 text-center text-xs font-semibold tabular-nums text-[var(--color-on-surface-variant)]" aria-live="polite">
             {pageIndex + 1} / {pageCount}
           </span>
           <CarouselStepButton direction="next" disabled={pageIndex >= pageCount - 1} onClick={() => goToPage(pageIndex + 1)} />
@@ -96,7 +96,7 @@ function CarouselStepButton({
   return (
     <button
       type="button"
-      className="grid size-9 place-items-center rounded-full border border-[var(--tt-line)] bg-white text-[var(--color-on-surface-variant)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-40 disabled:hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+      className="grid size-11 place-items-center rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] text-[var(--color-on-surface-variant)] transition hover:bg-[var(--tt-surface-faint)] disabled:opacity-40 disabled:hover:bg-[var(--tt-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
       onClick={onClick}
       disabled={disabled}
       aria-label={direction === "previous" ? "이전" : "다음"}

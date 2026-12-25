@@ -80,7 +80,7 @@ export const guideChangeColor = {
     // 배경 그룹 안의 색상 슬롯. 카드를 눌러야 가운데 패널에 팔레트가 열린다.
     await click(page.getByRole("button", { name: "배경", exact: true }).first());
     await hold(0.5);
-    await click(page.getByRole("button", { name: "색상으로 설정", exact: true }).first());
+    await click(page.getByRole("button", { name: "색상", exact: true }).first());
     await hold(0.7);
 
     // 팔레트 스와치는 색상 코드가 그대로 접근성 이름이다. 직접 고르는 편이 색상 코드를
@@ -145,7 +145,7 @@ export const guideMobileChangeColor = {
     await hold(0.6);
 
     // 모바일 패널은 색상과 이미지를 탭으로 나눈다. 색상 쪽에만 팔레트가 있다.
-    await click(page.getByRole("button", { name: "색상으로 설정" }).first());
+    await click(page.getByRole("button", { name: "색상", exact: true }).first());
     await hold(0.7);
 
     const palette = page.getByRole("button", { name: "#1F2937" }).first();

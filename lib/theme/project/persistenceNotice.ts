@@ -7,10 +7,10 @@
  * 길이만 달리한 이 문구를 재사용한다.
  */
 export const persistenceNotice = {
-  browserShort: "현재 브라우저에 저장",
-  browserDetailed: "편집과 ‘내 템플릿’은 현재 브라우저에 저장됩니다. 계정이나 다른 기기에 자동 동기화되지 않습니다.",
-  accountDetailed: "계정에는 크레딧, 내보내기 이력과 AI 생성 기록이 보관됩니다.",
-  exportTemporary: "다운로드를 시작하면 결과물 생성에 필요한 이미지와 설정이 서버로 일시 전송됩니다.",
+  browserShort: "이 브라우저에만 저장돼요",
+  browserDetailed: "편집본은 이 브라우저에만 저장돼요. 다른 기기와 동기화되지 않아요.",
+  accountSplit: "계정에는 크레딧·파일·AI 기록, 편집본은 이 브라우저에 저장돼요.",
+  exportTemporary: "다운로드를 시작하면 필요한 이미지와 설정이 서버로 일시 전송돼요.",
   aiTransfer: "AI 생성을 요청하면 입력한 사진과 문장이 TalkTheme 서버와 외부 AI 모델 제공자로 전송되고 생성 결과와 함께 서버에 보관됩니다.",
   browserRisk: "브라우저 데이터 삭제, 시크릿 모드 종료 또는 기기 변경 시 로컬 프로젝트를 복구할 수 없을 수 있습니다.",
 } as const;

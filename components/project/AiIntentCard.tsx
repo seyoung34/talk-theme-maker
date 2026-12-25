@@ -18,7 +18,7 @@ export function AiIntentCard({ response, onConfirm, onEdit, onCancel, onBubbleEd
   const insufficient = freeRemaining === 0 && cost != null && credits != null && credits < cost;
   const preserved = "preserved" in response ? response.preserved : [];
   const unsupported = "unsupported" in response ? response.unsupported : [];
-  return <section aria-label="변경 의도 확인" className="grid gap-3 rounded-xl border border-tt-line p-3 text-sm">
+  return <section aria-label="변경 의도 확인" className="grid gap-3 border-t border-tt-line pt-3 text-sm">
     <strong>{response.status === "busy" ? "이미지를 바꾸는 중이에요" : response.status === "nothing" ? "바꿀 대상을 찾지 못했어요" : response.status === "unsupported" ? "직접 편집할 수 있어요" : "이렇게 바꿀게요"}</strong>
     {options.length > 0 && <fieldset><legend>바꿀 항목</legend>{options.map(kind => <label key={kind} className="flex gap-2 py-1"><input type="checkbox" checked={selected.includes(kind)} onChange={e => setSelected(prev => e.target.checked ? [...prev, kind] : prev.filter(k => k !== kind))} /><span>{editableKindLabels[kind]}{"wording" in response && response.wording[kind] ? ` · ${response.wording[kind]!.slice(0, 300)}` : ""}</span></label>)}</fieldset>}
     {preserved.length > 0 && <p>그대로 둘 항목: {preserved.map(k => editableKindLabels[k]).join(" · ")}</p>}

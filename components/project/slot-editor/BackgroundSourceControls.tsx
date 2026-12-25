@@ -28,7 +28,7 @@ type BackgroundSourceControlsProps = Pick<
    * 색상 모드에는 펼칠 후보 그리드가 없어서, 예전처럼 헤더에 두면 누를 수는 있어도 아무것도 바뀌지 않았다.
    */
   expandToggle?: { expanded: boolean; onToggle: () => void };
-  /** 주어지면 슬롯 이름을 전환 바와 같은 줄에 두고 버튼 문구를 줄인다(모바일 시트처럼 세로 공간이 좁을 때). */
+  /** 주어지면 슬롯 이름을 전환 바와 같은 줄에 두고 버튼을 좁힌다(모바일 시트처럼 세로 공간이 좁을 때). */
   inlineLabel?: string;
 };
 
@@ -101,7 +101,7 @@ export function BackgroundSourceControls({
             aria-pressed={mode === "image"}
             onClick={selectImageMode}
           >
-            {inlineLabel ? "이미지" : "이미지로 설정"}
+            이미지
           </button>
           <button
             type="button"
@@ -110,7 +110,7 @@ export function BackgroundSourceControls({
             aria-pressed={mode === "color"}
             onClick={selectColorMode}
           >
-            {inlineLabel ? "색상" : "색상으로 설정"}
+            색상
           </button>
         </div>
         {expandToggle ? <CandidateGridToggle expanded={expandToggle.expanded} onToggle={expandToggle.onToggle} disabled={mode === "color"} /> : null}
