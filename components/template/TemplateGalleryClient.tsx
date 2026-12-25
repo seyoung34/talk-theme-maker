@@ -83,7 +83,6 @@ type GalleryTemplateItem =
 
 type TemplatePreviewModel = {
   title: string;
-  description?: string;
   eyebrow: string;
   closeLabel: string;
   androidLabel: string;
@@ -884,7 +883,7 @@ export default function TemplateGalleryClient() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {aiPromptTemplates.map((template, position) => (
                 <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); aiModalSessionRef.current += 1; setAiPromptError(null); setSelectedAiTemplate(template); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
-                  <div className="relative aspect-square overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface-quiet)]">
+                  <div className="relative aspect-square overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface-quiet)] shadow-tt-card transition group-hover:shadow-[var(--tt-shadow-card-hover)] motion-safe:group-hover:-translate-y-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={template.thumbnail} alt="" className="size-full object-cover transition-transform motion-safe:group-hover:scale-105" />
                   </div>
@@ -1175,7 +1174,6 @@ function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPrevie
 
   return {
     title: record.name,
-    description: "",
     eyebrow: "내 템플릿 미리보기",
     closeLabel: "닫기",
     androidLabel: record.platform === "android" ? "Android 편집 계속하기" : "Android 사용 불가",
@@ -1255,7 +1253,6 @@ function createGalleryTemplatePreviewModel(template: GalleryTemplateItem, onStar
   if (template.kind === "system") {
     return {
       title: template.title,
-      description: template.description ?? "플랫폼을 고른 뒤 필요한 이미지와 색상만 바꿔 시작할 수 있습니다.",
       eyebrow: "공개 템플릿 미리보기",
       closeLabel: "닫기",
       androidLabel: "Android로 시작",
@@ -1271,7 +1268,6 @@ function createGalleryTemplatePreviewModel(template: GalleryTemplateItem, onStar
 
   return {
     title: template.title,
-    description: template.baseTemplate.previewNote || "처음부터 직접 만드는 기본 템플릿입니다. 이미지를 올리지 않으면 기본 색상 중심으로 시작합니다.",
     eyebrow: "기본 템플릿 미리보기",
     closeLabel: "닫기",
     androidLabel: "Android로 시작",
@@ -1407,7 +1403,7 @@ function TemplateGallerySkeletonCards({ count }: { count: number }) {
   return (
     <>
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="grid min-h-0 content-between gap-2 overflow-hidden rounded-[16px] border border-[var(--color-outline-variant)] bg-[color-mix(in_srgb,var(--tt-surface)_70%,transparent)] p-2 sm:min-h-[360px] sm:gap-4 sm:rounded-[28px] sm:p-4">
+        <div key={index} className="grid min-h-0 content-between gap-2 overflow-hidden rounded-[16px] border border-[var(--color-outline-variant)] bg-[color-mix(in_srgb,var(--tt-surface)_70%,transparent)] p-2 shadow-tt-card sm:min-h-[360px] sm:gap-4 sm:rounded-[28px] sm:p-4">
           <div className="grid gap-1.5 sm:hidden">
             <div className="aspect-[16/15] animate-pulse rounded-[12px] bg-[var(--color-surface-low)]" />
             <div className="flex items-center justify-between gap-2">
@@ -1487,16 +1483,10 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
         if (event.target === event.currentTarget && backdropPressRef.current) onClose();
       }}
     >
-      <section className="grid h-[min(92dvh,780px)] w-full max-w-3xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface)] shadow-tt-dialog">
+      <section className="grid max-h-[min(92dvh,780px)] w-full max-w-md grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface)] shadow-tt-dialog">
         <header className="flex items-center justify-between gap-3 py-2 pl-4 pr-2 sm:py-3 sm:pl-5 sm:pr-3">
           <div className="min-w-0">
             <h2 className="truncate font-[var(--font-display)] text-xl font-semibold leading-tight text-[var(--color-on-surface)] sm:text-2xl">{preview.title}</h2>
-            {/*
-              좁은 화면에서는 설명을 접는다. 프리뷰 자체가 이미 무엇인지 보여 주는데 두 줄을 더 쓰면
-              정작 볼 것이 그만큼 밀린다. `hidden sm:block`이 아니라 `max-sm:hidden`을 쓰는 이유는
-              `line-clamp-2`가 `display: -webkit-box`라, sm에서 `block`을 덮어쓰면 줄 제한이 풀리기 때문이다.
-            */}
-            {preview.description ? <p className="mt-1 line-clamp-2 max-w-2xl text-xs leading-5 text-[var(--color-on-surface-variant)] max-sm:hidden sm:text-sm">{preview.description}</p> : null}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {preview.onDelete ? (
@@ -1520,8 +1510,9 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
           </div>
         </header>
 
-        <div className="grid min-h-0 gap-4 overflow-auto p-3 sm:grid-cols-[minmax(0,1fr)_240px] sm:p-5">
-          <div className="grid content-start min-h-0 gap-3 pt-1 justify-items-center">
+        {/* 폰과 화살표 줄이 좁은 화면의 안쪽 폭보다 넓다. 열을 묶어 두지 않으면 시작 버튼까지 같이 넓어져 오른쪽으로 쏠린다. */}
+        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-auto p-3 sm:p-5">
+          <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start justify-items-center gap-3 pt-1">
             <div className="flex items-center gap-2 sm:gap-3">
               <button
                 type="button"
@@ -1575,9 +1566,9 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
             {/* {preview.note ? <p className="max-w-[280px] text-center text-xs font-semibold leading-5 text-[var(--color-on-surface-variant)]">{preview.note}</p> : null} */}
           </div>
 
-          <div className="grid content-start min-h-0 grid-cols-2 gap-2 sm:grid-cols-1">
-            {roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)] sm:col-span-1" type="button" onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
-              <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold sm:col-span-1 ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" onFocus={() => preview.onIntent?.(action.platform)} onPointerDown={() => preview.onIntent?.(action.platform)} onClick={() => preview.onStart(action.platform, activeScreen.id)}>
+          <div className="grid content-start min-h-0 grid-cols-2 gap-2">
+            {roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
+              <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" onFocus={() => preview.onIntent?.(action.platform)} onPointerDown={() => preview.onIntent?.(action.platform)} onClick={() => preview.onStart(action.platform, activeScreen.id)}>
                 {action.label}
               </button>
             ))}

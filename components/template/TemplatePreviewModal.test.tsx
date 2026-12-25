@@ -30,6 +30,16 @@ describe("template preview start", () => {
     localStorage.clear();
   });
 
+  it("데스크톱에서도 시작 버튼을 옆으로 빼지 않고 폰 아래 한 열로 둔다", () => {
+    const model = preview(vi.fn());
+    render(<TemplatePreviewModal preview={{ ...model, visual: { ...model.visual, platform: "android" } }} roleStart isPreviewLoading onClose={() => {}} />);
+    const actions = screen.getByRole("button", { name: "선택한 템플릿으로 시작" }).parentElement!;
+    const layout = actions.parentElement!;
+    expect(layout.className).not.toMatch(/\b(sm|md|lg|xl):grid-cols/);
+    expect(layout.lastElementChild).toBe(actions);
+    expect(layout.firstElementChild?.querySelector("[data-preview-frame]")).toBeTruthy();
+  });
+
   it("편집기와 같은 폰 앵커를 쓰고, 보고 있던 화면 ID를 넘긴다", () => {
     const start = vi.fn();
     const frameRef = createRef<HTMLDivElement>();

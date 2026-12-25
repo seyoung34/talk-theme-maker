@@ -20,19 +20,30 @@ describe("landing interactions", () => {
     expect(assign).toHaveBeenCalledWith(destination);
     if (destination.startsWith("/login?")) expect(trackAnalyticsEvent).toHaveBeenCalledWith("landing_signup_cta_clicked", { destination: "login" });
   });
-  it("shows a fixed title that does not rotate", () => {
+  it("uses the correct Korean particle for each hero keyword", () => {
     vi.useFakeTimers();
     try {
-      const { container } = render(<LandingClient />);
+      render(<LandingClient />);
       const h1 = screen.getByRole("heading", { level: 1 });
-      expect(h1.textContent).toBe("내 사진으로 만드는 카톡 테마");
-      act(() => { vi.advanceTimersByTime(10_000); });
-      expect(h1.textContent).toBe("내 사진으로 만드는 카톡 테마");
-      expect(screen.getByTestId("hero-mockup")).toBeTruthy();
-      expect(container.querySelector('[data-testid="hero-opening"]')).toBeNull();
+      expect(h1.textContent).toContain("캐릭터로");
+      act(() => { vi.advanceTimersByTime(3600); });
+      expect(h1.textContent).toContain("연인으로");
+      act(() => { vi.advanceTimersByTime(3600); });
+      expect(h1.textContent).toContain("반려동물로");
+      expect(h1.textContent).not.toMatch(/캐릭터으로|반려동물으로/);
     } finally {
       vi.useRealTimers();
     }
+  });
+  it("mentions AI editable targets and dark theme without the removed paper copy", () => {
+    const { container } = render(<LandingClient />);
+    const text = container.textContent ?? "";
+    expect(text).toContain("캐릭터·상대·배경·탭 아이콘·프로필·잠금화면");
+    expect(text).toContain("다크 테마");
+    expect(text).not.toContain("포근한 색종이");
+    expect(text).not.toContain("2회 무료");
+    expect(text).not.toContain("부분 수정");
+    expect(text).not.toContain("AI로 수정");
   });
   it("keeps 44px touch targets for the editor link and FAQ rows", () => {
     const { container } = render(<LandingClient />);
