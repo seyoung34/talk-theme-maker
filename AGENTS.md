@@ -119,6 +119,15 @@ When more than one worktree is active:
 - Do not rewrite `.ts`, `.tsx`, `.md`, `.json`, or `.css` with PowerShell `Set-Content`, `Out-File`, `>`, `>>`, or `echo`.
 - Do not treat terminal mojibake as file corruption; re-read with UTF-8 before changing text.
 
+## Waiting And Searching
+
+Past sessions lost hours to blocked tool calls, not to the commands themselves. Do not hold a turn open just to wait.
+
+- CI: run `gh pr checks <N> --watch --interval 20` as a background command when the agent supports one (Claude Code: `run_in_background`), then continue other work or end the turn; the completion notice resumes it. Do not write `sleep` loops around `gh pr checks`. Never merge or report success before reading the final result.
+- Your own background commands: wait for the completion notice. Do not `sleep` and then `cat` the output file.
+- Codex: poll a running command with one long wait (`yield_time_ms` 30000), not repeated 1-second polls.
+- Search with `git grep` or `rg`. `grep -rn <text> . | grep -v node_modules` still reads all of `node_modules` first (13s vs 0.2s here, over a minute under load). For untracked files use `rg`, or `grep --exclude-dir=node_modules`. Do not run `du` on `node_modules`.
+
 ## Verification Budget
 
 Choose the smallest useful check set for the files changed; do not run the full suite by default.
