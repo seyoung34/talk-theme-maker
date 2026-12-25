@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fullBubbleDecorationContentBox, getOpaqueContentBox } from "@/lib/theme/bubbleBuilder/alphaBounds";
 

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 // `download`는 상세 확인을 통과한 뒤의 파일 다운로드, `manifest`는 매니페스트 요청을 센다.

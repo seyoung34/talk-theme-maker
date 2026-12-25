@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openAuthBrowser, closeAuthBrowser, subscribeAppUrlOpen, authReturn, isNativeApp, registerNativeBackButton, shareNative } from "./nativeBridge";
 

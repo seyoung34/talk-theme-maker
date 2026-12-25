@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ create: vi.fn(), from: vi.fn(), select: vi.fn(), limit: vi.fn(), abortSignal: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createAdminClient: mocks.create }));
