@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBubbleDecorationLayer, createBubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder/geometry";
 import { generateBubbleAsset, generateBubbleFamily } from "@/lib/theme/bubbleBuilder/render";
