@@ -1,4 +1,4 @@
-:root {
+:root, .preview-selection-motion > div:not([role="status"]) {
   --fast: 120ms;
   --std: 200ms;
   --em: 320ms;

@@ -480,7 +480,7 @@ export default function LoginClient() {
               </button>
               <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface)] px-4 py-3 text-sm font-semibold text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-link)] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => { setEmailSignupOpen(true); setMessage(null); }} disabled={isSubmitting || !hasAcceptedSignupRequirements} aria-expanded={emailSignupOpen}>
                 이메일로 가입
-                
+
               </button>
 
               {emailSignupOpen ? <div className="origin-top motion-safe:animate-[signup-email-form-in_var(--tt-duration-panel)_var(--tt-ease-layout)]"><SignupEmailForm email={email} password={password} confirmPassword={confirmPassword} showPassword={showPassword} isSubmitting={isSubmitting} message={message} onEmailChange={setEmail} onPasswordChange={setPassword} onConfirmPasswordChange={setConfirmPassword} onTogglePassword={() => setShowPassword((value) => !value)} onSubmit={submit} /></div> : null}

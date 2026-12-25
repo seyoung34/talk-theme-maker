@@ -4,7 +4,7 @@
 @import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 
 /* 사이트 전역 색상은 편집기와 같은 무채색 토큰을 공유한다. */
-:root {
+:root, .preview-selection-motion > div:not([role="status"]) {
   --color-surface: var(--tt-surface);
   --color-surface-dim: var(--tt-stage);
   --color-surface-bright: var(--tt-surface);
@@ -184,3 +184,9 @@ select {
 }
 
 h1, h2, h3 { letter-spacing: -0.02em; }
+
+/* Tool appearance must not tint the simulated device or its native controls. */
+.preview-selection-motion > div:not([role="status"]) {
+  color-scheme: light;
+  color: var(--tt-ink);
+}
