@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { AI_GENERATION_QUALITY } from "./aiQuality";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aiStartHandoffKey, takeAiStartHandoff, writeAiStartHandoff } from "@/components/project/aiStartHandoff";

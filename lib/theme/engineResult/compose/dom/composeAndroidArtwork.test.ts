@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
 import { composeAndroidArtwork, composeAndroidSplashes } from "./composeAndroidArtwork";

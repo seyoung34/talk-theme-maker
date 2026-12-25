@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { canUseServerAssetReference, createAndroidImageCatalogTransform, getAndroidSlotExportPaths, resolveAndroidNinePatchMarkers, shouldDeriveAndroidLauncherRole } from "@/lib/theme/android/export";
 import { bubbleGeometryToAndroidMarkers, flipAndroidMarkersHorizontally, flipBubbleGeometryHorizontally } from "@/lib/theme/bubbleGeometry";

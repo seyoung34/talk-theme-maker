@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { buildExportHandoffPath, buildExportHandoffUrl, normalizeExportJobId } from "./exportHandoff";
 
