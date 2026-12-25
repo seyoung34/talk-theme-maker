@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import net from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { invocation, runCommand, readOwner, tryAcquire, waitForTurn } from "./heavy.mjs";
+import { invocation, runCommand, readOwner, tryAcquire, waitForGroupExit, waitForTurn } from "./heavy.mjs";
 
 const open = [];
 const track = (server) => (server && open.push(server), server);
@@ -49,22 +49,45 @@ describe("heavy 대기열", () => {
     expect(await runCommand([process.execPath, "-e", "process.exit(process.argv[1] === " + JSON.stringify(literal) + " ? 0 : 2)", literal])).toBe(0);
   });
 
-  it.each(["SIGINT", "SIGTERM"])("stops the child on %s before returning", async (signal) => {
+  it("keeps probing the POSIX group until the last member exits", async () => {
+    const calls = [];
+    await waitForGroupExit(123, (group, signal) => {
+      calls.push([group, signal]);
+      if (calls.length === 3) throw Object.assign(new Error("gone"), { code: "ESRCH" });
+    });
+    expect(calls).toEqual([[-123, 0], [-123, 0], [-123, 0]]);
+  });
+
+  it.each(["SIGINT", "SIGTERM"])("releases the grandchild's port before returning on %s", async (signal) => {
     const signals = new EventEmitter();
-    const port = await freePort();
-    const listener = `require("node:net").createServer(s => s.end("{}")).listen(${port}, "127.0.0.1"); setTimeout(() => process.exit(), 4000)`;
+    // Have the grandchild announce its bound port. Probing the listener directly
+    // races startup and leaves an accepted TCP connection on the port under test.
+    const ready = track(net.createServer().listen(0, "127.0.0.1"));
+    await once(ready, "listening");
+    const listener = `
+      const net = require("node:net");
+      const server = net.createServer().listen(0, "127.0.0.1", () => {
+        net.connect(${ready.address().port}, "127.0.0.1").end(String(server.address().port));
+      });
+      setTimeout(() => process.exit(), 10000);
+    `;
     const parent = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(listener)}])`;
     const running = runCommand([process.execPath, "-e", parent], signals);
-    const deadline = Date.now() + 2500;
-    while ((await readOwner(port)).state === "gone") {
-      if (Date.now() > deadline) throw new Error("grandchild did not start");
-      await new Promise((resolve) => setTimeout(resolve, 20));
+    let port;
+    try {
+      const [socket] = await once(ready, "connection", { signal: AbortSignal.timeout(8000) });
+      let data = "";
+      for await (const chunk of socket) data += chunk;
+      port = Number(data);
+      expect(port).toBeGreaterThan(0);
+    } finally {
+      signals.emit(signal);
+      expect(await running).toBe(1);
     }
-    signals.emit(signal);
-    expect(await running).toBe(1);
+    // No retry here: a queued command must be able to bind immediately.
     expect(track(await tryAcquire(port, owner))).not.toBeNull();
     expect(signals.listenerCount(signal)).toBe(0);
-  });
+  }, 15000);
 
   it.each([1, 20000])("bounds continuous input (%i bytes)", async (size) => {
     const other = track(net.createServer((socket) => {

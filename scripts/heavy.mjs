@@ -10,6 +10,7 @@
 // 남은 파일을 누가 치울지 정해야 하고, 그 판정이 틀리면 영원히 막히거나 둘이 같이 돈다.
 import { spawn, spawnSync } from "node:child_process";
 import net from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 export const DEFAULT_PORT = 47631;
@@ -88,6 +89,31 @@ export function invocation([file, ...args], npmPath = process.env.npm_execpath) 
   return [file, ...args];
 }
 
+// The group leader can close before the kernel has released grandchildren's sockets.
+export async function waitForGroupExit(pid, probe = process.kill) {
+  const started = Date.now();
+  for (;;) {
+    try {
+      probe(-pid, 0);
+    } catch (error) {
+      if (error.code === "ESRCH") return;
+      throw error;
+    }
+    if (Date.now() - started >= 250) {
+      // Container PID 1 may never reap orphans. Zombies no longer hold descriptors.
+      const ps = spawnSync("ps", ["-A", "-o", "pgid=,stat="], { encoding: "utf8" });
+      if (ps.status === 0) {
+        const members = ps.stdout.trim().split("\n").map((row) => row.trim().split(/\s+/))
+          .filter(([group]) => Number(group) === pid);
+        if (members.length && members.every(([, state]) => state?.startsWith("Z"))) return;
+      }
+      await delay(250);
+    } else {
+      await delay(10);
+    }
+  }
+}
+
 export async function runCommand(command, signals = process) {
   const [file, ...args] = invocation(command);
   const windows = process.platform === "win32";
@@ -118,10 +144,12 @@ export async function runCommand(command, signals = process) {
   signals.on("SIGINT", stop);
   signals.on("SIGTERM", stop);
   try {
-    return await new Promise((resolve, reject) => {
+    const result = await new Promise((resolve, reject) => {
       child.once("error", reject);
       child.once("close", (code) => resolve(interrupted ? 1 : (code ?? 1)));
     });
+    if (interrupted && !windows) await waitForGroupExit(child.pid);
+    return result;
   } finally {
     signals.off("SIGINT", stop);
     signals.off("SIGTERM", stop);
