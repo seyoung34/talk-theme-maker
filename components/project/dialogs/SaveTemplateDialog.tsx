@@ -2,7 +2,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useEditorDialogFocus } from "./useEditorDialogFocus";
 import { X } from "lucide-react";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
-import { persistenceNotice } from "@/lib/theme/project/persistenceNotice";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 
 type ActiveUserTemplate = { id: string; name: string; createdAt: number };
 
@@ -17,6 +18,7 @@ export function SaveTemplateDialog({ open = true, activeUserTemplate, isSaving, 
   onNameChange: (value: string) => void;
   onSubmit: () => void;
 }) {
+  const { channel } = useAppChannel();
   const dialogFocus = useEditorDialogFocus();
   const canOverwrite = Boolean(activeUserTemplate);
   const nameValidation = validateTemplateName(name);
@@ -40,7 +42,7 @@ export function SaveTemplateDialog({ open = true, activeUserTemplate, isSaving, 
               <X size={18} strokeWidth={2.2} aria-hidden="true" />
             </button>
           </div>
-          <Dialog.Description className="text-sm leading-6 text-[var(--tt-ink-muted)]">{persistenceNotice.browserShort}</Dialog.Description>
+          <Dialog.Description className="text-sm leading-6 text-[var(--tt-ink-muted)]">{getPersistenceNotice(channel).browserShort}</Dialog.Description>
         </div>
         <div className="grid min-w-0 gap-3">
           {activeUserTemplate ? (

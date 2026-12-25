@@ -1,6 +1,7 @@
 "use client";
 import { BillingLink } from "@/components/runtime/BillingLink";
 
+import { useAppBack } from "@/components/runtime/useAppBack";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import Link from "next/link";
 import { ImagePlus, LoaderCircle, X } from "lucide-react";
@@ -113,6 +114,8 @@ export default function AiTemplateModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [busy, onClose, suppressDismiss]);
+
+  useAppBack(true, () => { if (!busy && !suppressDismiss) onClose(); });
 
   const addFiles = useCallback((incoming: File[]) => {
     const result = validateIncomingReferenceFiles(incoming, attachmentsRef.current.length);

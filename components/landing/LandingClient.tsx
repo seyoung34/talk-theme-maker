@@ -1,6 +1,4 @@
 "use client";
-import { useAppChannel } from "@/components/runtime/AppChannelProvider";
-
 import Link from "next/link";
 import { useState, type MouseEvent } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
@@ -25,10 +23,6 @@ const primaryButton =
 const sectionTitle = "text-balance text-[24px] font-bold leading-tight tracking-[-0.02em] sm:text-[36px]";
 
 export default function LandingClient() {
-  const { isAndroidPlayApp } = useAppChannel();
-  return isAndroidPlayApp ? <><SiteHeader /><main className="mx-auto grid max-w-xl gap-6 p-8"><h1>나만의 테마 만들기</h1><p>템플릿을 고르고 테마를 편집한 뒤 내 계정에 저장해요.</p><Link href="/template">테마 만들기</Link></main></> : <WebLandingClient />;
-}
-function WebLandingClient() {
   // 한국어를 어절 단위로 끊어 좁은 화면에서도 낱글자 단위로 잘리지 않게 한다.
   return (
     <main className="relative min-h-screen overflow-x-hidden break-keep bg-[var(--tt-canvas)] text-[var(--color-on-background)]">

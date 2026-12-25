@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { createPublicPageMetadata } from "@/lib/seo/site";
 import TemplateGalleryClient from "@/components/template/TemplateGalleryClient";
 
@@ -9,5 +10,5 @@ export const metadata: Metadata = createPublicPageMetadata({
 });
 
 export default function TemplatePage() {
-  return <TemplateGalleryClient />;
+  return <Suspense fallback={null}><TemplateGalleryClient /></Suspense>;
 }

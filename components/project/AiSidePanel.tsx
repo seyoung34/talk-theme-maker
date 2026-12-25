@@ -42,6 +42,8 @@ import type { AiRevisionStaged } from "./hooks/useAiJob";
 import { AiFollowupSection } from "./ai/AiFollowupSection";
 import { AiGenerationProgress } from "./ai/AiGenerationProgress";
 import { AiPromptComposer, AiPromptError } from "./ai/AiPromptComposer";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { AiResultGallery, AssetPreviewDialog, type ImagePreview } from "./ai/AiResultGallery";
 
 import { AI_GENERATION_QUALITY } from "./aiQuality";
@@ -113,6 +115,7 @@ export function AiSidePanel({
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const conceptId = useId();
   const stepsDetailsId = useId();
+  const { channel } = useAppChannel();
   const [concept, setConcept] = useState("");
   const [newGeneration, setNewGeneration] = useState(false);
   const submitting = useRef(false);
@@ -335,7 +338,7 @@ export function AiSidePanel({
             </button>
 {isGenerating && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">생성이 끝나면 적용할 수 있어요</p>}
 {aiJob.restoring && <p role="status" className="mt-2 text-center text-xs text-tt-ink-muted">불러온 뒤에 요청하고 적용할 수 있어요</p>}
-<p className="mt-2 text-center text-[11px] text-tt-ink-muted">AI 원본은 계정에, 직접 편집은 이 브라우저에 저장돼요</p>
+<p className="mt-2 text-center text-[11px] text-tt-ink-muted">{getPersistenceNotice(channel).aiSplit}</p>
 </footer>
       {previewImage && <AssetPreviewDialog image={previewImage} onClose={() => setPreviewImage(null)} />}
     </div>

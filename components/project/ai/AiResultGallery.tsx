@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppBack } from "@/components/runtime/useAppBack";
 import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
 
 import { aiGalleryImages } from "../aiGalleryImages";
@@ -94,6 +95,8 @@ export type ImagePreview = { url: string; label: string };
 export function AssetPreviewDialog({ image, onClose }: { image: ImagePreview; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [failed, setFailed] = useState(false);
+
+  useAppBack(true, () => dialogRef.current?.close());
 
   useEffect(() => {
     dialogRef.current?.showModal();

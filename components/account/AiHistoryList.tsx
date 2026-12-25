@@ -2,9 +2,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 
 export default function AiHistoryList() {
+  const { channel } = useAppChannel();
   const [items, setItems] = useState<AiHistoryDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -21,7 +24,7 @@ export default function AiHistoryList() {
   useEffect(() => { void load(); },[]);
   return <section className="my-6 rounded-tt-panel border border-tt-line bg-tt-surface p-4 sm:p-6" aria-labelledby="ai-history-title">
     <h2 id="ai-history-title" className="text-lg font-semibold">내 AI 테마</h2>
-    <p className="mt-1 text-sm text-tt-ink-soft">AI 원본은 계정에, 직접 편집은 이 브라우저에 저장돼요.</p>
+    <p className="mt-1 text-sm text-tt-ink-soft">{getPersistenceNotice(channel).aiSplit}.</p>
     {error ? <p role="alert" className="mt-3 text-sm">생성 이력을 불러오지 못했어요. <button onClick={() => void load(cursor ?? undefined)} className="underline">다시 시도</button></p> : null}
     {!busy && !error && !items.length ? <p className="mt-4 text-sm text-tt-ink-muted">아직 내역이 없어요</p> : null}
     <ul className="mt-4 grid gap-3 sm:grid-cols-2">{items.map(item => <li key={item.jobId} className="min-w-0 rounded-xl border border-neutral-200 p-3">

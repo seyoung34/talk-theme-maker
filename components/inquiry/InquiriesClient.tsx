@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, LoaderCircle, Plus, Send, X } from "lucide-react";
+import { useAppBack } from "@/components/runtime/useAppBack";
 import SiteHeader from "@/components/layout/SiteHeader";
 import { InquiryHeader, InquiryMessageList, formatInquiryDate } from "@/components/inquiry/InquiryThread";
 import {
@@ -27,6 +28,8 @@ export default function InquiriesClient() {
   const [body, setBody] = useState("");
   const [reply, setReply] = useState("");
   const [isSending, setIsSending] = useState(false);
+
+  useAppBack(composing || Boolean(selected), () => { setComposing(false); setSelected(null); });
 
   const load = useCallback(async () => {
     try {
@@ -112,13 +115,13 @@ export default function InquiriesClient() {
     <main className="min-h-screen bg-[var(--tt-canvas)]">
       <SiteHeader currentPath="/account/inquiries" />
       <div className="mx-auto w-full max-w-4xl px-5 py-8 md:px-8 md:py-12">
-        <Link href="/account" className="inline-flex items-center min-h-11 gap-2 rounded-full border border-[var(--tt-line)] bg-tt-surface px-3.5 py-2 tt-caption font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)]">
+        <Link href="/account" className="app:hidden inline-flex items-center min-h-11 gap-2 rounded-full border border-[var(--tt-line)] bg-tt-surface px-3.5 py-2 tt-caption font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)]">
           <ArrowLeft size={15} aria-hidden="true" />
           마이페이지
         </Link>
 
-        <header className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="tt-h1 text-tt-ink">
+        <header className="mt-6 app:mt-0 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="tt-h1 text-tt-ink app:sr-only">
             문의 내역
           </h1>
           {!needsLogin && !composing && !selected ? (
