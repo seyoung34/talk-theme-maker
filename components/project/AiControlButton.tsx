@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 import { AiReadyCallout } from "./AiReadyCallout";
 
 export type AiControl = {
@@ -42,9 +42,9 @@ export function AiControlButton({ control, className = "", tabIndex, placement, 
         data-active={open}
         aria-label={label}
         tabIndex={tabIndex}
-        className={`relative grid size-11 shrink-0 place-items-center rounded-xl text-[13px] font-extrabold text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring data-[active=true]:bg-tt-ink data-[active=true]:text-tt-surface ${className}`}
+        className={`relative grid size-11 shrink-0 place-items-center rounded-xl text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring data-[active=true]:bg-tt-ink data-[active=true]:text-tt-surface ${className}`}
       >
-        <span aria-hidden="true">AI</span>
+        <Sparkles size={18} aria-hidden="true" />
         <AiStatusMark busy={busy} ready={ready} failed={failed} />
       </button>
     </div>

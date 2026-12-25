@@ -13,21 +13,32 @@ export type PhoneTransitionState = "idle" | "holding" | "measured" | "moving" | 
 export type PhoneTransitionOrigin = { screenId?: PreviewScreenId; platform: ThemePlatform };
 
 export const phoneTransitionTiming = {
-  desktopMs: 340,
-  mobileMs: 280,
-  /** 같은 장면을 교차 표시하는 마지막 구간. */
+  desktopMs: 460,
+  mobileMs: 400,
+  /** 착지한 뒤 실제 폰으로 바꾸는 시간. 같은 장면이면 거의 보이지 않는다. */
   sameSceneFadeMs: 80,
-  /** 다른 장면은 착지한 뒤에 바꾼다. */
-  otherSceneFadeMs: 120,
+  otherSceneFadeMs: 160,
   noticeMs: 400,
-  /** 이보다 늦으면 이동하지 않고 제자리에서 바꾼다. */
-  lateMs: 1_500,
+  /** 편집기가 막 떠서 바쁜 프레임이 지나가기를 기다리는 최대 시간. */
+  settleMs: 300,
+  /** 이동이 끝나지 않을 때(탭이 가려짐 등) 이동 시간에 더해 기다리는 여유. */
+  moveGraceMs: 1_000,
+  /** `/edit`가 열리지 않으면 이 시간에 모달을 돌려준다. */
   expireMs: 3_000,
+  /** `/edit`가 열렸으면 준비되는 동안 이 폰이 로딩 표시를 대신한다. 반대 플랫폼 variant를 기다리는 시간(8초)보다 길다. */
+  editorExpireMs: 12_000,
 } as const;
 
-const easing = "cubic-bezier(.22,1,.36,1)";
+/** 천천히 출발해 천천히 멈춘다. 처음이 가파른 곡선은 첫 몇 프레임에 거리의 절반을 건너뛰어 끊겨 보인다. */
+const easing = "cubic-bezier(.4,0,.2,1)";
+/** 이미 움직이던 폰을 다시 겨눌 때. 멈췄다 출발하지 않게 바로 이어 감속한다. */
+const retargetEasing = "cubic-bezier(.2,.6,.3,1)";
+/** 이보다 짧은 프레임이 이어지면 메인 스레드가 한가해진 것으로 본다. */
+const quietFrameMs = 34;
+const quietFrames = 2;
+/** 막에 가려진 화면으로 가면 안 되는 입력. */
+const blockedEvents = ["pointerdown", "mousedown", "touchstart", "click", "dblclick", "contextmenu", "wheel", "keydown"] as const;
 const stateAttribute = "data-phone-transition";
-const lateAttribute = "data-phone-transition-late";
 const sourceAttribute = "data-phone-transition-source";
 const editorPath = "/edit";
 
@@ -41,16 +52,19 @@ type Run = {
   /** 도착 위치에 놓이는 상자. 이동은 이 상자의 transform 하나로 한다. */
   box: HTMLElement;
   phone: HTMLElement;
+  /** 떠나는 화면·로딩 화면·막 뜬 편집기를 가리는 편집기 배경색 막. 폰이 움직이는 동안 걷힌다. */
+  scrim: HTMLElement;
   viewportWidth: number;
-  late: boolean;
+  /** 경로가 `/edit`로 바뀌었다. */
+  onEditor: boolean;
   target?: HTMLElement;
   to?: Box;
   sameScene: boolean;
   retargeted: boolean;
   motionEndsAt: number;
+  settleFrame: number;
   animations: Animation[];
   observer?: ResizeObserver;
-  revealTimer?: ReturnType<typeof setTimeout>;
   timers: Set<ReturnType<typeof setTimeout>>;
   listeners: AbortController;
 };
@@ -103,44 +117,55 @@ export function beginPhoneTransition({ frame, screenId }: {
   box.setAttribute("data-phone-transition-box", "");
   box.append(phone);
   placeBox(box, from);
+  const scrim = document.createElement("div");
+  scrim.setAttribute("data-phone-transition-scrim", "");
   const current: Run = {
     state: "holding",
     origin: { screenId, platform: frame.dataset.previewFrame as ThemePlatform },
-    source: frame, from, box, phone,
+    source: frame, from, box, phone, scrim,
     viewportWidth: window.innerWidth,
-    late: false, sameScene: false, retargeted: false, motionEndsAt: 0,
+    onEditor: false,
+    sameScene: false, retargeted: false, motionEndsAt: 0, settleFrame: 0,
     animations: [], timers: new Set(), listeners: new AbortController(),
   };
   run = current;
-  host.layer.append(box);
+  host.layer.append(scrim, box);
   // 스크롤 위치는 문서에 붙은 뒤에야 옮길 수 있다.
   copyScroll(frame, phone);
   frame.setAttribute(sourceAttribute, "");
   setState(current, "holding");
 
   const options = { signal: current.listeners.signal };
+  for (const type of blockedEvents) window.addEventListener(type, (event) => blockHiddenInput(current, event), { ...options, capture: true, passive: false });
   window.addEventListener("popstate", () => dispose(current), options);
   window.addEventListener("pagehide", () => dispose(current), options);
   window.addEventListener("resize", () => handleResize(current), options);
   window.visualViewport?.addEventListener("resize", () => handleResize(current), options);
 
   later(current, phoneTransitionTiming.noticeMs, () => showNotice(current));
-  later(current, phoneTransitionTiming.lateMs, () => {
-    if (current.state !== "holding") return;
-    current.late = true;
-    document.documentElement.setAttribute(lateAttribute, "");
+  later(current, phoneTransitionTiming.expireMs, () => {
+    if (!current.onEditor) dispose(current);
   });
-  // 도착해 움직이는 중이어도 이 기한을 넘겨 편집기를 가리지 않는다.
-  later(current, phoneTransitionTiming.expireMs, () => dispose(current));
+  later(current, phoneTransitionTiming.editorExpireMs, () => dispose(current));
   return true;
+}
+
+/**
+ * 막이 화면을 덮고 있는 동안에는 보이지 않는 버튼이 눌리거나 포커스를 받지 않게 한다. 막이 걷히기 시작하면(`moving`) 다시 받는다.
+ * 레이어는 `inert`라 요소로는 막을 수 없어 문서 맨 앞에서 삼킨다. 새로 고침 같은 브라우저 단축키의 기본 동작은 남긴다.
+ */
+function blockHiddenInput(current: Run, event: Event) {
+  if (current.state !== "holding" && current.state !== "measured") return;
+  event.stopImmediatePropagation();
+  const shortcut = event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey || event.altKey || /^F\d+$/.test(event.key));
+  if (!shortcut && event.cancelable) event.preventDefault();
 }
 
 /** 편집기 폰이 준비됐다. 전환 중이 아니면 아무 일도 하지 않는다. */
 export function arrivePhoneTransition(frame: HTMLElement, isSameScene: (origin: PhoneTransitionOrigin) => boolean): void {
   const current = run;
   if (!current || current.state !== "holding") return;
-  const to = readBox(frame);
-  if (!frame.isConnected || !to) {
+  if (!frame.isConnected || !readBox(frame)) {
     dispose(current);
     return;
   }
@@ -150,7 +175,7 @@ export function arrivePhoneTransition(frame: HTMLElement, isSameScene: (origin: 
   hideNotice();
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (current.late || reducedMotion || readMode() === "still" || typeof current.box.animate !== "function") {
+  if (reducedMotion || readMode() === "still" || typeof current.box.animate !== "function") {
     swap(current);
     return;
   }
@@ -159,7 +184,33 @@ export function arrivePhoneTransition(frame: HTMLElement, isSameScene: (origin: 
     current.observer.observe(frame);
   }
   const duration = window.matchMedia("(min-width: 1024px)").matches ? phoneTransitionTiming.desktopMs : phoneTransitionTiming.mobileMs;
-  move(current, current.from, to, duration);
+  // 도착했으니 기다리는 기한은 끝났다. 이제부터는 이동이 끝나지 않는 경우만 막는다.
+  clearTimers(current);
+  later(current, phoneTransitionTiming.settleMs + duration + phoneTransitionTiming.moveGraceMs, () => dispose(current));
+  whenQuiet(current, () => {
+    const to = frame.isConnected ? readBox(frame) : null;
+    if (to) move(current, current.from, to, duration, easing);
+    else dispose(current);
+  });
+}
+
+/**
+ * 준비 신호 직후에는 편집기의 남은 작업(색 분석·자동 저장 기준선 등)이 몰려 첫 프레임들이 밀린다. 그때 출발하면
+ * 폰이 멈춰 있다가 건너뛴 자리에 나타난다. 붙들고 있는 폰은 그대로 보이므로 조용해진 뒤에 출발한다.
+ */
+function whenQuiet(current: Run, action: () => void) {
+  const giveUpAt = performance.now() + phoneTransitionTiming.settleMs;
+  let previous = performance.now();
+  let quiet = 0;
+  const tick = () => {
+    if (run !== current) return;
+    const now = performance.now();
+    quiet = now - previous <= quietFrameMs ? quiet + 1 : 0;
+    previous = now;
+    if (quiet >= quietFrames || now >= giveUpAt) action();
+    else current.settleFrame = requestAnimationFrame(tick);
+  };
+  current.settleFrame = requestAnimationFrame(tick);
 }
 
 /** 진행 중이면 즉시 정리한다. 이동·이력에는 손대지 않는다. */
@@ -173,9 +224,11 @@ export function handlePhoneTransitionUnsettled(reason: "timeout" | "cancelled"):
   dispose(run);
 }
 
-/** 경로가 바뀌었다. 편집기가 아니면 도착할 폰이 없다. */
+/** 경로가 바뀌었다. 편집기가 아니면 도착할 폰이 없다. 편집기면 준비가 끝날 때까지 붙들어 로딩 화면을 대신한다. */
 export function handlePhoneTransitionRoute(pathname: string): void {
-  if (run && pathname !== editorPath) dispose(run);
+  if (!run) return;
+  if (pathname === editorPath) run.onEditor = true;
+  else dispose(run);
 }
 
 /** 도착 상자 `to`에 놓은 폰을 `start` 자리에 보이게 하는 transform. 비율이 1% 넘게 다르면 균일 배율로 가운데를 맞춘다. */
@@ -191,7 +244,7 @@ function isRatioOff(a: Box, b: Box) {
   return Math.abs((a.width / a.height) / (b.width / b.height) - 1) > 0.01;
 }
 
-function move(current: Run, start: Box, to: Box, duration: number) {
+function move(current: Run, start: Box, to: Box, duration: number, curve: string) {
   current.to = to;
   current.motionEndsAt = performance.now() + duration;
   placeBox(current.box, to);
@@ -204,21 +257,11 @@ function move(current: Run, start: Box, to: Box, duration: number) {
   } else {
     phone.style.transform = `scale(${scale}, ${to.height / from.height})`;
   }
-  const motion = box.animate([{ transform: flipTransform(start, to) }, { transform: "translate(0px, 0px) scale(1, 1)" }], { duration, easing, fill: "both" });
+  const motion = box.animate([{ transform: flipTransform(start, to) }, { transform: "translate(0px, 0px) scale(1, 1)" }], { duration, easing: curve, fill: "both" });
   current.animations.push(motion);
   setState(current, "moving");
-  if (current.sameScene) revealNearEnd(current, motion, Math.max(0, duration - phoneTransitionTiming.sameSceneFadeMs));
-  else motion.onfinish = () => reveal(current, phoneTransitionTiming.otherSceneFadeMs);
-}
-
-/** 메인 스레드가 바쁘면 이동이 타이머보다 늦게 시작한다. 이동 자체의 시계로 확인해 덜 도착한 폰을 겹치지 않는다. */
-function revealNearEnd(current: Run, motion: Animation, at: number) {
-  const remaining = at - Number(motion.currentTime ?? 0);
-  if (remaining <= 0) {
-    reveal(current, phoneTransitionTiming.sameSceneFadeMs);
-    return;
-  }
-  current.revealTimer = later(current, Math.max(4, remaining), () => revealNearEnd(current, motion, at));
+  // 완전히 착지한 뒤에 바꾼다. 움직이는 도중에 겹치면 두 폰이 어긋나 떨려 보인다.
+  motion.onfinish = () => reveal(current, current.sameScene ? phoneTransitionTiming.sameSceneFadeMs : phoneTransitionTiming.otherSceneFadeMs);
 }
 
 /** 실제 폰을 아래에 먼저 보인 뒤 복제본만 투명하게 한다. 둘 다 반투명해져 배경이 비치는 순간이 없다. */
@@ -247,6 +290,7 @@ function dispose(current: Run) {
   if (run !== current) return;
   run = null;
   clearTimers(current);
+  cancelAnimationFrame(current.settleFrame);
   current.listeners.abort();
   current.observer?.disconnect();
   for (const animation of current.animations) {
@@ -254,11 +298,11 @@ function dispose(current: Run) {
     animation.cancel();
   }
   current.box.remove();
+  current.scrim.remove();
   current.source.removeAttribute(sourceAttribute);
   // 표식이 사라지면 이미 떠 있는 편집기의 등장 효과가 그때 시작된다. 이번에 연 편집기에서는 계속 꺼 둔다.
   for (const entry of document.querySelectorAll<HTMLElement>("[data-editor-entry]")) entry.style.animation = "none";
   document.documentElement.removeAttribute(stateAttribute);
-  document.documentElement.removeAttribute(lateAttribute);
   hideNotice();
   current.state = "disposed";
   mark("disposed");
@@ -287,13 +331,12 @@ function handleResize(current: Run) {
   }
   current.retargeted = true;
   const remaining = Math.max(phoneTransitionTiming.otherSceneFadeMs, current.motionEndsAt - performance.now());
-  clearTimeout(current.revealTimer);
   for (const animation of current.animations) {
     animation.onfinish = null;
     animation.cancel();
   }
   current.animations = [];
-  move(current, start, to, remaining);
+  move(current, start, to, remaining, retargetEasing);
 }
 
 function setState(current: Run, state: Run["state"]) {
@@ -313,7 +356,6 @@ function later(current: Run, delay: number, action: () => void) {
     if (run === current) action();
   }, delay);
   current.timers.add(timer);
-  return timer;
 }
 
 function clearTimers(current: Run) {

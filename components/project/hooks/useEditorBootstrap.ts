@@ -1,5 +1,5 @@
 "use client";
-import { systemTemplateMergeMessage } from "../systemTemplateMergeNotice";
+import { adminTemplateMergeMessage } from "../systemTemplateMergeNotice";
 
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession, takeTemplateStartPayload } from "@/components/project/editorSession";
@@ -331,7 +331,8 @@ export function useEditorBootstrap({
             ...(roleDraftEnabled ? { roleDraft: merged ? merged.roleDraft : createRoleDraftFromView(variantDraft, payload.platform, savedTemplate.baseTemplateId) } : {}),
             activeSystemTemplate: { ...(merged ? { roleMerge: merged.roleMerge } : {}), id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt },
           });
-          const mergeMessage = systemTemplateMergeMessage(merged?.roleMerge);
+          // 두 플랫폼의 이미지가 다른 것은 정상이다. 사용자에게는 열 때가 아니라 그 차이가 드러나는 플랫폼 전환 때 알린다.
+          const mergeMessage = mode === "admin" ? adminTemplateMergeMessage(merged?.roleMerge) : null;
           const adminSingleMessage = adminRoleAuthority && !merged
             ? mergeUnavailableReason === "base-mismatch"
               ? `${savedTemplate.title}의 Android/iOS 기반 템플릿이 달라 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다.`

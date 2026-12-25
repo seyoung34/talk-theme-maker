@@ -85,8 +85,10 @@ export function MobileScaledPreview({
 
   const noTransition = isResizing || sectionSwitching;
 
+  // 여기서 자르지 않는다. 폰 아래 끝이 이 상자의 끝과 같아서, 자르면 폰 그림자가 시트 바로 위에서 가로선으로 끊긴다.
+  // 넘친 부분은 바깥 미리보기 영역(`data-editor-preview-area`)이 자르고 시트가 덮는다.
   return (
-    <div ref={containerRef} data-mobile-scaled-preview="" className={`flex h-full w-full justify-center overflow-hidden ${placement === "raised" ? "items-start" : "items-center"}`}>
+    <div ref={containerRef} data-mobile-scaled-preview="" className={`flex h-full w-full justify-center ${placement === "raised" ? "items-start" : "items-center"}`}>
       <div
         className="relative shrink-0"
         style={{

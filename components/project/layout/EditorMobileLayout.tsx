@@ -64,6 +64,10 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
     if (list && scrollPosition.current.key === selectionKey) list.scrollTop = scrollPosition.current.top;
   }, [selectionKey]);
   const { mode: mobileSheetMode, setMode: setMobileSheetMode, snap: mobileSheetSnap, setSnap: setMobileSheetSnap, dragging: mobileSheetDragging, setDragging: setMobileSheetDragging, raised: mobileSheetRaised, actionRailVisible: mobileActionRailVisible, previewClearance: mobilePreviewClearance, previewAreaRef: mobilePreviewAreaRef } = sheet;
+  // 접힌 시트는 AI를 쓰던 중에도 섹션 레일을 보인다. 레일에서 고르면 그 섹션의 편집으로 넘어간다.
+  // 끌어올리는 동안에는 놓은 뒤에 보일 AI 패널을 바로 보인다. 레일이 잠깐 남았다가 바뀌지 않게 한다.
+  const aiPanelVisible = mobileSheetMode === "ai" && (mobileSheetSnap !== "collapsed" || mobileSheetDragging);
+  const sectionRailVisible = !aiPanelVisible;
   return (
     <div className="flex flex-col h-full min-h-0 overflow-hidden">
       <MobileEditActionBar
@@ -120,22 +124,23 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         onDraggingChange={setMobileSheetDragging}
         ariaLabel={selectedSlot ? `${selectedSlot.label} 편집 패널` : "요소 편집 패널"}
       >
-        {showAiEntry ? <div className={mobileSheetMode === "ai" && mobileSheetSnap !== "collapsed" ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={mobileSheetMode !== "ai" || mobileSheetSnap === "collapsed"} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
+        {showAiEntry ? <div className={aiPanelVisible ? "flex min-h-0 flex-1 flex-col" : "hidden"} inert={!aiPanelVisible} onFocusCapture={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) { setMobileSheetSnap("full"); event.target.scrollIntoView?.({ block: "nearest" }); } }}>
           <MobileAiSheetContent>
             {isSignedIn ? <AiSidePanel {...aiSidePanelProps} presentation="mobile" onPromptSubmit={() => { (document.activeElement as HTMLElement | null)?.blur(); setMobileSheetSnap("half"); }} onDirectEdit={() => { clearPreview(); setMobileSheetMode("edit"); }} /> : aiLoginRequired}
           </MobileAiSheetContent>
         </div> : null}
-        {mobileSheetMode === "edit" ? <>
+        {sectionRailVisible ? <>
         <div className="relative z-20 shrink-0 bg-tt-surface">
           <MobileSectionNav
             activeSection={activeSection}
             slots={authoringSlots}
-            onSelectSection={selectSection}
+            onSelectSection={(section) => { setMobileSheetMode("edit"); selectSection(section); }}
             localReview={
               showLocalReview
                 ? {
                     active: localReviewOpen,
                     onSelect: () => {
+                      setMobileSheetMode("edit");
                       setLocalReviewOpen(true);
                       setMobileSheetSnap((current) => (current === "collapsed" ? "half" : current));
                     },

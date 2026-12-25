@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, RotateCcw } from "lucide-react";
+import { cancelPhoneTransition } from "@/components/template/phoneTransition";
 
 /**
  * 라우트 렌더 오류 경계.
@@ -12,6 +13,9 @@ import { ArrowRight, RotateCcw } from "lucide-react";
  * 중앙 오류 수집(Sentry)은 별도 작업이며, 지금은 콘솔 기록과 digest 노출로 문의 대응을 돕는다.
  */
 export default function GlobalRouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  // 편집기가 뜨다 실패하면 전환용 폰과 배경 막이 남아 이 화면을 가린다.
+  useLayoutEffect(cancelPhoneTransition, []);
+
   useEffect(() => {
     console.error(error);
   }, [error]);

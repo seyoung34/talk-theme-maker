@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import GlobalRouteError from "@/app/error";
 import PhoneTransitionHost from "@/components/template/PhoneTransitionHost";
 import { arrivePhoneTransition, beginPhoneTransition, cancelPhoneTransition, flipTransform, getPhoneTransitionState, handlePhoneTransitionUnsettled } from "@/components/template/phoneTransition";
 import { watchStartAbandon } from "@/components/template/startAbandonWatch";
@@ -13,8 +14,6 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 type FakeAnimation = { keyframes: Keyframe[]; options: KeyframeAnimationOptions; onfinish: (() => void) | null; readonly currentTime: number; cancel: ReturnType<typeof vi.fn> };
 let animations: FakeAnimation[] = [];
 let reducedMotion = false;
-/** 이동이 실제로 시작되기까지 밀린 시간. */
-let startLag = 0;
 const root = document.documentElement;
 const layer = () => document.querySelector<HTMLElement>(".tt-phone-transition-layer")!;
 const box = () => layer().querySelector<HTMLElement>("[data-phone-transition-box]");
@@ -40,16 +39,15 @@ function editor(rect = new DOMRect(900, 100, 332, 720)) {
 
 const drawImage = vi.fn();
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "requestAnimationFrame", "cancelAnimationFrame"] });
   pathname = "/template";
   animations = [];
   reducedMotion = false;
-  startLag = 0;
   drawImage.mockReset();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => ({ drawImage })) as never);
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query.includes("reduced-motion") ? reducedMotion : true }) as MediaQueryList);
   HTMLElement.prototype.animate = function (keyframes: Keyframe[], options: KeyframeAnimationOptions) {
-    const startedAt = performance.now() + startLag;
+    const startedAt = performance.now();
     const animation: FakeAnimation = { keyframes, options, onfinish: null, get currentTime() { return Math.max(0, performance.now() - startedAt); }, cancel: vi.fn() };
     animations.push(animation);
     return animation as unknown as Animation;
@@ -64,6 +62,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** 준비 신호 뒤 조용한 프레임 두 번. */
+const settle = () => vi.advanceTimersByTime(48); // 32ms에 출발하고 16ms 움직인 상태다.
 const modalRect = new DOMRect(595, 150, 249, 540);
 function start(options: Partial<Parameters<typeof beginPhoneTransition>[0]> = {}) {
   const view = render(<PhoneTransitionHost />);
@@ -106,17 +106,20 @@ describe("PhoneTransitionHost", () => {
     expectClean(source);
   });
 
-  it("도착한 폰으로 옮기고 마지막 80ms에 실제 폰을 보인 뒤 치운다", () => {
+  it("편집기가 조용해지면 도착한 폰으로 옮기고, 완전히 착지한 뒤에 실제 폰으로 바꾼다", () => {
     const { source } = start();
     const { entry, frame } = editor();
     arrivePhoneTransition(frame, (origin) => origin.screenId === "friends" && origin.platform === "android");
+    expect(getPhoneTransitionState()).toBe("measured");
+    expect(animations).toHaveLength(0);
+    settle();
     expect(getPhoneTransitionState()).toBe("moving");
-    expect(animations[0].options).toMatchObject({ duration: 340, easing: "cubic-bezier(.22,1,.36,1)" });
+    expect(animations[0].options).toMatchObject({ duration: 460, easing: "cubic-bezier(.4,0,.2,1)" });
     expect(animations[0].keyframes[0].transform).toBe(flipTransform(modalRect, new DOMRect(900, 100, 332, 720)));
     expect(box()!.style.left).toBe("900px");
-    vi.advanceTimersByTime(259);
+    vi.advanceTimersByTime(460);
     expect(getPhoneTransitionState()).toBe("moving");
-    vi.advanceTimersByTime(1);
+    animations[0].onfinish!();
     expect(getPhoneTransitionState()).toBe("revealed");
     expect(animations[1].options.duration).toBe(80);
     animations[1].onfinish!();
@@ -126,27 +129,49 @@ describe("PhoneTransitionHost", () => {
     expect(document.activeElement).toBe(entry.querySelector("h1"));
   });
 
-  it("이동이 늦게 시작되면 그만큼 늦게 실제 폰을 보인다", () => {
+  it("밀린 프레임이 있으면 지나간 뒤 최신 자리로 출발하고, 계속 바빠도 300ms 안에는 출발한다", () => {
+    let frameCallback: FrameRequestCallback | undefined;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { frameCallback = callback; return 1; });
+    const frameAfter = (ms: number) => { vi.advanceTimersByTime(ms); frameCallback!(0); };
     start();
-    startLag = 50;
-    arrivePhoneTransition(editor().frame, same);
-    vi.advanceTimersByTime(300);
+    const { frame } = editor();
+    arrivePhoneTransition(frame, same);
+    frameAfter(16);
+    frameAfter(120);
+    frame.getBoundingClientRect = () => new DOMRect(880, 90, 332, 720);
+    frameAfter(16);
+    expect(getPhoneTransitionState()).toBe("measured");
+    frameAfter(16);
     expect(getPhoneTransitionState()).toBe("moving");
-    vi.advanceTimersByTime(10);
-    expect(getPhoneTransitionState()).toBe("revealed");
+    expect(box()!.style.left).toBe("880px");
+    cancelPhoneTransition();
+
+    beginPhoneTransition({ frame: phone(modalRect) });
+    arrivePhoneTransition(frame, same);
+    for (let elapsed = 0; elapsed < 300; elapsed += 60) frameAfter(60);
+    expect(getPhoneTransitionState()).toBe("moving");
   });
 
-  it("다른 장면이면 착지한 뒤 120ms로 바꾸고, 대화상자가 있으면 포커스를 옮기지 않는다", () => {
+  it("이동이 끝나지 않으면 기한 뒤에 치운다", () => {
+    const { source } = start();
+    arrivePhoneTransition(editor().frame, same);
+    settle();
+    vi.advanceTimersByTime(1_800);
+    expectClean(source);
+  });
+
+  it("다른 장면이면 착지한 뒤 160ms로 바꾸고, 대화상자가 있으면 포커스를 옮기지 않는다", () => {
     start({ screenId: "profile" });
     const { entry, frame } = editor();
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
     document.body.append(dialog);
     arrivePhoneTransition(frame, () => false);
+    settle();
     vi.advanceTimersByTime(300);
     expect(getPhoneTransitionState()).toBe("moving");
     animations[0].onfinish!();
-    expect(animations[1].options.duration).toBe(120);
+    expect(animations[1].options.duration).toBe(160);
     animations[1].onfinish!();
     expectClean();
     expect(document.activeElement).not.toBe(entry.querySelector("h1"));
@@ -156,7 +181,6 @@ describe("PhoneTransitionHost", () => {
     ["움직임 줄이기", () => { reducedMotion = true; }],
     ["still 플래그", () => vi.stubEnv("NEXT_PUBLIC_PHONE_TRANSITION", "still")],
     ["Web Animations 미지원", () => { HTMLElement.prototype.animate = undefined as never; }],
-    ["1.5초 초과", () => vi.advanceTimersByTime(1_500)],
   ])("%s이면 이동 없이 바로 바꾼다", (_name, arrange) => {
     const { source } = start();
     arrange();
@@ -172,16 +196,35 @@ describe("PhoneTransitionHost", () => {
     expectClean(source);
   });
 
-  it("400ms에 안내하고 1.5초에 진행 패널을 허용하고 3초에 치운다", () => {
+  it("이동이 열리지 않으면 400ms에 안내하고 3초에 치운다", () => {
     const { source } = start();
     vi.advanceTimersByTime(399);
     expect(status()).toBe("");
     vi.advanceTimersByTime(1);
     expect(status()).toBe("편집기를 준비하고 있어요");
-    expect(root.hasAttribute("data-phone-transition-late")).toBe(false);
-    vi.advanceTimersByTime(1_100);
-    expect(root.hasAttribute("data-phone-transition-late")).toBe(true);
-    vi.advanceTimersByTime(1_500);
+    vi.advanceTimersByTime(2_600);
+    expectClean(source);
+  });
+
+  it("편집기가 열렸으면 준비가 늦어도 폰을 붙들고, 늦게 도착해도 옮겨 간다", () => {
+    const { view } = start();
+    pathname = "/edit";
+    act(() => view.rerender(<PhoneTransitionHost />));
+    vi.advanceTimersByTime(9_000);
+    expect(getPhoneTransitionState()).toBe("holding");
+    expect(status()).toBe("편집기를 준비하고 있어요");
+    expect(layer().querySelector("[data-phone-transition-scrim]")).not.toBeNull();
+    arrivePhoneTransition(editor().frame, same);
+    settle();
+    expect(getPhoneTransitionState()).toBe("moving");
+    expect(animations).toHaveLength(1);
+  });
+
+  it("편집기가 끝내 준비되지 않으면 12초에 로딩 화면을 돌려준다", () => {
+    const { view, source } = start();
+    pathname = "/edit";
+    act(() => view.rerender(<PhoneTransitionHost />));
+    vi.advanceTimersByTime(12_000);
     expectClean(source);
   });
 
@@ -194,6 +237,7 @@ describe("PhoneTransitionHost", () => {
   ])("%s에서 이동 중이어도 즉시 정리한다", (_name, trigger) => {
     const { source } = start();
     arrivePhoneTransition(editor().frame, same);
+    settle();
     trigger();
     expect(animations[0].cancel).toHaveBeenCalled();
     expectClean(source);
@@ -228,6 +272,42 @@ describe("PhoneTransitionHost", () => {
     expect(onAbandon).toHaveBeenCalledOnce();
   });
 
+  it("편집기 렌더가 실패해 오류 화면이 뜨면 바로 비킨다", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { view, source } = start();
+    pathname = "/edit";
+    act(() => view.rerender(<PhoneTransitionHost />));
+    expect(getPhoneTransitionState()).toBe("holding");
+    render(<GlobalRouteError error={new Error("render")} reset={() => {}} />);
+    expectClean(source);
+  });
+
+  it("막이 덮고 있는 동안만 가려진 화면의 입력을 막고, 브라우저 단축키는 남긴다", () => {
+    const button = document.createElement("button");
+    document.body.append(button);
+    const received: string[] = [];
+    for (const type of ["pointerdown", "click", "keydown"]) button.addEventListener(type, () => received.push(type));
+    const send = (event: Event) => { button.dispatchEvent(event); return event.defaultPrevented; };
+    const init = { bubbles: true, cancelable: true };
+    const all = () => [new Event("pointerdown", init), new MouseEvent("click", init), new KeyboardEvent("keydown", { ...init, key: "Tab" })].map(send);
+
+    const { source } = start();
+    expect(all()).toEqual([true, true, true]);
+    expect(send(new KeyboardEvent("keydown", { ...init, key: "r", ctrlKey: true }))).toBe(false);
+    expect(send(new KeyboardEvent("keydown", { ...init, key: "F5" }))).toBe(false);
+    expect(received).toEqual([]);
+
+    arrivePhoneTransition(editor().frame, same);
+    settle();
+    expect(getPhoneTransitionState()).toBe("moving");
+    expect(all()).toEqual([false, false, false]);
+    expect(received).toEqual(["pointerdown", "click", "keydown"]);
+
+    cancelPhoneTransition();
+    expectClean(source);
+    expect(all()).toEqual([false, false, false]);
+  });
+
   it("편집기로 가는 동안은 유지하고 다른 경로로 가면 정리한다", () => {
     const { view, source } = start();
     pathname = "/edit";
@@ -251,15 +331,16 @@ describe("PhoneTransitionHost", () => {
     start();
     const { frame } = editor();
     arrivePhoneTransition(frame, same);
+    settle();
     window.dispatchEvent(new Event("resize"));
     expect(animations).toHaveLength(1);
     box()!.getBoundingClientRect = () => new DOMRect(700, 120, 280, 607);
     frame.getBoundingClientRect = () => new DOMRect(800, 100, 332, 720);
     vi.advanceTimersByTime(100);
     window.dispatchEvent(new Event("resize"));
-    expect(animations[1].options.duration).toBe(240);
+    expect(animations[1].options.duration).toBe(344);
     expect(animations[1].keyframes[0].transform).toBe(flipTransform(new DOMRect(700, 120, 280, 607), new DOMRect(800, 100, 332, 720)));
-    vi.advanceTimersByTime(159);
+    vi.advanceTimersByTime(100);
     expect(getPhoneTransitionState()).toBe("moving");
     frame.getBoundingClientRect = () => new DOMRect(810, 100, 332, 720);
     window.dispatchEvent(new Event("resize"));
