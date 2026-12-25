@@ -6,6 +6,10 @@ const skipBuildChecks = process.env.E2E_SKIP_BUILD_CHECKS === "1";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // 상위 폴더에 lockfile이 있으면(예: 홈 폴더의 package-lock.json) Next가 그곳을 workspace root로 잡고
+  // 파일 추적 기준을 홈 전체로 넓힌다. standalone 출력을 쓰는 다른 저장소에서는 이 때문에 디스크가 가득 찼다.
+  // OpenNext가 넘기는 값이 있으면 그 값을 그대로 쓴다.
+  outputFileTracingRoot: process.env.NEXT_PRIVATE_OUTPUT_TRACE_ROOT || process.cwd(),
   ...(skipBuildChecks
     ? { typescript: { ignoreBuildErrors: true }, eslint: { ignoreDuringBuilds: true } }
     : {}),
