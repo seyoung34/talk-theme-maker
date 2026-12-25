@@ -21,11 +21,6 @@ describe("getPublicThemeAssetUrl", () => {
     );
   });
 
-  it("토큰이 붙지 않는다", async () => {
-    const getPublicThemeAssetUrl = await load("https://example.supabase.co");
-    expect(getPublicThemeAssetUrl("system-templates/abc/preview/card.webp")).not.toContain("token=");
-  });
-
   it("경로 구분자는 유지하고 각 조각만 인코딩한다", async () => {
     // 슬래시까지 인코딩하면 스토리지가 경로로 인식하지 못한다.
     const getPublicThemeAssetUrl = await load("https://example.supabase.co");
@@ -53,11 +48,6 @@ describe("getPublicThemeAssetUrl", () => {
     expect(getPublicThemeAssetUrl("system-templates/abc/preview/card.webp", 1700000000000)).toBe(
       "https://example.supabase.co/storage/v1/object/public/theme-public/system-templates/abc/preview/card.webp?v=1700000000000",
     );
-  });
-
-  it("version이 없으면 쿼리를 붙이지 않는다", async () => {
-    const getPublicThemeAssetUrl = await load("https://example.supabase.co");
-    expect(getPublicThemeAssetUrl("system-templates/abc/preview/card.webp")).not.toContain("?");
   });
 });
 

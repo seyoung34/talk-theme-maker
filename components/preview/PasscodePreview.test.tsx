@@ -27,6 +27,7 @@ it("shows contrast warnings outside the phone", () => {
   color.value = undefined;
 });
 
+// @good-test 2026-12-02 로컬: components/preview/PasscodePreview.tsx의 실수를 잡아냈다.
 it("renders the selected background ring above the phone content without intercepting clicks", () => {
   const props = { analysis: { summary: { platform: "android" }, files: [], resources: [], diagnostics: [] }, slots: [{ id: "background", role: "passcode_background" }], selectedSlotId: "background", colors: {}, selections: {}, template: {}, templateId: "basic" } as unknown as Parameters<typeof PasscodePreview>[0];
   const { container } = render(<PasscodePreview {...props} mode="number" onModeChange={() => {}} />);

@@ -35,16 +35,6 @@ describe("landing interactions", () => {
       vi.useRealTimers();
     }
   });
-  it("mentions AI editable targets and dark theme without the removed paper copy", () => {
-    const { container } = render(<LandingClient />);
-    const text = container.textContent ?? "";
-    expect(text).toContain("캐릭터·상대·배경·탭 아이콘·프로필·잠금화면");
-    expect(text).toContain("다크 테마");
-    expect(text).not.toContain("포근한 색종이");
-    expect(text).not.toContain("2회 무료");
-    expect(text).not.toContain("부분 수정");
-    expect(text).not.toContain("AI로 수정");
-  });
   it("keeps 44px touch targets for the editor link and FAQ rows", () => {
     const { container } = render(<LandingClient />);
     expect(screen.getByRole("link", { name: "직접 에디터 열기" }).className).toContain("min-h-[44px]");

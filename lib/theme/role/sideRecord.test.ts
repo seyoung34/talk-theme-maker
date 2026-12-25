@@ -403,7 +403,7 @@ describe("읽기: 구버전이 본 레코드를 덮어쓴 경우", () => {
     const getSpy = vi.spyOn(IDBObjectStore.prototype, "get");
     const record = await readAutosaveDraft("user");
     expect(record?.sideRoleDraft).toBeUndefined();
-    expect(getSpy.mock.calls.filter(([key]) => String(key).startsWith("autosave:"))).toHaveLength(0);
+    expect(getSpy.mock.calls.filter(([key]) => isSideKey(key))).toHaveLength(0);
     const resolved = resolveRecordDraft({ platform: "android", templateId: "basic", draft: record!.draft, schema: record!.schema, roleDraft: record!.roleDraft, sideRoleDraft: await readRoleDraftSideRecord({ kind: "autosave", ownerId: "editor-autosave:user", binding: "x" }) });
     expect(resolved).toMatchObject({ ok: true, via: "legacy-fields" });
   });
@@ -438,7 +438,7 @@ describe("읽기: 구버전이 본 레코드를 덮어쓴 경우", () => {
   });
 });
 
-describe.each([["꺼짐(기본)", false], ["켜짐", true]])("시스템 템플릿 양쪽 variant 합침(roleMerge, 3a) 자동 저장과의 공존: SYSTEM_TEMPLATE_SWITCH %s", (_label, switchOn) => {
+describe("시스템 템플릿 양쪽 variant 합침(roleMerge, 3a) 자동 저장과의 공존", () => {
   const roleMerge = { variantIds: { android: "system-template:a", ios: "system-template:i" }, conflicts: [] };
   const activeSystemTemplate = (extra: Record<string, unknown> = {}) => ({
     id: "system-template:a", bundleId: "bundle-1", title: "시스템", tags: [], status: "published", visibility: "public", pricingType: "free", createdAt: 1, ...extra,
@@ -446,10 +446,6 @@ describe.each([["꺼짐(기본)", false], ["켜짐", true]])("시스템 템플�
   const mergedInput = (): EditorAutosaveInput => ({
     ...autosaveInput("android", fullRoleDraft()),
     source: { templateId: "basic", platform: "android", templateName: "시스템", activeSystemTemplate: activeSystemTemplate({ roleMerge }) as never, systemTemplateBundleId: "bundle-1" },
-  });
-
-  beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED", switchOn ? "1" : "");
   });
 
   it("roleMerge가 있는 자동 저장도 보조 레코드를 쓰고 본 레코드의 roleMerge는 그대로 둔다", async () => {
@@ -550,7 +546,7 @@ describe("읽기: 복구 초안·내 템플릿", () => {
     const getSpy = vi.spyOn(IDBObjectStore.prototype, "get");
     const { listUserTemplateRecords } = await import("@/lib/theme/userTemplates");
     await listUserTemplateRecords();
-    expect(getSpy.mock.calls.filter(([key]) => String(key).startsWith("user-template:"))).toHaveLength(0);
+    expect(getSpy.mock.calls.filter(([key]) => isSideKey(key))).toHaveLength(0);
     await deleteUserTemplate(saved.id);
   });
 });

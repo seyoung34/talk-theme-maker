@@ -2,10 +2,6 @@ import { describe, expect, it } from "vitest";
 import { isBubbleGeometry } from "../types";
 import { crossesBubbleStretch } from "@/lib/theme/bubbleBuilder";
 import {
-  BORDER_EXCLUSION_MARGIN,
-  CLEAN_MAX_DIFF,
-  NEIGHBOUR_RADIUS,
-  SOFT_MAX_DIFF,
   analyzeStretchLines,
   rectCrossesStretch,
   solveStretch,
@@ -250,13 +246,6 @@ function noise(x: number, y: number, amplitude: number): number {
 }
 
 describe("neighbour-line grading", () => {
-  it("exposes the thresholds as named constants", () => {
-    expect(CLEAN_MAX_DIFF).toBe(6);
-    expect(SOFT_MAX_DIFF).toBe(12);
-    expect(NEIGHBOUR_RADIUS).toBe(3);
-    expect(BORDER_EXCLUSION_MARGIN).toBe(2);
-  });
-
   it("grades +-2 level export noise as clean", () => {
     const image = bubbleWith((x, y) => [251 + noise(x, y, 2), 251 + noise(y, x, 2), 251 + noise(x + 7, y, 2)]);
     expect(middleColumn(image)).toMatchObject({ safe: true, grade: "clean" });

@@ -223,6 +223,7 @@ describe("AI engine proxy routes", () => {
     expect(fetchSpy.mock.calls[2]![0]).toBe("http://127.0.0.1:3210/api/engine/jobs/job-1/assets/kit/icon.png");
   });
 
+  // @good-test 2026-12-18 로컬: lib/theme/server/aiGenerationHistory.ts의 실수를 잡아냈다.
   it("proxies manifests with access headers and rejects invalid IDs", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin-1" }, profile: { user_id: "admin-1", role: "admin" }, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://127.0.0.1:3210";

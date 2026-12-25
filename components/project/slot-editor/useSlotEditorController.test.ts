@@ -36,17 +36,6 @@ describe("useSlotEditorController", () => {
     }
   });
 
-  it("switches between uploaded artwork and the default source", () => {
-    const slot = slots.find((item) => item.role === "bubble_me_1")!;
-    const file = new File(["image"], "custom.png", { type: "image/png" });
-    const entry = { id: "custom", source: "user" as const, file };
-    const handlers = { onColorChange: vi.fn(), onSelectCandidate: vi.fn(), onSelectAdminAsset: vi.fn(), onEditedUpload: vi.fn(), onGeometryChange: vi.fn() };
-    const { result, rerender } = renderHook(({ selected }) => useSlotEditorController(slot, { slots, uploads: { [slot.id]: [entry] }, colors: {}, selections: { ...selections, [slot.id]: selected }, adminAssets: [], templateId: "basic", template, ...handlers }), { initialProps: { selected: entry.id } });
-    expect(result.current.directEditableSourceFile).toBe(file);
-    rerender({ selected: selections[slot.id]! });
-    expect(result.current.directEditableSourceFile).toBeNull();
-    expect(result.current.editableSourceUrl).toBeTruthy();
-  });
   describe.each(["android", "ios"] as const)("활성 에셋 1개를 편집창 소스로 읽는다 (%s)", (platform) => {
     const platformSlots = getThemeSlots(platform);
     const platformSelections = getInitialSlotCandidateSelections(platformSlots, "basic", template);

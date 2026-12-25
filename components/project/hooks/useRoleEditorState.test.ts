@@ -166,6 +166,7 @@ describe("useRoleEditorState", () => {
     expect(view.result.current.platform).toBe("ios");
   });
 
+  // @good-test 2026-11-29 로컬: components/project/hooks/useRoleEditorState.ts의 실수를 잡아냈다.
   it("저장·내보내기 중이거나 이미지 준비 중이면 거부한다", () => {
     const { view, flags, callbacks } = setupEditor();
     flags.busy = true;

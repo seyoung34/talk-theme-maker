@@ -37,6 +37,7 @@ describe("MobileEditActionRail", () => {
     expect(props.onExport).toHaveBeenCalledTimes(1);
   });
 
+  // @good-test 2026-12-12 로컬: components/project/MobileEditorMenu.tsx의 실수를 잡아냈다.
   it("keeps 44px touch targets and lets pointer events through outside the buttons", () => {
     renderRail();
 
@@ -57,6 +58,7 @@ describe("MobileEditActionRail", () => {
     expect(status).toHaveClass("sr-only");
   });
 
+  // @good-test 2026-12-12 로컬: components/project/MobileEditorMenu.tsx의 실수를 잡아냈다.
   it("labels the admin save action separately", () => {
     renderRail({ isAdminMode: true });
 

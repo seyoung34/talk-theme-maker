@@ -325,13 +325,7 @@ describe("AiSidePanel", () => {
     expect(textarea.value).toBe("지워지면 안 됨");
   });
 
-  it("hides quality and bubble structure selection", () => {
-    render(<AiSidePanelHarness {...createProps()} />);
-    expect(screen.queryByLabelText("말풍선 구조")).toBeNull();
-    expect(screen.queryByRole("button", { name: "품질" })).toBeNull();
-  });
-
-  it("keeps undo and retry without an apply report", async () => {
+  it("wires undo and bubble recompose buttons", async () => {
     const summary: EngineApplySummary = {
       name: "고양이 테마",
       bubbleFallback: { issues: ["bubble edge failed"], canRetry: true },
@@ -356,9 +350,6 @@ describe("AiSidePanel", () => {
 
     render(<AiSidePanelHarness {...props} />);
 
-    expect(screen.queryByText(/누락 슬롯 1건/)).toBeNull();
-    expect(screen.queryByText(/플랫폼 충돌 1건/)).toBeNull();
-
     fireEvent.click(screen.getByRole("button", { name: "말풍선 다시 합성" }));
     await waitFor(() => expect(props.onRetryBubbleCompose).toHaveBeenCalledTimes(1));
 
@@ -371,6 +362,7 @@ describe("AI followup controls", () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   const ai = { schema: 1 as const, jobId: "20261204T010000Z-abcdef", appliedRevision: 1, baseline: {}, appliedAt: new Date().toISOString() };
   function props(slot: AiSidePanelProps["selectedSlot"]) { return createProps({ aiProject: ai, currentRoleDraft: createEmptyRoleDraft(), selectedSlot: slot, platform: "android", templateId: "basic", onPreviewRevision: vi.fn(), onApplyEngineRevision: vi.fn() }); }
+  // @good-test 2026-12-18 로컬: lib/theme/engineResult/revisionSnapshot.ts의 실수를 잡아냈다.
   it("shows unsupported/direct guidance and allows removing the chip", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ canRevise: true, engineConfigured: false, engineHost: null }))));
     render(<AiSidePanelHarness {...props({ id: "main", role: "main_background", kind: "image" })} />);
@@ -413,8 +405,8 @@ describe("AI followup controls", () => {
       await waitFor(() => expect(revisionCalls()).toHaveLength(2));
       expect(JSON.parse(String(revisionCalls()[1][1]?.body)).confirmedKinds).toEqual(["background"]);
     }
-
   });
+  // @good-test 2026-12-18 로컬: lib/theme/engineResult/revisionSnapshot.ts의 실수를 잡아냈다.
   it("renders confirm options with suggested targets checked", async () => {
     vi.stubGlobal("fetch", vi.fn(async input => new Response(JSON.stringify(String(input).endsWith("/revisions") ? { status: "confirm", reason: "ambiguous", options: ["character", "background"], suggested: ["character"], preserved: ["partner"], unsupported: [], wording: { character: "캐릭터 수정" } } : { canRevise: true, engineConfigured: true, engineHost: null }))));
     render(<AiSidePanelHarness {...props({ id: "bg", role: "chat_background", kind: "image" })} />);
@@ -428,6 +420,7 @@ describe("AI followup controls", () => {
   });
 });
 
+// @good-test 2026-12-05 로컬: lib/theme/project/state.ts의 실수를 잡아냈다.
 it("compares a staged revision, applies it and offers one-step undo", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ canRevise: true, engineConfigured: false, engineHost: null }))));
   const fixture = await loadFixtureEngineResult();

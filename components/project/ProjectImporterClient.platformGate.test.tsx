@@ -182,6 +182,7 @@ describe("모든 조건을 만족하면 토글과 프레임이 함께 나온다(
     expect(traces.containerType).toBe(true);
   });
 
+  // @good-test 2026-12-12 로컬: components/project/ProjectImporterClient.tsx의 실수를 잡아냈다.
   it("mobile: 액션바 토글 + 프레임 + framed 경로", async () => {
     harness.viewport = "mobile";
     const { container } = await renderEditor();
