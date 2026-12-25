@@ -30,6 +30,9 @@ vi.mock("@/lib/supabase/auth", () => ({
   isAdminUser: async () => Boolean((await mocks.getCurrentAdmin())?.profile),
 }));
 
+const styles = vi.hoisted(() => ({ loadPublicStyle: vi.fn() }));
+vi.mock("@/lib/theme/server/aiStyle", async (original) => ({ ...await original<typeof import("@/lib/theme/server/aiStyle")>(), loadPublicStyle: styles.loadPublicStyle }));
+
 import { GET as getConfig } from "@/app/api/ai/config/route";
 import { POST as createJob } from "@/app/api/ai/jobs/route";
 import { GET as getJob } from "@/app/api/ai/jobs/[id]/route";
@@ -300,14 +303,59 @@ describe("AI engine proxy routes", () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });
     process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
     fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ jobId: "job-1" })));
-    for (const style of ["wobbly-handdrawn", "soft-paper-cut", "pixel-art", "glossy-3d"]) {
-      const form = new FormData(); form.set("concept", "cat"); form.set("styleTemplateId", style);
+    styles.loadPublicStyle.mockImplementation(async (id: string) => ({ ok: true, style: `{"id":"${id}","planDirection":"from the database"}` }));
+    for (const style of ["wobbly-handdrawn", "soft-paper-cut", "pixel-art", "brand-new-style"]) {
+      const form = new FormData(); form.set("concept", "cat"); form.set("styleTemplateId", style); form.set("style", "from the browser");
       expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
       expect((fetchSpy.mock.lastCall![1].body as FormData).get("styleTemplateId")).toBe(style);
+      expect((fetchSpy.mock.lastCall![1].body as FormData).getAll("style")).toEqual([`{"id":"${style}","planDirection":"from the database"}`]);
     }
     const invalid = new FormData(); invalid.set("concept", "cat"); invalid.set("styleTemplateId", "../bad");
     expect((await createJob(new Request("http://localhost", { method: "POST", body: invalid }))).status).toBe(400);
     expect(fetchSpy).toHaveBeenCalledTimes(4);
+    const plain = new FormData(); plain.set("concept", "cat"); plain.set("style", "from the browser");
+    await createJob(new Request("http://localhost", { method: "POST", body: plain }));
+    expect((fetchSpy.mock.lastCall![1].body as FormData).has("style")).toBe(false);
+  });
+
+  it.each([[400, "지금은 쓸 수 없는 그림체예요."], [503, "그림체 정보를 불러오지 못했어요."]])("never reserves credits when the style lookup answers %i", async (status, error) => {
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "user" }, profile: null, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    styles.loadPublicStyle.mockResolvedValue({ ok: false, status, error });
+    billing.reserveGeneration.mockClear();
+    const form = new FormData(); form.set("concept", "cat"); form.set("styleTemplateId", "fake-style");
+    const response = await createJob(new Request("http://localhost", { method: "POST", body: form }));
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error });
+    expect(billing.reserveGeneration).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps hidden wording out of create, status and manifest replies and out of logs", async () => {
+    const secret = "FAKE HIDDEN SENTENCE";
+    mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "user" }, profile: null, configured: true });
+    process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
+    styles.loadPublicStyle.mockResolvedValue({ ok: true, style: JSON.stringify({ planDirection: secret }) });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const create = () => { const form = new FormData(); form.set("concept", "cat"); form.set("styleTemplateId", "fake-style"); return createJob(new Request("http://localhost", { method: "POST", body: form })); };
+    const plan = { titleKo: "제목", artStyleKo: secret };
+    fetchSpy.mockResolvedValueOnce(Response.json({ jobId: "job-1", created: true, plan }));
+    expect(await (await create()).text()).not.toContain(secret);
+    fetchSpy.mockResolvedValueOnce(Response.json({ errorCode: "INVALID_INPUT", reason: "invalid_style", error: secret }, { status: 400 }));
+    expect(await (await create()).text()).not.toContain(secret);
+    expect(log).toHaveBeenCalledWith(expect.any(String), { reason: "invalid_style", styleTemplateId: "fake-style" });
+    fetchSpy.mockResolvedValueOnce(Response.json({ errorCode: "INVALID_INPUT", reason: secret }, { status: 400 }));
+    await create();
+    expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
+    log.mockRestore();
+    fetchSpy.mockResolvedValueOnce(Response.json({ id: "job-1", status: "running", plan, progress: { plan } }));
+    const status = await (await getJob(new Request("http://localhost?progress=1"), { params: Promise.resolve({ id: "job-1" }) })).json();
+    expect(status.progress.plan).toEqual({ titleKo: "제목" });
+    expect(JSON.stringify(status)).not.toContain(secret);
+    fetchSpy.mockResolvedValueOnce(Response.json({ ...fixture, plan: { ...fixture.plan, artStyleKo: secret } }));
+    const manifest = await getManifest(new Request("http://localhost"), { params: Promise.resolve({ id: fixture.jobId }) });
+    expect(manifest.status).toBe(200);
+    expect(await manifest.text()).not.toContain(secret);
   });
   it("validates image signatures and size boundaries and forwards idempotency keys", async () => {
     mocks.getCurrentAdmin.mockResolvedValue({ user: { id: "admin" }, profile: {}, configured: true });

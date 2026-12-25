@@ -220,6 +220,16 @@ export async function readEngineErrorCode(response: Response): Promise<string | 
   }
 }
 
+/** Reads the machine-readable `reason` for logs. Only a short snake_case word passes, so request text can never reach a log. */
+export async function readEngineErrorReason(response: Response): Promise<string | null> {
+  try {
+    const reason = (JSON.parse((await response.clone().text()).slice(0, 65536)) as { reason?: unknown } | null)?.reason;
+    return typeof reason === "string" && /^[a-z_]{1,60}$/.test(reason) ? reason : null;
+  } catch {
+    return null;
+  }
+}
+
 export const AI_INTAKE_PAUSED_CODE = "AI_INTAKE_PAUSED";
 
 export function engineStatus(status: number): number {
