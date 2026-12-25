@@ -685,7 +685,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           total={initialLoadState.total}
         />
       ) : null}
-      {initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} onStartDefault={startDefaultTemplate} /> : null}
+      {initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} detail={initialLoadState.detail} onRetry={() => window.location.reload()} onStartDefault={startDefaultTemplate} /> : null}
 
       {/*
         `/template`에서만 안내하면 정작 편집을 시작한 뒤에는 경고가 사라진다. 브라우저를 옮기는 순간

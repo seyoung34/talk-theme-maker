@@ -37,6 +37,9 @@ import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
 import { readLastPlatform } from "@/components/project/lastPlatform";
+import { createTemplateStartHandoff, discardPreparedTemplateStart, prepareTemplateStart, type TemplateStartResources, type TemplateStartTarget } from "@/components/project/templateStartHandoff";
+import { loadSystemTemplateStart, loadUserTemplateStart, prefersReducedData } from "@/components/template/templateStartPreparation";
+import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
 import { rememberSystemStartPlatform, selectStartVariant } from "@/components/template/galleryStart";
 import TemplateAiPromptBar, { type TemplateAiPromptBarProps, type TemplateAiSuggestion } from "@/components/template/TemplateAiPromptBar";
 import AiTemplateModal from "@/components/template/AiTemplateModal";
@@ -85,7 +88,9 @@ type TemplatePreviewModel = {
   screenImages?: Partial<Record<PreviewScreenId, string>>;
   availablePlatforms?: ThemePlatform[];
   note?: string;
-  onStart: (platform: ThemePlatform) => void;
+  onStart: (platform: ThemePlatform, screenId?: PreviewScreenId) => void;
+  /** 시작 버튼에 focus·pointerdown이 들어왔다. 고른 플랫폼의 준비를 미리 시작한다. */
+  onIntent?: (platform: ThemePlatform) => void;
   onDelete?: () => void;
   deleteLabel?: string;
 };
@@ -94,6 +99,11 @@ type PendingTemplateStart = {
   payload: ThemeStartPayload;
   analytics: { templateKey: string; templateSource: "base" | "system" | "user" | "ai"; platform: ThemePlatform };
   preferredSystemPlatform?: ThemePlatform;
+  /** 갤러리가 본 레코드의 `updatedAt`. */
+  revision?: number;
+  /** 내 템플릿의 저장 원본. 미리보기용으로 가공한 레코드가 아니다. */
+  userRecord?: UserTemplateRecord;
+  screenId?: PreviewScreenId;
 };
 
 export default function TemplateGalleryClient() {
@@ -137,7 +147,6 @@ export default function TemplateGalleryClient() {
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [selectedUserTemplateRecord, setSelectedUserTemplateRecord] = useState<UserTemplateRecord | null>(null);
   const [userTemplatePreviewUrls, setUserTemplatePreviewUrls] = useState<Record<string, string>>({});
-  const [userTemplateCardPreviewUrls, setUserTemplateCardPreviewUrls] = useState<Record<string, Record<string, string>>>({});
   const [userTemplateCardVisuals, setUserTemplateCardVisuals] = useState<Record<string, TemplatePreviewVisual>>({});
   const [isUserTemplatePreviewLoading, setIsUserTemplatePreviewLoading] = useState(false);
   const [recentWork, setRecentWork] = useState<EditorAutosaveDraft | null>(null);
@@ -160,6 +169,13 @@ export default function TemplateGalleryClient() {
   } | null>(null);
   const aiIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const lastShownSuggestionKeyRef = useRef<string>("");
+  /** 열어 본 내 템플릿의 저장 원본. 편집기에는 미리보기용 사본이 아니라 이것을 넘긴다. */
+  const userTemplateSourceRef = useRef<UserTemplateRecord | null>(null);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
   const userTemplateCardPreviewUrlsRef = useRef<Record<string, Record<string, string>>>({});
   /*
    * 구운 합성 썸네일의 blob URL. **목록 effect 전용**이고 키는 템플릿 id다.
@@ -173,18 +189,28 @@ export default function TemplateGalleryClient() {
   const viewedTemplateRef = useRef<string | null>(null);
   const galleryTemplates = createGalleryTemplates(systemTemplates, systemUploadPreviewUrls, !isSystemTemplatesLoading).map((item) => ({
     ...item,
-    onStart: (platform: ThemePlatform) => {
+    onStart: (platform: ThemePlatform, screenId?: PreviewScreenId) => {
       if (item.kind === "system") {
-        const variant = selectStartVariant(item.variants, platform, item.previewTemplate, roleStart);
-        if (variant) startSystemTemplateWithPlatform(variant, variant.platform, roleStart ? platform : undefined);
+        const request = createSystemStartRequest(item, platform);
+        if (request) requestTemplateStart({ ...request, screenId });
       } else {
-        start(item.baseTemplate, platform);
+        start(item.baseTemplate, platform, screenId);
       }
+    },
+    onIntent: (platform: ThemePlatform) => {
+      const request = item.kind === "system" ? createSystemStartRequest(item, platform) : undefined;
+      if (request) prepareStart(request);
     },
   }));
   const selectedGalleryTemplate = galleryTemplates.find((template) => template.id === selectedGalleryTemplateId) ?? null;
-  const userPreviewModel = selectedUserTemplateRecord ? createUserTemplatePreviewModel(selectedUserTemplateRecord, userTemplatePreviewUrls, startUserTemplate, handleDeleteUserTemplate) : null;
-  const previewModel = selectedGalleryTemplate ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart) : userPreviewModel;
+  const userPreviewModel = selectedUserTemplateRecord ? createUserTemplatePreviewModel(selectedUserTemplateRecord, userTemplatePreviewUrls, startUserTemplate, (template, platform) => prepareStart(createUserStartRequest(template, platform)), handleDeleteUserTemplate) : null;
+  const previewModel = selectedGalleryTemplate ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart, selectedGalleryTemplate.onIntent) : userPreviewModel;
+  const isPreviewOpen = Boolean(previewModel);
+  useEffect(() => {
+    if (isPreviewOpen) router.prefetch("/edit");
+  }, [isPreviewOpen, router]);
+  // 시작하지 않고 떠나면 예열한 것을 바로 놓는다. 시작한 요청은 편집기가 가져갈 때까지 남는다.
+  useEffect(() => () => discardPreparedTemplateStart(), []);
   const visibleAiHistory = visiblePersonalAiHistory(aiHistory, userTemplates);
   const hasPersonalItems = Boolean(recentWork) || userTemplates.length > 0 || visibleAiHistory.length > 0;
   // 최근 작업과 저장 목록이 모두 읽힌 뒤에야 "내 템플릿" 구역을 그린다(순서가 바뀌며 흔들리지 않게).
@@ -250,13 +276,14 @@ export default function TemplateGalleryClient() {
 
   useEffect(() => {
     return () => {
-      Object.values(userTemplatePreviewUrls).forEach((url) => URL.revokeObjectURL(url));
+      releasePreviewUrls(userTemplatePreviewUrls);
     };
   }, [userTemplatePreviewUrls]);
 
   useEffect(() => {
     return () => {
-      revokeNestedObjectUrls(userTemplateCardPreviewUrlsRef.current);
+      releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
+      userTemplateCardPreviewUrlsRef.current = {};
     };
   }, []);
 
@@ -301,7 +328,7 @@ export default function TemplateGalleryClient() {
       });
     return () => {
       active = false;
-      revokeObjectUrls(previewUrls);
+      releasePreviewUrls(previewUrls);
       if (recentWorkThumbnailUrlRef.current) {
         URL.revokeObjectURL(recentWorkThumbnailUrlRef.current);
         recentWorkThumbnailUrlRef.current = null;
@@ -329,11 +356,9 @@ export default function TemplateGalleryClient() {
           nextUrls[record.id] = urls;
           nextVisuals[record.id] = createUserTemplatePreviewVisual(record, baseTemplate, urls);
         }
-        setUserTemplateCardPreviewUrls((current) => {
-          revokeNestedObjectUrls(current);
-          userTemplateCardPreviewUrlsRef.current = nextUrls;
-          return nextUrls;
-        });
+        // 참조를 세므로 정확히 한 번만 해제해야 한다. 두 번 실행될 수 있는 setState updater 안에서 하지 않는다.
+        releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
+        userTemplateCardPreviewUrlsRef.current = nextUrls;
         setUserTemplateCardVisuals(nextVisuals);
         // 이 ref에는 목록이 만든 것만 들어 있다. 최근 작업 썸네일은 별도 ref가 소유하므로 여기서 죽지 않는다.
         revokeObjectUrls(userTemplateCardThumbnailUrlsRef.current);
@@ -356,11 +381,8 @@ export default function TemplateGalleryClient() {
         console.error(error);
         if (active) {
           setUserTemplates([]);
-          setUserTemplateCardPreviewUrls((current) => {
-            revokeNestedObjectUrls(current);
-            userTemplateCardPreviewUrlsRef.current = {};
-            return {};
-          });
+          releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
+          userTemplateCardPreviewUrlsRef.current = {};
           setUserTemplateCardVisuals({});
           setUserTemplatesFailed(true);
           setIsUserTemplatesResolved(true);
@@ -572,7 +594,11 @@ export default function TemplateGalleryClient() {
       template_source: analytics.templateSource,
       platform: analytics.platform,
     });
-    localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}) }));
+    // 최근 작업 결정이 끝난 새 시작만 준비물을 넘긴다. 이어하기와 AI 시작은 다른 내용을 연다.
+    const isDecidedNewStart = isRecentWorkResolved && autosaveAction !== "resume" && analytics.templateSource !== "ai";
+    if (!isDecidedNewStart) discardPreparedTemplateStart();
+    const handoffId = isDecidedNewStart ? createTemplateStartHandoff(toStartTarget(startRequest), (isWanted) => loadStartResources(startRequest, isWanted), startRequest.screenId) : undefined;
+    localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}), ...(handoffId ? { handoffId } : {}) }));
     if (startRequest.preferredSystemPlatform) rememberSystemStartPlatform(startRequest.preferredSystemPlatform, payload.platform);
     router.push("/edit");
   };
@@ -585,20 +611,33 @@ export default function TemplateGalleryClient() {
     launchTemplateStart(startRequest);
   };
 
-  const start = (template: ThemeTemplate, platform: ThemePlatform) => {
+  const start = (template: ThemeTemplate, platform: ThemePlatform, screenId?: PreviewScreenId) => {
     requestTemplateStart({
+      screenId,
       payload: { templateId: template.id, platform },
       analytics: { templateKey: template.id, templateSource: "base", platform },
     });
   };
 
-  function startUserTemplate(template: UserTemplateSummary, platform?: ThemePlatform) {
+  function createUserStartRequest(template: UserTemplateSummary, platform?: ThemePlatform): PendingTemplateStart {
     const useRoleStartPlatform = roleStart && Boolean(selectedUserTemplateRecord?.roleDraft);
     const startPlatform = useRoleStartPlatform && platform ? platform : template.platform;
-    requestTemplateStart({
+    const source = userTemplateSourceRef.current;
+    return {
       payload: { templateId: template.templateId, platform: startPlatform, userTemplateId: template.id, ...(useRoleStartPlatform ? { useRoleStartPlatform: true } : {}) },
       analytics: { templateKey: "user_template", templateSource: "user", platform: startPlatform },
-    });
+      revision: template.updatedAt,
+      ...(source?.id === template.id ? { userRecord: source } : {}),
+    };
+  }
+
+  function startUserTemplate(template: UserTemplateSummary, platform?: ThemePlatform, screenId?: PreviewScreenId) {
+    requestTemplateStart({ ...createUserStartRequest(template, platform), screenId });
+  }
+
+  function prepareStart(request: PendingTemplateStart) {
+    if (prefersReducedData()) return;
+    prepareTemplateStart(toStartTarget(request), (isWanted) => loadStartResources(request, isWanted));
   }
 
   const openUserTemplatePreview = async (template: UserTemplateSummary) => {
@@ -610,6 +649,9 @@ export default function TemplateGalleryClient() {
         return;
       }
       const previewRecord = { ...record, uploads: await preparePersonalPreviewUploads(record.uploads) };
+      // 떠난 뒤에 URL을 획득하면 놓아 줄 쪽이 없다.
+      if (!isMountedRef.current) return;
+      userTemplateSourceRef.current = record;
       setSelectedGalleryTemplateId(null);
       setSelectedUserTemplateRecord(previewRecord);
       setUserTemplatePreviewUrls(createUserTemplatePreviewUrls(previewRecord));
@@ -622,18 +664,24 @@ export default function TemplateGalleryClient() {
   };
 
   const closePreview = () => {
+    discardPreparedTemplateStart();
+    userTemplateSourceRef.current = null;
     setSelectedGalleryTemplateId(null);
     setSelectedUserTemplateRecord(null);
     setUserTemplatePreviewUrls({});
   };
 
-  const startSystemTemplateWithPlatform = (template: SystemTemplateSummary, platform: ThemePlatform, preferredSystemPlatform?: ThemePlatform) => {
-    requestTemplateStart({
-      payload: { templateId: template.baseTemplateId, platform, systemTemplateId: template.id, systemTemplateBundleId: template.bundleId ?? template.id, editMode: "user" },
-      analytics: { templateKey: `system:${template.bundleId ?? template.id}`, templateSource: "system", platform },
-      ...(preferredSystemPlatform ? { preferredSystemPlatform } : {}),
-    });
-  };
+  function createSystemStartRequest(item: Extract<GalleryTemplateItem, { kind: "system" }>, platform: ThemePlatform): PendingTemplateStart | undefined {
+    const variant = selectStartVariant(item.variants, platform, item.previewTemplate, roleStart);
+    if (!variant) return undefined;
+    const bundleId = variant.bundleId ?? variant.id;
+    return {
+      payload: { templateId: variant.baseTemplateId, platform: variant.platform, systemTemplateId: variant.id, systemTemplateBundleId: bundleId, editMode: "user" },
+      analytics: { templateKey: `system:${bundleId}`, templateSource: "system", platform: variant.platform },
+      revision: variant.updatedAt,
+      ...(roleStart ? { preferredSystemPlatform: platform } : {}),
+    };
+  }
 
   const continueRecentWork = () => {
     if (!recentWork) return;
@@ -689,13 +737,8 @@ export default function TemplateGalleryClient() {
     try {
       await deleteUserTemplate(template.id);
       setUserTemplates((current) => current.filter((item) => item.id !== template.id));
-      setUserTemplateCardPreviewUrls((current) => {
-        const next = { ...current };
-        revokeObjectUrls(next[template.id]);
-        delete next[template.id];
-        userTemplateCardPreviewUrlsRef.current = next;
-        return next;
-      });
+      releasePreviewUrls(userTemplateCardPreviewUrlsRef.current[template.id]);
+      delete userTemplateCardPreviewUrlsRef.current[template.id];
       setUserTemplateCardVisuals((current) => {
         const next = { ...current };
         delete next[template.id];
@@ -1020,17 +1063,34 @@ function preloadPreviewImages(urls: string[]) {
   );
 }
 
+function toStartTarget({ payload, preferredSystemPlatform, revision }: PendingTemplateStart): TemplateStartTarget {
+  return {
+    mode: "user",
+    baseTemplateId: payload.templateId,
+    platform: payload.platform,
+    preferredPlatform: preferredSystemPlatform ?? payload.platform,
+    systemTemplateId: payload.systemTemplateId,
+    systemTemplateBundleId: payload.systemTemplateBundleId,
+    userTemplateId: payload.userTemplateId,
+    revision,
+  };
+}
+
+function loadStartResources({ payload, userRecord }: PendingTemplateStart, isWanted: () => boolean): TemplateStartResources {
+  if (payload.systemTemplateId) return loadSystemTemplateStart(payload.systemTemplateId, isWanted);
+  return userRecord ? loadUserTemplateStart(userRecord) : {};
+}
+
 function createUserTemplatePreviewUrls(record: UserTemplateRecord) {
   const urls: Record<string, string> = {};
   for (const entries of Object.values(record.uploads)) {
     for (const entry of entries ?? []) {
-      // catalog 참조만 있는 항목은 원격 preview URL을 그대로 쓴다. 이 값은 blob URL이 아니라
-      // `revokeObjectURL`이 무시하므로(blob store에 없는 주소는 no-op) 정리 경로를 건드리지 않는다.
+      // catalog 참조만 있는 항목은 원격 preview URL을 그대로 쓴다. 공유 캐시에 없는 주소라 `releaseSharedImageUrl`이 무시한다.
       if (!entry.file) {
         if (entry.catalog?.previewUrl) urls[entry.id] = entry.catalog.previewUrl;
         continue;
       }
-      urls[entry.id] = URL.createObjectURL(entry.file);
+      urls[entry.id] = acquireSharedImageUrl(entry.file);
     }
   }
   return urls;
@@ -1040,8 +1100,13 @@ function revokeObjectUrls(urls: Record<string, string> | undefined) {
   Object.values(urls ?? {}).forEach((url) => URL.revokeObjectURL(url));
 }
 
-function revokeNestedObjectUrls(urls: Record<string, Record<string, string>>) {
-  Object.values(urls).forEach(revokeObjectUrls);
+/** `createUserTemplatePreviewUrls`가 획득한 참조를 놓는다. 마지막 소비자가 놓을 때만 실제로 revoke된다. */
+function releasePreviewUrls(urls: Record<string, string> | undefined) {
+  Object.values(urls ?? {}).forEach(releaseSharedImageUrl);
+}
+
+function releaseNestedPreviewUrls(urls: Record<string, Record<string, string>>) {
+  Object.values(urls).forEach(releasePreviewUrls);
 }
 
 function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserTemplateRecord {
@@ -1068,7 +1133,7 @@ function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserTemplate
   };
 }
 
-function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPreviewUrls: Record<string, string>, onStart: (template: UserTemplateSummary, platform: ThemePlatform) => void, onDelete: (template: UserTemplateSummary) => void): TemplatePreviewModel {
+function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPreviewUrls: Record<string, string>, onStart: (template: UserTemplateSummary, platform: ThemePlatform, screenId?: PreviewScreenId) => void, onIntent: (template: UserTemplateSummary, platform: ThemePlatform) => void, onDelete: (template: UserTemplateSummary) => void): TemplatePreviewModel {
   const baseTemplate = themeTemplates.find((template) => template.id === record.templateId) ?? themeTemplates[0];
   const visual = createUserTemplatePreviewVisual(record, baseTemplate, uploadPreviewUrls);
   const summary: UserTemplateSummary = {
@@ -1091,7 +1156,8 @@ function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPrevie
     iosLabel: record.platform === "ios" ? "iOS 편집 계속하기" : "iOS 사용 불가",
     visual,
     availablePlatforms: [record.platform],
-    onStart: (platform) => onStart(summary, platform),
+    onStart: (platform, screenId) => onStart(summary, platform, screenId),
+    onIntent: (platform) => onIntent(summary, platform),
     onDelete: () => onDelete(summary),
     deleteLabel: "삭제",
   };
@@ -1159,7 +1225,7 @@ function findSlotByRole(slots: ThemeAssetSlot[], role: ThemeResourceRole) {
 }
 
 //템플릿 프리뷰 정보들
-function createGalleryTemplatePreviewModel(template: GalleryTemplateItem, onStart: (platform: ThemePlatform) => void): TemplatePreviewModel {
+function createGalleryTemplatePreviewModel(template: GalleryTemplateItem, onStart: TemplatePreviewModel["onStart"], onIntent: TemplatePreviewModel["onIntent"]): TemplatePreviewModel {
   if (template.kind === "system") {
     return {
       title: template.title,
@@ -1173,6 +1239,7 @@ function createGalleryTemplatePreviewModel(template: GalleryTemplateItem, onStar
       availablePlatforms: Object.keys(template.variants) as ThemePlatform[],
       note: "템플릿 이미지는 시작 후 내 업로드 이미지로 자유롭게 교체할 수 있습니다.",
       onStart,
+      onIntent,
     };
   }
 
@@ -1482,8 +1549,8 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
           </div>
 
           <div className="grid content-start min-h-0 grid-cols-2 gap-2 sm:grid-cols-1">
-            {roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)] sm:col-span-1" type="button" onClick={() => preview.onStart(readLastPlatform())}>선택한 템플릿으로 시작</button> : actions.map((action) => (
-              <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold sm:col-span-1 ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" onClick={() => preview.onStart(action.platform)}>
+            {roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)] sm:col-span-1" type="button" onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
+              <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold sm:col-span-1 ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" onFocus={() => preview.onIntent?.(action.platform)} onPointerDown={() => preview.onIntent?.(action.platform)} onClick={() => preview.onStart(action.platform, activeScreen.id)}>
                 {action.label}
               </button>
             ))}

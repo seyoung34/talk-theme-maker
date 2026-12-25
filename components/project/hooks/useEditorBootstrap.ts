@@ -1,20 +1,21 @@
 "use client";
 import { systemTemplateMergeMessage } from "../systemTemplateMergeNotice";
 
-import { useEffect, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession, takeTemplateStartPayload } from "@/components/project/editorSession";
 import { clearAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import type { ActiveSystemTemplate, EditorRestoredState, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
 import { metadataFromSystemTemplate } from "@/components/project/systemTemplateMetadata";
+import { getInitialPreviewSlotIds, planSystemTemplatePreview } from "@/components/project/initialPreviewSlots";
+import type { PreparedPreviewSlots } from "@/components/project/previewSlotHydration";
+import { claimTemplateStartHandoff, commitTemplateStartHandoff, releaseTemplateStartHandoff } from "@/components/project/templateStartHandoff";
 import { createInitialThemeDraft, normalizeThemeDraft, getSystemVariantIdForPlatform, type SystemTemplateRoleMerge, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { SlotUploads } from "@/components/project/projectModel";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
-import { tabIconPreviewRoles } from "@/lib/theme/systemTemplates/preview";
 import { convertSystemTemplateOverridesByRole } from "@/lib/theme/systemTemplates/roleOverrides";
 import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/theme/project/legacyOverrides";
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
-import { getSelectedSharedSlotEntry } from "@/lib/theme/project/state";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
 import { restoreTemplateAiProject } from "@/lib/theme/engineResult/restoreTemplateAiProject";
 import { isAdminRoleAuthorityEnabled, isSystemTemplateSwitchEnabled, resolveRecordDraft, userTemplateRecordToThemeDraft, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
@@ -23,9 +24,9 @@ import type { RoleDraft } from "@/lib/theme/role/projection";
 import { mergeSystemVariantViews, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
 import type { SystemTemplateMetadataRecord } from "@/lib/theme/systemTemplates/types";
 import { hydrateCatalogPreviewUrls } from "@/lib/theme/project/catalogPreviewHydration";
-import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
+import { getThemeSlots, getThemeTemplate, type ThemeStartPayload } from "@/lib/theme/templates";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
-import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
+import type { ThemePlatform } from "@/lib/theme/types";
 
 type UseEditorBootstrapOptions = {
   onTemplateAiRestored?: (templateId: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => boolean | void;
@@ -34,7 +35,7 @@ type UseEditorBootstrapOptions = {
   /** AI 패널의 로딩·재시도 표시를 연다. 받은 결과는 이 세션으로 넘겨 다시 받지 않는다. */
   beginAiRestore?: (jobId: string, retry: () => void) => import("./useAiJob").AiRestoreSession;
   enabled?: boolean;
-  hydratePreviewUploads: (uploadRefs: RemoteSlotUploads, slotIds: string[], onProgress: (completed: number, total: number) => void) => Promise<SlotUploads>;
+  hydratePreviewUploads: (uploadRefs: RemoteSlotUploads, slotIds: string[], onProgress: (completed: number, total: number) => void, prepared?: PreparedPreviewSlots) => Promise<SlotUploads>;
   mode: "user" | "admin";
   /**
    * 복원 결과를 편집기에 한 번에 넘긴다. 신규 시작·자동 저장·복구·내 템플릿·시스템 템플릿이 모두 이 콜백 하나로 끝난다.
@@ -80,11 +81,17 @@ export function useEditorBootstrap({
   roleDraftEnabled = false,
   systemVariantTimeoutMs = defaultSystemVariantTimeoutMs,
 }: UseEditorBootstrapOptions) {
+  // 일회성 요청은 저장소에서 한 번만 꺼낼 수 있다. Strict Mode가 effect를 다시 실행해도 시작 상태를 확정하기
+  // 전이면 같은 요청(replace 결정 포함)을 이어서 쓴다. 확정한 뒤의 재실행은 기존처럼 세션 사본을 읽는다.
+  const pendingStartRef = useRef<{ mode: "user" | "admin"; payload: ThemeStartPayload } | null>(null);
+
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     let restoreSession: import("./useAiJob").AiRestoreSession | undefined;
-    const payload = takeTemplateStartPayload(mode);
+    const payload = pendingStartRef.current?.mode === mode ? pendingStartRef.current.payload : takeTemplateStartPayload(mode);
+    const handoffId = payload?.handoffId;
+    pendingStartRef.current = payload && handoffId ? { mode, payload } : null;
     const resumedAfterReload = isPageReload();
     // 부트스트랩이 끝나고 자동 저장을 켤 때 넘길 기준선. 이어받은 경우에만 값이 생긴다.
     let autosaveExpectedUpdatedAt: number | null = null;
@@ -225,7 +232,12 @@ export function useEditorBootstrap({
 
       if (!resumeToken) void clearRecoveryDraft(mode).catch((error) => console.error(error));
       const requiresSystemTemplateLoad = Boolean(payload.systemTemplateId || (payload.sourceSystemTemplateId && payload.systemTemplateBundleId));
-      setInitialLoadState(requiresSystemTemplateLoad ? createInitialLoadProgress("템플릿 정보를 확인하는 중입니다.", 0, 3) : { status: "ready" });
+      // 내 템플릿도 최종 초안을 적용할 때까지 ready를 미룬다. 먼저 열면 기본 테마가 잠깐 보인다.
+      setInitialLoadState(requiresSystemTemplateLoad
+        ? createInitialLoadProgress("템플릿 정보를 확인하는 중입니다.", 0, 3)
+        : payload.userTemplateId ? { status: "loading", message: "내 템플릿을 불러오는 중입니다." } : { status: "ready" });
+      // 탭 잠금과 복원 결정을 모두 지난 새 시작에서만 준비물을 빌린다.
+      const handoff = handoffId ? claimTemplateStartHandoff(handoffId, mode, payload) : null;
       const initialDraft = createInitialThemeDraft(payload.platform, payload.templateId);
       // 새 작업은 이전 작업의 숨겨진 role·출처를 이어받지 않는다. 읽기 플래그가 켜져 있으면 정본도 이 초안에서 새로 만든다.
       // 내 템플릿을 불러오는 경로만 아래에서 레코드 값으로 채운다.
@@ -245,29 +257,24 @@ export function useEditorBootstrap({
       if (payload.systemTemplateId) {
         try {
           setInitialLoadState(createInitialLoadProgress("템플릿 정보를 확인하는 중입니다.", 0, 3));
-          const savedTemplate = await systemTemplateRepository.getMetadata(payload.systemTemplateId);
+          const prepared = await handoff?.resources.system;
+          if (!active) return;
+          // 갤러리가 본 버전과 다르거나 기다리는 동안 계정이 바뀌었으면 준비물을 버리고 다시 조회한다.
+          const reusable = prepared && !handoff?.isRevoked() && prepared.record.id === payload.systemTemplateId && prepared.record.updatedAt === handoff?.revision ? prepared : undefined;
+          const savedTemplate = reusable?.record ?? await systemTemplateRepository.getMetadata(payload.systemTemplateId);
           if (!active) return;
           if (!savedTemplate) {
             setInitialLoadState({ status: "error", message: "시스템 템플릿을 찾을 수 없습니다." });
             return;
           }
 
-          const normalizedOverrides = normalizeLegacyColorOverrides(savedTemplate.platform, savedTemplate.overrides.colors, savedTemplate.overrides.candidateSelections, {
-            templateId: savedTemplate.baseTemplateId,
-            template: getThemeTemplate(savedTemplate.baseTemplateId),
-            slots: getThemeSlots(savedTemplate.platform),
-          });
-          const previewSlotIds = getInitialPreviewSlotIds(
-            savedTemplate.platform,
-            savedTemplate.overrides.uploadRefs,
-            normalizedOverrides.candidateSelections,
-          );
+          const { previewSlotIds } = planSystemTemplatePreview(savedTemplate);
           const progressTotal = Math.max(3, previewSlotIds.length + 2);
           setInitialLoadState(createInitialLoadProgress("미리보기 에셋을 준비하는 중입니다.", 1, progressTotal, previewSlotIds.length ? `${previewSlotIds.length}개 핵심 에셋을 불러옵니다.` : "저장된 색상과 기본 에셋으로 미리보기를 준비합니다."));
           const previewUploads = await hydratePreviewUploads(savedTemplate.overrides.uploadRefs, previewSlotIds, (completed, total) => {
             if (!active) return;
             setInitialLoadState(createInitialLoadProgress("미리보기 에셋을 준비하는 중입니다.", 1 + completed, Math.max(3, total + 2), `${completed}/${total}개 에셋 완료`));
-          });
+          }, ...(reusable ? [reusable.slots] : []));
           if (!active) return;
           const variantDraft = systemVariantToThemeDraft(savedTemplate, previewUploads);
           // 읽기 플래그(`roleDraftEnabled`)와 시스템 템플릿 전환 플래그가 모두 켜져 있으면 같은 bundle의 반대 플랫폼 variant를 함께 읽어
@@ -362,16 +369,21 @@ export function useEditorBootstrap({
 
       if (!payload.userTemplateId) return;
       try {
-        const savedTemplate = await getUserTemplate(payload.userTemplateId);
+        const storedTemplate = await getUserTemplate(payload.userTemplateId);
         if (!active) return;
-        if (!savedTemplate) {
-          setNotice({ tone: "warning", message: "저장한 템플릿을 찾을 수 없어 기본 템플릿으로 시작합니다." });
+        if (!storedTemplate) {
+          setInitialLoadState({ status: "error", message: "저장한 템플릿을 찾을 수 없습니다.", detail: "삭제됐거나 이 브라우저에 없는 템플릿입니다. 다른 템플릿을 고르거나 기본 템플릿으로 시작할 수 있습니다." });
           return;
         }
+        // 저장본을 다시 읽어 같은 버전일 때만 갤러리가 쥔 원본을 쓴다. File 객체가 같아야 이미 만든 미리보기 URL을 이어 쓴다.
+        const heldTemplate = handoff && !handoff.isRevoked() ? handoff.resources.userRecord : undefined;
+        const savedTemplate = heldTemplate && heldTemplate.id === storedTemplate.id && heldTemplate.createdAt === storedTemplate.createdAt && heldTemplate.updatedAt === storedTemplate.updatedAt
+          ? { ...heldTemplate, sideRoleDraft: storedTemplate.sideRoleDraft }
+          : storedTemplate;
 
         const resolved = resolveRecordDraft({ platform: savedTemplate.platform, templateId: savedTemplate.templateId, draft: userTemplateRecordToThemeDraft(savedTemplate), schema: savedTemplate.schema, roleDraft: savedTemplate.roleDraft, mirrorSig: savedTemplate.mirrorSig, sideRoleDraft: savedTemplate.sideRoleDraft });
         if (!resolved.ok) {
-          setNotice(unsupportedSchemaNotice);
+          setInitialLoadState({ status: "error", message: "이 템플릿을 열 수 없습니다.", detail: unsupportedSchemaNotice.message });
           return;
         }
         // catalog 참조만 있는 항목은 저장 시 만료되는 preview URL을 떼어 낸다. 사용자 템플릿에는 시스템 템플릿 같은
@@ -408,6 +420,7 @@ export function useEditorBootstrap({
           activeUserTemplate: { id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt, aiJobId: savedTemplate.aiJobId },
           sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId),
         });
+        setInitialLoadState({ status: "ready" });
         setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 불러왔습니다.` });
         if (savedTemplate.aiJobId && !new URL(window.location.href).searchParams.has("aiJob")) {
           const aiJobId = savedTemplate.aiJobId;
@@ -429,7 +442,8 @@ export function useEditorBootstrap({
         }
       } catch (error) {
         console.error(error);
-        setNotice({ tone: "error", message: "저장한 템플릿을 불러오는 중 오류가 발생했습니다." });
+        if (!active) return;
+        setInitialLoadState({ status: "error", message: "저장한 템플릿을 불러오지 못했습니다.", detail: "저장된 템플릿은 그대로 남아 있습니다. 다시 시도하거나 기본 템플릿으로 시작할 수 있습니다." });
       }
     };
 
@@ -437,6 +451,10 @@ export function useEditorBootstrap({
     void loadStartedTemplate()
       .catch((error) => console.error(error))
       .finally(() => {
+        if (active) {
+          pendingStartRef.current = null;
+          if (handoffId) commitTemplateStartHandoff(handoffId);
+        }
         if (active && deferredReplacement) {
           setNotice({ tone: "warning", message: "이 템플릿을 변경하면 기존 최근 작업이 새 작업으로 교체됩니다." });
         }
@@ -444,6 +462,7 @@ export function useEditorBootstrap({
       });
     return () => {
       active = false;
+      if (handoffId) releaseTemplateStartHandoff(handoffId);
       // 버려질 복원이 로딩·오류 표시와 전송 차단을 남기지 않게 한다(끝난 세션에는 아무 일도 없다).
       restoreSession?.cancel();
     };
@@ -550,47 +569,4 @@ function isPageReload() {
 
 function createInitialLoadProgress(message: string, current: number, total: number, detail?: string): InitialLoadState {
   return { status: "loading", message, detail, current, total };
-}
-
-/**
- * 편집기를 열기 전에 받아 둘 슬롯. 순서가 곧 우선순위다.
- *
- * 탭 아이콘도 포함한다. 편집기는 친구 화면으로 열리고 그 화면 하단에 탭 바가 그대로 보이므로,
- * 아이콘이 늦게 오면 사용자는 시스템 템플릿이 아니라 기본 아이콘을 첫인상으로 본다. 갤러리 모달은
- * 같은 아이콘을 일부러 뒤로 미루지만(잠깐 보고 닫는 화면이라), 편집기의 첫 화면은 "이 템플릿이
- * 이렇게 생겼다"는 판단 자체가 된다.
- *
- * 공유 그룹 전체를 받지 않는다. 선택 ID는 원격 ref만으로 owner를 찾을 수 있으므로 그 bucket만
- * hydration한다. 선택이 없는 옛 레코드는 프리뷰 해석과 동일하게 자기 bucket의 첫 파일을 쓴다.
- */
-export function getInitialPreviewSlotIds(
-  platform: ThemePlatform,
-  uploadRefs: RemoteSlotUploads,
-  candidateSelections: Record<string, string | undefined>,
-) {
-  const slots = getThemeSlots(platform);
-  const roleOrder: ThemeResourceRole[] = [
-    "chat_background",
-    "main_background",
-    "tab_background_image",
-    "bubble_me_1",
-    "bubble_you_1",
-    // 연속 메시지 말풍선(`_2`)도 첫 화면 대상이다. 채팅방 프리뷰의 표본 대화 6개 중 4개가 이
-    // 역할을 쓰기 때문에, 빼면 말풍선 그룹을 눌러 on-demand hydration이 돌기 전까지 그 4개만
-    // 기본 말풍선으로 남는다 — 사용자에게는 "일부만 반영이 안 된다"로 보인다.
-    // 대개 `_1`과 같은 업로드를 선택하므로 owner bucket이 겹쳐 Set에서 합쳐지고, 실제로 늘어나는
-    // 요청은 `_2`에 다른 이미지를 쓴 템플릿뿐이다.
-    "bubble_me_2",
-    "bubble_you_2",
-    "profile_image_1",
-    ...tabIconPreviewRoles,
-  ];
-  const slotIds = roleOrder.flatMap((role) => {
-    const slot = slots.find((candidate) => candidate.role === role);
-    if (!slot) return [];
-    const selected = getSelectedSharedSlotEntry(slot, uploadRefs, candidateSelections, slots);
-    if (selected) return [selected.ownerSlotId];
-    return uploadRefs[slot.id]?.length ? [slot.id] : [];
-  });
-  return Array.from(new Set(slotIds));
 }
