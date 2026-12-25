@@ -2,7 +2,7 @@
 
 import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, Info, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ChevronDown, Info, SlidersHorizontal } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeSlotGroup } from "@/lib/theme/types";
@@ -91,7 +91,7 @@ export function ProjectGroupRail({
               type="button"
               aria-pressed={group === activeGroup}
               data-indicator-active={group === activeGroup ? "" : undefined}
-              className={`tt-editor-choice tt-press relative min-h-10 min-w-[104px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm lg:min-w-0 ${group === activeGroup ? "font-bold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
+              className={`tt-editor-choice tt-group-choice tt-press relative min-h-10 min-w-[104px] shrink-0 rounded-xl px-3 py-2.5 text-left text-sm lg:min-w-0 ${group === activeGroup ? "font-bold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
               onClick={() => onSelectGroup(group)}
             >
               {groupLabels[group]}
@@ -196,7 +196,6 @@ function SlotRailItem({ allSlots, slot, selected, status, thumbnailUrl, warning,
     <div className="group relative">
       <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press tt-slot-choice min-h-12 w-full rounded-xl px-3 py-3 pr-10 text-left`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
-          {selected ? <Check aria-hidden="true" className="size-4 shrink-0 text-[var(--accent)]" /> : null}
           <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
           {badge ? <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-tt-ink-muted">{badge}</span> : null}
           {linked ? (
