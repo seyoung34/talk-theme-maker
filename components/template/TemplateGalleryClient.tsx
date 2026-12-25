@@ -880,16 +880,24 @@ export default function TemplateGalleryClient() {
 
           {showAiPromptBar ? <div {...tabPanel("ai")} hidden={activeGalleryTab !== "ai"}>
             {aiPromptTemplates.length === 0 ? <p className="py-10 text-center text-sm font-medium text-tt-ink-muted">공개된 AI 템플릿이 없어요</p> : null}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-              {aiPromptTemplates.map((template, position) => (
-                <button key={template.id} type="button" disabled={isSubmittingAiPrompt} onClick={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); aiModalSessionRef.current += 1; setAiPromptError(null); setSelectedAiTemplate(template); }} className="tt-press group text-left disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--tt-focus-ring)] rounded-[var(--tt-radius-panel)]">
-                  <div className="relative aspect-square overflow-hidden rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface-quiet)] shadow-tt-card transition group-hover:shadow-[var(--tt-shadow-card-hover)] motion-safe:group-hover:-translate-y-1">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={template.thumbnail} alt="" className="size-full object-cover transition-transform motion-safe:group-hover:scale-105" />
-                  </div>
-                  <span className="mt-3 block px-1 text-sm font-bold text-[var(--tt-ink)] sm:text-base">{template.title}</span>
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
+              {aiPromptTemplates.map((template, position) => {
+                // eslint-disable-next-line @next/next/no-img-element
+                const visual = <img src={template.thumbnail} alt="" className="aspect-[16/15] w-full object-cover" />;
+                return (
+                  <TemplateCard
+                    key={template.id}
+                    title={template.title}
+                    openLabel={template.title}
+                    disabled={isSubmittingAiPrompt}
+                    onOpen={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); aiModalSessionRef.current += 1; setAiPromptError(null); setSelectedAiTemplate(template); }}
+                    framedVisual
+                    mobileVisual={visual}
+                    desktopVisual={visual}
+                    desktopContent={<GalleryTemplateDesktopContent template={{ title: template.title, description: "" }} />}
+                  />
+                );
+              })}
             </div>
           </div> : null}
           <div {...tabPanel("theme")} hidden={activeGalleryTab !== "theme"}>
@@ -1313,7 +1321,7 @@ function CardTitleArrow() {
 }
 
 // 시스템 템플릿은 모두 Android/iOS를 지원하므로 플랫폼 표기는 두지 않는다.
-function GalleryTemplateDesktopContent({ template }: { template: GalleryTemplateItem }) {
+function GalleryTemplateDesktopContent({ template }: { template: Pick<GalleryTemplateItem, "title" | "description"> }) {
   return (
     <div className="grid gap-1">
       <div className="flex items-center justify-between gap-3">
