@@ -1,3 +1,5 @@
+import type { ExportQuota } from "@/lib/billing/credits";
+
 export type AccountExportDto = {
   id: string;
   platform: string;
@@ -72,6 +74,7 @@ export type AccountMeResponse = {
   credits: number;
   billingHold?: boolean;
   signupBonus?: SignupBonusDto | null;
+  exportQuota?: ExportQuota | null;
   isAdmin?: boolean;
   exports?: AccountExportDto[];
   /** 최근 크레딧 내역. 최신순이며 `creditLedgerFetchLimit`까지만 담는다. */

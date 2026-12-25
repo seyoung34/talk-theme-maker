@@ -1,5 +1,7 @@
 "use client";
 
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { canRecolorBubbles, recolorBubbles } from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -44,11 +46,11 @@ export type UndoAiApplyOutcome =
   | { ok: true }
   | { ok: false; reason: "disabled" | "busy" | "no-snapshot" | "autosave"; applied?: true; issues?: string[] };
 
-async function flushIssue(flush: () => Promise<unknown>): Promise<string[] | undefined> {
+async function flushIssue(flush: () => Promise<unknown>, saveFailed: string): Promise<string[] | undefined> {
   const result = await flush();
   const status = typeof result === "object" && result !== null && "status" in result ? result.status : result;
   if (status === "conflict" || status === "stale") return ["다른 탭에서 변경되어 AI 적용 내용이 저장되지 않았습니다. 이 탭의 작업을 내보내 보관한 뒤 새로고침해 주세요."];
-  if (status === "failed") return ["AI 적용 내용을 자동 저장하지 못했습니다. 저장 공간과 브라우저 권한을 확인해 주세요."];
+  if (status === "failed") return [saveFailed];
 }
 
 export type UseAiResultApplyOptions = {
@@ -87,6 +89,8 @@ export function useAiResultApply({
   flushAutosave,
   composeBubbles,
 }: UseAiResultApplyOptions) {
+  const { channel } = useAppChannel();
+  const saveFailed = getPersistenceNotice(channel).aiApplySaveFailed;
   const originalRef = useRef<RoleDraft | null>(null);
   // 버튼 노출은 렌더에서 결정하므로 ref와 같은 값을 state로도 들고 있는다.
   const [hasOriginal, setHasOriginal] = useState(false);
@@ -170,7 +174,7 @@ export function useAiResultApply({
           ? { manifest: assembled.manifest, files }
           : null;
 
-        const issues = await flushIssue(flushAutosave);
+        const issues = await flushIssue(flushAutosave, saveFailed);
         if (issues) return { ok: false, reason: "autosave", applied: true, issues };
         return { ok: true, summary: assembled.summary };
       } finally {
@@ -179,6 +183,7 @@ export function useAiResultApply({
       }
     },
     [
+      saveFailed,
       aiProject, onAiProjectChange,
       setOriginal,
       composeBubbles,
@@ -234,11 +239,11 @@ export function useAiResultApply({
       setOriginal(mergeRevisionIntoDraft(originalRef.current ?? assembled.incomingRoleDraft, assembled.incomingRoleDraft, assembled.changedRoles));
       retryContextRef.current = assembled.summary.bubbleFallback ? { manifest: assembled.manifest, files: staged.files, roles: assembled.changedRoles.filter(r => isBubbleRole(r) && !assembled.keptUserRoles.includes(r)) } : null;
       setBubbleFallback(assembled.summary.bubbleFallback); setLastSummary(assembled.summary);
-      const issues = await flushIssue(flushAutosave);
+      const issues = await flushIssue(flushAutosave, saveFailed);
       if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true, summary: assembled.summary };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getDraft, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, templateId]);
+  }, [aiProject, composeBubbles, flushAutosave, getDraft, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, templateId, saveFailed]);
 
   const selectBackground = useCallback(async (candidateId: string): Promise<UndoAiApplyOutcome> => {
     if (!roleDraftEnabled || !staged || !aiProject || staged.jobId !== aiProject.jobId) return { ok: false, reason: "disabled" };
@@ -256,10 +261,10 @@ export function useAiResultApply({
       seedRoleDraft(next);
       replaceDraft(projectDraftToPlatform(next, platform).draft);
       onAiProjectChange?.({ ...aiProject, applied: { background: candidate.id }, baseline: { ...aiProject.baseline, chat_background: roleFingerprint(next, "chat_background") } });
-      const issues = await flushIssue(flushAutosave);
+      const issues = await flushIssue(flushAutosave, saveFailed);
       return issues ? { ok: false, reason: "autosave", applied: true, issues } : { ok: true };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, staged, roleDraftEnabled, isBusy, getRoleDraft, seedRoleDraft, replaceDraft, platform, onAiProjectChange, flushAutosave]);
+  }, [aiProject, staged, roleDraftEnabled, isBusy, getRoleDraft, seedRoleDraft, replaceDraft, platform, onAiProjectChange, flushAutosave, saveFailed]);
 
   const retryBubbleCompose = useCallback(async (): Promise<RetryBubbleComposeOutcome> => {
     if (!roleDraftEnabled) return { ok: false, reason: "disabled" };
@@ -297,7 +302,7 @@ export function useAiResultApply({
       setBubbleFallback(null);
       setLastSummary((prev) => (prev ? { ...prev, bubbleFallback: null } : prev));
 
-      const issues = await flushIssue(flushAutosave);
+      const issues = await flushIssue(flushAutosave, saveFailed);
       if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true };
     } finally {
@@ -305,6 +310,7 @@ export function useAiResultApply({
       setApplying(false);
     }
   }, [
+      saveFailed,
     aiProject, onAiProjectChange,
     setOriginal,
     composeBubbles,
@@ -337,7 +343,7 @@ export function useAiResultApply({
       replaceDraft(snapshot.view);
       onAiProjectChange?.(snapshot.aiProject);
 
-      const issues = await flushIssue(flushAutosave);
+      const issues = await flushIssue(flushAutosave, saveFailed);
       if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true };
     } finally {
@@ -345,6 +351,7 @@ export function useAiResultApply({
       setApplying(false);
     }
   }, [
+      saveFailed,
     onAiProjectChange,
     setOriginal,
     flushAutosave,
@@ -374,10 +381,10 @@ export function useAiResultApply({
       const next = mergeRevisionIntoDraft(getRoleDraft() ?? current, original, [role]);
       seedRoleDraft(next); replaceDraft(projectDraftToPlatform(next, platform).draft);
       onAiProjectChange?.({ ...aiProject, baseline: { ...aiProject.baseline, [role]: roleFingerprint(next, role) } });
-      const issues = await flushIssue(flushAutosave);
+      const issues = await flushIssue(flushAutosave, saveFailed);
       return issues ? { ok: false, reason: "autosave", applied: true, issues } : { ok: true };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, setOriginal, templateId]);
+  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, setOriginal, templateId, saveFailed]);
 
   return {
     canResetAiRole,

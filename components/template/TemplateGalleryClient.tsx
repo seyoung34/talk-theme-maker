@@ -7,12 +7,15 @@ import { trackAiGenerationStarted, trackAiInteraction } from "@/lib/analytics/ai
 import { showLocalTemplate } from "./localTemplate";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import NextImage from "next/image";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
 import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
-import { GalleryTabs } from "./GalleryTabs";
+import { GalleryTabs, parseGalleryTab, type GalleryTab } from "./GalleryTabs";
+import { AccountSavedThemes } from "@/components/account/AccountSavedThemes";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { useAppBack } from "@/components/runtime/useAppBack";
 import SiteHeader from "@/components/layout/SiteHeader";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
@@ -121,13 +124,13 @@ export default function TemplateGalleryClient() {
   const showAiPromptBar = true;
   const [aiLoginOpen, setAiLoginOpen] = useState(false);
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
-  const [galleryTab, setGalleryTab] = useState<"theme" | "ai" | "personal">("theme");
+  const { isAndroidPlayApp } = useAppChannel();
+  // 주소가 탭의 단일 출처다. 웹 탭, 앱 하단 탭, 브라우저 뒤로가기가 모두 주소만 바꾼다.
+  const galleryTab = parseGalleryTab(useSearchParams().get("tab"));
+  const openGalleryTab = (tab: GalleryTab) => { const url = new URL(window.location.href); url.searchParams.set("tab", tab); window.history.pushState(null, "", url); };
+  // 앱에는 갤러리 안의 탭이 없어 탭 패널 역할도 붙이지 않는다.
+  const tabPanel = (tab: GalleryTab) => ({ id: `template-panel-${tab}`, ...(isAndroidPlayApp ? {} : { role: "tabpanel", "aria-labelledby": `template-tab-${tab}` }) });
   const aiPromptTemplates = useAiTemplates(showAiPromptBar);
-  useEffect(() => {
-    const readTab = () => { const tab = new URLSearchParams(window.location.search).get("tab"); setGalleryTab(tab === "ai" || tab === "personal" ? tab : "theme"); };
-    readTab(); window.addEventListener("popstate", readTab);
-    return () => window.removeEventListener("popstate", readTab);
-  }, []);
   const activeGalleryTab = !showAiPromptBar && galleryTab === "ai" ? "theme" : galleryTab;
   const selectedAiCards = useRef(new Set<string>());
   const galleryAvailability = useRef<boolean | undefined>(undefined);
@@ -777,19 +780,20 @@ export default function TemplateGalleryClient() {
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       {consentDialog}
-      <SiteHeader currentPath="/template" />
+      <SiteHeader currentPath="/template" appTitle={{ theme: "템플릿", ai: "AI 만들기", personal: "내 테마" }[activeGalleryTab]} />
 
-      <div className="grid gap-8 px-5 py-8 mx-auto max-w-7xl md:px-8 md:py-10">
+      <div className="grid gap-8 px-5 py-8 app:gap-6 app:px-4 app:py-4 mx-auto max-w-7xl md:px-8 md:py-10">
         <InAppBrowserNotice ready={isRecentWorkResolved} hasRecentWork={Boolean(recentWork)} />
 
 
         {notice ? (
-          <div role="status" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[100] mx-auto flex max-w-xl items-center gap-3 rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)] py-1 pl-4 pr-1 text-sm font-medium text-[var(--color-on-surface-variant)] shadow-tt-card">
+          <div role="status" className="fixed inset-x-4 bottom-[calc(var(--app-tab-bar-height,0px)+max(1rem,env(safe-area-inset-bottom)))] z-[100] mx-auto flex max-w-xl items-center gap-3 rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)] py-1 pl-4 pr-1 text-sm font-medium text-[var(--color-on-surface-variant)] shadow-tt-card">
             <span className="flex-1">{notice}</span><button type="button" aria-label="알림 닫기" className="grid size-11 shrink-0 place-items-center" onClick={() => setNotice(null)}><X className="size-4" aria-hidden="true" /></button>
           </div>
         ) : null}
 
         {showAiPromptBar ? (
+          <div className="contents" hidden={isAndroidPlayApp && activeGalleryTab !== "ai"}>
           <TemplateAiPromptBar
             templateSelection={templateSelection}
             initialConcept={initialAiConcept}
@@ -804,10 +808,14 @@ export default function TemplateGalleryClient() {
             onSubmit={handleAiPromptSubmit}
             onOpenSuggestion={handleOpenAiSuggestion}
           />
+          </div>
         ) : null}
 
+        {isAndroidPlayApp && activeGalleryTab === "personal" ? <div className="order-3"><AccountSavedThemes /></div> : null}
+
         {isPersonalResolved && activeGalleryTab === "personal" ? (
-        <section id="template-panel-personal" role="tabpanel" aria-labelledby="template-tab-personal" className="order-2 grid gap-5">
+        <section {...tabPanel("personal")} className="order-2 grid gap-5">
+          {isAndroidPlayApp ? <h2 className="-mb-2 text-base font-bold">이 휴대폰에서 편집한 테마</h2> : null}
           {userTemplatesFailed ? <ListLoadError onRetry={() => setUserTemplatesReload((count) => count + 1)} /> : null}
           {hasPersonalItems ? (
             <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
@@ -851,7 +859,7 @@ export default function TemplateGalleryClient() {
               <button
                 type="button"
                 className="inline-flex min-h-11 items-center gap-1 font-semibold text-[var(--color-on-surface)] underline-offset-4 hover:underline"
-                onClick={() => setGalleryTab("theme")}
+                onClick={() => openGalleryTab("theme")}
               >
                 템플릿 보기
                 <ArrowRight className="size-4" />
@@ -867,11 +875,11 @@ export default function TemplateGalleryClient() {
             <div>
               {/* 상단 소개 문구를 없앴으므로 갤러리 제목이 페이지의 h1이다 */}
               <h1 className="sr-only">템플릿 갤러리</h1>
-              <GalleryTabs active={activeGalleryTab} ai={showAiPromptBar} onChange={(tab, method) => { if (tab !== activeGalleryTab) trackAiInteraction("template_tab_changed", { tab, from_tab: activeGalleryTab, method }); setGalleryTab(tab); const url = new URL(window.location.href); url.searchParams.set("tab", tab); window.history.pushState(null, "", url); }} />
+              {isAndroidPlayApp ? null : <GalleryTabs active={activeGalleryTab} ai={showAiPromptBar} onChange={(tab, method) => { if (tab !== activeGalleryTab) trackAiInteraction("template_tab_changed", { tab, from_tab: activeGalleryTab, method }); openGalleryTab(tab); }} />}
             </div>
           </div>
 
-          {showAiPromptBar ? <div id="template-panel-ai" role="tabpanel" aria-labelledby="template-tab-ai" hidden={activeGalleryTab !== "ai"}>
+          {showAiPromptBar ? <div {...tabPanel("ai")} hidden={activeGalleryTab !== "ai"}>
             {aiPromptTemplates.length === 0 ? <p className="py-10 text-center text-sm font-medium text-tt-ink-muted">공개된 AI 템플릿이 없어요</p> : null}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
               {aiPromptTemplates.map((template, position) => (
@@ -885,7 +893,7 @@ export default function TemplateGalleryClient() {
               ))}
             </div>
           </div> : null}
-          <div id="template-panel-theme" role="tabpanel" aria-labelledby="template-tab-theme" hidden={activeGalleryTab !== "theme"}>
+          <div {...tabPanel("theme")} hidden={activeGalleryTab !== "theme"}>
           <div className="grid gap-5">
           <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
             {showLocalTemplate(process.env.NODE_ENV, process.env.NEXT_PUBLIC_SUPABASE_URL, isSystemTemplatesLoading, systemTemplates.length) ? (
@@ -1456,6 +1464,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
     canStartIos ? { platform: "ios" as const, label: preview.iosLabel, className: "bg-[var(--color-primary-container)] text-[var(--color-on-primary-container)]" } : null,
   ].filter((action): action is { platform: ThemePlatform; label: string; className: string } => Boolean(action));
 
+  useAppBack(true, onClose);
   // 바깥 클릭으로 닫을 수 있으면 키보드에도 같은 수준의 탈출구가 있어야 한다.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1866,6 +1875,7 @@ function RecentWorkConflictDialog({
   onStartSelected: () => void;
   onCancel: () => void;
 }) {
+  useAppBack(true, onCancel);
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center bg-[var(--tt-scrim)] p-4" role="dialog" aria-modal="true" aria-labelledby="recent-work-conflict-title">
       <section className="relative w-full max-w-md rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog sm:p-6">

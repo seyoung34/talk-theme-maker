@@ -1,5 +1,8 @@
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 export type GalleryTab = "ai" | "theme" | "personal";
+export function parseGalleryTab(value: string | null): GalleryTab {
+  return value === "ai" || value === "personal" ? value : "theme";
+}
 export function GalleryTabs({ active, ai, onChange }: { active: GalleryTab; ai: boolean; onChange: (tab: GalleryTab, method: "click" | "keyboard") => void }) {
   const tabs = ([ ["theme", "기본"], ["ai", "AI 생성"], ["personal", "내 템플릿"] ] as const).filter(([id]) => id !== "ai" || ai);
   return <div role="tablist" aria-label="템플릿 종류" className={`relative grid gap-1 rounded-tt-control bg-tt-surface-quiet p-1 sm:flex sm:gap-2 sm:rounded-none sm:bg-transparent sm:p-0 ${tabs.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>

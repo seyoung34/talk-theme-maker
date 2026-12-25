@@ -444,7 +444,8 @@
  * Fades in over the page being left and shows the editor skeleton (components/project/EditorSkeleton.tsx) until the editor is ready;
  * phoneTransition.ts then fades it out over the real controls.
  */
-[data-phone-transition-scrim] { position: absolute; inset: 0; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 240ms ease-out; }
+/* 100vw: the page being left may show a classic scrollbar that /edit does not have, which would shift the measured phone slot. */
+[data-phone-transition-scrim] { position: absolute; inset: 0 auto 0 0; width: 100vw; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 240ms ease-out; }
 /* The travelling phone lands here, so the placeholder would be a second phone. */
 html[data-phone-transition] [data-editor-skeleton-phone] { visibility: hidden; }
 @keyframes tt-phone-scrim-in { from { opacity: 0; } }
@@ -507,8 +508,8 @@ html[data-phone-transition] [data-editor-loading] { visibility: hidden; }
 :root { --tt-dvh: 100vh; }
 @supports (height: 100dvh) { :root { --tt-dvh: 100dvh; } }
 
-/* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. */
-html:has(.tt-edit-scroll), html:has(.tt-edit-scroll) body { overscroll-behavior-y: none; }
+/* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. `/template`에 숨겨 둔 준비 화면 원본(PhoneTransitionHost)은 편집기가 아니다. */
+html:has(.tt-edit-scroll:not([hidden] *)), html:has(.tt-edit-scroll:not([hidden] *)) body { overscroll-behavior-y: none; }
 
 .tt-display { font: var(--tt-type-display) var(--font-display); letter-spacing: -.035em; }
 .tt-h1 { font: var(--tt-type-h1) var(--font-display); letter-spacing: -.03em; }

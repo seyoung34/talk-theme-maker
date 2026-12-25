@@ -1,5 +1,7 @@
 "use client";
 
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
 import {
@@ -36,6 +38,8 @@ type UseEditorAutosaveOptions = {
 };
 
 export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSaved }: UseEditorAutosaveOptions) {
+  const { channel } = useAppChannel();
+  const notice = getPersistenceNotice(channel);
   const [status, setStatus] = useState<AutosaveStatus>("idle");
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -111,14 +115,14 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
           setStatus("error");
           setMessage(
             error instanceof AutosaveQuotaExceededError
-              ? "브라우저 저장 공간이 부족해 자동 저장하지 못했습니다. 큰 이미지를 줄이거나 지금 내보내 주세요."
-              : "자동 저장에 실패했습니다. 브라우저 저장소 권한을 확인해 주세요.",
+              ? notice.autosaveQuota
+              : notice.autosaveFailed,
           );
           trackAnalyticsEvent("autosave_failed", { reason: error instanceof AutosaveQuotaExceededError ? "quota" : "storage" });
           return "failed";
         }
       }),
-    [enqueue, mode, onSaved],
+    [enqueue, mode, notice, onSaved],
   );
 
   // 새 초안은 요청과 같은 배치에서 렌더된다. 렌더된 서명을 기준선으로 삼아야 초안 교체 자체가 편집으로 저장되지 않는다.

@@ -1,5 +1,7 @@
 "use client";
 
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+
 import type { ComponentProps, ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -41,6 +43,7 @@ export type EditorDesktopLayoutProps = {
 
 /** 데스크톱 레이아웃: 헤더 + (섹션 레일 | 그룹 레일·편집 패널 | 프리뷰). 상태는 모두 호출부가 가진다. */
 export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, review, notice, dismissNotice, previewProps, onPreviewReady, onPreviewUnsettled, passcodeMode, setPasscodeMode, setSidePanelOpen, drawerOpenRequest, drawerContent, quickEditPanel }: EditorDesktopLayoutProps) {
+  const { isAndroidPlayApp } = useAppChannel();
   const { activeSection, activeGroup, previewSection, setPreviewSection, groups, visibleSlots, visibleCompatibilitySlots, localReviewOpen, setLocalReviewOpen, selectedSlot, selectSection, selectGroup, selectPreviewSlot, selectRailSlot } = nav;
   const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport } = headerBindings;
   const { aiJob, readyResultKey, lastAiJobId, aiSummary, showAiEntry, showAiSettings, isSignedIn, sidePanelProps: aiSidePanelProps, loginRequired: aiLoginRequired, openSettings } = ai;
@@ -89,7 +92,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
             ) : (
               <>
                 <HeaderIconButton label="내 템플릿으로 저장" onClick={openSaveDialog} busy={isSavingTemplate} />
-                <HeaderIconButton label="다운로드" onClick={() => requestExport()} busy={isPreparingExport || isExporting} primary />
+                <HeaderIconButton label={isAndroidPlayApp ? "계정에 저장" : "다운로드"} onClick={() => requestExport()} busy={isPreparingExport || isExporting} primary />
               </>
             )}
           </Tooltip.Provider>

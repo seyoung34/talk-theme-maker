@@ -1,18 +1,22 @@
 "use client";
 
-import { clearAiAssetCache } from "@/lib/theme/engineResult/assetCache";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import * as Dialog from "@radix-ui/react-dialog";
 import * as Popover from "@radix-ui/react-popover";
-import { CircleUserRound, LayoutDashboard, LoaderCircle, LogIn, LogOut, UserRound, X } from "lucide-react";
+import { CircleUserRound, LayoutDashboard, LoaderCircle, LogIn, LogOut, UserRound } from "lucide-react";
 import { markInternalTraffic } from "@/lib/analytics/ga4";
 import type { SessionResponse } from "@/lib/billing/apiTypes";
 import { readJsonResponse } from "@/lib/shared/api/http";
-import { createClient } from "@/lib/supabase/client";
+import SignOutDialog from "@/components/auth/SignOutDialog";
+import { AppTopBar } from "@/components/runtime/AppTopBar";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 
-type SiteHeaderProps = { currentPath?: string };
+type SiteHeaderProps = {
+  currentPath?: string;
+  /** 앱 상단바에만 쓰는 제목. 없으면 경로로 정한다. */
+  appTitle?: string;
+};
 
 /**
  * 텍스트 메뉴의 활성 표시.
@@ -30,12 +34,15 @@ function navLinkClassName(active: boolean) {
   ].join(" ");
 }
 
-export default function SiteHeader({ currentPath }: SiteHeaderProps) {
+export default function SiteHeader({ currentPath, appTitle }: SiteHeaderProps) {
+  const { isAndroidPlayApp } = useAppChannel();
+  return isAndroidPlayApp ? <AppTopBar currentPath={currentPath} title={appTitle} /> : <WebSiteHeader currentPath={currentPath} />;
+}
+
+function WebSiteHeader({ currentPath }: { currentPath?: string }) {
   const router = useRouter();
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState<string | null>(null);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
 
   useEffect(() => {
@@ -65,25 +72,7 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 
   const openSignOutConfirm = () => {
     setIsOpen(false);
-    setSignOutError(null);
     setShowSignOutConfirm(true);
-  };
-
-  const signOut = async () => {
-    if (isSigningOut) return;
-    setIsSigningOut(true);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      setIsSigningOut(false);
-      setSignOutError("로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.");
-      return;
-    }
-    await clearAiAssetCache();
-    setSession({ user: null, isAdmin: false });
-    setShowSignOutConfirm(false);
-    router.replace("/login");
-    router.refresh();
   };
 
   const isAccountArea = currentPath === "/account" || currentPath === "/credits" || currentPath?.startsWith("/admin");
@@ -92,7 +81,7 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[var(--tt-line)]/80 bg-[var(--tt-header-glass)] backdrop-blur">
+      <header data-web-chrome="header" className="sticky top-0 z-40 border-b border-[var(--tt-line)]/80 bg-[var(--tt-header-glass)] backdrop-blur">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-1 px-3 py-2 sm:gap-3 sm:px-5 sm:py-3.5 md:px-8">
           {/* 좁은 화면에서도 상호명은 줄이지 않는다. 대신 자간을 좁혀 폭을 확보한다 */}
           <Link href="/" className="flex min-h-11 min-w-0 shrink items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">
@@ -163,21 +152,7 @@ export default function SiteHeader({ currentPath }: SiteHeaderProps) {
         </div>
       </header>
 
-      <Dialog.Root open={showSignOutConfirm} onOpenChange={(open) => { if (!isSigningOut) setShowSignOutConfirm(open); }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-[60] bg-[var(--tt-scrim)]" />
-          <Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-[61] w-[calc(100%-40px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[var(--tt-radius-panel)] border border-[var(--color-outline-variant)] bg-[var(--tt-surface)] p-5 shadow-tt-dialog outline-none" onOpenAutoFocus={(event) => { if (isSigningOut) event.preventDefault(); }} onEscapeKeyDown={(event) => { if (isSigningOut) event.preventDefault(); }} onPointerDownOutside={(event) => { if (isSigningOut) event.preventDefault(); }}>
-            <Dialog.Title className="text-xl font-extrabold">로그아웃할까요?</Dialog.Title>
-            <Dialog.Description className="mt-2 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">편집본은 이 브라우저에 그대로 남아요.</Dialog.Description>
-            {signOutError ? <p className="mt-3 rounded-xl bg-[var(--color-error-container)] px-3 py-2 text-xs font-bold text-[var(--color-on-error-container)]" role="alert">{signOutError}</p> : null}
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <Dialog.Close asChild><button type="button" className="min-h-11 rounded-xl border border-[var(--color-outline-variant)] px-4 py-2.5 text-sm font-extrabold focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-55" disabled={isSigningOut}>취소</button></Dialog.Close>
-              <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-inverse-surface)] px-4 py-2.5 text-sm font-extrabold text-[var(--color-inverse-on-surface)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:opacity-55" onClick={() => void signOut()} disabled={isSigningOut}>{isSigningOut ? <><LoaderCircle className="animate-spin" size={17} aria-hidden="true" />처리 중</> : "로그아웃"}</button>
-            </div>
-            <Dialog.Close asChild><button type="button" className="absolute right-2 top-2 grid size-11 place-items-center rounded-lg text-[var(--color-on-surface-variant)] hover:bg-[var(--color-surface-low)] focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:hidden" aria-label="닫기" disabled={isSigningOut}><X size={18} aria-hidden="true" /></button></Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <SignOutDialog open={showSignOutConfirm} onOpenChange={setShowSignOutConfirm} onSignedOut={() => setSession({ user: null, isAdmin: false })} />
     </>
   );
 }

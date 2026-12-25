@@ -1,6 +1,7 @@
 "use client";
 
 import { collapsedHeightPx, mobileSheetHeight, type MobileSheetSnap } from "@/components/project/mobileSheetHeight";
+import { useAppBack } from "@/components/runtime/useAppBack";
 import { mobileSheetLiveVar } from "@/components/project/mobileSheetLiveVar";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 
@@ -79,6 +80,7 @@ export function MobileEditSheet({
     return () => { visual.removeEventListener("resize", update); visual.removeEventListener("scroll", update); };
   }, []);
 
+  useAppBack(snap !== "collapsed", () => onSnapChange(getEscapedSnap(snap)));
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && snap !== "collapsed") {

@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Cookie } from "lucide-react";
+import { PolicyLink } from "@/components/policy/PolicyLink";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { useAppBack } from "@/components/runtime/useAppBack";
+import { openAnalyticsSettingsEvent } from "./openAnalyticsSettings";
 import { initializeAnalytics, getAcquisitionContext, getAnalyticsConsent, isAnalyticsEnabledForOrigin, saveAnalyticsConsent, trackAnalyticsEvent, updateAnalyticsConsent, type AnalyticsConsent } from "@/lib/analytics/ga4";
 
 export const landingConsentDelayMs = 3000;
@@ -24,6 +28,7 @@ function AnalyticsPageTracker({ consent }: { consent: AnalyticsConsent | null })
 }
 
 export default function AnalyticsProvider() {
+  const { isAndroidPlayApp } = useAppChannel();
   const pathname = usePathname();
   const [isAnalyticsEnabled, setIsAnalyticsEnabled] = useState(false);
   const [consent, setConsent] = useState<AnalyticsConsent | null>(null);
@@ -49,6 +54,13 @@ export default function AnalyticsProvider() {
     return () => window.clearTimeout(timer);
   }, [pathname]);
 
+  useEffect(() => {
+    const openSettings = () => setIsSettingsOpen(true);
+    window.addEventListener(openAnalyticsSettingsEvent, openSettings);
+    return () => window.removeEventListener(openAnalyticsSettingsEvent, openSettings);
+  }, []);
+  useAppBack(isAndroidPlayApp && isAnalyticsEnabled && isSettingsOpen, () => setIsSettingsOpen(false));
+
   const chooseConsent = (nextConsent: AnalyticsConsent) => {
     saveAnalyticsConsent(nextConsent);
     updateAnalyticsConsent(nextConsent);
@@ -57,6 +69,24 @@ export default function AnalyticsProvider() {
   };
 
   if (!isAnalyticsEnabled) return null;
+
+  if (isAndroidPlayApp) {
+    const isPrompt = isConsentPromptReady && consent === null;
+    return (
+      <>
+        <AnalyticsPageTracker consent={consent} />
+        {isPrompt || isSettingsOpen ? (
+          <aside className={isEditor ? editorPosition : "fixed inset-x-3 bottom-[calc(var(--app-tab-bar-height,0px)+12px)] z-[45] mx-auto max-w-xl rounded-2xl border border-tt-line bg-tt-surface p-4 shadow-tt-dialog"} role="dialog" aria-label="이용 분석 설정">
+            <p className="text-sm font-medium leading-5 text-tt-ink-soft">{isPrompt ? "이용 분석을 허용할까요?" : consent === "granted" ? "이용 분석을 허용하고 있어요." : "이용 분석을 허용하지 않고 있어요."} <PolicyLink slug="privacy" className="font-semibold underline underline-offset-2">개인정보 처리방침</PolicyLink></p>
+            <div className="mt-3 flex justify-end gap-2">
+              <button type="button" className="min-h-11 rounded-xl border border-tt-line-strong px-4 text-sm font-semibold text-tt-ink-soft" onClick={() => (isPrompt ? chooseConsent("denied") : setIsSettingsOpen(false))}>{isPrompt ? "허용 안 함" : "닫기"}</button>
+              <button type="button" className="min-h-11 rounded-xl bg-tt-ink px-4 text-sm font-semibold text-tt-surface" onClick={() => chooseConsent(consent === "granted" ? "denied" : "granted")}>{consent === "granted" ? "허용 안 함으로 바꾸기" : "허용"}</button>
+            </div>
+          </aside>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppBack } from "@/components/runtime/useAppBack";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Moon, Sun, X } from "lucide-react";
@@ -106,6 +107,8 @@ export function AiSettingsModal({
       requestAnimationFrame(() => target.focus());
     }
   }, [onClose]);
+
+  useAppBack(open, close);
 
   useEffect(() => {
     if (!open) return;

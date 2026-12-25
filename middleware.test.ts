@@ -17,6 +17,16 @@ it("recognizes the native UA and prevents shared caching", async () => {
   expect(response.headers.get("x-middleware-request-x-talktheme-channel")).toBe("android-play");
   expect(response.headers.get("cache-control")).toBe("private, no-store");
 });
+it("opens the app at the template tab and keeps the query", async () => {
+  const response = await middleware(new NextRequest("https://talktheme.shop/?utm_source=play", { headers: { "user-agent": "TalkThemeAndroid/1" } }));
+  expect(response.status).toBe(307);
+  expect(response.headers.get("location")).toBe("https://talktheme.shop/template?utm_source=play");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+});
+it.each([["/", "Browser"], ["/guide", "TalkThemeAndroid/1"]])("does not redirect %s for %s", async (path, userAgent) => {
+  const response = await middleware(new NextRequest(`https://talktheme.shop${path}`, { headers: { "user-agent": userAgent } }));
+  expect(response.headers.get("location")).toBeNull();
+});
 it.each(["/admin", "/admin/edit"])("preserves session refresh on %s", async path => {
   await middleware(new NextRequest(`https://talktheme.shop${path}`));
   expect(updateSession).toHaveBeenCalledOnce();

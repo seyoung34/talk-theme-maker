@@ -82,9 +82,10 @@ export function EditorSkeleton() {
 }
 
 /** 편집기 밖(라우트 로딩·전환 레이어)에서 쓰는 전체 화면. 바깥 여백과 스크롤바 자리(`tt-edit-scroll`)는 `ProjectImporterClient`의 `<main>`과 같다. */
-export function EditorSkeletonPage() {
+export function EditorSkeletonPage({ announce = false }: { /** 이 화면이 유일한 로딩 표시일 때 보조기술에 알린다. 장식 복제본에는 쓰지 않는다. */ announce?: boolean }) {
   return (
     <div className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
+      {announce ? <p role="status" className="sr-only">편집기를 불러오는 중입니다.</p> : null}
       <EditorSkeleton />
     </div>
   );

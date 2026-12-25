@@ -18,14 +18,14 @@ export function NoticeShell({ title, backHref, backLabel, children }: {
       <div className="mx-auto w-full max-w-5xl px-5 py-8 md:px-8 md:py-12">
         <Link
           href={backHref}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tt-line)] bg-tt-surface px-3.5 py-2 tt-caption font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
+          className="app:hidden inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tt-line)] bg-tt-surface px-3.5 py-2 tt-caption font-black text-[var(--tt-link)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
         >
           <ArrowLeft size={15} aria-hidden="true" />
           {backLabel}
         </Link>
 
-        <header className="mt-6">
-          <h1 className="tt-h1 text-tt-ink">
+        <header className="mt-6 app:mt-0">
+          <h1 className={`tt-h1 text-tt-ink${title === "공지사항" ? " app:sr-only" : ""}`}>
             {title}
           </h1>
         </header>
