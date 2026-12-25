@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { createPrivatePageMetadata } from "@/lib/seo/site";
 import { Suspense } from "react";
+import { EditorSkeletonPage } from "@/components/project/EditorSkeleton";
 import { headers } from "next/headers";
 import { appChannelHeader } from "@/lib/runtime/appChannel";
 import TemplateEditorClient from "@/components/template/TemplateEditorClient";
@@ -18,5 +19,5 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default function EditPage() {
-  return <Suspense fallback={<div className="min-h-[var(--tt-dvh)] bg-tt-stage" />}><TemplateEditorClient /></Suspense>;
+  return <Suspense fallback={<EditorSkeletonPage announce />}><TemplateEditorClient /></Suspense>;
 }

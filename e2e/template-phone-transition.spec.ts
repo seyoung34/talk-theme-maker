@@ -4,14 +4,16 @@ import { openGalleryWithUserTemplate, templateCard } from "./fixtures/gallery";
 import { expect, test } from "./fixtures/test";
 
 type Phone = { kind: "held" | "modal" | "editor"; x: number; y: number; width: number; height: number };
-type Sample = { state: string | null; phones: Phone[]; entryOpacity: number | null; loading: boolean };
-declare global { interface Window { __phoneSamples?: Sample[]; __phoneSampling?: boolean; __editPushes?: number } }
+type Sample = { at: number; state: string | null; skeleton: number; slots: number; phones: Phone[]; entryOpacity: number | null; loading: boolean };
+declare global { interface Window { __phoneSamples?: Sample[]; __phoneSampling?: boolean; __editPushes?: number; __startedAt?: number } }
 
 const templateName = "전환 테스트";
 const payloadKey = "kakaotalk-theme-maker:template-start:v1";
 const viewports = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 const roundTrips = Number(process.env.PHONE_TRANSITION_ROUND_TRIPS ?? 5);
 const startButton = (page: Page) => page.getByRole("dialog").getByRole("button", { name: /^(Android 편집 계속하기|선택한 템플릿으로 시작)$/ });
+/** 편집기가 폰보다 먼저 준비되면 `waiting`을 거치지 않는다. */
+const finished = /^flying,(waiting,)?(flying,waiting,)?arriving,revealed,disposed$/;
 const marks = (page: Page) => page.evaluate(() => performance.getEntriesByType("mark").map((entry) => entry.name).filter((name) => name.startsWith("tt-phone-transition-")).map((name) => name.slice("tt-phone-transition-".length)));
 
 async function openModal(page: Page) {
@@ -68,11 +70,14 @@ test.beforeEach(async ({ page }) => {
         }
         const entry = document.querySelector("[data-editor-entry]");
         const loading = document.querySelector("[data-editor-loading]");
-        samples.push({ state: document.documentElement.getAttribute("data-phone-transition"), phones, entryOpacity: entry ? opacityOf(entry) : null, loading: Boolean(loading && getComputedStyle(loading).visibility !== "hidden") });
+        const scrim = document.querySelector("[data-phone-transition-scrim]");
+        const slots = [...document.querySelectorAll("[data-editor-skeleton-phone]")].filter((slot) => slot.getBoundingClientRect().width > 0 && getComputedStyle(slot).visibility !== "hidden").length;
+        samples.push({ at: performance.now(), skeleton: scrim?.querySelector("[data-editor-skeleton]") ? opacityOf(scrim) : 0, slots, state: document.documentElement.getAttribute("data-phone-transition"), phones, entryOpacity: entry ? opacityOf(entry) : null, loading: Boolean(loading && getComputedStyle(loading).visibility !== "hidden") });
       }
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
+    window.addEventListener("click", () => { window.__startedAt = performance.now(); }, true);
   });
   await openGalleryWithUserTemplate(page, templateName);
 });
@@ -84,10 +89,13 @@ for (const [name, viewport] of Object.entries(viewports)) {
     const shots = process.env.PHONE_TRANSITION_SCREENSHOT_DIR;
     if (shots) await page.screenshot({ path: `${shots}/${name}-modal.png` });
     await page.evaluate(() => { window.__phoneSampling = true; });
-    await startButton(page).dblclick();
+    // 두 번째 누름은 삼켜지므로 첫 클릭 시각이 남는다.
+    await startButton(page).evaluate((button: HTMLElement) => { button.click(); });
+    const startedAt = await page.evaluate(() => window.__startedAt!);
+    await startButton(page).click({ force: true, timeout: 1_000 }).catch(() => {});
     await expect(page).toHaveURL(/\/edit$/);
     await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
-    await expect.poll(() => marks(page)).toEqual(["holding", "measured", "moving", "revealed", "disposed"]);
+    await expect.poll(async () => (await marks(page)).join()).toMatch(finished);
     await expectNoResidue(page);
     await page.waitForTimeout(100);
     if (shots) await page.screenshot({ path: `${shots}/${name}-editor.png` });
@@ -95,6 +103,17 @@ for (const [name, viewport] of Object.entries(viewports)) {
     const samples = await page.evaluate(() => { window.__phoneSampling = false; return window.__phoneSamples!; });
     expect(samples.filter((sample) => sample.phones.length === 0), "폰이 없는 프레임").toEqual([]);
     expect(samples.filter((sample) => sample.entryOpacity !== null && sample.entryOpacity < 1), "등장 효과가 남은 프레임").toEqual([]);
+    // 편집기를 기다리지 않고 누른 직후에 움직이기 시작한다.
+    const origin = samples.find((sample) => sample.phones[0].kind === "modal")!.phones[0];
+    const departed = samples.find(({ phones: [phone] }) => phone.kind === "held" && Math.hypot(phone.x - origin.x, phone.y - origin.y) + Math.abs(phone.width - origin.width) > 1)!;
+    const departedMs = departed.at - startedAt;
+    const { flyingMs, readyMs } = await page.evaluate((from) => {
+      const at = (name: string) => performance.getEntriesByName(name).at(-1)!.startTime - from;
+      return { flyingMs: at("tt-phone-transition-flying"), readyMs: at("tt-edit-preview-ready") };
+    }, startedAt);
+    expect(flyingMs, "이동을 시작시킨 시각").toBeLessThanOrEqual(100);
+    // 화면에 보인 시각은 영상 녹화와 병렬 실행의 부하를 타므로 편집기 준비와의 순서만 단정하고 값은 기록한다.
+    expect(departedMs, "움직임이 보인 시각").toBeLessThan(readyMs);
     // 두 폰이 함께 보이는 것은 같은 자리에 겹친 교차 표시뿐이다.
     for (const { phones } of samples.filter((sample) => sample.phones.length > 1)) {
       expect(phones).toHaveLength(2);
@@ -105,6 +124,11 @@ for (const [name, viewport] of Object.entries(viewports)) {
     const landed = samples.at(-1)!.phones[0];
     expect(landed.kind).toBe("editor");
     for (const key of ["x", "y", "width", "height"] as const) expect(Math.abs(lastHeld[key] - landed[key]), `착지 ${key}`).toBeLessThanOrEqual(1);
+    // 준비 화면으로 미리 짚은 자리가 실제 자리와 같다. 다르면 도착한 뒤 한 번 더 움직인다.
+    const steps = samples.flatMap(({ at, phones }) => phones.filter((phone) => phone.kind === "held").map((phone) => ({ at, phone })));
+    const arrivedMs = steps.find(({ phone }) => Math.hypot(phone.x - landed.x, phone.y - landed.y) <= 1)!.at - startedAt;
+    test.info().annotations.push({ type: "phone-transition", description: `${name}: flying ${flyingMs.toFixed(0)}ms, visible ${departedMs.toFixed(0)}ms, editor ready ${readyMs.toFixed(0)}ms, within 1px ${arrivedMs.toFixed(0)}ms` });
+    console.log(test.info().annotations.at(-1)!.description);
     // 더블 클릭해도 이력은 하나만 늘어난다.
     expect(await page.evaluate(() => window.__editPushes)).toBe(1);
   });
@@ -131,7 +155,7 @@ async function delayTemplateRecord(page: Page, delay: number) {
 }
 
 for (const [name, viewport] of Object.entries(viewports)) {
-  test(`${name}: 준비가 3초를 넘겨도 로딩 화면이 겹치지 않고 폰이 이어서 옮겨 간다`, async ({ page }) => {
+  test(`${name}: 준비가 3초를 넘기면 폰은 먼저 착지하고 편집기 모양의 준비 화면이 기다린다`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openModal(page);
     await delayTemplateRecord(page, 3_500);
@@ -149,11 +173,28 @@ for (const [name, viewport] of Object.entries(viewports)) {
     await page.mouse.click(viewport.width / 2, 40);
     await page.keyboard.press("Tab");
     expect(await leaked.jsonValue()).toEqual([]);
-    expect(await marks(page)).toEqual(["holding"]);
-    await expect.poll(() => marks(page)).toEqual(["holding", "measured", "moving", "revealed", "disposed"]);
+    expect(await marks(page)).toEqual(["flying", "waiting"]);
+    // 폰은 준비 화면의 폰 자리에 정확히 놓여 있다.
+    const gap = await page.evaluate(() => {
+      const held = document.querySelector("[data-phone-transition-phone]")!.getBoundingClientRect();
+      const slot = [...document.querySelectorAll("[data-phone-transition-scrim] [data-editor-skeleton-phone]")].map((element) => element.getBoundingClientRect()).find((rect) => rect.width > 0)!;
+      return Math.max(Math.abs(held.x - slot.x), Math.abs(held.y - slot.y), Math.abs(held.width - slot.width), Math.abs(held.height - slot.height));
+    });
+    expect(gap).toBeLessThanOrEqual(1);
+    const shots = process.env.PHONE_TRANSITION_SCREENSHOT_DIR;
+    if (shots) await page.screenshot({ path: `${shots}/${name}-skeleton.png` });
+    await expect.poll(async () => (await marks(page)).join()).toMatch(finished);
     await expectNoResidue(page);
     const samples = await page.evaluate(() => { window.__phoneSampling = false; return window.__phoneSamples!; });
     expect(samples.filter((sample) => sample.loading), "로딩 화면이 보인 프레임").toEqual([]);
+    expect(samples.filter((sample) => sample.state === "waiting" && sample.skeleton < 1), "준비 화면이 없는 대기 프레임").toEqual([]);
+    expect(samples.filter((sample) => sample.state && sample.slots > 0), "폰 자리 표시가 폰과 겹친 프레임").toEqual([]);
+    // 준비 화면은 한 번에 사라지지 않고, 다 걷힌 뒤에 폰을 바꾼다.
+    expect(samples.filter((sample) => sample.state === "arriving" && sample.skeleton > 0.05 && sample.skeleton < 0.95).length, "교차 표시 프레임").toBeGreaterThan(1);
+    expect(samples.filter((sample) => sample.state === "revealed" && sample.skeleton > 0.01), "준비 화면이 남은 채 바꾼 프레임").toEqual([]);
+    // 착지한 자리에서 교체가 끝날 때까지 폰이 움직이지 않는다.
+    const rest = samples.slice(samples.findIndex((sample) => sample.state === "waiting")).flatMap((sample) => sample.phones);
+    for (const key of ["x", "y", "width", "height"] as const) expect(Math.max(...rest.map((phone) => phone[key])) - Math.min(...rest.map((phone) => phone[key])), `착지 뒤 ${key} 변화`).toBeLessThanOrEqual(1);
     expect(samples.filter((sample) => sample.phones.length === 0), "폰이 없는 프레임").toEqual([]);
   });
 }
@@ -184,16 +225,16 @@ for (const [steps, label] of ["친구", "채팅목록", "채팅방", "프로필"
   });
 }
 
-test("움직임 줄이기에서는 이동 없이 바로 바꾼다", async ({ page }) => {
+test("움직임 줄이기에서는 이동 없이 자리를 옮겨 놓고 바로 바꾼다", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openModal(page);
   await startButton(page).click();
   await waitForEditorReady(page);
-  await expect.poll(() => marks(page)).toEqual(["holding", "measured", "revealed", "disposed"]);
+  await expect.poll(() => marks(page)).toEqual(["waiting", "revealed", "disposed"]);
   await expectNoResidue(page);
 });
 
-test("느린 이동은 400ms에 알리고 3초에 모달을 되돌려 다시 시작할 수 있다", async ({ page }) => {
+test("느린 이동은 잠시 뒤 알리고 3초에 모달을 되돌려 다시 시작할 수 있다", async ({ page }) => {
   const release = await holdEditorRoute(page);
   await openModal(page);
   await startButton(page).click();
@@ -213,7 +254,7 @@ test("이동을 기다리다 뒤로 가면 폰과 시작 요청을 함께 거둔
   const release = await holdEditorRoute(page);
   await openModal(page);
   await startButton(page).click();
-  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
   expect(await page.evaluate((key) => localStorage.getItem(key), payloadKey)).not.toBeNull();
   await page.goBack();
   await expectNoResidue(page);
@@ -229,7 +270,7 @@ for (const [name, finish] of Object.entries({
     const release = await holdEditorRoute(page);
     await openModal(page);
     await startButton(page).click();
-    await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+    await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
     await finish(page);
     await expectNoResidue(page);
     expect(await page.evaluate((key) => localStorage.getItem(key), payloadKey)).not.toBeNull();
@@ -245,7 +286,7 @@ test("이동을 기다리다 이전 문서로 돌아가도 시작 요청을 거�
   const release = await holdEditorRoute(page);
   await openModal(page);
   await startButton(page).click();
-  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/guide$/);
   expect(await page.evaluate((key) => localStorage.getItem(key), payloadKey)).toBeNull();
@@ -262,7 +303,7 @@ test("삭제된 템플릿의 오류 화면은 폰이 가리지 않는다", async
   await startButton(page).click();
   await expect(page.getByRole("heading", { name: "저장한 템플릿을 찾을 수 없습니다." })).toBeVisible();
   await expectNoResidue(page);
-  expect(await marks(page)).toEqual(["holding", "disposed"]);
+  expect((await marks(page)).join()).toMatch(/^flying,(waiting,)?disposed$/);
 });
 
 test("다른 탭이 편집 중이면 잠금 화면을 가리지 않는다", async ({ page, context }) => {
@@ -293,7 +334,7 @@ test("최근 작업이 있으면 새로 시작을 고른 뒤에만 폰을 옮긴
   expect(await marks(page)).toEqual([]);
   await page.getByRole("button", { name: "새로 시작" }).click();
   await waitForEditorReady(page);
-  await expect.poll(() => marks(page)).toEqual(["holding", "measured", "moving", "revealed", "disposed"]);
+  await expect.poll(async () => (await marks(page)).join()).toMatch(finished);
   await expectNoResidue(page);
 });
 
@@ -304,9 +345,9 @@ test("새로 시작한 뒤 이동을 기다리며 다시 눌러도 선택창이 
   const conflict = page.getByRole("dialog", { name: "최근 작업이 있어요" });
   await startButton(page).click();
   await page.getByRole("button", { name: "새로 시작" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
   await startButton(page).click();
-  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", "holding");
+  await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
   await expect(conflict).toHaveCount(0);
   await expectNoResidue(page);
   await startButton(page).click();

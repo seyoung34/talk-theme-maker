@@ -440,21 +440,30 @@
  */
 .tt-phone-transition-layer { position: fixed; inset: 0; z-index: 95; overflow: hidden; pointer-events: none; }
 .tt-phone-transition-layer:empty, .tt-phone-transition-status:empty { display: none; }
-/* Covers the page being left, the loading card and the editor mounting underneath, then clears while the phone travels. */
-[data-phone-transition-scrim] { position: absolute; inset: 0; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 160ms ease-out; }
-html:is([data-phone-transition="moving"], [data-phone-transition="revealed"]) [data-phone-transition-scrim] { opacity: 0; transition: opacity 280ms ease-out; }
+/*
+ * Fades in over the page being left and shows the editor skeleton (components/project/EditorSkeleton.tsx) until the editor is ready;
+ * phoneTransition.ts then fades it out over the real controls.
+ */
+/* 100vw: the page being left may show a classic scrollbar that /edit does not have, which would shift the measured phone slot. */
+[data-phone-transition-scrim] { position: absolute; inset: 0 auto 0 0; width: 100vw; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 240ms ease-out; }
+/* The travelling phone lands here, so the placeholder would be a second phone. */
+html[data-phone-transition] [data-editor-skeleton-phone] { visibility: hidden; }
 @keyframes tt-phone-scrim-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { [data-phone-transition-scrim] { animation: none; } }
 [data-phone-transition-box] { position: absolute; transform-origin: 0 0; will-change: transform; }
 [data-phone-transition-phone], [data-phone-transition-phone] * { animation: none !important; transition: none !important; }
 [data-phone-transition-source] { opacity: 0 !important; }
-.tt-phone-transition-status { position: fixed; z-index: 96; margin: 0; padding: 8px 14px; transform: translateX(-50%); border-radius: 999px; background: var(--tt-ink); color: var(--tt-on-ink); font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.tt-phone-transition-status, .tt-editor-loading-status { position: fixed; z-index: 96; top: max(18px, env(safe-area-inset-top)); left: 50%; margin: 0; padding: 8px 14px; transform: translateX(-50%); border-radius: 999px; background: var(--tt-ink); color: var(--tt-on-ink); font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; pointer-events: none; }
 /* The arriving phone must not move while it is measured. */
 html[data-phone-transition] [data-editor-entry] { animation: none; }
 html[data-phone-transition] :is([data-preview-frame], [data-editor-preview-area], [data-editor-sheet], [data-mobile-scaled-preview] > div, [data-mobile-scaled-preview] > div > div) { transition: none !important; }
-html:is([data-phone-transition="holding"], [data-phone-transition="measured"], [data-phone-transition="moving"]) [data-editor-entry] :is([data-preview-frame], .preview-selection-motion > [role="status"]) { opacity: 0; }
-/* The held phone and its short status are the loading screen. The loading card never shows with them. */
+html:is([data-phone-transition="flying"], [data-phone-transition="waiting"], [data-phone-transition="arriving"]) [data-editor-entry] :is([data-preview-frame], .preview-selection-motion > [role="status"]) { opacity: 0; }
+/* The transition layer already shows the same skeleton. A second one underneath would shine through while it fades. */
 html[data-phone-transition] [data-editor-loading] { visibility: hidden; }
+
+.tt-editor-skeleton-block { animation: tt-editor-skeleton-pulse 1.8s ease-in-out infinite; }
+@keyframes tt-editor-skeleton-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .tt-editor-skeleton-block { animation: none; } }
 
 .tt-ai-ready-callout { transform-origin: left 18px; animation: tt-ai-ready-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 .tt-ai-ready-callout[data-placement="below"] { transform-origin: right top; }
@@ -499,8 +508,8 @@ html[data-phone-transition] [data-editor-loading] { visibility: hidden; }
 :root { --tt-dvh: 100vh; }
 @supports (height: 100dvh) { :root { --tt-dvh: 100dvh; } }
 
-/* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. */
-html:has(.tt-edit-scroll), html:has(.tt-edit-scroll) body { overscroll-behavior-y: none; }
+/* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. `/template`에 숨겨 둔 준비 화면 원본(PhoneTransitionHost)은 편집기가 아니다. */
+html:has(.tt-edit-scroll:not([hidden] *)), html:has(.tt-edit-scroll:not([hidden] *)) body { overscroll-behavior-y: none; }
 
 .tt-display { font: var(--tt-type-display) var(--font-display); letter-spacing: -.035em; }
 .tt-h1 { font: var(--tt-type-h1) var(--font-display); letter-spacing: -.03em; }
