@@ -40,16 +40,12 @@ export function useCardThumbnails() {
       active.urls.push(url);
       setThumbnails((current) => ({ ...current, [key]: { url } }));
     };
-    void source.read().catch(() => undefined).then((stored) => {
+    void Promise.resolve().then(() => source.read()).catch(() => undefined).then((stored) => {
       if (stored) return show(stored);
       active.queue = active.queue.then(async () => {
-        if (signal.aborted) return;
-        show(await source.bake(signal).catch((error) => {
-          if (!signal.aborted) console.error(error);
-          return null;
-        }));
-      });
-    });
+        if (!signal.aborted) show(await source.bake(signal));
+      }).catch(() => show(null));
+    }).catch(() => show(null));
   }, []);
 
   return { thumbnails, request };

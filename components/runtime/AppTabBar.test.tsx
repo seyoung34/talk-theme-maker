@@ -16,7 +16,7 @@ function show(pathname: string, search = "", channel: AppChannel = "android-play
   return render(<AppChannelProvider initialChannel={channel}><AppTabBar /></AppChannelProvider>);
 }
 
-it.each([["/template", "", "AI 만들기"], ["/template", "tab=basic", "템플릿"], ["/template", "tab=ai", "AI 만들기"], ["/template", "tab=personal", "내 테마"], ["/account", "", "마이"]])("marks the current tab on %s?%s", (pathname, search, label) => {
+it.each([["/template", "", "AI 테마 생성"], ["/template", "tab=basic", "테마 템플릿"], ["/template", "tab=ai", "AI 테마 생성"], ["/template", "tab=personal", "내 템플릿"], ["/account", "", "마이"]])("marks the current tab on %s?%s", (pathname, search, label) => {
   show(pathname, search);
   expect(screen.getAllByRole("link")).toHaveLength(4);
   expect(screen.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");

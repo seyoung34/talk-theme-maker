@@ -58,6 +58,13 @@ it.each([403, 404, 500, new TypeError("CORS"), new TypeError("network")])("falls
   expect(fetcher.mock.calls.filter(([url]) => String(url).includes(`/files/${fixture.assets[0].path}`))).toHaveLength(1);
 });
 
+it("gallery previews skip valid signed URLs and use the same-origin file route", async () => {
+  const fetcher = setup();
+  await downloadAiJobResult("job", { proxyOnly: true });
+  expect(fetcher.mock.calls.every(([input]) => String(input).startsWith("/api/ai/jobs/"))).toBe(true);
+  expect(fetcher.mock.calls.some(([input]) => String(input).includes(`/files/${fixture.assets[0].path}`))).toBe(true);
+});
+
 it("skips all file requests on a hash cache hit", async () => {
   const fetcher = setup();
   cache.get.mockResolvedValueOnce(new Blob(["cached"]));

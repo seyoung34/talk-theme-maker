@@ -802,7 +802,7 @@ export default function TemplateGalleryClient() {
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => { if (pendingDelete) void deleteConfirmedTemplate(pendingDelete); }}
       />
-      <SiteHeader currentPath="/template" appTitle={{ theme: "템플릿", ai: "AI 만들기", personal: "내 테마" }[activeGalleryTab]} />
+      <SiteHeader currentPath="/template" appTitle={{ theme: "테마 템플릿", ai: "AI 테마 생성", personal: "내 템플릿" }[activeGalleryTab]} />
 
       <div className="grid gap-8 px-5 py-8 app:gap-6 app:px-4 app:py-4 mx-auto max-w-7xl md:px-8 md:py-10">
         <InAppBrowserNotice ready={isRecentWorkResolved} hasRecentWork={Boolean(recentWork)} />

@@ -5,6 +5,14 @@ import { GET, PATCH } from "./route";
 
 vi.mock("@/lib/billing/credits", () => ({ getCurrentUserOrNull: () => ({ id: "test" }) }));
 const from = vi.hoisted(() => vi.fn());
+it.each([["42703", 200], ["PGRST204", 200], ["42501", 500]] as const)("GET handles %s", async (code, status) => {
+  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ error: { code } }) };
+  from.mockReturnValueOnce(query);
+  const response = await GET();
+  expect(response.status).toBe(status);
+  if (response.ok) expect(await response.json()).toEqual({ platform: null });
+});
+
 vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => ({ from }) }));
 
 it("protects a learned preference until explicitly replaced", async () => {

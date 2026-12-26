@@ -3,9 +3,9 @@ import { Archive, CloudUpload, LayoutGrid, Palette } from "lucide-react";
 import { appThemeFileNotice } from "@/lib/runtime/appChannel";
 
 const steps = [
-  { icon: LayoutGrid, title: "고르기", body: "템플릿에서 마음에 드는 테마를 고르거나, AI 만들기에서 원하는 분위기를 적어 새로 만들어요." },
+  { icon: LayoutGrid, title: "고르기", body: "테마 템플릿에서 마음에 드는 테마를 고르거나, AI 테마 생성에서 원하는 분위기를 적어 새로 만들어요." },
   { icon: Palette, title: "꾸미기", body: "미리보기에서 바꾸고 싶은 곳을 누르면 배경, 색, 아이콘, 말풍선을 바꿀 수 있어요." },
-  { icon: CloudUpload, title: "저장", body: "··· → 계정에 저장 → 테마 저장을 눌러요. 저장한 테마는 내 테마 또는 마이 → 저장한 테마에서 확인할 수 있어요." },
+  { icon: CloudUpload, title: "저장", body: "··· → 계정에 저장 → 테마 저장을 눌러요. 저장한 테마는 내 템플릿 또는 마이 → 저장한 테마에서 확인할 수 있어요." },
   { icon: Archive, title: "파일은 어디서 받나요?", body: appThemeFileNotice },
 ];
 
