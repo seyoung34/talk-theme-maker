@@ -1,0 +1,54 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { GET } from "./route";
+import { GET as preview } from "./[id]/preview/route";
+
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), from: vi.fn(), resolve: vi.fn() }));
+vi.mock("@/lib/supabase/auth", () => ({ getCurrentAdmin: mocks.auth }));
+vi.mock("@/lib/supabase/server", () => ({ createAdminClient: () => ({ from: mocks.from }) }));
+vi.mock("@/lib/theme/export/asyncExportStatus", () => ({ resolveExportDownload: mocks.resolve }));
+
+const id = "01234567-1234-1234-1234-123456789abc";
+const request = new Request("https://example.org/api/admin/exports?platform=android&status=succeeded");
+const context = { params: Promise.resolve({ id }) };
+const row = { id, user_id: "12345678-private", status: "succeeded", platform: "android", file_name: "theme.apk", output_bytes: 20, error_code: null };
+const query = {
+  select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+  limit: vi.fn().mockResolvedValue({ data: [row] }), maybeSingle: vi.fn().mockResolvedValue({ data: row }),
+};
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.auth.mockResolvedValue({ configured: true, user: {}, profile: {} });
+  mocks.from.mockReturnValue(query);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it.each([401, 403])("blocks both routes before database reads (%i)", async status => {
+  mocks.auth.mockResolvedValue({ configured: true, user: status === 401 ? null : {}, profile: null });
+  expect((await GET(request)).status).toBe(status);
+  expect((await preview(request, context)).status).toBe(status);
+  expect(mocks.from).not.toHaveBeenCalled();
+});
+it("filters before limiting and abbreviates owner IDs", async () => {
+  expect(await (await GET(request)).json()).toEqual([{ ...row, user_id: "12345678", previewable: true }]);
+  expect(query.eq.mock.calls).toEqual([["platform", "android"], ["status", "succeeded"]]);
+  expect(query.order).toHaveBeenCalledWith("created_at", { ascending: false });
+  expect(query.limit).toHaveBeenCalledWith(50);
+});
+it("maps failed and expired jobs to unavailable", async () => {
+  query.maybeSingle.mockResolvedValueOnce({ data: { ...row, status: "failed" } });
+  expect((await preview(request, context)).status).toBe(410);
+  expect(mocks.resolve).not.toHaveBeenCalled();
+  mocks.resolve.mockResolvedValue({ kind: "expired" });
+  expect((await preview(request, context)).status).toBe(410);
+  expect(mocks.resolve).toHaveBeenCalledWith(row.user_id, id, row.platform);
+});
+it("streams privately and handles deletion after signing", async () => {
+  mocks.resolve.mockResolvedValue({ kind: "ready", downloadUrl: "https://example.org/private" });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(new Response("ok")).mockResolvedValueOnce(new Response("large", { headers: { "content-length": "40000000" } })));
+  expect((await preview(request, context)).status).toBe(410);
+  const response = await preview(request, context);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(await response.text()).toBe("ok");
+  expect((await preview(request, context)).status).toBe(413);
+});
