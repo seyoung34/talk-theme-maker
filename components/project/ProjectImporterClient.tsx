@@ -20,7 +20,6 @@ import { AnimatePresence } from "motion/react";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import { useExitFullscreenOnLeave } from "@/components/project/MobileFullscreenButton";
 import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowser";
-import type { PendingBubbleCopy } from "@/components/project/dialogs/BubbleCopyConfirmDialog";
 import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/components/project/dialogs/InitialTemplatePanels";
 import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
 import { persistEditorSession } from "@/components/project/editorSession";
@@ -48,6 +47,7 @@ import { useAiHistoryResume } from "@/components/project/hooks/useAiHistoryResum
 import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { useAutoColorActions } from "@/components/project/hooks/useAutoColorActions";
 import { removeDeniedSelections, useCatalogSelectionValidation, type DeniedSelection } from "@/components/project/hooks/useCatalogSelectionValidation";
+import { useDraftUndo } from "@/components/project/hooks/useDraftUndo";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useEditorExitGuard } from "@/components/project/hooks/useEditorExitGuard";
@@ -113,10 +113,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [drawerOpenRequest, setDrawerOpenRequest] = useState(0);
   // 첫 마운트의 기본 선택(자동 색 연동 등)은 초안이 처음부터 들고 시작한다. 부트스트랩이 초안을 채우면 그 값으로 통째로 바뀐다.
   const { draft, ensureSystemTemplateUploadsHydrated, getDraft, hydratePreviewUploads, hydrateSystemTemplateUploads, replaceDraft, runCommand, setCandidateSelections, setColors, setRemoteUploadRefs, setUploads } = useThemeDraft(createInitialThemeDraft("android", "basic"));
-  const { uploads, remoteUploadRefs, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX, bubbleDesigns, bubbleDecorationSources } = draft;
+  const { uploads, remoteUploadRefs, colors, candidateSelections, bubbleDesigns, bubbleDecorationSources } = draft;
   const [activeUserTemplate, setActiveUserTemplate] = useState<ActiveUserTemplate | null>(null);
   const [activeSystemTemplate, setActiveSystemTemplate] = useState<ActiveSystemTemplate | null>(null);
-  const { notice, setNotice, undoRef, clearAutoColorUndo, dismissNotice } = useEditorNotice(`${platform}|${templateId}|${activeSystemTemplate?.id ?? ""}|${activeUserTemplate?.id ?? ""}`);
+  const { notice, setNotice, announcement, announce, undoRef, clearAutoColorUndo, dismissNotice } = useEditorNotice(`${platform}|${templateId}|${activeSystemTemplate?.id ?? ""}|${activeUserTemplate?.id ?? ""}`);
   // 업로드 미리보기 blob URL은 여기서 한 번만 만들어 그룹 레일·편집 패널이 함께 쓴다.
   const uploadPreviewUrls = useUploadPreviewUrls(uploads);
   const applyDeniedCatalogSelections = useCallback((denied: DeniedSelection[], latest: ThemeDraft) => {
@@ -145,7 +145,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [liveBubblePreview, setLiveBubblePreview] = useState<{ role: ThemeResourceRole; edit: BubbleEditState } | null>(null);
   const loadReady = initialLoadState.status === "ready";
   const revalidateCatalogSelections = useCatalogSelectionValidation({ enabled: !isAdminMode && loadReady, platform, uploads, getDraft, apply: applyDeniedCatalogSelections, onDenied: noticeDeniedCatalogSelections });
-  const [pendingBubbleCopy, setPendingBubbleCopy] = useState<PendingBubbleCopy | null>(null);
   const viewportMode = useViewportMode();
   const activeTemplate = getThemeTemplate(templateId);
   const slots = useMemo(() => getThemeSlots(platform), [platform]);
@@ -172,7 +171,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [bodyStyleOpen, setBodyStyleOpen] = useState(false);
   const [bodyStyleInitialRole, setBodyStyleInitialRole] = useState<BubbleBodyRole | undefined>(undefined);
   const [bubbleBuilderOpen, setBubbleBuilderOpen] = useState(false);
-  const [bubbleRebuildOpen, setBubbleRebuildOpen] = useState(false);
   const [previewOutline, setPreviewOutline] = usePreviewSelectionOutline();
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const { uploadRequestTrackerRef, hasPendingMaterialization, hasPendingMaterializationReads, invalidatePendingSlotUpload, handleBubbleDecorationReadPendingChange, trackPendingSlotRead, blockWhileMaterializationPending, runPlatformBound, isMaterializationPending, handlePlatformSwitchBlocked } = useMaterializationTracker({ setNotice });
@@ -207,7 +205,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
     setSelectedSlotId(undefined);
     setLiveBubblePreview(null);
-    setPendingBubbleCopy(null);
     setBubbleBuilderOpen(false);
     setCandidateOpen(false);
     // 같은 템플릿에서 오갈 때마다 되풀이하지 않는다.
@@ -282,10 +279,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const selectedBubbleSlot = selectedSlot ? bubbleSlotFromRole(selectedSlot.role) : null;
   const selectedBubbleVariant = selectedSlot ? bubbleVariantFromRole(selectedSlot.role) : null;
   const selectedBubbleDesign = selectedSlot && selectedBubbleSlot ? getBubbleDesign(bubbleDesigns, selectedSlot.role, selectedBubbleSlot) : undefined;
-  const openBubbleBuilder = () => {
-    if (selectedBubbleDesign?.design.variants) setBubbleRebuildOpen(true);
-    else setBubbleBuilderOpen(true);
-  };
+  const openBubbleBuilder = () => setBubbleBuilderOpen(true);
   const adminAssets = useProjectAssetUploads({ platform, selectedSlot, setNotice });
   const { adminAssetsWithPreview } = adminAssets;
   const persistence = useTemplatePersistence({
@@ -342,6 +336,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     slots,
     templateId,
   });
+  // AI 적용은 초안을 통째로 바꾼다. 그 전에 띄운 실행 취소가 새 초안에 옛 값을 섞지 않게 만료시킨다.
+  const replaceDraftFromAi = useCallback((next: ThemeDraft) => { clearAutoColorUndo(); replaceDraft(next); }, [clearAutoColorUndo, replaceDraft]);
   const aiResultApply = useAiResultApply({
     staged: aiJob.staged,
     aiProject,
@@ -354,7 +350,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     getDraft,
     getRoleDraft,
     seedRoleDraft,
-    replaceDraft,
+    replaceDraft: replaceDraftFromAi,
     flushAutosave: session.flushAutosave,
   });
   // AI 이력으로 시작하면 결과를 적용할 때까지 로딩 화면을 유지한다. 먼저 열면 다른 테마가 잠깐 보인다.
@@ -373,7 +369,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       setSystemTemplateBundleId(null);
       setSourceSystemTemplateBundleId(null);
       if (aiHistoryStart?.replacesRecentWork) session.rebaseToLoadedDraft();
-      else setNotice({ tone: "info", message: "저장된 AI 생성 결과를 불러왔어요." });
       setAiHistoryStart(null);
       setInitialLoadState({ status: "ready" });
     },
@@ -392,8 +387,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const exitGuard = useEditorExitGuard({
     router,
     exitDestination: isAdminMode ? "/admin/templates" : "/template",
-    shouldConfirmExit: hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization,
-    hasUnsavedChanges,
+    // 자동 저장이 끝났거나 지금 저장하면 되는 편집은 묻지 않는다. 관리자 편집은 자동 저장이 없어 늘 묻는다.
+    forceConfirm: exportExitGuardActive || (isAdminMode && hasUnsavedChanges),
+    isAutosaveSettled: session.isAutosaveSettled,
     flushAutosave: session.flushAutosave,
     blockWhileMaterializationPending,
     hasPendingMaterializationReads,
@@ -481,7 +477,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
 
   // 작업 접수 전에는 결과물을 놓칠 수 있어 이탈을 경고한다. 큐에 들어간 Android 작업은 서버에서 계속 진행된다.
-  useUnsavedChangesWarning(hasUnsavedChanges || exportExitGuardActive || hasPendingMaterialization);
+  useUnsavedChangesWarning(!session.autosaveSettled || exportExitGuardActive || hasPendingMaterialization);
 
   useSelectedSlotHydration({ loadReady, selectedSlot, slots, remoteUploadRefs, hydrateSystemTemplateUploads });
   useEditorReadyAnalytics({ loadReady, activeSystemTemplate, activeUserTemplate, templateId, platform });
@@ -514,6 +510,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
   // 초안 변경 규칙은 `lib/theme/project/draftCommands`가 가진다. 여기서는 명령 하나를 부르고, 결과의 사실(`effects`)에 UI가 반응한다.
   const commandContext = (): DraftCommandContext => ({ slots, templateId, template: activeTemplate, platform, now: Date.now() });
+  const runWithUndo = useDraftUndo({ getDraft, replaceDraft, setNotice, undoRef, clearAutoColorUndo, announce, onRestored: () => setLiveBubblePreview(null) });
   const autoColorActions = useAutoColorActions({
     slots,
     templateId,
@@ -526,21 +523,16 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       mainBackgroundFile: autoColors.mainBackgroundFile,
       autoColorPending,
       contrastWarnings: autoColors.contrastWarnings,
+      paletteContext: autoColors.paletteContext,
       paletteErrors: { main: autoColors.imageColorPaletteError, chat: autoColors.chatImageColorPaletteError, bubble: autoColors.bubbleImageColorPaletteError, passcode: autoColors.passcodeImageColorPaletteError },
     },
-    getDraft,
-    setColors,
-    setCandidateSelections,
     runCommand,
     commandContext,
     setNotice,
-    undoRef,
+    runWithUndo,
     clearAutoColorUndo,
     setSelectedSlotId,
     pulseSelection: nav.pulseSelection,
-    revealSlot: nav.revealSlot,
-    focusSlot: nav.focusSlot,
-    setMobileSheetSnap,
     scheduleInteractionEvent,
     trackFirstValueReached,
   });
@@ -551,11 +543,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     platform,
     uploads,
     candidateSelections,
-    bubbleGeometry,
-    bubbleMarkers,
-    bubbleInsets,
-    bubbleStretch,
-    bubbleFlipX,
     selectedSlot,
     selectedBubbleSlot,
     adminAssets: adminAssetsWithPreview,
@@ -564,11 +551,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     commandContext,
     setNotice,
     clearAutoColorUndo,
+    runWithUndo,
     materialization: { uploadRequestTrackerRef, invalidatePendingSlotUpload, trackPendingSlotRead, runPlatformBound },
     navigation: { focusSlot: nav.focusSlot, revealSlot: nav.revealSlot },
     analytics: { scheduleInteractionEvent, trackFirstValueReached },
     effects: { onBackgroundSourceChanged: autoColorActions.notifyBackgroundSourceChanged, onLiveBubblePreviewReset: () => setLiveBubblePreview(null), showManualColorNotice: autoColorActions.showManualColorNotice },
-    setPendingBubbleCopy,
   });
 
   const openSaveDialog = () => {
@@ -610,6 +597,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (!current || isPlatformSwitchBusy()) throw new Error("busy");
     const next = await recolorBubbles(current, style, getChangedRecolorRoles(current, style), recolorRoles);
     if (getDraft() !== currentView) throw new Error("stale");
+    clearAutoColorUndo();
     seedRoleDraft(next); replaceDraft(projectDraftToPlatform(next, platform).draft);
     if (aiProject) {
       const baseline = { ...aiProject.baseline };
@@ -677,6 +665,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           initialSpec: selectedBubbleDesign?.design.variants ? undefined : selectedBubbleDesign,
           initialDecorationFiles: bubbleDecorationSources,
           onOpenChange: setBubbleBuilderOpen,
+          replacesExisting: Boolean(selectedBubbleDesign?.design.variants),
           onApply: mutations.applyBubbleDesign,
           onDecorationReadPendingChange: handleBubbleDecorationReadPendingChange,
         } : null}
@@ -687,8 +676,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           // 나가는 동안 새 테마가 열린다. 화면만 닫고 나가서 초안을 그대로 남긴다.
           onClose: () => { session.dismissAutosaveDecision(); exitGuard.leaveEditor(); },
         }}
-        bubbleCopy={{ pending: pendingBubbleCopy, onCancel: () => setPendingBubbleCopy(null), onConfirm: (copy) => { setPendingBubbleCopy(null); void mutations.copyBubbleToPair(copy.sourceSlot, copy.targetSlot); } }}
-        bubbleRebuild={{ open: bubbleRebuildOpen, onCancel: () => setBubbleRebuildOpen(false), onConfirm: () => { setBubbleRebuildOpen(false); setBubbleBuilderOpen(true); } }}
         unsavedNavigation={{ open: session.unsavedNavigation !== null, onCancel: session.cancelUnsavedNavigation, onConfirm: session.confirmUnsavedNavigation }}
         saveTemplate={{ open: saveDialogOpen, activeUserTemplate, mode: saveMode, name: saveName, onClose: () => setSaveDialogOpen(false), onModeChange: setSaveMode, onNameChange: setSaveName }}
         inAppGate={{
@@ -706,6 +693,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         blockWhileMaterializationPending={blockWhileMaterializationPending}
         persistRecoveryThenNavigate={session.persistRecoveryThenNavigate}
       />
+      <p aria-live="polite" className="sr-only">{announcement}</p>
       {/* 불러오는 동안에는 같은 자리에 로딩 안내가 있다. 알림은 끝난 뒤에 보이고, 닫힘 시간도 그때부터 센다. */}
       {initialLoadState.status !== "loading" && (!loadReady || viewportMode !== "desktop") ? (
         <div className={`pointer-events-none fixed left-1/2 z-[90] w-[min(92vw,460px)] -translate-x-1/2 ${loadReady && viewportMode === "mobile" && !mobileSheetRaised ? "top-20" : "top-3"}`}>

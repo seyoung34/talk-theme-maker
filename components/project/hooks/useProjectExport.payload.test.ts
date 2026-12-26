@@ -203,13 +203,14 @@ describe("useProjectExport - 용량 초과 표시", () => {
   });
 });
 
-it("uses saving-only start and insufficient-credit notices for the native UA", async () => {
+it("uses a saving-only insufficient-credit notice for the native UA", async () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android TalkThemeAndroid/1");
   mockExportResponse(402, { reason: "insufficient_credits" });
   const view = renderExport();
   await submitWithOpenDialog(view);
   const notices = view.setNotice.mock.calls.map(([notice]) => notice);
-  expect(notices).toContainEqual(expect.objectContaining({ tone: "info", message: expect.stringContaining("저장") }));
+  // 진행은 내보내기 창이 보여 주므로 시작 알림은 띄우지 않는다. 지난 알림만 걷는다.
+  expect(notices[0]).toBeNull();
   expect(notices).toContainEqual(expect.objectContaining({ tone: "error", message: expect.stringContaining("크레딧이 부족해") }));
-  for (const notice of notices) expect(notice.message).not.toMatch(/APK|다운로드|충전/);
+  for (const notice of notices.filter(Boolean)) expect(notice.message).not.toMatch(/APK|다운로드|충전/);
 });

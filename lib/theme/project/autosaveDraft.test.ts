@@ -87,6 +87,19 @@ describe("writeAutosaveDraft / readAutosaveDraft", () => {
     expect(await readAutosaveDraft("user")).toBeNull();
   });
 
+  it("기준 시각을 주면 이 탭이 확인한 레코드만 지우고 다른 탭의 레코드는 남긴다", async () => {
+    const first = await writeAutosaveDraft(createInput(), null);
+    if (first.status !== "saved") throw new Error("첫 저장이 실패했다");
+    const { updatedAt } = first.record;
+    expect(await clearAutosaveDraft("user", { expectedUpdatedAt: updatedAt - 1 })).toBe("stale");
+    expect(await clearAutosaveDraft("user", { expectedUpdatedAt: null })).toBe("stale");
+    expect((await readAutosaveDraft("user"))?.updatedAt).toBe(updatedAt);
+
+    expect(await clearAutosaveDraft("user", { expectedUpdatedAt: updatedAt })).toBe("cleared");
+    expect(await readAutosaveDraft("user")).toBeNull();
+    expect(await clearAutosaveDraft("user", { expectedUpdatedAt: updatedAt })).toBe("cleared");
+  });
+
   it("다시 저장하면 createdAt은 유지하고 updatedAt만 갱신한다", async () => {
     const first = await writeAutosaveDraft(createInput(), null);
     if (first.status !== "saved") throw new Error("첫 저장이 실패했다");

@@ -127,19 +127,24 @@ test.describe("모바일 편집기", () => {
     await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
     await page.getByRole("button", { name: "채팅방", exact: true }).click();
     await page.getByRole("button", { name: "말풍선", exact: true }).click();
-    page.once("dialog", async (dialog) => { expect(dialog.message()).toContain("다시 편집할 수 없습니다"); await dialog.dismiss(); });
-    await page.getByRole("button", { name: "나만의 말풍선 만들기" }).click();
-    await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeHidden();
-    const preserved = await page.evaluate(async () => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open("kakaotalk-theme-maker"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-      const record = await new Promise<{ bubbleDesigns: { bubble_me_1: { familyId: string } } }>((resolve, reject) => { const r = db.transaction("user-templates").objectStore("user-templates").get("engine-test"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-      db.close();
-      return record.bubbleDesigns.bubble_me_1.familyId;
-    });
-    expect(preserved).toBe("engine-test");
-    page.once("dialog", async (dialog) => { expect(dialog.message()).toContain("기존 말풍선은 유지됩니다"); await dialog.accept(); });
+    // 미리 묻지 않고 빌더를 연다. 적용하면 교체된다는 사실만 알리고, 적용하지 않으면 기존 말풍선이 남는다.
     await page.getByRole("button", { name: "나만의 말풍선 만들기" }).click();
     await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeVisible();
+    await expect(page.getByText("적용하면 지금 말풍선을 교체해요").first()).toBeVisible();
+    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeHidden();
+
+    // 저장본(`user-templates`)은 편집과 무관하게 그대로라 근거가 되지 않는다. 자동 맞춤이 덮지 않는 색을 하나 바꿔 자동 저장된 현재 초안을 읽는다.
+    await page.evaluate(() => (window as unknown as { __editorDebug: { setColorByRole: (role: string, value: string) => boolean } }).__editorDebug.setColorByRole("chat_send_button_color", "#123456"));
+    const readDraft = () => page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open("kakaotalk-theme-maker"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      const record = await new Promise<{ draft: { colors: Record<string, string>; uploads: Record<string, unknown[]>; bubbleDesigns: Record<string, { familyId: string }> } } | undefined>((resolve, reject) => { const r = db.transaction("editor-autosave-drafts").objectStore("editor-autosave-drafts").get("editor-autosave:user"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      db.close();
+      if (!record) return null;
+      const { colors, uploads, bubbleDesigns } = record.draft;
+      return { edited: Object.values(colors).includes("#123456"), uploads: Object.values(uploads).flat().length, designs: Object.values(bubbleDesigns).map((design) => design.familyId) };
+    });
+    await expect.poll(readDraft, { timeout: 20_000 }).toEqual({ edited: true, uploads: 0, designs: ["engine-test"] });
   });
   for (const width of [320, 412]) {
     test(`${width}px 색상 팝오버가 화면 안에 열리고 Escape로 닫힌다`, async ({ page }) => {
@@ -246,9 +251,9 @@ test.describe("모바일 편집기", () => {
       buffer: createSolidPng(16, 16, [90, 200, 140]),
     });
 
-    // 모바일 패널은 파일명을 노출하지 않는다. 선택 상태와 삭제 동작이 나타난 뒤 자동 저장까지 확인한다.
+    // 모바일 패널은 파일명을 노출하지 않는다. 선택된 업로드는 지울 수 없으므로 삭제 버튼 없이 선택 상태만 보인다.
     await expect(page.getByRole("button", { name: "업로드 이미지", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: "업로드 이미지 삭제" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "업로드 이미지 삭제" })).toHaveCount(0);
     await expectAutosaveSaved(page);
   });
 

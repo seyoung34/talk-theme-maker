@@ -61,9 +61,8 @@ test.describe("편집기 자동 저장", () => {
     await waitForEditorReady(page);
     await uploadSlotImage(page, uploaded);
 
-    // autosaveDebounceMs(2.5초)를 기다리지 않고 앱 내부 종료를 확정한다.
+    // autosaveDebounceMs(2.5초)를 기다리지 않고 종료한다. 묻지 않고 저장한 뒤 나간다.
     await page.getByRole("button", { name: "편집 종료" }).click();
-    await page.getByRole("button", { name: "편집 종료하기" }).click();
     await expect(page).toHaveURL(/\/template$/);
 
     await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
@@ -168,7 +167,6 @@ test.describe("편집기 자동 저장", () => {
     await expectAutosaveSaved(page);
 
     await page.getByRole("button", { name: "편집 종료" }).click();
-    await page.getByRole("button", { name: "편집 종료하기" }).click();
     await expect(page).toHaveURL(/\/template$/);
 
     await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
@@ -203,7 +201,6 @@ test.describe("편집기 자동 저장", () => {
     await uploadSlotImage(page, { name: "e2e-kept-recent.png", rgb: [40, 170, 120] });
     await expectAutosaveSaved(page);
     await page.getByRole("button", { name: "편집 종료" }).click();
-    await page.getByRole("button", { name: "편집 종료하기" }).click();
 
     await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
     await templateCard(page, "저장본 미리보기").click();
@@ -258,32 +255,38 @@ test.describe("이탈 히스토리", () => {
     await expect(page).not.toHaveURL(/\/edit$/);
   });
 
-  test("변경이 있는 상태에서 뒤로가기를 누르면 종료 확인을 띄우고, 취소 후 다시 눌러도 같은 확인을 다시 띄운다", async ({ page }) => {
+  test("저장이 끝난 변경은 뒤로가기에서 묻지 않고 나가며, 다시 뒤로가기를 눌러도 편집기로 돌아오지 않는다", async ({ page }) => {
     await page.goto("/template");
     await page.goto("/edit");
     await waitForEditorReady(page);
-    await uploadSlotImage(page, { name: "e2e-back-dirty.png", rgb: [200, 40, 120] });
+    await uploadSlotImage(page, { name: "e2e-back-saved.png", rgb: [200, 40, 120] });
     await expectAutosaveSaved(page);
 
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "편집을 종료할까요?" })).toBeVisible();
-
-    // 취소하면 /edit에 남고, 가드가 다시 장전되어 있어야 뒤로가기를 또 눌렀을 때 같은 동작이 반복된다.
-    await page.getByRole("button", { name: "편집 계속하기" }).click();
-    await expect(page).toHaveURL(/\/edit$/);
+    await expect(page).toHaveURL(/\/template$/);
+    await expect(page.getByRole("heading", { name: "편집을 종료할까요?" })).toHaveCount(0);
 
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "편집을 종료할까요?" })).toBeVisible();
+    await expect(page).not.toHaveURL(/\/edit$/);
+  });
 
-    await page.getByRole("button", { name: "편집 종료하기" }).click();
+  test("저장 전에 뒤로가기를 눌러도 묻지 않고 저장한 뒤 나간다", async ({ page }) => {
+    await page.goto("/template");
+    await page.goto("/edit");
+    await waitForEditorReady(page);
+    await uploadSlotImage(page, { name: "e2e-back-pending.png", rgb: [120, 40, 200] });
+
+    await page.goBack();
     await expect(page).toHaveURL(/\/template$/);
+    await page.getByRole("tab", { name: "내 템플릿", exact: true }).click();
+    await expect(templateCard(page, "최근 작업")).toBeVisible();
 
     await page.goBack();
     await expect(page).not.toHaveURL(/\/edit$/);
   });
 
   test("헤더의 편집 종료 버튼으로 나간 뒤 뒤로가기를 눌러도 편집기로 돌아오지 않는다", async ({ page }) => {
-    // navigateAfterExit()는 브라우저 뒤로가기를 거치지 않고 버튼 클릭으로 바로 호출된다. 가드
+    // 버튼 종료는 브라우저 뒤로가기를 거치지 않고 leaveEditor()를 바로 부른다. 가드
     // 엔트리를 소비한 적이 없는 경로라, popstate 분기만 고친 수정으로는 여기서 재현됐다.
     await page.goto("/template");
     await page.goto("/edit");
@@ -292,7 +295,6 @@ test.describe("이탈 히스토리", () => {
     await expectAutosaveSaved(page);
 
     await page.getByRole("button", { name: "편집 종료" }).click();
-    await page.getByRole("button", { name: "편집 종료하기" }).click();
     await expect(page).toHaveURL(/\/template$/);
 
     await page.goBack();
@@ -302,7 +304,7 @@ test.describe("이탈 히스토리", () => {
 
 /**
  * UX-002 / SQ-11 — 이탈 경고는 자동 저장이 있어도 유지한다. debounce 구간과 저장 실패가
- * 남아 있어 대체 관계가 아니다. 다만 **변경이 있을 때만** 등록돼야 한다.
+ * 남아 있어 대체 관계가 아니다. 다만 **저장되지 않은 변경이 있을 때만** 등록돼야 한다.
  */
 test.describe("이탈 경고", () => {
   test("빈 편집기를 떠날 때는 경고하지 않는다", async ({ page }) => {
@@ -325,21 +327,23 @@ test.describe("이탈 경고", () => {
     expect(dialogs).toEqual([]);
   });
 
-  test("편집한 내용이 있으면 떠나기 전에 경고한다", async ({ page }) => {
-    const dialogs: string[] = [];
-    page.on("dialog", (dialog) => {
-      dialogs.push(dialog.type());
-      void dialog.accept();
+  for (const { title, saved } of [{ title: "저장되지 않은 편집이 있으면 떠나기 전에 경고한다", saved: false }, { title: "편집이 자동 저장된 뒤에는 경고하지 않는다", saved: true }]) {
+    test(title, async ({ page }) => {
+      const dialogs: string[] = [];
+      page.on("dialog", (dialog) => {
+        dialogs.push(dialog.type());
+        void dialog.accept();
+      });
+
+      await page.goto("/edit");
+      await waitForEditorReady(page);
+      await uploadSlotImage(page, { name: "e2e-dirty.png", rgb: [10, 200, 40] });
+      if (saved) await expectAutosaveSaved(page);
+
+      await page.close({ runBeforeUnload: true });
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+
+      expect(dialogs).toEqual(saved ? [] : ["beforeunload"]);
     });
-
-    await page.goto("/edit");
-    await waitForEditorReady(page);
-    await uploadSlotImage(page, { name: "e2e-dirty.png", rgb: [10, 200, 40] });
-    await expectAutosaveSaved(page);
-
-    await page.close({ runBeforeUnload: true });
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-
-    expect(dialogs).toEqual(["beforeunload"]);
-  });
+  }
 });

@@ -98,7 +98,6 @@ export function useEditorSessionPersistence({
   const dismissAutosaveDecision = useCallback(() => setPendingAutosave(null), []);
 
   const handleAutosaveSaved = useCallback(() => {
-    setNotice((current) => current?.message === "이 템플릿을 변경하면 기존 최근 작업이 새 작업으로 교체됩니다." ? null : current);
     persistEditorSession(mode, {
       templateId,
       platform,
@@ -107,13 +106,13 @@ export function useEditorSessionPersistence({
       systemTemplateBundleId: systemTemplateBundleId ?? activeSystemTemplate?.bundleId,
       editMode: mode,
     });
-  }, [activeSystemTemplate, activeUserTemplate, mode, platform, setNotice, systemTemplateBundleId, templateId]);
+  }, [activeSystemTemplate, activeUserTemplate, mode, platform, systemTemplateBundleId, templateId]);
 
   // 활성 플랫폼은 변경 감지(draftSignature)에는 넣지 않지만, 새로고침 뒤에 같은 플랫폼으로 돌아오도록 자동 저장 시점에는 반영한다.
   // `plan` 항목은 결과를 불러올 때 앱이 스스로 덧붙이고 다시 열면 또 만든다. 편집으로 세면 AI 테마를 열어 보기만 해도 이전 최근 작업이 교체된다.
   const aiProjectSignature = useMemo(() => JSON.stringify(aiProject && { ...aiProject, thread: (aiProject.thread ?? []).filter((entry) => entry.kind !== "plan") }), [aiProject]);
   const autosaveSignature = roleDraft ? `${draftSignature}|${platform}` : draftSignature;
-  const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, flushAutosave, resetAutosave, rebaseAutosave } = useEditorAutosave({
+  const { status: autosaveStatus, lastSavedAt: autosaveSavedAt, message: autosaveMessage, settled: autosaveSettledOnDevice, isSettled: isAutosaveSettledOnDevice, flushAutosave, resetAutosave, rebaseAutosave } = useEditorAutosave({
     // 관리자 시스템 템플릿 편집은 자동저장하지 않고 명시적 저장만 허용한다.
     arm: isAdminMode ? { state: "pending" } : autosaveArm,
     mode,
@@ -124,6 +123,12 @@ export function useEditorSessionPersistence({
     })),
     onSaved: handleAutosaveSaved,
   });
+
+  // 지금 초안이 자동 저장 레코드와 같아 그냥 나가도 잃을 것이 없는가. 자동 저장이 돌지 않는 동안은 변경이 없을 때만 그렇다.
+  const usesAutosave = !isAdminMode && autosaveArm.state === "armed";
+  const autosaveSettled = usesAutosave ? autosaveSettledOnDevice : !hasUnsavedChanges;
+  /** 렌더를 기다리지 않는 `autosaveSettled`. 최신 렌더의 함수를 불러야 한다. */
+  const isAutosaveSettled = () => (usesAutosave ? isAutosaveSettledOnDevice() : !hasUnsavedChanges);
 
   // 저장 실패·다중 탭 충돌은 조용히 넘기면 사용자가 저장되고 있다고 오해한다.
   // 성공 알림과 같이 2.5초 만에 사라지면 자리를 비운 사이에 놓치므로 직접 닫을 때까지 남긴다.
@@ -136,9 +141,9 @@ export function useEditorSessionPersistence({
 
   // 다시 저장에 성공하면 걷는다. 스스로 사라지지 않으므로 띄운 쪽이 지워야 한다.
   // 다른 알림이 이미 덮었으면 건드리지 않도록 객체 동일성으로 확인한다.
-  // conflict는 새로고침 전까지 저장이 멈춘 상태라 여기서 해제되지 않는다.
+  // conflict는 저장이 멈춘 상태라 남긴다. 레코드가 정리돼 저장이 되살아나면(idle) 걷는다.
   useEffect(() => {
-    if (autosaveStatus !== "saved" || !autosaveNoticeRef.current) return;
+    if ((autosaveStatus !== "saved" && autosaveStatus !== "idle") || !autosaveNoticeRef.current) return;
     const restored = autosaveNoticeRef.current;
     autosaveNoticeRef.current = null;
     setNotice((current) => (current === restored ? null : current));
@@ -215,7 +220,7 @@ export function useEditorSessionPersistence({
   return {
     draftSignature, hasUnsavedChanges, markDraftSaved, resetBaseline, rebaseToLoadedDraft,
     armAutosave, requestAutosaveDecision, answerAutosaveDecision, dismissAutosaveDecision, pendingAutosave,
-    autosaveStatus, autosaveSavedAt, flushAutosave, resetAutosave, persistRecoveryThenNavigate,
+    autosaveStatus, autosaveSavedAt, autosaveSettled, isAutosaveSettled, flushAutosave, resetAutosave, persistRecoveryThenNavigate,
     unsavedNavigation, cancelUnsavedNavigation, confirmUnsavedNavigation,
   };
 }

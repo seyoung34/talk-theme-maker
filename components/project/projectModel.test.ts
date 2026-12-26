@@ -105,14 +105,13 @@ describe("색상 후보 선택 표시", () => {
     expect(Number.parseInt(palette[0].status, 10)).toBeGreaterThanOrEqual(2);
   });
 
-  it("세 팔레트는 불투명 RGB를 중복 없이 제공하고 추천색은 현재 색을 제외한다", () => {
+  it("내 테마와 무채색은 불투명 RGB를 중복 없이 제공한다", () => {
     const candidates = build({ [chatBackground.id]: "#80123456" });
-    for (const group of ["current", "neutral", "matching"] as const) {
+    for (const group of ["current", "neutral"] as const) {
       const values = candidates.filter((item) => item.paletteGroup === group).map((item) => item.colorValue!);
       expect(values.length).toBeGreaterThanOrEqual(group === "current" ? 1 : 6);
       expect(new Set(values).size).toBe(values.length);
       expect(values.every((value) => /^#[0-9A-F]{6}$/.test(value))).toBe(true);
-      if (group === "matching") expect(values).not.toContain("#123456");
     }
   });
 
@@ -327,17 +326,13 @@ describe("대비 보정 슬롯의 팔레트", () => {
     expect(paletteColors(unread, { [chatBackground.id]: "#1F2937" })).not.toContain("#1F2937");
   });
 
-  it("뉴트럴과 추천색에서도 같은 RGB 배경을 제외한다", () => {
+  it("무채색에서도 같은 RGB 배경을 제외한다", () => {
     for (const background of ["#80FFFFFF", "#40123456"]) {
       const candidates = buildSlotCandidates(unread, {}, { [chatBackground.id]: background, [unread.id]: "#802468AC" }, selections, "basic", template, slots);
-      for (const group of ["current", "neutral", "matching"] as const) {
+      for (const group of ["current", "neutral"] as const) {
         expect(candidates.filter((item) => item.paletteGroup === group).map((item) => item.colorValue)).not.toContain(`#${background.slice(3)}`);
       }
     }
-    const initial = buildSlotCandidates(unread, {}, { [chatBackground.id]: "#FFFFFF", [unread.id]: "#802468AC" }, selections, "basic", template, slots);
-    const matchingColor = initial.find((item) => item.paletteGroup === "matching")!.colorValue!;
-    const updated = buildSlotCandidates(unread, {}, { [chatBackground.id]: matchingColor, [unread.id]: "#802468AC" }, selections, "basic", template, slots);
-    expect(updated.filter((item) => item.paletteGroup === "matching").map((item) => item.colorValue)).not.toContain(matchingColor);
   });
 
   it("다른 색은 그대로 고를 수 있다", () => {

@@ -11,6 +11,7 @@ function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "androi
   const platformSlot = platformSlots.find((item) => role ? item.role === role : item.autoColorRecipe)!;
   const onSelectCandidate = vi.fn();
   const onColorChange = vi.fn();
+  const onApplyTone = vi.fn();
   const onApplyAutoColor = vi.fn();
   const onApplyAutoColorToAll = vi.fn();
   const view = render(<ProjectQuickEditPanel
@@ -18,6 +19,7 @@ function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "androi
     adminAssets={[]} hasMoreAdminAssets={false} isLoadingAdminAssets={false} allowTemplateAssetRemoval={false}
     templateId="basic" template={template} platform={platform} selectedBubbleSlot={null}
     fileInputRefs={{ current: {} }} onUpload={vi.fn()} onRemoveUpload={vi.fn()} onEditedUpload={vi.fn()}
+    paletteContext={{ slots: platformSlots, uploads: {}, selections: {}, colors: {}, templateId: "basic", template, imageBackedRoles: [] } as never} onApplyTone={onApplyTone}
     onColorChange={onColorChange} onUnlinkColor={vi.fn()} imageColorPalette={null} imageColorPaletteError={null}
     recommendedColor="#123456" isAutoColor={isAutoColor} canApplyAutoColor canApplyAutoColorToAll
     autoColorSummary={{ linked: 1, total: 3 }} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll}
@@ -25,13 +27,13 @@ function renderPanel(isAutoColor: boolean, platform: "android" | "ios" = "androi
     onGeometryChange={vi.fn()}
     onFlipXChange={vi.fn()} candidateOpen={false} onToggleCandidates={vi.fn()} onOpenBubbleBuilder={vi.fn()} onCopyBubbleToPair={vi.fn()}
   />);
-  return { onSelectCandidate, ...view, slot: platformSlot, onColorChange, onApplyAutoColor, onApplyAutoColorToAll };
+  return { onSelectCandidate, ...view, slot: platformSlot, onColorChange, onApplyTone, onApplyAutoColor, onApplyAutoColorToAll };
 }
 
 afterEach(cleanup);
 
 it("자동 상태에서도 모든 색상 컨트롤이 바로 보이며 조작 시 현재 색을 직접 지정한다", () => {
-  const { slot: targetSlot, onColorChange } = renderPanel(true);
+  const { slot: targetSlot, onColorChange, onApplyTone } = renderPanel(true);
   expect(screen.getByRole("radio", { name: "자동" })).toHaveAttribute("aria-checked", "true");
   expect(screen.queryByRole("button", { name: "색상 피커" })).toBeNull();
   expect(screen.queryByRole("button", { name: "고급 ▾" })).toBeNull();
@@ -41,16 +43,16 @@ it("자동 상태에서도 모든 색상 컨트롤이 바로 보이며 조작 �
   expect(screen.getByRole("spinbutton", { name: `${targetSlot.label} 투명도 퍼센트` })).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: `${targetSlot.label} 색상 선택 열기` }));
-  expect(onColorChange).toHaveBeenCalledWith(targetSlot, expect.any(String));
+  // 피커를 여는 것만으로는 자동이 풀리지 않는다.
+  expect(onColorChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: `${targetSlot.label} 색상 선택 열기` }));
 
   const swatch = screen.getAllByRole("button").find((button) => /^#[0-9A-F]{6}$/.test(button.getAttribute("aria-label") ?? ""));
   expect(swatch).toBeTruthy();
-  const swatchSpan = swatch!.querySelector("span");
-  expect(swatchSpan?.className).toContain("border-black/15");
-  expect(swatchSpan?.className).not.toContain("linear-gradient");
 
   fireEvent.click(swatch!);
-  expect(onColorChange).toHaveBeenCalledTimes(2);
+  expect(onColorChange).toHaveBeenCalledOnce();
+  expect(onApplyTone).not.toHaveBeenCalled();
 });
 
 it("직접 상태에서 자동 복귀와 전체 맞춤을 실행한다", () => {
@@ -113,6 +115,7 @@ it("background color mode reads auto-color state of the color slot, not of the i
     adminAssets={[]} hasMoreAdminAssets={false} isLoadingAdminAssets={false} allowTemplateAssetRemoval={false}
     templateId="basic" template={template} platform="android" selectedBubbleSlot={null}
     fileInputRefs={{ current: {} }} onUpload={vi.fn()} onRemoveUpload={vi.fn()} onEditedUpload={vi.fn()}
+    paletteContext={{ slots: platformSlots, uploads: {}, selections: {}, colors: {}, templateId: "basic", template, imageBackedRoles: [] } as never} onApplyTone={vi.fn()}
     onColorChange={vi.fn()} onUnlinkColor={vi.fn()} imageColorPalette={null} imageColorPaletteError={null}
     isAutoColor={false} canApplyAutoColor={false} canApplyAutoColorToAll
     onApplyAutoColor={onApplyAutoColor}

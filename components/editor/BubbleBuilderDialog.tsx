@@ -11,7 +11,7 @@ import { BubblePreview } from "./bubble-builder/BubblePreview";
 
 import { useBubbleBuilderEditor } from "./bubble-builder/useBubbleBuilderEditor";
 
-export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initialSpec, initialDecorationFiles, onApply, onDecorationReadPendingChange, active = true, ref, fill = false, onClose, closeOnApply = true, onCloseCancelled }: BubbleBuilderEditorProps) {
+export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initialSpec, initialDecorationFiles, replacesExisting = false, onApply, onDecorationReadPendingChange, active = true, ref, fill = false, onClose, closeOnApply = true, onCloseCancelled }: BubbleBuilderEditorProps) {
   const {
     spec,
     decorationUrls,
@@ -190,6 +190,8 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
 
   const errorNote = error ? <p className="rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-700" role="alert">{error}</p> : null;
 
+  const replaceNote = replacesExisting ? <p className="text-xs font-semibold text-tt-ink-muted">적용하면 지금 말풍선을 교체해요</p> : null;
+
   // 모바일은 꾸미기를 먼저 보여 주되, 각 항목은 이름으로 전환한다.
   const tabList = (
     <div className="grid grid-cols-2 border-b border-tt-line" role="tablist" aria-label="편집 항목">
@@ -247,8 +249,11 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
           </button>
         </header>
 
+        <div>
+        {replaceNote ? <div className="px-3 pt-1.5">{replaceNote}</div> : null}
         <div className="h-[min(27.0625rem,calc(100vw+3.5625rem))] min-h-0 px-2 py-1.5" data-testid="bubble-builder-preview-region">
           {preview}
+        </div>
         </div>
 
         <section className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-t border-tt-line bg-tt-surface" aria-label="말풍선 편집 설정">
@@ -278,7 +283,10 @@ export function BubbleBuilderEditor({ side, variant, slotLabel, platform, initia
             어느 슬롯에 적용되는지는 도움말 팝오버가 이미 문장으로 설명한다. 헤더에서 같은 말을
             한 줄 더 쓰지 않는다.
           */}
-          <h2 className="min-w-0 text-xl font-black text-tt-ink">나만의 말풍선 만들기</h2>
+          <div className="grid min-w-0 gap-1">
+            <h2 className="min-w-0 text-xl font-black text-tt-ink">나만의 말풍선 만들기</h2>
+            {replaceNote}
+          </div>
           <div className="flex shrink-0 items-center gap-1">
             {helpPopover}
             {closeButton}

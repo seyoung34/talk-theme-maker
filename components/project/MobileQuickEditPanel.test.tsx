@@ -68,6 +68,8 @@ function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
       bubbleColorAction={overrides.bubbleColorAction}
       slot={overrides.slot ?? tabIconSlot}
       slots={slots}
+      paletteContext={{ slots: slots, uploads: {}, selections: overrides.selections ?? selections, colors: overrides.colors ?? {}, templateId: "basic", template, imageBackedRoles: [] } as never}
+      onApplyTone={vi.fn()}
       uploads={{}}
       colors={overrides.colors ?? {}}
       selections={overrides.selections ?? selections}
@@ -222,11 +224,11 @@ it("기준 색 연동 스위치는 직접 색을 고정한 뒤 같은 기준으�
   cleanup();
 });
 
-it("뉴트럴과 어울리는 색 탭에서 선택해도 알파를 보존한다", () => {
+it("내 테마와 무채색 탭에서 선택해도 알파를 보존한다", () => {
   const slot = slots.find((item) => item.role === "chat_background_color")!;
   const onColorChange = vi.fn();
   renderPanel({ slot, colors: { [slot.id]: "#80123456" }, onColorChange });
-  for (const tab of ["뉴트럴", "어울리는 색"]) {
+  for (const tab of ["내 테마", "무채색"]) {
     fireEvent.click(screen.getByRole("button", { name: tab }));
     const swatch = screen.getAllByRole("button").find((button) => /^#[0-9A-F]{6}$/.test(button.getAttribute("aria-label") ?? ""))!;
     const color = swatch.getAttribute("aria-label")!;

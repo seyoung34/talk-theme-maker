@@ -11,7 +11,7 @@ type ThemeColorPickerProps = {
   label: string;
   onChange: (value: string) => void;
   children: ReactElement;
-  /** 스와치 첫 줄에 보일 현재 테마·어울리는 색. */
+  /** 스와치 첫 줄에 보일 내 테마 색. */
   suggestions?: readonly string[];
 };
 

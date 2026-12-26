@@ -3,6 +3,7 @@
 import { getResolvedColor, type SlotCandidateSelections, type SlotColors } from "@/components/project/projectModel";
 import type { ImageColorPalette } from "@/lib/theme/colorPalette";
 import { themeColorContrast } from "@/lib/theme/color";
+import { minimumIconContrast, minimumTextContrast } from "@/lib/theme/paletteRecommendation";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
@@ -14,7 +15,7 @@ export type SlotContrastWarning = {
   message: string;
 };
 
-type ContrastContext = {
+export type ContrastContext = {
   platform: ThemePlatform;
   slots: ThemeAssetSlot[];
   colors: SlotColors;
@@ -57,7 +58,8 @@ export function getSlotContrastWarning(slot: ThemeAssetSlot, context: ContrastCo
   };
 }
 
-function getMinimumContrastRatio(role: ThemeResourceRole) {
+/** 경고와 색 추천이 함께 쓰는 기준. 0이면 읽힘을 따지지 않는 색(바탕·테두리 등)이다. */
+export function getMinimumContrastRatio(role: ThemeResourceRole) {
   if (
     [
       "main_header_foreground_color",
@@ -70,7 +72,7 @@ function getMinimumContrastRatio(role: ThemeResourceRole) {
       "chat_unread_count_color",
       "passcode_color",
     ].includes(role)
-  ) return 4.5;
+  ) return minimumTextContrast;
 
   if (
     [
@@ -94,7 +96,7 @@ function getMinimumContrastRatio(role: ThemeResourceRole) {
       "passcode_keypad_pressed_color",
       "passcode_pattern_line_color",
     ].includes(role)
-  ) return 3;
+  ) return minimumIconContrast;
 
   if (
     [
@@ -104,12 +106,13 @@ function getMinimumContrastRatio(role: ThemeResourceRole) {
       "chat_send_button_color",
       "chat_send_highlighted_button_color",
     ].includes(role)
-  ) return 3;
+  ) return minimumIconContrast;
 
   return 0;
 }
 
-function getContrastBackground(role: ThemeResourceRole, context: ContrastContext) {
+/** 이 색이 놓이는(버튼은 그 위에 놓이는) 상대 색. 경고와 색 추천이 함께 쓴다. */
+export function getContrastBackground(role: ThemeResourceRole, context: ContrastContext) {
   if (["tab_light_banner_badge_background_color", "tab_banner_badge_background_color", "direct_share_button_color"].includes(role)) {
     return { color: "#FFFFFF", label: "흰색 텍스트" };
   }

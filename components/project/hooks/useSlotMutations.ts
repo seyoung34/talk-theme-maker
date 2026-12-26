@@ -2,7 +2,7 @@
 
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import type { ProjectNotice as Notice } from "@/components/project/editorTypes";
-import type { PendingBubbleCopy } from "@/components/project/dialogs/BubbleCopyConfirmDialog";
+import type { RunWithUndo } from "@/components/project/hooks/useDraftUndo";
 import {
   bubbleSlotFromRole,
   getSelectedCandidate,
@@ -16,7 +16,7 @@ import { buildCandidateSelectedParams } from "@/lib/analytics/assetKey";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { adminAssetToFile, type AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { getAdminCatalogUploadRef } from "@/lib/theme/assetCatalog/clientRef";
-import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
+import type { BubbleGeometry, ThemePlatform } from "@/lib/theme/types";
 import type { GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
@@ -33,11 +33,6 @@ export type SlotMutationsOptions = {
   platform: ThemePlatform;
   uploads: SlotUploads;
   candidateSelections: SlotCandidateSelections;
-  bubbleGeometry: Partial<Record<string, BubbleGeometry>>;
-  bubbleMarkers: Partial<Record<string, Markers>>;
-  bubbleInsets: Partial<Record<string, Insets>>;
-  bubbleStretch: Partial<Record<string, StretchPoint>>;
-  bubbleFlipX: Partial<Record<string, boolean>>;
   selectedSlot: ThemeAssetSlot | undefined;
   selectedBubbleSlot: ReturnType<typeof bubbleSlotFromRole>;
   adminAssets: AdminAssetCandidate[];
@@ -46,6 +41,7 @@ export type SlotMutationsOptions = {
   commandContext: () => DraftCommandContext;
   setNotice: Dispatch<SetStateAction<Notice | null>>;
   clearAutoColorUndo: (slotId?: string) => void;
+  runWithUndo: RunWithUndo;
   /** 파일 읽기·변환 추적. 같은 슬롯의 새 요청이 이전 요청을 대체한다. */
   materialization: {
     uploadRequestTrackerRef: MutableRefObject<ReturnType<typeof createLatestRequestTracker>>;
@@ -66,7 +62,6 @@ export type SlotMutationsOptions = {
     onLiveBubblePreviewReset: () => void;
     showManualColorNotice: (slot: ThemeAssetSlot) => void;
   };
-  setPendingBubbleCopy: Dispatch<SetStateAction<PendingBubbleCopy | null>>;
 };
 
 /**
@@ -78,13 +73,12 @@ export type SlotMutationsOptions = {
 export function useSlotMutations(options: SlotMutationsOptions) {
   const {
     slots, templateId, activeTemplate, platform, uploads, candidateSelections,
-    bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX,
     selectedSlot, selectedBubbleSlot, adminAssets,
-    getDraft, runCommand, commandContext, setNotice, clearAutoColorUndo,
+    getDraft, runCommand, commandContext, setNotice, clearAutoColorUndo, runWithUndo,
     materialization: { uploadRequestTrackerRef, invalidatePendingSlotUpload, trackPendingSlotRead, runPlatformBound },
     navigation: { focusSlot, revealSlot },
     analytics: { scheduleInteractionEvent, trackFirstValueReached },
-    effects, setPendingBubbleCopy,
+    effects,
   } = options;
 
   const reactToDraftEffects = (slot: ThemeAssetSlot, draftEffects: DraftCommandEffect[]) => {
@@ -182,8 +176,10 @@ export function useSlotMutations(options: SlotMutationsOptions) {
     }
 
     invalidatePendingSlotUpload(slot.id);
-    const result = runCommand({ type: "remove-upload", slotId: slot.id, ownerSlotId: plan.ownerSlotId, uploadId }, commandContext());
-    reactToDraftEffects(slot, result.effects);
+    runWithUndo("이미지를 삭제했어요", () => {
+      const result = runCommand({ type: "remove-upload", slotId: slot.id, ownerSlotId: plan.ownerSlotId, uploadId }, commandContext());
+      reactToDraftEffects(slot, result.effects);
+    });
     focusSlot(slot.id);
   };
 
@@ -235,8 +231,9 @@ export function useSlotMutations(options: SlotMutationsOptions) {
       }
 
       if (!uploadRequestTrackerRef.current.isCurrent(targetSlot.id, request)) return;
-      runCommand({ type: "copy-bubble-to-pair", sourceSlotId: sourceSlot.id, targetSlotId: targetSlot.id, plan }, commandContext());
-      setNotice({ tone: "success", message: `${targetSlot.label}에 같은 말풍선과 편집값을 적용했습니다.` });
+      runWithUndo(`${targetSlot.label}에 적용했어요`, () => {
+        runCommand({ type: "copy-bubble-to-pair", sourceSlotId: sourceSlot.id, targetSlotId: targetSlot.id, plan }, commandContext());
+      });
       scheduleInteractionEvent("bubble_edit_completed", sourceSlot, { edit_type: "copy_to_pair" });
     } catch (error) {
       if (!uploadRequestTrackerRef.current.isCurrent(targetSlot.id, request)) return;
@@ -244,21 +241,10 @@ export function useSlotMutations(options: SlotMutationsOptions) {
     }
   };
 
-  const requestBubbleCopyToPair = (sourceSlot: ThemeAssetSlot) => {
+  /** 묻지 않고 바로 적용한다. 대상에 편집값이 있어도 알림의 "실행 취소"로 되돌릴 수 있다. */
+  const copyBubbleToSlotPair = (sourceSlot: ThemeAssetSlot) => {
     const targetSlot = slots.find((slot) => slot.role === getBubblePairRole(sourceSlot.role));
     if (!targetSlot) return;
-    const targetHasOverrides = Boolean(
-      (uploads[targetSlot.id]?.length ?? 0) ||
-      bubbleGeometry[targetSlot.id] ||
-      bubbleMarkers[targetSlot.id] ||
-      bubbleInsets[targetSlot.id] ||
-      bubbleStretch[targetSlot.id] ||
-      bubbleFlipX[targetSlot.id],
-    );
-    if (targetHasOverrides) {
-      setPendingBubbleCopy({ sourceSlot, targetSlot });
-      return;
-    }
     void copyBubbleToPair(sourceSlot, targetSlot);
   };
 
@@ -302,23 +288,25 @@ export function useSlotMutations(options: SlotMutationsOptions) {
       setNotice({ tone: "error", message: "선택한 말풍선 슬롯과 생성 결과가 일치하지 않습니다." });
       return false;
     }
-    clearAutoColorUndo();
     invalidatePendingSlotUpload(selectedSlot.id);
-    runCommand({ type: "apply-bubble-design", slotId: selectedSlot.id, result, decorationFiles }, commandContext());
-    const warningSuffix = result.warnings.length ? ` ${result.warnings[0].message}` : "";
-    setNotice({ tone: result.warnings.length ? "warning" : "success", message: `${selectedSlot.label} 슬롯에 말풍선을 적용했습니다.${warningSuffix}` });
+    const warning = result.warnings[0]?.message;
+    runWithUndo({ tone: warning ? "warning" : "success", message: `${selectedSlot.label}에 적용했어요${warning ? `. ${warning}` : ""}` }, () => {
+      runCommand({ type: "apply-bubble-design", slotId: selectedSlot.id, result, decorationFiles }, commandContext());
+    });
     scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "builder" });
     return true;
   };
 
   const changeBubbleFlipX = (next: boolean) => {
     if (!selectedSlot) return;
+    clearAutoColorUndo(selectedSlot.id);
     runCommand({ type: "set-bubble-edit", slotId: selectedSlot.id, edit: { flipX: next } }, commandContext());
     scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "flip" });
   };
 
   const changeBubbleGeometry = (geometry: BubbleGeometry) => {
     if (!selectedSlot) return;
+    clearAutoColorUndo(selectedSlot.id);
     const result = runCommand({ type: "set-bubble-edit", slotId: selectedSlot.id, edit: { geometry } }, commandContext());
     reactToDraftEffects(selectedSlot, result.effects);
     scheduleInteractionEvent("bubble_edit_completed", selectedSlot, { edit_type: "geometry" });
@@ -331,7 +319,7 @@ export function useSlotMutations(options: SlotMutationsOptions) {
     removeUploadedSlotCandidate,
     selectCandidate,
     copyBubbleToPair,
-    requestBubbleCopyToPair,
+    copyBubbleToSlotPair,
     selectAdminAsset,
     applyBubbleDesign,
     changeBubbleFlipX,

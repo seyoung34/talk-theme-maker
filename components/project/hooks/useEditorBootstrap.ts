@@ -192,7 +192,6 @@ export function useEditorBootstrap({
               aiProject: recovery.aiProject ?? null,
             });
             setInitialLoadState({ status: "ready" });
-            setNotice({ tone: "success", message: "이전 내보내기 준비 작업을 복원했어요. 내용을 확인한 뒤 내보내세요." });
             onRecoveryRestored(recovery.exportOptions);
             // 복구 draft가 더 최신이므로 남아 있던 자동 저장 레코드는 낡은 상태다. 되살아나지 않게 지운다.
             await clearAutosaveDraft(mode).catch((clearError) => console.error(clearError));
@@ -499,9 +498,6 @@ export function useEditorBootstrap({
         if (active) {
           pendingStartRef.current = null;
           if (handoffId) commitTemplateStartHandoff(handoffId);
-        }
-        if (active && deferredReplacement) {
-          setNotice({ tone: "warning", message: "이 템플릿을 변경하면 기존 최근 작업이 새 작업으로 교체됩니다." });
         }
         if (!active) return;
         if (deferredReplacement) onAutosaveArmed(autosaveExpectedUpdatedAt, true);

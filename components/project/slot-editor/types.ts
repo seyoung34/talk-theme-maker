@@ -1,6 +1,7 @@
 import type { MutableRefObject } from "react";
 import type { AutoColorLinkSummary, BubbleEditState, SlotCandidateSelections, SlotColors, SlotUploads } from "@/components/project/projectModel";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
+import type { PaletteContext, TonePick } from "@/components/project/slotPalette";
 import type { AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import type { ImageColorPalette } from "@/lib/theme/colorPalette";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
@@ -14,6 +15,8 @@ export type SlotColorState = {
   contrastWarning?: SlotContrastWarning;
   imageColorPaletteError?: string | null;
   isAutoColor: boolean;
+  /** 테마 톤을 맞출 때 함께 바뀐 색이다. 직접 고른 색이 아니라 다음 톤도 따라간다. */
+  isToneColor?: boolean;
   canApplyAutoColor: boolean;
   onApplyAutoColor: () => void;
 };
@@ -53,6 +56,7 @@ export type SlotEditorSharedProps = {
   recommendedColor?: string;
   contrastWarning?: SlotContrastWarning;
   isAutoColor: boolean;
+  isToneColor?: boolean;
   canApplyAutoColor: boolean;
   canApplyAutoColorToAll: boolean;
   autoColorSummary: AutoColorLinkSummary;
@@ -63,6 +67,10 @@ export type SlotEditorSharedProps = {
   onEditedUpload: (slot: ThemeAssetSlot, file: File, editState: ImageEditState, sourceFile: File, target?: ImageEditTarget) => void;
   onRemoveUpload: (slot: ThemeAssetSlot, uploadId: string) => void;
   onColorChange: (slot: ThemeAssetSlot, value: string) => void;
+  /** 추천 색을 계산할 때 읽는 테마 상태. */
+  paletteContext: PaletteContext;
+  /** 추천 색을 골랐다. 이 슬롯과 함께 자동 색도 같은 톤으로 맞춘다. */
+  onApplyTone: (slot: ThemeAssetSlot, pick: TonePick) => void;
   /** 직접 지정을 해제해 기준 색 연동으로 되돌린다. */
   onUnlinkColor: (slot: ThemeAssetSlot) => void;
   onSelectCandidate: (slot: ThemeAssetSlot, candidateId: string) => void;

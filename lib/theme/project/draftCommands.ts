@@ -1,5 +1,5 @@
 import { isBackgroundNoticeRole, isBubbleImageRole } from "@/components/project/slotRoles";
-import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { autoMainPaletteCandidateId, autoToneCandidateId } from "@/lib/theme/autoColor";
 import type { GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
@@ -81,6 +81,8 @@ export type DraftCommand =
   | { type: "unlink-color"; slotId: string }
   /** 자동 색 연동. 단일 슬롯 맞춤과 일괄 맞춤이 같은 명령이다. */
   | { type: "apply-auto-colors"; values: Record<string, string> }
+  /** 고른 슬롯은 직접 색으로, 함께 맞춘 슬롯(`values`)은 톤 표시로 한 번에 쓴다. 어떤 슬롯을 넣을지는 호출부가 정한다. */
+  | { type: "apply-theme-tone"; slotId: string; value: string; values: Record<string, string> }
   | { type: "set-bubble-edit"; slotId: string; edit: BubbleEditPatch }
   | { type: "clear-bubble-edits"; slotId: string }
   | { type: "apply-bubble-design"; slotId: string; result: GeneratedBubbleDesign; decorationFiles: Partial<Record<string, File>> }
@@ -102,6 +104,11 @@ export type DraftCommandResult = {
   touchedRoles: ThemeResourceRole[];
   effects: DraftCommandEffect[];
 };
+
+/** 앱이 정한 색(배경 자동 맞춤·테마 톤)이라는 표시인가. 직접 색을 정하면 이 표시를 걷는다. */
+function isManagedColorSelection(selectedId: string | undefined) {
+  return selectedId === autoMainPaletteCandidateId || selectedId === autoToneCandidateId;
+}
 
 /** 값이 없으면 같은 객체를 돌려준다. 참조가 유지되어 하류 effect·메모가 다시 돌지 않는다. */
 export function omitSlotValue<T>(values: Partial<Record<string, T>>, slotId: string) {
@@ -388,7 +395,7 @@ export function applyDraftCommand(draft: ThemeDraft, command: DraftCommand, ctx:
       if (!slot) return unchanged(draft);
       const wasAuto = isSlotColorLinked(slot, draft.colors, draft.candidateSelections, ctx.templateId, ctx.template, ctx.slots);
       let next: ThemeDraft = { ...draft, colors: { ...draft.colors, [slot.id]: command.value } };
-      if (next.candidateSelections[slot.id] === autoMainPaletteCandidateId) {
+      if (isManagedColorSelection(next.candidateSelections[slot.id])) {
         next = { ...next, candidateSelections: { ...next.candidateSelections, [slot.id]: getSelectedCandidate(slot, {}, ctx.templateId, ctx.template)?.id } };
       }
       return withTouched(next, [slot.role], wasAuto ? ["color-unlinked-from-auto"] : []);
@@ -410,6 +417,20 @@ export function applyDraftCommand(draft: ThemeDraft, command: DraftCommand, ctx:
         candidateSelections[slot.id] = autoMainPaletteCandidateId;
       }
       return withTouched({ ...draft, colors, candidateSelections }, slots.map((slot) => slot.role));
+    }
+
+    case "apply-theme-tone": {
+      const picked = findSlot(command.slotId);
+      if (!picked) return unchanged(draft);
+      const { draft: withPicked } = applyDraftCommand(draft, { type: "set-color", slotId: picked.id, value: command.value }, ctx);
+      const slots = Object.keys(command.values).filter((slotId) => slotId !== picked.id).map(findSlot).filter((slot): slot is ThemeAssetSlot => Boolean(slot));
+      const colors = { ...withPicked.colors };
+      const candidateSelections = { ...withPicked.candidateSelections };
+      for (const slot of slots) {
+        colors[slot.id] = command.values[slot.id];
+        candidateSelections[slot.id] = autoToneCandidateId;
+      }
+      return withTouched({ ...withPicked, colors, candidateSelections }, [picked, ...slots].map((slot) => slot.role));
     }
 
     case "set-bubble-edit": {

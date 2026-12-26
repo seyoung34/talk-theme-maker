@@ -37,4 +37,14 @@ describe("ExitConfirmDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장하지 않고 종료" }));
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
+
+  it("자동 저장하지 않는 관리자 편집은 저장된다고 말하지 않고 버리고 나갈지 묻는다", () => {
+    const onDiscard = vi.fn();
+    const { container } = render(<ExitConfirmDialog autosaves={false} hasUnsavedChanges isExporting={false} isSaving={false} saveFailed={false} onCancel={vi.fn()} onConfirm={vi.fn()} onDiscard={onDiscard} />);
+
+    expect(container.textContent).toContain("지금 종료하면 최근 변경 사항이 사라져요.");
+    expect(container.textContent).not.toContain("자동 저장");
+    fireEvent.click(container.querySelector("button:last-of-type")!);
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+  });
 });

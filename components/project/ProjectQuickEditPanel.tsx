@@ -2,10 +2,10 @@
 
 import { BubbleSlotActions } from "./slot-editor/BubbleSlotActions";
 import { AdminAssetPlaceholderCard, CandidateCard, CandidateLoadMore, CandidateSkeletonCard } from "./slot-editor/CandidateCard";
+import { ColorPalettePanel } from "./slot-editor/ColorPalettePanel";
 import { ColorEditorCore, getThemeSwatchColors } from "./slot-editor/ColorEditorCore";
 import { useImageDropAndPaste, useSlotEditorViewport } from "./slot-editor/useImageDropAndPaste";
 
-import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { BackgroundSourceControls } from "@/components/project/slot-editor/BackgroundSourceControls";
 import { getSlotColorState } from "@/components/project/slot-editor/colorState";
 import type { SlotColorState, SlotEditorSharedProps } from "@/components/project/slot-editor/types";
@@ -15,6 +15,7 @@ import { SplashComposeControl } from "./SplashComposeControl";
 
 import { getCandidateLayoutKind } from "@/components/project/candidateLayout";
 import { getDefaultColor, getDerivedColorLink, getResolvedColor, isRemovableUploadCandidate, type SlotCandidate } from "@/components/project/projectModel";
+import { setThemeColorRgb } from "@/lib/theme/color";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { ImagePlus, LoaderCircle, Maximize2, Minimize2 } from "lucide-react";
@@ -54,7 +55,7 @@ function StandaloneQuickEditPanel({
     templateId, template, platform, fileInputRefs, onUpload, onRemoveUpload, onColorChange, onUnlinkColor, canApplyAutoColorToAll, autoColorSummary, onApplyAutoColorToAll,
     candidateOpen, onToggleCandidates, onLoadMoreAdminAssets,
   } = props;
-  const { recommendedColor, contrastWarning, isAutoColor, canApplyAutoColor, onApplyAutoColor } = colorState ?? getSlotColorState(props, slot, null);
+  const { recommendedColor, contrastWarning, isAutoColor, isToneColor, canApplyAutoColor, onApplyAutoColor } = colorState ?? getSlotColorState(props, slot, null);
   const controller = useSlotEditorController(slot, props, { onCandidateApplied });
   const { capabilities, candidates, removableUploadIds, selectedPickerCandidate, applyCandidate } = controller;
 
@@ -62,7 +63,10 @@ function StandaloneQuickEditPanel({
   const { dragActive, pasteFeedback, dropZoneProps } = useImageDropAndPaste({ slot, onFiles: onUpload, enabled });
   if (!slot) return null;
 
-  const candidatePicker = (
+  const resolvedColor = slot.kind === "color" ? getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template) : "";
+  const candidatePicker = slot.kind === "color" ? (
+    <ColorPalettePanel key={slot.id} density="desktop" slot={slot} value={resolvedColor} candidates={candidates} context={props.paletteContext} onPick={(rgb) => onColorChange(slot, setThemeColorRgb(resolvedColor, rgb))} onApplyTone={(pick) => props.onApplyTone(slot, pick)} />
+  ) : (
     <CandidatePicker
         slot={slot}
         candidates={candidates}
@@ -85,7 +89,7 @@ function StandaloneQuickEditPanel({
 
       <section className={`grid min-h-0 content-start gap-tt-4 ${slot.kind === "color" ? "" : "rounded-xl border border-[var(--tt-line)] bg-tt-surface p-tt-4 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"}`}>
         {slot.kind === "color" ? (
-          <ColorEditorCore density="desktop" slot={slot} platform={platform} value={getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template)} onChange={onColorChange} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} palette={candidatePicker} themeColors={getThemeSwatchColors(candidates)} />
+          <ColorEditorCore density="desktop" slot={slot} platform={platform} value={resolvedColor} onChange={onColorChange} recommendedColor={recommendedColor} contrastWarning={contrastWarning} isAutoColor={isAutoColor} isToneColor={isToneColor} canApplyAutoColor={canApplyAutoColor} canApplyAutoColorToAll={canApplyAutoColorToAll} autoColorSummary={autoColorSummary} onApplyAutoColor={onApplyAutoColor} onApplyAutoColorToAll={onApplyAutoColorToAll} derivedLink={getDerivedColorLink(slot, colors, selections, templateId, template, slots)} onRestoreDerivedLink={() => onUnlinkColor(slot)} palette={candidatePicker} themeColors={getThemeSwatchColors(candidates)} />
         ) : (
           <>
             {capabilities?.canComposeSplash ? <SplashComposeControl {...{ slot, slots, uploads, colors, selections, templateId, template, adminAssets, onUpload }} /> : null}
@@ -157,35 +161,27 @@ function CandidatePicker({
   isLoadingAdminAssets: boolean;
   onLoadMoreAdminAssets: () => void;
 }) {
-  type CandidateGroup = { key: SlotCandidate["source"] | "neutral" | "matching"; label: string; items: SlotCandidate[]; persistent?: boolean };
+  type CandidateGroup = { key: SlotCandidate["source"]; label: string; items: SlotCandidate[]; persistent?: boolean };
   const defaultCandidates = candidates.filter((candidate) => candidate.source === "default");
   const preferredSource = selectedCandidate?.source === "default"
-    ? slot.kind === "color" ? "palette" : "admin"
+    ? "admin"
     : selectedCandidate?.source;
   const groups: CandidateGroup[] = [
     {
       key: "admin" as const,
       label: "추천 에셋",
       items: [
-        ...(slot.kind === "color" ? [] : defaultCandidates),
+        ...defaultCandidates,
         ...candidates.filter((candidate) => candidate.source === "admin"),
       ],
-      persistent: slot.kind !== "color",
+      persistent: true,
     },
-    {
-      key: "palette" as const,
-      label: "현재 테마",
-      items: candidates.filter((candidate) => candidate.source === "palette" && candidate.paletteGroup === "current"),
-      persistent: slot.kind === "color",
-    },
-    { key: "neutral" as const, label: "뉴트럴", items: candidates.filter((candidate) => candidate.paletteGroup === "neutral"), persistent: slot.kind === "color" },
-    { key: "matching" as const, label: "어울리는 색", items: candidates.filter((candidate) => candidate.paletteGroup === "matching"), persistent: slot.kind === "color" },
     { key: "template" as const, label: "템플릿 에셋", items: candidates.filter((candidate) => candidate.source === "template") },
     { key: "upload" as const, label: "내 업로드", items: candidates.filter((candidate) => candidate.source === "upload") },
     { key: "creator" as const, label: "제작자 후보", items: candidates.filter((candidate) => candidate.source === "creator") },
-  ].filter((group) => (slot.kind !== "color" ? group.key !== "palette" && group.key !== "neutral" && group.key !== "matching" : group.key === "palette" || group.key === "neutral" || group.key === "matching") && (group.persistent || group.items.length > 0));
+  ].filter((group) => group.persistent || group.items.length > 0);
 
-  const preferredTab = slot.kind === "color" ? "palette" : preferredSource ?? groups[0]?.key;
+  const preferredTab = preferredSource ?? groups[0]?.key;
   const [activeTab, setActiveTab] = useState<CandidateGroup["key"] | undefined>(preferredTab);
 
   useEffect(() => {
@@ -196,18 +192,17 @@ function CandidatePicker({
 
   const activeGroup = groups.find((group) => group.key === activeTab) ?? groups[0];
   const layoutKind = getCandidateLayoutKind(slot);
-  const compactCapacity = layoutKind === "wallpaper" ? 6 : layoutKind === "color" ? 8 : 4;
+  const compactCapacity = layoutKind === "wallpaper" ? 6 : 4;
   const canToggle = isOpen || activeGroup.items.length > compactCapacity || (activeGroup.key === "admin" && hasMoreAdminAssets);
-  const collectionClassName = layoutKind === "color" ? "grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-3 p-1 lg:grid-cols-[repeat(auto-fill,minmax(48px,1fr))]" : isOpen
+  const collectionClassName = isOpen
     ? "flex flex-wrap gap-tt-2"
     : "flex max-h-60 flex-wrap gap-2 overflow-y-auto pb-1 pr-1 [scrollbar-color:var(--tt-ink-muted)_var(--tt-surface-quiet)] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-tt-ink-muted [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-tt-surface-quiet";
 
   return (
-    <Tooltip.Provider delayDuration={0}><section className={slot.kind === "color" ? "overflow-hidden" : "overflow-hidden rounded-xl border border-[var(--tt-line)] bg-tt-surface px-4 py-4 lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none"}>
+    <Tooltip.Provider delayDuration={0}><section className="overflow-hidden rounded-xl border border-[var(--tt-line)] bg-tt-surface px-4 py-4 lg:border-0 lg:bg-transparent lg:px-0 lg:shadow-none">
       <div className="flex items-start justify-between gap-3">
-        <div className={`relative flex min-w-0 flex-1 items-center gap-1 ${layoutKind === "color" ? "overflow-x-auto [&>button]:shrink-0" : "flex-wrap"}`}>
-          {slot.kind !== "color" ? <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2> : null}
-          {slot.kind === "color" && groups.length > 1 ? <SelectionIndicator activeKey={activeGroup.key} className="rounded-xl bg-tt-surface-quiet" /> : null}
+        <div className="relative flex min-w-0 flex-1 flex-wrap items-center gap-1">
+          <h2 className="mr-2 text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
           {groups.length > 1 && groups.map((group) => (
             <button
               key={group.key}
@@ -239,7 +234,7 @@ function CandidatePicker({
       </div>
 
       {activeGroup ? (
-        <div className={`relative mt-4 grid gap-3 ${layoutKind !== "color" && !isOpen && canToggle ? "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-2 after:bg-gradient-to-t after:from-black/[0.03] after:to-transparent" : ""}`}>
+        <div className={`relative mt-4 grid gap-3 ${!isOpen && canToggle ? "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-2 after:bg-gradient-to-t after:from-black/[0.03] after:to-transparent" : ""}`}>
           <div
             className={collectionClassName}
             aria-busy={activeGroup.key === "admin" && isLoadingAdminAssets}
