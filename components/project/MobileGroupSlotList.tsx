@@ -115,7 +115,7 @@ export function MobileGroupSlotList({
           </button>
 
           <MobileDisclosure open={pickerOpen}>
-            <div className="grid gap-0.5 pt-1.5">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 pt-1.5">
               {basicSlots.map((slot) => (
                 <MobileSlotOption
                   key={slot.id}
@@ -144,7 +144,7 @@ export function MobileGroupSlotList({
                     <ChevronDown size={14} className={`shrink-0 text-tt-ink-muted transition-transform ${advancedOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                   </button>
                   <MobileDisclosure open={advancedOpen}>
-                    <div className="grid gap-0.5 pt-1">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 pt-1">
                       {advancedSlots.map((slot) => (
                         <MobileSlotOption
                           key={slot.id}
@@ -177,7 +177,7 @@ export function MobileGroupSlotList({
                     <ChevronDown size={14} className={`shrink-0 text-tt-ink-muted transition-transform ${compatibilityOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                   </button>
                   <MobileDisclosure open={compatibilityOpen}>
-                    <div className="grid gap-0.5 pt-1">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5 pt-1">
                       <p className="px-2 pb-1 text-[11px] font-medium leading-relaxed text-tt-ink-soft">이전 Android 리소스와 개별 호환 출력을 점검할 때만 수정하세요.</p>
                       {compatibilitySlots.map((slot) => (
                         <MobileSlotOption
@@ -243,16 +243,16 @@ function MobileSlotOption({ allSlots, slot, selected, status, appliedTitle, warn
   }, [tooltipOpen]);
 
   return (
-    <div ref={containerRef} className="relative flex items-center">
+    <div ref={containerRef} className="relative flex min-w-0 items-center">
       <button
         type="button"
         className={`flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${selected ? "bg-[var(--tt-choice-slot-selected)] text-tt-ink" : "text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
         aria-pressed={selected}
         onClick={onSelect}
       >
-        <span className={`min-w-0 flex-1 truncate text-[12.5px] ${selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
+        <span title={displayLabel} className={`min-w-0 flex-1 truncate text-[12.5px] ${selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
         {badge ? <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-tt-ink-muted">{badge}</span> : null}
-        {linked ? <span className="shrink-0 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[11px] font-bold text-tt-ink-soft">자동</span> : null}
+        {linked ? <span className="shrink-0 whitespace-nowrap rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[11px] font-bold text-tt-ink-soft">자동</span> : null}
         {warning ? <AlertTriangle size={12} className="shrink-0 text-amber-600" aria-hidden="true" /> : null}
         {isColor ? (
           <span
@@ -261,7 +261,7 @@ function MobileSlotOption({ allSlots, slot, selected, status, appliedTitle, warn
             aria-hidden="true"
           />
         ) : (
-          <span className="shrink-0 truncate text-[11px] font-medium text-tt-ink-muted">{appliedTitle ?? status}</span>
+          <span className="max-w-[40%] min-w-0 shrink truncate text-[11px] font-medium text-tt-ink-muted">{appliedTitle ?? status}</span>
         )}
         {slot.note ? <span className="w-11 shrink-0" aria-hidden="true" /> : null}
       </button>
