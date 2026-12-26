@@ -24,6 +24,7 @@ import {
   friendBirthdayRows,
   previewAdBanner,
   previewBadgeColor,
+  previewLabels,
   previewScreenIds,
   previewScreenSize,
   previewTabs,
@@ -258,7 +259,7 @@ function drawTabBar(context: CanvasRenderingContext2D, visual: TemplatePreviewVi
     // 5개 모두 기본(비포커스) 아이콘을 쓴다. 포커스 아이콘을 채우지 않은 템플릿이 많아
     // 선택된 탭만 다른 그림으로 떨어지면 오히려 어긋나 보인다. 활성 표시는 투명도와
     // 라벨 굵기가 맡는다.
-    const icon = images.tabIcons[tab.key as keyof TabIconUrls] ?? null;
+    const icon = images.tabIcons[tab.key] ?? null;
     const iconSize = 20;
     const iconY = y + 5;
 
@@ -331,7 +332,7 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
     headerHeight,
     visual.mainHeaderColor,
     visual.mainHeaderForegroundColor,
-    "내 프로필",
+    previewLabels.myProfile,
     12,
     () => drawAvatar(context, headerPadX, headerHeight / 2 - 12, 24, images.profiles[0]),
     ["search", "user-plus", "gift", "settings"],
@@ -343,7 +344,7 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
   const chipHeight = 20;
   const friendChipWidth = 40;
   fillRoundRect(context, contentPadX, y, friendChipWidth, chipHeight, chipHeight / 2, visual.titleColor);
-  drawText(context, "친구", contentPadX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: visual.mainBackgroundColor, align: "center" });
+  drawText(context, previewLabels.friends, contentPadX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: visual.mainBackgroundColor, align: "center" });
 
   const recommendX = contentPadX + friendChipWidth + 6;
   context.save();
@@ -352,13 +353,13 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
   roundRect(context, recommendX, y, friendChipWidth, chipHeight, chipHeight / 2);
   context.stroke();
   context.restore();
-  drawText(context, "추천", recommendX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: visual.titleColor, align: "center" });
+  drawText(context, previewLabels.recommend, recommendX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: visual.titleColor, align: "center" });
 
   y += chipHeight + 8;
   drawAdBanner(context, y);
   y += adBannerHeight + 10;
 
-  drawText(context, "업데이트 프로필 12", contentPadX, y, { font: previewFont(700, 11), color: visual.sectionTitleColor });
+  drawText(context, previewLabels.updates, contentPadX, y, { font: previewFont(700, 11), color: visual.sectionTitleColor });
   y += 12;
 
   // 프로필 5개를 가로로 균등 배치
@@ -380,7 +381,7 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
   context.fillRect(contentPadX, y, W - contentPadX * 2, 1);
   y += 10;
 
-  drawText(context, "생일인 친구 4", contentPadX, y, { font: previewFont(700, 11), color: visual.sectionTitleColor });
+  drawText(context, previewLabels.birthdays, contentPadX, y, { font: previewFont(700, 11), color: visual.sectionTitleColor });
   y += 12;
 
   for (const row of friendBirthdayRows) {
@@ -398,7 +399,7 @@ function drawChatsScreen(context: CanvasRenderingContext2D, visual: TemplatePrev
   drawBackground(context, { x: 0, y: 0, width: W, height: H }, 0, visual.mainBackgroundColor, images.mainBackground);
 
   const headerHeight = 38;
-  drawHeader(context, headerHeight, visual.mainHeaderColor, visual.mainHeaderForegroundColor, "채팅", 13, undefined, ["search", "plus"]);
+  drawHeader(context, headerHeight, visual.mainHeaderColor, visual.mainHeaderForegroundColor, previewLabels.chats, 13, undefined, ["search", "plus"]);
 
   let y = headerHeight + 10;
   drawAdBanner(context, y);
@@ -627,8 +628,8 @@ function drawProfileScreen(context: CanvasRenderingContext2D, visual: TemplatePr
   const heroSize = 112;
   drawAvatar(context, W / 2 - heroSize / 2, centerY - heroSize / 2 - 16, heroSize, images.profiles[0]);
 
-  drawText(context, "내 프로필", W / 2, centerY + heroSize / 2 + 2, { font: previewFont(700, 13), color: visual.titleColor, align: "center" });
-  drawText(context, "기본 프로필 사진", W / 2, centerY + heroSize / 2 + 20, { font: previewFont(800, 9), color: visual.descriptionColor, align: "center" });
+  drawText(context, previewLabels.myProfile, W / 2, centerY + heroSize / 2 + 2, { font: previewFont(700, 13), color: visual.titleColor, align: "center" });
+  drawText(context, previewLabels.profilePhoto, W / 2, centerY + heroSize / 2 + 20, { font: previewFont(800, 9), color: visual.descriptionColor, align: "center" });
 }
 
 // ---------------------------------------------------------------- 아이콘

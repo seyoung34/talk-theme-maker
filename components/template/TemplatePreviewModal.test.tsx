@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRef, type ComponentProps } from "react";
-import { TemplatePreviewModal } from "./TemplateGalleryClient";
+import { TemplatePreviewModal } from "./TemplatePreviewModal";
 import { chatListPreviewRows, friendBirthdayRows } from "@/lib/theme/systemTemplates/previewScreenData";
 import { createRecordPreviewVisual, emptyPreviewRecord } from "./userTemplateVisual";
 

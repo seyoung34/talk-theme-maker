@@ -1,5 +1,6 @@
 "use client";
 
+import { editorChatRows, friendsBadge, previewAdBanner, previewBadgeColor, previewLabels, previewTabs, type PreviewTabKey } from "@/lib/theme/systemTemplates/previewScreenData";
 import { applyPlatformColorAlpha, applySplitAlpha, getPreviewColorRole, getSplitAlphaSourceRole } from "@/lib/theme/project/platformColor";
 import { Bell, CalendarCheck2, CalendarClock, ChevronRight, Cloud, Gamepad2, Gift, IdCard, ListPlus, MessageCirclePlus, PackageOpen, PawPrint, Percent, Radio, Scan, Search, Settings, Share2, Smile, Store, UserPlus } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
@@ -18,15 +19,6 @@ const friendRows = [
   { name: "미나미", sub: "야호", cta: "선물하기" },
   { name: "정원이", sub: "거제", cta: "선물하기" },
   { name: "김가영", sub: "신라공주", cta: "선물하기" },
-];
-
-const chatRows = [
-  { name: "수아", sub: "콜! 이따 6시에 보자 ㅎㅎ", time: "09:40" },
-  { name: "가족 단톡방", sub: "엄마: 저녁 몇 시에 올 거야?", time: "어제", badge: "5" },
-  { name: "정하늘", sub: "그 사진 봤어?? 완전 웃기다 ㅋㅋㅋ", time: "어제", badge: "1" },
-  { name: "동아리 모임", sub: "이번 주 토요일에 다 같이 모이자~", time: "어제", badge: "3" },
-  { name: "이준서", sub: "오늘 저녁에 시간 괜찮아?", time: "화요일" },
-  { name: "박서연", sub: "고마워 진짜ㅠㅠ 다음에 내가 살게", time: "월요일" },
 ];
 
 const moreFeatureItems = [
@@ -194,7 +186,7 @@ function FriendsScreen({
       >
         <AvatarCircle src={profileUrls[0]} size="h-6 w-8" />
         <strong className="block text-[13px] font-semibold" style={{ color: preview.headerForegroundColor }}>
-          내 프로필
+          {previewLabels.myProfile}
         </strong>
         <div className="flex items-center gap-3" style={{ color: preview.headerForegroundColor }}>
           <Search className="w-4 h-4" />
@@ -207,15 +199,15 @@ function FriendsScreen({
       <div className="px-4 pb-3 mt-2 overflow-hidden">
         <div className="grid h-full content-start gap-3 overflow-hidden px-0.5 pb-2">
           <div className="flex gap-2">
-            <Chip active backgroundColor={preview.titleColor} textColor={preview.mainBackgroundColor}>친구</Chip>
-            <Chip textColor={preview.titleColor}>추천</Chip>
+            <Chip active backgroundColor={preview.titleColor} textColor={preview.mainBackgroundColor}>{previewLabels.friends}</Chip>
+            <Chip textColor={preview.titleColor}>{previewLabels.recommend}</Chip>
           </div>
 
-          <div className="grid min-h-[60px] grid-cols-[64px_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label="카카오톡 광고 예시 영역">
-            <span className="grid h-12 w-16 place-items-center rounded-lg bg-[#e2e5e9] text-[9px] font-bold tracking-[0.08em] text-[#868e96]" aria-hidden="true">AD</span>
+          <div className="grid min-h-[60px] grid-cols-[64px_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label={previewAdBanner.ariaLabel}>
+            <span className="grid h-12 w-16 place-items-center rounded-lg bg-[#e2e5e9] text-[9px] font-bold tracking-[0.08em] text-[#868e96]" aria-hidden="true">{previewAdBanner.badge}</span>
             <span className="min-w-0">
-              <strong className="block truncate text-[12px] font-semibold text-[#343a40]">카카오톡 채널의 새로운 소식</strong>
-              <span className="mt-1 block truncate text-[10px] font-medium text-[#868e96]">테마와 무관한 광고 예시 영역입니다.</span>
+              <strong className="block truncate text-[12px] font-semibold text-[#343a40]">{previewAdBanner.title}</strong>
+              <span className="mt-1 block truncate text-[10px] font-medium text-[#868e96]">{previewAdBanner.description}</span>
             </span>
           </div>
 
@@ -228,12 +220,12 @@ function FriendsScreen({
             }}
           >
             <span className="text-[14px] font-semibold" style={{ color: preview.sectionTitleColor }}>
-              업데이트 프로필 12
+              {previewLabels.updates}
             </span>
           </button>
 
           <div className="grid grid-cols-5 gap-1 px-0.5">
-            {["내 프로필", "코끼리", "강아지", "고양이", "다람쥐"].map((name, index) => (
+            {[previewLabels.myProfile, "코끼리", "강아지", "고양이", "다람쥐"].map((name, index) => (
               <div key={name} className="grid min-w-0 justify-items-center gap-1.5">
                 <div className="relative">
                   <AvatarCircle src={profileUrls[index % profileUrls.length]} size="h-10 w-10" />
@@ -268,7 +260,7 @@ function FriendsScreen({
 
           <div className="grid gap-3 px-1">
             <SectionLabel
-              label="생일인 친구 4"
+              label={previewLabels.birthdays}
               color={preview.sectionTitleColor}
               selected={selectedSlotId === sectionTitleSlot?.id}
               onClick={() => sectionTitleSlot && onSelectSlot?.(sectionTitleSlot.id)}
@@ -347,7 +339,7 @@ function ChatsScreen({
         }}
       >
         <strong className="text-xl font-semibold tracking-[-0.03em]" style={{ color: preview.headerForegroundColor }}>
-          채팅
+          {previewLabels.chats}
         </strong>
         <div className="flex items-center gap-4" style={{ color: preview.headerForegroundColor }}>
           <Search className="w-5 h-5" />
@@ -365,8 +357,8 @@ function ChatsScreen({
               <BadgeSmall value="40" />
             </FilterPill>
             <FilterPill compact color={preview.titleColor}>
-              <strong className="text-[13px] font-semibold">친구</strong>
-              <BadgeSmall value="12" />
+              <strong className="text-[13px] font-semibold">{previewLabels.friends}</strong>
+              <BadgeSmall value={friendsBadge} />
             </FilterPill>
             <FilterPill compact color={preview.titleColor}>
               <ListPlus className="w-4 h-4" />
@@ -375,11 +367,11 @@ function ChatsScreen({
         </div>
 
         <div className="pl-4 pr-6">
-          <div className="grid min-h-[60px] grid-cols-[64px_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label="카카오톡 광고 예시 영역">
-            <span className="grid h-12 w-16 place-items-center rounded-lg bg-[#e2e5e9] text-[9px] font-bold tracking-[0.08em] text-[#868e96]" aria-hidden="true">AD</span>
+          <div className="grid min-h-[60px] grid-cols-[64px_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label={previewAdBanner.ariaLabel}>
+            <span className="grid h-12 w-16 place-items-center rounded-lg bg-[#e2e5e9] text-[9px] font-bold tracking-[0.08em] text-[#868e96]" aria-hidden="true">{previewAdBanner.badge}</span>
             <span className="min-w-0">
-              <strong className="block truncate text-[12px] font-semibold text-[#343a40]">카카오톡 채널의 새로운 소식</strong>
-              <span className="mt-1 block truncate text-[10px] font-medium text-[#868e96]">테마와 무관한 광고 예시 영역입니다.</span>
+              <strong className="block truncate text-[12px] font-semibold text-[#343a40]">{previewAdBanner.title}</strong>
+              <span className="mt-1 block truncate text-[10px] font-medium text-[#868e96]">{previewAdBanner.description}</span>
             </span>
           </div>
         </div>
@@ -387,7 +379,7 @@ function ChatsScreen({
 
 
         <div className="grid min-w-0 min-h-0 gap-0 px-4 overflow-hidden">
-          {chatRows.map((row, index) => (
+          {editorChatRows.map((row, index) => (
             <div
               key={`${row.name}-${index}`}
               role="button"
@@ -428,7 +420,7 @@ function ChatsScreen({
                   }}
                 >
                   <span className="line-clamp-1 text-[12px] font-medium leading-[1.3]" style={{ color: preview.paragraphColor }}>
-                    {row.sub}
+                    {row.message}
                   </span>
                 </button>
               </div>
@@ -436,7 +428,7 @@ function ChatsScreen({
                 <span className="text-[10px] font-medium" style={{ color: preview.paragraphColor }}>
                   {row.time}
                 </span>
-                {row.badge ? <UnreadBadge value={row.badge} /> : null}
+                {row.unread ? <UnreadBadge value={String(row.unread)} /> : null}
               </div>
             </div>
           ))}
@@ -480,7 +472,7 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
             <Scan className="size-5" aria-hidden="true" />
             <span className="relative">
               <Settings className="size-5" aria-hidden="true" />
-              <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[#ff6b37]" aria-hidden="true" />
+              <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full" style={{ backgroundColor: previewBadgeColor }} aria-hidden="true" />
             </span>
           </div>
         </button>
@@ -500,7 +492,7 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
             style={{ borderColor: hexToRgba(readableThemeForeground(chipColor), 0.22), color: preview.titleColor }}
             onClick={(event) => { event.stopPropagation(); if (slotByRole.main_title_color) onSelectSlot?.(slotByRole.main_title_color.id); }}
           >
-            지갑<span className="rounded-full bg-[#ff6b37] px-1 text-[9px] font-bold text-white">N</span>
+            지갑<span className="rounded-full px-1 text-[9px] font-bold text-white" style={{ backgroundColor: previewBadgeColor }}>N</span>
           </button>
         </div>
       </div>
@@ -539,7 +531,7 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
           </div>
         </div>
 
-        <div className="grid min-w-0 gap-2 rounded-xl bg-[#f1f3f5] px-3 py-2.5 shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label="카카오톡 광고 예시 영역">
+        <div className="grid min-w-0 gap-2 rounded-xl bg-[#f1f3f5] px-3 py-2.5 shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label={previewAdBanner.ariaLabel}>
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e2e5e9] text-[#868e96]"><Share2 className="size-4" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[#343a40]">바로 공유 · 자주 쓰는 대상을 빠르게 선택하세요</span>
@@ -549,14 +541,14 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
             <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-[#868e96]">새로운 테마 소식이 있습니다</span>
             <ChevronRight className="size-3.5 shrink-0 text-[#868e96]" aria-hidden="true" />
           </div>
-          <span className="text-[9px] font-medium text-[#868e96]">테마와 무관한 광고 예시 영역입니다.</span>
+          <span className="text-[9px] font-medium text-[#868e96]">{previewAdBanner.description}</span>
         </div>
 
-        <div className="grid min-h-[56px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label="카카오톡 광고 예시 영역">
-          <span className="grid h-10 w-14 place-items-center rounded-lg bg-[#e2e5e9] text-[8px] font-bold tracking-[0.08em] text-[#868e96]" aria-hidden="true">AD</span>
+        <div className="grid min-h-[56px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label={previewAdBanner.ariaLabel}>
+          <span className="grid h-10 w-14 place-items-center rounded-lg bg-[#e2e5e9] text-[8px] font-bold tracking-[0.08em] text-[#868e96]" aria-hidden="true">{previewAdBanner.badge}</span>
           <span className="min-w-0">
             <strong className="block truncate text-[11px] font-semibold text-[#343a40]">케이스티파이 NEW 리플 케이스</strong>
-            <span className="mt-0.5 block truncate text-[9px] font-medium text-[#868e96]">테마와 무관한 광고 예시 영역입니다.</span>
+            <span className="mt-0.5 block truncate text-[9px] font-medium text-[#868e96]">{previewAdBanner.description}</span>
           </span>
           <span className="shrink-0 rounded-lg border border-[#dee2e6] px-2 py-1 text-[9px] font-semibold text-[#495057]">구매하기</span>
         </div>
@@ -586,7 +578,7 @@ function MainBottomTabBar({
   urls,
   onSelectSlot,
 }: {
-  active: "friends" | "chats" | "now" | "shopping" | "more";
+  active: PreviewTabKey;
   selectedSlotId?: string;
   preview: MainPreviewPalette;
   slotByRole: Partial<Record<ThemeResourceRole, ThemeAssetSlot>>;
@@ -653,7 +645,7 @@ function BottomTabBar({
   tabBackgroundImageUrl,
   onSelectSlot,
 }: {
-  active: "friends" | "chats" | "now" | "shopping" | "more";
+  active: PreviewTabKey;
   selectedSlotId?: string;
   slotByRole: Partial<Record<ThemeResourceRole, ThemeAssetSlot>>;
   urls: RoleUrls;
@@ -681,11 +673,24 @@ function BottomTabBar({
         if (slotByRole.tab_background) onSelectSlot?.(slotByRole.tab_background.id);
       }}
     >
-      <TabAsset active={active === "friends"} label="친구" defaultUrl={urls.tab_icon_friends} focusedUrl={urls.tab_icon_friends_focused} slot={slotByRole.tab_icon_friends ?? slotByRole.tab_icon_friends_focused} selected={selectedSlotId === slotByRole.tab_icon_friends?.id || selectedSlotId === slotByRole.tab_icon_friends_focused?.id} badge="12" onSelectSlot={onSelectSlot} />
-      <TabAsset active={active === "chats"} label="채팅" defaultUrl={urls.tab_icon_chats} focusedUrl={urls.tab_icon_chats_focused} slot={slotByRole.tab_icon_chats ?? slotByRole.tab_icon_chats_focused} selected={selectedSlotId === slotByRole.tab_icon_chats?.id || selectedSlotId === slotByRole.tab_icon_chats_focused?.id} badge="8" onSelectSlot={onSelectSlot} />
-      <TabAsset active={active === "now"} label="Now" defaultUrl={urls.tab_icon_now} focusedUrl={urls.tab_icon_now_focused} slot={slotByRole.tab_icon_now ?? slotByRole.tab_icon_now_focused} selected={selectedSlotId === slotByRole.tab_icon_now?.id || selectedSlotId === slotByRole.tab_icon_now_focused?.id} onSelectSlot={onSelectSlot} />
-      <TabAsset active={active === "shopping"} label="쇼핑" defaultUrl={urls.tab_icon_shopping} focusedUrl={urls.tab_icon_shopping_focused} slot={slotByRole.tab_icon_shopping ?? slotByRole.tab_icon_shopping_focused} selected={selectedSlotId === slotByRole.tab_icon_shopping?.id || selectedSlotId === slotByRole.tab_icon_shopping_focused?.id} onSelectSlot={onSelectSlot} />
-      <TabAsset active={active === "more"} label="더보기" defaultUrl={urls.tab_icon_more} focusedUrl={urls.tab_icon_more_focused} slot={slotByRole.tab_icon_more ?? slotByRole.tab_icon_more_focused} selected={selectedSlotId === slotByRole.tab_icon_more?.id || selectedSlotId === slotByRole.tab_icon_more_focused?.id} dot onSelectSlot={onSelectSlot} />
+      {previewTabs.map(({ key, label, badge }) => {
+        const role = `tab_icon_${key}` as const;
+        const focusedRole = `tab_icon_${key}_focused` as const;
+        return (
+          <TabAsset
+            key={key}
+            active={active === key}
+            label={label}
+            defaultUrl={urls[role]}
+            focusedUrl={urls[focusedRole]}
+            slot={slotByRole[role] ?? slotByRole[focusedRole]}
+            selected={selectedSlotId === slotByRole[role]?.id || selectedSlotId === slotByRole[focusedRole]?.id}
+            badge={badge}
+            dot={key === "more"}
+            onSelectSlot={onSelectSlot}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -724,8 +729,8 @@ function TabAsset({
       <span className="relative grid h-9 w-9 place-items-center rounded-full">
         <span className="h-full w-full bg-center bg-no-repeat bg-contain" style={{ backgroundImage: `url(${active ? focusedUrl || defaultUrl || "" : defaultUrl || focusedUrl || ""})` }} />
       </span>
-      {badge ? <span className="absolute left-1/2 top-0 rounded-full bg-[#ff6b37] px-1.5 py-px text-[9px] font-bold text-white">{badge}</span> : null}
-      {dot ? <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full bg-[#ff6b37]" /> : null}
+      {badge ? <span className="absolute left-1/2 top-0 rounded-full px-1.5 py-px text-[9px] font-bold text-white" style={{ backgroundColor: previewBadgeColor }}>{badge}</span> : null}
+      {dot ? <span className="absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full " style={{ backgroundColor: previewBadgeColor }} /> : null}
     </button>
   );
 }
@@ -789,11 +794,11 @@ function FilterPill({
 }
 
 function BadgeSmall({ value }: { value: string }) {
-  return <span className="rounded-full bg-[#ff6b37] px-1 py-[3px] text-[11px] leading-none text-white">{value}</span>;
+  return <span className="rounded-full px-1 py-[3px] text-[11px] leading-none text-white" style={{ backgroundColor: previewBadgeColor }}>{value}</span>;
 }
 
 function UnreadBadge({ value }: { value: string }) {
-  return <span className="rounded-full bg-[#ff6b37] px-2 py-1 text-[10px] font-bold text-white">{value}</span>;
+  return <span className="rounded-full px-2 py-1 text-[10px] font-bold text-white" style={{ backgroundColor: previewBadgeColor }}>{value}</span>;
 }
 
 function SectionLabel({ label, color, selected, onClick }: { label: string; color: string; selected: boolean; onClick: () => void }) {
