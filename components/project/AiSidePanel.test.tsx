@@ -219,11 +219,16 @@ describe("AiSidePanel", () => {
     expect(track.mock.calls.filter(([name]) => name === "ai_result_applied")).toHaveLength(1);
     track.mockRestore();
   });
-  it.each(["safety", "engine", null] as const)("shows a concept-safe fallback only for generation failure %s", async kind => {
+  it.each(["safety", "engine", "network", null] as const)("shows a concept-safe fallback only for generation failure %s", async kind => {
     const { result } = renderHook(() => useAiJob({ enabled: false }));
     const aiJob = { ...result.current, error: "failed", generationFailure: kind ? { kind } : null, submittedRequest: { concept: "봄 고양이", createdAt: new Date().toISOString(), mode: "create" as const } };
-    const view = render(<AiSidePanel {...createProps()} aiJob={aiJob} />);
+    const view = render(<AiSidePanel {...createProps()} aiJob={{ ...aiJob, canRetry: true }} />);
     const link = screen.queryByRole("link", { name: "템플릿 둘러보기" });
+    const retry = screen.queryByRole("button", { name: "재시도" });
+    if (kind === "safety") {
+      expect(screen.getByText(/저작권이나 안전 정책.*템플릿을 직접 편집/)).toBeTruthy();
+      expect(retry).toBeNull();
+    } else if (kind) expect(retry).toBeTruthy();
     if (kind === null) expect(link).toBeNull();
     else {
       expect(link?.getAttribute("href")).toBe(kind === "safety" ? "/template" : "/template?concept=%EB%B4%84+%EA%B3%A0%EC%96%91%EC%9D%B4&from=ai_failure");
