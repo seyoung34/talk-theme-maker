@@ -164,7 +164,8 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     const state = await settledSnapshot(page);
     expect(state.platform).toBe("ios");
     // 구버전에서 한 활성 플랫폼 편집이 이긴다.
-    expect(Object.values(state.roleDraft?.colors ?? {})).toContain("#FF123456");
+    // iOS 채팅방 배경은 완전 불투명한 색의 알파 FF를 생략해 복원할 수 있다.
+    expect(state.roleDraft?.colors.chat_background_color).toMatch(/^#(?:FF)?123456$/);
     expect(overwritten.editedSlots).toBeGreaterThan(0);
     // 숨겨진 Android 전용 값이 보조 레코드에서 살아 돌아온다(iOS 값은 구버전의 최상위가 정본이라 구버전이 모르면 비어 있다).
     expect(state.roleDraft?.colors[androidOnlyRole]).toBe("#FF334455");
@@ -244,7 +245,7 @@ test.describe("roleDraft 보조 레코드: 구버전 덮어쓰기 뒤에도 숨�
     await openGalleryWithUserTemplate(page, "새로 시작할 템플릿");
     await templateCard(page, "새로 시작할 템플릿").click();
     await startButton(page).click();
-    await page.getByRole("button", { name: "새 테마로 시작" }).click();
+    await page.getByRole("button", { name: "선택한 내 템플릿 열기" }).click();
     await waitForEditorReady(page);
     expect(((await readAutosaveStore(page, sideKey)) as { roleDraft: { colors: Record<string, string> } }).roleDraft.colors[androidOnlyRole]).toBe("#FF334455");
 

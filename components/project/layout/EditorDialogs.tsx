@@ -70,6 +70,7 @@ export function EditorDialogs({
       {autosaveResume.record ? (
         <AutosaveResumeDialog
           record={autosaveResume.record}
+          selection={{ source: "ai" }}
           onResume={() => autosaveResume.onAnswer("resume")}
           onStartNew={() => autosaveResume.onAnswer("replace")}
           onClose={autosaveResume.onClose}

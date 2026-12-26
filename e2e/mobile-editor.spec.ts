@@ -11,6 +11,30 @@ import { createSolidPng } from "./fixtures/image";
  * 데스크톱 스펙이 담당한다.
  */
 test.describe("모바일 편집기", () => {
+  test("접힌 시트에서만 문서가 움직이고 프리뷰는 제자리에 남는다", async ({ page }) => {
+    await page.goto("/edit");
+    const preview = page.locator("[data-editor-preview-area]");
+    await expect(preview).toBeVisible();
+    // 진입 애니메이션이 끝난 뒤 스크롤 전후의 좌표를 비교한다.
+    await preview.evaluate(async (element) => {
+      await Promise.all(element.closest("[data-editor-entry]")!.getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)));
+    });
+    const top = (await preview.boundingBox())!.y;
+    await page.evaluate(() => window.scrollTo(0, 100));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(100);
+    expect((await preview.boundingBox())!.y).toBeCloseTo(top, 0);
+    await page.getByRole("button", { name: "편집 패널 펼치기" }).click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.setViewportSize({ width: 740, height: 390 });
+    await page.evaluate(() => window.scrollTo(0, 100));
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.getByRole("button", { name: "편집 패널 접기" }).click();
+    await page.evaluate(() => window.scrollTo(0, 100));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(100);
+  });
+
   test("비로그인 사용자에게 AI 입력을 보여주고 요청 시 로그인을 안내한다", async ({ page }) => {
     let jobs = 0;
     await page.route("**/api/ai/jobs", async (route) => { jobs += 1; await route.abort(); });

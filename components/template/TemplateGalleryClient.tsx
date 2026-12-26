@@ -97,6 +97,8 @@ type LoadedRecord = {
 };
 
 type PendingTemplateStart = {
+  displayName?: string;
+  historyUpdatedAt?: number;
   payload: ThemeStartPayload;
   analytics: { templateKey: string; templateSource: "base" | "system" | "user" | "ai"; platform: ThemePlatform };
   preferredSystemPlatform?: ThemePlatform;
@@ -569,6 +571,7 @@ export default function TemplateGalleryClient() {
     requestTemplateStart({
       screenId,
       payload: { templateId: template.id, platform },
+      displayName: template.name,
       analytics: { templateKey: template.id, templateSource: "base", platform },
     });
   };
@@ -579,6 +582,7 @@ export default function TemplateGalleryClient() {
     const source = userTemplateSourceRef.current;
     return {
       payload: { templateId: template.templateId, platform: startPlatform, userTemplateId: template.id, ...(useRoleStartPlatform ? { useRoleStartPlatform: true } : {}) },
+      displayName: template.name,
       analytics: { templateKey: "user_template", templateSource: "user", platform: startPlatform },
       revision: template.updatedAt,
       ...(source?.id === template.id ? { userRecord: source } : {}),
@@ -666,6 +670,8 @@ export default function TemplateGalleryClient() {
     requestTemplateStart({
       screenId,
       payload: { templateId: "basic", platform, editMode: "user", aiJobId: item.engineJobId },
+      displayName: aiHistoryTitle(item),
+      historyUpdatedAt: Date.parse(item.updatedAt),
       analytics: { templateKey: "ai_history", templateSource: "ai", platform },
     });
   }
@@ -687,6 +693,7 @@ export default function TemplateGalleryClient() {
     const bundleId = variant.bundleId ?? variant.id;
     return {
       payload: { templateId: variant.baseTemplateId, platform: variant.platform, systemTemplateId: variant.id, systemTemplateBundleId: bundleId, editMode: "user" },
+      displayName: item.title,
       analytics: { templateKey: `system:${bundleId}`, templateSource: "system", platform: variant.platform },
       revision: variant.updatedAt,
       ...(roleStart ? { preferredSystemPlatform: platform } : {}),
@@ -1018,6 +1025,12 @@ export default function TemplateGalleryClient() {
       {pendingTemplateStart && recentWork ? (
         <AutosaveResumeDialog
           record={recentWork}
+          selection={{
+            source: pendingTemplateStart.analytics.templateSource,
+            name: pendingTemplateStart.displayName,
+            platform: pendingTemplateStart.preferredSystemPlatform ?? pendingTemplateStart.analytics.platform,
+            savedAt: pendingTemplateStart.historyUpdatedAt ?? pendingTemplateStart.revision,
+          }}
           onResume={resumeFromDialog}
           onStartNew={startSelectedTemplate}
           onClose={cancelTemplateStart}
@@ -1026,6 +1039,7 @@ export default function TemplateGalleryClient() {
       {pendingAiSubmission && recentWork ? (
         <AutosaveResumeDialog
           record={recentWork}
+          selection={{ source: "generate", name: pendingAiSubmission.concept, platform: readLastPlatform() }}
           onResume={() => {
             pendingAiSubmission.resolve(false);
             setPendingAiSubmission(null);

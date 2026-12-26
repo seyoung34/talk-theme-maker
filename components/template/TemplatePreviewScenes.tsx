@@ -161,8 +161,7 @@ export function ProfileScreenPreview({ visual }: { visual: TemplatePreviewVisual
       style={{ backgroundColor: visual.mainBackgroundColor, backgroundImage: visual.mainBackgroundImage ? `url(${visual.mainBackgroundImage})` : undefined }}
     >
       <ScreenAvatar src={visual.profileImage} sizeClass="size-28" />
-      <strong className="text-[13px] font-bold" style={{ color: visual.titleColor }}>{previewLabels.myProfile}</strong>
-      <p className="text-[9px] font-black uppercase tracking-[0.1em]" style={{ color: visual.descriptionColor }}>{previewLabels.profilePhoto}</p>
+      <p className="text-[11px] font-bold" style={{ color: visual.descriptionColor }}>{previewLabels.profilePhoto}</p>
     </div>
   );
 }

@@ -95,7 +95,7 @@ test("새로 시작이 실패해 기본 템플릿으로 열어도 첫 편집 전
   await templateCard(page, templateName).click();
   await deleteTemplate(page);
   await startButton(page).click();
-  await page.getByRole("button", { name: "새 테마로 시작" }).click();
+  await page.getByRole("button", { name: "선택한 내 템플릿 열기" }).click();
   await page.getByRole("button", { name: "기본 템플릿으로 시작" }).click();
   await waitForEditorReady(page);
   // 자동 저장 debounce(2.5초)가 지나도 편집하지 않았으면 같은 레코드가 그대로 있어야 한다.

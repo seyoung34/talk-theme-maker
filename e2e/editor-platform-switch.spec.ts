@@ -154,7 +154,7 @@ test.describe("편집기 플랫폼 전환 (정본 투영 재선택)", () => {
     // `?aiJob` 직접 진입만 편집기 안에서 묻는다. 새 테마를 고르면 이전 작업의 숨은 값 없이 기본 정본에서 시작한다.
     await page.route("**/api/ai/jobs/**", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
     await page.goto("/edit?aiJob=missing");
-    await page.getByRole("button", { name: "새 테마로 시작" }).click();
+    await page.getByRole("button", { name: "요청한 AI 테마 열기" }).click();
     await expect(page.getByRole("heading", { name: "AI 테마를 불러오지 못했어요" })).toBeVisible();
     const state = await snapshot(page);
     expect(state.roleDraft?.colors[androidOnlyRole]).toBeUndefined();

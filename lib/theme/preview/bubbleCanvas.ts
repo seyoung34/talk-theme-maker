@@ -176,7 +176,7 @@ function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   });
 }
 
-function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+export function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
   const lines: string[] = [];
   for (const rawLine of String(text).split("\n")) {
     let line = "";

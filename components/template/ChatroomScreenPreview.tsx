@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { UserRound } from "lucide-react";
 import BubbleCanvasPreview from "@/components/preview/BubbleCanvasPreview";
 import { ChatroomHeader } from "@/components/preview/factory/chatroom/ChatroomHeader";
 import { ChatroomInputBarV2 } from "@/components/preview/factory/chatroom/ChatroomInputBar";
@@ -53,15 +52,9 @@ function ChatroomBubble({ visual, mine, variant, text, time, timeColor }: { visu
   const timeLabel = <span className="mb-0.5 text-[7px] font-medium" style={{ color: timeColor }}>{time}</span>;
   return (
     <div className={`flex items-end gap-1.5 ${mine ? "justify-end" : "justify-start"}`}>
-      {!mine ? (
-        <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--color-primary-container)]/55">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {visual.profileImage ? <img src={visual.profileImage} alt="" className="h-full w-full object-cover" /> : <UserRound className="size-1/2 text-[var(--color-on-primary-container)]" aria-hidden="true" />}
-        </span>
-      ) : null}
       {mine ? timeLabel : null}
       {image ? (
-        <BubbleCanvasPreview imageUrl={image} sourceName={sourceName} platform={visual.platform} slot={mine ? "me" : "you"} edit={edit} text={text} textColor={textColor} fillColor={fillColor} scale={0.24} className="shrink-0" />
+        <BubbleCanvasPreview imageUrl={image} sourceName={sourceName} platform={visual.platform} slot={mine ? "me" : "you"} edit={edit} text={text} textColor={textColor} fillColor={fillColor} scale={0.24} className="max-w-[calc(100%-1.75rem)] shrink-0 !h-auto" />
       ) : (
         <span
           className={`max-w-[68%] px-2.5 py-1.5 text-[11px] font-medium leading-snug ${mine ? "rounded-[14px] rounded-br-[4px]" : "rounded-[14px] rounded-bl-[4px]"}`}

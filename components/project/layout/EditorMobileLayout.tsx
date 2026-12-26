@@ -69,7 +69,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
   const aiPanelVisible = mobileSheetMode === "ai" && (mobileSheetSnap !== "collapsed" || mobileSheetDragging);
   const sectionRailVisible = !aiPanelVisible;
   return (
-    <div className="flex flex-col h-full min-h-0 overflow-hidden">
+    <div data-mobile-sheet-snap={mobileSheetSnap} className="flex flex-col h-full min-h-0 overflow-hidden">
       <MobileEditActionBar
         visible={!mobileSheetRaised}
         isAdminMode={isAdminMode}
