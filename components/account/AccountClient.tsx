@@ -12,6 +12,7 @@ import AccountCarousel from "@/components/account/AccountCarousel";
 import { AppAccountMenu } from "@/components/account/AppAccountMenu";
 import { EmptyPanel, ExportHistoryPanel, ListSkeleton } from "@/components/account/ExportHistoryPanel";
 import { usePendingExportPolling } from "@/components/account/usePendingExportPolling";
+import { PlatformSetting } from "./PlatformPreference";
 import type { AccountMeResponse, CreditLedgerEntryDto } from "@/lib/billing/apiTypes";
 import { creditLedgerFetchLimit, creditLedgerPageSize, describeCreditLedgerEntry, formatCreditLedgerAmount } from "@/lib/billing/creditLedger";
 import { chunkIntoPages } from "@/lib/shared/paging";
@@ -152,6 +153,7 @@ export default function AccountClient() {
                   <div className="min-w-0"><dt className="mb-1 tt-caption font-bold text-[var(--tt-ink-soft)]">이름</dt><dd className="truncate text-sm font-semibold sm:text-[15px]">{me.profile?.display_name || "이름 미설정"}</dd></div>
                   <div className="min-w-0"><dt className="mb-1 tt-caption font-bold text-[var(--tt-ink-soft)]">로그인 방식</dt><dd className="flex items-center gap-1.5 truncate text-sm font-semibold sm:text-[15px]">{provider} 계정</dd></div>
                   <div className="col-span-2 min-w-0"><dt className="mb-1 tt-caption font-bold text-[var(--tt-ink-soft)]">이메일</dt><dd className="tt-wrap text-sm font-semibold sm:text-[15px]" title={me.user.email || me.profile?.email || undefined}>{me.user.email || me.profile?.email || "등록된 이메일 없음"}</dd></div>
+                  <PlatformSetting key={me.user.id} />
                 </dl>
               ) : (
                 <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold leading-5 text-[var(--color-on-surface-variant)]">{isAndroidPlayApp ? "로그인하면 크레딧과 저장한 테마를 볼 수 있어요." : "로그인하면 크레딧과 받은 파일을 볼 수 있어요."}</p><Link href={`/login?returnTo=${encodeURIComponent(loginReturnTo)}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[var(--tt-link)] px-5 py-2.5 text-sm font-semibold text-[var(--tt-on-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]">로그인</Link></div>

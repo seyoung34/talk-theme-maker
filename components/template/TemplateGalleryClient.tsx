@@ -37,6 +37,7 @@ import type { ThemeStartPayload } from "@/lib/theme/templates";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
+import { usePreferredPlatform } from "@/components/account/PlatformPreference";
 import { readLastPlatform } from "@/components/project/lastPlatform";
 import { discardPendingTemplateStart } from "@/components/project/editorSession";
 import { watchStartAbandon } from "@/components/template/startAbandonWatch";
@@ -124,6 +125,7 @@ export default function TemplateGalleryClient() {
   const showAiPromptBar = true;
   const [aiLoginOpen, setAiLoginOpen] = useState(false);
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
+  const preferredPlatform = usePreferredPlatform();
   const { isAndroidPlayApp } = useAppChannel();
   // 주소가 탭의 단일 출처다. 웹 탭, 앱 하단 탭, 브라우저 뒤로가기가 모두 주소만 바꾼다.
   const galleryTab = parseGalleryTab(useSearchParams().get("tab"));
@@ -430,7 +432,7 @@ export default function TemplateGalleryClient() {
     autosaveAction?: ThemeStartPayload["autosaveAction"],
   ): Promise<boolean> => {
     const clickedAt = Date.now();
-    const platform = readLastPlatform();
+    const platform = preferredPlatform ?? readLastPlatform();
     if (!(await ensureConsent())) return false;
     const idempotencyKey = getAiIdempotencyKey(input.concept, input.files, AI_GENERATION_QUALITY, input.styleTemplateId);
     setIsSubmittingAiPrompt(true);
@@ -817,7 +819,7 @@ export default function TemplateGalleryClient() {
           <TemplateAiPromptBar
             templateSelection={templateSelection}
             initialConcept={initialAiConcept}
-            platform={readLastPlatform()}
+            platform={preferredPlatform ?? readLastPlatform()}
             busy={isSubmittingAiPrompt}
             error={aiPromptError}
             suggestions={activeGalleryTab === "theme" ? aiSuggestions : []}
@@ -868,7 +870,7 @@ export default function TemplateGalleryClient() {
               })}
               {visibleAiHistory.map((item) => {
                 const title = aiHistoryTitle(item);
-                const platform = readLastPlatform();
+                const platform = preferredPlatform ?? readLastPlatform();
                 const key = `ai:${item.engineJobId}|${item.latestRevision}|${platform}`;
                 // 모바일·데스크톱 자리 중 화면에 보이는 쪽만 뷰포트 진입을 알린다.
                 const visual = (
@@ -988,7 +990,7 @@ export default function TemplateGalleryClient() {
             if (aiModalSessionRef.current !== sessionId) return ok;
             if (ok) {
               trackAiInteraction("ai_prompt_submitted", {
-                platform: readLastPlatform(),
+                platform: preferredPlatform ?? readLastPlatform(),
                 has_references: input.files.length > 0,
                 reference_count: input.files.length,
                 template_key: targetTemplate.id,
@@ -1040,7 +1042,7 @@ export default function TemplateGalleryClient() {
       {pendingAiSubmission && recentWork ? (
         <AutosaveResumeDialog
           record={recentWork}
-          selection={{ source: "generate", name: pendingAiSubmission.concept, platform: readLastPlatform() }}
+          selection={{ source: "generate", name: pendingAiSubmission.concept, platform: preferredPlatform ?? readLastPlatform() }}
           onResume={() => {
             pendingAiSubmission.resolve(false);
             setPendingAiSubmission(null);

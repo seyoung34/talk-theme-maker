@@ -89,17 +89,19 @@ function getInstallSteps(result: ExportDownloadResult): string[] {
   ];
 }
 
-export function ExportInstallGuide(props: { result: ExportDownloadResult; onClose: () => void; deviceTypeOverride?: DeviceType; handoffOriginOverride?: string }) {
+export function ExportInstallGuide(props: { onGiftSwitch?: () => void; result: ExportDownloadResult; onClose: () => void; deviceTypeOverride?: DeviceType; handoffOriginOverride?: string }) {
   const { isAndroidPlayApp } = useAppChannel();
   return isAndroidPlayApp ? <p>{savedThemeMessage}</p> : <WebExportInstallGuide {...props} />;
 }
 function WebExportInstallGuide({
   result,
+  onGiftSwitch,
   onClose,
   deviceTypeOverride,
   handoffOriginOverride,
 }: {
   result: ExportDownloadResult;
+  onGiftSwitch?: () => void;
   onClose: () => void;
   deviceTypeOverride?: DeviceType;
   handoffOriginOverride?: string;
@@ -380,6 +382,12 @@ function WebExportInstallGuide({
           </>
         )}
       </section>
+      {onGiftSwitch && <div className="grid gap-2 text-center">
+        <button type="button" onClick={onGiftSwitch} className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] text-sm font-bold">
+          {result.platform === "android" ? "iPhone" : "Android"}용으로도 받기
+        </button>
+        <p className="tt-caption">같은 테마를 다른 기기 친구에게 바로 선물할 수 있어요.</p>
+      </div>}
     </div>
   );
 }

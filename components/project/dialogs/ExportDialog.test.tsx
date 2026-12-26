@@ -1,3 +1,4 @@
+import { AppChannelProvider } from "@/components/runtime/AppChannelProvider";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
@@ -51,10 +52,11 @@ it.each([[1, "테마 파일 받기"], [0, "크레딧 충전"]])("falls back to b
 });
 
 it("skips the format picker when iOS has a single format", () => {
-  render(<ExportDialog isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
+  render(<ExportDialog onGiftSwitch={vi.fn()} isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
     platform="ios" exportMode="ktheme" exportName="Theme" progressStep={0} elapsedSeconds={0}
     accountState={null} isAccountLoading={false} onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()}
     onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Android로 전환" })).toBeTruthy();
   expect(screen.queryByRole("radiogroup")).toBeNull();
 });
 
@@ -68,4 +70,20 @@ it("keeps queued exports running when the dialog is closed without offering canc
   expect(screen.getByText(/닫아도 계속 만들어요/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "닫기" }));
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])("offers gift switching only on web, completed=%s", completed => {
+  const switchDevice = vi.fn();
+  const dialog = <ExportDialog isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null}
+    downloadResult={completed ? { platform: "android", mode: "apk", fileName: "theme.apk" } : null}
+    platform="android" exportMode="apk" exportName="Theme" progressStep={0} elapsedSeconds={0}
+    accountState={null} isAccountLoading={false} onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()}
+    onGiftSwitch={switchDevice} onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} />;
+  const name = completed ? "iPhone용으로도 받기" : "iPhone으로 전환";
+  const web = render(dialog);
+  fireEvent.click(screen.getByRole("button", { name }));
+  expect(switchDevice).toHaveBeenCalledOnce();
+  web.unmount();
+  render(<AppChannelProvider initialChannel="android-play">{dialog}</AppChannelProvider>);
+  expect(screen.queryByRole("button", { name })).toBeNull();
 });
