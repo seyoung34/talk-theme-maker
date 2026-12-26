@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { openGalleryWithUserTemplate, templateCard } from "./fixtures/gallery";
+import { openGalleryWithUserTemplate, startButton, templateCard } from "./fixtures/gallery";
 import { expect, test } from "./fixtures/test";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -55,7 +55,7 @@ for (const [viewportName, viewport] of Object.entries(viewports)) {
       const shots = process.env.FIRST_FRAME_SCREENSHOT_DIR;
       if (shots) await page.screenshot({ path: `${shots}/${viewportName}-${screen.steps}-modal.png` });
 
-      await dialog.getByRole("button", { name: "Android 편집 계속하기" }).click();
+      await startButton(page).click();
       await expect(page).toHaveURL(/\/edit$/);
       const readReady = () => page.evaluate(() => performance.getEntriesByName("tt-edit-preview-ready").map((entry) => (entry as PerformanceMark).detail as ReadyDetail));
       await expect.poll(async () => (await readReady()).length).toBe(1);

@@ -22,7 +22,7 @@ export type ProjectNotice = {
    * "왜 안 되는지"만 알려 주고 끝내면 사용자가 직접 길을 찾아야 한다. 막다른 길이 될 수 있는
    * 알림은 그 자리에서 갈 곳을 준다.
    *
-   * 자동 닫힘 시간이 지정되지 않은 행동 알림은 사용자가 닫을 때까지 남는다.
+   * 읽고 누를 시간이 필요하므로 행동이 없는 알림보다 오래(6초) 남는다.
    */
   action?: { label: string; onAct: () => void };
 };
@@ -59,6 +59,8 @@ export type InitialLoadState = {
   detail?: string;
   current?: number;
   total?: number;
+  /** AI 이력을 열지 못했다. 다른 템플릿으로 대신 열지 않고 다시 시도하거나 내 테마로 돌아가게 한다. */
+  source?: "ai";
 };
 
 /**

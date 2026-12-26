@@ -1,5 +1,7 @@
+import type { BubbleEditState } from "@/lib/theme/project/state";
 import { getResolvedAssetUrl, getResolvedColor, getSelectedCandidate, getSelectedSharedSlotEntry, isImageSlotDisabled } from "@/lib/theme/project/state";
 import { getPreviewColorRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
+import { withThemeColorAlpha } from "@/lib/theme/color";
 import { getThemeAssetSignedUrls } from "@/lib/theme/remoteAssets";
 import { previewUrlOf } from "@/lib/theme/assetCatalog/previewUrl";
 import type { RemoteSlotUploads, SystemTemplateSummary } from "@/lib/theme/systemTemplates/types";
@@ -48,14 +50,27 @@ export type TemplatePreviewVisual = {
   friendBubbleInsets2?: Insets;
   friendBubbleMarkers2?: Markers;
   friendBubbleFlipX2?: boolean;
+  /**
+   * 말풍선 원본의 파일명. 주소가 blob URL이면 이름이 없어 `.9.png`인지 알 수 없다.
+   * 이름을 모르면 1px 마커가 그림으로 남고 9-slice 좌표도 어긋난다. 원격 주소는 경로로 판정하므로 비워 둔다.
+   */
+  myBubbleSourceName?: string;
+  friendBubbleSourceName?: string;
+  myBubbleSourceName2?: string;
+  friendBubbleSourceName2?: string;
+  chatInput: ChatInputColors;
   profileImage?: string;
   // 채팅목록탭 헤더/리스트 미리보기용
   mainHeaderColor: string;
   mainHeaderForegroundColor: string;
   bodyCellColor: string;
-  // 리치 목업 텍스트 색상
+  // 리치 목업 텍스트 색상. 편집기(`ThemeScreensPreview`)와 같은 자리에 같은 role을 쓴다.
+  /** 이름(프로필·친구·채팅방). */
   titleColor: string;
+  /** 친구 목록의 상태 메시지. */
   descriptionColor: string;
+  /** 채팅 목록의 마지막 메시지와 시각. */
+  paragraphColor: string;
   sectionTitleColor: string;
   bodyCellBorderColor: string;
   unreadColor: string;
@@ -66,6 +81,54 @@ export type TemplatePreviewVisual = {
   // 하단 탭바 아이콘 (모달 상세에서만 채워짐)
   tabIcons?: TabIconUrls;
 };
+
+/** iOS 헤더에는 배경 슬롯이 없어 메인 배경이 비친다. 템플릿 기본색을 칠하면 편집기에 없는 띠가 생긴다. */
+export function resolvePreviewHeaderColor(platform: ThemePlatform, resolveAndroid: () => string) {
+  return platform === "ios" ? "transparent" : resolveAndroid();
+}
+
+/** 채팅방 입력바의 색. 이름은 `ChatroomInputBarV2`의 prop과 같다. */
+export type ChatInputColors = {
+  inputBackground: string;
+  inputTextColor: string;
+  menuIconColor: string;
+  menuButtonColor: string;
+  sendButtonColor: string;
+  sendIconColor: string;
+};
+
+/** 편집기(`useChatroomPreview`)와 같은 role에서 입력바 색을 읽는다. 글자·메뉴 색은 플랫폼마다 role이 다르다. */
+export function resolveChatInputColors(resolve: (role: ThemeResourceRole, fallback: string) => string, platform: ThemePlatform, { defaults }: ThemeTemplate): ChatInputColors {
+  const isIos = platform === "ios";
+  return {
+    inputBackground: resolve("chat_input_background_color", defaults.chatInputBackground),
+    inputTextColor: resolve(isIos ? "chat_button_text_color" : "chat_input_text_color", defaults.mainTitle),
+    menuIconColor: resolve(isIos ? "chat_button_foreground_color" : "chat_menu_icon_color", defaults.mainBody),
+    menuButtonColor: isIos ? resolve("chat_button_background_color", "#0FFFFFFF") : resolve("chat_menu_button_color", "#14000000"),
+    sendButtonColor: resolve("chat_send_button_color", defaults.chatSendButton),
+    sendIconColor: resolve("chat_send_icon_color", defaults.mainTitle),
+  };
+}
+
+export type PreviewBubble = { image?: string; sourceName?: string; edit?: BubbleEditState; textColor: string; fillColor: string };
+
+/** 말풍선 한 종류를 그리는 데 필요한 값. 모달 DOM과 굽는 canvas가 같은 것을 고르게 한다. */
+export function getPreviewBubble(visual: TemplatePreviewVisual, mine: boolean, variant: 1 | 2): PreviewBubble {
+  const side = mine ? "myBubble" : "friendBubble";
+  const suffix = variant === 2 ? "2" : "";
+  const geometry = visual[`${side}Geometry${suffix}`];
+  const stretch = visual[`${side}Stretch${suffix}`];
+  const insets = visual[`${side}Insets${suffix}`];
+  const markers = visual[`${side}Markers${suffix}`];
+  const flipX = visual[`${side}FlipX${suffix}`];
+  return {
+    image: visual[`${side}Image${suffix}`],
+    sourceName: visual[`${side}SourceName${suffix}`],
+    edit: geometry || stretch || insets || markers || flipX ? { geometry, stretch, insets, markers, flipX } : undefined,
+    textColor: visual[`${side}TextColor`],
+    fillColor: visual[`${side}FillColor`],
+  };
+}
 
 export type TabIconUrls = {
   friends?: string;
@@ -213,14 +276,16 @@ export function createSystemTemplatePreviewVisual({
     friendBubbleInsets2: summary.previewMetadata.bubbles?.friendBubble2?.insets,
     friendBubbleMarkers2: summary.previewMetadata.bubbles?.friendBubble2?.markers,
     friendBubbleFlipX2: summary.previewMetadata.bubbles?.friendBubble2?.flipX,
+    chatInput: resolveChatInputColors((role, fallback) => resolveColor(slots, role, summary, templateId, template, fallback), platform, template),
     profileImage: resolveImage(slots, "profile_image_1", summary, templateId, template, signedUrls),
-    mainHeaderColor: resolveColor(slots, "main_header_color", summary, templateId, template, template.defaults.mainHeader),
+    mainHeaderColor: resolvePreviewHeaderColor(platform, () => resolveColor(slots, "main_header_color", summary, templateId, template, template.defaults.mainHeader)),
     mainHeaderForegroundColor: resolveColor(slots, "main_header_foreground_color", summary, templateId, template, template.defaults.mainTitle),
     bodyCellColor: resolveColor(slots, "main_body_cell_color", summary, templateId, template, template.defaults.mainBackground),
     titleColor: resolveColor(slots, "main_title_color", summary, templateId, template, template.defaults.mainTitle),
     descriptionColor: resolveColor(slots, "main_description_color", summary, templateId, template, template.defaults.mainBody),
+    paragraphColor: resolveColor(slots, "tab_paragraph_color", summary, templateId, template, template.defaults.mainBody),
     sectionTitleColor: resolveColor(slots, "main_section_title_color", summary, templateId, template, template.defaults.mainTitle),
-    bodyCellBorderColor: resolveColor(slots, "main_body_cell_border_color", summary, templateId, template, template.defaults.mainBody),
+    bodyCellBorderColor: resolveColor(slots, "main_body_cell_border_color", summary, templateId, template, withThemeColorAlpha(template.defaults.mainTitle, 0.2)),
     unreadColor: resolveColor(slots, "chat_unread_count_color", summary, templateId, template, template.accent),
     profileImage2: resolveImage(slots, "profile_image_2", summary, templateId, template, signedUrls),
     profileImage3: resolveImage(slots, "profile_image_3", summary, templateId, template, signedUrls),

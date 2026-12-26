@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { clearThumbnails } from "@/lib/theme/preview/thumbnailStore";
 
 /**
  * AI 결과 에셋의 브라우저 캐시. 매니페스트의 `sha256` 파일은 바뀌지 않으므로 재오픈 때 그대로 쓴다.
@@ -126,10 +127,11 @@ export async function openAiAssetCache(): Promise<AiAssetCache | undefined> {
   };
 }
 
-/** 로그아웃·탈퇴 때 모든 계정의 캐시를 비운다. */
+/** 로그아웃·탈퇴 때 모든 계정의 캐시를 비운다. AI 이력 썸네일도 같은 결과로 만든 계정 데이터라 함께 비운다. */
 export async function clearAiAssetCache(): Promise<void> {
   epoch += 1;
   try { localStorage.setItem(VERSION_KEY, `${Date.now()}:${Math.random()}`); } catch { /* 저장소가 막히면 이 탭만 무효화된다. */ }
+  await clearThumbnails("account");
   if (typeof indexedDB === "undefined") return;
   try {
     await transact("readwrite", (data, meta) => { data.clear(); meta.clear(); });

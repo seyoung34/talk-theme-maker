@@ -62,7 +62,7 @@ const userPayload: ThemeStartPayload = { templateId: "basic", platform: "android
 
 function createOptions() {
   return {
-    hydratePreviewUploads: vi.fn(hydratePreviewSlots), mode: "user" as const, onRecoveryRestored: vi.fn(), requestAutosaveDecision: vi.fn(async () => "discard" as const),
+    hydratePreviewUploads: vi.fn(hydratePreviewSlots), mode: "user" as const, onRecoveryRestored: vi.fn(), requestAutosaveDecision: vi.fn(async () => "replace" as const),
     onAutosaveArmed: vi.fn(), onAutosaveRestored: vi.fn(), resumeToken: null, onRestored: vi.fn(), setInitialLoadState: vi.fn(), setNotice: vi.fn(),
   };
 }
@@ -168,7 +168,7 @@ describe("시스템 템플릿 인계", () => {
     expect(getMetadata).toHaveBeenCalledOnce();
     expect(hydrateUploads).toHaveBeenCalledOnce();
     expect(options.requestAutosaveDecision).not.toHaveBeenCalled();
-    expect(options.onAutosaveArmed.mock.calls).toEqual([[77]]);
+    expect(options.onAutosaveArmed.mock.calls).toEqual([[77, true]]);
     unmount();
     expect(clearAutosaveDraft).not.toHaveBeenCalled();
   });

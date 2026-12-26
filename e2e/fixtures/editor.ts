@@ -12,6 +12,8 @@ export async function waitForEditorReady(page: Page) {
     page.getByRole("button", { name: "색상", exact: true, pressed: true }),
   );
   await expect(slotControl).toHaveCount(1);
+  // 갤러리에서 넘어온 폰 전환이 끝나기 전에는 앱이 화면을 덮고 입력을 삼킨다(`phoneTransition.ts`). 그동안 누른 버튼은 아무 일도 하지 않는다.
+  await expect(page.locator("html[data-phone-transition]")).toHaveCount(0);
 }
 
 async function selectImageMode(page: Page) {

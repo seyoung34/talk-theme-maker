@@ -1,4 +1,5 @@
 import { openThemeDatabase, themeDatabaseStores } from "@/lib/theme/localDatabase";
+import { clearThumbnails } from "@/lib/theme/preview/thumbnailStore";
 import { templateStartStorageKey } from "@/lib/theme/templates";
 import { aiActiveJobStorageKey, aiStartHandoffKey } from "@/components/project/aiStartHandoff";
 
@@ -31,6 +32,8 @@ export async function deleteLocalUserThemeData() {
       reject(transaction.error ?? new Error("local_user_theme_data_deletion_aborted"));
     };
   });
+
+  await clearThumbnails("local");
 
   localStorage.removeItem(templateStartStorageKey);
   localStorage.removeItem(userEditorSessionStorageKey);

@@ -4,6 +4,7 @@ import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession } from "@/components/project/editorSession";
+import { prebakeUserTemplate } from "@/components/template/thumbnailPrebake";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import type { ActiveSystemTemplate, ActiveUserTemplate, ProjectNotice } from "@/components/project/editorTypes";
 import type { SlotUploads } from "@/components/project/projectModel";
@@ -86,7 +87,8 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
 
     try {
       setIsSavingTemplate(true);
-      options.setNotice({ tone: "info", message: "현재 편집 상태를 내 템플릿으로 저장하는 중입니다." });
+      // 진행 상태는 저장 버튼이 보여 준다. 지난 시도의 알림만 걷는다.
+      options.setNotice(null);
       const uploads = await options.ensureSystemTemplateUploadsHydrated();
       // 수화가 끝난 직후의 초안을 한 번 읽는다(`getRoleDraft`도 같은 시점의 최신 초안을 쓴다).
       const draft = options.getDraft();
@@ -121,6 +123,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       options.setSaveDialogOpen(false);
       options.setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 ${notice.savedTemplateWhere}` });
       options.onTemplateSaved?.();
+      prebakeUserTemplate(savedTemplate);
       trackAnalyticsEvent("template_save_completed", { save_mode: options.saveMode, platform: options.platform });
     } catch (error) {
       console.error(error);
@@ -146,7 +149,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
 
     try {
       setIsSavingSystemTemplate(true);
-      options.setNotice({ tone: "info", message: "시스템 템플릿을 저장하는 중입니다." });
+      options.setNotice(null);
       const uploads = await options.ensureSystemTemplateUploadsHydrated();
       const draft = options.getDraft();
       const baseline = options.activeSystemTemplate?.roleMerge?.editorBaseline;

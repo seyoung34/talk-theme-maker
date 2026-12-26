@@ -10,7 +10,7 @@ test("폭을 차지하는 스크롤바가 있어도 폰은 처음부터 편집�
   await openGalleryWithUserTemplate(page, templateName);
   await templateCard(page, templateName).click();
   const start = page.getByRole("dialog").getByRole("button", { name: /^(Android 편집 계속하기|선택한 템플릿으로 시작)$/ });
-  await expect(start).toBeVisible();
+  await expect(start).toBeEnabled();
   await expect.poll(() => page.getByRole("dialog").locator("[data-preview-frame] img").evaluateAll((images) => images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   // 모달의 스크롤 잠금을 풀어 갤러리의 세로 스크롤바를 되살린다. `scroll`로 강제하면 100vw에서도 스크롤바가 빠져 실제와 달라진다.
   await page.addStyleTag({ content: "html { overflow-y: auto !important; }" });

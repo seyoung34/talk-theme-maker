@@ -6,7 +6,7 @@ describe("자동 맞춤 문구", () => {
     const summary = { linked: 3, total: 12 };
     expect(countUnlinked(summary)).toBe(9);
     expect(autoColorAllLabel(summary)).toBe("끊긴 9곳 모두 자동으로 맞추기");
-    expect(autoColorSummaryText(summary)).toBe("자동 맞춤 3/12곳 · 나머지 9곳은 직접 고른 색");
+    expect(autoColorSummaryText(summary)).toBe("자동 맞춤 3/12곳 · 나머지 9곳은 고정한 색");
   });
   it("모두 켜졌으면 완료 문구를 표시한다", () => {
     const summary = { linked: 12, total: 12 };

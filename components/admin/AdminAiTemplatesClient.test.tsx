@@ -32,3 +32,34 @@ it("sends only the edited fields with the card state the screen shows", async ()
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
   expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ title: "새 제목", expected: { styleTemplateId: null, styleVersion: null, isPublic: true } });
 });
+const card = (id: string) => ({ id, slug: id, title: id, prompt_ko: "강아지", subject_highlight: "", style_template_id: null, style_version: null, thumbnail_path: null, sort_order: 0, is_public: false, thumbnailUrl: null });
+const titles = () => screen.getAllByRole("listitem").map(row => row.querySelector("strong")!.textContent);
+it("moves cards and saves the new order with the order it started from", async () => {
+  const fetch = vi.fn().mockImplementation(async () => Response.json({ templates: ["a", "b", "c"].map(card) }));
+  vi.stubGlobal("fetch", fetch); render(<AdminAiTemplatesClient />);
+  const save = await screen.findByRole("button", { name: "순서 저장" });
+  await screen.findByRole("button", { name: "a 위로 이동" });
+  expect(save).toBeDisabled();
+  expect(screen.getByRole("button", { name: "a 위로 이동" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "c 아래로 이동" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "b 위로 이동" }));
+  expect(titles()).toEqual(["b", "a", "c"]);
+  // b reached the top, so focus moves to its remaining button.
+  expect(screen.getByRole("button", { name: "b 아래로 이동" })).toHaveFocus();
+  fireEvent.click(save);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  expect(fetch.mock.calls[1][0]).toBe("/api/admin/ai-templates/order");
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ ids: ["b", "a", "c"], expected: ["a", "b", "c"] });
+});
+it("drops the unsaved order and shows the current list when the save is refused", async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ templates: ["a", "b"].map(card) }))
+    .mockResolvedValueOnce(Response.json({ error: "다른 곳에서 카드가 바뀌었습니다." }, { status: 409 }))
+    .mockResolvedValueOnce(Response.json({ templates: ["a", "c", "b"].map(card) }));
+  vi.stubGlobal("fetch", fetch); render(<AdminAiTemplatesClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "b 위로 이동" }));
+  fireEvent.click(screen.getByRole("button", { name: "순서 저장" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("다른 곳에서 카드가 바뀌었습니다.");
+  expect(titles()).toEqual(["a", "c", "b"]);
+  expect(screen.getByRole("button", { name: "순서 저장" })).toBeDisabled();
+});

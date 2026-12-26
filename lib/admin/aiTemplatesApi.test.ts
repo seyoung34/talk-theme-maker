@@ -4,7 +4,7 @@ vi.mock("@/lib/supabase/auth", () => ({ getCurrentAdmin: vi.fn().mockResolvedVal
 vi.mock("@/lib/supabase/server", () => ({ createAdminClient: vi.fn() }));
 import { denyNonAdmin } from "@/lib/notices/adminApi";
 import { createAdminClient } from "@/lib/supabase/server";
-import { adminTemplates, listTemplates } from "./aiTemplatesApi";
+import { adminTemplateOrder, adminTemplates, listTemplates } from "./aiTemplatesApi";
 /** One stored card. An update changes it only when every filter still matches, as PostgreSQL would. */
 function cardStore() {
   const store = {
@@ -56,7 +56,7 @@ describe("admin AI template API", () => {
     expect(query.select.mock.calls[0][0]).not.toMatch(/style_version|\*/);
     expect(JSON.stringify(rows)).not.toMatch(/style_?version/i);
     expect(query.eq).toHaveBeenCalledWith("is_public", true);
-    expect(query.order.mock.calls).toEqual([["sort_order"], ["created_at"]]);
+    expect(query.order.mock.calls).toEqual([["sort_order"], ["created_at"], ["id"]]);
     expect(rows[0]).toMatchObject({ slug: "sample", styleTemplateId: undefined });
     expect(rows[0]).not.toHaveProperty("created_by");
   });
@@ -119,5 +119,33 @@ describe("admin AI template API", () => {
     for (const body of [{ styleVersion: 2 }, { is_public: false }, { styleTemplateId: null }, { styleVersion: 2, expected: { ...expected, isPublic: "true" } }, { styleVersion: 2, expected: null }]) expect((await patch(body)).status).toBe(400);
     expect((await patch({ title: "가".repeat(11000) })).status).toBe(413);
     expect(store.updates).toHaveLength(0);
+  });
+});
+describe("admin AI template order API", () => {
+  beforeEach(() => vi.clearAllMocks());
+  const a = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+  const b = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+  const put = (body: unknown) => adminTemplateOrder(new Request("http://localhost", { method: "PUT", body: JSON.stringify(body) }));
+  it("denies non-admins before database access", async () => {
+    vi.mocked(denyNonAdmin).mockResolvedValue(new Response(null, { status: 403 }) as never);
+    const response = await put({ ids: [b, a], expected: [a, b] });
+    expect(response.status).toBe(403);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+  it.each([null, {}, { ids: [a] }, { ids: [], expected: [] }, { ids: ["x"], expected: ["x"] }, { ids: [a, a], expected: [a, b] }, { ids: [a], expected: [b] }, { ids: [a], expected: [a, b] }])("rejects %j", async body => {
+    vi.mocked(denyNonAdmin).mockResolvedValue(null);
+    expect((await put(body)).status).toBe(400);
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+  it.each([[{ data: true, error: null }, 200], [{ data: false, error: null }, 409], [{ data: null, error: { message: "secret" } }, 500]])("saves through the RPC %j", async (result, status) => {
+    vi.mocked(denyNonAdmin).mockResolvedValue(null);
+    const rpc = vi.fn().mockResolvedValue(result);
+    vi.mocked(createAdminClient).mockReturnValue({ rpc } as never);
+    const response = await put({ ids: [b, a], expected: [a, b] });
+    expect(response.status).toBe(status);
+    expect(await response.text()).not.toContain("secret");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(rpc).toHaveBeenCalledWith("reorder_ai_prompt_templates", { p_ids: [b, a], p_expected: [a, b], p_actor: "actor" });
   });
 });

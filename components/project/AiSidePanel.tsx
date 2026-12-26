@@ -273,9 +273,7 @@ export function AiSidePanel({
     const outcome = await onUndoAiApply();
     if (!outcome.ok) {
       setError(outcome.issues?.[0] ?? "이전 상태로 되돌리지 못했습니다.");
-      return;
     }
-    setNotice("AI 적용 직전 상태로 되돌렸습니다.");
   };
 
   const handleRetryBubbleCompose = async () => {
@@ -283,9 +281,7 @@ export function AiSidePanel({
     const outcome = await onRetryBubbleCompose();
     if (!outcome.ok) {
       setError("말풍선을 다시 합성하지 못했어요. 잠시 후 다시 시도해 주세요.");
-      return;
     }
-    setNotice("말풍선을 다시 합성해 적용했습니다.");
   };
 
   const progressSummary = jobStatus ? summarizeJobProgress(jobStatus) : null;
@@ -324,7 +320,7 @@ export function AiSidePanel({
       {selectedSlot && isCanonicalRole(selectedSlot.role) && canResetAiRole?.(selectedSlot.role) && onResetAiRole && <button type="button" className="mt-3 min-h-9 rounded-full border border-tt-line-strong px-3 text-xs font-semibold text-tt-ink disabled:opacity-45" disabled={applying} onClick={async () => {
         if (!isCanonicalRole(selectedSlot.role)) return;
         const result = await onResetAiRole(selectedSlot.role);
-        if (result.ok) { trackAiInteraction("ai_role_reset_to_default", { section: selectedSlot.section ?? "ai", slot_role: selectedSlot.role }); setNotice("AI 기본값 복원됨"); }
+        if (result.ok) { trackAiInteraction("ai_role_reset_to_default", { section: selectedSlot.section ?? "ai", slot_role: selectedSlot.role }); }
         else setError(result.issues?.[0] ?? "AI 기본값으로 되돌리지 못했습니다.");
       }}>AI 기본값으로 되돌리기</button>}
       <footer className={`mt-auto bg-tt-surface ${presentation === "mobile" ? "pt-4" : "sticky bottom-0 z-10 py-3"}`}>

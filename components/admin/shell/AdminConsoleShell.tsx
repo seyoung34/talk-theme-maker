@@ -352,10 +352,10 @@ function DrawerTrigger({ onOpen, floating = false }: { onOpen: () => void; float
   );
 }
 
-/** 앱 아이콘(`app/icon.svg`). 파비콘·홈 화면 아이콘과 같은 파일을 쓴다. */
+/** 앱 아이콘(`app/icon.png`). 파비콘·홈 화면 아이콘과 같은 파일을 쓴다. */
 function AppMark() {
   // eslint-disable-next-line @next/next/no-img-element -- 정적 SVG라 이미지 최적화가 필요 없다.
-  return <img src="/icon.svg" alt="" width={32} height={32} className="size-8 shrink-0 rounded-lg" />;
+  return <img src="/icon.png" alt="" width={32} height={32} className="size-8 shrink-0 rounded-lg" />;
 }
 
 function readCollapsed() {

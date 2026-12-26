@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import type { ProjectNotice as Notice } from "@/components/project/editorTypes";
-import type { MobileSheetSnap } from "@/components/project/MobileEditSheet";
 import { getSlotPaletteError } from "@/components/project/projectImporterHelpers";
 import { getDerivedColorLink, type AutoColorLinkSummary, type SlotCandidateSelections, type SlotColors } from "@/components/project/projectModel";
+import type { RunWithUndo } from "@/components/project/hooks/useDraftUndo";
 import type { SlotColorState } from "@/components/project/slot-editor/types";
 import type { SlotContrastWarning } from "@/components/project/slotContrast";
+import { planThemeTone, type PaletteContext, type TonePick } from "@/components/project/slotPalette";
 import { useLatestCallback } from "@/components/project/hooks/useLatestCallback";
-import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { autoMainPaletteCandidateId, autoToneCandidateId } from "@/lib/theme/autoColor";
+import { getPaletteFamilyLabel } from "@/lib/theme/paletteRecommendation";
 import type { DraftCommand, DraftCommandContext, DraftCommandResult } from "@/lib/theme/project/draftCommands";
-import type { ThemeDraft } from "@/lib/theme/project/draft";
-import { captureAutoColorSnapshot, restoreAutoColorSnapshot, type AutoColorSnapshot } from "@/lib/theme/project/autoColorUndo";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 
 const shownAutoColorNotices = new Set<string>();
@@ -34,6 +34,7 @@ export type AutoColorInputs = {
   /** 메인·채팅·말풍선·잠금화면 분석 중 하나라도 끝나지 않았다. */
   autoColorPending: boolean;
   contrastWarnings: Record<string, SlotContrastWarning>;
+  paletteContext: PaletteContext;
   paletteErrors: { main: string | null; chat: string | null; bubble: string | null; passcode: string | null };
 };
 
@@ -45,19 +46,13 @@ export type AutoColorActionsOptions = {
   candidateSelections: SlotCandidateSelections;
   selectedSlot: ThemeAssetSlot | undefined;
   autoColors: AutoColorInputs;
-  getDraft: () => ThemeDraft;
-  setColors: Dispatch<SetStateAction<SlotColors>>;
-  setCandidateSelections: Dispatch<SetStateAction<SlotCandidateSelections>>;
   runCommand: (command: DraftCommand, ctx: DraftCommandContext) => DraftCommandResult;
   commandContext: () => DraftCommandContext;
   setNotice: Dispatch<SetStateAction<Notice | null>>;
-  undoRef: MutableRefObject<{ snapshot: AutoColorSnapshot; notice: Notice } | null>;
+  runWithUndo: RunWithUndo;
   clearAutoColorUndo: (slotId?: string) => void;
   setSelectedSlotId: (slotId: string | undefined) => void;
   pulseSelection: () => void;
-  revealSlot: (slot: ThemeAssetSlot) => void;
-  focusSlot: (slotId: string | undefined) => void;
-  setMobileSheetSnap: Dispatch<SetStateAction<MobileSheetSnap>>;
   scheduleInteractionEvent: (name: "color_changed", slot: ThemeAssetSlot, extra?: Record<string, string>) => void;
   trackFirstValueReached: (action: "color") => void;
 };
@@ -69,12 +64,12 @@ export type AutoColorActionsOptions = {
  */
 export function useAutoColorActions({
   slots, templateId, activeTemplate, colors, candidateSelections, selectedSlot, autoColors,
-  getDraft, setColors, setCandidateSelections, runCommand, commandContext,
-  setNotice, undoRef, clearAutoColorUndo,
-  setSelectedSlotId, pulseSelection, revealSlot, focusSlot, setMobileSheetSnap,
+  runCommand, commandContext,
+  setNotice, runWithUndo, clearAutoColorUndo,
+  setSelectedSlotId, pulseSelection,
   scheduleInteractionEvent, trackFirstValueReached,
 }: AutoColorActionsOptions) {
-  const { mainColorRecommendations, mainBackgroundFile, autoColorPending, contrastWarnings, paletteErrors } = autoColors;
+  const { mainColorRecommendations, mainBackgroundFile, autoColorPending, contrastWarnings, paletteContext, paletteErrors } = autoColors;
   const [backgroundNoticePending, setBackgroundNoticePending] = useState(false);
 
   /**
@@ -83,9 +78,10 @@ export function useAutoColorActions({
    * 피커를 한 번 만지면 `colors[slot.id]`에 값이 써져 연동이 끊긴다. 이 경로가 없으면
    * 실수로 만진 사용자가 원래 상태로 돌아올 방법이 없다.
    */
-  const unlinkColor = (slot: ThemeAssetSlot, preserveUndo = false) => {
-    if (!preserveUndo) clearAutoColorUndo(slot.id);
-    runCommand({ type: "unlink-color", slotId: slot.id }, commandContext());
+  const unlinkColor = (slot: ThemeAssetSlot) => {
+    runWithUndo(`‘${slot.label}’ 색을 기준 색에 맞췄어요`, () => {
+      runCommand({ type: "unlink-color", slotId: slot.id }, commandContext());
+    });
     setSelectedSlotId(slot.id);
   };
 
@@ -106,29 +102,26 @@ export function useAutoColorActions({
     if (result.effects.includes("color-unlinked-from-auto")) showManualColorNotice(slot);
   };
 
-  const showAutoColorUndo = (slotIds: string[], message: string) => {
-    clearAutoColorUndo();
-    const draft = getDraft();
-    const snapshot = captureAutoColorSnapshot(slotIds, draft.colors, draft.candidateSelections);
-    const nextNotice: Notice = { tone: "success", message, autoDismissMs: 6000, action: { label: "실행 취소", onAct: () => {
-      if (undoRef.current?.notice !== nextNotice) return;
-      undoRef.current = null;
-      const draft = getDraft();
-      const restored = restoreAutoColorSnapshot(snapshot, draft.colors, draft.candidateSelections);
-      setColors(restored.colors);
-      setCandidateSelections(restored.selections);
-      setNotice({ tone: "success", message: "되돌렸어요" });
-    } } };
-    undoRef.current = { snapshot, notice: nextNotice };
-    setNotice(nextNotice);
+  /** "추천 색"의 스와치. 고른 슬롯에 넣고, 앱이 맞추는 나머지 색도 같은 톤으로 옮긴다. 직접 고른 색은 건드리지 않는다. */
+  const applyTone = (slot: ThemeAssetSlot, pick: TonePick) => {
+    const { value, values, changedCount, unreadableDirectSlots } = planThemeTone(slot, pick, paletteContext);
+    const applied = changedCount ? `${getPaletteFamilyLabel(pick.family)} 톤을 테마에 적용했어요` : `‘${slot.label}’ 색을 바꿨어요`;
+    const hint = unreadableDirectSlots.length ? `\n직접 고른 색 ${unreadableDirectSlots.length}곳은 그대로 둬서 읽기 어려울 수 있어요` : "";
+    runWithUndo({ tone: hint ? "warning" : "success", message: `${applied}${hint}` }, () => {
+      runCommand({ type: "apply-theme-tone", slotId: slot.id, value, values }, commandContext());
+    });
+    setSelectedSlotId(slot.id);
+    scheduleInteractionEvent("color_changed", slot, { asset_source: "tone" });
+    trackFirstValueReached("color");
   };
 
   const applyAutoColor = (slot: ThemeAssetSlot) => {
     if (autoColorPending) return;
     const color = mainColorRecommendations[slot.id];
     if (!color) return;
-    showAutoColorUndo([slot.id], `‘${slot.label}’ 색을 배경에 맞췄어요`);
-    runCommand({ type: "apply-auto-colors", values: { [slot.id]: color } }, commandContext());
+    runWithUndo(`‘${slot.label}’ 색을 배경에 맞췄어요`, () => {
+      runCommand({ type: "apply-auto-colors", values: { [slot.id]: color } }, commandContext());
+    });
     scheduleInteractionEvent("color_changed", slot, { asset_source: "auto" });
     trackFirstValueReached("color");
     if (selectedSlot?.id === slot.id) pulseSelection();
@@ -147,23 +140,17 @@ export function useAutoColorActions({
     if (autoColorPending) return;
     const changed = autoColorEligibleSlots.filter((slot) => candidateSelections[slot.id] !== autoMainPaletteCandidateId);
     if (!changed.length) return;
-    showAutoColorUndo(changed.map((slot) => slot.id), `색 ${changed.length}곳을 배경에 맞춰 자동으로 바꿨어요`);
-    runCommand({ type: "apply-auto-colors", values: Object.fromEntries(changed.map((slot) => [slot.id, mainColorRecommendations[slot.id]])) }, commandContext());
+    runWithUndo(`색 ${changed.length}곳을 배경에 맞춰 자동으로 바꿨어요`, () => {
+      runCommand({ type: "apply-auto-colors", values: Object.fromEntries(changed.map((slot) => [slot.id, mainColorRecommendations[slot.id]])) }, commandContext());
+    });
   };
   const applyAutoColorToAllLatest = useLatestCallback(applyAutoColorToAll);
 
+  // 연동된 색이 따라 바뀐 것은 화면에 보인다. 직접 고른 색이 남아 있을 때만 알린다.
   const showBackgroundNotice = useLatestCallback(() => {
-    if (!autoColorSummary.total) return;
-    if (!markAutoColorNoticeSeen("background")) return;
     const unlinked = autoColorSummary.total - autoColorSummary.linked;
-    if (unlinked > 0) {
-      setNotice({ tone: "info", message: `직접 정한 색 ${unlinked}곳은 그대로 뒀어요`, action: { label: "배경에 맞추기", onAct: () => applyAutoColorToAllLatest() } });
-    } else if (autoColorSummary.linked > 0) {
-      setNotice({ tone: "info", message: `배경에 맞춰 색 ${autoColorSummary.linked}곳이 자동으로 바뀌었어요`, action: { label: "자세히", onAct: () => {
-        const target = autoColorEligibleSlots[0];
-        if (target) { revealSlot(target); focusSlot(target.id); setMobileSheetSnap("half"); }
-      } } });
-    }
+    if (unlinked <= 0 || !markAutoColorNoticeSeen("background")) return;
+    setNotice({ tone: "info", message: `고정한 색 ${unlinked}곳은 그대로 뒀어요`, action: { label: "배경에 맞추기", onAct: () => applyAutoColorToAllLatest() } });
   });
   useEffect(() => {
     if (!backgroundNoticePending || autoColorPending) return;
@@ -177,6 +164,7 @@ export function useAutoColorActions({
     contrastWarning: contrastWarnings[target.id],
     imageColorPaletteError: getSlotPaletteError(target, paletteErrors),
     isAutoColor: candidateSelections[target.id] === autoMainPaletteCandidateId,
+    isToneColor: candidateSelections[target.id] === autoToneCandidateId,
     canApplyAutoColor: Boolean(target.autoColorRecipe && mainColorRecommendations[target.id] && !autoColorPending && (mainBackgroundFile || target.role !== "main_background_color")),
     onApplyAutoColor: () => applyAutoColor(target),
   });
@@ -190,7 +178,7 @@ export function useAutoColorActions({
     showManualColorNotice,
     changeColor,
     unlinkColor,
-    showAutoColorUndo,
+    applyTone,
     applyAutoColor,
     applyAutoColorToAll,
     autoColorSummary,

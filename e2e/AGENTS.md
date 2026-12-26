@@ -49,6 +49,7 @@ npm run test:e2e:report     # 마지막 실행 리포트
 |---|---|
 | `public-pages.spec.ts` | 랜딩 → 갤러리 → 편집기 진입, 정책 페이지, 404 복귀 경로 |
 | `editor-autosave.spec.ts` | UX-001/SQ-20~25 자동 저장·이어하기·정리, UX-002/SQ-11 조건부 이탈 경고 |
+| `ai-history-resume.spec.ts` | 서버 AI 이력에서 시작. 직전 템플릿이 보이거나 덮어써지지 않는지, 실패 화면과 재시도, `/edit?aiJob` 직접 진입의 최근 작업 확인, 갤러리의 합성 썸네일·모달. 계정 API는 `page.route`로 대신하고, 읽기 플래그를 켠 빌드에서만 돈다 |
 | `account-redownload.spec.ts` | UX-003/SQ-26~29 완료·만료·진행 중·iOS 이력의 복구 경로 |
 | `mobile-editor.spec.ts` | 좁은 화면 편집 진입·시트 조작·업로드, 랜딩 가로 스크롤, 플랫폼 토글(플래그 켠 빌드) |
 | `editor-platform-toggle.spec.ts` | 플랫폼 토글·기기 프레임(2b-2b). `NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED=1`과 `NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1`을 켠 빌드에서만 노출 시나리오가 돌고, 토글 플래그를 끈 빌드에서는 "관리자여도 없음"만 돈다. 관리자 세션은 `page.route`로 `/api/session`을 덮어 만든다 |

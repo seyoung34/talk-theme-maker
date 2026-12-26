@@ -14,55 +14,55 @@ describe("AiSettingsModal", () => {
   });
 
   it("does not render a dialog when closed", () => {
-    render(<AiSettingsModal open={false} onClose={vi.fn()} />);
+    render(<AiSettingsModal previewOutline onPreviewOutlineChange={vi.fn()} open={false} onClose={vi.fn()} />);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("shows local dev badge, persists provider profile to localStorage, and displays feature status", () => {
-    render(<AiSettingsModal open onClose={vi.fn()} isProduction={false} />);
+    render(<AiSettingsModal previewOutline onPreviewOutlineChange={vi.fn()} open onClose={vi.fn()} isProduction={false} />);
     expect(screen.getByRole("dialog", { name: "설정" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "AI 엔진" }));
     expect(screen.getByTestId("ai-settings-env-badge").textContent).toBe("로컬 개발");
 
     const apiRadio = screen.getByRole("radio", { name: /서비스\(API\)/ });
     const codexRadio = screen.getByRole("radio", { name: /로컬 시험\(codex\)/ });
-    const agyRadio = screen.getByRole("radio", { name: /로컬 시험\(agy\)/ });
+    const lastButton = screen.getByRole("radio", { name: /로컬 시험\(agy\)/ });
 
     expect(apiRadio.getAttribute("aria-checked")).toBe("true");
     expect((codexRadio as HTMLButtonElement).disabled).toBe(false);
-    expect((agyRadio as HTMLButtonElement).disabled).toBe(false);
+    expect((lastButton as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(codexRadio);
     expect(codexRadio.getAttribute("aria-checked")).toBe("true");
     expect(localStorage.getItem(AI_PROVIDER_PROFILE_KEY)).toBe("codex");
     expect(screen.getAllByText(/로컬 시험\(codex\) · 읽기 전용/).length).toBe(3);
 
-    fireEvent.click(agyRadio);
-    expect(agyRadio.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(lastButton);
+    expect(lastButton.getAttribute("aria-checked")).toBe("true");
     expect(localStorage.getItem(AI_PROVIDER_PROFILE_KEY)).toBe("agy");
     expect(screen.getAllByText(/로컬 시험\(agy\) · 연결 예정/).length).toBe(3);
   });
 
   it("disables local provider options in production builds and falls back to api", () => {
     localStorage.setItem(AI_PROVIDER_PROFILE_KEY, "codex");
-    render(<AiSettingsModal open onClose={vi.fn()} isProduction />);
+    render(<AiSettingsModal previewOutline onPreviewOutlineChange={vi.fn()} open onClose={vi.fn()} isProduction />);
 
     fireEvent.click(screen.getByRole("button", { name: "AI 엔진" }));
     expect(screen.getByTestId("ai-settings-env-badge").textContent).toBe("서비스(API)");
     const apiRadio = screen.getByRole("radio", { name: /서비스\(API\)/ });
     const codexRadio = screen.getByRole("radio", { name: /로컬 시험\(codex\)/ }) as HTMLButtonElement;
-    const agyRadio = screen.getByRole("radio", { name: /로컬 시험\(agy\)/ }) as HTMLButtonElement;
+    const lastButton = screen.getByRole("radio", { name: /로컬 시험\(agy\)/ }) as HTMLButtonElement;
 
     expect(apiRadio.getAttribute("aria-checked")).toBe("true");
     expect(codexRadio.disabled).toBe(true);
-    expect(agyRadio.disabled).toBe(true);
+    expect(lastButton.disabled).toBe(true);
 
     fireEvent.click(codexRadio);
     expect(apiRadio.getAttribute("aria-checked")).toBe("true");
   });
 
   it("persists the selected theme", () => {
-    render(<AiSettingsModal open onClose={vi.fn()} />);
+    render(<AiSettingsModal previewOutline onPreviewOutlineChange={vi.fn()} open onClose={vi.fn()} />);
     const modeGroup = screen.getByRole("radiogroup", { name: "화면 모드" });
     expect(modeGroup.className).toContain("tt-selection-group");
     const lightRadio = screen.getByRole("radio", { name: /라이트/ });
@@ -82,7 +82,7 @@ describe("AiSettingsModal", () => {
   });
 
   it("uses fixed modal sizing with scrollable content and displays color theme section", () => {
-    render(<AiSettingsModal open onClose={vi.fn()} />);
+    render(<AiSettingsModal previewOutline onPreviewOutlineChange={vi.fn()} open onClose={vi.fn()} />);
     const dialog = screen.getByRole("dialog", { name: "설정" });
     expect(dialog.className).toContain("w-[min(640px,calc(100vw-32px))]");
     expect(dialog.className).toContain("h-[min(520px,calc(100dvh-48px))]");
@@ -100,7 +100,7 @@ describe("AiSettingsModal", () => {
       return (
         <div>
           <button type="button" onClick={() => setOpen(true)}>설정 열기</button>
-          <AiSettingsModal open={open} onClose={() => setOpen(false)} isProduction={false} />
+          <AiSettingsModal previewOutline onPreviewOutlineChange={vi.fn()} open={open} onClose={() => setOpen(false)} isProduction={false} />
         </div>
       );
     }
@@ -128,16 +128,28 @@ describe("AiSettingsModal", () => {
   });
 
   it("traps Tab and Shift+Tab focus within enabled buttons", () => {
-    render(<AiSettingsModal open onClose={vi.fn()} isProduction={false} />);
+    render(<AiSettingsModal previewOutline onPreviewOutlineChange={vi.fn()} open onClose={vi.fn()} isProduction={false} />);
     const closeBtn = screen.getByRole("button", { name: "설정 닫기" });
-    const agyRadio = screen.getByRole("radio", { name: /다크/ });
+    const lastButton = screen.getByRole("switch", { name: /활성 슬롯 외곽선/ });
 
-    agyRadio.focus();
+    lastButton.focus();
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(closeBtn);
 
     closeBtn.focus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(agyRadio);
+    expect(document.activeElement).toBe(lastButton);
+  });
+
+  it("외곽선 토글은 콜백만 부르고 저장소에 남기지 않는다", () => {
+    const onChange = vi.fn();
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    render(<AiSettingsModal open onClose={vi.fn()} previewOutline onPreviewOutlineChange={onChange} />);
+    const toggle = screen.getByRole("switch", { name: /활성 슬롯 외곽선/ });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenCalledWith(false);
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 });

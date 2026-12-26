@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { HeaderNotice, noticeAutoDismissMs } from "@/components/project/HeaderNotice";
+import { actionNoticeAutoDismissMs, HeaderNotice, noticeAutoDismissMs } from "@/components/project/HeaderNotice";
 import type { ProjectNotice } from "@/components/project/editorTypes";
 
 const notice: ProjectNotice = { tone: "success", message: "저장하지 않았던 편집 내용을 복원했어요." };
@@ -80,13 +80,15 @@ describe("HeaderNotice", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
   // 지속 표시가 필요한 알림은 persistent를 명시한다.
-  it("일반 행동 알림은 스스로 사라진다", () => {
+  it("행동이 있는 알림은 누를 시간을 주고 6초 뒤에 사라진다", () => {
     const onDismiss = vi.fn();
     const onAct = vi.fn();
     render(<HeaderNotice notice={{ tone: "warning", message: "채팅방 배경에서 사용 중입니다.", action: { label: "바꾸러 가기", onAct } }} onDismiss={onDismiss} />);
 
-    act(() => { vi.advanceTimersByTime(noticeAutoDismissMs * 4); });
-
+    expect(actionNoticeAutoDismissMs).toBe(6000);
+    act(() => { vi.advanceTimersByTime(actionNoticeAutoDismissMs - 1); });
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(1); });
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 

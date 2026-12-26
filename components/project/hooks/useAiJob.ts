@@ -669,7 +669,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
             metricRef.current?.report("ready");
             setApplied(false);
             setUnreadReady(!panelOpenRef.current);
-            setNotice("결과를 불러왔습니다. 확인 후 적용할 수 있습니다.");
+            setNotice(null);
           } catch (downloadCause) {
             if (!isStale()) {
               dropPreview();
@@ -844,7 +844,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
     clearActiveJob();
     setError(null);
     setCancelled(true);
-    setNotice("진행 중인 상태 확인을 취소했습니다.");
+    setNotice(null);
   }, [stopPolling]);
 
   const loadFixture = useCallback(() => {

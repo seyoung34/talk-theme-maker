@@ -1,8 +1,9 @@
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { BubbleBodyStylePanel } from "./BubbleBodyStylePanel";
+import { recommendBubbleFills } from "@/lib/theme/paletteRecommendation";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
-import { createBubbleDecorationLayer, createBubbleFamilyDesignSpec } from "@/lib/theme/bubbleBuilder/geometry";
+import { createBubbleDecorationLayer, createBubbleFamilyDesignSpec, getBubbleTextColorForFill } from "@/lib/theme/bubbleBuilder/geometry";
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 const source = () => {
  const draft = createEmptyRoleDraft();
@@ -127,11 +128,12 @@ it("redraws only the selected role without encoding PNGs or re-decoding decorati
  expect(toBlob).not.toHaveBeenCalled();
  expect(toDataURL).not.toHaveBeenCalled();
  expect(close).not.toHaveBeenCalled();
+ const mint = recommendBubbleFills(draft.bubble.designs.bubble_me_1!.design.textColor).find((item) => item.label === "민트")!.color;
  // rAF를 기다리지 않고 바로 적용해도 마지막 값이 넘어간다.
  fireEvent.click(screen.getByRole("option", { name: "민트" }));
  fireEvent.click(screen.getByRole("button", { name: "적용" }));
- await waitFor(() => expect(onApply).toHaveBeenCalledWith({ bubble_me_1: { fill: "#C8EEDD", borderWidth: 3 } }));
- await waitFor(() => expect(window.localStorage.getItem("talktheme:recent-colors")).toBe('["#C8EEDD"]'));
+ await waitFor(() => expect(onApply).toHaveBeenCalledWith({ bubble_me_1: { fill: mint, borderWidth: 3 } }));
+ await waitFor(() => expect(window.localStorage.getItem("talktheme:recent-colors")).toBe(JSON.stringify([mint])));
  view.unmount();
  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
  vi.restoreAllMocks();
@@ -150,13 +152,15 @@ it("leaves mixed values untouched until the picker is actually manipulated", asy
  fireEvent.click(screen.getByRole("button", { name: "바탕색 선택" }));
  fireEvent.click(screen.getByRole("button", { name: "적용" }));
  await waitFor(() => expect(onApply).toHaveBeenLastCalledWith(draft.bubble.bodyStyle));
- // 대표색(검정)과 같은 견본도 누르면 선택한 말풍선 전체에 적용된다.
+ // 대표 말풍선(검정)의 글자색이 읽히는 어두운 색을 추천한다.
+ const mint = recommendBubbleFills(getBubbleTextColorForFill("#000000")).find((item) => item.label === "민트")!.color;
+ // 추천 견본을 누르면 선택한 말풍선 전체에 적용된다.
  await waitFor(() => expect(screen.getByRole("button", { name: "바탕색 선택" })).toBeTruthy());
- fireEvent.click(screen.getByRole("option", { name: "흰색" }));
+ fireEvent.click(screen.getByRole("option", { name: "민트" }));
  fireEvent.click(screen.getByRole("button", { name: "적용" }));
  await waitFor(() => expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({
-  bubble_me_1: expect.objectContaining({ fill: "#FFFFFF" }),
-  bubble_you_2: expect.objectContaining({ fill: "#FFFFFF" }),
+  bubble_me_1: expect.objectContaining({ fill: mint }),
+  bubble_you_2: expect.objectContaining({ fill: mint }),
  })));
 });
 it("keeps an invalid HEX value and explains it", () => {

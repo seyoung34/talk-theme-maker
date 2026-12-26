@@ -15,7 +15,7 @@ import {
   type SlotUploads,
 } from "@/lib/theme/project/state";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
-import { mixThemeColors, parseThemeColor, themeColorRgbHex } from "@/lib/theme/color";
+import { themeColorRgbHex } from "@/lib/theme/color";
 import { describeAdminAssetAnalysis, getAdminAssetKindLabel, inferAdminAssetKind, type AdminAssetCandidate, type AdminAssetKind } from "@/lib/theme/adminAssets";
 import { getAdminAssetRecommendationPool } from "@/lib/theme/adminAssetWorkspace";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
@@ -23,7 +23,7 @@ import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme
 import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
 export type SlotCandidate = {
-  paletteGroup?: "current" | "neutral" | "matching";
+  paletteGroup?: "current" | "neutral";
   id: string;
   title: string;
   status: string;
@@ -435,22 +435,12 @@ function buildPaletteCandidates(
   }
 
   const current = themeColorRgbHex(currentColor ?? "");
-  const parsed = parseThemeColor(current);
-  const complement = parsed ? `#${[255 - parsed.red, 255 - parsed.green, 255 - parsed.blue].map((value) => value.toString(16).padStart(2, "0")).join("").toUpperCase()}` : "#808080";
-  const neutral = ["#FFFFFF", "#F5F5F5", "#E5E5E5", "#D4D4D4", "#A3A3A3", "#737373", "#404040", "#171717"];
-  const matching = [
-    mixThemeColors(current, "#FFFFFF", 0.25), mixThemeColors(current, "#FFFFFF", 0.55),
-    mixThemeColors(current, "#000000", 0.25), mixThemeColors(current, "#000000", 0.55),
-    mixThemeColors(current, complement, 0.65), complement,
-    mixThemeColors(current, "#FF6688", 0.45), mixThemeColors(current, "#6688FF", 0.45),
-    ...neutral,
-  ];
-  const generated = (values: string[], paletteGroup: "neutral" | "matching") => Array.from(new Set(values))
-    .filter((color) => color !== excluded && (paletteGroup !== "matching" || color !== current))
-    .slice(0, 8)
+  const neutral = ["#FFFFFF", "#F7F7F7", "#EFEFEF", "#E0E0E0", "#CFCFCF", "#B0B0B0", "#8F8F8F", "#737373", "#595959", "#404040", "#2A2A2A", "#141414"];
+  const neutralItems = neutral
+    .filter((color) => color !== excluded)
     .map((color): SlotCandidate => ({
-      id: ownedId(activeSlot, `palette-${paletteGroup}`, color), title: color, status: color,
-      active: current === color, selected: current === color, source: "palette", paletteGroup, colorValue: color,
+      id: ownedId(activeSlot, "palette-neutral", color), title: color, status: color,
+      active: current === color, selected: current === color, source: "palette", paletteGroup: "neutral", colorValue: color,
     }));
 
   const currentItems: SlotCandidate[] = Array.from(map.values())
@@ -469,7 +459,7 @@ function buildPaletteCandidates(
         colorValue: item.color,
       };
     });
-  return [...currentItems, ...generated(neutral, "neutral"), ...generated(matching, "matching")];
+  return [...currentItems, ...neutralItems];
 }
 
 function normalizeColor(value?: string) {

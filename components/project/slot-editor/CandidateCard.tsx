@@ -33,7 +33,7 @@ export function CandidateCard({
         }}
       >
         <CandidatePreview candidate={candidate} layoutKind={layoutKind} />
-        {candidate.selected ? <span className={`tt-candidate-check absolute grid place-items-center rounded-full bg-tt-ink text-white ${layoutKind === "color" ? "right-0 top-0 size-4" : "right-2 top-2 size-6"}`} aria-hidden="true"><Check size={layoutKind === "color" ? 10 : 14} /></span> : null}
+        {candidate.selected ? <span className={`tt-candidate-check absolute grid place-items-center rounded-full bg-tt-ink text-tt-on-ink ${layoutKind === "color" ? "right-0 top-0 size-4" : "right-2 top-2 size-6"}`} aria-hidden="true"><Check size={layoutKind === "color" ? 10 : 14} /></span> : null}
         <span
           className={`line-clamp-2 min-h-8 break-keep [overflow-wrap:anywhere] text-center font-semibold leading-4 text-[var(--tt-ink)] ${layoutKind === "color" || hideTitle ? "hidden" : "px-1 text-[12px]"}`}
           title={layoutKind === "color" ? undefined : getCandidateAccessibleName(candidate)}
@@ -41,11 +41,12 @@ export function CandidateCard({
           {candidate.title}
         </span>
       </button></Tooltip.Trigger>{layoutKind === "color" && candidate.colorValue ? <Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue).toUpperCase()}<Tooltip.Arrow className="fill-white" width={10} height={5} /></Tooltip.Content></Tooltip.Portal> : null}</Tooltip.Root>
-      {onRemove ? (
+      {/* 선택 중인 항목은 지울 수 없다. 같은 모서리의 선택 배지와도 겹치지 않는다. */}
+      {onRemove && !candidate.selected ? (
         <button
           type="button"
           aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
-          className="absolute right-0 top-0 grid size-11 place-items-center rounded-full text-white transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--tt-link)] [&>svg]:rounded-full [&>svg]:bg-[var(--tt-ink-soft)] [&>svg]:shadow-sm [&>svg]:ring-2 [&>svg]:ring-white hover:[&>svg]:bg-[var(--tt-ink)]"
+          className="absolute right-0 top-0 grid size-11 place-items-center rounded-full text-white transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--tt-link)] [&>svg]:rounded-full [&>svg]:bg-[#ef4444] [&>svg]:shadow-sm [&>svg]:ring-2 [&>svg]:ring-[var(--tt-surface)] hover:[&>svg]:bg-[#dc2626]"
           onClick={() => onRemove(candidate.id)}
         >
           <X size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -126,11 +127,11 @@ export function CompactCandidateCard({ candidate, expanded, hideTitle = candidat
           </span>
           <span className={hideTitle ? "hidden" : "truncate text-center text-[11px] font-semibold text-tt-ink"}>{candidate.title}</span>
         </button>
-        {removable ? (
+        {removable && !candidate.selected ? (
           <button
             type="button"
             aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
-            className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444]"
+            className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-[var(--tt-surface)] transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444]"
             onClick={() => onRemove(candidate.id)}
           >
             <X size={12} strokeWidth={2.5} aria-hidden="true" />

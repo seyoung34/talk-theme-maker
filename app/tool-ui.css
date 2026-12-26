@@ -332,6 +332,8 @@
   transition: transform var(--tt-time-press-return) cubic-bezier(.2,0,0,1), color var(--tt-time-feedback) var(--tt-ease-standard), background-color var(--tt-time-feedback) var(--tt-ease-standard), box-shadow var(--tt-time-feedback) var(--tt-ease-standard), opacity var(--tt-time-feedback) var(--tt-ease-standard);
 }
 .tt-editor-choice.tt-press:active { transition-duration: var(--tt-time-press); transition-timing-function: var(--tt-ease-out); }
+/* 그룹·슬롯 레일은 흰 패널이 아니라 캔버스 위에 있어 기본 hover 색이 묻힌다. 선택 색보다 옅게 유지한다. */
+.tt-group-choice, .tt-slot-choice { --tt-choice-hover: color-mix(in srgb, var(--tt-surface-quiet) 75%, var(--tt-canvas)); }
 .tt-editor-choice:hover { background-color: var(--tt-choice-hover); }
 .tt-editor-choice[aria-pressed="true"], .tt-editor-choice[aria-current="page"] {
   background-color: var(--tt-choice-selected);
@@ -361,7 +363,8 @@
 .tt-editor-button-secondary:hover:enabled, .tt-editor-icon:hover { background: var(--tt-surface-quiet); }
 .tt-editor-button:focus-visible, .tt-editor-button-secondary:focus-visible, .tt-editor-icon:focus-visible, .tt-editor-input:focus-visible { outline: 2px solid var(--tt-focus-ring); outline-offset: 2px; }
 .tt-editor-button:disabled, .tt-editor-button-secondary:disabled { opacity: .45; cursor: not-allowed; }
-.tt-editor-input { height: 40px; border: 1px solid var(--tt-line-strong); border-radius: var(--tt-radius-control); background: var(--bg-surface); }
+.tt-editor-input { height: 40px; border: 1px solid var(--tt-line); border-radius: var(--tt-radius-control); background: var(--bg-surface); }
+.tt-editor-input[aria-invalid="true"] { border-color: var(--tt-danger); }
 .tt-edit-scroll, .tt-edit-scroll * {
   scrollbar-width: auto !important;
   scrollbar-color: auto !important;
@@ -444,7 +447,7 @@
  * phoneTransition.ts then fades it out over the real controls.
  */
 /* 100vw: the page being left may show a classic scrollbar that /edit does not have, which would shift the measured phone slot. */
-[data-phone-transition-scrim] { position: absolute; inset: 0 auto 0 0; width: 100vw; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 240ms ease-out; }
+[data-phone-transition-scrim] { position: absolute; inset: 0 auto 0 0; width: 100vw; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 360ms ease-out; }
 /* The travelling phone lands here, so the placeholder would be a second phone. */
 html[data-phone-transition] [data-editor-skeleton-phone] { visibility: hidden; }
 @keyframes tt-phone-scrim-in { from { opacity: 0; } }

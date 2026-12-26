@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expectAutosaveSaved, uploadSlotImage, waitForEditorReady } from "./fixtures/editor";
-import { openGalleryWithUserTemplate, templateCard } from "./fixtures/gallery";
+import { openGalleryWithUserTemplate, startButton, templateCard } from "./fixtures/gallery";
 import { expect, test } from "./fixtures/test";
 
 type Phone = { kind: "held" | "modal" | "editor"; x: number; y: number; width: number; height: number };
@@ -11,7 +11,6 @@ const templateName = "전환 테스트";
 const payloadKey = "kakaotalk-theme-maker:template-start:v1";
 const viewports = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 const roundTrips = Number(process.env.PHONE_TRANSITION_ROUND_TRIPS ?? 5);
-const startButton = (page: Page) => page.getByRole("dialog").getByRole("button", { name: /^(Android 편집 계속하기|선택한 템플릿으로 시작)$/ });
 /** 편집기가 폰보다 먼저 준비되면 `waiting`을 거치지 않는다. */
 const finished = /^flying,(waiting,)?(flying,waiting,)?arriving,revealed,disposed$/;
 const marks = (page: Page) => page.evaluate(() => performance.getEntriesByType("mark").map((entry) => entry.name).filter((name) => name.startsWith("tt-phone-transition-")).map((name) => name.slice("tt-phone-transition-".length)));
@@ -19,6 +18,8 @@ const marks = (page: Page) => page.evaluate(() => performance.getEntriesByType("
 async function openModal(page: Page) {
   await templateCard(page, templateName).click();
   await expect(startButton(page)).toBeVisible();
+  // 원본을 읽기 전에는 스켈레톤이라 이미지가 없고 버튼도 잠겨 있다.
+  await expect(startButton(page)).toBeEnabled();
   // 폰 이미지를 다 받기 전에 누르면 일부러 폰을 만들지 않는다.
   await expect.poll(() => page.getByRole("dialog").locator("[data-preview-frame] img").evaluateAll((images) => images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
 }
@@ -327,24 +328,56 @@ async function openModalWithRecentWork(page: Page, beforeGallery: () => Promise<
   await openModal(page);
 }
 
-test("최근 작업이 있으면 새로 시작을 고른 뒤에만 폰을 옮긴다", async ({ page }) => {
+test("최근 작업이 있으면 새 테마로 시작을 고른 뒤에만 폰을 옮긴다", async ({ page }) => {
   await openModalWithRecentWork(page);
   await startButton(page).click();
-  await expect(page.getByRole("dialog", { name: "최근 작업이 있어요" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "편집하던 테마가 있어요" })).toBeVisible();
   expect(await marks(page)).toEqual([]);
-  await page.getByRole("button", { name: "새로 시작" }).click();
+  await page.getByRole("button", { name: "새 테마로 시작" }).click();
   await waitForEditorReady(page);
   await expect.poll(async () => (await marks(page)).join()).toMatch(finished);
   await expectNoResidue(page);
 });
 
+test("확인창이 닫히면 모달의 폰을 잠깐 보인 뒤 떠난다", async ({ page }) => {
+  await openModalWithRecentWork(page);
+  await startButton(page).click();
+  await page.evaluate(() => { window.__phoneSampling = true; });
+  await page.getByRole("button", { name: "새 테마로 시작" }).click();
+  await waitForEditorReady(page);
+  await expectNoResidue(page);
+  const { waited, samples } = await page.evaluate(() => {
+    window.__phoneSampling = false;
+    return { waited: performance.getEntriesByName("tt-phone-transition-flying").at(-1)!.startTime - window.__startedAt!, samples: window.__phoneSamples! };
+  });
+  expect(waited).toBeGreaterThanOrEqual(140);
+  expect(waited).toBeLessThanOrEqual(600);
+  expect(samples.filter((sample) => sample.phones.length === 0), "폰이 없는 프레임").toEqual([]);
+});
+
+for (const [name, viewport] of Object.entries(viewports)) {
+  test(`${name}: 최근 작업도 보던 폰이 편집기로 옮겨 간다`, async ({ page }) => {
+    // 업로드 도우미는 데스크톱 편집기에서 동작한다. 작업을 만든 뒤에 폭을 바꾼다.
+    await openModalWithRecentWork(page);
+    await page.setViewportSize(viewport);
+    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await page.getByRole("button", { name: "최근 작업 미리보기" }).click();
+    const dialog = page.getByRole("dialog", { name: "최근 작업 미리보기" });
+    await expect(dialog.locator(".skeleton-shimmer")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "이어서 편집" }).click();
+    await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+    await expect.poll(async () => (await marks(page)).join()).toMatch(finished);
+    await expectNoResidue(page);
+  });
+}
+
 test("새로 시작한 뒤 이동을 기다리며 다시 눌러도 선택창이 열리지 않고, 폰이 사라지면 다시 고를 수 있다", async ({ page }) => {
   let release = () => {};
   // 모달을 열면 `/edit`를 미리 받으므로 그 전에 붙잡는다.
   await openModalWithRecentWork(page, async () => { release = await holdEditorRoute(page); });
-  const conflict = page.getByRole("dialog", { name: "최근 작업이 있어요" });
+  const conflict = page.getByRole("dialog", { name: "편집하던 테마가 있어요" });
   await startButton(page).click();
-  await page.getByRole("button", { name: "새로 시작" }).click();
+  await page.getByRole("button", { name: "새 테마로 시작" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
   await startButton(page).click();
   await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
@@ -352,7 +385,7 @@ test("새로 시작한 뒤 이동을 기다리며 다시 눌러도 선택창이 
   await expectNoResidue(page);
   await startButton(page).click();
   await expect(conflict).toBeVisible();
-  await conflict.getByRole("button", { name: "최근 작업 계속하기" }).click();
+  await conflict.getByRole("button", { name: "이어서 편집" }).click();
   release();
   await expect(page).toHaveURL(/\/edit$/);
   await waitForEditorReady(page);

@@ -68,7 +68,7 @@ function createOptions(overrides: Record<string, unknown> = {}) {
     hydratePreviewUploads: vi.fn(async () => ({})),
     mode: "user" as const,
     onRecoveryRestored: vi.fn(),
-    requestAutosaveDecision: vi.fn(async () => "discard" as const),
+    requestAutosaveDecision: vi.fn(async () => "replace" as const),
     onAutosaveArmed: vi.fn(),
     onAutosaveRestored: vi.fn(),
     resumeToken: null as string | null,

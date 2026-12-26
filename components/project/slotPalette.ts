@@ -1,0 +1,157 @@
+import { getContrastBackground, getMinimumContrastRatio, type ContrastContext } from "@/components/project/slotContrast";
+import { getDefaultColor, getResolvedColor } from "@/components/project/projectModel";
+import { autoMainPaletteCandidateId, autoToneCandidateId } from "@/lib/theme/autoColor";
+import { parseThemeColor, setThemeColorRgb, themeColorContrast } from "@/lib/theme/color";
+import {
+  minimumIconContrast, minimumTextContrast, paletteStepCount, recommendForegroundColors, recommendSurfaceColors, resolvePaletteTone, themeColorToOklch,
+  type PaletteFamilyId, type PaletteRecommendation, type PaletteTone,
+} from "@/lib/theme/paletteRecommendation";
+import { isSlotColorLinked } from "@/lib/theme/project/colorResolution";
+import type { ThemeMode } from "@/lib/theme/themeMode";
+import type { ThemeAssetSlot } from "@/lib/theme/templates";
+import type { ThemeResourceRole } from "@/lib/theme/types";
+
+/** 색 추천이 읽는 테마 상태. 대비 경고가 쓰는 값에 테마 밝기와 배경 이미지 여부를 더했다. */
+export type PaletteContext = ContrastContext & {
+  themeMode?: ThemeMode;
+  /** 이미지가 덮고 있는 배경색 role. 색을 바꿔도 화면에 보이지 않고, 자동 맞춤이 이미지 평균색을 적어 둔 자리다. */
+  imageBackedRoles?: readonly ThemeResourceRole[];
+};
+
+type SlotColorClass =
+  | { kind: "surface" }
+  | { kind: "text" | "icon" | "button"; minimumRatio: number; background: string };
+
+/** 대비 기준이 따로 없지만 짝과 같은 자리에 그려지는 글자. 짝의 대비 상대를 쓴다. */
+const contrastPartners: Partial<Record<ThemeResourceRole, { role: ThemeResourceRole; minimumRatio: number }>> = {
+  chat_bubble_me_selected_color: { role: "chat_bubble_me_color", minimumRatio: minimumTextContrast },
+  chat_bubble_you_selected_color: { role: "chat_bubble_you_color", minimumRatio: minimumTextContrast },
+  notification_name_color: { role: "notification_text_color", minimumRatio: minimumTextContrast },
+  direct_share_name_color: { role: "direct_share_text_color", minimumRatio: minimumTextContrast },
+  feature_primary_pressed_color: { role: "feature_primary_color", minimumRatio: minimumIconContrast },
+  main_body_cell_border_color: { role: "main_title_color", minimumRatio: minimumIconContrast },
+};
+const buttonRoles = new Set<ThemeResourceRole>(["tab_light_banner_badge_background_color", "tab_banner_badge_background_color", "direct_share_button_color", "chat_send_button_color", "chat_send_highlighted_button_color"]);
+
+function classify(role: ThemeResourceRole, context: ContrastContext): SlotColorClass {
+  const partner = contrastPartners[role];
+  const minimumRatio = partner?.minimumRatio ?? getMinimumContrastRatio(role);
+  if (!minimumRatio) return { kind: "surface" };
+  const { color } = getContrastBackground(partner?.role ?? role, context);
+  return { kind: buttonRoles.has(role) ? "button" : minimumRatio >= minimumTextContrast ? "text" : "icon", minimumRatio, background: color };
+}
+
+function resolveColor(slot: ThemeAssetSlot, { colors, selections, templateId, template, slots }: ContrastContext) {
+  return getResolvedColor(slot, colors, selections, templateId, template, slots) ?? getDefaultColor(slot, templateId, template);
+}
+
+/** 테마 밝기를 모르면 지금 바탕색으로 본다. 거의 투명한 바탕은 비쳐 보이는 메인 배경을 따른다. */
+function isDarkSurface(slot: ThemeAssetSlot, context: PaletteContext) {
+  if (context.themeMode) return context.themeMode === "dark";
+  const own = resolveColor(slot, context);
+  const main = context.slots.find((candidate) => candidate.role === "main_background_color");
+  const color = (parseThemeColor(own)?.alpha ?? 0) < 0.5 && main ? resolveColor(main, context) : own;
+  return (themeColorToOklch(color)?.lightness ?? 1) < 0.5;
+}
+
+export type SlotRecommendation = PaletteRecommendation & { kind: SlotColorClass["kind"] };
+
+/** 이 슬롯의 역할과 실제 바탕에 맞는 색. `seedColor`는 "지금 색" 계열의 기준이다. */
+export function recommendSlotColors(slot: ThemeAssetSlot, family: PaletteFamilyId, seedColor: string, context: PaletteContext): SlotRecommendation {
+  const tone = resolvePaletteTone(family, seedColor, context.template.accent);
+  return recommendForTone(slot, tone, context);
+}
+
+function recommendForTone(slot: ThemeAssetSlot, tone: PaletteTone, context: PaletteContext): SlotRecommendation {
+  const slotClass = classify(slot.role, context);
+  if (slotClass.kind === "surface") return { kind: "surface", ...recommendSurfaceColors(tone, isDarkSurface(slot, context)) };
+  // 테두리는 일부러 옅게 비치는 선이라 투명도를 높이라고 하지 않는다.
+  const alpha = slot.role === "main_body_cell_border_color" ? 1 : parseThemeColor(resolveColor(slot, context))?.alpha ?? 1;
+  return {
+    kind: slotClass.kind,
+    ...recommendForegroundColors({ tone, background: slotClass.background, minimumRatio: slotClass.minimumRatio, alpha, vivid: slotClass.kind !== "text" }),
+  };
+}
+
+/** 추천 색에서 고른 스와치. `step`은 계열 줄의 단계이고, 함께 쓰기 줄에서 골랐으면 없다. */
+export type TonePick = { color: string; family: PaletteFamilyId; seedColor: string; step?: number };
+export type ThemeTonePlan = {
+  value: string;
+  /** 고른 슬롯 말고 함께 바뀌는 슬롯의 색. */
+  values: Record<string, string>;
+  /** `values` 중 실제로 색이 달라지는 곳. 0이면 고른 슬롯만 바뀐다. */
+  changedCount: number;
+  /** 직접 고른 색이라 그대로 뒀는데 새 바탕에서 읽기 어려워진 곳. */
+  unreadableDirectSlots: ThemeAssetSlot[];
+};
+
+const mutedRoles = new Set<ThemeResourceRole>(["main_description_color", "main_description_pressed_color", "tab_paragraph_color", "tab_paragraph_pressed_color", "tab_text_color"]);
+const cardRoles = new Set<ThemeResourceRole>(["chat_input_background_color", "main_body_cell_color", "main_body_secondary_cell_color"]);
+const accentSurfaceRoles = new Set<ThemeResourceRole>(["direct_share_background_color", "notification_background_color", "notification_background_pressed_color", "bottom_banner_background_color"]);
+
+/**
+ * 고른 색에 맞춰 테마 전체의 톤을 계산한다. 초안은 바꾸지 않는다.
+ *
+ * - 바꾸는 곳: 배경에 자동으로 맞춘 색과 이전 톤으로 맞춘 색. 기준 색에 연동된 색은 새 기준 색을 스스로 따라가므로 연동을
+ *   끊지 않고, 따라간 결과가 읽히지 않을 때만 톤 색을 준다.
+ * - 바꾸지 않는 곳: 직접 고른 색, 이미지가 덮은 배경색.
+ */
+export function planThemeTone(slot: ThemeAssetSlot, pick: TonePick, context: PaletteContext): ThemeTonePlan {
+  const tone = resolvePaletteTone(pick.family, pick.seedColor, context.template.accent);
+  const value = setThemeColorRgb(resolveColor(slot, context), pick.color);
+  const imageBacked = new Set(context.imageBackedRoles);
+  const others = context.slots.filter((other) => other.kind === "color" && other.id !== slot.id && parseThemeColor(resolveColor(other, context)));
+  const isManaged = (other: ThemeAssetSlot) => context.selections[other.id] === autoMainPaletteCandidateId || context.selections[other.id] === autoToneCandidateId;
+  const managed = others.filter((other) => isManaged(other) && !imageBacked.has(other.role));
+  const isLinked = (other: ThemeAssetSlot) => isSlotColorLinked(other, context.colors, context.selections, context.templateId, context.template, context.slots);
+  const linked = others.filter((other) => !isManaged(other) && isLinked(other));
+  const direct = others.filter((other) => !isManaged(other) && !isLinked(other));
+
+  const pickedClass = classify(slot.role, context).kind;
+  const pickedSurfaceStep = pickedClass === "surface" ? pick.step : undefined;
+  const textStep = pickedClass === "text" && pick.step !== undefined ? pick.step : 4;
+  const surfaces = managed.filter((other) => classify(other.role, context).kind === "surface");
+  const foregrounds = managed.filter((other) => !surfaces.includes(other));
+
+  const base: PaletteContext = { ...context, colors: { ...context.colors, [slot.id]: value }, selections: { ...context.selections, [slot.id]: undefined } };
+  const withColors = (from: PaletteContext, values: Record<string, string>): PaletteContext => ({ ...from, colors: { ...from.colors, ...values } });
+  const isReadable = (target: ThemeAssetSlot, at: PaletteContext) => {
+    const slotClass = classify(target.role, at);
+    return slotClass.kind === "surface" || themeColorContrast(resolveColor(target, at), slotClass.background) >= slotClass.minimumRatio;
+  };
+
+  const surfaceValues = (step: number) => Object.fromEntries(surfaces.map((other) => {
+    const offset = cardRoles.has(other.role) ? -1 : accentSurfaceRoles.has(other.role) ? 1 : 0;
+    const { primary } = recommendSurfaceColors(tone, isDarkSurface(other, context));
+    return [other.id, setThemeColorRgb(resolveColor(other, context), nearestStep(primary, step + offset))];
+  }));
+  // 글자색을 골랐으면 그 글자가 읽히는 바탕 단계를 찾는다. 어떤 단계도 안 되면 바탕은 그대로 두고 바탕 위 색만 맞춘다.
+  const candidateSteps = pickedSurfaceStep !== undefined ? [pickedSurfaceStep] : [1, 0, 2, 3, 4, 5];
+  const pickedReadable = isReadable(slot, base);
+  const surfacePlan = candidateSteps.map(surfaceValues).find((values) => !pickedReadable || isReadable(slot, withColors(base, values))) ?? {};
+  const values: Record<string, string> = { ...surfacePlan };
+  let current = withColors(base, values);
+
+  const applyForeground = (other: ThemeAssetSlot) => {
+    const recommendation = recommendForTone(other, tone, current);
+    const step = recommendation.kind !== "text" && recommendation.kind !== "icon" ? 3 : mutedRoles.has(other.role) ? textStep - 2 : textStep;
+    values[other.id] = setThemeColorRgb(resolveColor(other, current), nearestStep(recommendation.primary, step));
+    current = withColors(current, values);
+  };
+  foregrounds.forEach(applyForeground);
+  // 연동끼리도 서로를 바탕으로 쓰므로(전송 버튼 ↔ 아이콘) 앞에서 고친 값이 반영된 상태로 차례로 확인한다.
+  for (const other of linked) if (!isReadable(other, current) && !imageBacked.has(other.role)) applyForeground(other);
+
+  return {
+    value,
+    values,
+    changedCount: others.filter((other) => values[other.id] && values[other.id].toUpperCase() !== resolveColor(other, context).toUpperCase()).length,
+    unreadableDirectSlots: direct.filter((other) => isReadable(other, context) && !isReadable(other, current)),
+  };
+}
+
+/** 비슷한 색을 합치면서 빠진 단계는 가장 가까운 단계로 대신한다. */
+function nearestStep(swatches: PaletteRecommendation["primary"], step: number) {
+  const target = Math.max(0, Math.min(paletteStepCount - 1, step));
+  return swatches.reduce((best, swatch) => (Math.abs(swatch.step - target) < Math.abs(best.step - target) ? swatch : best)).color;
+}

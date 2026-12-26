@@ -16,16 +16,17 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { autoColorAllLabel, autoColorDescription, autoColorSummaryText, autoColorTitle } from "@/components/project/autoColorCopy";
 import { Sliders } from "lucide-react";
+import { ColorPalettePanel } from "./ColorPalettePanel";
 import { useSlotCandidates } from "./useSlotEditorController";
 
 export function ColorEditorCore(props: ({ density: "desktop" } & Parameters<typeof DesktopColorEditor>[0]) | ({ density: "compact" } & SlotEditorSharedProps & { slot: ThemeAssetSlot; colorState: SlotColorState })) {
   return props.density === "compact" ? <ColorControls {...props} /> : <DesktopColorEditor {...props} />;
 }
 
-/** 피커 안 스와치에 함께 보일 현재 테마·어울리는 색. */
+/** 피커 안 스와치에 함께 보일 내 테마 색. */
 export function getThemeSwatchColors(candidates: SlotCandidate[]) {
   return candidates
-    .filter((candidate) => candidate.source === "palette" && candidate.paletteGroup !== "neutral" && candidate.colorValue)
+    .filter((candidate) => candidate.paletteGroup === "current" && candidate.colorValue)
     .map((candidate) => themeColorRgbHex(candidate.colorValue!));
 }
 
@@ -56,6 +57,7 @@ function DesktopColorEditor({
   recommendedColor,
   contrastWarning,
   isAutoColor,
+  isToneColor = false,
   canApplyAutoColor,
   canApplyAutoColorToAll,
   autoColorSummary,
@@ -73,6 +75,7 @@ function DesktopColorEditor({
   recommendedColor?: string;
   contrastWarning?: SlotContrastWarning;
   isAutoColor: boolean;
+  isToneColor?: boolean;
   canApplyAutoColor: boolean;
   canApplyAutoColorToAll: boolean;
   autoColorSummary: AutoColorLinkSummary;
@@ -116,13 +119,12 @@ function DesktopColorEditor({
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
       <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-4 py-2 lg:gap-4 lg:px-4 lg:py-4">
         <h2 className="text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5">
             <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker} suggestions={[...(recommendedColor ? [themeColorRgbHex(recommendedColor)] : []), ...(themeColors ?? [])]}>
               <button
                 id={colorId}
                 type="button"
-                onClick={makeDirect}
                 aria-label={`${slot.label} 색상 선택 열기`}
                 className="tt-press group relative block size-10 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
               >
@@ -136,13 +138,13 @@ function DesktopColorEditor({
               value={draft}
               aria-invalid={!normalizedDraftRgb}
               aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
-              className={`tt-editor-input w-20 min-w-0 px-2 font-mono text-sm font-semibold text-[var(--tt-ink)] ${normalizedDraftRgb ? "" : "border-[#ef4444]"}`}
+              className="tt-editor-input w-24 min-w-0 px-2 font-mono text-sm font-semibold text-[var(--tt-ink)]"
               onChange={(event) => commitRgb(event.currentTarget.value)}
               onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
             />
           </div>
           {alphaSupported ? (
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="flex min-w-[90px] flex-1 items-center gap-2.5">
               <input
                 id={alphaId}
                 type="range"
@@ -181,7 +183,7 @@ function DesktopColorEditor({
             <button type="button" role="radio" aria-checked={automatic} tabIndex={automatic ? 0 : -1} disabled={!automatic && !derivedLink && !canApplyAutoColor} onClick={selectAuto} className={`min-h-11 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50 ${automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>자동</button>
             <button type="button" role="radio" aria-checked={!automatic} tabIndex={!automatic ? 0 : -1} onClick={makeDirect} className={`min-h-11 rounded-lg px-3 py-2 text-xs font-bold ${!automatic ? "bg-tt-surface text-tt-ink shadow-sm" : "text-tt-ink-soft"}`}>직접</button>
           </div>
-          {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춤` : "배경에 맞춤"}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded-md" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
+          {automatic ? <span className="text-xs text-tt-ink-soft">{derivedLink ? `${derivedLink.baseLabel}에 맞춤` : "배경에 맞춤"}</span> : isToneColor ? <span className="text-xs text-tt-ink-soft">{autoColorCopy.tone}</span> : (derivedLink?.color ?? recommendedColor) ? <span className="inline-flex items-center gap-1 text-xs text-tt-ink-soft">추천색 <ColorSwatch value={(derivedLink?.color ?? recommendedColor)!} className="size-5 rounded-md" />{themeColorRgbHex((derivedLink?.color ?? recommendedColor)!).toUpperCase()}</span> : null}
           <InfoTooltip label={`${slot.label} 자동 맞춤 안내`} content={autoColorCopy.tooltip} />
         </div> : null}
         <div className="grid min-w-0 gap-3">
@@ -261,7 +263,7 @@ function ColorControls({
   ...props
 }: SlotEditorSharedProps & { slot: ThemeAssetSlot; colorState: SlotColorState }) {
   const { colors, selections, templateId, template, platform, slots, canApplyAutoColorToAll, autoColorSummary, onColorChange, onUnlinkColor, onApplyAutoColorToAll } = props;
-  const { contrastWarning, imageColorPaletteError, recommendedColor, isAutoColor, canApplyAutoColor, onApplyAutoColor } = colorState;
+  const { contrastWarning, imageColorPaletteError, recommendedColor, isAutoColor, isToneColor, canApplyAutoColor, onApplyAutoColor } = colorState;
   const candidates = useSlotCandidates(slot, props);
   // 연동 중이면 기준 색에서 파생된 실제 값이 나와야 한다. 파생 슬롯 자기 기본값을 보여 주면
   // 프리뷰·내보내기와 어긋나고, 그 값에서 편집을 시작하는 순간 연동이 끊긴다.
@@ -275,9 +277,6 @@ function ColorControls({
   // iOS CSS는 색상 코드에 알파를 담지 못한다. 표현할 자리가 없는 슬롯에 슬라이더를 보여 주면
   // 사용자가 조작한 투명도가 내보내기에서 조용히 사라진다.
   const alphaSupported = supportsColorAlpha(slot.role, platform);
-  const [paletteGroup, setPaletteGroup] = useState<"current" | "neutral" | "matching">("current");
-  useEffect(() => setPaletteGroup("current"), [slot.id]);
-  const swatchCandidates = candidates.filter((candidate) => candidate.source === "palette" && candidate.paletteGroup === paletteGroup);
   // 기준 슬롯 연동. 배경 파생 슬롯의 자동 맞춤 버튼과 같은 개념이라 같은 UI로 그린다.
   const derivedLink = getDerivedColorLink(slot, colors, selections, templateId, template, slots);
   const colorInputId = useId();
@@ -303,7 +302,7 @@ function ColorControls({
           value={hexDraft}
           inputMode="text"
           spellCheck={false}
-          className="w-24 min-w-0 shrink-0 rounded-xl border border-tt-line-strong bg-tt-surface px-3 py-2.5 font-mono text-base lg:text-sm font-semibold text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
+          className="w-28 min-w-0 shrink-0 rounded-xl border border-tt-line bg-tt-surface px-3 py-2.5 font-mono text-base lg:text-sm font-semibold text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
           onChange={(event) => setHexDraft(event.currentTarget.value)}
           onBlur={commitHex}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitHex(); } }}
@@ -324,27 +323,7 @@ function ColorControls({
       </div> : null}
       </div>
 
-      <div className="grid gap-3">
-      <div className="flex min-w-0 gap-1 overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap" role="group" aria-label="색상 팔레트">
-        {([ ["current", "현재 테마"], ["neutral", "뉴트럴"], ["matching", "어울리는 색"] ] as const).map(([group, label]) => <button key={group} type="button" aria-pressed={paletteGroup === group} onClick={() => setPaletteGroup(group)} className={`min-h-11 rounded-lg px-3 py-2 lg:min-h-0 text-xs font-semibold ${paletteGroup === group ? "bg-tt-surface-quiet text-tt-ink" : "text-tt-ink-soft"}`}>{label}</button>)}
-      </div>
-      {swatchCandidates.length > 0 ? (
-        <Tooltip.Provider delayDuration={0}><div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-3 p-1 lg:grid-cols-[repeat(auto-fill,minmax(48px,1fr))]">
-          {swatchCandidates.map((candidate) => (
-            <Tooltip.Root key={candidate.id}><Tooltip.Trigger asChild>
-            <button
-              type="button"
-              aria-label={candidate.title}
-              aria-pressed={candidate.selected}
-              className={`h-11 w-full rounded-lg border lg:h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${candidate.selected ? "border-tt-ink ring-2 ring-tt-focus-ring" : "border-black/10"}`}
-              style={{ backgroundColor: themeColorRgbHex(candidate.colorValue ?? "#ffffff") }}
-              onClick={() => (candidate.colorValue ? onColorChange(slot, candidate.source === "palette" ? setThemeColorRgb(value, candidate.colorValue) : candidate.colorValue) : undefined)}
-            />
-            </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-tt-surface px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue ?? "#ffffff").toUpperCase()}<Tooltip.Arrow className="fill-white" /></Tooltip.Content></Tooltip.Portal></Tooltip.Root>
-          ))}
-        </div></Tooltip.Provider>
-      ) : null}
-      </div>
+      <ColorPalettePanel key={slot.id} density="compact" slot={slot} value={value} candidates={candidates} context={props.paletteContext} onPick={(rgb) => onColorChange(slot, setThemeColorRgb(value, rgb))} onApplyTone={(pick) => props.onApplyTone(slot, pick)} />
 
       {imageColorPaletteError && !recommendedColor ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-5 text-amber-900" role="status">{imageColorPaletteError}</p> : null}
 
@@ -369,13 +348,13 @@ function ColorControls({
             >
               <span className="min-w-0">
                 <span className="block text-xs font-bold">{title}</span>
-                <span className="block text-xs text-tt-ink-soft">{linked ? autoColorCopy.on : autoColorCopy.off}</span>
+                <span className="block text-xs text-tt-ink-soft">{linked ? autoColorCopy.on : isToneColor ? autoColorCopy.tone : autoColorCopy.off}</span>
               </span>
               <span aria-hidden="true" className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors ${linked ? "bg-tt-ink" : "bg-slate-300"}`}>
                 <span className={`size-5 rounded-full bg-tt-surface shadow-sm transition-transform ${linked ? "translate-x-5" : "translate-x-0"}`} />
               </span>
             </button>
-            <p className="px-1 text-[11px] leading-5 text-tt-ink-soft">{autoColorDescription(linked, slot, derivedLink?.baseLabel)}</p>
+            <p className="px-1 text-[11px] leading-5 text-tt-ink-soft">{autoColorDescription(linked, slot, derivedLink?.baseLabel, isToneColor)}</p>
             {!linked && recommendation ? <div className="flex items-center gap-2 px-1 text-xs"><span aria-hidden="true" className="size-7 rounded-md border border-black/10" style={{ backgroundColor: themeColorToCss(recommendation) }} />{recommendation.toUpperCase()}</div> : null}
           </div>
         );

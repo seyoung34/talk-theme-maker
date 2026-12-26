@@ -82,8 +82,7 @@ const editorSessionKeys = [
  * 배경이 이미 그 템플릿 색이라 **"배경을 고르면 미리보기가 바뀐다"를 보여주는 스텝의 화면 변화가
  * 0%가 됐다.** 길이는 정상이라 촬영도 검사도 통과했고, 재생해 봐야 알 수 있었다.
  *
- * "새로 시작" 다이얼로그만으로는 부족하다. 그것은 자동 저장 초안을 버릴 뿐, 어느 템플릿에서
- * 시작할지는 세션이 따로 기억한다.
+ * `/edit`은 자동 저장 초안이 있으면 묻지 않고 복원하고, 없으면 세션이 기억하는 템플릿을 연다. 그래서 둘 다 지운다.
  */
 export async function resetEditorSession(page, baseURL) {
   // 저장소는 출처에 묶여 있다. 앱 주소에 한 번 가야 지울 수 있다.
@@ -170,11 +169,11 @@ export async function enterEditorViaGallery(page, baseURL, platform) {
  * 남고, 다음 씬이 `/edit`에 들어갈 때 "이어서 편집할까요?"가 편집기를 가로막는다. 실제로
  * `pick-background` 다음의 `pick-icons`가 여기서 60초를 기다리다 죽었다.
  *
- * **"새로 시작"을 고른다.** 촬영은 같은 명령이 같은 화면을 내야 하는데, "이어서 편집"은 앞 씬이
+ * **"새 테마로 시작"을 고른다.** 촬영은 같은 명령이 같은 화면을 내야 하는데, "이어서 편집"은 앞 씬이
  * 무엇을 했느냐에 따라 시작 화면이 달라진다.
  */
 async function startFreshIfResumeDialog(page) {
-  const fresh = page.getByRole("button", { name: "새로 시작", exact: true }).first();
+  const fresh = page.getByRole("button", { name: "새 테마로 시작", exact: true }).first();
   const editor = page.getByRole("button", { name: "편집 종료" }).first();
 
   // 다이얼로그는 부트스트랩 **도중에** 뜬다("초기 준비 0%" 화면과 함께). 고정 시간으로 넘겨짚으면

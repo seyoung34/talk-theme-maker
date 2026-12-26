@@ -68,17 +68,16 @@ export function buildSlotEditorProps({ selectedSlot, selectedBubbleSlot, slots, 
     onRemoveUpload: mutations.removeUploadedSlotCandidate,
     onEditedUpload: mutations.uploadEditedSlot,
     onColorChange: autoColorActions.changeColor,
-    onUnlinkColor: (slot) => {
-      autoColorActions.showAutoColorUndo([slot.id], `‘${slot.label}’ 색을 기준 색에 맞췄어요`);
-      autoColorActions.unlinkColor(slot, true);
-    },
+    paletteContext: autoColors.paletteContext,
+    onApplyTone: autoColorActions.applyTone,
+    onUnlinkColor: autoColorActions.unlinkColor,
     onApplyAutoColor: () => selectedSlot && autoColorActions.applyAutoColor(selectedSlot),
     onApplyAutoColorToAll: autoColorActions.applyAutoColorToAll,
     onSelectCandidate: mutations.selectCandidate,
     onSelectAdminAsset: (slot, asset) => void mutations.selectAdminAsset(slot, asset),
     onGeometryChange: mutations.changeBubbleGeometry,
     onOpenBubbleBuilder: openBubbleBuilder,
-    onCopyBubbleToPair: mutations.requestBubbleCopyToPair,
+    onCopyBubbleToPair: mutations.copyBubbleToSlotPair,
     onBubblePreviewChange: (edit) => { if (selectedSlot) setLiveBubblePreview({ role: selectedSlot.role, edit }); },
   };
 }
