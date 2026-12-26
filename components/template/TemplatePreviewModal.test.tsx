@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRef, type ComponentProps } from "react";
 import { TemplatePreviewModal } from "./TemplateGalleryClient";
+import { createRecordPreviewVisual, emptyPreviewRecord } from "./userTemplateVisual";
 
 const preview = (onStart: (platform: "android" | "ios") => void): ComponentProps<typeof TemplatePreviewModal>["preview"] => ({
   title: "Test", eyebrow: "Test", closeLabel: "닫기", androidLabel: "Android 편집 계속하기", iosLabel: "iOS 사용 불가",
@@ -52,4 +53,15 @@ describe("template preview start", () => {
     fireEvent.click(screen.getByRole("button", { name: "Android 편집 계속하기" }));
     expect(start).toHaveBeenCalledWith("android", "chatroom");
   });
+});
+
+it("탭바와 채팅 목록의 안읽음 배지는 테마 색이 아니라 편집기 배지 색을 쓴다", () => {
+  const visual = { ...createRecordPreviewVisual(emptyPreviewRecord("android")), unreadColor: "#000000" };
+  render(<TemplatePreviewModal preview={{ ...preview(vi.fn()), visual }} roleStart={false} onClose={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "다음 화면" }));
+  for (const count of ["12", "8", "2", "5"]) {
+    const badge = screen.getByText(count);
+    expect(badge).toHaveStyle({ backgroundColor: "#ff6b37" });
+    expect(badge.className).toContain("text-white");
+  }
 });

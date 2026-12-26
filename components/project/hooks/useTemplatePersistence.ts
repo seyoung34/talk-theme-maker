@@ -4,6 +4,7 @@ import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { persistEditorSession } from "@/components/project/editorSession";
+import { prebakeUserTemplate } from "@/components/template/thumbnailPrebake";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import type { ActiveSystemTemplate, ActiveUserTemplate, ProjectNotice } from "@/components/project/editorTypes";
 import type { SlotUploads } from "@/components/project/projectModel";
@@ -121,6 +122,7 @@ export function useTemplatePersistence(options: UseTemplatePersistenceOptions) {
       options.setSaveDialogOpen(false);
       options.setNotice({ tone: "success", message: `${savedTemplate.name} 템플릿을 ${notice.savedTemplateWhere}` });
       options.onTemplateSaved?.();
+      prebakeUserTemplate(savedTemplate);
       trackAnalyticsEvent("template_save_completed", { save_mode: options.saveMode, platform: options.platform });
     } catch (error) {
       console.error(error);

@@ -5,6 +5,7 @@ import { normalizeThemeTemplateId, type ThemeTemplateId } from "@/lib/theme/temp
 import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
 import { parseBubbleGeometryMap } from "@/lib/theme/bubbleGeometry";
 import { themeDatabaseStores, withThemeDatabaseStore } from "@/lib/theme/localDatabase";
+import { deleteThumbnail } from "@/lib/theme/preview/thumbnailStore";
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
@@ -164,6 +165,7 @@ export function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTem
 export async function deleteUserTemplate(id: string) {
   await withThemeDatabaseStore<undefined>(storeName, "readwrite", (store) => store.delete(id));
   await deleteRoleDraftSideRecords("user-template", [id]);
+  await deleteThumbnail("local", id);
 }
 
 function normalizeIndexedDbOnlyUploads(uploads: SlotUploads): SlotUploads {

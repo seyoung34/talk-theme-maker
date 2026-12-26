@@ -3,6 +3,7 @@
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { prebakeAutosave } from "@/components/template/thumbnailPrebake";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
 import {
   AutosaveQuotaExceededError,
@@ -113,6 +114,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
           setMessage(null);
           trackAnalyticsEvent("autosave_completed", { mode });
           onSaved?.();
+          prebakeAutosave(result.record);
           return "saved";
         } catch (error) {
           console.error(error);

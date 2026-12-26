@@ -18,6 +18,8 @@ const marks = (page: Page) => page.evaluate(() => performance.getEntriesByType("
 async function openModal(page: Page) {
   await templateCard(page, templateName).click();
   await expect(startButton(page)).toBeVisible();
+  // 원본을 읽기 전에는 스켈레톤이라 이미지가 없고 버튼도 잠겨 있다.
+  await expect(startButton(page)).toBeEnabled();
   // 폰 이미지를 다 받기 전에 누르면 일부러 폰을 만들지 않는다.
   await expect.poll(() => page.getByRole("dialog").locator("[data-preview-frame] img").evaluateAll((images) => images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
 }

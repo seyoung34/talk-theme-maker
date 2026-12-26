@@ -14,7 +14,7 @@ import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme
 import type { BubbleAsset, ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 import { themeColorToCss } from "@/lib/theme/color";
 import { selectPreviewFiles, fileSignature, getContrastingHeaderColor, getReadableTextColor, mapMarkersToPreview } from "./previewUtils";
-import { type ChatMessageTexts, Hotspot, minScrollCanvasHeight } from "./layout";
+import { type ChatMessageTexts, chatroomHeaderButtonBackground, Hotspot, minScrollCanvasHeight } from "./layout";
 import { drawChatPreview } from "./drawChatPreview";
 
 export function useChatroomPreview({
@@ -316,7 +316,7 @@ export function useChatroomPreview({
   const sendIconSlot = slotByRole.chat_send_icon_color;
   const menuIconSlot = isIos ? slotByRole.chat_button_foreground_color : slotByRole.chat_menu_icon_color;
   const menuButtonSlot = isIos ? slotByRole.chat_button_background_color : slotByRole.chat_menu_button_color;
-  const headerButtonBackground = "rgba(255, 255, 255, 0.10)"; // v2-ext: iOS header capsules are always translucent white
+  const headerButtonBackground = chatroomHeaderButtonBackground;
   const selectHeaderIcon = () => {
     if (menuIconSlot) onSelectSlot?.(menuIconSlot.id);
   };

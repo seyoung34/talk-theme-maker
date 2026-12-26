@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
 // 내 템플릿 카드와 템플릿 갤러리 카드가 공유하는 컴포넌트.
@@ -7,6 +7,7 @@ import { ArrowRight } from "lucide-react";
 export default function TemplateCard({
   title,
   onOpen,
+  onIntent,
   openLabel,
   mobileVisual,
   desktopVisual,
@@ -18,6 +19,8 @@ export default function TemplateCard({
 }: {
   title: string;
   onOpen: () => void;
+  /** 열 것 같을 때 한 번 미리 부른다. 스쳐 지나가는 포인터와 스크롤은 세지 않는다. */
+  onIntent?: () => void;
   openLabel?: string;
   mobileVisual: ReactNode;
   desktopVisual: ReactNode;
@@ -28,6 +31,25 @@ export default function TemplateCard({
   framedVisual?: boolean;
   disabled?: boolean;
 }) {
+  const intentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelIntent = () => {
+    if (intentTimerRef.current) clearTimeout(intentTimerRef.current);
+    intentTimerRef.current = null;
+  };
+  useEffect(() => cancelIntent, []);
+  const scheduleIntent = (delay: number) => {
+    if (!onIntent || disabled) return;
+    cancelIntent();
+    if (delay === 0) onIntent();
+    else intentTimerRef.current = setTimeout(onIntent, delay);
+  };
+  const intentProps = onIntent ? {
+    onPointerEnter: (event: PointerEvent) => { if (event.pointerType === "mouse") scheduleIntent(120); },
+    // 터치는 스크롤의 시작일 수 있다. 스크롤이면 곧 pointercancel이 온다.
+    onPointerDown: (event: PointerEvent) => scheduleIntent(event.pointerType === "mouse" ? 0 : 80),
+    onPointerLeave: cancelIntent,
+    onPointerCancel: cancelIntent,
+  } : {};
   const frameClass = "overflow-hidden rounded-lg border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] sm:rounded-[var(--tt-radius-control)]";
   const bleedClass = "overflow-hidden [&_img]:!rounded-none [&>*]:!rounded-none";
   return (
@@ -40,6 +62,7 @@ export default function TemplateCard({
         className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-none"
         onClick={onOpen}
         disabled={disabled}
+        {...intentProps}
       />
 
       {/* 모바일: 썸네일 + 템플릿 이름 + 모달 여는 버튼 */}

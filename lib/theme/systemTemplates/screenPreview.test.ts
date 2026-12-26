@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { findUnsignedPreviewAssets, generatePreviewScreens } from "@/lib/theme/systemTemplates/screenPreview";
+import { createRecordPreviewVisual, emptyPreviewRecord } from "@/components/template/userTemplateVisual";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 
 const background = "system-templates/x/main-background.png";
@@ -42,5 +44,53 @@ describe("generatePreviewScreens", () => {
     // happy-dom에는 canvas 2D가 없다. 이미지를 받기 전에 끝나야 하고, 던지면 안 된다 —
     // 던지면 저장과 일괄 재생성 전체가 멈춘다.
     await expect(generatePreviewScreens({} as TemplatePreviewVisual)).resolves.toEqual({});
+  });
+});
+
+describe("구운 화면의 고정 요소", () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  /** 그린 글자와 채운 도형의 색을 순서대로 적는 2D 컨텍스트. */
+  function record() {
+    const texts: Array<{ text: string; color: string; x: number; y: number }> = [];
+    const fills: string[] = [];
+    const context = new Proxy({} as Record<string, unknown>, {
+      get(target, key: string) {
+        if (key in target) return target[key];
+        if (key === "measureText") return (text: string) => ({ width: text.length * 5 });
+        if (key === "fillText") return (text: string, x: number, y: number) => texts.push({ text, color: String(target.fillStyle), x, y });
+        if (key === "fill") return () => fills.push(String(target.fillStyle));
+        return () => undefined;
+      },
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(new Blob(["x"])));
+    vi.stubGlobal("Path2D", class {});
+    return { texts, fills };
+  }
+
+  it.each(["ios", "android"] as const)("모달 DOM과 같은 배지 색·제목·입력 안내를 쓰고 메시지를 위에서부터 쌓는다 (%s)", async (platform) => {
+    const { texts, fills } = record();
+    const visual: TemplatePreviewVisual = {
+      ...createRecordPreviewVisual(emptyPreviewRecord(platform)),
+      unreadColor: "#123456", mainBackgroundImage: undefined, chatBackgroundImage: undefined, tabBackgroundImage: undefined,
+      profileImage: undefined, profileImage2: undefined, profileImage3: undefined, tabIcons: {},
+      myBubbleImage: undefined, myBubbleImage2: undefined, friendBubbleImage: undefined, friendBubbleImage2: undefined,
+      chatBackgroundColor: "#111111",
+    };
+    expect(Object.keys(await generatePreviewScreens(visual))).toHaveLength(4);
+
+    // 두 화면의 탭바 배지 2개씩과 채팅 목록 배지 2개. 테마의 안읽음 색은 어디에도 쓰지 않는다.
+    expect(fills.filter((color) => color === "#ff6b37")).toHaveLength(6);
+    expect(fills).not.toContain("#123456");
+    // 어두운 배경에서는 제목이 흰색이다.
+    expect(texts.find(({ text }) => text === "채팅방")).toMatchObject({ color: "#FFFFFF" });
+    expect(texts.some(({ text }) => text === "사용자 입력")).toBe(true);
+    expect(texts.some(({ text }) => text === "762")).toBe(platform === "ios");
+    const first = texts.find(({ text }) => text === "오늘 저녁 뭐 먹지 ㅋㅋ")!;
+    const last = texts.find(({ text }) => text === "6시에 보자!")!;
+    expect(first.y).toBeGreaterThan(60);
+    expect(first.y).toBeLessThan(90);
+    expect(last.y).toBeGreaterThan(first.y);
   });
 });

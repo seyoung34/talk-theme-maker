@@ -1,4 +1,6 @@
-import { getUserTemplateCardThumbnailBlob } from "@/components/template/userTemplateCardThumbnail";
+import type { CardThumbnailSource } from "@/components/template/useCardThumbnails";
+import { renderRecordThumbnail } from "@/components/template/userTemplateCardThumbnail";
+import { getThumbnailScopeVersion, openThumbnail } from "@/lib/theme/preview/thumbnailStore";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { UserTemplateRecord } from "@/lib/theme/userTemplates";
@@ -37,21 +39,42 @@ export async function loadAiHistoryRecord(item: AiHistoryDto, platform: ThemePla
   };
 }
 
-const thumbnails = new Map<string, Blob>();
-const thumbnailLimit = 32;
+const sessionRecords = new Map<string, { scopeVersion: string; record: Promise<UserTemplateRecord> }>();
+const sessionRecordLimit = 3;
+const recordKey = (item: AiHistoryDto, platform: ThemePlatform) => `${item.engineJobId}|${item.latestRevision}|${platform}`;
 
-/** 합성 썸네일. 갤러리로 돌아올 때마다 결과를 다시 조립하지 않도록 구운 그림만 세션 동안 들고 있는다. */
-export async function getAiHistoryThumbnail(item: AiHistoryDto, platform: ThemePlatform, signal: AbortSignal): Promise<Blob | null> {
-  const key = `${item.engineJobId}|${item.latestRevision}|${item.updatedAt}|${platform}`;
-  const cached = thumbnails.get(key);
-  if (cached) return cached;
-  const blob = await getUserTemplateCardThumbnailBlob(await loadAiHistoryRecord(item, platform, signal));
-  if (!blob) return null;
-  thumbnails.set(key, blob);
-  if (thumbnails.size > thumbnailLimit) thumbnails.delete(thumbnails.keys().next().value!);
-  return blob;
+function findSessionRecord(key: string) {
+  const cached = sessionRecords.get(key);
+  // 로그아웃한 뒤에는 이전 계정의 결과를 쓰지 않는다.
+  return cached?.scopeVersion === getThumbnailScopeVersion("account") ? cached.record : undefined;
 }
 
-export function clearAiHistoryThumbnailCache() {
-  thumbnails.clear();
+/**
+ * 모달용 record. 직전에 연 몇 개만 세션 동안 들고 있어 다시 열 때 조립하지 않는다.
+ * 카드의 선로딩과 모달이 한 요청을 나눠 쓰므로 중간에 취소하지 않는다. 받지 않을 쪽이 결과를 버린다.
+ */
+export function openAiHistoryRecord(item: AiHistoryDto, platform: ThemePlatform): Promise<UserTemplateRecord> {
+  const key = recordKey(item, platform);
+  const cached = findSessionRecord(key);
+  const record = cached ?? loadAiHistoryRecord(item, platform);
+  sessionRecords.delete(key);
+  sessionRecords.set(key, { scopeVersion: getThumbnailScopeVersion("account"), record });
+  while (sessionRecords.size > sessionRecordLimit) sessionRecords.delete(sessionRecords.keys().next().value!);
+  if (!cached) record.catch(() => { if (sessionRecords.get(key)?.record === record) sessionRecords.delete(key); });
+  return record;
+}
+
+/** AI 이력 카드의 썸네일. 결과가 바뀌면 `latestRevision`이 올라 저절로 무효화되고, 로그아웃하면 함께 지워진다. */
+export function getAiHistoryThumbnailSource(item: AiHistoryDto, platform: ThemePlatform): CardThumbnailSource {
+  const ticket = openThumbnail({ scope: "account", ownerId: `${item.engineJobId}|${platform}`, revision: item.latestRevision ?? 0 });
+  return {
+    read: ticket.read,
+    async bake(signal) {
+      const record = await (findSessionRecord(recordKey(item, platform)) ?? loadAiHistoryRecord(item, platform, signal));
+      signal.throwIfAborted();
+      const { blob, complete } = await renderRecordThumbnail(record);
+      if (blob && complete) await ticket.write(blob);
+      return blob;
+    },
+  };
 }
