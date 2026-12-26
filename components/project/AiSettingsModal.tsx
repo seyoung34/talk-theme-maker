@@ -79,7 +79,41 @@ function readStoredProviderProfile(): AiProviderProfile {
   }
 }
 
+function AiJobInfo({ jobId }: { jobId?: string | null }) {
+  const [feedback, setFeedback] = useState("");
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(""), 1800);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  async function copy() {
+    if (!jobId) return;
+    try {
+      await navigator.clipboard.writeText(jobId);
+      setFeedback("복사됨");
+    } catch {
+      setFeedback("복사 실패");
+    }
+  }
+
+  return (
+    <fieldset className="mb-[18px] min-w-0 border-0 p-0">
+      <legend className="mb-2 p-0 text-xs font-bold text-tt-ink-muted">AI Job ID</legend>
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-tt-line bg-tt-surface-faint px-3.5 py-2.5 text-xs text-tt-ink-soft">
+        {jobId ? <>
+          <code className="select-all break-all font-mono">{jobId}</code>
+          <button type="button" onClick={copy} aria-live="polite" className="shrink-0 rounded-full border border-tt-line-strong bg-tt-surface px-3 py-2 font-bold text-tt-ink hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring">
+            {feedback || "복사"}
+          </button>
+        </> : "연결된 AI 작업 없음"}
+      </div>
+    </fieldset>
+  );
+}
+
 export function AiSettingsModal({
+  jobId,
   open,
   onClose,
   previewOutline,
@@ -92,6 +126,7 @@ export function AiSettingsModal({
   previewOutline: boolean;
   onPreviewOutlineChange: (visible: boolean) => void;
   isProduction?: boolean;
+  jobId?: string | null;
 }) {
   const [storedProfile, setStoredProfile] = useState<AiProviderProfile>("api");
   const [section, setSection] = useState<"theme" | "ai">("theme");
@@ -315,6 +350,7 @@ export function AiSettingsModal({
                   </fieldset>
                 </div>
               ) : <>
+            <AiJobInfo key={jobId} jobId={jobId} />
             <fieldset className="mb-[18px] border-0 p-0">
               <legend className="mb-2 p-0 text-xs font-bold text-tt-ink-muted">실행 환경</legend>
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-tt-line bg-tt-surface-faint px-3.5 py-2.5">

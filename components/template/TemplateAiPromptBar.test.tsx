@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import TemplateAiPromptBar from "@/components/template/TemplateAiPromptBar";
 import { aiPromptTemplates } from "@/lib/theme/aiPromptTemplates";
+import { createAiJob } from "@/lib/theme/engineResult/client";
+import { parseAiTemplateCards } from "./useAiTemplates";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 
 const motionPreference = vi.hoisted(() => ({ reduced: false }));
@@ -32,6 +34,35 @@ const dummyVisual: TemplatePreviewVisual = {
 };
 
 describe("TemplateAiPromptBar", () => {
+  it.each([
+    ["silly-doodle", "silly-doodle"], ["glossy-3d", "glossy-3d"], ["pixel", "pixel-art"],
+    ["handdrawn", "wobbly-handdrawn"], ["paper", "soft-paper-cut"],
+  ])("submits the latest %s selection with its reference to the jobs API", async (slug, styleTemplateId) => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ jobId: "job" }));
+    vi.stubGlobal("fetch", fetcher);
+    const [template] = parseAiTemplateCards({ templates: [{
+      slug, styleTemplateId, title: slug, promptKo: "cat", subjectHighlight: "cat", thumbnailUrl: "/images/ai-templates/cat.webp",
+    }] });
+    const bar = (card: typeof template, revision: number) => (
+      <TemplateAiPromptBar platform="ios" initialConcept="cat" busy={false} error={null} suggestions={[]}
+        onConceptChange={vi.fn()} onOpenSuggestion={vi.fn()} templateSelection={{ template: card, revision }}
+        onSubmit={async ({ files, ...input }) => {
+          await createAiJob({ ...input, references: files });
+          return false;
+        }} />
+    );
+    const view = render(bar(aiPromptTemplates[1], 1));
+    const file = new File(["cat"], "cat.png", { type: "image/png" });
+    fireEvent.change(view.container.querySelector("input")!, { target: { files: [file] } });
+    view.rerender(bar(template, 2));
+    await waitFor(() => expect(screen.getByText(slug)).toBeVisible());
+    fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
+    const [url, { body }] = fetcher.mock.calls[0];
+    expect(url).toBe("/api/ai/jobs");
+    expect(body.getAll("styleTemplateId")).toEqual([styleTemplateId]);
+    expect(body.get("references").name).toBe(file.name);
+  });
+
   it("uses one fixed placeholder and keeps errors in the page flow", () => {
     render(<TemplateAiPromptBar platform="ios" busy={false} error="생성 실패" suggestions={[]} onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()} />);
     expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "어떤 테마를 만들까요?");
@@ -111,6 +142,11 @@ describe("TemplateAiPromptBar", () => {
         onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()}
         templateSelection={{ template: aiPromptTemplates[0], revision: 1, source: new DOMRect(40, 100, 256, 256) }} />,
     );
+    const card = screen.getByLabelText("스타일 제거").parentElement!;
+    expect(card).toHaveClass("size-16", "sm:size-[72px]", "shrink-0");
+    expect(card).not.toHaveClass("overflow-hidden");
+    expect(card.parentElement).not.toHaveClass("overflow-hidden");
+    expect(screen.getByText(aiPromptTemplates[0].title)).toHaveClass("min-w-0", "truncate");
     expect(animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
     if (!reduced) {
       expect(animate).toHaveBeenCalledWith([
