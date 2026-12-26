@@ -64,6 +64,39 @@ describe("LoginClient email signup consent failure", () => {
   });
   afterEach(cleanup);
 
+  it("selects and clears all four requirements together", () => {
+    render(<LoginClient />);
+    fireEvent.click(screen.getByRole("tab", { name: "회원가입" }));
+    const all = screen.getByRole("checkbox", { name: "모두 동의" });
+    const items = screen.getAllByRole("checkbox", { name: /필수/ });
+    expect(items).toHaveLength(4);
+    fireEvent.click(all);
+    for (const item of items) expect(item).toBeChecked();
+    fireEvent.click(all);
+    for (const item of items) expect(item).not.toBeChecked();
+  });
+
+  it("enables both signup methods only while all individual requirements are checked", () => {
+    render(<LoginClient />);
+    fireEvent.click(screen.getByRole("tab", { name: "회원가입" }));
+    const all = screen.getByLabelText("모두 동의");
+    const items = screen.getAllByRole("checkbox", { name: /필수/ });
+    const kakao = screen.getByRole("button", { name: "카카오로 시작하기" });
+    const email = screen.getByRole("button", { name: "이메일로 가입" });
+    for (const item of items) fireEvent.click(item);
+    expect(all).toBeChecked();
+    expect(kakao).toBeEnabled();
+    expect(email).toBeEnabled();
+    for (const item of items) {
+      fireEvent.click(item);
+      expect(all).not.toBeChecked();
+      expect(kakao).toBeDisabled();
+      expect(email).toBeDisabled();
+      fireEvent.click(item);
+      expect(all).toBeChecked();
+    }
+  });
+
   it("keeps the immediate-session signup unfinished and retries only the consent write", async () => {
     mocks.signUp.mockResolvedValue({ data: { user: { id: "u1" }, session: { access_token: "t" } }, error: null });
     mocks.recordConsents.mockRejectedValueOnce(new Error("rls")).mockResolvedValueOnce(undefined);

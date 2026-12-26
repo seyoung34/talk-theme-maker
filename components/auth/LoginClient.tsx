@@ -391,6 +391,46 @@ export default function LoginClient() {
     return consentSource ? addPolicyConsentToCallbackUrl(callbackUrl, consentSource) : callbackUrl;
   };
 
+  const retrying = stage === "consent-retry";
+  const signupConsents = (
+    <fieldset disabled={isSubmitting} className="grid min-w-0 gap-2 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5 text-left text-[var(--tt-ink)]">
+      <legend className="px-1 tt-caption font-semibold">필수 정책 동의</legend>
+      <label className="flex cursor-pointer items-center gap-2.5 border-b border-[var(--tt-line)] pb-3 text-sm font-bold">
+        <input
+          type="checkbox"
+          className="size-4 shrink-0 accent-[var(--tt-ink)]"
+          checked={hasAcceptedSignupRequirements}
+          onChange={(event) => {
+            const checked = event.currentTarget.checked;
+            setHasConfirmedMinimumAge(checked);
+            setHasAcceptedTerms(checked);
+            setHasAcceptedPrivacy(checked);
+            setHasAcceptedAi(checked);
+          }}
+        />
+        모두 동의
+      </label>
+      <PolicyConsentCheck id="confirm-minimum-age" checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} label="만 14세 이상입니다." />
+      <PolicyConsentCheck
+        id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms}
+        label={retrying ? `이용약관(${currentPolicyVersions.terms} 버전)에 동의합니다.` : "이용약관에 동의합니다."}
+        slug="terms" linkLabel="약관 보기"
+      />
+      <PolicyConsentCheck
+        id="accept-privacy" checked={hasAcceptedPrivacy} onChange={setHasAcceptedPrivacy}
+        label={retrying ? `개인정보 처리방침(${currentPolicyVersions.privacy} 버전)에 동의합니다.` : "개인정보 처리방침에 동의합니다."}
+        slug="privacy" linkLabel="내용 보기"
+      />
+      <PolicyConsentCheck
+        id="accept-ai" checked={hasAcceptedAi} onChange={setHasAcceptedAi}
+        label="입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다."
+      />
+      <p className="pl-7 tt-caption leading-5 text-[var(--tt-ink-soft)]">
+        동의한 정책 버전{retrying && <>(만 14세 확인 <span className="tt-code">{minimumAgeConfirmationVersion}</span>)</>}과 시각은 계정에 기록됩니다.
+      </p>
+    </fieldset>
+  );
+
   return (
     <main className="min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--tt-ink)]">
       <div>
@@ -411,14 +451,7 @@ export default function LoginClient() {
                 <h2 className="text-xl font-bold text-[var(--tt-ink)]">정책 동의 기록이 필요합니다</h2>
                 <p className="mt-2 text-sm font-semibold leading-6 text-[var(--tt-ink-soft)]">계정은 만들어졌지만 필수 정책 동의가 아직 저장되지 않았습니다. 아래 현재 버전에 동의해야 다음 단계로 이동합니다.</p>
               </div>
-              <fieldset className="grid gap-2.5 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5 text-left">
-                <legend className="px-1 tt-caption font-semibold text-[var(--tt-ink)]">필수 정책 동의</legend>
-                <MinimumAgeConfirmationCheck checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} disabled={isSubmitting} />
-                <PolicyConsentCheck id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms} label={`이용약관(${currentPolicyVersions.terms} 버전)에 동의합니다.`} slug="terms" linkLabel="약관 보기" disabled={isSubmitting} />
-                <PolicyConsentCheck id="accept-privacy" checked={hasAcceptedPrivacy} onChange={setHasAcceptedPrivacy} label={`개인정보 처리방침(${currentPolicyVersions.privacy} 버전)에 동의합니다.`} slug="privacy" linkLabel="내용 보기" disabled={isSubmitting} />
-                <label className="flex gap-2 text-sm"><input type="checkbox" checked={hasAcceptedAi} onChange={event => setHasAcceptedAi(event.target.checked)} disabled={isSubmitting} />입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다.</label>
-                <p className="pl-7 tt-caption leading-5 text-[var(--tt-ink-soft)]">동의한 정책 버전(만 14세 확인 <span className="tt-code">{minimumAgeConfirmationVersion}</span>)과 시각은 계정에 기록됩니다.</p>
-              </fieldset>
+              {signupConsents}
               {message ? <AuthMessage message={message} /> : null}
               <button type="button" className="min-h-11 rounded-full bg-[var(--tt-ink)] px-4 text-sm font-semibold text-[var(--tt-on-ink)] disabled:opacity-50" onClick={() => void retrySignupConsent()} disabled={isSubmitting || !hasAcceptedSignupRequirements}>
                 {isSubmitting ? "저장 중" : "동의하고 기록 저장"}
@@ -467,14 +500,7 @@ export default function LoginClient() {
 
           {mode === "signup" ? (
             <div className="grid gap-4">
-              <fieldset className="grid gap-2.5 rounded-[18px] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5">
-                <legend className="px-1 tt-caption font-semibold text-[var(--tt-ink)]">필수 정책 동의</legend>
-                <MinimumAgeConfirmationCheck checked={hasConfirmedMinimumAge} onChange={setHasConfirmedMinimumAge} disabled={isSubmitting} />
-                <PolicyConsentCheck id="accept-terms" checked={hasAcceptedTerms} onChange={setHasAcceptedTerms} label="이용약관에 동의합니다." slug="terms" linkLabel="약관 보기" disabled={isSubmitting} />
-                <PolicyConsentCheck id="accept-privacy" checked={hasAcceptedPrivacy} onChange={setHasAcceptedPrivacy} label="개인정보 처리방침에 동의합니다." slug="privacy" linkLabel="내용 보기" disabled={isSubmitting} />
-                <label className="flex gap-2 text-sm"><input type="checkbox" checked={hasAcceptedAi} onChange={event => setHasAcceptedAi(event.target.checked)} disabled={isSubmitting} />입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다.</label>
-                <p className="pl-7 tt-caption leading-5 text-[var(--tt-ink-soft)]">동의한 정책 버전과 시각은 계정에 기록됩니다.</p>
-              </fieldset>
+              {signupConsents}
 
               <button type="button" className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#FEE500] px-4 py-3 text-sm font-semibold text-[rgba(0,0,0,0.85)] transition hover:bg-[#f2da00] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55" onClick={() => void signInWithKakao()} disabled={isSubmitting || !hasAcceptedSignupRequirements}>
                 {isSubmitting ? <LoaderCircle className="animate-spin" size={18} aria-hidden="true" /> : <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 3C6.477 3 2 6.477 2 10.765c0 2.665 1.735 5.015 4.377 6.413l-1.112 4.064a.31.31 0 0 0 .474.334l4.875-3.218c.453.05.915.077 1.386.077 5.523 0 10-3.477 10-7.765S17.523 3 12 3Z" /></svg>}
@@ -586,23 +612,19 @@ function AuthMessage({ message }: { message: Exclude<Message, null> }) {
   </div>;
 }
 
-function MinimumAgeConfirmationCheck({ checked, onChange, disabled }: { checked: boolean; onChange: (checked: boolean) => void; disabled: boolean }) {
+function PolicyConsentCheck({ id, checked, onChange, label, slug, linkLabel }: {
+  id: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  slug?: PolicyDocument["slug"];
+  linkLabel?: string;
+}) {
   return (
-    <div className="flex items-start gap-2.5 tt-caption font-semibold leading-5 text-[var(--tt-ink-soft)]">
-      <input id="confirm-minimum-age" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--tt-link)]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} disabled={disabled} />
-      <label htmlFor="confirm-minimum-age" className="cursor-pointer text-[var(--tt-ink)]">[필수] 만 14세 이상입니다.</label>
-    </div>
-  );
-}
-
-function PolicyConsentCheck({ id, checked, onChange, label, slug, linkLabel, disabled }: { id: string; checked: boolean; onChange: (checked: boolean) => void; label: string; slug: PolicyDocument["slug"]; linkLabel: string; disabled: boolean }) {
-  return (
-    <div className="flex items-start gap-2.5 tt-caption font-semibold leading-5 text-[var(--tt-ink-soft)]">
-      <input id={id} type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--tt-link)]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} disabled={disabled} />
-      <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-3">
-        <label htmlFor={id} className="cursor-pointer text-[var(--tt-ink)]">[필수] {label}</label>
-        <PolicyLink slug={slug} className="ml-1 whitespace-nowrap font-semibold text-[var(--tt-link)] underline underline-offset-2 sm:ml-0">{linkLabel}</PolicyLink>
-      </div>
+    <div className="flex items-start gap-2.5 tt-caption font-semibold leading-5">
+      <input id={id} type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--tt-ink)]" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} />
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer break-keep">[필수] {label}</label>
+      {slug && <PolicyLink slug={slug} className="whitespace-nowrap text-[var(--tt-link)] underline underline-offset-2">{linkLabel}</PolicyLink>}
     </div>
   );
 }
