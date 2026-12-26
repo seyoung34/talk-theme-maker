@@ -25,7 +25,6 @@ import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview"
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
 
-import { startPromptParticles, type ParticleSource } from "./promptParticles";
 import {
   validateIncomingReferenceFiles,
   type AttachedReference,
@@ -41,7 +40,7 @@ export type TemplateAiPromptBarProps = {
   templateSelection?: {
     template: AiPromptTemplate;
     revision: number;
-    source?: ParticleSource;
+    source?: DOMRect;
   };
   initialConcept?: string;
   platform: ThemePlatform;
@@ -114,10 +113,28 @@ export default function TemplateAiPromptBar({
   useLayoutEffect(() => {
     if (!selectedCard) return;
     textareaRef.current?.focus({ preventScroll: true });
-    if (templateSelection?.source && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      return startPromptParticles(templateSelection.source, selectedCard.id, () => chipRef.current?.getBoundingClientRect());
-    }
-  }, [selectedCard, templateSelection]);
+    const source = templateSelection?.source;
+    const chip = chipRef.current;
+    const image = chip?.querySelector("img");
+    if (!source || !chip || !image?.animate || reducedMotion || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    // Animate the destination image itself so it stays anchored as the keyboard opens.
+    const target = image.getBoundingClientRect();
+    if (!source.width || !source.height || !target.width || !target.height) return;
+    const dx = source.left - target.left;
+    const dy = source.top - target.top;
+    const flight = image.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${source.width / target.width}, ${source.height / target.height})` },
+      { transform: "none" },
+    ], { duration: 380, easing: "cubic-bezier(.22,.7,.25,1)" });
+    chip.dataset.styleFlight = "";
+    const reveal = () => { delete chip.dataset.styleFlight; };
+    flight.onfinish = flight.oncancel = reveal;
+    return () => {
+      flight.cancel();
+      reveal();
+    };
+  }, [selectedCard, templateSelection, reducedMotion]);
   useEffect(() => { syncTextareaHeight(textareaRef.current); }, [concept, syncTextareaHeight]);
   useEffect(() => {
     if (!initialConcept || initialReported.current) return;
@@ -254,24 +271,21 @@ export default function TemplateAiPromptBar({
           {selectedCard || attachments.length > 0 ? (
             <div className="mb-1 flex flex-wrap items-center gap-2 px-1">
               {selectedCard && (
-                <motion.div ref={chipRef} key={templateSelection?.revision}
-                  initial={reducedMotion ? false : { scale: 0.65, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ ...spring.quick, delay: reducedMotion ? 0 : 0.18 }}
-                  className="relative size-14 overflow-hidden rounded-tt-control border border-tt-line">
+                <div ref={chipRef} key={templateSelection?.revision}
+                  className="relative size-16 sm:size-[72px] rounded-tt-control border border-tt-line">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={selectedCard.thumbnail} alt={selectedCard.title} className="size-full object-cover" />
+                  <img src={selectedCard.thumbnail} alt={selectedCard.title} className="size-full origin-top-left rounded-[inherit] object-cover" />
                   <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[10px] font-bold text-white">스타일</span>
                   <button type="button" aria-label="스타일 제거" disabled={busy} onClick={() => setRemovedRevision(templateSelection?.revision)}
-                    className="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-full bg-black/70 text-white after:absolute after:size-11">
+                    className="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-full bg-black/70 text-white after:absolute after:right-0 after:top-0 after:size-11">
                     <X size={14} />
                   </button>
-                </motion.div>
+                </div>
               )}
               {attachments.map((item) => (
                 <div
                   key={item.id}
-                  className="relative size-14 overflow-hidden rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)]"
+                  className="relative size-16 sm:size-[72px] overflow-hidden rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface-faint)]"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={item.previewUrl} alt={item.file.name} className="size-full object-cover" />
@@ -280,7 +294,7 @@ export default function TemplateAiPromptBar({
                     aria-label={`${item.file.name} 제거`}
                     onClick={() => removeAttachment(item.id)}
                     disabled={busy}
-                    className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] place-items-center rounded-full bg-black/70 text-white shadow-sm ring-2 ring-white transition hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50"
+                    className="absolute right-0.5 top-0.5 z-10 grid size-6 after:absolute after:right-0 after:top-0 after:size-11 after:content-[''] place-items-center rounded-full bg-black/70 text-white shadow-sm ring-2 ring-white transition hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50"
                   >
                     <X className="size-3" aria-hidden="true" />
                   </button>

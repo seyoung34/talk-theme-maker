@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import TemplateAiPromptBar from "@/components/template/TemplateAiPromptBar";
 import { aiPromptTemplates } from "@/lib/theme/aiPromptTemplates";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
@@ -90,7 +90,38 @@ describe("TemplateAiPromptBar", () => {
 
   afterEach(() => {
     cleanup();
+    motionPreference.reduced = false;
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it.each([false, true])("flies the actual thumbnail unless reduced motion is enabled (%s)", (reduced) => {
+    motionPreference.reduced = reduced;
+    const flight = { cancel: vi.fn(), onfinish: null as (() => void) | null };
+    const animate = vi.fn(() => flight);
+    const original = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "animate");
+    Object.defineProperty(HTMLImageElement.prototype, "animate", { configurable: true, value: animate });
+    onTestFinished(() => {
+      if (original) Object.defineProperty(HTMLImageElement.prototype, "animate", original);
+      else Reflect.deleteProperty(HTMLImageElement.prototype, "animate");
+    });
+    vi.spyOn(HTMLImageElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 500, 64, 64));
+    const { container, unmount } = render(
+      <TemplateAiPromptBar platform="ios" busy={false} error={null} suggestions={[]}
+        onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()}
+        templateSelection={{ template: aiPromptTemplates[0], revision: 1, source: new DOMRect(40, 100, 256, 256) }} />,
+    );
+    expect(animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    if (!reduced) {
+      expect(animate).toHaveBeenCalledWith([
+        { transform: "translate(20px, -400px) scale(4, 4)" }, { transform: "none" },
+      ], expect.objectContaining({ duration: 380 }));
+      expect(container.querySelector("[data-style-flight] img")).toBeTruthy();
+      flight.onfinish?.();
+    }
+    expect(container.querySelector("[data-style-flight]")).toBeNull();
+    unmount();
+    expect(flight.cancel).toHaveBeenCalledTimes(reduced ? 0 : 1);
   });
 
   it("disables submit when empty and submits concept and files", async () => {
@@ -168,8 +199,8 @@ describe("TemplateAiPromptBar", () => {
     fireEvent.change(fileInput, { target: { files: validFiles } });
     expect(screen.queryByRole("alert")).toBeNull();
     const removeButton = screen.getByRole("button", { name: "img1.png 제거" });
-    expect(removeButton).toHaveClass("size-5", "bg-black/70");
-    expect(removeButton).not.toHaveClass("size-11", "sm:size-5");
+    expect(removeButton).toHaveClass("size-6", "after:size-11", "bg-black/70");
+    expect(removeButton.parentElement).toHaveClass("size-16", "sm:size-[72px]");
 
     const fifthFile = new File(["x"], "img5.png", { type: "image/png" });
     fireEvent.change(fileInput, { target: { files: [fifthFile] } });
