@@ -139,7 +139,7 @@ export default function TemplateGalleryClient() {
   useEffect(() => { if (galleryAvailability.current !== showAiPromptBar) { galleryAvailability.current = showAiPromptBar; trackAiInteraction("gallery_viewed", { ai_tab_available: showAiPromptBar }); } }, [showAiPromptBar]);
   const [templateSelection, setTemplateSelection] = useState<TemplateAiPromptBarProps["templateSelection"]>();
   const [selectedAiTemplate, setSelectedAiTemplate] = useState<AiPromptTemplate | null>(null);
-  const aiModalSessionRef = useRef(0);
+
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const aiHistory = usePersonalAiHistory(activeGalleryTab === "personal");
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
@@ -814,25 +814,6 @@ export default function TemplateGalleryClient() {
           </div>
         ) : null}
 
-        {showAiPromptBar ? (
-          <div className="contents" hidden={isAndroidPlayApp && activeGalleryTab !== "ai"}>
-          <TemplateAiPromptBar
-            templateSelection={templateSelection}
-            initialConcept={initialAiConcept}
-            platform={preferredPlatform ?? readLastPlatform()}
-            busy={isSubmittingAiPrompt}
-            error={aiPromptError}
-            suggestions={activeGalleryTab === "theme" ? aiSuggestions : []}
-            onConceptChange={(next) => {
-              setAiPromptConcept(next);
-              if (aiPromptError) setAiPromptError(null);
-            }}
-            onSubmit={handleAiPromptSubmit}
-            onOpenSuggestion={handleOpenAiSuggestion}
-          />
-          </div>
-        ) : null}
-
         {isAndroidPlayApp && activeGalleryTab === "personal" ? <div className="order-3"><AccountSavedThemes /></div> : null}
 
         {isPersonalResolved && activeGalleryTab === "personal" ? (
@@ -913,7 +894,22 @@ export default function TemplateGalleryClient() {
             </div>
           </div>
 
-          {showAiPromptBar ? <div {...tabPanel("ai")} hidden={activeGalleryTab !== "ai"}>
+          {showAiPromptBar ? <div {...tabPanel("ai")} hidden={activeGalleryTab !== "ai"} className="pb-[calc(var(--composer-height,120px)+1.5rem+env(safe-area-inset-bottom))]">
+            <TemplateAiPromptBar
+              templateSelection={templateSelection}
+              initialConcept={initialAiConcept}
+              platform={preferredPlatform ?? readLastPlatform()}
+              busy={isSubmittingAiPrompt}
+              error={aiPromptError}
+              suggestions={aiSuggestions}
+              onConceptChange={(next) => {
+                setAiPromptConcept(next);
+                if (aiPromptError) setAiPromptError(null);
+              }}
+              onSubmit={handleAiPromptSubmit}
+              onOpenSuggestion={handleOpenAiSuggestion}
+            />
+
             {aiPromptTemplates.length === 0 ? <p className="py-10 text-center text-sm font-medium text-tt-ink-muted">공개된 AI 템플릿이 없어요</p> : null}
             <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
               {aiPromptTemplates.map((template, position) => {
@@ -925,7 +921,7 @@ export default function TemplateGalleryClient() {
                     title={template.title}
                     openLabel={template.title}
                     disabled={isSubmittingAiPrompt}
-                    onOpen={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); aiModalSessionRef.current += 1; setAiPromptError(null); setSelectedAiTemplate(template); }}
+                    onOpen={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); setAiPromptError(null); setSelectedAiTemplate(template); }}
                     framedVisual
                     mobileVisual={visual}
                     desktopVisual={visual}
@@ -975,43 +971,14 @@ export default function TemplateGalleryClient() {
       {selectedAiTemplate ? (
         <AiTemplateModal
           template={selectedAiTemplate}
-          busy={isSubmittingAiPrompt}
-          error={aiPromptError}
-          suppressDismiss={aiLoginOpen || Boolean(pendingAiSubmission)}
-          onClose={() => {
-            aiModalSessionRef.current += 1;
+          onClose={() => setSelectedAiTemplate(null)}
+          onUse={(source) => {
+            const template = selectedAiTemplate;
             setSelectedAiTemplate(null);
-            setAiPromptError(null);
-          }}
-          onGenerate={async (input) => {
-            const sessionId = aiModalSessionRef.current;
-            const targetTemplate = selectedAiTemplate;
-            const ok = await handleAiPromptSubmit(input);
-            if (aiModalSessionRef.current !== sessionId) return ok;
-            if (ok) {
-              trackAiInteraction("ai_prompt_submitted", {
-                platform: preferredPlatform ?? readLastPlatform(),
-                has_references: input.files.length > 0,
-                reference_count: input.files.length,
-                template_key: targetTemplate.id,
-                ...(targetTemplate.styleTemplateId ? { style_template_id: targetTemplate.styleTemplateId } : {}),
-                prompt_edited: input.concept !== targetTemplate.promptKo,
-              });
-              aiModalSessionRef.current += 1;
-              setSelectedAiTemplate(null);
-            }
-            return ok;
-          }}
-          onEditPrompt={({ template, prompt, files, source }) => {
-            aiModalSessionRef.current += 1;
-            setSelectedAiTemplate(null);
-            setAiPromptError(null);
             setTemplateSelection((previous) => ({
               template,
               revision: (previous?.revision ?? 0) + 1,
               source,
-              promptOverride: prompt,
-              ...(files.length > 0 ? { files } : {}),
             }));
           }}
         />

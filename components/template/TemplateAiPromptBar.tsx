@@ -18,6 +18,7 @@ import { AiBillingPopover } from "@/components/project/AiBillingPopover";
 import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { AI_GENERATION_QUALITY } from "@/components/project/aiQuality";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
+import { useKeyboardGeometry } from "@/components/runtime/useKeyboardOpen";
 import { spring } from "@/lib/motion";
 import { REFERENCE_ACCEPT } from "@/lib/theme/engineResult/referenceLimits";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
@@ -26,7 +27,6 @@ import type { AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
 
 import { startPromptParticles, type ParticleSource } from "./promptParticles";
 import {
-  revokeReferenceUrls,
   validateIncomingReferenceFiles,
   type AttachedReference,
 } from "./referenceFiles";
@@ -41,10 +41,7 @@ export type TemplateAiPromptBarProps = {
   templateSelection?: {
     template: AiPromptTemplate;
     revision: number;
-    origin?: { x: number; y: number };
     source?: ParticleSource;
-    promptOverride?: string;
-    files?: File[];
   };
   initialConcept?: string;
   platform: ThemePlatform;
@@ -70,30 +67,28 @@ export default function TemplateAiPromptBar({
   onOpenSuggestion,
 }: TemplateAiPromptBarProps) {
   const reducedMotion = useReducedMotion();
-  const reducedMotionRef = useRef(reducedMotion);
-  reducedMotionRef.current = reducedMotion;
-  const formRef = useRef<HTMLFormElement>(null);
+  const keyboard = useKeyboardGeometry();
+  const panelRef = useRef<HTMLElement>(null);
+  const chipRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      panel.parentElement?.style.setProperty("--composer-height", panel.offsetHeight + "px");
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
   const [concept, setConcept] = useState(initialConcept);
-  const [styleTemplateId, setStyleTemplateId] = useState<string>();
-  const selectedCard = useRef<AiPromptTemplate | undefined>(undefined);
-  const conceptRef = useRef(concept);
-  conceptRef.current = concept;
-  const changeCallback = useRef(onConceptChange);
-  changeCallback.current = onConceptChange;
-  const [previousConcept, setPreviousConcept] = useState<string | null>(null);
+  const [removedRevision, setRemovedRevision] = useState<number>();
+  const selectedCard = templateSelection?.revision === removedRevision ? undefined : templateSelection?.template;
+  const styleTemplateId = selectedCard?.styleTemplateId;
   const [attachments, setAttachments] = useState<AttachedReference[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [isMultiline, setIsMultiline] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const mirrorRef = useRef<HTMLDivElement>(null);
-  const syncMirrorScroll = useCallback(() => {
-    if (!textareaRef.current || !mirrorRef.current) return;
-    mirrorRef.current.scrollTop = textareaRef.current.scrollTop;
-    mirrorRef.current.scrollLeft = textareaRef.current.scrollLeft;
-  }, []);
   const attachmentsRef = useRef<AttachedReference[]>([]);
   attachmentsRef.current = attachments;
 
@@ -110,110 +105,17 @@ export default function TemplateAiPromptBar({
     el.style.height = "auto";
     const nextHeight = Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT_PX);
     el.style.height = `${nextHeight}px`;
-    setIsMultiline(el.value.includes("\n") || el.scrollHeight > 44);
   }, []);
 
-  const [selectionRequest, setSelectionRequest] = useState<{ text: string; subject: string } | null>(null);
-  const [arrivalText, setArrivalText] = useState<string | null>(null);
-  const [subjectMark, setSubjectMark] = useState<{ text: string; subject: string } | null>(null);
-  useLayoutEffect(syncMirrorScroll, [subjectMark, syncMirrorScroll]);
-  // The mirror shares the textarea's scroll and layout. Keep its fill during
-  // the tail of scrollIntoView as the final particles and text arrive.
-
-  const arrivalFrame = useRef<number | null>(null);
-  const arrivalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stopParticles = useRef<(() => void) | null>(null);
-  const arrivalVersion = useRef(0);
-  const arrivalInProgress = useRef(false);
-  const cancelArrival = useCallback(() => {
-    arrivalVersion.current += 1;
-    if (arrivalFrame.current !== null) cancelAnimationFrame(arrivalFrame.current);
-    if (arrivalTimer.current !== null) clearTimeout(arrivalTimer.current);
-    arrivalFrame.current = null;
-    arrivalTimer.current = null;
-    stopParticles.current?.();
-    stopParticles.current = null;
-    setArrivalText(null);
-    setSelectionRequest(null);
-    setSubjectMark(null);
-    formRef.current?.classList.remove("tt-prompt-arrival", "tt-prompt-catch");
-  }, []);
-  useEffect(() => cancelArrival, [cancelArrival]);
   const initialReported = useRef(false);
-  useEffect(() => {
-    if (!templateSelection) return;
-    const { promptKo, subjectHighlight } = templateSelection.template;
-    const nextPrompt = templateSelection.promptOverride ?? promptKo;
-    const wasStreaming = arrivalInProgress.current;
-    cancelArrival();
-    const version = arrivalVersion.current;
-    arrivalInProgress.current = true;
-    if (!wasStreaming && conceptRef.current !== nextPrompt) {
-      setPreviousConcept(conceptRef.current.length ? conceptRef.current : null);
-    }
-    setStyleTemplateId(templateSelection.template.styleTemplateId);
-    selectedCard.current = templateSelection.template;
-    setConcept(nextPrompt);
-    changeCallback.current(nextPrompt);
-    if (templateSelection.files && templateSelection.files.length > 0) {
-      const nextFiles = validateIncomingReferenceFiles(templateSelection.files, 0);
-      setAttachments((prev) => {
-        revokeReferenceUrls(prev);
-        return nextFiles.accepted;
-      });
-      setValidationError(nextFiles.error);
-    } else {
-      setValidationError(null);
-    }
-    const finish = () => {
-      if (version !== arrivalVersion.current) return;
-      arrivalFrame.current = null;
-      arrivalInProgress.current = false;
-      setArrivalText(null);
-      setSelectionRequest({ text: nextPrompt, subject: subjectHighlight });
-    };
-    if (reducedMotionRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      textareaRef.current?.scrollIntoView?.({ behavior: "instant", block: "center" });
-      // React commits the final controlled value before selecting its subject.
-      arrivalFrame.current = requestAnimationFrame(finish);
-      return cancelArrival;
-    }
-    setArrivalText(conceptRef.current);
-    const catchAndStream = () => {
-      if (version !== arrivalVersion.current) return;
-      const form = formRef.current;
-      if (form) { form.classList.remove("tt-prompt-arrival", "tt-prompt-catch"); void form.offsetWidth; form.classList.add("tt-prompt-arrival", "tt-prompt-catch"); }
-      const start = performance.now();
-      const stream = (now: number) => {
-        if (version !== arrivalVersion.current) return;
-        const progress = Math.min(1, (now - start) / 220);
-        setArrivalText(nextPrompt.slice(0, Math.max(1, Math.round(nextPrompt.length * progress))));
-        if (progress < 1) arrivalFrame.current = requestAnimationFrame(stream);
-        else arrivalFrame.current = requestAnimationFrame(finish);
-      };
-      arrivalFrame.current = requestAnimationFrame(stream);
-    };
-    const source = templateSelection.source ?? (templateSelection.origin ? {
-      rect: { left: templateSelection.origin.x, top: templateSelection.origin.y, width: 1, height: 1 },
-    } : undefined);
-    if (source) stopParticles.current = startPromptParticles(source, templateSelection.template.id, () => formRef.current?.getBoundingClientRect());
-    textareaRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
-    arrivalTimer.current = setTimeout(catchAndStream, 200);
-
-    return cancelArrival;
-  }, [templateSelection, cancelArrival]);
   useLayoutEffect(() => {
-    const input = textareaRef.current;
-    if (!selectionRequest || !input || input.value !== selectionRequest.text) return;
-    setSelectionRequest(null);
-    input.focus({ preventScroll: true });
-    const start = selectionRequest.text.indexOf(selectionRequest.subject);
-    if (start >= 0) {
-      input.setSelectionRange(start, start + selectionRequest.subject.length);
-      if (!reducedMotion) setSubjectMark(selectionRequest);
+    if (!selectedCard) return;
+    textareaRef.current?.focus({ preventScroll: true });
+    if (templateSelection?.source && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return startPromptParticles(templateSelection.source, selectedCard.id, () => chipRef.current?.getBoundingClientRect());
     }
-  }, [selectionRequest, arrivalText, concept, reducedMotion]);
-  useEffect(() => { syncTextareaHeight(textareaRef.current); }, [arrivalText, concept, syncTextareaHeight]);
+  }, [selectedCard, templateSelection]);
+  useEffect(() => { syncTextareaHeight(textareaRef.current); }, [concept, syncTextareaHeight]);
   useEffect(() => {
     if (!initialConcept || initialReported.current) return;
     initialReported.current = true;
@@ -239,11 +141,7 @@ export default function TemplateAiPromptBar({
   }, []);
 
   const clearAllInputs = useCallback(() => {
-    selectedCard.current = undefined;
-    cancelArrival();
-    arrivalInProgress.current = false;
-    setPreviousConcept(null);
-    setStyleTemplateId(undefined);
+    setRemovedRevision(templateSelection?.revision);
     setConcept("");
     onConceptChange("");
     setAttachments((prev) => {
@@ -251,17 +149,13 @@ export default function TemplateAiPromptBar({
       return [];
     });
     setValidationError(null);
-    setIsMultiline(false);
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
-  }, [onConceptChange, cancelArrival]);
+  }, [onConceptChange, templateSelection]);
 
   const handleConceptChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    cancelArrival();
-    arrivalInProgress.current = false;
     const next = event.target.value;
-    if (!next.trim()) setStyleTemplateId(undefined);
     setConcept(next);
     onConceptChange(next);
     if (validationError) setValidationError(null);
@@ -299,7 +193,7 @@ export default function TemplateAiPromptBar({
   };
 
   const submitPrompt = async () => {
-    const trimmed = concept.trim();
+    const trimmed = concept.trim() || (attachments.length ? "첨부한 사진의 캐릭터로 테마 만들어줘" : "");
     if (!trimmed || busy) return;
     setDismissedError(null);
     setValidationError(null);
@@ -311,9 +205,8 @@ export default function TemplateAiPromptBar({
     });
     if (ok) {
       trackAiInteraction("ai_prompt_submitted", { platform, has_references: attachments.length > 0, reference_count: attachments.length,
-        ...(selectedCard.current ? { template_key: selectedCard.current.id } : {}), ...(styleTemplateId ? { style_template_id: styleTemplateId } : {}),
-        prompt_edited: selectedCard.current ? trimmed !== selectedCard.current.promptKo : false });
-      selectedCard.current = undefined;
+        ...(selectedCard ? { template_key: selectedCard.id } : {}), ...(styleTemplateId ? { style_template_id: styleTemplateId } : {}),
+        prompt_edited: selectedCard ? trimmed !== selectedCard.promptKo : false });
       clearAllInputs();
     }
   };
@@ -324,14 +217,6 @@ export default function TemplateAiPromptBar({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    const editsText = (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) || event.key === "Backspace" || event.key === "Delete";
-    if (editsText) {
-      const visible = textareaRef.current?.value ?? conceptRef.current;
-      cancelArrival();
-      arrivalInProgress.current = false;
-      setConcept(visible);
-      changeCallback.current(visible);
-    }
     if (event.key !== "Enter" || event.shiftKey) return;
     if (window.matchMedia?.("(max-width: 639px), (pointer: coarse)").matches) return;
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
@@ -339,23 +224,19 @@ export default function TemplateAiPromptBar({
     void submitPrompt();
   };
 
-  const expanded = isMultiline || attachments.length > 0;
   const displayError = validationError ?? error;
   const [dismissedError, setDismissedError] = useState<string | null>(null);
-  const canSubmit = concept.trim().length > 0 && !busy;
+  const canSubmit = (concept.trim().length > 0 || attachments.length > 0) && !busy;
 
   return (
     <MotionConfig reducedMotion="user">
       <motion.section
         aria-label="한 줄로 테마 만들기"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: reducedMotion ? 0 : 0.32, ease: [0.2, 0, 0, 1] }}
-        className="order-0 mx-auto w-full max-w-[760px]"
+        ref={panelRef}
+        className="fixed flex flex-col-reverse inset-x-3 bottom-[calc(var(--app-tab-bar-height,0px)+12px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[680px] transition-[bottom] duration-200 ease-out motion-reduce:transition-none"
+        style={{ bottom: keyboard ? keyboard.inset + 8 : undefined }}
       >
-
         <form
-          ref={formRef}
           onSubmit={handleFormSubmit}
           onDragOver={(event) => {
             event.preventDefault();
@@ -363,13 +244,27 @@ export default function TemplateAiPromptBar({
           }}
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
-          data-expanded={expanded ? "true" : "false"}
-          className={`tt-prompt-form relative border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 shadow-tt-card transition-[border-radius,border-color,box-shadow] duration-[var(--em)] motion-reduce:transition-none ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/25 ${
-            expanded ? "rounded-[var(--tt-radius-panel)]" : "rounded-[24px] sm:rounded-[var(--tt-radius-pill)]"
-          } ${isDragOver ? "border-[var(--tt-ink)] ring-2 ring-[var(--tt-focus-ring)]/35" : "border-transparent"}`}
+          className={`tt-prompt-form relative border bg-[var(--tt-surface)] px-2 sm:px-3 py-2.5 transition-[border-radius,border-color,box-shadow] duration-[var(--em)] motion-reduce:transition-none ease-[var(--tt-ease-layout)] focus-within:border-[var(--tt-focus-ring)] focus-within:ring-2 focus-within:ring-[var(--tt-focus-ring)]/25 ${
+            isDragOver ? "border-tt-ink" : "border-tt-line"
+          } rounded-[24px] shadow-xl shadow-black/10`}
         >
-          {attachments.length > 0 ? (
-            <div className="mb-2.5 flex flex-wrap items-center gap-2 px-1">
+          {selectedCard || attachments.length > 0 ? (
+            <div className="mb-1 flex flex-wrap items-center gap-2 px-1">
+              {selectedCard && (
+                <motion.div ref={chipRef} key={templateSelection?.revision}
+                  initial={reducedMotion ? false : { scale: 0.65, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ ...spring.quick, delay: reducedMotion ? 0 : 0.18 }}
+                  className="relative size-14 overflow-hidden rounded-tt-control border border-tt-line">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={selectedCard.thumbnail} alt={selectedCard.title} className="size-full object-cover" />
+                  <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[10px] font-bold text-white">스타일</span>
+                  <button type="button" aria-label="스타일 제거" disabled={busy} onClick={() => setRemovedRevision(templateSelection?.revision)}
+                    className="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-full bg-black/70 text-white after:absolute after:size-11">
+                    <X size={14} />
+                  </button>
+                </motion.div>
+              )}
               {attachments.map((item) => (
                 <div
                   key={item.id}
@@ -382,7 +277,7 @@ export default function TemplateAiPromptBar({
                     aria-label={`${item.file.name} 제거`}
                     onClick={() => removeAttachment(item.id)}
                     disabled={busy}
-                    className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] place-items-center rounded-full bg-[#ef4444] text-white shadow-sm ring-2 ring-white transition hover:bg-[#dc2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ef4444] disabled:opacity-50"
+                    className="absolute right-0.5 top-0.5 z-10 grid size-5 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:size-11 after:content-[''] place-items-center rounded-full bg-black/70 text-white shadow-sm ring-2 ring-white transition hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50"
                   >
                     <X className="size-3" aria-hidden="true" />
                   </button>
@@ -391,6 +286,19 @@ export default function TemplateAiPromptBar({
             </div>
           ) : null}
 
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              maxLength={500}
+              value={concept}
+              disabled={busy}
+              aria-label="테마 컨셉"
+              placeholder={selectedCard ? "원하는 테마 설명이나 사진을 추가하세요" : "어떤 테마를 만들까요?"}
+              onChange={handleConceptChange}
+              onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
+              className="tt-prompt-input tt-wrap block px-2 w-full max-h-[108px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
+            />
           <div className="flex items-center gap-2">
             <input
               ref={fileInputRef}
@@ -411,28 +319,7 @@ export default function TemplateAiPromptBar({
               <Plus className="size-4" aria-hidden="true" />
             </button>
 
-            <div className="relative flex min-w-0 flex-1 items-center">
-            {subjectMark && <div ref={mirrorRef} aria-hidden="true" className="tt-subject-mirror pointer-events-none absolute inset-0 whitespace-pre-wrap break-words py-1.5 text-base font-medium leading-6">
-              {subjectMark.text.slice(0, subjectMark.text.indexOf(subjectMark.subject))}<mark>{subjectMark.subject}</mark>{subjectMark.text.slice(subjectMark.text.indexOf(subjectMark.subject) + subjectMark.subject.length)}
-            </div>}
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              maxLength={500}
-              value={arrivalText ?? concept}
-              disabled={busy}
-              aria-label="테마 컨셉"
-              placeholder="어떤 테마를 만들까요?"
-              onBlur={() => setSubjectMark(null)}
-              onScroll={syncMirrorScroll}
-              onCompositionStart={() => { const visible = textareaRef.current?.value ?? conceptRef.current; cancelArrival(); arrivalInProgress.current = false; setConcept(visible); changeCallback.current(visible); }}
-              onChange={handleConceptChange}
-              onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
-              className="tt-prompt-input tt-wrap w-full max-h-[108px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base font-medium leading-6 text-[var(--tt-ink)] placeholder:text-[var(--tt-ink-muted)] focus:outline-none disabled:opacity-60"
-            />
-            </div>
-
+            <span className="flex-1" />
             <AiBillingPopover fetchOnOpen context="template" />
             <button
               type="submit"
@@ -454,32 +341,14 @@ export default function TemplateAiPromptBar({
           </div>
         </form>
         {displayError && dismissedError !== displayError ? (
-          <div role="alert" className="mt-2 flex items-center gap-2 rounded-[var(--tt-radius-control)] bg-[var(--color-error-container)] pl-4 text-sm font-medium text-[var(--color-on-error-container)]">
+          <div role="alert" className="mb-2 flex items-center gap-2 rounded-[var(--tt-radius-control)] bg-[var(--color-error-container)] pl-4 text-sm font-medium text-[var(--color-on-error-container)]">
             <span className="min-w-0 flex-1 py-2 leading-6">{displayError}</span>
             <button type="button" aria-label="오류 알림 닫기" className="grid size-11 shrink-0 place-items-center" onClick={() => setDismissedError(displayError)}><X className="size-4" aria-hidden="true" /></button>
           </div>
         ) : null}
 
-        {previousConcept !== null ? (
-          <div role="status" className="mt-1 flex items-center justify-center gap-1.5 text-sm font-medium text-[var(--tt-ink-soft)]">
-            <span>입력 변경</span><span aria-hidden="true">·</span>
-            <button type="button" className="min-h-11 px-1 font-semibold text-[var(--tt-ink)] underline underline-offset-4" onClick={() => {
-              cancelArrival();
-              arrivalInProgress.current = false;
-              if (templateSelection) trackAiInteraction("ai_template_prompt_undone", { template_key: templateSelection.template.id });
-              selectedCard.current = undefined;
-              setStyleTemplateId(undefined);
-              setConcept(previousConcept);
-              changeCallback.current(previousConcept);
-              setPreviousConcept(null);
-              requestAnimationFrame(() => { syncTextareaHeight(textareaRef.current); textareaRef.current?.focus({ preventScroll: true }); });
-            }}>되돌리기</button>
-            <button type="button" aria-label="입력 변경 알림 닫기" className="grid size-11 place-items-center" onClick={() => setPreviousConcept(null)}><X className="size-4" aria-hidden="true" /></button>
-          </div>
-        ) : null}
-
         {suggestions.length > 0 ? (
-          <div className="mt-4">
+          <div className="mb-3 rounded-tt-panel bg-tt-surface p-2 shadow-tt-card">
             <p className="mb-2 text-center text-xs font-semibold text-[var(--tt-ink-muted)]">
               비슷한 템플릿
             </p>

@@ -1,7 +1,8 @@
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 export type GalleryTab = "ai" | "theme" | "personal";
 export function parseGalleryTab(value: string | null): GalleryTab {
-  return value === "ai" || value === "personal" ? value : "theme";
+  if (value === null || value === "ai") return "ai";
+  return value === "personal" || value === "mine" ? "personal" : "theme";
 }
 export function GalleryTabs({ active, ai, onChange }: { active: GalleryTab; ai: boolean; onChange: (tab: GalleryTab, method: "click" | "keyboard") => void }) {
   const tabs = ([ ["theme", "기본"], ["ai", "AI 생성"], ["personal", "내 템플릿"] ] as const).filter(([id]) => id !== "ai" || ai);
