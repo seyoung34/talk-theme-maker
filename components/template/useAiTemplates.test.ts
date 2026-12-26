@@ -13,11 +13,35 @@ describe("AI gallery data", () => {
   it("keeps successful empty lists empty", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ templates: [] }) }));
     const { result, unmount } = renderHook(() => useAiTemplates(true));
-    await waitFor(() => expect(result.current).toEqual([])); unmount(); vi.unstubAllGlobals();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.cards).toEqual([]); unmount(); vi.unstubAllGlobals();
   });
   it("falls back on network failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     const { result, unmount } = renderHook(() => useAiTemplates(true));
-    await waitFor(() => expect(result.current).toHaveLength(3)); unmount(); vi.unstubAllGlobals();
+    await waitFor(() => expect(result.current.cards).toHaveLength(3)); unmount(); vi.unstubAllGlobals();
+  });
+  it("renders the server list in DB order at first render without fetching", () => {
+    const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
+    const server = [{ ...card, slug: "silly-doodle", title: "하찮은 낙서" }, { ...card, slug: "pixel", title: "픽셀" }];
+    const { result, unmount } = renderHook(() => useAiTemplates(true, server));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.cards.map(item => item.id)).toEqual(["silly-doodle", "pixel"]);
+    expect(fetchMock).not.toHaveBeenCalled(); unmount(); vi.unstubAllGlobals();
+  });
+  it("treats an empty server list as final and does not fetch", () => {
+    const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
+    const { result, unmount } = renderHook(() => useAiTemplates(true, []));
+    expect(result.current).toEqual({ cards: [], loading: false });
+    expect(fetchMock).not.toHaveBeenCalled(); unmount(); vi.unstubAllGlobals();
+  });
+  it("shows loading instead of built-in cards until the response arrives, then uses server order", async () => {
+    let resolve!: (value: unknown) => void;
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(r => { resolve = r; })));
+    const { result, unmount } = renderHook(() => useAiTemplates(true));
+    expect(result.current).toEqual({ cards: [], loading: true });
+    resolve({ ok: true, json: async () => ({ templates: [{ ...card, slug: "silly-doodle", title: "하찮은 낙서" }, { ...card, slug: "pixel", title: "픽셀" }] }) });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.cards.map(item => item.id)).toEqual(["silly-doodle", "pixel"]); unmount(); vi.unstubAllGlobals();
   });
 });
