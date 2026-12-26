@@ -108,8 +108,8 @@ test.describe("템플릿 선택", () => {
 
     // E2E 서버는 Supabase를 비활성화하므로 공개 시스템 템플릿을 못 불러온다.
     // 코드 base 템플릿을 갤러리 상품처럼 대신 노출하지 않고, 실패를 빈 목록으로 말하지도 않는다.
-    // 숨은 탭(AI 생성)의 카드도 DOM에 있으므로 보이는 "기본" 탭 안에서만 찾는다.
-    const panel = page.getByRole("tabpanel", { name: "기본", exact: true });
+    // 숨은 탭(AI 테마 생성)의 카드도 DOM에 있으므로 보이는 "테마 템플릿" 탭 안에서만 찾는다.
+    const panel = page.getByRole("tabpanel", { name: "테마 템플릿", exact: true });
     const firstCard = panel.locator("article").first();
     const emptyState = panel.getByText(/공개된 템플릿이 없어요|목록을 불러오지 못했어요/);
     await expect(firstCard.or(emptyState)).toBeVisible();

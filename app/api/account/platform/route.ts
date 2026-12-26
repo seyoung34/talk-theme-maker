@@ -18,6 +18,10 @@ async function preference(request?: Request) {
     if (data) return Response.json({ platform: data.preferred_platform });
   }
   const { data, error } = await admin.from("profiles").select("preferred_platform").eq("user_id", user.id).maybeSingle();
+  // The optional preference can lag behind the client during a rolling migration.
+  if (!request && (error?.code === "42703" || error?.code === "PGRST204")) {
+    return Response.json({ platform: null });
+  }
   if (error) return Response.json({ error: "기기 설정을 읽지 못했습니다." }, { status: 500 });
   return Response.json({ platform: data?.preferred_platform ?? null });
 }

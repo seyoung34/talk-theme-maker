@@ -715,7 +715,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           message={initialLoadState.message ?? "AI 테마를 불러오지 못했어요"}
           detail={initialLoadState.detail}
           onRetry={() => { setInitialLoadState({ status: "loading", message: "AI 테마를 불러오는 중이에요." }); retryAiHistory(); }}
-          backLink={{ href: "/template?tab=personal", label: "내 테마로" }}
+          backLink={{ href: "/template?tab=personal", label: "내 템플릿으로" }}
         />
       ) : initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} detail={initialLoadState.detail} onRetry={() => window.location.reload()} onStartDefault={startDefaultTemplate} /> : null}
 

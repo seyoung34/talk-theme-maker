@@ -11,9 +11,9 @@ import { useAppBack } from "./useAppBack";
 import { useKeyboardGeometry } from "./useKeyboardOpen";
 
 const tabs: { id: GalleryTab | "account"; href: string; label: string; icon: typeof LayoutGrid }[] = [
-  { id: "theme", href: "/template?tab=basic", label: "템플릿", icon: LayoutGrid },
-  { id: "ai", href: "/template?tab=ai", label: "AI 만들기", icon: Sparkles },
-  { id: "personal", href: "/template?tab=personal", label: "내 테마", icon: FolderHeart },
+  { id: "theme", href: "/template?tab=basic", label: "테마 템플릿", icon: LayoutGrid },
+  { id: "ai", href: "/template?tab=ai", label: "AI 테마 생성", icon: Sparkles },
+  { id: "personal", href: "/template?tab=personal", label: "내 템플릿", icon: FolderHeart },
   { id: "account", href: "/account", label: "마이", icon: UserRound },
 ];
 

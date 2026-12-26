@@ -122,7 +122,7 @@ test.describe("AI 이력에서 시작", () => {
     await mockAiJobs(page, state);
     await page.goto(`/edit?aiJob=${jobId}`);
     await expect(page.getByRole("heading", { name: "AI 테마를 불러오지 못했어요" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "내 테마로" })).toHaveAttribute("href", "/template?tab=personal");
+    await expect(page.getByRole("link", { name: "내 템플릿으로" })).toHaveAttribute("href", "/template?tab=personal");
     await expect(page.getByText(previousName)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "기본 템플릿으로 시작" })).toHaveCount(0);
     if (process.env.AI_RESUME_SCREENSHOT_DIR) {

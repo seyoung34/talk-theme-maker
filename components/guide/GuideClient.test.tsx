@@ -20,7 +20,7 @@ afterEach(() => {
 it("기기 전환과 방문 기록 이동 시 공통 편집을 유지하고 적용 단계와 목차를 바꾼다", () => {
   const { container, rerender } = render(<GuideClient initialPlatform="android" />);
   const first = container.querySelector("#step-1");
-  expect(first).toHaveTextContent("AI 생성");
+  expect(first).toHaveTextContent("AI 테마 생성");
   expect(container.querySelector("#step-8")).toHaveTextContent("설치를 멈추고");
   expect(container).not.toHaveTextContent(/그냥 진행|무시하고 설치/);
   fireEvent.mouseDown(screen.getByRole("tab", { name: "iOS" }), { button: 0 });

@@ -385,6 +385,8 @@ export async function downloadAiJobResult(
     reuse?: ReadonlyMap<string, Blob>;
     signal?: AbortSignal;
     onFile?: (arrival: AiJobFileArrival) => void;
+    /** Background gallery previews must work on origins outside the bucket CORS policy. */
+    proxyOnly?: boolean;
     priorityPlatform?: "ios" | "android";
     /** 매니페스트를 받은 뒤 파일을 받기 전에 기다린다. 거절되면 파일을 받지 않는다. */
     beforeFiles?: () => Promise<unknown>;
@@ -454,7 +456,7 @@ export async function downloadAiJobResult(
       if (stored) { deliver(group, stored); continue; }
       for (let attempt = 0; ; attempt++) {
         try {
-          let blob = attempt === 0 ? await directAssetBlob(assetByPath.get(assetPath), options?.signal) : undefined;
+          let blob = attempt === 0 && !options?.proxyOnly ? await directAssetBlob(assetByPath.get(assetPath), options?.signal) : undefined;
           options?.signal?.throwIfAborted();
           if (!blob) {
             const fileRes = await fetchJobFile(jobId, assetPath, assetByPath.get(assetPath)?.sha256, options?.signal);

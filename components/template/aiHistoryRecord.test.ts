@@ -17,6 +17,7 @@ beforeEach(async () => { await clearThumbnails("account"); vi.clearAllMocks(); }
 
 it("직전에 연 결과는 다시 조립하지 않고, 네 번째부터 오래된 것을 버린다", async () => {
   const first = await openAiHistoryRecord(item("a"), "ios");
+  expect(downloadAiJobResult).toHaveBeenCalledWith("engine-a", expect.objectContaining({ proxyOnly: true }));
   expect(await openAiHistoryRecord(item("a"), "ios")).toBe(first);
   expect(downloadAiJobResult).toHaveBeenCalledTimes(1);
   for (const id of ["b", "c", "d", "a"]) await openAiHistoryRecord(item(id), "ios");
@@ -38,6 +39,7 @@ it("받지 못한 결과는 남기지 않아 다시 열 수 있다", async () =>
 
 it("썸네일은 작업·결과 버전·플랫폼마다 저장한다", async () => {
   await getAiHistoryThumbnailSource(item("a"), "ios").bake(signal);
+  expect(downloadAiJobResult).toHaveBeenCalledWith("engine-a", expect.objectContaining({ proxyOnly: true, signal }));
   expect(await (await getAiHistoryThumbnailSource(item("a"), "ios").read())?.text()).toBe("baked");
   expect(await getAiHistoryThumbnailSource(item("a", 2), "ios").read()).toBeUndefined();
   expect(await getAiHistoryThumbnailSource(item("a"), "android").read()).toBeUndefined();

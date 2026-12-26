@@ -5,23 +5,23 @@ const appUserAgent = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.3
 test.describe("Android 앱", () => {
   test.use({ userAgent: appUserAgent, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("첫 화면은 AI 만들기 탭이고 하단 탭으로 오간다", async ({ page }) => {
+  test("첫 화면은 AI 테마 생성 탭이고 하단 탭으로 오간다", async ({ page }) => {
     await page.route("**/api/me", (route) => route.fulfill({ json: { user: null, profile: null, credits: 0, exports: [], ledger: [] } }));
     await page.goto("/?from=launcher");
     await expect(page).toHaveURL(/\/template\?from=launcher$/);
     const tabs = page.getByRole("navigation", { name: "앱 메뉴" });
-    await expect(tabs.getByRole("link", { name: "AI 만들기" })).toHaveAttribute("aria-current", "page");
+    await expect(tabs.getByRole("link", { name: "AI 테마 생성" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("tablist")).toHaveCount(0);
     await expect(page.locator("footer")).toHaveCount(0);
 
     const composer = page.getByRole("textbox", { name: "테마 컨셉" });
     await expect(composer).toBeVisible();
-    await tabs.getByRole("link", { name: "템플릿" }).click();
+    await tabs.getByRole("link", { name: "테마 템플릿" }).click();
     await expect(composer).toBeHidden();
-    await tabs.getByRole("link", { name: "AI 만들기" }).click();
+    await tabs.getByRole("link", { name: "AI 테마 생성" }).click();
     await expect(page).toHaveURL(/tab=ai/);
     await expect(page.locator("#template-panel-ai")).toBeVisible();
-    await tabs.getByRole("link", { name: "내 테마" }).click();
+    await tabs.getByRole("link", { name: "내 템플릿" }).click();
     await expect(page.getByRole("heading", { name: "계정에 저장한 테마" })).toBeVisible();
     await tabs.getByRole("link", { name: "마이" }).click();
     await expect(page).toHaveURL(/\/account$/);
