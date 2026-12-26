@@ -6,9 +6,11 @@ vi.mock("@/lib/theme/systemTemplates/thumbnail", () => ({
   generateSystemTemplateThumbnail: (...args: unknown[]) => generateSystemTemplateThumbnail(...args),
 }));
 
-const { clearUserTemplateCardThumbnailCache, getUserTemplateCardThumbnailBlob } = await import(
-  "@/components/template/userTemplateCardThumbnail"
-);
+const preparePersonalPreviewUploads = vi.hoisted(() => vi.fn(async (uploads: unknown) => uploads));
+vi.mock("./personalPreviewUploads", () => ({ preparePersonalPreviewUploads }));
+
+import { deleteThumbnail } from "@/lib/theme/preview/thumbnailStore";
+import { bakeUserTemplateThumbnail, openUserTemplateThumbnail } from "./userTemplateCardThumbnail";
 
 function makeRecord(overrides: Partial<UserTemplateRecord> = {}): UserTemplateRecord {
   return {
@@ -26,8 +28,8 @@ function makeRecord(overrides: Partial<UserTemplateRecord> = {}): UserTemplateRe
   } as UserTemplateRecord;
 }
 
-beforeEach(() => {
-  clearUserTemplateCardThumbnailCache();
+beforeEach(async () => {
+  await deleteThumbnail("local", "template-1");
   generateSystemTemplateThumbnail.mockReset();
 });
 
@@ -35,67 +37,40 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/**
- * 갤러리는 진입할 때마다 로컬 템플릿 전부를 렌더→canvas→인코딩에 태운다. 저장하지 않은 템플릿까지
- * 다시 굽는 비용이 모바일에서 그대로 드러나므로, `updatedAt`이 그대로면 다시 굽지 않는 것을 고정한다.
- */
-describe("getUserTemplateCardThumbnailBlob", () => {
-  it("같은 updatedAt이면 다시 굽지 않는다", async () => {
-    const blob = new Blob(["a"]);
-    generateSystemTemplateThumbnail.mockResolvedValue(blob);
+const bake = (record = makeRecord()) => bakeUserTemplateThumbnail(record, openUserTemplateThumbnail(record));
+const read = (record = makeRecord()) => openUserTemplateThumbnail(record).read();
 
-    await expect(getUserTemplateCardThumbnailBlob(makeRecord())).resolves.toBe(blob);
-    await expect(getUserTemplateCardThumbnailBlob(makeRecord())).resolves.toBe(blob);
-
-    expect(generateSystemTemplateThumbnail).toHaveBeenCalledTimes(1);
+describe("bakeUserTemplateThumbnail", () => {
+  it("구운 그림을 저장해 같은 저장본은 다시 굽지 않게 한다", async () => {
+    generateSystemTemplateThumbnail.mockResolvedValue(new Blob(["a"]));
+    await bake();
+    expect(await (await read())?.text()).toBe("a");
+    expect(await read(makeRecord({ updatedAt: 200 }))).toBeUndefined();
   });
 
-  it("저장으로 updatedAt이 바뀌면 다시 굽는다", async () => {
-    const stale = new Blob(["stale"]);
-    const fresh = new Blob(["fresh"]);
-    generateSystemTemplateThumbnail.mockResolvedValueOnce(stale).mockResolvedValueOnce(fresh);
-
-    await expect(getUserTemplateCardThumbnailBlob(makeRecord())).resolves.toBe(stale);
-    await expect(getUserTemplateCardThumbnailBlob(makeRecord({ updatedAt: 200 }))).resolves.toBe(fresh);
-
-    expect(generateSystemTemplateThumbnail).toHaveBeenCalledTimes(2);
+  it("고른 이미지를 그리지 못한 그림은 보여 주기만 하고 저장하지 않는다", async () => {
+    generateSystemTemplateThumbnail.mockImplementation(async (_input, _urls, onMissingImage: () => void) => { onMissingImage(); return new Blob(["partial"]); });
+    expect(await (await bake())?.text()).toBe("partial");
+    expect(await read()).toBeUndefined();
   });
 
-  it("이미지 복원이 실패한 뒤 성공하면 같은 저장본도 다시 굽는다", async () => {
-    const fallback = new Blob(["fallback"]);
-    const restored = new Blob(["restored"]);
-    generateSystemTemplateThumbnail.mockResolvedValueOnce(fallback).mockResolvedValueOnce(restored);
-    const missing = makeRecord({ uploads: { slot: [{ id: "asset" }] } });
-    const ready = makeRecord({ uploads: { slot: [{ id: "asset", file: new File(["image"], "image.png") }] } });
-
-    expect(await getUserTemplateCardThumbnailBlob(missing)).toBe(fallback);
-    expect(await getUserTemplateCardThumbnailBlob(ready)).toBe(restored);
-    expect(generateSystemTemplateThumbnail).toHaveBeenCalledTimes(2);
+  it("원격 업로드를 복원하지 못했으면 저장하지 않는다", async () => {
+    generateSystemTemplateThumbnail.mockResolvedValue(new Blob(["default"]));
+    const record = makeRecord();
+    await bakeUserTemplateThumbnail(record, openUserTemplateThumbnail(record), { slot: [{ id: "remote", fileName: "a.png", mimeType: "image/png", size: 1 }] });
+    expect(await read()).toBeUndefined();
   });
 
   it("동시에 요청해도 한 번만 굽는다", async () => {
-    // 최근 작업 카드와 목록 카드가 같은 레코드를 동시에 요구할 수 있다.
-    const blob = new Blob(["a"]);
-    generateSystemTemplateThumbnail.mockResolvedValue(blob);
-
-    const [first, second] = await Promise.all([
-      getUserTemplateCardThumbnailBlob(makeRecord()),
-      getUserTemplateCardThumbnailBlob(makeRecord()),
-    ]);
-
-    expect(first).toBe(blob);
-    expect(second).toBe(blob);
+    generateSystemTemplateThumbnail.mockResolvedValue(new Blob(["a"]));
+    const [first, second] = await Promise.all([bake(), bake()]);
+    expect(first).toBe(second);
     expect(generateSystemTemplateThumbnail).toHaveBeenCalledTimes(1);
   });
 
-  it("실패는 캐시하지 않아 다음 진입에서 다시 시도한다", async () => {
-    const blob = new Blob(["a"]);
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    generateSystemTemplateThumbnail.mockRejectedValueOnce(new Error("decode failed")).mockResolvedValueOnce(blob);
-
-    await expect(getUserTemplateCardThumbnailBlob(makeRecord())).resolves.toBeNull();
-    await expect(getUserTemplateCardThumbnailBlob(makeRecord())).resolves.toBe(blob);
-
-    expect(generateSystemTemplateThumbnail).toHaveBeenCalledTimes(2);
+  it("실패는 남기지 않아 다음에 다시 시도한다", async () => {
+    generateSystemTemplateThumbnail.mockRejectedValueOnce(new Error("decode failed")).mockResolvedValueOnce(new Blob(["a"]));
+    await expect(bake()).rejects.toThrow("decode failed");
+    expect(await (await bake())?.text()).toBe("a");
   });
 });

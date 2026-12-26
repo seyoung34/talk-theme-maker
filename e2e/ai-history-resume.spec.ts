@@ -150,7 +150,7 @@ test.describe("AI 이력에서 시작", () => {
       await mockAiJobs(page);
       await page.goto("/template?tab=personal");
       const card = templateCard(page, aiTitle);
-      await expect(card.locator('[data-ai-history-thumbnail="ready"]:visible')).toHaveCount(1);
+      await expect(card.locator('[data-card-thumbnail="ready"]:visible')).toHaveCount(1);
       await expect(templateCard(page, "만드는 중")).toHaveCount(0);
       await expect(templateCard(page, "실패한 작업")).toHaveCount(0);
       const shot = async (name: string) => { if (process.env.AI_RESUME_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.AI_RESUME_SCREENSHOT_DIR}/${name}-${viewport.name}.png` }); };

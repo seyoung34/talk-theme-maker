@@ -40,6 +40,9 @@ export const canvasTopInset = 212;
 export const canvasBottomInset = inputBarHeight + 58;
 
 
+// v2-ext: iOS header capsules are always translucent white
+export const chatroomHeaderButtonBackground = "rgba(255, 255, 255, 0.10)";
+
 export const bubbleLeftInset = 44;
 
 // v2-ext: keep sent bubbles close to the right phone edge with a narrow safe inset.

@@ -17,6 +17,14 @@ export const previewScreens: Array<{ id: PreviewScreenId; label: string }> = [
   { id: "profile", label: "프로필" },
 ];
 
+/** 탭바와 채팅 목록의 안읽음 배지 색. 편집기 프리뷰(`ThemeScreensPreview`)의 배지와 같은 고정색이며 글자는 흰색이다. */
+export const previewBadgeColor = "#ff6b37";
+
+/** 편집기 채팅방 프리뷰와 같은 제목·입력 안내·메시지 시작 높이(폭에 대한 비율). */
+export const chatroomPreviewTitle = "채팅방";
+export const chatroomPreviewPlaceholder = "사용자 입력";
+export const chatroomPreviewContentTopRatio = 274 / 1080;
+
 export type PreviewTabKey = "friends" | "chats" | "now" | "shopping" | "more";
 
 export const previewTabs: Array<{ key: PreviewTabKey; label: string; badge?: string }> = [

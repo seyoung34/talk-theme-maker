@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { useRouter, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useAiConsent } from "@/components/project/hooks/useAiConsent";
-import { ArrowLeft, ArrowRight, Eye, Gift, Hash, Menu, SendHorizontal, Plus, Search, Settings, Smile, Trash2, UserPlus, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, Gift, Plus, Search, Settings, Trash2, UserPlus, UserRound, X } from "lucide-react";
 import { GalleryTabs, parseGalleryTab, type GalleryTab } from "./GalleryTabs";
 import { AccountSavedThemes } from "@/components/account/AccountSavedThemes";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
@@ -18,24 +18,25 @@ import { useAppBack } from "@/components/runtime/useAppBack";
 import SiteHeader from "@/components/layout/SiteHeader";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
-import BubbleCanvasPreview from "@/components/preview/BubbleCanvasPreview";
 import TemplateCard from "@/components/template/TemplateCard";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
-import { bakeUserTemplateCardThumbnail } from "@/components/template/userTemplateCardThumbnail";
+import ChatroomScreenPreview from "@/components/template/ChatroomScreenPreview";
+import { CardThumbnail } from "@/components/template/CardThumbnail";
+import { useCardThumbnails } from "@/components/template/useCardThumbnails";
+import { bakeUserTemplateThumbnail, openUserTemplateThumbnail } from "@/components/template/userTemplateCardThumbnail";
+import { autosaveToUserTemplateRecord, createRecordPreviewVisual, createUserTemplatePreviewUrls, emptyPreviewRecord, releasePreviewUrls } from "@/components/template/userTemplateVisual";
 import { preparePersonalPreviewUploads } from "@/components/template/personalPreviewUploads";
-import { getResolvedAssetUrl, getResolvedColor, getSelectedCandidate, getSelectedUpload } from "@/lib/theme/project/state";
-import { resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
-import { buildTabIconUrls, createSystemTemplatePreviewUrls, createSystemTemplatePreviewVisual, getCorePreviewImageUrls, type SignedUrlCache, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
-import { chatListPreviewRows, chatroomPreviewMessages, friendBirthdayRows, previewScreens, type PreviewScreenId, type PreviewTabKey } from "@/lib/theme/systemTemplates/previewScreenData";
+import { createSystemTemplatePreviewUrls, createSystemTemplatePreviewVisual, getCorePreviewImageUrls, type SignedUrlCache, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
+import { chatListPreviewRows, friendBirthdayRows, previewBadgeColor, previewScreens, type PreviewScreenId, type PreviewTabKey } from "@/lib/theme/systemTemplates/previewScreenData";
 import { previewUrlOf } from "@/lib/theme/assetCatalog/previewUrl";
 import { systemTemplateRepository, type SystemTemplateSummary } from "@/lib/theme/systemTemplates";
 import { isDefaultSystemTemplate } from "@/lib/theme/systemTemplates/types";
-import { getThemeSlots, templateStartStorageKey, themeTemplates, type ThemeAssetSlot, type ThemeTemplate } from "@/lib/theme/templates";
+import { templateStartStorageKey, themeTemplates, type ThemeTemplate } from "@/lib/theme/templates";
 import { readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { deleteUserTemplate, getUserTemplate, listUserTemplateRecords, toUserTemplateSummary, type UserTemplateRecord, type UserTemplateSummary } from "@/lib/theme/userTemplates";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { getSystemVariantIdForPlatform } from "@/lib/theme/project/draft";
-import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
+import type { ThemePlatform } from "@/lib/theme/types";
 import type { ThemeStartPayload } from "@/lib/theme/templates";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
@@ -46,7 +47,6 @@ import { watchStartAbandon } from "@/components/template/startAbandonWatch";
 import { beginPhoneTransition, cancelPhoneTransition, getPhoneTransitionState } from "@/components/template/phoneTransition";
 import { createTemplateStartHandoff, discardPreparedTemplateStart, prepareTemplateStart, type TemplateStartResources, type TemplateStartTarget } from "@/components/project/templateStartHandoff";
 import { loadSystemTemplateStart, loadUserTemplateStart, prefersReducedData } from "@/components/template/templateStartPreparation";
-import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
 import { rememberSystemStartPlatform, selectStartVariant } from "@/components/template/galleryStart";
 import TemplateAiPromptBar, { type TemplateAiPromptBarProps, type TemplateAiSuggestion } from "@/components/template/TemplateAiPromptBar";
 import AiTemplateModal from "@/components/template/AiTemplateModal";
@@ -57,9 +57,8 @@ import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
 import { writeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { AiEngineClientError, createAiJob } from "@/lib/theme/engineResult/client";
 import { aiHistoryTitle, visiblePersonalAiHistory } from "./personalAiHistory";
-import { loadAiHistoryRecord } from "./aiHistoryRecord";
-import { AiHistoryCardVisual } from "./AiHistoryCardVisual";
-import { useAiHistoryThumbnails } from "./useAiHistoryThumbnails";
+import { getAiHistoryThumbnailSource, openAiHistoryRecord } from "./aiHistoryRecord";
+import { createRecordPreloader } from "./recordPreloader";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResumeDialog";
 import { aiJobEditPath } from "@/components/project/aiJobUrl";
@@ -107,6 +106,20 @@ type TemplatePreviewModel = {
   deleteLabel?: string;
   /** 시작할 플랫폼이 이미 정해진 작업을 잇는다. 플랫폼별 시작 버튼 대신 이 버튼 하나만 보인다. */
   continueAction?: { label: string; onContinue: () => void };
+  /** 저장본을 읽기 전이라 어느 플랫폼으로 열지 아직 모른다. */
+  startDisabled?: boolean;
+};
+
+/** 미리보기로 연 저장본. 모달을 먼저 열고 `record`는 읽은 뒤에 채운다. */
+type RecordPreview = {
+  target: { kind: "user"; template: UserTemplateSummary } | { kind: "recent" } | { kind: "ai"; item: AiHistoryDto; platform: ThemePlatform };
+  record: UserTemplateRecord | null;
+  urls: Record<string, string>;
+};
+type LoadedRecord = {
+  /** 저장 원본. 편집기에는 미리보기용으로 가공한 사본이 아니라 이것을 넘긴다. */
+  source: UserTemplateRecord;
+  preview: UserTemplateRecord;
 };
 
 type PendingTemplateStart = {
@@ -159,19 +172,16 @@ export default function TemplateGalleryClient() {
   const [systemTemplatesFailed, setSystemTemplatesFailed] = useState(false);
   const [systemTemplatesReload, setSystemTemplatesReload] = useState(0);
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
-  const [selectedUserTemplateRecord, setSelectedUserTemplateRecord] = useState<UserTemplateRecord | null>(null);
-  const [userTemplatePreviewUrls, setUserTemplatePreviewUrls] = useState<Record<string, string>>({});
-  const [userTemplateCardVisuals, setUserTemplateCardVisuals] = useState<Record<string, TemplatePreviewVisual>>({});
-  const [isUserTemplatePreviewLoading, setIsUserTemplatePreviewLoading] = useState(false);
+  /** 목록에서 읽은 저장본. 썸네일이 캐시에 없는 카드만 이것으로 굽는다. */
+  const [userTemplateRecords, setUserTemplateRecords] = useState<Record<string, UserTemplateRecord>>({});
   const [recentWork, setRecentWork] = useState<EditorAutosaveDraft | null>(null);
   const [isRecentWorkResolved, setIsRecentWorkResolved] = useState(false);
   const [isUserTemplatesResolved, setIsUserTemplatesResolved] = useState(false);
-  const [recentWorkVisual, setRecentWorkVisual] = useState<TemplatePreviewVisual | null>(null);
-  const [isRecentWorkPreviewOpen, setIsRecentWorkPreviewOpen] = useState(false);
-  /** 미리보기로 연 AI 이력. `record`는 결과를 조립한 뒤에 채워진다. */
-  const [aiHistoryPreview, setAiHistoryPreview] = useState<{ item: AiHistoryDto; platform: ThemePlatform; record: UserTemplateRecord | null; urls: Record<string, string> } | null>(null);
-  const aiHistoryPreviewControllerRef = useRef<AbortController | null>(null);
-  const aiHistoryThumbnails = useAiHistoryThumbnails();
+  const [recordPreview, setRecordPreview] = useState<RecordPreview | null>(null);
+  /** 마지막으로 연 미리보기. 읽는 사이에 닫거나 다른 카드를 열면 늦은 결과를 버린다. */
+  const recordPreviewRequestRef = useRef(0);
+  const [recordPreloader] = useState(() => createRecordPreloader<LoadedRecord | null>());
+  const cardThumbnails = useCardThumbnails();
   const [pendingTemplateStart, setPendingTemplateStart] = useState<PendingTemplateStart | null>(null);
   const [aiPromptConcept, setAiPromptConcept] = useState("");
   const [initialAiConcept, setInitialAiConcept] = useState("");
@@ -191,21 +201,6 @@ export default function TemplateGalleryClient() {
   /** 열어 본 내 템플릿의 저장 원본. 편집기에는 미리보기용 사본이 아니라 이것을 넘긴다. */
   const userTemplateSourceRef = useRef<UserTemplateRecord | null>(null);
   const phoneFrameRef = useRef<HTMLDivElement | null>(null);
-  const isMountedRef = useRef(true);
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => { isMountedRef.current = false; };
-  }, []);
-  const userTemplateCardPreviewUrlsRef = useRef<Record<string, Record<string, string>>>({});
-  /*
-   * 구운 합성 썸네일의 blob URL. **목록 effect 전용**이고 키는 템플릿 id다.
-   *
-   * 최근 작업은 아래 별도 ref가 소유한다. 예전에는 둘이 이 ref를 함께 썼는데, 목록 effect가 자기
-   * 이전 썸네일을 정리하려고 ref 전체를 revoke하면서 최근 작업이 방금 넣은 URL까지 죽였다. 그 URL은
-   * 이미 `recentWorkVisual`에 들어가 있어 카드가 깨진 이미지가 됐다. 각자 만든 것만 각자 정리한다.
-   */
-  const userTemplateCardThumbnailUrlsRef = useRef<Record<string, string>>({});
-  const recentWorkThumbnailUrlRef = useRef<string | null>(null);
   const viewedTemplateRef = useRef<string | null>(null);
   const galleryTemplates = createGalleryTemplates(systemTemplates, systemUploadPreviewUrls, !isSystemTemplatesLoading).map((item) => ({
     ...item,
@@ -223,15 +218,14 @@ export default function TemplateGalleryClient() {
     },
   }));
   const selectedGalleryTemplate = galleryTemplates.find((template) => template.id === selectedGalleryTemplateId) ?? null;
-  const userPreviewModel = selectedUserTemplateRecord ? createUserTemplatePreviewModel(selectedUserTemplateRecord, userTemplatePreviewUrls, startUserTemplate, (template, platform) => prepareStart(createUserStartRequest(template, platform)), handleDeleteUserTemplate) : null;
-  const previewModel = selectedGalleryTemplate ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart, selectedGalleryTemplate.onIntent)
-    : userPreviewModel
-      ?? (isRecentWorkPreviewOpen && recentWork ? createContinuePreviewModel("최근 작업", recentWorkVisual ?? createRecordPreviewVisual(autosaveToUserTemplateRecord(recentWork)), continueRecentWork) : null)
-      ?? (aiHistoryPreview ? createContinuePreviewModel(aiHistoryTitle(aiHistoryPreview.item), createRecordPreviewVisual(aiHistoryPreview.record ?? emptyPreviewRecord(aiHistoryPreview.platform), aiHistoryPreview.urls), () => startAiHistory(aiHistoryPreview.item, aiHistoryPreview.platform)) : null);
+  const selectedUserTemplateRecord = recordPreview?.target.kind === "user" ? recordPreview.record : null;
+  const previewModel = selectedGalleryTemplate
+    ? createGalleryTemplatePreviewModel(selectedGalleryTemplate, selectedGalleryTemplate.onStart, selectedGalleryTemplate.onIntent)
+    : recordPreview ? createRecordPreviewModel(recordPreview) : null;
   const isPreviewOpen = Boolean(previewModel);
   const isPreviewLoading = selectedGalleryTemplate
     ? selectedGalleryTemplate.kind === "system" && detailPreviewReadyId !== selectedGalleryTemplate.id
-    : Boolean(aiHistoryPreview && !aiHistoryPreview.record);
+    : Boolean(recordPreview && !recordPreview.record);
   useEffect(() => {
     if (isPreviewOpen) router.prefetch("/edit");
   }, [isPreviewOpen, router]);
@@ -300,55 +294,14 @@ export default function TemplateGalleryClient() {
     return () => { active = false; };
   }, [selectedGalleryTemplateId]);
 
-  useEffect(() => {
-    return () => {
-      releasePreviewUrls(userTemplatePreviewUrls);
-    };
-  }, [userTemplatePreviewUrls]);
-
-  const aiHistoryPreviewUrls = aiHistoryPreview?.urls;
-  useEffect(() => () => releasePreviewUrls(aiHistoryPreviewUrls), [aiHistoryPreviewUrls]);
-  useEffect(() => () => aiHistoryPreviewControllerRef.current?.abort(), []);
-
-  useEffect(() => {
-    return () => {
-      releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
-      userTemplateCardPreviewUrlsRef.current = {};
-    };
-  }, []);
-
-  // 목록 썸네일만 정리한다. 최근 작업 것은 그쪽 effect가 자기 cleanup에서 해제한다.
-  useEffect(() => {
-    return () => {
-      revokeObjectUrls(userTemplateCardThumbnailUrlsRef.current);
-    };
-  }, []);
+  const recordPreviewUrls = recordPreview?.urls;
+  useEffect(() => () => releasePreviewUrls(recordPreviewUrls), [recordPreviewUrls]);
+  useEffect(() => () => { recordPreviewRequestRef.current += 1; }, []);
 
   useEffect(() => {
     let active = true;
-    let previewUrls: Record<string, string> = {};
     void readAutosaveDraft("user")
-      .then(async (record) => {
-        if (!active || !record) return;
-        const previewRecord = autosaveToUserTemplateRecord(record);
-        setRecentWork(record);
-        previewRecord.uploads = await preparePersonalPreviewUploads(previewRecord.uploads, record.draft.remoteUploadRefs);
-        if (!active) return;
-        previewUrls = createUserTemplatePreviewUrls(previewRecord);
-        const baseTemplate = themeTemplates.find((template) => template.id === previewRecord.templateId) ?? themeTemplates[0];
-        setRecentWorkVisual(createUserTemplatePreviewVisual(previewRecord, baseTemplate, previewUrls));
-        // CSS 목업을 먼저 보여 준 뒤, 갤러리 카드와 같은 합성 썸네일을 구워지는 대로 얹는다.
-        void bakeUserTemplateCardThumbnail(previewRecord).then((objectUrl) => {
-          if (!objectUrl) return;
-          // 화면을 이미 떠났으면 이 URL은 아무도 쓰지 않는다. 그대로 두면 해제되지 않는다.
-          if (!active) {
-            URL.revokeObjectURL(objectUrl);
-            return;
-          }
-          recentWorkThumbnailUrlRef.current = objectUrl;
-          setRecentWorkVisual((current) => (current ? { ...current, cardPreviewImage: objectUrl } : current));
-        });
-      })
+      .then((record) => { if (active && record) setRecentWork(record); })
       .catch((error) => {
         console.error(error);
         if (active) setNotice("최근 작업을 불러오지 못했어요.");
@@ -356,75 +309,28 @@ export default function TemplateGalleryClient() {
       .finally(() => {
         if (active) setIsRecentWorkResolved(true);
       });
-    return () => {
-      active = false;
-      releasePreviewUrls(previewUrls);
-      if (recentWorkThumbnailUrlRef.current) {
-        URL.revokeObjectURL(recentWorkThumbnailUrlRef.current);
-        recentWorkThumbnailUrlRef.current = null;
-      }
-    };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
     let active = true;
-    const loadUserTemplateSummaries = async () => {
-      try {
-        // 목록 요약과 카드 렌더가 같은 레코드를 쓴다. 한 번만 읽고 요약을 파생시킨다.
-        const records = await listUserTemplateRecords();
+    // 목록 요약과 카드 렌더가 같은 레코드를 쓴다. 한 번만 읽고 요약을 파생시킨다.
+    void listUserTemplateRecords()
+      .then((records) => {
         if (!active) return;
         setUserTemplatesFailed(false);
         setUserTemplates(records.map(toUserTemplateSummary));
-        setIsUserTemplatesResolved(true);
-        const nextUrls: Record<string, Record<string, string>> = {};
-        const nextVisuals: Record<string, TemplatePreviewVisual> = {};
-        const previewRecords = await Promise.all(records.map(async (record) => ({ ...record, uploads: await preparePersonalPreviewUploads(record.uploads) })));
-        if (!active) return;
-        for (const record of previewRecords) {
-          const baseTemplate = themeTemplates.find((template) => template.id === record.templateId) ?? themeTemplates[0];
-          const urls = createUserTemplatePreviewUrls(record);
-          nextUrls[record.id] = urls;
-          nextVisuals[record.id] = createUserTemplatePreviewVisual(record, baseTemplate, urls);
-        }
-        // 참조를 세므로 정확히 한 번만 해제해야 한다. 두 번 실행될 수 있는 setState updater 안에서 하지 않는다.
-        releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
-        userTemplateCardPreviewUrlsRef.current = nextUrls;
-        setUserTemplateCardVisuals(nextVisuals);
-        // 이 ref에는 목록이 만든 것만 들어 있다. 최근 작업 썸네일은 별도 ref가 소유하므로 여기서 죽지 않는다.
-        revokeObjectUrls(userTemplateCardThumbnailUrlsRef.current);
-        userTemplateCardThumbnailUrlsRef.current = {};
-        // CSS 목업을 먼저 보여 준 뒤, 갤러리 카드와 같은 합성 썸네일을 구워지는 대로 하나씩 얹는다.
-        void Promise.all(
-          previewRecords.map(async (record) => {
-            const objectUrl = await bakeUserTemplateCardThumbnail(record);
-            if (!objectUrl) return;
-            // 화면을 이미 떠났으면 이 URL은 아무도 쓰지 않는다. 그대로 두면 해제되지 않는다.
-            if (!active) {
-              URL.revokeObjectURL(objectUrl);
-              return;
-            }
-            userTemplateCardThumbnailUrlsRef.current[record.id] = objectUrl;
-            setUserTemplateCardVisuals((current) => (current[record.id] ? { ...current, [record.id]: { ...current[record.id], cardPreviewImage: objectUrl } } : current));
-          }),
-        );
-      } catch (error) {
+        setUserTemplateRecords(Object.fromEntries(records.map((record) => [record.id, record])));
+      })
+      .catch((error) => {
         console.error(error);
-        if (active) {
-          setUserTemplates([]);
-          releaseNestedPreviewUrls(userTemplateCardPreviewUrlsRef.current);
-          userTemplateCardPreviewUrlsRef.current = {};
-          setUserTemplateCardVisuals({});
-          setUserTemplatesFailed(true);
-          setIsUserTemplatesResolved(true);
-        }
-      }
-    };
-
-    void loadUserTemplateSummaries();
-
-    return () => {
-      active = false;
-    };
+        if (!active) return;
+        setUserTemplates([]);
+        setUserTemplateRecords({});
+        setUserTemplatesFailed(true);
+      })
+      .finally(() => { if (active) setIsUserTemplatesResolved(true); });
+    return () => { active = false; };
   }, [userTemplatesReload]);
 
   useEffect(() => {
@@ -678,51 +584,71 @@ export default function TemplateGalleryClient() {
     prepareTemplateStart(toStartTarget(request), (isWanted) => loadStartResources(request, isWanted));
   }
 
-  const openUserTemplatePreview = async (template: UserTemplateSummary) => {
+  function loadPreviewRecord(target: RecordPreview["target"]): Promise<LoadedRecord | null> {
+    if (target.kind === "ai") return openAiHistoryRecord(target.item, target.platform).then((record) => ({ source: record, preview: record }));
+    if (target.kind === "user") {
+      const { id, updatedAt } = target.template;
+      return recordPreloader.load(`${id}|${updatedAt}`, async () => {
+        const record = await getUserTemplate(id);
+        return record && { source: record, preview: { ...record, uploads: await preparePersonalPreviewUploads(record.uploads) } };
+      });
+    }
+    if (!recentWork) return Promise.resolve(null);
+    return recordPreloader.load(`${recentWork.id}|${recentWork.updatedAt}`, async () => {
+      const record = autosaveToUserTemplateRecord(recentWork);
+      return { source: record, preview: { ...record, uploads: await preparePersonalPreviewUploads(record.uploads, recentWork.draft.remoteUploadRefs) } };
+    });
+  }
+
+  /** 카드에 포인터를 올리거나 눌렀을 때 저장본과 주소를 미리 받는다. 실패는 여는 쪽이 다시 시도하고 알린다. */
+  const preloadRecord = (target: RecordPreview["target"]) => {
+    if (!prefersReducedData()) void loadPreviewRecord(target).catch(() => undefined);
+  };
+
+  /** 모달을 먼저 열고, 저장본을 읽는 동안은 폰 자리에 준비 화면을 보인다. */
+  const openRecordPreview = async (target: RecordPreview["target"]) => {
+    closePreview();
+    const request = (recordPreviewRequestRef.current += 1);
+    setRecordPreview({ target, record: null, urls: {} });
+    const isAi = target.kind === "ai";
     try {
-      setIsUserTemplatePreviewLoading(true);
-      const record = await getUserTemplate(template.id);
-      if (!record) {
+      const loaded = await loadPreviewRecord(target);
+      // 떠난 뒤에 URL을 획득하면 놓아 줄 쪽이 없다.
+      if (recordPreviewRequestRef.current !== request) return;
+      if (!loaded) {
+        closePreview();
         setNotice("내 템플릿을 찾지 못했습니다.");
         return;
       }
-      const previewRecord = { ...record, uploads: await preparePersonalPreviewUploads(record.uploads) };
-      // 떠난 뒤에 URL을 획득하면 놓아 줄 쪽이 없다.
-      if (!isMountedRef.current) return;
-      userTemplateSourceRef.current = record;
-      setSelectedGalleryTemplateId(null);
-      setSelectedUserTemplateRecord(previewRecord);
-      setUserTemplatePreviewUrls(createUserTemplatePreviewUrls(previewRecord));
+      if (target.kind === "user") userTemplateSourceRef.current = loaded.source;
+      setRecordPreview({ target, record: loaded.preview, urls: createUserTemplatePreviewUrls(loaded.preview) });
     } catch (error) {
-      console.error(error);
-      setNotice("내 템플릿 미리보기를 불러오지 못했습니다.");
-    } finally {
-      setIsUserTemplatePreviewLoading(false);
-    }
-  };
-
-  const openRecentWorkPreview = () => {
-    closePreview();
-    setIsRecentWorkPreviewOpen(true);
-  };
-
-  /** 모달을 먼저 열고, 결과를 받아 조립하는 동안은 폰 자리에 준비 화면을 보인다. */
-  const openAiHistoryPreview = async (item: AiHistoryDto) => {
-    closePreview();
-    const platform = readLastPlatform();
-    const controller = new AbortController();
-    aiHistoryPreviewControllerRef.current = controller;
-    setAiHistoryPreview({ item, platform, record: null, urls: {} });
-    try {
-      const record = await loadAiHistoryRecord(item, platform, controller.signal);
-      if (controller.signal.aborted) return;
-      setAiHistoryPreview({ item, platform, record, urls: createUserTemplatePreviewUrls(record) });
-    } catch (error) {
-      if (controller.signal.aborted) return;
+      if (recordPreviewRequestRef.current !== request) return;
       console.error(error);
       closePreview();
-      setNotice("AI 테마를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+      setNotice(isAi ? "AI 테마를 불러오지 못했어요. 잠시 후 다시 시도해 주세요." : "내 템플릿 미리보기를 불러오지 못했습니다.");
     }
+  };
+
+  function createRecordPreviewModel({ target, record, urls }: RecordPreview): TemplatePreviewModel {
+    const platform = target.kind === "user" ? target.template.platform : target.kind === "ai" ? target.platform : recentWork?.source.platform ?? "android";
+    const visual = createRecordPreviewVisual(record ?? emptyPreviewRecord(platform), urls);
+    if (target.kind === "recent") return createContinuePreviewModel("최근 작업", visual, continueRecentWork);
+    if (target.kind === "ai") return createContinuePreviewModel(aiHistoryTitle(target.item), visual, () => startAiHistory(target.item, target.platform));
+    const template = record ? toUserTemplateSummary(record) : target.template;
+    return {
+      ...createUserTemplatePreviewModel(template, visual, startUserTemplate, (item, next) => prepareStart(createUserStartRequest(item, next)), handleDeleteUserTemplate),
+      startDisabled: !record,
+    };
+  }
+
+  /** 저장된 썸네일을 먼저 찾고, 없을 때만 이미지를 복원해 굽는다. */
+  const requestRecordThumbnail = (record: UserTemplateRecord, remoteUploadRefs?: EditorAutosaveDraft["draft"]["remoteUploadRefs"]) => {
+    const ticket = openUserTemplateThumbnail(record);
+    cardThumbnails.request(`${record.id}|${record.updatedAt}`, {
+      read: ticket.read,
+      bake: async () => (ticket.isValid() ? bakeUserTemplateThumbnail(record, ticket, remoteUploadRefs) : null),
+    });
   };
 
   function startAiHistory(item: AiHistoryDto, platform: ThemePlatform) {
@@ -734,16 +660,12 @@ export default function TemplateGalleryClient() {
   }
 
   const closePreview = () => {
-    aiHistoryPreviewControllerRef.current?.abort();
-    aiHistoryPreviewControllerRef.current = null;
-    setAiHistoryPreview(null);
-    setIsRecentWorkPreviewOpen(false);
+    recordPreviewRequestRef.current += 1;
+    setRecordPreview(null);
     cancelPhoneTransition();
     discardPreparedTemplateStart();
     userTemplateSourceRef.current = null;
     setSelectedGalleryTemplateId(null);
-    setSelectedUserTemplateRecord(null);
-    setUserTemplatePreviewUrls({});
   };
 
   function createSystemStartRequest(item: Extract<GalleryTemplateItem, { kind: "system" }>, platform: ThemePlatform): PendingTemplateStart | undefined {
@@ -811,18 +733,6 @@ export default function TemplateGalleryClient() {
     try {
       await deleteUserTemplate(template.id);
       setUserTemplates((current) => current.filter((item) => item.id !== template.id));
-      releasePreviewUrls(userTemplateCardPreviewUrlsRef.current[template.id]);
-      delete userTemplateCardPreviewUrlsRef.current[template.id];
-      setUserTemplateCardVisuals((current) => {
-        const next = { ...current };
-        delete next[template.id];
-        return next;
-      });
-      const thumbnailUrl = userTemplateCardThumbnailUrlsRef.current[template.id];
-      if (thumbnailUrl) {
-        URL.revokeObjectURL(thumbnailUrl);
-        delete userTemplateCardThumbnailUrlsRef.current[template.id];
-      }
       closePreview();
       setNotice("내 템플릿을 삭제했어요.");
     } catch (error) {
@@ -830,6 +740,20 @@ export default function TemplateGalleryClient() {
       setNotice("템플릿을 삭제하지 못했어요. 다시 시도해 주세요.");
     }
   }
+
+  const renderRecordThumbnail = (record: UserTemplateRecord, size: "thumb" | "card", remoteUploadRefs?: EditorAutosaveDraft["draft"]["remoteUploadRefs"]) => {
+    const key = `${record.id}|${record.updatedAt}`;
+    const thumbnail = cardThumbnails.thumbnails[key];
+    return (
+      <CardThumbnail
+        key={key}
+        thumbnail={thumbnail}
+        // 합성하지 못하는 환경에서만 색으로 그린 목업을 보인다.
+        fallback={thumbnail === "failed" ? <TemplateVisualPreview visual={createRecordPreviewVisual(record)} size={size} /> : null}
+        onVisible={() => requestRecordThumbnail(record, remoteUploadRefs)}
+      />
+    );
+  };
 
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
@@ -876,36 +800,47 @@ export default function TemplateGalleryClient() {
               {recentWork ? (
                 <TemplateCard
                   title="최근 작업"
-                  onOpen={openRecentWorkPreview}
+                  onOpen={() => void openRecordPreview({ kind: "recent" })}
+                  onIntent={() => preloadRecord({ kind: "recent" })}
                   openLabel="최근 작업 미리보기"
-                  mobileVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="thumb" /> : <div className="aspect-[16/15] rounded-[12px] bg-[var(--tt-surface-quiet)]" />}
-                  desktopVisual={recentWorkVisual ? <TemplateVisualPreview visual={recentWorkVisual} size="card" /> : <div className="aspect-[16/15] rounded-[20px] bg-[var(--tt-surface-quiet)]" />}
+                  mobileVisual={renderRecordThumbnail(autosaveToUserTemplateRecord(recentWork), "thumb", recentWork.draft.remoteUploadRefs)}
+                  desktopVisual={renderRecordThumbnail(autosaveToUserTemplateRecord(recentWork), "card", recentWork.draft.remoteUploadRefs)}
                   desktopContent={<RecentWorkDesktopContent record={recentWork} />}
 
                 />
               ) : null}
-              {userTemplates.map((template) => (
-                <TemplateCard
-                  key={template.id}
-                  title={template.name}
-                  onOpen={() => void openUserTemplatePreview(template)}
-                  openLabel={`${template.name} 템플릿 확인`}
-                  mobileVisual={
-                    userTemplateCardVisuals[template.id] ? (
-                      <TemplateVisualPreview visual={userTemplateCardVisuals[template.id]} size="thumb" />
-                    ) : (
-                      <div className="aspect-[16/15] animate-pulse rounded-[12px] bg-[var(--color-surface-low)]" />
-                    )
-                  }
-                  desktopVisual={<UserTemplateDesktopVisual template={template} visual={userTemplateCardVisuals[template.id]} />}
-                  desktopContent={<UserTemplateDesktopContent template={template} />}
-                />
-              ))}
+              {userTemplates.map((template) => {
+                const record = userTemplateRecords[template.id];
+                return (
+                  <TemplateCard
+                    key={template.id}
+                    title={template.name}
+                    onOpen={() => void openRecordPreview({ kind: "user", template })}
+                    onIntent={() => preloadRecord({ kind: "user", template })}
+                    openLabel={`${template.name} 템플릿 확인`}
+                    mobileVisual={renderRecordThumbnail(record, "thumb")}
+                    desktopVisual={<UserTemplateDesktopVisual template={template} isReady={Boolean(cardThumbnails.thumbnails[`${record.id}|${record.updatedAt}`])}>{renderRecordThumbnail(record, "card")}</UserTemplateDesktopVisual>}
+                    desktopContent={<UserTemplateDesktopContent template={template} />}
+                  />
+                );
+              })}
               {visibleAiHistory.map((item) => {
                 const title = aiHistoryTitle(item);
+                const platform = readLastPlatform();
+                const key = `ai:${item.engineJobId}|${item.latestRevision}|${platform}`;
                 // 모바일·데스크톱 자리 중 화면에 보이는 쪽만 뷰포트 진입을 알린다.
-                const visual = <AiHistoryCardVisual thumbnail={aiHistoryThumbnails.thumbnails[item.jobId]} fallbackUrl={item.thumbnailUrl} onVisible={() => aiHistoryThumbnails.request(item)} />;
-                return <TemplateCard key={item.jobId} title={title} openLabel={`${title} 미리보기`} onOpen={() => void openAiHistoryPreview(item)} mobileVisual={visual} desktopVisual={visual} desktopContent={<div className="flex items-center justify-between gap-2"><span className="truncate font-bold">{title}</span><ArrowRight className="size-4 shrink-0" aria-hidden="true" /></div>} />;
+                const visual = (
+                  <CardThumbnail
+                    key={key}
+                    thumbnail={cardThumbnails.thumbnails[key]}
+                    // 로그인한 사용자만 받는 API 주소라 next/image 최적화 대상이 아니다.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    fallback={item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" decoding="async" className="h-full w-full object-cover" /> : null}
+                    onVisible={() => cardThumbnails.request(key, getAiHistoryThumbnailSource(item, platform))}
+                  />
+                );
+                const target = { kind: "ai" as const, item, platform };
+                return <TemplateCard key={item.jobId} title={title} openLabel={`${title} 미리보기`} onOpen={() => void openRecordPreview(target)} onIntent={() => preloadRecord(target)} mobileVisual={visual} desktopVisual={visual} desktopContent={<div className="flex items-center justify-between gap-2"><span className="truncate font-bold">{title}</span><ArrowRight className="size-4 shrink-0" aria-hidden="true" /></div>} />;
               })}
             </div>
           ) : userTemplatesFailed ? null : (
@@ -1042,12 +977,10 @@ export default function TemplateGalleryClient() {
           preview={previewModel}
           roleStart={roleStart}
           phoneFrameRef={phoneFrameRef}
-          // 내 템플릿은 파일이 이미 손에 있어 기다릴 게 없다. 시스템 템플릿만 상세 에셋을 기다린다.
           isPreviewLoading={isPreviewLoading}
           onClose={closePreview}
         />
       ) : null}
-      {isUserTemplatePreviewLoading ? <TemplatePreviewLoadingOverlay /> : null}
       {pendingTemplateStart && recentWork ? (
         <AutosaveResumeDialog
           record={recentWork}
@@ -1170,67 +1103,6 @@ function loadStartResources({ payload, userRecord }: PendingTemplateStart, isWan
   return userRecord ? loadUserTemplateStart(userRecord) : {};
 }
 
-function createUserTemplatePreviewUrls(record: UserTemplateRecord) {
-  const urls: Record<string, string> = {};
-  for (const entries of Object.values(record.uploads)) {
-    for (const entry of entries ?? []) {
-      // catalog 참조만 있는 항목은 원격 preview URL을 그대로 쓴다. 공유 캐시에 없는 주소라 `releaseSharedImageUrl`이 무시한다.
-      if (!entry.file) {
-        if (entry.catalog?.previewUrl) urls[entry.id] = entry.catalog.previewUrl;
-        continue;
-      }
-      urls[entry.id] = acquireSharedImageUrl(entry.file);
-    }
-  }
-  return urls;
-}
-
-function revokeObjectUrls(urls: Record<string, string> | undefined) {
-  Object.values(urls ?? {}).forEach((url) => URL.revokeObjectURL(url));
-}
-
-/** `createUserTemplatePreviewUrls`가 획득한 참조를 놓는다. 마지막 소비자가 놓을 때만 실제로 revoke된다. */
-function releasePreviewUrls(urls: Record<string, string> | undefined) {
-  Object.values(urls ?? {}).forEach(releaseSharedImageUrl);
-}
-
-function releaseNestedPreviewUrls(urls: Record<string, Record<string, string>>) {
-  Object.values(urls).forEach(releasePreviewUrls);
-}
-
-function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserTemplateRecord {
-  return {
-    id: record.id,
-    name: "최근 작업",
-    templateId: record.source.templateId,
-    platform: record.source.platform,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-    colors: record.draft.colors,
-    uploads: record.draft.uploads,
-    candidateSelections: record.draft.candidateSelections,
-    bubbleEdits: {
-      geometry: record.draft.bubbleGeometry,
-      markers: record.draft.bubbleMarkers,
-      insets: record.draft.bubbleInsets,
-      stretch: record.draft.bubbleStretch,
-      flipX: record.draft.bubbleFlipX ?? {},
-    },
-    bubbleBodyStyle: record.draft.bubbleBodyStyle,
-    bubbleDesigns: record.draft.bubbleDesigns,
-    bubbleDecorationSources: record.draft.bubbleDecorationSources,
-  };
-}
-
-function createRecordPreviewVisual(record: UserTemplateRecord, urls: Record<string, string> = {}): TemplatePreviewVisual {
-  return createUserTemplatePreviewVisual(record, themeTemplates.find((template) => template.id === record.templateId) ?? themeTemplates[0], urls);
-}
-
-/** 결과를 받기 전 모달의 자리. 폰 안은 준비 화면이 덮으므로 플랫폼만 의미가 있다. */
-function emptyPreviewRecord(platform: ThemePlatform): UserTemplateRecord {
-  return { id: "", name: "", templateId: "basic", platform, createdAt: 0, updatedAt: 0, colors: {}, uploads: {}, candidateSelections: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} } };
-}
-
 /** 플랫폼이 정해진 작업(최근 작업·AI 이력)의 미리보기. 다른 카드와 같은 모달을 쓰고 버튼만 하나다. */
 function createContinuePreviewModel(title: string, visual: TemplatePreviewVisual, onContinue: () => void): TemplatePreviewModel {
   return {
@@ -1246,94 +1118,20 @@ function createContinuePreviewModel(title: string, visual: TemplatePreviewVisual
   };
 }
 
-function createUserTemplatePreviewModel(record: UserTemplateRecord, uploadPreviewUrls: Record<string, string>, onStart: (template: UserTemplateSummary, platform: ThemePlatform, screenId?: PreviewScreenId) => void, onIntent: (template: UserTemplateSummary, platform: ThemePlatform) => void, onDelete: (template: UserTemplateSummary) => void): TemplatePreviewModel {
-  const baseTemplate = themeTemplates.find((template) => template.id === record.templateId) ?? themeTemplates[0];
-  const visual = createUserTemplatePreviewVisual(record, baseTemplate, uploadPreviewUrls);
-  const summary: UserTemplateSummary = {
-    id: record.id,
-    name: record.name,
-    templateId: record.templateId,
-    platform: record.platform,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-    uploadCount: Object.values(record.uploads).reduce((count, entries) => count + (entries?.length ?? 0), 0),
-    colorCount: Object.values(record.colors).filter(Boolean).length,
-  };
-
+function createUserTemplatePreviewModel(template: UserTemplateSummary, visual: TemplatePreviewVisual, onStart: (template: UserTemplateSummary, platform: ThemePlatform, screenId?: PreviewScreenId) => void, onIntent: (template: UserTemplateSummary, platform: ThemePlatform) => void, onDelete: (template: UserTemplateSummary) => void): TemplatePreviewModel {
   return {
-    title: record.name,
+    title: template.name,
     eyebrow: "내 템플릿 미리보기",
     closeLabel: "닫기",
-    androidLabel: record.platform === "android" ? "Android 편집 계속하기" : "Android 사용 불가",
-    iosLabel: record.platform === "ios" ? "iOS 편집 계속하기" : "iOS 사용 불가",
+    androidLabel: template.platform === "android" ? "Android 편집 계속하기" : "Android 사용 불가",
+    iosLabel: template.platform === "ios" ? "iOS 편집 계속하기" : "iOS 사용 불가",
     visual,
-    availablePlatforms: [record.platform],
-    onStart: (platform, screenId) => onStart(summary, platform, screenId),
-    onIntent: (platform) => onIntent(summary, platform),
-    onDelete: () => onDelete(summary),
+    availablePlatforms: [template.platform],
+    onStart: (platform, screenId) => onStart(template, platform, screenId),
+    onIntent: (platform) => onIntent(template, platform),
+    onDelete: () => onDelete(template),
     deleteLabel: "삭제",
   };
-}
-
-function createUserTemplatePreviewVisual(record: UserTemplateRecord, template: ThemeTemplate, uploadPreviewUrls: Record<string, string>): TemplatePreviewVisual {
-  const slots = getThemeSlots(record.platform);
-  const templateId = template.id;
-
-  return {
-    platform: record.platform,
-    chatBackgroundColor: resolveUserTemplateColor(slots, "chat_background_color", record, template, template.defaults.chatBackground),
-    mainBackgroundColor: resolveUserTemplateColor(slots, "main_background_color", record, template, template.defaults.mainBackground),
-    tabBackgroundColor: resolveUserTemplateColor(slots, "tab_background", record, template, template.defaults.tabBackground),
-    myBubbleTextColor: resolveUserTemplateColor(slots, "chat_bubble_me_color", record, template, template.defaults.mainTitle),
-    friendBubbleTextColor: resolveUserTemplateColor(slots, "chat_bubble_you_color", record, template, template.defaults.mainTitle),
-    myBubbleFillColor: template.defaults.myBubble,
-    friendBubbleFillColor: template.defaults.friendBubble,
-    chatBackgroundImage: resolveUserTemplateImage(slots, "chat_background", record, templateId, template, uploadPreviewUrls),
-    mainBackgroundImage: resolveUserTemplateImage(slots, "main_background", record, templateId, template, uploadPreviewUrls),
-    tabBackgroundImage: resolveUserTemplateImage(slots, "tab_background_image", record, templateId, template, uploadPreviewUrls),
-    myBubbleImage: resolveUserTemplateImage(slots, "bubble_me_1", record, templateId, template, uploadPreviewUrls),
-    friendBubbleImage: resolveUserTemplateImage(slots, "bubble_you_1", record, templateId, template, uploadPreviewUrls),
-    myBubbleGeometry: record.bubbleEdits.geometry[findSlotByRole(slots, "bubble_me_1")?.id ?? ""],
-    myBubbleStretch: record.bubbleEdits.stretch[findSlotByRole(slots, "bubble_me_1")?.id ?? ""],
-    myBubbleInsets: record.bubbleEdits.insets[findSlotByRole(slots, "bubble_me_1")?.id ?? ""],
-    myBubbleMarkers: record.bubbleEdits.markers[findSlotByRole(slots, "bubble_me_1")?.id ?? ""],
-    friendBubbleGeometry: record.bubbleEdits.geometry[findSlotByRole(slots, "bubble_you_1")?.id ?? ""],
-    friendBubbleStretch: record.bubbleEdits.stretch[findSlotByRole(slots, "bubble_you_1")?.id ?? ""],
-    friendBubbleInsets: record.bubbleEdits.insets[findSlotByRole(slots, "bubble_you_1")?.id ?? ""],
-    friendBubbleMarkers: record.bubbleEdits.markers[findSlotByRole(slots, "bubble_you_1")?.id ?? ""],
-    profileImage: resolveUserTemplateImage(slots, "profile_image_1", record, templateId, template, uploadPreviewUrls),
-    mainHeaderColor: resolveUserTemplateColor(slots, "main_header_color", record, template, template.defaults.mainHeader),
-    mainHeaderForegroundColor: resolveUserTemplateColor(slots, "main_header_foreground_color", record, template, template.defaults.mainTitle),
-    bodyCellColor: resolveUserTemplateColor(slots, "main_body_cell_color", record, template, template.defaults.mainBackground),
-    titleColor: resolveUserTemplateColor(slots, "main_title_color", record, template, template.defaults.mainTitle),
-    descriptionColor: resolveUserTemplateColor(slots, "main_description_color", record, template, template.defaults.mainBody),
-    sectionTitleColor: resolveUserTemplateColor(slots, "main_section_title_color", record, template, template.defaults.mainTitle),
-    bodyCellBorderColor: resolveUserTemplateColor(slots, "main_body_cell_border_color", record, template, template.defaults.mainBody),
-    unreadColor: resolveUserTemplateColor(slots, "chat_unread_count_color", record, template, template.accent),
-    profileImage2: resolveUserTemplateImage(slots, "profile_image_2", record, templateId, template, uploadPreviewUrls),
-    profileImage3: resolveUserTemplateImage(slots, "profile_image_3", record, templateId, template, uploadPreviewUrls),
-    profileImageFull: resolveUserTemplateImage(slots, "profile_image_full_1", record, templateId, template, uploadPreviewUrls),
-    tabIcons: buildTabIconUrls((role) => resolveUserTemplateImage(slots, role, record, templateId, template, uploadPreviewUrls)),
-  };
-}
-
-function resolveUserTemplateColor(slots: ThemeAssetSlot[], role: ThemeResourceRole, record: UserTemplateRecord, template: ThemeTemplate, fallback: string) {
-  const resolve = (readRole: ThemeResourceRole) => {
-    const slot = findSlotByRole(slots, readRole);
-    return getResolvedColor(slot, record.colors, record.candidateSelections, template.id, template, slots);
-  };
-  return resolvePlatformPreviewColor(resolve, role, fallback, record.platform);
-}
-
-function resolveUserTemplateImage(slots: ThemeAssetSlot[], role: ThemeResourceRole, record: UserTemplateRecord, templateId: ThemeTemplate["id"], template: ThemeTemplate, uploadPreviewUrls: Record<string, string>) {
-  const slot = findSlotByRole(slots, role);
-  const selectedUpload = getSelectedUpload(slot, record.uploads, record.candidateSelections, slots);
-  if (selectedUpload) return uploadPreviewUrls[selectedUpload.id];
-  return getSelectedCandidate(slot, record.candidateSelections, templateId, template)?.previewUrl ?? getResolvedAssetUrl(slot, record.uploads, record.candidateSelections, templateId, template, slots);
-}
-
-function findSlotByRole(slots: ThemeAssetSlot[], role: ThemeResourceRole) {
-  return slots.find((slot) => slot.role === role);
 }
 
 //템플릿 프리뷰 정보들
@@ -1414,13 +1212,13 @@ function GalleryTemplateDesktopContent({ template }: { template: Pick<GalleryTem
   );
 }
 
-function UserTemplateDesktopVisual({ template, visual }: { template: UserTemplateSummary; visual?: TemplatePreviewVisual }) {
+function UserTemplateDesktopVisual({ template, isReady, children }: { template: UserTemplateSummary; isReady: boolean; children: ReactNode }) {
   return (
     <div className="relative overflow-hidden bg-[var(--tt-surface)]">
-      {visual ? <TemplateVisualPreview visual={visual} size="card" /> : <UserMiniPreviewSkeleton />}
+      {children}
       <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--tt-surface)_90%,transparent)] px-2.5 py-1 text-[11px] font-black text-[var(--color-on-surface-variant)] shadow-sm">
         <Eye className="size-3" aria-hidden="true" />
-        {visual ? "저장본 미리보기" : "준비 중"}
+        {isReady ? "저장본 미리보기" : "준비 중"}
       </span>
       <span className="absolute right-3 top-3 rounded-full bg-[var(--color-inverse-surface)] px-2.5 py-1 text-[11px] font-black text-[var(--color-inverse-on-surface)]">
         {template.platform === "android" ? "Android" : "iOS"}
@@ -1452,37 +1250,6 @@ function RecentWorkDesktopContent({ record }: { record: EditorAutosaveDraft }) {
       <p className="mt-1 text-xs leading-5 text-[var(--color-on-surface-variant)]">
         최근 수정 {formatDate(record.updatedAt)}
       </p>
-    </div>
-  );
-}
-
-function UserMiniPreviewSkeleton() {
-  return (
-    <div className="grid aspect-[16/15] grid-cols-[0.8fr_1fr] gap-2">
-      <div className="grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[18px] bg-[var(--tt-surface)] shadow-tt-card">
-        <div className="flex items-center justify-between h-8 px-3">
-          <span className="w-12 h-3 rounded-full bg-black/12" />
-          <span className="grid rounded-full size-4 place-items-center bg-black/10" />
-        </div>
-        <div className="grid content-start gap-2 px-3 py-2">
-          <span className="h-7 animate-pulse rounded-full bg-[var(--color-primary-container)]/70" />
-          <span className="w-3/4 h-4 rounded-full animate-pulse bg-black/10" />
-          <span className="w-5/6 h-4 rounded-full animate-pulse bg-black/10" />
-        </div>
-        <div className="grid items-center grid-cols-5 px-2 h-7 bg-[color-mix(in_srgb,var(--tt-surface)_90%,transparent)]">
-          {Array.from({ length: 5 }).map((_, index) => (
-            <span key={index} className={`mx-auto rounded-full ${index === 1 ? "size-4 bg-[var(--color-primary-container)]" : "size-3 bg-black/15"}`} />
-          ))}
-        </div>
-      </div>
-      <div className="grid content-between overflow-hidden rounded-[18px] bg-[linear-gradient(160deg,var(--tt-surface-quiet),var(--tt-surface))] p-2 shadow-tt-card">
-        <span className="w-20 h-6 rounded-full bg-[color-mix(in_srgb,var(--tt-surface)_80%,transparent)]" />
-        <div className="grid gap-2">
-          <span className="h-8 w-4/5 animate-pulse rounded-[14px] bg-[var(--tt-surface)]" />
-          <span className="h-8 w-3/4 justify-self-end animate-pulse rounded-[14px] bg-[var(--color-primary-container)]" />
-          <span className="h-8 w-5/6 animate-pulse rounded-[14px] bg-[var(--tt-surface)]" />
-        </div>
-      </div>
     </div>
   );
 }
@@ -1655,8 +1422,8 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
           </div>
 
           <div className="grid content-start min-h-0 grid-cols-2 gap-2">
-            {preview.continueAction ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onClick={preview.continueAction.onContinue}>{preview.continueAction.label}</button> : roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
-              <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" onFocus={() => preview.onIntent?.(action.platform)} onPointerDown={() => preview.onIntent?.(action.platform)} onClick={() => preview.onStart(action.platform, activeScreen.id)}>
+            {preview.continueAction ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onClick={preview.continueAction.onContinue}>{preview.continueAction.label}</button> : roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" disabled={preview.startDisabled} onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
+              <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" disabled={preview.startDisabled} onFocus={() => preview.onIntent?.(action.platform)} onPointerDown={() => preview.onIntent?.(action.platform)} onClick={() => preview.onStart(action.platform, activeScreen.id)}>
                 {action.label}
               </button>
             ))}
@@ -1757,7 +1524,7 @@ function PreviewTabBar({ visual, active }: { visual: TemplatePreviewVisual; acti
               <span className="size-3.5 rounded-[5px] bg-black/15" style={{ opacity: active === tab.key ? 0.85 : 0.4 }} aria-hidden="true" />
             )}
             {tab.badge ? (
-              <span className="absolute -right-1 -top-1 grid h-2.5 min-w-2.5 place-items-center rounded-full px-0.5 text-[6px] font-black leading-none text-white" style={{ backgroundColor: visual.unreadColor }}>
+              <span className="absolute -right-1 -top-1 grid h-2.5 min-w-2.5 place-items-center rounded-full px-0.5 text-[6px] font-black leading-none text-white" style={{ backgroundColor: previewBadgeColor }}>
                 {tab.badge}
               </span>
             ) : null}
@@ -1854,7 +1621,7 @@ function ChatsScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
             <div className="grid gap-1 justify-items-end">
               <span className="text-[8.5px] font-medium" style={{ color: visual.descriptionColor, opacity: 0.85 }}>{row.time}</span>
               {row.unread > 0 ? (
-                <span className="grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[8px] font-black leading-none text-white" style={{ backgroundColor: visual.unreadColor }}>{row.unread}</span>
+                <span className="grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[8px] font-black leading-none text-white" style={{ backgroundColor: previewBadgeColor }}>{row.unread}</span>
               ) : null}
             </div>
           </div>
@@ -1862,66 +1629,6 @@ function ChatsScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
       </div>
 
       <PreviewTabBar visual={visual} active="chats" />
-    </div>
-  );
-}
-
-// 채팅방
-function ChatroomScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
-  return (
-    <div
-      className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto] bg-cover bg-center"
-      style={{ backgroundColor: visual.chatBackgroundColor, backgroundImage: visual.chatBackgroundImage ? `url(${visual.chatBackgroundImage})` : undefined }}
-    >
-      <div className="flex items-center gap-2 rounded-t-[calc(32*var(--phone-unit))] bg-black/5 px-3 py-2.5 text-[var(--color-on-surface)] backdrop-blur-sm">
-        <ArrowLeft className="size-3.5" aria-hidden="true" />
-        <strong className="flex-1 truncate text-[12px] font-bold">수아</strong>
-        <Search className="size-3.5" aria-hidden="true" />
-        <Menu className="size-3.5" aria-hidden="true" />
-      </div>
-
-      <div className="grid content-end gap-2 px-3 py-3 overflow-hidden">
-        {chatroomPreviewMessages.map((message, index) => (
-          <ChatroomBubble key={index} visual={visual} mine={message.mine} variant={message.variant} text={message.text} time={message.time} />
-        ))}
-      </div>
-
-      <div className="flex items-center gap-1.5 rounded-b-[calc(32*var(--phone-unit))] bg-white/85 px-2.5 py-2 backdrop-blur-sm">
-        <Plus className="size-3.5 shrink-0 text-[#868e96]" aria-hidden="true" />
-        <span className="flex-1 truncate rounded-full bg-white px-2.5 py-1 text-[10px] font-medium text-[#868e96] shadow-sm">메시지 입력</span>
-        <Smile className="size-3.5 shrink-0 text-[#868e96]" aria-hidden="true" />
-        <span className="grid rounded-full size-6 shrink-0 place-items-center" style={{ backgroundColor: visual.unreadColor }}>
-          <SendHorizontal className="text-white size-3" aria-hidden="true" />
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function ChatroomBubble({ visual, mine, variant, text, time }: { visual: TemplatePreviewVisual; mine: boolean; variant: 1 | 2; text: string; time: string }) {
-  const image = variant === 2 ? (mine ? visual.myBubbleImage2 : visual.friendBubbleImage2) : mine ? visual.myBubbleImage : visual.friendBubbleImage;
-  const geometry = variant === 2 ? (mine ? visual.myBubbleGeometry2 : visual.friendBubbleGeometry2) : mine ? visual.myBubbleGeometry : visual.friendBubbleGeometry;
-  const stretch = variant === 2 ? (mine ? visual.myBubbleStretch2 : visual.friendBubbleStretch2) : mine ? visual.myBubbleStretch : visual.friendBubbleStretch;
-  const insets = variant === 2 ? (mine ? visual.myBubbleInsets2 : visual.friendBubbleInsets2) : mine ? visual.myBubbleInsets : visual.friendBubbleInsets;
-  const markers = variant === 2 ? (mine ? visual.myBubbleMarkers2 : visual.friendBubbleMarkers2) : mine ? visual.myBubbleMarkers : visual.friendBubbleMarkers;
-  const textColor = mine ? visual.myBubbleTextColor : visual.friendBubbleTextColor;
-  const fillColor = mine ? visual.myBubbleFillColor : visual.friendBubbleFillColor;
-  const edit = geometry || stretch || insets || markers ? { geometry, stretch, insets, markers } : undefined;
-  return (
-    <div className={`flex items-end gap-1.5 ${mine ? "justify-end" : "justify-start"}`}>
-      {!mine ? <ScreenAvatar src={visual.profileImage} sizeClass="size-6" /> : null}
-      {mine ? <span className="mb-0.5 text-[7px] font-medium text-[var(--color-on-surface-variant)]">{time}</span> : null}
-      {image ? (
-        <BubbleCanvasPreview imageUrl={image} platform={visual.platform} slot={mine ? "me" : "you"} edit={edit} text={text} textColor={textColor} fillColor={fillColor} scale={0.24} className="shrink-0" />
-      ) : (
-        <span
-          className={`max-w-[68%] px-2.5 py-1.5 text-[11px] font-medium leading-snug ${mine ? "rounded-[14px] rounded-br-[4px]" : "rounded-[14px] rounded-bl-[4px]"}`}
-          style={{ backgroundColor: fillColor, color: textColor }}
-        >
-          {text}
-        </span>
-      )}
-      {!mine ? <span className="mb-0.5 text-[7px] font-medium text-[var(--color-on-surface-variant)]">{time}</span> : null}
     </div>
   );
 }
@@ -1948,82 +1655,6 @@ function ListLoadError({ onRetry }: { onRetry: () => void }) {
       목록을 불러오지 못했어요 ·
       <button type="button" className="min-h-11 px-1 font-semibold text-[var(--tt-ink)] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--tt-focus-ring)]" onClick={onRetry}>다시 시도</button>
     </p>
-  );
-}
-
-function TemplatePreviewLoadingOverlay() {
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[var(--tt-scrim)] p-4" role="status" aria-live="polite">
-      <div className="rounded-[var(--tt-radius-panel)] bg-[var(--tt-surface)] px-5 py-4 text-sm font-semibold text-[var(--color-on-surface)] shadow-tt-dialog">
-        미리보기 준비 중
-      </div>
-    </div>
-  );
-}
-
-// 템플릿 미리보기 폰 프리뷰
-function TemplatePhonePreview({ template, visual }: { template: ThemeTemplate; visual: TemplatePreviewVisual }) {
-  return (
-    <div
-      className="mx-auto grid h-[min(48dvh,500px)] min-h-[250px] w-full max-w-[310px] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-[28px] border border-[var(--color-outline-variant)] bg-cover bg-center shadow-tt-card sm:h-[min(68dvh,540px)] sm:max-w-[330px] sm:rounded-[32px] lg:max-w-[340px]"
-      style={{ backgroundColor: visual.chatBackgroundColor, backgroundImage: visual.chatBackgroundImage ? `url(${visual.chatBackgroundImage})` : undefined }}
-    >
-      {/* palette-guard:allow-preview-start */}
-      <div className="flex h-12 items-center justify-between bg-white/60 px-4 text-xs font-black text-[var(--color-on-surface)] sm:h-14 sm:px-5 sm:text-sm">
-        <span>{template.name}</span>
-        <div className="flex items-center gap-3">
-          <Search className="w-4 h-4" />
-          <Settings className="w-4 h-4" />
-        </div>
-      </div>
-      <div className="grid content-start min-h-0 gap-3 p-3 overflow-hidden sm:gap-4 sm:p-4">
-        <div className="justify-self-center rounded-full bg-[#14343a]/18 px-5 py-1 text-xs font-bold text-white">오늘</div>
-        <PreviewMessage visual={visual} mine={false} text=".." />
-        <PreviewMessage visual={visual} mine text="안녕" />
-        <PreviewMessage visual={visual} mine={false} text=".." />
-        <PreviewMessage visual={visual} mine text=".." />
-      </div>
-      <div className="grid grid-cols-[36px_minmax(0,1fr)_36px] items-center gap-2 bg-white/90 px-3 py-2">
-        <Plus className="h-5 w-5 justify-self-center text-[var(--color-on-surface-variant)]" />
-        <span className="rounded-full bg-[var(--color-surface-low)] px-4 py-2 text-sm font-semibold text-[var(--color-on-surface-variant)]">사용자 입력</span>
-        <Hash className="h-5 w-5 justify-self-center text-[var(--color-on-surface-variant)]" />
-      </div>
-      {/* palette-guard:allow-preview-end */}
-    </div>
-  );
-}
-
-function MiniAvatar({ src }: { src?: string }) {
-  return (
-    <span className="grid h-6 w-6 place-items-center overflow-hidden rounded-full bg-[var(--color-primary-container)]/55">
-      {src ? <img src={src} alt="" className="object-cover w-full h-full" /> : <UserRound className="h-3.5 w-3.5 text-[var(--color-on-primary-container)]" />}
-    </span>
-  );
-}
-
-function PreviewMessage({ visual, mine, text }: { visual: TemplatePreviewVisual; mine: boolean; text: string }) {
-  const bubbleImage = mine ? visual.myBubbleImage : visual.friendBubbleImage;
-  const geometry = mine ? visual.myBubbleGeometry : visual.friendBubbleGeometry;
-  const stretch = mine ? visual.myBubbleStretch : visual.friendBubbleStretch;
-  const insets = mine ? visual.myBubbleInsets : visual.friendBubbleInsets;
-  const markers = mine ? visual.myBubbleMarkers : visual.friendBubbleMarkers;
-  const textColor = mine ? visual.myBubbleTextColor : visual.friendBubbleTextColor;
-  const fillColor = mine ? visual.myBubbleFillColor : visual.friendBubbleFillColor;
-  const edit = geometry || stretch || insets || markers ? { geometry, stretch, insets, markers } : undefined;
-  return (
-    <div className={`grid gap-1.5 ${mine ? "justify-items-end" : "grid-cols-[28px_minmax(0,1fr)] items-end"}`}>
-      {!mine ? <MiniAvatar src={visual.profileImage} /> : null}
-      {bubbleImage ? (
-        <BubbleCanvasPreview imageUrl={bubbleImage} platform={visual.platform} slot={mine ? "me" : "you"} edit={edit} text={text} textColor={textColor} fillColor={fillColor} scale={0.3} className={mine ? "justify-self-end" : ""} />
-      ) : (
-        <span
-          className={`min-h-[46px] min-w-[100px] max-w-[84%] rounded-[18px] px-6 py-4 text-sm font-semibold leading-5 ${mine ? "justify-self-end" : ""}`}
-          style={{ backgroundColor: fillColor, color: textColor }}
-        >
-          {text}
-        </span>
-      )}
-    </div>
   );
 }
 

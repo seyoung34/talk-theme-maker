@@ -22,6 +22,7 @@ function visual(overrides: Partial<TemplatePreviewVisual> = {}): TemplatePreview
     sectionTitleColor: "#000000",
     bodyCellBorderColor: "#eeeeee",
     unreadColor: "#ff0000",
+    chatInput: { inputBackground: "#ffffff", inputTextColor: "#000000", menuIconColor: "#000000", menuButtonColor: "#ffffff", sendButtonColor: "#ffffff", sendIconColor: "#000000" },
     ...overrides,
   };
 }

@@ -8,6 +8,7 @@ import type { BubbleAsset, BubbleSlot, ThemePlatform, ThemeResourceRole } from "
 import { resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import { themeColorToCss } from "@/lib/theme/color";
 
+// 그림이 달라지게 고치면 `preview/thumbnailStore.ts`의 `thumbnailRendererVersion`도 올린다. 사용자 브라우저에 구워 둔 카드가 남아 있다.
 // 640x600 = 16:15 비율. 갤러리 카드 비주얼(aspect-[16/15])과 일치시켜 object-cover 시
 // 크롭/왜곡 없이 그대로 맞아떨어지게 한다.
 const width = 640;
@@ -37,6 +38,8 @@ export const thumbnailTabIconRoles: ThemeResourceRole[] = [
 export async function generateSystemTemplateThumbnail(
   input: Pick<SystemTemplateSaveInput, "baseTemplateId" | "platform" | "overrides">,
   imageUrlByRole?: Partial<Record<ThemeResourceRole, string>>,
+  // 고른 이미지를 그리지 못했을 때 부른다. 빠진 그림을 오래 남는 캐시에 넣지 않으려는 쪽이 쓴다.
+  onMissingImage?: (role: ThemeResourceRole) => void,
 ): Promise<Blob | null> {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
@@ -95,6 +98,7 @@ export async function generateSystemTemplateThumbnail(
       ?? (selectedUpload
         ? uploadSource?.url
         : getSelectedCandidate(slot, selections, input.baseTemplateId, template)?.previewUrl ?? getResolvedAssetUrl(slot, uploads, selections, input.baseTemplateId, template, slots));
+    if (selectedUpload && !source) onMissingImage?.(role);
     // 우리가 만든 blob만 되돌린다. 원격 URL은 우리 소유가 아니다.
     if (uploadSource?.owned && source === uploadSource.url) objectUrls.push(source);
     return { source, selectedUploadName: selectedUpload ? uploadEntryFileName(selectedUpload) : undefined };
@@ -108,6 +112,7 @@ export async function generateSystemTemplateThumbnail(
         images.set(role, await loadImage(source));
       } catch {
         // A missing optional image should not block template saving.
+        onMissingImage?.(role);
       }
     }),
     ...bubbleRoles.map(async (role) => {
@@ -119,6 +124,7 @@ export async function generateSystemTemplateThumbnail(
         bubbleAssets.set(role, await loadBubbleAsset(source, fileName, bubbleSlot));
       } catch {
         // A missing bubble image falls back to a solid capsule below.
+        onMissingImage?.(role);
       }
     }),
   ]);

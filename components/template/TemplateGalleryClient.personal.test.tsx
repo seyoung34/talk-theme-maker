@@ -5,20 +5,27 @@ import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 /** 내 테마 탭: 모든 카드가 미리보기 모달을 먼저 열고, 거기서 이어서 편집한다. */
 const push = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ push, prefetch: vi.fn() }));
-const loadAiHistoryRecord = vi.hoisted(() => vi.fn());
-const getAiHistoryThumbnail = vi.hoisted(() => vi.fn());
+const openAiHistoryRecord = vi.hoisted(() => vi.fn());
+const bakeAiThumbnail = vi.hoisted(() => vi.fn());
+const bakeUserTemplateThumbnail = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams("tab=personal"), usePathname: () => "/template" }));
 vi.mock("@/components/layout/SiteHeader", () => ({ default: () => null }));
 vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
 vi.mock("./useAiTemplates", () => ({ useAiTemplates: () => [] }));
 vi.mock("@/lib/analytics/ga4", async (original) => ({ ...(await original<typeof import("@/lib/analytics/ga4")>()), trackAnalyticsEvent: vi.fn() }));
 vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { listPage: async () => ({ items: [] }) } }));
-vi.mock("./userTemplateCardThumbnail", () => ({ bakeUserTemplateCardThumbnail: async () => undefined }));
-vi.mock("./aiHistoryRecord", () => ({ loadAiHistoryRecord, getAiHistoryThumbnail }));
+vi.mock("./userTemplateCardThumbnail", async () => {
+  const { openThumbnail } = await import("@/lib/theme/preview/thumbnailStore");
+  return { bakeUserTemplateThumbnail, openUserTemplateThumbnail: (record: { id: string; updatedAt: number }) => openThumbnail({ scope: "local", ownerId: record.id, revision: record.updatedAt }) };
+});
+vi.mock("./aiHistoryRecord", () => ({ openAiHistoryRecord, getAiHistoryThumbnailSource: (item: AiHistoryDto) => ({ read: async () => undefined, bake: () => bakeAiThumbnail(item) }) }));
 
 import { templateStartStorageKey } from "@/lib/theme/templates";
 import { createInitialThemeDraft } from "@/lib/theme/project/draft";
-import { clearAutosaveDraft, writeAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
+import { writeAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
+import { deleteLocalUserThemeData } from "@/lib/theme/project/deleteLocalUserData";
+import { openThumbnail } from "@/lib/theme/preview/thumbnailStore";
+import { deleteUserTemplate, saveUserTemplate } from "@/lib/theme/userTemplates";
 import TemplateGalleryClient from "./TemplateGalleryClient";
 
 const item = (id: string, status = "settled") => ({ jobId: id, engineJobId: `engine-${id}`, status, cleanupState: null, concept: "고양이", titleKo: `테마 ${id}`, summaryKo: null, thumbnailUrl: `/files/${id}.png`, latestRevision: 1, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-20T00:00:00Z" }) as AiHistoryDto;
@@ -32,7 +39,7 @@ const startPayload = () => JSON.parse(localStorage.getItem(templateStartStorageK
 
 beforeEach(async () => {
   localStorage.clear();
-  await clearAutosaveDraft("user");
+  await deleteLocalUserThemeData();
   intersect = [];
   vi.stubGlobal("IntersectionObserver", class {
     constructor(private callback: (entries: Array<{ isIntersecting: boolean }>) => void) {}
@@ -42,15 +49,15 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).startsWith("/api/ai/jobs")
     ? Response.json({ items: [item("a"), item("b"), item("making", "running"), item("failed", "refunded")], nextCursor: null })
     : Response.json({ user: null })));
-  loadAiHistoryRecord.mockResolvedValue(emptyRecord);
-  getAiHistoryThumbnail.mockResolvedValue(new Blob(["baked"]));
+  openAiHistoryRecord.mockResolvedValue(emptyRecord);
+  bakeAiThumbnail.mockResolvedValue(new Blob(["baked"]));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe("서버 AI 이력 카드", () => {
   it("완료된 작업만 보이고, 누르면 이동하지 않고 모달이 준비 화면부터 열린다", async () => {
     let finish!: (record: unknown) => void;
-    loadAiHistoryRecord.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    openAiHistoryRecord.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     render(<TemplateGalleryClient />);
     fireEvent.click(await screen.findByRole("button", { name: "테마 a 미리보기" }));
     expect(screen.queryByRole("button", { name: /테마 (making|failed)/ })).toBeNull();
@@ -96,7 +103,7 @@ describe("서버 AI 이력 카드", () => {
 
   it("미리보기를 받지 못하면 모달을 닫고 알린다", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    loadAiHistoryRecord.mockRejectedValue(new Error("offline"));
+    openAiHistoryRecord.mockRejectedValue(new Error("offline"));
     render(<TemplateGalleryClient />);
     fireEvent.click(await screen.findByRole("button", { name: "테마 a 미리보기" }));
     expect(await screen.findByText("AI 테마를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.")).toBeTruthy();
@@ -105,19 +112,19 @@ describe("서버 AI 이력 카드", () => {
 
   it("화면에 들어온 카드만 하나씩 합성 썸네일을 굽는다", async () => {
     const finish: Array<(blob: Blob | null) => void> = [];
-    getAiHistoryThumbnail.mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
+    bakeAiThumbnail.mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
     render(<TemplateGalleryClient />);
     const cardOf = (name: string) => screen.getByRole("button", { name }).closest("article")!;
     await screen.findByRole("button", { name: "테마 b 미리보기" });
-    expect(getAiHistoryThumbnail).not.toHaveBeenCalled();
+    expect(bakeAiThumbnail).not.toHaveBeenCalled();
     await waitFor(() => expect(intersect.filter(({ element }) => cardOf("테마 b 미리보기").contains(element)).length).toBeGreaterThan(0));
     const show = (name: string) => intersect.filter(({ element }) => cardOf(name).contains(element)).forEach((entry) => entry.show());
     await act(async () => { show("테마 a 미리보기"); show("테마 b 미리보기"); });
-    expect(getAiHistoryThumbnail.mock.calls.map(([target]) => target.jobId)).toEqual(["a"]);
+    expect(bakeAiThumbnail.mock.calls.map(([target]) => target.jobId)).toEqual(["a"]);
     await act(async () => finish[0](new Blob(["baked"])));
     expect(cardOf("테마 a 미리보기").querySelector("img")?.getAttribute("src")).toMatch(/^blob:/);
     // 굽지 못한 카드는 빈 칸 대신 서버의 대표 이미지를 보인다.
-    expect(getAiHistoryThumbnail).toHaveBeenCalledTimes(2);
+    expect(bakeAiThumbnail).toHaveBeenCalledTimes(2);
     await act(async () => finish[1](null));
     expect(cardOf("테마 b 미리보기").querySelector("img")?.getAttribute("src")).toBe("/files/b.png");
   });
@@ -132,4 +139,73 @@ it("최근 작업 카드도 모달을 먼저 열고, 이어서 편집하면 다�
   expect(push).toHaveBeenCalledWith("/edit");
   expect(startPayload()).toMatchObject({ autosaveAction: "resume" });
   expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+});
+
+describe("내 템플릿 카드", () => {
+  const save = (name = "내 고양이") => saveUserTemplate({ name, templateId: "basic", platform: "android", colors: {}, uploads: {}, candidateSelections: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} } });
+  const cardOf = (name: string) => screen.getByRole("button", { name: `${name} 템플릿 확인` }).closest("article")!;
+  const show = (name: string) => act(async () => { intersect.filter(({ element }) => cardOf(name).contains(element)).forEach((entry) => entry.show()); });
+
+  it("저장된 썸네일이 있으면 굽지 않고 바로 보인다", async () => {
+    const saved = await save();
+    await openThumbnail({ scope: "local", ownerId: saved.id, revision: saved.updatedAt }).write(new Blob(["stored"], { type: "image/webp" }));
+    render(<TemplateGalleryClient />);
+    await screen.findByRole("button", { name: "내 고양이 템플릿 확인" });
+    await show("내 고양이");
+    await waitFor(() => expect(cardOf("내 고양이").querySelector("img")?.getAttribute("src")).toMatch(/^blob:/));
+    expect(bakeUserTemplateThumbnail).not.toHaveBeenCalled();
+  });
+
+  it("없으면 화면에 들어온 뒤에만 굽고, 그동안 목업 대신 같은 비율의 스켈레톤을 둔다", async () => {
+    let finish!: (blob: Blob) => void;
+    bakeUserTemplateThumbnail.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await save();
+    render(<TemplateGalleryClient />);
+    await screen.findByRole("button", { name: "내 고양이 템플릿 확인" });
+    expect(bakeUserTemplateThumbnail).not.toHaveBeenCalled();
+    await show("내 고양이");
+    await waitFor(() => expect(bakeUserTemplateThumbnail).toHaveBeenCalledTimes(1));
+    const visual = cardOf("내 고양이").querySelector("[data-card-thumbnail]")!;
+    expect(visual.className).toContain("aspect-[16/15]");
+    expect(visual.className).toContain("skeleton-shimmer");
+    expect(visual.childElementCount).toBe(0);
+
+    await act(async () => finish(new Blob(["baked"])));
+    const image = visual.querySelector("img")!;
+    expect(image.className).toContain("opacity-0");
+    fireEvent.load(image);
+    expect(image.className).toContain("opacity-100");
+    expect(visual.className).not.toContain("skeleton-shimmer");
+  });
+
+  it("모달을 먼저 열고 저장본을 읽을 때까지 폰 안에 스켈레톤을 보이며 시작을 막는다", async () => {
+    await save();
+    render(<TemplateGalleryClient />);
+    fireEvent.click(await screen.findByRole("button", { name: "내 고양이 템플릿 확인" }));
+    const dialog = screen.getByRole("dialog", { name: "내 고양이 미리보기" });
+    expect(dialog.querySelector(".skeleton-shimmer")).toBeTruthy();
+    const startButton = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Android 편집 계속하기" });
+    expect(startButton.disabled).toBe(true);
+    await waitFor(() => expect(startButton.disabled).toBe(false));
+    expect(dialog.querySelector(".skeleton-shimmer")).toBeNull();
+  });
+
+  it("읽는 사이에 닫으면 늦게 온 저장본이 모달을 다시 열지 않는다", async () => {
+    await save();
+    render(<TemplateGalleryClient />);
+    fireEvent.click(await screen.findByRole("button", { name: "내 고양이 템플릿 확인" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("다른 곳에서 지운 템플릿이면 모달을 닫고 알린다", async () => {
+    const saved = await save();
+    render(<TemplateGalleryClient />);
+    const card = await screen.findByRole("button", { name: "내 고양이 템플릿 확인" });
+    await deleteUserTemplate(saved.id);
+    fireEvent.click(card);
+    expect(await screen.findByText("내 템플릿을 찾지 못했습니다.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

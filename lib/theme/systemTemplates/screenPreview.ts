@@ -1,6 +1,7 @@
 import { loadNinePatchBlob } from "@/lib/theme/android/ninepatch";
 import { drawBubble, getAutoBubbleSize } from "@/lib/theme/preview/bubbleCanvas";
 import type { BubbleEditState } from "@/lib/theme/project/state";
+import { getContrastingHeaderColor, getReadableTextColor } from "@/lib/theme/preview/headerContrast";
 import {
   canRenderPreviewCanvas,
   canvasToWebpBlob,
@@ -16,9 +17,13 @@ import {
 } from "@/lib/theme/systemTemplates/previewCanvas";
 import {
   chatListPreviewRows,
+  chatroomPreviewContentTopRatio,
   chatroomPreviewMessages,
+  chatroomPreviewPlaceholder,
+  chatroomPreviewTitle,
   friendBirthdayRows,
   previewAdBanner,
+  previewBadgeColor,
   previewScreenIds,
   previewScreenSize,
   previewTabs,
@@ -26,7 +31,7 @@ import {
   type PreviewScreenId,
   type PreviewTabKey,
 } from "@/lib/theme/systemTemplates/previewScreenData";
-import type { TabIconUrls, TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
+import { getPreviewBubble, type TabIconUrls, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import type { BubbleAsset, BubbleSlot } from "@/lib/theme/types";
 
 /**
@@ -269,7 +274,7 @@ function drawTabBar(context: CanvasRenderingContext2D, visual: TemplatePreviewVi
     if (tab.badge) {
       const badgeX = centerX + 7;
       const badgeY = iconY + 1;
-      fillRoundRect(context, badgeX, badgeY - 5, Math.max(10, tab.badge.length * 5 + 4), 10, 5, visual.unreadColor);
+      fillRoundRect(context, badgeX, badgeY - 5, Math.max(10, tab.badge.length * 5 + 4), 10, 5, previewBadgeColor);
       drawText(context, tab.badge, badgeX + Math.max(10, tab.badge.length * 5 + 4) / 2, badgeY, { font: previewFont(800, 6), color: "#ffffff", align: "center" });
     }
 
@@ -308,7 +313,7 @@ function drawListRow(
     if (trailing.unread > 0) {
       const label = String(trailing.unread);
       const badgeWidth = Math.max(14, label.length * 6 + 8);
-      fillRoundRect(context, W - contentPadX - badgeWidth, y + 20, badgeWidth, 14, 7, visual.unreadColor);
+      fillRoundRect(context, W - contentPadX - badgeWidth, y + 20, badgeWidth, 14, 7, previewBadgeColor);
       drawText(context, label, W - contentPadX - badgeWidth / 2, y + 27, { font: previewFont(800, 8), color: "#ffffff", align: "center" });
     }
   }
@@ -412,57 +417,132 @@ function drawChatsScreen(context: CanvasRenderingContext2D, visual: TemplatePrev
 
 // ---------------------------------------------------------------- 화면 3: 채팅방
 
+/** 폭에 비례하되 위아래로 묶는 크기. 편집기 CSS의 `clamp(min, n cqw, max)`에 해당한다. */
+const clampByWidth = (min: number, percent: number, max: number) => Math.min(max, Math.max(min, (W * percent) / 100));
+
 function drawChatroomScreen(context: CanvasRenderingContext2D, visual: TemplatePreviewVisual, images: ScreenImages) {
   drawBackground(context, { x: 0, y: 0, width: W, height: H }, 0, visual.chatBackgroundColor, images.chatBackground);
+  const foreground = images.chatBackground ? getContrastingHeaderColor(images.chatBackground) : getReadableTextColor(visual.chatBackgroundColor);
 
-  const headerHeight = 38;
-  const inputHeight = 38;
-
-  // 헤더는 테마 색이 아니라 배경 위에 얹는 반투명 띠다(DOM의 bg-black/5).
-  context.fillStyle = "rgba(0,0,0,.05)";
-  context.fillRect(0, 0, W, headerHeight);
-  drawGlyph(context, "back", headerPadX + 7, headerHeight / 2, 14, visual.titleColor);
-  drawText(context, "수아", headerPadX + 22, headerHeight / 2, { font: previewFont(700, 12), color: visual.titleColor, maxWidth: W - 90 });
-  drawGlyph(context, "search", W - headerPadX - 25, headerHeight / 2, 14, visual.titleColor);
-  drawGlyph(context, "menu", W - headerPadX - 7, headerHeight / 2, 14, visual.titleColor);
-
-  // 메시지는 아래에서 위로 쌓는다(DOM의 content-end).
-  let bottom = H - inputHeight - 12;
-  for (let index = chatroomPreviewMessages.length - 1; index >= 0; index -= 1) {
-    const message = chatroomPreviewMessages[index];
-    const height = drawChatBubbleRow(context, visual, images, message, bottom);
-    bottom -= height + 8;
+  // 편집기 프리뷰처럼 헤더 아래에서 시작해 위에서부터 쌓는다. 헤더와 입력바는 그 위에 떠 있다.
+  let top = W * chatroomPreviewContentTopRatio;
+  for (const message of chatroomPreviewMessages) {
+    top += drawChatBubbleRow(context, visual, images, message, top, foreground) + 8;
   }
 
-  context.fillStyle = "rgba(255,255,255,.85)";
-  context.fillRect(0, H - inputHeight, W, inputHeight);
-  const inputY = H - inputHeight / 2;
-  drawGlyph(context, "plus", headerPadX, inputY, 14, "#868e96");
-  fillRoundRect(context, headerPadX + 14, inputY - 10, W - headerPadX * 2 - 58, 20, 10, "#ffffff");
-  drawText(context, "메시지 입력", headerPadX + 24, inputY, { font: previewFont(500, 10), color: "#868e96" });
-  drawGlyph(context, "smile", W - headerPadX - 32, inputY, 14, "#868e96");
-
-  context.fillStyle = visual.unreadColor;
-  context.beginPath();
-  context.arc(W - headerPadX - 12, inputY, 12, 0, Math.PI * 2);
-  context.fill();
-  drawGlyph(context, "send", W - headerPadX - 12, inputY, 12, "#ffffff");
+  drawChatroomHeader(context, visual, foreground);
+  drawChatroomInputBar(context, visual);
 }
 
-/** 말풍선 한 줄. 그린 높이를 돌려줘 호출부가 위로 쌓을 수 있게 한다. */
+/** `ChatroomHeader`와 같은 배치. 치수는 그 컴포넌트의 CSS 비율이다. */
+function drawChatroomHeader(context: CanvasRenderingContext2D, visual: TemplatePreviewVisual, foreground: string) {
+  const left = W * 0.04;
+  const right = W - left;
+  const height = H * 0.053;
+  const centerY = H * 0.036 + height / 2;
+  const em = clampByWidth(12, 4.2, 18);
+  const actions: GlyphKind[] = ["search", "phone", "menu"];
+
+  if (visual.platform === "ios") {
+    const iconColor = visual.chatInput.menuIconColor;
+    const button = clampByWidth(22, 8, 31);
+    const capsuleHeight = height * 0.92;
+    const countFont = previewFont(500, em * 0.88);
+    context.save();
+    context.font = countFont;
+    const backWidth = em * 0.16 + button + context.measureText("762").width + em * 0.84;
+    context.restore();
+    const actionsWidth = button * actions.length + em * 0.28;
+
+    drawCapsule(context, left, centerY - capsuleHeight / 2, backWidth, capsuleHeight, "rgba(255,255,255,.10)", "rgba(255,255,255,.12)");
+    drawGlyph(context, "back", left + em * 0.16 + button / 2, centerY, button * 0.62, iconColor);
+    drawText(context, "762", left + em * 0.16 + button, centerY, { font: countFont, color: iconColor });
+
+    drawText(context, chatroomPreviewTitle, W / 2, centerY, { font: previewFont(700, em), color: foreground, align: "center" });
+
+    drawCapsule(context, right - actionsWidth, centerY - capsuleHeight / 2, actionsWidth, capsuleHeight, "rgba(255,255,255,.10)", "rgba(255,255,255,.12)");
+    actions.forEach((kind, index) => drawGlyph(context, kind, right - actionsWidth + em * 0.14 + button * (index + 0.5), centerY, button * 0.62, iconColor));
+    return;
+  }
+
+  const button = clampByWidth(24, 9, 34);
+  drawGlyph(context, "back", left + button / 2, centerY, button * 0.57, foreground);
+  drawText(context, chatroomPreviewTitle, left + button + em * 0.08, centerY, { font: previewFont(700, em), color: foreground });
+  actions.forEach((kind, index) => drawGlyph(context, kind, right - button * (actions.length - index - 0.5), centerY, button * 0.57, foreground));
+}
+
+/** `ChatroomInputBarV2`(편집기가 쓰는 iOS 모양)와 같은 떠 있는 알약. canvas라 뒤 배경 흐림만 빠진다. */
+function drawChatroomInputBar(context: CanvasRenderingContext2D, visual: TemplatePreviewVisual) {
+  const { inputBackground, inputTextColor, menuButtonColor, menuIconColor } = visual.chatInput;
+  const barHeight = (H * 104) / 1600;
+  const height = barHeight * 0.75;
+  const x = W * 0.045;
+  const width = W - x * 2;
+  const y = H - barHeight * 0.32 - height;
+  const centerY = y + height / 2;
+  const control = clampByWidth(20, 8.6, 32);
+  const gap = clampByWidth(3, 1.8, 8);
+  const pad = clampByWidth(4, 1.8, 8);
+
+  drawCapsule(context, x, y, width, height, withAlpha(inputBackground, 0.78), "rgba(255,255,255,.66)");
+
+  const drawControl = (kind: GlyphKind, centerX: number) => {
+    fillRoundRect(context, centerX - control / 2, centerY - control / 2, control, control, control / 2, menuButtonColor);
+    drawGlyph(context, kind, centerX, centerY, control * 0.58, menuIconColor);
+  };
+  const hashX = x + width - pad - control / 2;
+  drawControl("plus", x + pad + control / 2);
+  drawControl("smile", hashX - control - gap);
+  drawControl("hash", hashX);
+
+  const fontSize = clampByWidth(10, 4.15, 16);
+  drawText(context, chatroomPreviewPlaceholder, x + pad + control + gap + fontSize * 0.2, centerY, { font: previewFont(500, fontSize), color: inputTextColor });
+}
+
+function drawCapsule(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, fill: string, stroke: string) {
+  context.save();
+  // 그림자는 바깥에만 둔다. 반투명 면에 바로 걸면 안쪽까지 비쳐 탁해진다.
+  context.beginPath();
+  context.rect(0, 0, W, H);
+  context.roundRect(x, y, width, height, height / 2);
+  context.clip("evenodd");
+  context.shadowColor = "rgba(15,23,42,.14)";
+  context.shadowBlur = 10;
+  context.shadowOffsetY = 4;
+  fillRoundRect(context, x, y, width, height, height / 2, "#000000");
+  context.restore();
+
+  fillRoundRect(context, x, y, width, height, height / 2, fill);
+  context.save();
+  context.strokeStyle = stroke;
+  context.lineWidth = 1;
+  roundRect(context, x + 0.5, y + 0.5, width - 1, height - 1, height / 2);
+  context.stroke();
+  context.restore();
+}
+
+/** CSS 색(`#rrggbb`·`rgb()`·`rgba()`)의 투명도를 바꾼다. 완전 투명은 그대로 둔다. */
+function withAlpha(color: string, alpha: number) {
+  if (color === "transparent") return color;
+  const rgb = color.match(/^rgba?\(\s*([\d.]+)\s*[, ]\s*([\d.]+)\s*[, ]\s*([\d.]+)/i);
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
+  const value = Number.parseInt(color.replace("#", ""), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+}
+
+/** 말풍선 한 줄. 그린 높이를 돌려줘 호출부가 아래로 쌓을 수 있게 한다. */
 function drawChatBubbleRow(
   context: CanvasRenderingContext2D,
   visual: TemplatePreviewVisual,
   images: ScreenImages,
   message: (typeof chatroomPreviewMessages)[number],
-  bottom: number,
+  top: number,
+  timeColor: string,
 ) {
   const { mine, variant, text, time } = message;
   const key = `${mine ? "me" : "you"}-${variant}`;
   const asset = images.bubbles.get(key) ?? null;
-  const textColor = mine ? visual.myBubbleTextColor : visual.friendBubbleTextColor;
-  const fill = mine ? visual.myBubbleFillColor : visual.friendBubbleFillColor;
-  const edit = resolveBubbleEdit(visual, mine, variant);
+  const { edit, textColor, fillColor: fill } = getPreviewBubble(visual, mine, variant);
 
   const avatarSize = 24;
   const maxBubbleWidth = W - contentPadX * 2 - (mine ? 22 : avatarSize + 6 + 22);
@@ -470,7 +550,6 @@ function drawChatBubbleRow(
 
   const bubbleWidth = rendered?.width ?? Math.min(maxBubbleWidth, context.measureText(text).width + 24);
   const bubbleHeight = rendered?.height ?? 26;
-  const top = bottom - bubbleHeight;
 
   const startX = mine ? W - contentPadX - bubbleWidth : contentPadX + avatarSize + 6;
   if (!mine) drawAvatar(context, contentPadX, top + bubbleHeight - avatarSize, avatarSize, images.profiles[0]);
@@ -483,9 +562,9 @@ function drawChatBubbleRow(
   }
 
   const timeX = mine ? startX - 4 : startX + bubbleWidth + 4;
-  drawText(context, time, timeX, bottom - 4, {
+  drawText(context, time, timeX, top + bubbleHeight - 4, {
     font: previewFont(500, 7),
-    color: visual.descriptionColor,
+    color: timeColor,
     align: mine ? "right" : "left",
   });
 
@@ -534,15 +613,6 @@ function renderBubble(
   return { canvas: offscreen, width: intrinsic.width * scale, height: intrinsic.height * scale };
 }
 
-function resolveBubbleEdit(visual: TemplatePreviewVisual, mine: boolean, variant: 1 | 2): BubbleEditState | undefined {
-  const geometry = variant === 2 ? (mine ? visual.myBubbleGeometry2 : visual.friendBubbleGeometry2) : mine ? visual.myBubbleGeometry : visual.friendBubbleGeometry;
-  const stretch = variant === 2 ? (mine ? visual.myBubbleStretch2 : visual.friendBubbleStretch2) : mine ? visual.myBubbleStretch : visual.friendBubbleStretch;
-  const insets = variant === 2 ? (mine ? visual.myBubbleInsets2 : visual.friendBubbleInsets2) : mine ? visual.myBubbleInsets : visual.friendBubbleInsets;
-  const markers = variant === 2 ? (mine ? visual.myBubbleMarkers2 : visual.friendBubbleMarkers2) : mine ? visual.myBubbleMarkers : visual.friendBubbleMarkers;
-  const flipX = variant === 2 ? (mine ? visual.myBubbleFlipX2 : visual.friendBubbleFlipX2) : mine ? visual.myBubbleFlipX : visual.friendBubbleFlipX;
-  return geometry || stretch || insets || markers || flipX ? { geometry, stretch, insets, markers, flipX } : undefined;
-}
-
 // ---------------------------------------------------------------- 화면 4: 기본 프로필
 
 /**
@@ -565,7 +635,9 @@ function drawProfileScreen(context: CanvasRenderingContext2D, visual: TemplatePr
 
 // ---------------------------------------------------------------- 아이콘
 
-type GlyphKind = "search" | "user-plus" | "gift" | "settings" | "plus" | "back" | "menu" | "smile" | "send";
+const phoneGlyphPath = "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384";
+
+type GlyphKind = "search" | "user-plus" | "gift" | "settings" | "plus" | "back" | "menu" | "smile" | "phone" | "hash";
 
 /**
  * 헤더·입력창의 UI 아이콘. 테마와 무관한 고정 요소라 lucide 원본 대신 같은 뜻의 도형을 그린다.
@@ -610,9 +682,11 @@ function drawGlyph(context: CanvasRenderingContext2D, kind: GlyphKind, cx: numbe
     context.arc(cx, cy, r * 0.25, 0, Math.PI * 2);
     context.stroke();
   } else if (kind === "back") {
-    context.moveTo(cx + r * 0.35, cy - r * 0.6);
-    context.lineTo(cx - r * 0.35, cy);
-    context.lineTo(cx + r * 0.35, cy + r * 0.6);
+    context.moveTo(cx + r * 0.6, cy);
+    context.lineTo(cx - r * 0.6, cy);
+    context.moveTo(cx, cy - r * 0.6);
+    context.lineTo(cx - r * 0.6, cy);
+    context.lineTo(cx, cy + r * 0.6);
     context.stroke();
   } else if (kind === "menu") {
     for (const offset of [-r * 0.5, 0, r * 0.5]) {
@@ -629,12 +703,22 @@ function drawGlyph(context: CanvasRenderingContext2D, kind: GlyphKind, cx: numbe
     context.arc(cx - r * 0.25, cy - r * 0.15, r * 0.1, 0, Math.PI * 2);
     context.arc(cx + r * 0.25, cy - r * 0.15, r * 0.1, 0, Math.PI * 2);
     context.fill();
-  } else if (kind === "send") {
-    context.moveTo(cx - r * 0.3, cy - r * 0.45);
-    context.lineTo(cx + r * 0.5, cy);
-    context.lineTo(cx - r * 0.3, cy + r * 0.45);
-    context.closePath();
-    context.fill();
+  } else if (kind === "hash") {
+    for (const offset of [-r * 0.33, r * 0.33]) {
+      context.moveTo(cx - r * 0.67, cy + offset);
+      context.lineTo(cx + r * 0.67, cy + offset);
+    }
+    context.moveTo(cx - r * 0.17, cy - r * 0.75);
+    context.lineTo(cx - r * 0.33, cy + r * 0.75);
+    context.moveTo(cx + r * 0.33, cy - r * 0.75);
+    context.lineTo(cx + r * 0.17, cy + r * 0.75);
+    context.stroke();
+  } else if (kind === "phone") {
+    // 수화기는 도형으로 흉내 내기 어려워 lucide `Phone`의 24×24 경로를 그대로 쓴다.
+    context.translate(cx - r, cy - r);
+    context.scale(size / 24, size / 24);
+    context.lineWidth = (1.4 * 24) / size;
+    context.stroke(new Path2D(phoneGlyphPath));
   }
 
   context.restore();

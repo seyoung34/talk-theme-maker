@@ -51,3 +51,22 @@ describe("TemplateCard", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 });
+
+it("머문 포인터와 누름만 선로딩으로 보고, 스크롤로 취소된 터치는 세지 않는다", () => {
+  vi.useFakeTimers();
+  const onIntent = vi.fn();
+  const { container } = render(<TemplateCard title="카드" onOpen={vi.fn()} onIntent={onIntent} mobileVisual={null} desktopVisual={null} desktopContent={null} />);
+  const button = container.querySelector("button")!;
+  fireEvent.pointerEnter(button, { pointerType: "mouse" });
+  fireEvent.pointerLeave(button, { pointerType: "mouse" });
+  fireEvent.pointerDown(button, { pointerType: "touch" });
+  fireEvent.pointerCancel(button, { pointerType: "touch" });
+  vi.advanceTimersByTime(500);
+  expect(onIntent).not.toHaveBeenCalled();
+  fireEvent.pointerEnter(button, { pointerType: "mouse" });
+  vi.advanceTimersByTime(200);
+  expect(onIntent).toHaveBeenCalledTimes(1);
+  fireEvent.pointerDown(button, { pointerType: "mouse" });
+  expect(onIntent).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
+});

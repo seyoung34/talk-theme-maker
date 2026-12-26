@@ -27,6 +27,7 @@ const dummyVisual: TemplatePreviewVisual = {
   titleColor: "#1a1a1a",
   descriptionColor: "#666666",
   unreadColor: "#ff7246",
+  chatInput: { inputBackground: "#ffffff", inputTextColor: "#000000", menuIconColor: "#000000", menuButtonColor: "#ffffff", sendButtonColor: "#ffffff", sendIconColor: "#000000" },
 };
 
 describe("TemplateAiPromptBar", () => {

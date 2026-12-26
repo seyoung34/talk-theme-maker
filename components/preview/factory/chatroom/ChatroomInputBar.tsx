@@ -43,6 +43,8 @@ export function ChatroomInputBarV2({
   onSelectSlot?: (slotId: string) => void;
 }) {
   const isIos = platform === "ios" || iosAppearance;
+  // 슬롯 없이 그림으로만 쓰는 갤러리 모달에서 `undefined`끼리 같아 선택으로 보이지 않게 한다.
+  const isSelected = (slot?: ThemeAssetSlot) => Boolean(slot) && selectedSlotId === slot?.id;
 
   return (
     <div
@@ -61,20 +63,20 @@ export function ChatroomInputBarV2({
       />
 
       <div
-        className={`chatroom-inputbar__pill chatroom-inputbar__pill--${isIos ? "ios" : "android"} ${selectedSlotId === inputSlot?.id ? "chatroom-inputbar__pill--selected" : ""}`}
+        className={`chatroom-inputbar__pill chatroom-inputbar__pill--${isIos ? "ios" : "android"} ${isSelected(inputSlot) ? "chatroom-inputbar__pill--selected" : ""}`}
         style={{
           // v2-ext: preserve enough transparency for the timeline to pass visibly under the pill.
           backgroundColor: hexToRgba(inputBackground, isIos ? 0.78 : 0.86),
           color: inputTextColor,
         }}
       >
-        <button type="button" aria-label="추가" className={`chatroom-inputbar__control ${selectedSlotId === menuIconSlot?.id || selectedSlotId === menuButtonSlot?.id ? "ring-2 ring-[#60a5fa]" : ""}`} style={{ backgroundColor: menuButtonColor, color: menuIconColor }} onClick={(event) => { event.stopPropagation(); onSelectSlot?.(menuIconSlot?.id ?? menuButtonSlot?.id ?? ""); }}>
+        <button type="button" aria-label="추가" className={`chatroom-inputbar__control ${isSelected(menuIconSlot) || isSelected(menuButtonSlot) ? "ring-2 ring-[#60a5fa]" : ""}`} style={{ backgroundColor: menuButtonColor, color: menuIconColor }} onClick={(event) => { event.stopPropagation(); onSelectSlot?.(menuIconSlot?.id ?? menuButtonSlot?.id ?? ""); }}>
           <Plus aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.2} />
         </button>
 
         <button
           type="button"
-          className={`chatroom-inputbar__placeholder ${selectedSlotId === inputTextSlot?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+          className={`chatroom-inputbar__placeholder ${isSelected(inputTextSlot) ? "ring-2 ring-[#60a5fa]" : ""}`}
           style={{ color: inputTextColor }}
           onClick={(event) => {
             event.stopPropagation();
@@ -86,7 +88,7 @@ export function ChatroomInputBarV2({
           <Smile aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.1} />
         </button>
 
-        <button type="button" aria-label={platform === "ios" ? "해시태그" : "보내기"} className={`chatroom-inputbar__control ${selectedSlotId === sendSlot?.id || selectedSlotId === sendIconSlot?.id ? "ring-2 ring-[#60a5fa]" : ""}`} style={{ backgroundColor: isIos ? menuButtonColor : sendButtonColor, color: isIos ? menuIconColor : sendIconColor }} onClick={(event) => { event.stopPropagation(); if (sendSlot) onSelectSlot?.(sendSlot.id); }}>
+        <button type="button" aria-label={platform === "ios" ? "해시태그" : "보내기"} className={`chatroom-inputbar__control ${isSelected(sendSlot) || isSelected(sendIconSlot) ? "ring-2 ring-[#60a5fa]" : ""}`} style={{ backgroundColor: isIos ? menuButtonColor : sendButtonColor, color: isIos ? menuIconColor : sendIconColor }} onClick={(event) => { event.stopPropagation(); if (sendSlot) onSelectSlot?.(sendSlot.id); }}>
           {isIos ? <Hash aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.2} onClick={(event) => { event.stopPropagation(); if (sendIconSlot) onSelectSlot?.(sendIconSlot.id); }} /> : <SendHorizontal aria-hidden="true" className="h-[58%] w-[58%]" strokeWidth={2.5} onClick={(event) => { event.stopPropagation(); if (sendIconSlot) onSelectSlot?.(sendIconSlot.id); }} />}
         </button>
       </div>

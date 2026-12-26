@@ -1,5 +1,6 @@
 import { readAiProject, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { themeDatabaseStores, withThemeDatabaseStore, withThemeDatabaseTransaction } from "@/lib/theme/localDatabase";
+import { deleteThumbnail } from "@/lib/theme/preview/thumbnailStore";
 import { stripVolatileUploadFields } from "@/lib/theme/project/state";
 import type {
   EditorActiveSystemTemplate,
@@ -175,6 +176,7 @@ export async function clearAutosaveDraft(mode: EditorMode) {
   );
   // 숨겨진 role 값까지 함께 지운다(초기화·만료·정리). 실패해도 삼킨다: 고아는 결속 값이 달라 쓰이지 않는다.
   await deleteRoleDraftSideRecords("autosave", [autosaveDraftId(mode)]);
+  await deleteThumbnail("local", autosaveDraftId(mode));
 }
 
 /**
