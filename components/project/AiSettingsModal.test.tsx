@@ -13,6 +13,32 @@ describe("AiSettingsModal", () => {
     vi.restoreAllMocks();
   });
 
+  it.each(["light", "dark"])("copies the connected job in %s mode and clears feedback on disconnect", async (theme) => {
+    document.documentElement.dataset.theme = theme;
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const props = { open: true, previewOutline: true, onPreviewOutlineChange: vi.fn(), onClose: vi.fn() };
+    const jobId = "87aa2e83-adcd-4f21-baa1-110c1cb28c7b";
+    const view = render(<AiSettingsModal {...props} jobId={jobId} />);
+    fireEvent.click(screen.getByRole("button", { name: "AI 엔진" }));
+    expect(screen.getByText(jobId)).toHaveClass("font-mono");
+    fireEvent.click(screen.getByRole("button", { name: "복사" }));
+    expect(copy).toHaveBeenCalledExactlyOnceWith(jobId);
+    expect(await screen.findByText("복사됨")).toBeVisible();
+    view.rerender(<AiSettingsModal {...props} />);
+    expect(screen.getByText("연결된 AI 작업 없음")).toBeVisible();
+    expect(screen.queryByText(jobId)).toBeNull();
+    expect(screen.queryByRole("button", { name: /복사/ })).toBeNull();
+  });
+
+  it("keeps the ID selectable when clipboard access is denied", async () => {
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    render(<AiSettingsModal open previewOutline onPreviewOutlineChange={vi.fn()} onClose={vi.fn()} jobId="job-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "AI 엔진" }));
+    fireEvent.click(screen.getByRole("button", { name: "복사" }));
+    expect(await screen.findByText("복사 실패")).toBeVisible();
+    expect(screen.getByText("job-1")).toHaveClass("select-all");
+  });
+
   it("does not render a dialog when closed", () => {
     render(<AiSettingsModal previewOutline onPreviewOutlineChange={vi.fn()} open={false} onClose={vi.fn()} />);
     expect(screen.queryByRole("dialog")).toBeNull();

@@ -758,7 +758,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           )}
         </div>
       ) : null}
-      {showAiSettings ? <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} previewOutline={previewOutline} onPreviewOutlineChange={setPreviewOutline} /> : null}
+      {showAiSettings ? <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} previewOutline={previewOutline} onPreviewOutlineChange={setPreviewOutline}
+        jobId={bridge.aiJob.lastJobId ?? aiProject?.jobId ?? activeUserTemplate?.aiJobId} /> : null}
     </main>
     </UploadPreviewUrlsProvider>
   );
