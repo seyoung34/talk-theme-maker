@@ -60,6 +60,7 @@ import { aiHistoryTitle, visiblePersonalAiHistory } from "./personalAiHistory";
 import { getAiHistoryThumbnailSource, openAiHistoryRecord } from "./aiHistoryRecord";
 import { createRecordPreloader } from "./recordPreloader";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
+import { EditorConfirmDialog } from "@/components/project/dialogs/EditorConfirmDialog";
 import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResumeDialog";
 import { aiJobEditPath } from "@/components/project/aiJobUrl";
 import { discardAiResumePreload, preloadAiResume } from "@/components/project/aiResumeLoader";
@@ -173,6 +174,7 @@ export default function TemplateGalleryClient() {
   const [isLoadingMoreTemplates, setIsLoadingMoreTemplates] = useState(false);
   const [systemTemplateCursor, setSystemTemplateCursor] = useState<string>();
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<UserTemplateSummary | null>(null);
   const [userTemplatesFailed, setUserTemplatesFailed] = useState(false);
   const [userTemplatesReload, setUserTemplatesReload] = useState(0);
   const [systemTemplatesFailed, setSystemTemplatesFailed] = useState(false);
@@ -673,7 +675,7 @@ export default function TemplateGalleryClient() {
     if (target.kind === "ai") return createContinuePreviewModel(aiHistoryTitle(target.item), visual, (screenId) => startAiHistory(target.item, target.platform, screenId));
     const template = record ? toUserTemplateSummary(record) : target.template;
     return {
-      ...createUserTemplatePreviewModel(template, visual, startUserTemplate, (item, next) => prepareStart(createUserStartRequest(item, next)), handleDeleteUserTemplate),
+      ...createUserTemplatePreviewModel(template, visual, startUserTemplate, (item, next) => prepareStart(createUserStartRequest(item, next)), setPendingDelete),
       startDisabled: !record,
     };
   }
@@ -780,15 +782,12 @@ export default function TemplateGalleryClient() {
     }
   }, [selectedUserTemplateRecord]);
 
-  async function handleDeleteUserTemplate(template: UserTemplateSummary) {
-    const confirmed = window.confirm(`"${template.name}" 템플릿을 삭제하시겠습니까?`);
-    if (!confirmed) return;
-
+  async function deleteConfirmedTemplate(template: UserTemplateSummary) {
+    setPendingDelete(null);
     try {
       await deleteUserTemplate(template.id);
       setUserTemplates((current) => current.filter((item) => item.id !== template.id));
       closePreview();
-      setNotice("내 템플릿을 삭제했어요.");
     } catch (error) {
       console.error(error);
       setNotice("템플릿을 삭제하지 못했어요. 다시 시도해 주세요.");
@@ -812,6 +811,15 @@ export default function TemplateGalleryClient() {
   return (
     <main className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       {consentDialog}
+      <EditorConfirmDialog
+        open={pendingDelete !== null}
+        danger
+        title="템플릿을 삭제할까요?"
+        description={`‘${pendingDelete?.name ?? ""}’ 템플릿을 삭제하면 되돌릴 수 없어요.`}
+        confirmLabel="삭제"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) void deleteConfirmedTemplate(pendingDelete); }}
+      />
       <SiteHeader currentPath="/template" appTitle={{ theme: "템플릿", ai: "AI 만들기", personal: "내 테마" }[activeGalleryTab]} />
 
       <div className="grid gap-8 px-5 py-8 app:gap-6 app:px-4 app:py-4 mx-auto max-w-7xl md:px-8 md:py-10">
@@ -1373,7 +1381,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
   // 바깥 클릭으로 닫을 수 있으면 키보드에도 같은 수준의 탈출구가 있어야 한다.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !event.defaultPrevented) onClose(); // 위에 뜬 확인창이 먼저 처리한 Esc는 넘긴다.
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);

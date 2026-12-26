@@ -5,6 +5,11 @@ import type { ThemeAssetSlot, ThemeAutoColorRecipe } from "@/lib/theme/templates
 import { darkRoleColor, darkThemeSurface, type ThemeMode } from "./themeMode";
 
 export const autoMainPaletteCandidateId = "auto-color:main-palette-v2";
+/**
+ * "추천 색"으로 테마 전체 톤을 맞출 때 함께 바뀐 슬롯의 표시. 값은 `colors`에 고정돼 있어 자동 맞춤이 덮어쓰지 않고,
+ * 사용자가 직접 고른 색과는 구분되므로 다른 톤을 고르면 다시 따라 바뀐다.
+ */
+export const autoToneCandidateId = "auto-color:tone-v1";
 export const legacyAutoMainSurfaceCandidateId = "auto-color:main-surface";
 
 export type MainPaletteContext = {

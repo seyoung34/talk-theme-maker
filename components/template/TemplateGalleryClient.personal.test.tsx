@@ -301,4 +301,26 @@ describe("내 템플릿 카드", () => {
     expect(await screen.findByText("내 템플릿을 찾지 못했습니다.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("삭제는 되돌릴 수 없다고 알리고, 확인했을 때만 지운다", async () => {
+    await save();
+    render(<TemplateGalleryClient />);
+    fireEvent.click(await screen.findByRole("button", { name: "내 고양이 템플릿 확인" }));
+    const preview = screen.getByRole("dialog", { name: "내 고양이 미리보기" });
+    const openConfirm = async () => {
+      fireEvent.click(within(preview).getByRole("button", { name: /삭제/ }));
+      return screen.findByRole("alertdialog", { name: "템플릿을 삭제할까요?" });
+    };
+
+    const confirm = await openConfirm();
+    expect(confirm.textContent).toContain("되돌릴 수 없어요");
+    // Esc는 확인창만 닫고 미리보기는 남긴다.
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(preview.isConnected).toBe(true);
+
+    fireEvent.click(within(await openConfirm()).getByRole("button", { name: "삭제" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "내 고양이 템플릿 확인" })).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

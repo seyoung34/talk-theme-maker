@@ -5,6 +5,10 @@ import { motion, useIsPresent, useReducedMotion } from "motion/react";
 import type { ProjectNotice } from "@/components/project/editorTypes";
 
 export const noticeAutoDismissMs = 2500;
+/** 누를 버튼이 있는 알림. 읽고 판단해 누를 시간을 준다. */
+export const actionNoticeAutoDismissMs = 6000;
+
+const dismissMsOf = (notice: ProjectNotice) => notice.autoDismissMs ?? (notice.action ? actionNoticeAutoDismissMs : noticeAutoDismissMs);
 
 /**
  * 편집기 상단에 잠깐 떴다 사라지는 알림.
@@ -20,13 +24,13 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
   const [focused, setFocused] = useState(false);
   const reducedMotion = useReducedMotion();
   const isPresent = useIsPresent();
-  const remainingRef = useRef(notice.autoDismissMs ?? noticeAutoDismissMs);
+  const remainingRef = useRef(dismissMsOf(notice));
 
   useEffect(() => {
     dismissRef.current = onDismiss;
   }, [onDismiss]);
 
-  useEffect(() => { remainingRef.current = notice.autoDismissMs ?? noticeAutoDismissMs; }, [notice]);
+  useEffect(() => { remainingRef.current = dismissMsOf(notice); }, [notice]);
   useEffect(() => {
     if (notice.persistent || hovered || focused) return;
     const started = Date.now();

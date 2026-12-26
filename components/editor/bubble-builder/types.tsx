@@ -16,6 +16,8 @@ export type BubbleBuilderDialogProps = {
   platform: ThemePlatform;
   initialSpec?: BubbleFamilyDesignSpec;
   initialDecorationFiles?: DecorationFiles;
+  /** 다시 편집할 수 없는 합성 말풍선에서 새로 만든다. 적용하면 교체된다고 위쪽에 알린다. */
+  replacesExisting?: boolean;
   onOpenChange: (open: boolean) => void;
   onApply: (result: GeneratedBubbleDesign, decorationFiles: DecorationFiles) => boolean | Promise<boolean>;
   onDecorationReadPendingChange?: (pending: boolean) => void;

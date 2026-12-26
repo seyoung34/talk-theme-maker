@@ -2,7 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { ThemeColorPicker } from "./ThemeColorPicker";
+import { pastelSwatches } from "@/lib/theme/paletteRecommendation";
 import { addRecentColor, readRecentColors } from "./color-picker/recentColors";
+
+/** 피커 기본 파스텔은 추천 색 엔진이 만든다. */
+const swatch = (label: string) => pastelSwatches.find((item) => item.label === label)!.color.slice(1);
 
 afterEach(() => { cleanup(); window.localStorage.clear(); vi.unstubAllGlobals(); });
 
@@ -22,13 +26,13 @@ function mount(initial: string, onChange = vi.fn(), suggestions?: string[]) {
 
 it("preserves alpha when a swatch is picked and records only the final color on close", async () => {
   const onChange = mount("#80123456");
-  fireEvent.click(screen.getByRole("option", { name: "크림" }));
-  await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("#80FFF3C4"));
+  fireEvent.click(screen.getByRole("option", { name: "버터" }));
+  await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(`#80${swatch("버터")}`));
   fireEvent.click(screen.getByRole("option", { name: "민트" }));
-  await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("#80C8EEDD"));
+  await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(`#80${swatch("민트")}`));
   expect(readRecentColors()).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "열기" }));
-  expect(readRecentColors()).toEqual(["#C8EEDD"]);
+  expect(readRecentColors()).toEqual([`#${swatch("민트")}`]);
 });
 
 it("records nothing when the picker is closed without a change", () => {

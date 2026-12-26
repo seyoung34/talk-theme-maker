@@ -149,3 +149,32 @@ describe("useEditorAutosave.rebaseAutosave", () => {
     expect(mocks.writeAutosaveDraft).toHaveBeenCalledExactlyOnceWith(snapshot, 77, { startsNewWork: true });
   });
 });
+
+describe("useEditorAutosave.settled", () => {
+  it("저장이 끝난 초안에서만 참이다", async () => {
+    const { result, rerender } = renderAutosave();
+    expect(result.current.settled).toBe(true);
+    rerender({ draftSignature: "changed" });
+    expect(result.current.settled).toBe(false);
+    await act(async () => { await result.current.flushAutosave(); });
+    expect(result.current.settled).toBe(true);
+    rerender({ draftSignature: "changed again" });
+    expect(result.current.settled).toBe(false);
+  });
+
+  it("저장에 실패하거나 다른 탭과 충돌하면 거짓이다", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.writeAutosaveDraft.mockRejectedValueOnce(new Error("quota"));
+    const failed = renderAutosave();
+    failed.rerender({ draftSignature: "changed" });
+    await act(async () => { await failed.result.current.flushAutosave(); });
+    expect(failed.result.current.settled).toBe(false);
+
+    mocks.writeAutosaveDraft.mockResolvedValueOnce({ status: "stale" });
+    const stale = renderAutosave();
+    stale.rerender({ draftSignature: "changed" });
+    await act(async () => { await stale.result.current.flushAutosave(); });
+    stale.rerender({ draftSignature: "baseline" });
+    expect(stale.result.current.settled).toBe(false);
+  });
+});

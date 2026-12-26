@@ -10,7 +10,7 @@ import type { ThemeAssetSlot } from "@/lib/theme/templates";
  * 따로 받았으면 그것을 쓴다.
  */
 export function getSlotColorState(
-  props: Pick<SlotEditorSharedProps, "recommendedColor" | "contrastWarning" | "imageColorPaletteError" | "isAutoColor" | "canApplyAutoColor" | "onApplyAutoColor" | "pairColorState">,
+  props: Pick<SlotEditorSharedProps, "recommendedColor" | "contrastWarning" | "imageColorPaletteError" | "isAutoColor" | "isToneColor" | "canApplyAutoColor" | "onApplyAutoColor" | "pairColorState">,
   slot: ThemeAssetSlot | undefined,
   pair: BackgroundSourcePair | null,
 ): SlotColorState {
@@ -20,6 +20,7 @@ export function getSlotColorState(
     contrastWarning: props.contrastWarning,
     imageColorPaletteError: props.imageColorPaletteError,
     isAutoColor: props.isAutoColor,
+    isToneColor: props.isToneColor,
     canApplyAutoColor: props.canApplyAutoColor,
     onApplyAutoColor: props.onApplyAutoColor,
   };

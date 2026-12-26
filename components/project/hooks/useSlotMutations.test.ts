@@ -38,11 +38,6 @@ function setup() {
     platform: "android",
     uploads: {},
     candidateSelections: {},
-    bubbleGeometry: {},
-    bubbleMarkers: {},
-    bubbleInsets: {},
-    bubbleStretch: {},
-    bubbleFlipX: {},
     selectedSlot: bubbleSlot,
     selectedBubbleSlot: "me",
     adminAssets: [],
@@ -51,6 +46,7 @@ function setup() {
     commandContext: () => ({ slots, templateId: "basic", template: getThemeTemplate("basic"), platform: "android", now: 0 }),
     setNotice,
     clearAutoColorUndo: vi.fn(),
+    runWithUndo: (_notice, run) => run(),
     materialization: {
       uploadRequestTrackerRef: { current: tracker },
       // 실제 `useMaterializationTracker`처럼 같은 슬롯의 진행 중 요청을 무효화한다.
@@ -61,7 +57,6 @@ function setup() {
     navigation: { focusSlot, revealSlot: vi.fn() },
     analytics: { scheduleInteractionEvent: vi.fn(), trackFirstValueReached: vi.fn() },
     effects: { onBackgroundSourceChanged: vi.fn(), onLiveBubblePreviewReset: vi.fn(), showManualColorNotice: vi.fn() },
-    setPendingBubbleCopy: vi.fn(),
   };
   const view = renderHook(() => useSlotMutations(options));
   return { view, runCommand, setNotice, focusSlot, options };

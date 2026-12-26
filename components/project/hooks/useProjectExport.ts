@@ -1,14 +1,14 @@
 "use client";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { isAndroidPlayRuntime } from "@/lib/runtime/nativeBridge";
-import { savedThemeMessage, appSaveNotice, appSaveProgressSteps, appSaveCreditError } from "@/lib/runtime/appChannel";
+import { savedThemeMessage, appSaveProgressSteps, appSaveCreditError } from "@/lib/runtime/appChannel";
 
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { claimSignupBonusFromClient } from "@/lib/billing/signupBonusClient";
 import { readJsonResponse } from "@/lib/shared/api/http";
-import { createExportFormData, getDownloadFileName, getExportNotice, getExportProgressSteps, pollAsyncExportStatus, readPayloadTooLargeError, triggerDownload } from "@/components/project/exportClient";
+import { createExportFormData, getDownloadFileName, getExportProgressSteps, pollAsyncExportStatus, readPayloadTooLargeError, triggerDownload } from "@/components/project/exportClient";
 import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
 import { getExportFailureReasonFromStatus, isNetworkError, toExportFailureReason, type ExportFailureReason } from "@/lib/theme/export/failureReason";
 import { UploadSourceUnavailableError } from "@/lib/theme/project/state";
@@ -121,12 +121,11 @@ export function useProjectExport({
       console.error(error);
       const message = error instanceof Error ? error.message : "내보내기 정보를 준비하는 중 오류가 발생했습니다.";
       setExportPreparationError(message);
-      setNotice({ tone: "error", message });
     } finally {
       exportPreparingRef.current = false;
       setIsPreparingExport(false);
     }
-  }, [displayTemplateName, platform, refreshAccountState, setNotice]);
+  }, [displayTemplateName, platform, refreshAccountState]);
 
   const resumeExportDialog = useCallback(async (options: RecoveryExportOptions) => {
     if (exportPreparingRef.current) return;
@@ -146,12 +145,11 @@ export function useProjectExport({
       console.error(error);
       const message = error instanceof Error ? error.message : "내보내기 정보를 준비하는 중 오류가 발생했습니다.";
       setExportPreparationError(message);
-      setNotice({ tone: "error", message });
     } finally {
       exportPreparingRef.current = false;
       setIsPreparingExport(false);
     }
-  }, [refreshAccountState, setNotice]);
+  }, [refreshAccountState]);
 
   const submitExport = useCallback(async () => {
     if (exportSubmittingRef.current) return;
@@ -168,7 +166,8 @@ export function useProjectExport({
       setIsExportQueued(false);
       setExportProgressStep(0);
       setExportElapsedSeconds(0);
-      setNotice({ tone: "info", message: !downloadsAllowed() ? appSaveNotice : getExportNotice(exportMode) });
+      // 진행 상태는 내보내기 창이 보여 준다. 지난 시도의 알림만 걷는다.
+      setNotice(null);
       trackAnalyticsEvent("export_started", { platform, export_mode: exportMode });
       if (aiProvenanceRef.current) trackAiExportStarted({ platform, export_mode: exportMode, applied_revision: aiProvenanceRef.current.appliedRevision });
       progressTimer = window.setInterval(() => {

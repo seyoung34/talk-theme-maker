@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { autoMainPaletteCandidateId, autoToneCandidateId } from "@/lib/theme/autoColor";
+import { parseThemeColor, themeColorContrast } from "@/lib/theme/color";
+import { paletteFamilies } from "@/lib/theme/paletteRecommendation";
+import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
+import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
+import type { ThemePlatform } from "@/lib/theme/types";
+import { getDefaultColor, getResolvedColor } from "./projectModel";
+import { getContrastBackground, getMinimumContrastRatio } from "./slotContrast";
+import { planThemeTone, recommendSlotColors, type PaletteContext } from "./slotPalette";
+
+const template = getThemeTemplate("basic");
+const families = paletteFamilies.map(({ id }) => id);
+const modes = ["light", "dark"] as const;
+const platforms = ["android", "ios"] as const;
+
+/** 배경에 맞출 수 있는 색이 모두 자동인 테마. */
+function contextOf(platform: ThemePlatform, themeMode: "light" | "dark", patch: Partial<PaletteContext> = {}): PaletteContext {
+  const slots = getThemeSlots(platform);
+  const surface = themeMode === "dark" ? "#18262E" : "#FFFFFF";
+  const text = themeMode === "dark" ? "#F1F5F9" : "#1F2937";
+  const managed = slots.filter((slot) => slot.kind === "color" && slot.autoColorRecipe);
+  const colors = Object.fromEntries(managed.map((slot) => [slot.id, /background|cell/.test(slot.role) ? surface : text]));
+  return {
+    platform, slots, template, templateId: "basic", colors, imageColorPalette: null, themeMode, imageBackedRoles: [],
+    selections: { ...getInitialSlotCandidateSelections(slots, "basic", template), ...Object.fromEntries(managed.map((slot) => [slot.id, autoMainPaletteCandidateId])) },
+    ...patch,
+  };
+}
+const slotOf = (context: PaletteContext, role: string) => context.slots.find((slot) => slot.role === role)!;
+const colorOf = (context: PaletteContext, role: string) => {
+  const slot = slotOf(context, role);
+  return getResolvedColor(slot, context.colors, context.selections, "basic", template, context.slots) ?? getDefaultColor(slot, "basic", template);
+};
+function applyPlan(context: PaletteContext, slotId: string, plan: ReturnType<typeof planThemeTone>): PaletteContext {
+  return {
+    ...context,
+    colors: { ...context.colors, ...plan.values, [slotId]: plan.value },
+    selections: { ...context.selections, ...Object.fromEntries(Object.keys(plan.values).map((id) => [id, autoToneCandidateId])), [slotId]: undefined },
+  };
+}
+
+describe("역할별 추천", () => {
+  it.each(platforms.flatMap((platform) => modes.map((mode) => [platform, mode] as const)))("%s %s: 모든 색 역할과 계열에서 대비 기준을 지킨다", (platform, mode) => {
+    const context = contextOf(platform, mode);
+    for (const slot of context.slots.filter((item) => item.kind === "color")) {
+      const minimum = getMinimumContrastRatio(slot.role);
+      for (const family of families) {
+        const { primary, companion, kind, alphaTooLow } = recommendSlotColors(slot, family, "#336699", context);
+        expect(primary.length, `${slot.role} ${family}`).toBeGreaterThan(0);
+        if (!minimum || alphaTooLow) continue;
+        expect(kind).not.toBe("surface");
+        const alpha = (parseThemeColor(colorOf(context, slot.role))?.alpha ?? 1);
+        const background = getContrastBackground(slot.role, context).color;
+        for (const { color } of [...primary, ...companion]) {
+          const drawn = `#${Math.round(alpha * 255).toString(16).padStart(2, "0")}${color.slice(1)}`;
+          expect(themeColorContrast(drawn, background), `${slot.role} ${family} ${color} on ${background}`).toBeGreaterThanOrEqual(minimum);
+        }
+      }
+    }
+  });
+});
+
+describe("테마 전체 톤", () => {
+  it.each(platforms.flatMap((platform) => modes.flatMap((mode) => families.map((family) => [platform, mode, family] as const))))("%s %s %s: 배경 톤을 고르면 자동 색이 모두 읽힌다", (platform, mode, family) => {
+    const context = contextOf(platform, mode);
+    const slot = slotOf(context, "main_background_color");
+    const { primary } = recommendSlotColors(slot, family, "#336699", context);
+    for (const { color, step } of [primary[0], primary[primary.length - 1]]) {
+      const plan = planThemeTone(slot, { color, family, seedColor: "#336699", step }, context);
+      const next = applyPlan(context, slot.id, plan);
+      expect(plan.changedCount).toBeGreaterThan(0);
+      for (const id of Object.keys(plan.values)) {
+        const target = context.slots.find((item) => item.id === id)!;
+        const minimum = getMinimumContrastRatio(target.role);
+        if (minimum) expect(themeColorContrast(colorOf(next, target.role), getContrastBackground(target.role, next).color), `${target.role} step ${step}`).toBeGreaterThanOrEqual(minimum);
+      }
+    }
+  });
+
+  it("고른 슬롯과 함께 바뀌는 슬롯 모두 투명도를 지킨다", () => {
+    const base = contextOf("android", "light");
+    const background = slotOf(base, "main_background_color");
+    const title = slotOf(base, "main_title_color");
+    const context = { ...base, colors: { ...base.colors, [background.id]: "#80FFFFFF", [title.id]: "#E61F2937" } };
+    const plan = planThemeTone(background, { color: "#FFDEE6", family: "pink", seedColor: "#FFFFFF", step: 2 }, context);
+    expect(plan.value).toBe("#80FFDEE6");
+    expect(plan.values[title.id]).toMatch(/^#E6[0-9A-F]{6}$/);
+  });
+
+  it("직접 고른 색과 이미지가 덮은 배경은 바꾸지 않고, 읽기 어려워진 직접 색을 알려 준다", () => {
+    const base = contextOf("android", "light", { imageBackedRoles: ["chat_background_color"] });
+    const title = slotOf(base, "main_title_color");
+    // 흰 바탕에서 겨우 읽히는 회색. 진한 핑크 바탕에서는 기준 아래로 내려간다.
+    const context = { ...base, colors: { ...base.colors, [title.id]: "#747474" }, selections: { ...base.selections, [title.id]: "manual" } };
+    const plan = planThemeTone(slotOf(base, "main_background_color"), { color: "#F3B8C7", family: "pink", seedColor: "#FFFFFF", step: 5 }, context);
+    expect(plan.values).not.toHaveProperty(title.id);
+    expect(plan.values).not.toHaveProperty(slotOf(base, "chat_background_color").id);
+    expect(plan.unreadableDirectSlots.map((slot) => slot.id)).toContain(title.id);
+  });
+
+  it("이전 톤으로 맞춘 색은 다음 톤도 따라간다", () => {
+    const context = contextOf("android", "light");
+    const slot = slotOf(context, "main_background_color");
+    const title = slotOf(context, "main_title_color");
+    const pink = applyPlan(context, slot.id, planThemeTone(slot, { color: "#FFDEE6", family: "pink", seedColor: "#FFFFFF", step: 2 }, context));
+    const sky = planThemeTone(slot, { color: "#D4EBF9", family: "sky", seedColor: "#FFFFFF", step: 2 }, pink);
+    expect(sky.values[title.id]).toBeDefined();
+    expect(sky.values[title.id]).not.toBe(pink.colors[title.id]);
+  });
+});

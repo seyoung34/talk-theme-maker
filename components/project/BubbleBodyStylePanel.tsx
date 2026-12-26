@@ -4,6 +4,7 @@ import { useAppBack } from "@/components/runtime/useAppBack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Minus, Plus, X } from "lucide-react";
 import { ColorWheelPanel } from "./color-picker/ColorWheelPanel";
+import { recommendBubbleFills } from "@/lib/theme/paletteRecommendation";
 import { HexField } from "./color-picker/HexField";
 import { addRecentColor } from "./color-picker/recentColors";
 import type { RoleDraft } from "@/lib/theme/role/projection";
@@ -109,6 +110,9 @@ export function BubbleBodyStylePanel({ draft, initialRole, onApply, onClose }: {
   const role = selected[0] ?? fallbackRole;
   const original = draft.bubble.designs[role] ?? draft.bubble.designs.bubble_me_1!;
   const design = applyBodyStyleToDesignSpec(original, resolveBodyStyle(previewStyle, role)).design;
+  // 바탕은 패널을 열 때의 글자색이 읽히는 색만 추천한다. 글자색은 바탕을 따라 바뀌므로 편집 중인 값을 쓰면 견본이 끄는 도중에 뒤집힌다.
+  const savedTextColor = applyBodyStyleToDesignSpec(original, resolveBodyStyle(draft.bubble.bodyStyle, role)).design.textColor;
+  const fillRecommendations = useMemo(() => recommendBubbleFills(savedTextColor), [savedTextColor]);
   const update = (patch: BubbleBodyStyle) => {
     // 선택한 말풍선에 이미 같은 값이면 상태를 바꾸지 않는다. 혼합 값은 하나로 맞춰야 하므로 통과시킨다.
     const keys = (Object.keys(patch) as BubbleBodyStyleField[]).filter(key => mixed[key] || patch[key] !== (key === "borderWidth" ? design.borderWidth : normalizeBodyColor(design[key])));
@@ -156,7 +160,7 @@ export function BubbleBodyStylePanel({ draft, initialRole, onApply, onClose }: {
             </div>
             {key === "fill" && !isMixed && hasBubbleContrastWarning(design.fill, design.textColor) && <p role="status" className="text-xs">글자색 대비가 4.5:1 미만이에요.</p>}
             {open && !busy && selected.length > 0 && <div ref={revealPicker} className="rounded-xl border border-tt-line p-3">
-              <ColorWheelPanel key={key} wide showHex={false} label={label} value={color} mixed={isMixed} suggestions={themeColors} onChange={next => update({ [key]: next })} />
+              <ColorWheelPanel key={key} wide showHex={false} label={label} value={color} mixed={isMixed} suggestions={themeColors} recommended={key === "fill" && fillRecommendations.length ? fillRecommendations : undefined} onChange={next => update({ [key]: next })} />
             </div>}
           </div>;
         })}

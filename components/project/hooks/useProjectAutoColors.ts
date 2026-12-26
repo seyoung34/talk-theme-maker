@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { buildSlotContrastWarnings } from "@/components/project/slotContrast";
+import type { PaletteContext } from "@/components/project/slotPalette";
 import { applyAutoColorRecommendations, buildAutoColorRecommendations, resolveAutoColorBackgrounds } from "@/components/project/autoColorRecommendations";
 import type { SlotCandidateSelections, SlotColors } from "@/components/project/projectModel";
 import { findBestFile, themeFileRemoteIdentity } from "@/components/preview/previewResourceUtils";
@@ -92,8 +93,8 @@ export function useProjectAutoColors({
     [activeBubbleMePalette, activeBubbleYouPalette, activeChatImagePalette, activeImageColorPalette, activePasscodeImagePalette, autoColorValues, chatBackgroundFile, mainBackgroundFile, passcodeBackgroundFile],
   );
 
-  const contrastWarnings = useMemo(
-    () => buildSlotContrastWarnings({
+  const paletteContext = useMemo<PaletteContext>(
+    () => ({
       platform,
       slots,
       colors,
@@ -105,9 +106,16 @@ export function useProjectAutoColors({
         chat_bubble_me_color: activeBubbleMePalette?.average ?? activeTemplate.defaults.myBubble,
         chat_bubble_you_color: activeBubbleYouPalette?.average ?? activeTemplate.defaults.friendBubble,
       },
+      themeMode,
+      imageBackedRoles: [
+        ...(mainBackgroundFile ? ["main_background_color" as const] : []),
+        ...(chatBackgroundFile ? ["chat_background_color" as const] : []),
+        ...(passcodeBackgroundFile ? ["passcode_background_color" as const] : []),
+      ],
     }),
-    [activeBubbleMePalette, activeBubbleYouPalette, activeImageColorPalette, activeTemplate, candidateSelections, colors, platform, slots, templateId],
+    [activeBubbleMePalette, activeBubbleYouPalette, activeImageColorPalette, activeTemplate, candidateSelections, chatBackgroundFile, colors, mainBackgroundFile, passcodeBackgroundFile, platform, slots, templateId, themeMode],
   );
+  const contrastWarnings = useMemo(() => buildSlotContrastWarnings(paletteContext), [paletteContext]);
 
   useEffect(() => {
     // 분석 **중인** 이미지가 있으면 기다린다. 먼저 계산된 값으로 한 번 쓰고 나중에 덮으면
@@ -151,6 +159,7 @@ export function useProjectAutoColors({
     passcodeBackgroundFile,
     passcodeImageColorPaletteError,
     passcodePalettePending,
+    paletteContext,
   };
 }
 

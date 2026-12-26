@@ -9,15 +9,11 @@ import { ColorThumb } from "react-aria-components/ColorThumb";
 import { ColorWheel, ColorWheelTrack, parseColor } from "react-aria-components/ColorWheel";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 import { HexField } from "./HexField";
+import { pastelSwatches } from "@/lib/theme/paletteRecommendation";
 import { readRecentColors, uniqueRgbColors } from "./recentColors";
 
 type Color = ReturnType<typeof parseColor>;
 type EyeDropperConstructor = new () => { open: () => Promise<{ sRGBHex: string }> };
-
-const pastelSwatches = [
-  ["#FFF3C4", "크림"], ["#FFD8BE", "살구"], ["#FFC2B8", "코랄"], ["#FFD1DC", "벚꽃"], ["#E6D5FF", "라일락"], ["#CFE3FF", "하늘"],
-  ["#C8EEDD", "민트"], ["#DCE8C2", "세이지"], ["#F2E6D8", "오트"], ["#FFFFFF", "흰색"], ["#8C8C94", "회색"], ["#222228", "먹색"],
-] as const;
 
 const thumbClass = "size-6 rounded-full border-[3px] border-white shadow-[0_0_0_1.5px_#111318,0_2px_6px_rgb(15_23_42/0.35)] data-[focus-visible]:size-7";
 const toHsb = (hex: string) => parseColor(hex).toFormat("hsb");
@@ -30,6 +26,8 @@ export type ColorWheelPanelProps = {
   label: string;
   onChange: (rgbHex: string) => void;
   suggestions?: readonly string[];
+  /** 대상에 맞춰 고른 추천 색. 없으면 추천 색과 같은 계열의 기본 파스텔을 보인다. */
+  recommended?: readonly { color: string; label: string }[];
   /** 선택한 대상의 값이 서로 다르다. 조작하기 전에는 아무 값도 내보내지 않는다. */
   mixed?: boolean;
   showHex?: boolean;
@@ -37,7 +35,7 @@ export type ColorWheelPanelProps = {
   wide?: boolean;
 };
 
-export function ColorWheelPanel({ value, label, onChange, suggestions = [], mixed = false, showHex = true, wide = false }: ColorWheelPanelProps) {
+export function ColorWheelPanel({ value, label, onChange, suggestions = [], recommended = pastelSwatches, mixed = false, showHex = true, wide = false }: ColorWheelPanelProps) {
   const external = value.toUpperCase();
   // hex는 흰색·검정에서 색조를 잃으므로 조작 중인 값은 HSB로 들고 있는다.
   const [state, setState] = useState(() => ({ color: toHsb(external), synced: external }));
@@ -78,8 +76,8 @@ export function ColorWheelPanel({ value, label, onChange, suggestions = [], mixe
 
   const themeSwatches = uniqueRgbColors(suggestions).slice(0, 12);
   const swatchGroups: { title: string; swatches: readonly (readonly [string, string])[] }[] = [
-    { title: "현재 테마", swatches: themeSwatches.map((hex) => [hex, hex] as const) },
-    { title: "감성 파스텔", swatches: pastelSwatches },
+    { title: "내 테마", swatches: themeSwatches.map((hex) => [hex, hex] as const) },
+    { title: "추천 색", swatches: recommended.map(({ color, label: name }) => [color, name] as const) },
     { title: "최근 사용", swatches: recent.map((hex) => [hex, hex] as const) },
   ];
 
