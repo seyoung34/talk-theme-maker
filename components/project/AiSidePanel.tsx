@@ -95,7 +95,9 @@ export function AiSidePanel({
   const { ensureConsent, consentDialog } = useAiConsent();
   const [routing, setRouting] = useState(false);
   const [removedChip, setRemovedChip] = useState<string>();
-  const slotChip = selectedSlot && selectedSlot.id !== removedChip ? chipForSlot(selectedSlot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
+  const canRevise = aiJob.config?.canRevise === true;
+  const showFollowup = canRevise && process.env.NEXT_PUBLIC_AI_FOLLOWUP_ENABLED === "true";
+  const slotChip = showFollowup && selectedSlot && selectedSlot.id !== removedChip ? chipForSlot(selectedSlot, { hasPartnerImage: Boolean(aiJob.staged?.manifest.bubbles.partnerPath), integrated: aiJob.staged?.manifest.bubbles.mode === "integrated" }) : undefined;
   const chip = slotChip?.kind === "editable" && slotChip.target === "character" ? undefined : slotChip;
   const lastChipEvent = useRef<string | undefined>(undefined);
   const chipTarget = chip ? chip.kind === "direct" ? "direct" : chip.target : undefined;
@@ -148,8 +150,7 @@ export function AiSidePanel({
   }, [files]);
 
   const partial = aiJob.partial;
-  const canRevise = aiJob.config?.canRevise === true;
-  const showComposer = !aiProject || canRevise;
+  const showComposer = !aiProject || showFollowup;
 
   const submitConcept = async () => {
     const pendingConcept = concept.trim();
@@ -159,7 +160,7 @@ export function AiSidePanel({
     setRouting(true);
     try {
       if (aiProject && !newGeneration) {
-        if (!canRevise || aiProject.revisionDisabled) return;
+        if (!showFollowup || aiProject.revisionDisabled) return;
         const input = { baseManifestRevision: aiProject.appliedRevision, jobId: aiProject.jobId, instruction: pendingConcept, selectedKind: chip?.kind === "editable" ? chip.target : undefined };
         // Diff after the last dismissed manifest: old slots stay excluded, fresh edits to the same slot remain eligible.
         await aiJob.submitRevision(input, { appliedRevision: aiProject.appliedRevision });
@@ -279,9 +280,9 @@ export function AiSidePanel({
 
       <AiPromptError aiJob={aiJob} handleRetry={handleRetry} />
 
-      {canRevise && chip && aiProject && !newGeneration && <p className="text-xs"><span className="rounded-full bg-tt-surface-quiet px-2.5 py-1 font-semibold">{chip.labelKo}</span> <button type="button" className="min-h-9 px-2 text-tt-ink-soft underline" onClick={() => setRemovedChip(selectedSlot?.id)}>선택 해제</button>{chip.kind !== "editable" && <span className="mt-1 block text-tt-ink-muted">{chip.guideKo}</span>}</p>}
+      {chip && aiProject && !newGeneration && <p className="text-xs"><span className="rounded-full bg-tt-surface-quiet px-2.5 py-1 font-semibold">{chip.labelKo}</span> <button type="button" className="min-h-9 px-2 text-tt-ink-soft underline" onClick={() => setRemovedChip(selectedSlot?.id)}>선택 해제</button>{chip.kind !== "editable" && <span className="mt-1 block text-tt-ink-muted">{chip.guideKo}</span>}</p>}
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
-      {canRevise && aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupSection analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} onBubbleEdit={onBubbleEdit} onEditRequest={text => setConcept(text)} />}
+      {showFollowup && aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupSection analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} onBubbleEdit={onBubbleEdit} onEditRequest={text => setConcept(text)} />}
       {showComposer && <AiPromptComposer conceptId={conceptId} concept={concept} setConcept={setConcept} files={files} setFiles={setFiles} previews={previews} handleSubmit={handleSubmit} handlePickFiles={handlePickFiles} handleTextareaKeyDown={handleTextareaKeyDown} aiJob={aiJob} aiProject={aiProject} newGeneration={newGeneration} applying={applying} routing={routing} />}
 
       {showComposer && <hr className="tt-ai-divider" />}

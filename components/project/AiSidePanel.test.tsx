@@ -10,6 +10,8 @@ import { useAiJob } from "@/components/project/hooks/useAiJob";
 import type { EngineApplySummary } from "@/lib/theme/engineResult/applyToEditor";
 import * as analytics from "@/lib/analytics/ga4";
 
+afterEach(() => { vi.unstubAllEnvs(); });
+
 it("shows the live template photo request before revision access is known", async () => {
   const { result } = renderHook(() => useAiJob({ enabled: false }));
   const close = vi.fn();
@@ -189,6 +191,7 @@ describe("AiSidePanel", () => {
     compose.mockRestore();
   });
   it("does not report hidden mobile target selection and deduplicates visible selections", () => {
+    vi.stubEnv("NEXT_PUBLIC_AI_FOLLOWUP_ENABLED", "true");
     const track = vi.spyOn(analytics, "trackAnalyticsEvent").mockImplementation(() => {});
     const { result } = renderHook(() => useAiJob({ enabled: false }));
     const props = createProps({ aiProject: { schema: 1, jobId: "j", appliedRevision: 1, baseline: {}, appliedAt: "" }, selectedSlot: { id: "background", role: "chat_background", kind: "image" } });
@@ -422,6 +425,7 @@ describe("AiSidePanel", () => {
 });
 
 describe("AI followup controls", () => {
+  beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_AI_FOLLOWUP_ENABLED", "true"); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   const ai = { schema: 1 as const, jobId: "20261204T010000Z-abcdef", appliedRevision: 1, baseline: {}, appliedAt: new Date().toISOString() };
   function props(slot: AiSidePanelProps["selectedSlot"]) { return createProps({ aiProject: ai, currentRoleDraft: createEmptyRoleDraft(), selectedSlot: slot, platform: "android", templateId: "basic", onPreviewRevision: vi.fn(), onApplyEngineRevision: vi.fn() }); }
@@ -485,6 +489,7 @@ describe("AI followup controls", () => {
 
 // @good-test 2026-12-05 로컬: lib/theme/project/state.ts의 실수를 잡아냈다.
 it("compares a staged revision, applies it without offering undo", async () => {
+  vi.stubEnv("NEXT_PUBLIC_AI_FOLLOWUP_ENABLED", "true");
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ canRevise: true, engineConfigured: false, engineHost: null }))));
   const fixture = await loadFixtureEngineResult();
   const hook = renderHook(() => useAiJob({ enabled: false, panelOpen: true }));
@@ -553,6 +558,7 @@ it("never routes revision apply errors through generation retry", () => {
 });
 
 it.each([false, true])("never exposes generation retry for an edit error with composer text, new generation=%s", newGeneration => {
+  vi.stubEnv("NEXT_PUBLIC_AI_FOLLOWUP_ENABLED", "true");
   cleanup();
   const hook = renderHook(() => useAiJob({ enabled: false }));
   const submit = vi.fn(), retry = vi.fn();
@@ -567,7 +573,9 @@ it.each([false, true])("never exposes generation retry for an edit error with co
 
 describe("revision capability gate", () => {
   afterEach(cleanup);
-  it.each([false, true])("shows revision controls only when canRevise=%s", async canRevise => {
+  it.each([[true, undefined], [false, "true"], [true, "true"]] as const)("gates followup for canRevise=%s and flag=%s", async (canRevise, flag) => {
+    vi.stubEnv("NEXT_PUBLIC_AI_FOLLOWUP_ENABLED", flag);
+    const visible = canRevise && flag === "true";
     const { result } = renderHook(() => useAiJob({ enabled: false }));
     const fixture = loadFixtureEngineResult();
     const path = fixture.manifest.assets[0].path;
@@ -582,16 +590,20 @@ describe("revision capability gate", () => {
     render(<AiSidePanel {...createProps({
       aiProject: { schema: 1, jobId: fixture.manifest.jobId, appliedRevision: 1, baseline: {}, appliedAt: "",
         thread: [{ id: "old", kind: "user", at: "", text: "기존 수정 대화" }] },
+      selectedSlot: { id: "background", role: "chat_background", kind: "image" },
       onBubbleEdit, platform: "ios", templateId: "basic", currentRoleDraft: draft,
       onPreviewRevision: vi.fn(), onApplyEngineRevision: vi.fn(),
     })} aiJob={{ ...result.current, config: { canRevise, engineConfigured: true, engineHost: null },
       staged: { ...fixture, source: "fixture", jobId: fixture.manifest.jobId, title: "테스트" },
       revisionPhase: { phase: "failed", message: "수정 실패 배너" },
     }} />);
-    expect(Boolean(screen.queryByPlaceholderText("무엇을 바꿀까요?"))).toBe(canRevise);
+    expect(Boolean(screen.queryByPlaceholderText("무엇을 바꿀까요?"))).toBe(visible);
+    expect(Boolean(screen.queryByRole("button", { name: "수정 요청" }))).toBe(visible);
+    expect(Boolean(screen.queryByRole("button", { name: "선택 해제" }))).toBe(visible);
+    expect(screen.getByRole("region", { name: "나만의 테마 에셋" })).toBeTruthy();
     expect(Boolean(screen.queryAllByText("기존 수정 대화").length)).toBe(canRevise);
-    expect(Boolean(screen.queryByText("수정 실패 배너"))).toBe(canRevise);
-    expect(Boolean(screen.queryByRole("region", { name: "AI 수정" }))).toBe(canRevise);
+    expect(Boolean(screen.queryByText("수정 실패 배너"))).toBe(visible);
+    expect(Boolean(screen.queryByRole("region", { name: "AI 수정" }))).toBe(visible);
     expect(screen.getByRole("button", { name: "테마에 적용" })).toBeTruthy();
     const [edit] = await screen.findAllByRole("button", { name: /색 바꾸기/ });
     fireEvent.click(edit);
