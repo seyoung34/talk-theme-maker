@@ -29,7 +29,22 @@ it("테마 이름·플랫폼·마지막 편집 시각과 두 선택지를 정해
 it.each(["base", "system"] as const)("%s 템플릿은 생성이나 저장본 열기와 구분한다", (source) => {
   render(<AutosaveResumeDialog record={record} selection={{ source, name: "시작 테마", platform: "android" }} onResume={vi.fn()} onStartNew={vi.fn()} onClose={vi.fn()} />);
   expect(screen.getByText("시작 테마")).toBeTruthy();
+  expect(screen.queryByText(/· 저장 /)).toBeNull();
   expect(screen.getByRole("button", { name: "선택한 템플릿으로 시작" })).toBeTruthy();
+});
+
+it.each([
+  [{ source: "generate", name: "노을빛 바다", platform: "android" }, "노을빛 바다", "AI 테마 생성하기"],
+  [{ source: "ai" }, "요청한 AI 테마", "요청한 AI 테마 열기"],
+] as const)("%s 진입에서 AI 생성과 직접 링크 열기를 구분한다", (selection, title, action) => {
+  const onStartNew = vi.fn();
+  const onResume = vi.fn();
+  render(<AutosaveResumeDialog record={record} selection={selection} onResume={onResume} onStartNew={onStartNew} onClose={vi.fn()} />);
+  expect(screen.getByText(title)).toBeTruthy();
+  expect(screen.queryByText(/· 저장 /)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: action }));
+  expect(onStartNew).toHaveBeenCalledOnce();
+  expect(onResume).not.toHaveBeenCalled();
 });
 
 it("닫기와 ESC는 답하지 않고 닫으며, ESC가 아래 모달까지 닫지 않는다", () => {

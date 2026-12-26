@@ -516,7 +516,7 @@ html[data-phone-transition] [data-editor-loading] { visibility: hidden; }
   overflow: visible;
   overflow-x: clip;
 }
-.tt-edit-scroll:has([data-mobile-sheet-snap="collapsed"])::after {
+html:not([data-app-channel="android-play"]) .tt-edit-scroll:has([data-mobile-sheet-snap="collapsed"])::after {
   content: "";
   display: block;
   height: 10rem;
