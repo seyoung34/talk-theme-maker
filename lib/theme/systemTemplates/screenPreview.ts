@@ -294,6 +294,7 @@ function drawListRow(
   title: string,
   subtitle: string,
   visual: TemplatePreviewVisual,
+  subtitleColor: string,
   trailing?: { time: string; unread: number },
 ) {
   const avatarSize = 36;
@@ -303,12 +304,12 @@ function drawListRow(
   const trailingWidth = trailing ? 34 : 0;
   const textWidth = W - contentPadX - textX - trailingWidth;
   drawText(context, title, textX, y + 12, { font: previewFont(700, 12), color: visual.titleColor, maxWidth: textWidth });
-  drawText(context, subtitle, textX, y + 26, { font: previewFont(500, 10), color: visual.descriptionColor, maxWidth: textWidth });
+  drawText(context, subtitle, textX, y + 26, { font: previewFont(500, 10), color: subtitleColor, maxWidth: textWidth });
 
   if (trailing) {
     context.save();
     context.globalAlpha = 0.85;
-    drawText(context, trailing.time, W - contentPadX, y + 10, { font: previewFont(500, 8.5), color: visual.descriptionColor, align: "right" });
+    drawText(context, trailing.time, W - contentPadX, y + 10, { font: previewFont(500, 8.5), color: visual.paragraphColor, align: "right" });
     context.restore();
     if (trailing.unread > 0) {
       const label = String(trailing.unread);
@@ -346,7 +347,7 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
 
   const recommendX = contentPadX + friendChipWidth + 6;
   context.save();
-  context.strokeStyle = "rgba(0,0,0,.1)";
+  context.strokeStyle = visual.titleColor;
   context.lineWidth = 1;
   roundRect(context, recommendX, y, friendChipWidth, chipHeight, chipHeight / 2);
   context.stroke();
@@ -371,15 +372,12 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
       context.arc(centerX - 10, y + 2, 3, 0, Math.PI * 2);
       context.fill();
     }
-    drawText(context, name, centerX, y + 40, { font: previewFont(500, 7), color: visual.descriptionColor, align: "center", maxWidth: cellWidth - 2 });
+    drawText(context, name, centerX, y + 40, { font: previewFont(500, 7), color: visual.titleColor, align: "center", maxWidth: cellWidth - 2 });
   });
   y += 52;
 
-  context.save();
-  context.globalAlpha = 0.35;
   context.fillStyle = visual.bodyCellBorderColor;
   context.fillRect(contentPadX, y, W - contentPadX * 2, 1);
-  context.restore();
   y += 10;
 
   drawText(context, "생일인 친구 4", contentPadX, y, { font: previewFont(700, 11), color: visual.sectionTitleColor });
@@ -387,7 +385,7 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
 
   for (const row of friendBirthdayRows) {
     if (y + 40 > H - tabBarHeight) break;
-    drawListRow(context, y, images.profiles[friendBirthdayRows.indexOf(row) % images.profiles.length], row.name, row.sub, visual);
+    drawListRow(context, y, images.profiles[friendBirthdayRows.indexOf(row) % images.profiles.length], row.name, row.sub, visual, visual.descriptionColor);
     y += 42;
   }
 
@@ -408,7 +406,7 @@ function drawChatsScreen(context: CanvasRenderingContext2D, visual: TemplatePrev
 
   chatListPreviewRows.forEach((row, index) => {
     if (y + 40 > H - tabBarHeight) return;
-    drawListRow(context, y, images.profiles[index % images.profiles.length], row.name, row.message, visual, { time: row.time, unread: row.unread });
+    drawListRow(context, y, images.profiles[index % images.profiles.length], row.name, row.message, visual, visual.paragraphColor, { time: row.time, unread: row.unread });
     y += 44;
   });
 

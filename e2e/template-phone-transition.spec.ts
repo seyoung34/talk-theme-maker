@@ -339,6 +339,38 @@ test("최근 작업이 있으면 새 테마로 시작을 고른 뒤에만 폰을
   await expectNoResidue(page);
 });
 
+test("확인창이 닫히면 모달의 폰을 잠깐 보인 뒤 떠난다", async ({ page }) => {
+  await openModalWithRecentWork(page);
+  await startButton(page).click();
+  await page.evaluate(() => { window.__phoneSampling = true; });
+  await page.getByRole("button", { name: "새 테마로 시작" }).click();
+  await waitForEditorReady(page);
+  await expectNoResidue(page);
+  const { waited, samples } = await page.evaluate(() => {
+    window.__phoneSampling = false;
+    return { waited: performance.getEntriesByName("tt-phone-transition-flying").at(-1)!.startTime - window.__startedAt!, samples: window.__phoneSamples! };
+  });
+  expect(waited).toBeGreaterThanOrEqual(140);
+  expect(waited).toBeLessThanOrEqual(600);
+  expect(samples.filter((sample) => sample.phones.length === 0), "폰이 없는 프레임").toEqual([]);
+});
+
+for (const [name, viewport] of Object.entries(viewports)) {
+  test(`${name}: 최근 작업도 보던 폰이 편집기로 옮겨 간다`, async ({ page }) => {
+    // 업로드 도우미는 데스크톱 편집기에서 동작한다. 작업을 만든 뒤에 폭을 바꾼다.
+    await openModalWithRecentWork(page);
+    await page.setViewportSize(viewport);
+    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await page.getByRole("button", { name: "최근 작업 미리보기" }).click();
+    const dialog = page.getByRole("dialog", { name: "최근 작업 미리보기" });
+    await expect(dialog.locator(".skeleton-shimmer")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "이어서 편집" }).click();
+    await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+    await expect.poll(async () => (await marks(page)).join()).toMatch(finished);
+    await expectNoResidue(page);
+  });
+}
+
 test("새로 시작한 뒤 이동을 기다리며 다시 눌러도 선택창이 열리지 않고, 폰이 사라지면 다시 고를 수 있다", async ({ page }) => {
   let release = () => {};
   // 모달을 열면 `/edit`를 미리 받으므로 그 전에 붙잡는다.

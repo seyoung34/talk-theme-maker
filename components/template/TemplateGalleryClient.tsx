@@ -24,7 +24,7 @@ import ChatroomScreenPreview from "@/components/template/ChatroomScreenPreview";
 import { CardThumbnail } from "@/components/template/CardThumbnail";
 import { useCardThumbnails } from "@/components/template/useCardThumbnails";
 import { bakeUserTemplateThumbnail, openUserTemplateThumbnail } from "@/components/template/userTemplateCardThumbnail";
-import { autosaveToUserTemplateRecord, createRecordPreviewVisual, createUserTemplatePreviewUrls, emptyPreviewRecord, releasePreviewUrls } from "@/components/template/userTemplateVisual";
+import { autosaveToUserTemplateRecord, createRecordPreviewVisual, createUserTemplatePreviewUrls, emptyPreviewRecord, releasePreviewUrls, withEditorColors } from "@/components/template/userTemplateVisual";
 import { preparePersonalPreviewUploads } from "@/components/template/personalPreviewUploads";
 import { createSystemTemplatePreviewUrls, createSystemTemplatePreviewVisual, getCorePreviewImageUrls, type SignedUrlCache, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import { chatListPreviewRows, friendBirthdayRows, previewBadgeColor, previewScreens, type PreviewScreenId, type PreviewTabKey } from "@/lib/theme/systemTemplates/previewScreenData";
@@ -62,6 +62,7 @@ import { createRecordPreloader } from "./recordPreloader";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResumeDialog";
 import { aiJobEditPath } from "@/components/project/aiJobUrl";
+import { discardAiResumePreload, preloadAiResume } from "@/components/project/aiResumeLoader";
 import { usePersonalAiHistory } from "./usePersonalAiHistory";
 
 type GalleryTemplateItem =
@@ -105,7 +106,7 @@ type TemplatePreviewModel = {
   onDelete?: () => void;
   deleteLabel?: string;
   /** 시작할 플랫폼이 이미 정해진 작업을 잇는다. 플랫폼별 시작 버튼 대신 이 버튼 하나만 보인다. */
-  continueAction?: { label: string; onContinue: () => void };
+  continueAction?: { label: string; onContinue: (screenId?: PreviewScreenId) => void };
   /** 저장본을 읽기 전이라 어느 플랫폼으로 열지 아직 모른다. */
   startDisabled?: boolean;
 };
@@ -132,6 +133,11 @@ type PendingTemplateStart = {
   userRecord?: UserTemplateRecord;
   screenId?: PreviewScreenId;
 };
+
+/** 확인창이 닫히고 폰이 떠나기까지. 모달의 폰을 알아볼 만큼만 멈춘다. */
+export const dialogDepartureDelayMs = 160;
+
+const editPathOf = (payload: ThemeStartPayload) => (payload.aiJobId ? aiJobEditPath(payload.aiJobId) : "/edit");
 
 export default function TemplateGalleryClient() {
   const { ensureConsent, consentDialog } = useAiConsent();
@@ -202,6 +208,9 @@ export default function TemplateGalleryClient() {
   const userTemplateSourceRef = useRef<UserTemplateRecord | null>(null);
   const phoneFrameRef = useRef<HTMLDivElement | null>(null);
   const viewedTemplateRef = useRef<string | null>(null);
+  /** 확인창을 닫고 떠나기를 기다리는 중이면 값이 있다. */
+  const departureRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(departureRef.current), []);
   const galleryTemplates = createGalleryTemplates(systemTemplates, systemUploadPreviewUrls, !isSystemTemplatesLoading).map((item) => ({
     ...item,
     onStart: (platform: ThemePlatform, screenId?: PreviewScreenId) => {
@@ -532,22 +541,49 @@ export default function TemplateGalleryClient() {
       template_source: analytics.templateSource,
       platform: analytics.platform,
     });
-    // 최근 작업 결정이 끝난 새 시작만 준비물을 넘긴다. 이어하기와 AI 시작은 다른 내용을 연다.
-    const isDecidedNewStart = isRecentWorkResolved && autosaveAction !== "resume" && analytics.templateSource !== "ai";
+    // 최근 작업 결정이 끝난 새 시작만 준비물을 넘긴다. 이어하기와 방금 요청한 AI 생성은 다른 내용을 연다.
+    const isDecidedNewStart = isRecentWorkResolved && autosaveAction !== "resume" && (analytics.templateSource !== "ai" || Boolean(payload.aiJobId));
     if (!isDecidedNewStart) discardPreparedTemplateStart();
     const handoffId = isDecidedNewStart ? createTemplateStartHandoff(toStartTarget(startRequest), (isWanted) => loadStartResources(startRequest, isWanted), startRequest.screenId) : undefined;
     localStorage.setItem(templateStartStorageKey, JSON.stringify({ ...payload, ...(autosaveAction ? { autosaveAction } : {}), ...(handoffId ? { handoffId } : {}) }));
     if (startRequest.preferredSystemPlatform) rememberSystemStartPlatform(startRequest.preferredSystemPlatform, payload.platform);
     // 편집기가 가져가기 전에 떠나면 요청을 거둔다. 남겨 두면 다음 /edit 방문이 이 시작(replace 포함)을 이어 쓴다.
     if (handoffId) watchStartAbandon(() => discardPendingTemplateStart(handoffId));
-    // 무엇을 열지 정해진 시작만 폰을 이어 준다. 스켈레톤이거나 만들지 못하면 그냥 이동한다.
-    if (handoffId) beginPhoneTransition({ frame: isPreviewLoading ? null : phoneFrameRef.current, screenId: startRequest.screenId });
-    router.push(payload.aiJobId ? aiJobEditPath(payload.aiJobId) : "/edit");
+    // 보던 폰이 있으면 이어하기와 AI 이력도 폰을 이어 준다. 스켈레톤이거나 만들지 못하면 그냥 이동한다.
+    beginPhoneTransition({ frame: isPreviewLoading ? null : phoneFrameRef.current, screenId: startRequest.screenId });
+    router.push(editPathOf(payload));
+  };
+
+  /** 누른 순간부터 편집기가 받을 것을 미리 받는다. 확인창에 답하거나 폰이 떠나기를 기다리는 동안 이어진다. */
+  const warmUpStart = (startRequest: PendingTemplateStart) => {
+    router.prefetch(editPathOf(startRequest.payload));
+    if (startRequest.payload.aiJobId) preloadAiResume(startRequest.payload.aiJobId, startRequest.payload.platform);
+    else prepareTemplateStart(toStartTarget(startRequest), (isWanted) => loadStartResources(startRequest, isWanted));
+  };
+
+  const cancelDeparture = () => {
+    clearTimeout(departureRef.current);
+    departureRef.current = undefined;
+  };
+
+  /** 확인창이 닫힌 뒤 모달의 폰을 잠깐 보이고 떠난다. 바로 떠나면 무엇이 움직이는지 보이지 않는다. */
+  const departAfterDialog = (launch: () => void) => {
+    setPendingTemplateStart(null);
+    cancelDeparture();
+    if (!phoneFrameRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      launch();
+      return;
+    }
+    departureRef.current = setTimeout(() => {
+      departureRef.current = undefined;
+      launch();
+    }, dialogDepartureDelayMs);
   };
 
   const requestTemplateStart = (startRequest: PendingTemplateStart) => {
     // 이동을 기다리는 중에는 선택창도 다시 열지 않는다. 붙들고 있는 폰에 가려지고, 어느 답도 실행되지 않는다.
-    if (getPhoneTransitionState() !== "idle") return;
+    if (getPhoneTransitionState() !== "idle" || departureRef.current !== undefined) return;
+    warmUpStart(startRequest);
     if (recentWork) {
       setPendingTemplateStart(startRequest);
       return;
@@ -585,18 +621,18 @@ export default function TemplateGalleryClient() {
   }
 
   function loadPreviewRecord(target: RecordPreview["target"]): Promise<LoadedRecord | null> {
-    if (target.kind === "ai") return openAiHistoryRecord(target.item, target.platform).then((record) => ({ source: record, preview: record }));
+    if (target.kind === "ai") return openAiHistoryRecord(target.item, target.platform).then(async (record) => ({ source: record, preview: await withEditorColors(record) }));
     if (target.kind === "user") {
       const { id, updatedAt } = target.template;
       return recordPreloader.load(`${id}|${updatedAt}`, async () => {
         const record = await getUserTemplate(id);
-        return record && { source: record, preview: { ...record, uploads: await preparePersonalPreviewUploads(record.uploads) } };
+        return record && { source: record, preview: await withEditorColors({ ...record, uploads: await preparePersonalPreviewUploads(record.uploads) }) };
       });
     }
     if (!recentWork) return Promise.resolve(null);
     return recordPreloader.load(`${recentWork.id}|${recentWork.updatedAt}`, async () => {
       const record = autosaveToUserTemplateRecord(recentWork);
-      return { source: record, preview: { ...record, uploads: await preparePersonalPreviewUploads(record.uploads, recentWork.draft.remoteUploadRefs) } };
+      return { source: record, preview: await withEditorColors({ ...record, uploads: await preparePersonalPreviewUploads(record.uploads, recentWork.draft.remoteUploadRefs) }) };
     });
   }
 
@@ -634,7 +670,7 @@ export default function TemplateGalleryClient() {
     const platform = target.kind === "user" ? target.template.platform : target.kind === "ai" ? target.platform : recentWork?.source.platform ?? "android";
     const visual = createRecordPreviewVisual(record ?? emptyPreviewRecord(platform), urls);
     if (target.kind === "recent") return createContinuePreviewModel("최근 작업", visual, continueRecentWork);
-    if (target.kind === "ai") return createContinuePreviewModel(aiHistoryTitle(target.item), visual, () => startAiHistory(target.item, target.platform));
+    if (target.kind === "ai") return createContinuePreviewModel(aiHistoryTitle(target.item), visual, (screenId) => startAiHistory(target.item, target.platform, screenId));
     const template = record ? toUserTemplateSummary(record) : target.template;
     return {
       ...createUserTemplatePreviewModel(template, visual, startUserTemplate, (item, next) => prepareStart(createUserStartRequest(item, next)), handleDeleteUserTemplate),
@@ -651,9 +687,10 @@ export default function TemplateGalleryClient() {
     });
   };
 
-  function startAiHistory(item: AiHistoryDto, platform: ThemePlatform) {
+  function startAiHistory(item: AiHistoryDto, platform: ThemePlatform, screenId?: PreviewScreenId) {
     if (!item.engineJobId) return;
     requestTemplateStart({
+      screenId,
       payload: { templateId: "basic", platform, editMode: "user", aiJobId: item.engineJobId },
       analytics: { templateKey: "ai_history", templateSource: "ai", platform },
     });
@@ -662,7 +699,9 @@ export default function TemplateGalleryClient() {
   const closePreview = () => {
     recordPreviewRequestRef.current += 1;
     setRecordPreview(null);
+    cancelDeparture();
     cancelPhoneTransition();
+    discardAiResumePreload();
     discardPreparedTemplateStart();
     userTemplateSourceRef.current = null;
     setSelectedGalleryTemplateId(null);
@@ -680,9 +719,11 @@ export default function TemplateGalleryClient() {
     };
   }
 
-  function continueRecentWork() {
+  /** `screenId`는 최근 작업을 보던 모달에서만 넘긴다. 다른 테마를 보다가 이어 하면 도착한 폰의 내용이 다르다. */
+  function continueRecentWork(screenId?: PreviewScreenId) {
     if (!recentWork) return;
     launchTemplateStart({
+      screenId,
       payload: {
         templateId: recentWork.source.templateId,
         platform: recentWork.source.platform,
@@ -697,12 +738,25 @@ export default function TemplateGalleryClient() {
 
   const startSelectedTemplate = () => {
     if (!pendingTemplateStart) return;
-    setPendingTemplateStart(null);
-    launchTemplateStart(pendingTemplateStart, "replace");
+    // 확인창을 오래 열어 두어 만료됐으면 다시 받는다. 받는 중이면 그대로 둔다.
+    warmUpStart(pendingTemplateStart);
+    departAfterDialog(() => launchTemplateStart(pendingTemplateStart, "replace"));
+  };
+
+  const resumeFromDialog = () => {
+    // 고르지 않은 테마를 받던 것은 멈추고, 최근 작업의 이미지 주소를 받는다.
+    discardAiResumePreload();
+    discardPreparedTemplateStart();
+    router.prefetch("/edit");
+    void loadPreviewRecord({ kind: "recent" }).catch(() => undefined);
+    departAfterDialog(() => continueRecentWork());
   };
 
   // 답하지 않고 닫으면 보던 미리보기로 돌아간다.
-  const cancelTemplateStart = () => setPendingTemplateStart(null);
+  const cancelTemplateStart = () => {
+    discardAiResumePreload();
+    setPendingTemplateStart(null);
+  };
 
   useEffect(() => {
     if (selectedGalleryTemplate) {
@@ -984,7 +1038,7 @@ export default function TemplateGalleryClient() {
       {pendingTemplateStart && recentWork ? (
         <AutosaveResumeDialog
           record={recentWork}
-          onResume={() => { setPendingTemplateStart(null); continueRecentWork(); }}
+          onResume={resumeFromDialog}
           onStartNew={startSelectedTemplate}
           onClose={cancelTemplateStart}
         />
@@ -1104,7 +1158,7 @@ function loadStartResources({ payload, userRecord }: PendingTemplateStart, isWan
 }
 
 /** 플랫폼이 정해진 작업(최근 작업·AI 이력)의 미리보기. 다른 카드와 같은 모달을 쓰고 버튼만 하나다. */
-function createContinuePreviewModel(title: string, visual: TemplatePreviewVisual, onContinue: () => void): TemplatePreviewModel {
+function createContinuePreviewModel(title: string, visual: TemplatePreviewVisual, onContinue: (screenId?: PreviewScreenId) => void): TemplatePreviewModel {
   return {
     title,
     eyebrow: "이어서 편집",
@@ -1113,7 +1167,7 @@ function createContinuePreviewModel(title: string, visual: TemplatePreviewVisual
     iosLabel: "이어서 편집",
     visual,
     availablePlatforms: [visual.platform],
-    onStart: onContinue,
+    onStart: (_platform, screenId) => onContinue(screenId),
     continueAction: { label: "이어서 편집", onContinue },
   };
 }
@@ -1422,7 +1476,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
           </div>
 
           <div className="grid content-start min-h-0 grid-cols-2 gap-2">
-            {preview.continueAction ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onClick={preview.continueAction.onContinue}>{preview.continueAction.label}</button> : roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" disabled={preview.startDisabled} onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
+            {preview.continueAction ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onClick={() => preview.continueAction?.onContinue(activeScreen.id)}>{preview.continueAction.label}</button> : roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" disabled={preview.startDisabled} onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
               <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" disabled={preview.startDisabled} onFocus={() => preview.onIntent?.(action.platform)} onPointerDown={() => preview.onIntent?.(action.platform)} onClick={() => preview.onStart(action.platform, activeScreen.id)}>
                 {action.label}
               </button>
@@ -1529,7 +1583,7 @@ function PreviewTabBar({ visual, active }: { visual: TemplatePreviewVisual; acti
               </span>
             ) : null}
           </span>
-          <span className={`text-[7.5px] ${active === tab.key ? "font-black text-[var(--color-on-surface)]" : "font-semibold text-[var(--color-on-surface-variant)]"}`}>{tab.label}</span>
+          <span className={`text-[7.5px] ${active === tab.key ? "font-black" : "font-semibold"}`} style={{ color: active === tab.key ? visual.titleColor : visual.descriptionColor }}>{tab.label}</span>
         </div>
       ))}
     </div>
@@ -1558,7 +1612,7 @@ function FriendsScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
       <div className="grid content-start gap-2 px-3 py-2 overflow-hidden">
         <div className="flex gap-1.5">
           <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ backgroundColor: visual.titleColor, color: visual.mainBackgroundColor }}>친구</span>
-          <span className="rounded-full border border-black/10 px-2.5 py-1 text-[10px] font-bold" style={{ color: visual.titleColor }}>추천</span>
+          <span className="rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: visual.titleColor, color: visual.titleColor }}>추천</span>
         </div>
 
         <PreviewAdBanner />
@@ -1571,12 +1625,12 @@ function FriendsScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
                 <ScreenAvatar src={avatars[index % avatars.length]} sizeClass="size-8" />
                 {index > 0 ? <span className="absolute -top-0.5 left-1 size-1.5 rounded-full bg-[#ff7246]" aria-hidden="true" /> : null}
               </div>
-              <span className="block w-full truncate text-center text-[7px] font-medium leading-[1.1]" style={{ color: visual.descriptionColor }}>{name}</span>
+              <span className="block w-full truncate text-center text-[7px] font-medium leading-[1.1]" style={{ color: visual.titleColor }}>{name}</span>
             </div>
           ))}
         </div>
 
-        <span className="my-0.5 block h-px w-full" style={{ backgroundColor: visual.bodyCellBorderColor, opacity: 0.35 }} aria-hidden="true" />
+        <span className="my-0.5 block h-px w-full" style={{ backgroundColor: visual.bodyCellBorderColor }} aria-hidden="true" />
 
         <span className="px-0.5 text-[11px] font-bold" style={{ color: visual.sectionTitleColor }}>생일인 친구 4</span>
         {friendBirthdayRows.map((row, index) => (
@@ -1616,10 +1670,10 @@ function ChatsScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
             <ScreenAvatar src={avatars[index % avatars.length]} sizeClass="size-9" />
             <div className="min-w-0">
               <strong className="block truncate text-[12px] font-bold leading-tight" style={{ color: visual.titleColor }}>{row.name}</strong>
-              <span className="block truncate text-[10px] font-medium leading-tight" style={{ color: visual.descriptionColor }}>{row.message}</span>
+              <span className="block truncate text-[10px] font-medium leading-tight" style={{ color: visual.paragraphColor }}>{row.message}</span>
             </div>
             <div className="grid gap-1 justify-items-end">
-              <span className="text-[8.5px] font-medium" style={{ color: visual.descriptionColor, opacity: 0.85 }}>{row.time}</span>
+              <span className="text-[8.5px] font-medium" style={{ color: visual.paragraphColor, opacity: 0.85 }}>{row.time}</span>
               {row.unread > 0 ? (
                 <span className="grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[8px] font-black leading-none text-white" style={{ backgroundColor: previewBadgeColor }}>{row.unread}</span>
               ) : null}

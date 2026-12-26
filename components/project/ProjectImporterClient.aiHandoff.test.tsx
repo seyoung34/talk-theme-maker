@@ -250,6 +250,21 @@ describe("ProjectImporterClient AI handoff", () => {
     expect(harness.resume).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["desktop", "mobile"] as const)("불러오는 동안에는 알림을 로딩 안내와 겹쳐 띄우지 않고, 끝난 뒤에 보인다 (%s)", async (viewport) => {
+    harness.viewport = viewport;
+    const { container } = render(<ProjectImporterClient mode="user" />);
+    const loading = () => container.querySelector(".tt-editor-loading-status");
+    await act(async () => {
+      harness.bootstrap!.setInitialLoadState({ status: "loading", message: "AI 테마를 불러오는 중이에요." } as never);
+      harness.bootstrap!.setNotice({ tone: "warning", message: "기존 최근 작업이 새 작업으로 교체됩니다." } as never);
+    });
+    expect(loading()?.textContent).toContain("AI 테마를 불러오는 중이에요.");
+    expect(screen.queryByText("기존 최근 작업이 새 작업으로 교체됩니다.")).toBeNull();
+    await act(async () => { harness.bootstrap!.setInitialLoadState({ status: "ready" } as never); });
+    expect(loading()).toBeNull();
+    expect(screen.getByText("기존 최근 작업이 새 작업으로 교체됩니다.")).toBeTruthy();
+  });
+
   it("AI를 쓰다 시트를 접으면 섹션 레일이 보이고, 섹션을 고르면 그 편집으로 넘어간다", async () => {
     vi.stubEnv("NEXT_PUBLIC_AI_SETTINGS_ENABLED", "1");
     vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");

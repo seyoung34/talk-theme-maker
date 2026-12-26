@@ -14,8 +14,8 @@ export type PhoneTransitionState = "idle" | "flying" | "waiting" | "arriving" | 
 export type PhoneTransitionOrigin = { screenId?: PreviewScreenId; platform: ThemePlatform };
 
 export const phoneTransitionTiming = {
-  desktopMs: 600,
-  mobileMs: 540,
+  desktopMs: 620,
+  mobileMs: 580,
   /** 착지한 자리와 실제 폰의 자리가 다를 때 맞추는 최소 시간. */
   correctMs: 180,
   /** 편집기가 준비된 뒤 준비 화면을 걷는 시간. */
@@ -35,8 +35,8 @@ export const phoneTransitionTiming = {
   editorExpireMs: 12_000,
 } as const;
 
-/** `--tt-ease-layout`과 같은 곡선. 누르자마자 움직임이 보이고 길게 감속한다. */
-const easing = "cubic-bezier(.22,1,.36,1)";
+/** 누르자마자 움직이되 이동이 시간 전체에 고르게 퍼진다. 더 급한 곡선은 앞쪽 200ms에 다 가 버리고 준비 화면만 남는다. */
+const easing = "cubic-bezier(.33,1,.68,1)";
 /** 이미 움직이던 폰을 다시 겨눌 때. 멈췄다 출발하지 않게 바로 이어 감속한다. */
 const retargetEasing = "cubic-bezier(.2,.6,.3,1)";
 /** 이보다 짧은 프레임이 이어지면 메인 스레드가 한가해진 것으로 본다. */
@@ -458,11 +458,22 @@ function placeBox(element: HTMLElement, box: Box) {
 // 모달 안에서 물려받던 글자 스타일. 복제본은 `body` 바로 아래에 놓이므로 값을 고정한다.
 const inheritedProperties = ["color", "font-family", "font-size", "font-weight", "font-style", "letter-spacing", "text-align", "word-break", "overflow-wrap", "white-space"];
 
-/** 폰의 시각 복제본. 아직 받지 못한 이미지나 복사할 수 없는 캔버스가 있으면 `null`이다. */
+/** 이보다 넓게 차지하는 이미지가 비어 있으면 빈 폰이 날아가는 것처럼 보인다. */
+const coverAreaRatio = 0.25;
+
+/** 폰의 시각 복제본. 화면을 채우는 이미지를 받지 못했거나 복사할 수 없는 캔버스가 있으면 `null`이다. */
 function clonePhone(frame: HTMLElement, box: Box): HTMLElement | null {
   const images = [...frame.querySelectorAll("img")];
-  if (images.some((image) => !image.complete || image.naturalWidth === 0)) return null;
+  const isMissing = (image: HTMLImageElement) => !image.complete || image.naturalWidth === 0;
+  const isCover = (image: HTMLImageElement) => {
+    const { width, height } = image.getBoundingClientRect();
+    return width * height >= box.width * box.height * coverAreaRatio;
+  };
+  if (images.some((image) => isMissing(image) && isCover(image))) return null;
   const clone = frame.cloneNode(true) as HTMLElement;
+  // 아이콘이나 프로필 하나를 못 받았다고 전환을 버리지 않는다. 그 자리만 비워 둔다.
+  const copies = clone.querySelectorAll("img");
+  images.forEach((image, index) => { if (isMissing(image)) copies[index].style.visibility = "hidden"; });
   const canvases = [...clone.querySelectorAll("canvas")];
   try {
     // cloneNode는 캔버스의 그림을 옮기지 않는다. 픽셀을 읽지 않으므로 다른 출처의 이미지가 섞여도 된다.

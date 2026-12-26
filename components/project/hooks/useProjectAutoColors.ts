@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { buildSlotContrastWarnings } from "@/components/project/slotContrast";
-import { getResolvedColor, type SlotCandidateSelections, type SlotColors } from "@/components/project/projectModel";
+import { applyAutoColorRecommendations, buildAutoColorRecommendations, resolveAutoColorBackgrounds } from "@/components/project/autoColorRecommendations";
+import type { SlotCandidateSelections, SlotColors } from "@/components/project/projectModel";
 import { findBestFile, themeFileRemoteIdentity } from "@/components/preview/previewResourceUtils";
-import { autoMainPaletteCandidateId, buildBubbleTextRecommendations, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
+import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { extractThemeImagePalette, type ImageColorPalette } from "@/lib/theme/colorPalette";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
@@ -60,13 +61,11 @@ export function useProjectAutoColors({
   const chatBackgroundFile = useMemo(() => findBestFile(analysis, "chat_background"), [analysis]);
   const passcodeBackgroundFile = useMemo(() => findBestFile(analysis, "passcode_background"), [analysis]);
   const mainBackgroundColorSlot = useMemo(() => slots.find((slot) => slot.role === "main_background_color"), [slots]);
-  const chatBackgroundColorSlot = useMemo(() => slots.find((slot) => slot.role === "chat_background_color"), [slots]);
-  const resolvedChatBackground = chatBackgroundColorSlot
-    ? getResolvedColor(chatBackgroundColorSlot, colors, candidateSelections, templateId, activeTemplate, slots) ?? activeTemplate.defaults.chatBackground
-    : activeTemplate.defaults.chatBackground;
-  const resolvedMainBackground = mainBackgroundColorSlot
-    ? getResolvedColor(mainBackgroundColorSlot, colors, candidateSelections, templateId, activeTemplate, slots) ?? activeTemplate.defaults.mainBackground
-    : activeTemplate.defaults.mainBackground;
+  const autoColorValues = useMemo(
+    () => ({ slots, template: activeTemplate, templateId, colors, candidateSelections, themeMode }),
+    [activeTemplate, candidateSelections, colors, slots, templateId, themeMode],
+  );
+  const { main: resolvedMainBackground, chat: resolvedChatBackground } = useMemo(() => resolveAutoColorBackgrounds(autoColorValues), [autoColorValues]);
   const { palette: activeImageColorPalette, error: imageColorPaletteError, pending: mainPalettePending } = useThemeImagePalette(mainBackgroundFile);
   const { palette: activeChatImagePalette, error: chatImageColorPaletteError, pending: chatPalettePending } = useThemeImagePalette(chatBackgroundFile);
   const { palette: activePasscodeImagePalette, error: passcodeImageColorPaletteError, pending: passcodePalettePending } = useThemeImagePalette(passcodeBackgroundFile);
@@ -78,45 +77,19 @@ export function useProjectAutoColors({
   const bubblePalettePending = bubbleMePalettePending || bubbleYouPalettePending;
   const bubbleImageColorPaletteError = bubbleMePaletteError ?? bubbleYouPaletteError;
 
-  const bubbleColorRecommendations = useMemo(
-    () => buildBubbleTextRecommendations(slots, {
-      mePalette: activeBubbleMePalette,
-      youPalette: activeBubbleYouPalette,
-      myBubbleSurface: activeTemplate.defaults.myBubble,
-      friendBubbleSurface: activeTemplate.defaults.friendBubble,
-    }),
-    [activeBubbleMePalette, activeBubbleYouPalette, activeTemplate.defaults.friendBubble, activeTemplate.defaults.myBubble, slots],
-  );
-
-  // 다크: 사용자가 직접 정한(자동 연동이 아닌) 표면색은 파생 슬롯의 입력이 된다.
-  const darkFixedColors = useMemo(() => {
-    if (themeMode !== "dark") return undefined;
-    const roles = ["main_header_color", "tab_background", "chat_input_background_color", "passcode_background_color", "feature_primary_color"];
-    const fixed: Partial<Record<string, string>> = {};
-    for (const slot of slots) {
-      if (slot.kind !== "color" || !roles.includes(slot.role) || candidateSelections[slot.id] === autoMainPaletteCandidateId) continue;
-      const value = getResolvedColor(slot, colors, candidateSelections, templateId, activeTemplate, slots);
-      if (value) fixed[slot.role] = value;
-    }
-    return fixed;
-  }, [activeTemplate, candidateSelections, colors, slots, templateId, themeMode]);
-
+  // 갤러리 미리보기도 같은 함수로 계산한다(`resolveEditorColors`).
   const mainColorRecommendations = useMemo(
-    () => ({ ...buildMainPaletteRecommendations(slots, {
-      themeMode,
-      fixedColors: themeMode === "dark" ? darkFixedColors : undefined,
-      imageActive: Boolean(mainBackgroundFile),
-      palette: activeImageColorPalette,
-      currentBackground: resolvedMainBackground,
-      backgroundIsAuto: Boolean(mainBackgroundColorSlot && candidateSelections[mainBackgroundColorSlot.id] === autoMainPaletteCandidateId),
-      templateAccent: activeTemplate.accent,
-      chatImageActive: Boolean(chatBackgroundFile),
-      chatPalette: activeChatImagePalette,
-      currentChatBackground: resolvedChatBackground,
-      passcodeImageActive: Boolean(passcodeBackgroundFile),
-      passcodePalette: activePasscodeImagePalette,
-    }), ...bubbleColorRecommendations }),
-    [activeChatImagePalette, activeImageColorPalette, activePasscodeImagePalette, activeTemplate.accent, bubbleColorRecommendations, candidateSelections, chatBackgroundFile, darkFixedColors, mainBackgroundColorSlot, mainBackgroundFile, passcodeBackgroundFile, resolvedChatBackground, resolvedMainBackground, slots, themeMode],
+    () => buildAutoColorRecommendations(autoColorValues, {
+      mainActive: Boolean(mainBackgroundFile),
+      main: activeImageColorPalette,
+      chatActive: Boolean(chatBackgroundFile),
+      chat: activeChatImagePalette,
+      passcodeActive: Boolean(passcodeBackgroundFile),
+      passcode: activePasscodeImagePalette,
+      bubbleMe: activeBubbleMePalette,
+      bubbleYou: activeBubbleYouPalette,
+    }),
+    [activeBubbleMePalette, activeBubbleYouPalette, activeChatImagePalette, activeImageColorPalette, activePasscodeImagePalette, autoColorValues, chatBackgroundFile, mainBackgroundFile, passcodeBackgroundFile],
   );
 
   const contrastWarnings = useMemo(
@@ -144,14 +117,7 @@ export function useProjectAutoColors({
     // 자동 맞춤 전체가 멈춰 버린다 — 채팅방 이미지 하나가 깨지면 메인 색상까지 갱신이
     // 끊겼다. 실패는 대기가 아니므로 그대로 진행하고, 레시피가 현재 배경색으로 폴백한다.
     if (mainPalettePending || chatPalettePending || passcodePalettePending || bubblePalettePending) return;
-    const linkedSlots = slots.filter((slot) => slot.autoColorRecipe && candidateSelections[slot.id] === autoMainPaletteCandidateId && mainColorRecommendations[slot.id]);
-    if (!linkedSlots.length) return;
-    setColors((current) => {
-      if (linkedSlots.every((slot) => current[slot.id]?.toUpperCase() === mainColorRecommendations[slot.id]?.toUpperCase())) return current;
-      const next = { ...current };
-      for (const slot of linkedSlots) next[slot.id] = mainColorRecommendations[slot.id];
-      return next;
-    });
+    setColors((current) => applyAutoColorRecommendations(slots, current, candidateSelections, mainColorRecommendations));
   }, [bubblePalettePending, candidateSelections, chatPalettePending, mainColorRecommendations, mainPalettePending, passcodePalettePending, setColors, slots]);
 
   useEffect(() => {

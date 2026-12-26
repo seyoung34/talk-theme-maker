@@ -706,7 +706,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
         blockWhileMaterializationPending={blockWhileMaterializationPending}
         persistRecoveryThenNavigate={session.persistRecoveryThenNavigate}
       />
-      {!loadReady || viewportMode !== "desktop" ? (
+      {/* 불러오는 동안에는 같은 자리에 로딩 안내가 있다. 알림은 끝난 뒤에 보이고, 닫힘 시간도 그때부터 센다. */}
+      {initialLoadState.status !== "loading" && (!loadReady || viewportMode !== "desktop") ? (
         <div className={`pointer-events-none fixed left-1/2 z-[90] w-[min(92vw,460px)] -translate-x-1/2 ${loadReady && viewportMode === "mobile" && !mobileSheetRaised ? "top-20" : "top-3"}`}>
           <AnimatePresence>{notice ? <HeaderNotice key="notice" notice={notice} onDismiss={dismissNotice} /> : null}</AnimatePresence>
         </div>

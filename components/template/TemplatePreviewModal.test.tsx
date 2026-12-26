@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRef, type ComponentProps } from "react";
 import { TemplatePreviewModal } from "./TemplateGalleryClient";
+import { chatListPreviewRows, friendBirthdayRows } from "@/lib/theme/systemTemplates/previewScreenData";
 import { createRecordPreviewVisual, emptyPreviewRecord } from "./userTemplateVisual";
 
 const preview = (onStart: (platform: "android" | "ios") => void): ComponentProps<typeof TemplatePreviewModal>["preview"] => ({
@@ -64,4 +65,18 @@ it("탭바와 채팅 목록의 안읽음 배지는 테마 색이 아니라 편�
     expect(badge).toHaveStyle({ backgroundColor: "#ff6b37" });
     expect(badge.className).toContain("text-white");
   }
+});
+
+it("편집기와 같은 자리에 같은 색을 쓴다: 이름은 제목, 상태 메시지는 설명, 채팅 목록은 본문 색", () => {
+  const visual = { ...createRecordPreviewVisual(emptyPreviewRecord("android")), titleColor: "#111111", descriptionColor: "#222222", paragraphColor: "#333333", sectionTitleColor: "#444444", mainHeaderForegroundColor: "#555555" };
+  render(<TemplatePreviewModal preview={{ ...preview(vi.fn()), visual }} roleStart={false} onClose={() => {}} />);
+  const colorOf = (text: string) => screen.getAllByText(text).map((element) => element.style.color);
+  expect(colorOf("내 프로필")).toEqual(["", "#111111"]);
+  expect(screen.getAllByText("내 프로필")[0].parentElement).toHaveStyle({ color: "#555555" });
+  expect(colorOf("업데이트 프로필 12")).toEqual(["#444444"]);
+  expect(colorOf(friendBirthdayRows[0].sub)[0]).toBe("#222222");
+  fireEvent.click(screen.getByRole("button", { name: "다음 화면" }));
+  expect(colorOf(chatListPreviewRows[0].name)[0]).toBe("#111111");
+  expect(colorOf(chatListPreviewRows[0].message)[0]).toBe("#333333");
+  expect(colorOf(chatListPreviewRows[0].time)[0]).toBe("#333333");
 });

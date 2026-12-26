@@ -12,7 +12,7 @@
  * 썸네일 그림의 버전. `systemTemplates/thumbnail.ts`의 그림이나 기본 템플릿 에셋이 달라지면 올린다.
  * 올리지 않으면 이미 구운 카드가 옛 모양으로 남는다.
  */
-export const thumbnailRendererVersion = 1;
+export const thumbnailRendererVersion = 2;
 export const thumbnailStoreLimit = 120;
 
 /** `local`은 이 브라우저의 작업물, `account`는 로그인한 계정의 AI 이력. 지우는 시점이 다르다. */

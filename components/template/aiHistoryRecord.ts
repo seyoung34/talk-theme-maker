@@ -1,15 +1,15 @@
 import type { CardThumbnailSource } from "@/components/template/useCardThumbnails";
 import { renderRecordThumbnail } from "@/components/template/userTemplateCardThumbnail";
+import type { PreviewRecord } from "@/components/template/userTemplateVisual";
 import { getThumbnailScopeVersion, openThumbnail } from "@/lib/theme/preview/thumbnailStore";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 import type { ThemePlatform } from "@/lib/theme/types";
-import type { UserTemplateRecord } from "@/lib/theme/userTemplates";
 
 /**
  * 서버 AI 이력을 내 템플릿과 같은 모양으로 조립한다. 카드 썸네일과 미리보기 모달이 내 템플릿의 렌더러를 그대로 쓰게 하려는 것이고,
  * 이 레코드는 저장하지 않는다. 에셋은 AI 에셋 캐시를 거치므로 편집기에서 다시 열 때 같은 파일을 또 받지 않는다.
  */
-export async function loadAiHistoryRecord(item: AiHistoryDto, platform: ThemePlatform, signal?: AbortSignal): Promise<UserTemplateRecord> {
+export async function loadAiHistoryRecord(item: AiHistoryDto, platform: ThemePlatform, signal?: AbortSignal): Promise<PreviewRecord> {
   if (!item.engineJobId) throw new Error("AI history item has no engine job");
   // 합성 코드는 무겁다. AI 이력을 볼 때만 받는다.
   const [{ downloadAiJobResult }, { assembleEngineResultForEditor }] = await Promise.all([
@@ -36,10 +36,12 @@ export async function loadAiHistoryRecord(item: AiHistoryDto, platform: ThemePla
     bubbleBodyStyle: view.bubbleBodyStyle,
     bubbleDesigns: view.bubbleDesigns,
     bubbleDecorationSources: view.bubbleDecorationSources,
+    themeMode: assembled.roleDraft.themeMode,
+    isFreshResult: true,
   };
 }
 
-const sessionRecords = new Map<string, { scopeVersion: string; record: Promise<UserTemplateRecord> }>();
+const sessionRecords = new Map<string, { scopeVersion: string; record: Promise<PreviewRecord> }>();
 const sessionRecordLimit = 3;
 const recordKey = (item: AiHistoryDto, platform: ThemePlatform) => `${item.engineJobId}|${item.latestRevision}|${platform}`;
 
@@ -53,7 +55,7 @@ function findSessionRecord(key: string) {
  * 모달용 record. 직전에 연 몇 개만 세션 동안 들고 있어 다시 열 때 조립하지 않는다.
  * 카드의 선로딩과 모달이 한 요청을 나눠 쓰므로 중간에 취소하지 않는다. 받지 않을 쪽이 결과를 버린다.
  */
-export function openAiHistoryRecord(item: AiHistoryDto, platform: ThemePlatform): Promise<UserTemplateRecord> {
+export function openAiHistoryRecord(item: AiHistoryDto, platform: ThemePlatform): Promise<PreviewRecord> {
   const key = recordKey(item, platform);
   const cached = findSessionRecord(key);
   const record = cached ?? loadAiHistoryRecord(item, platform);
