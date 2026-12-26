@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { hasSupabaseBrowserConfig } from "@/lib/supabase/config";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -21,47 +22,81 @@ async function preference(platform?: ThemePlatform | null, ifNull = true): Promi
   return (await response.json()).platform;
 }
 
-export function learnExportPlatform(platform: ThemePlatform, app: boolean) {
-  void preference(mobilePlatform(app, navigator.userAgent) ?? platform).catch(() => {});
-}
+type PlatformState = {
+  platform: ThemePlatform | null | undefined;
+  save: (next: ThemePlatform) => Promise<void>;
+  learn: (next: ThemePlatform) => void;
+};
 
-const PlatformContext = createContext<ThemePlatform | null | undefined>(null);
-export const usePreferredPlatform = () => useContext(PlatformContext);
+const PlatformContext = createContext<PlatformState>({
+  platform: null,
+  save: async () => { throw new Error("Missing preference provider"); },
+  learn: () => {},
+});
+export const usePreferredPlatform = () => useContext(PlatformContext).platform;
+export const useLearnExportPlatform = () => useContext(PlatformContext).learn;
 
 export function PlatformPreferenceProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const { isAndroidPlayApp } = useAppChannel();
-  const [loaded, setLoaded] = useState<{ path: string; platform: ThemePlatform | null }>();
+  const [userId, setUserId] = useState<string | null>();
+  const [platform, setPlatform] = useState<ThemePlatform | null>();
+  const revision = useRef(0);
+
   useEffect(() => {
-    let active = true;
-    setLoaded(undefined);
-    const mobile = mobilePlatform(isAndroidPlayApp, navigator.userAgent);
-    if (mobile || pathname === "/template" || pathname === "/account") {
-      void preference(mobile).catch(() => null).then(platform => {
-        if (active) setLoaded({ path: pathname, platform });
+    if (!hasSupabaseBrowserConfig()) {
+      setUserId(null);
+      return;
+    }
+    const { data } = createClient().auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const current = ++revision.current;
+    setPlatform(userId === null ? null : undefined);
+    if (userId) {
+      const mobile = mobilePlatform(isAndroidPlayApp, navigator.userAgent);
+      void preference(mobile).catch(() => null).then(result => {
+        if (current === revision.current) setPlatform(result);
       });
     }
-    return () => { active = false; };
-  }, [pathname, isAndroidPlayApp]);
-  return <PlatformContext.Provider value={loaded?.path === pathname ? loaded.platform : undefined}>{children}</PlatformContext.Provider>;
+    return () => { revision.current++; };
+  }, [userId, isAndroidPlayApp]);
+
+  async function save(next: ThemePlatform) {
+    const current = ++revision.current;
+    if (await preference(next, false) !== next) throw new Error("Preference not saved");
+    if (current === revision.current) setPlatform(next);
+  }
+
+  function learn(next: ThemePlatform) {
+    if (!userId || platform) return;
+    const current = ++revision.current;
+    void preference(mobilePlatform(isAndroidPlayApp, navigator.userAgent) ?? next).catch(() => null).then(result => {
+      if (current === revision.current) setPlatform(result);
+    });
+  }
+
+  return <PlatformContext.Provider value={{ platform, save, learn }}>{children}</PlatformContext.Provider>;
 }
 
 export function PlatformSetting() {
-  const stored = usePreferredPlatform();
+  const { platform: stored, save: persist } = useContext(PlatformContext);
   const [choice, setChoice] = useState<ThemePlatform | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   async function save(next: ThemePlatform) {
-    const previous = choice;
     setChoice(next);
     setSaving(true);
     setFailed(false);
     try {
-      if (await preference(next, false) !== next) throw new Error();
+      await persist(next);
     } catch {
-      setChoice(previous);
       setFailed(true);
     } finally {
+      setChoice(null);
       setSaving(false);
     }
   }
@@ -69,7 +104,7 @@ export function PlatformSetting() {
     <dt className="text-sm font-bold">기본 테마 기기</dt>
     <dd>
       <div className="my-2 flex rounded-xl bg-[var(--tt-surface-quiet)] p-1">
-        {(["android", "ios"] as const).map(os => <button key={os} type="button" disabled={saving}
+        {(["android", "ios"] as const).map(os => <button key={os} type="button" disabled={saving || stored === undefined}
           aria-pressed={(choice ?? stored) === os} onClick={() => void save(os)}
           className="min-h-11 flex-1 rounded-lg text-sm font-bold aria-pressed:bg-[var(--tt-ink)] aria-pressed:text-[var(--tt-on-ink)]">
           {os === "android" ? "Android" : "iPhone"}

@@ -29,10 +29,10 @@ it("protects a learned preference until explicitly replaced", async () => {
           return query;
         },
         async maybeSingle() {
+          if (!value) return { data: (await db.query("select * from profiles")).rows[0] };
           const sql = "update profiles set preferred_platform = $1" + (onlyNull ? " where preferred_platform is null" : "");
           return { data: (await db.query(sql + " returning *", [value])).rows[0] };
         },
-        async single() { return { data: (await db.query("select * from profiles")).rows[0] }; },
       };
       return query;
     });
@@ -44,6 +44,8 @@ it("protects a learned preference until explicitly replaced", async () => {
     expect(await patch("android", true)).toEqual({ platform: "ios" });
     expect(await patch("android", false)).toEqual({ platform: "android" });
     expect(await patch("ios", true)).toEqual({ platform: "android" });
+    await db.exec("delete from profiles");
+    expect(await (await GET()).json()).toEqual({ platform: null });
   } finally {
     await db.close();
   }

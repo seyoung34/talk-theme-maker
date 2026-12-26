@@ -52,10 +52,11 @@ it.each([[1, "테마 파일 받기"], [0, "크레딧 충전"]])("falls back to b
 });
 
 it("skips the format picker when iOS has a single format", () => {
-  render(<ExportDialog isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
+  render(<ExportDialog onGiftSwitch={vi.fn()} isExporting={false} isExportQueued={false} isPreparingExport={false} preparationError={null} downloadResult={null}
     platform="ios" exportMode="ktheme" exportName="Theme" progressStep={0} elapsedSeconds={0}
     accountState={null} isAccountLoading={false} onClose={vi.fn()} onModeChange={vi.fn()} onNameChange={vi.fn()}
     onLogin={vi.fn()} onBuyCredits={vi.fn()} onRetryPreparation={vi.fn()} onSubmit={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Android로 전환" })).toBeTruthy();
   expect(screen.queryByRole("radiogroup")).toBeNull();
 });
 

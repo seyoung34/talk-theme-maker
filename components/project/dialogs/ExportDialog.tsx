@@ -83,7 +83,7 @@ export function ExportDialog({ open = true, onGiftSwitch,
               {!isAndroidPlayApp && onGiftSwitch && <p className="text-sm">
                 다른 기기 친구에게 선물하나요?{" "}
                 <button type="button" className="font-bold text-[var(--tt-link)] underline" onClick={onGiftSwitch}>
-                  {platform === "android" ? "iPhone" : "Android"}으로 전환
+                  {platform === "android" ? "iPhone으로 전환" : "Android로 전환"}
                 </button>
               </p>}
               <div className="grid gap-3 sm:grid-cols-2">

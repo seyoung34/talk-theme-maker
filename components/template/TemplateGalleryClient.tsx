@@ -791,7 +791,7 @@ export default function TemplateGalleryClient() {
   };
 
   return (
-    <main inert={preferredPlatform === undefined} className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
+    <main className="relative min-h-screen overflow-x-clip bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
       {consentDialog}
       <EditorConfirmDialog
         open={pendingDelete !== null}

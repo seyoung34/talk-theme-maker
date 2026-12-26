@@ -5,21 +5,21 @@ async function preference(request?: Request) {
   const user = await getCurrentUserOrNull();
   if (!user) return Response.json({ platform: null }, { status: 401 });
 
-  const profiles = createAdminClient().from("profiles");
+  const admin = createAdminClient();
   if (request) {
     const body = await request.json().catch(() => null);
     if (!["android", "ios"].includes(body?.platform) || typeof body?.if_null !== "boolean") {
       return Response.json({ error: "잘못된 기기 설정입니다." }, { status: 400 });
     }
-    let update = profiles.update({ preferred_platform: body.platform }).eq("user_id", user.id);
+    let update = admin.from("profiles").update({ preferred_platform: body.platform }).eq("user_id", user.id);
     if (body.if_null) update = update.is("preferred_platform", null);
     const { data, error } = await update.select("preferred_platform").maybeSingle();
     if (error) return Response.json({ error: "기기 설정을 저장하지 못했습니다." }, { status: 500 });
     if (data) return Response.json({ platform: data.preferred_platform });
   }
-  const { data, error } = await profiles.select("preferred_platform").eq("user_id", user.id).single();
+  const { data, error } = await admin.from("profiles").select("preferred_platform").eq("user_id", user.id).maybeSingle();
   if (error) return Response.json({ error: "기기 설정을 읽지 못했습니다." }, { status: 500 });
-  return Response.json({ platform: data.preferred_platform });
+  return Response.json({ platform: data?.preferred_platform ?? null });
 }
 
 export const GET = () => preference();
