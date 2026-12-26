@@ -178,3 +178,70 @@ describe("useEditorAutosave.settled", () => {
     expect(stale.result.current.settled).toBe(false);
   });
 });
+
+describe("useEditorAutosave 쓰는 중 되돌리기", () => {
+  /** 저장소에 남는 값을 흉내 낸다. 쓰기는 `finish`를 부를 때 끝난다. */
+  function renderWithStore() {
+    const store = { record: "A" };
+    const finishers: (() => void)[] = [];
+    let updatedAt = 1;
+    mocks.writeAutosaveDraft.mockImplementation((input: { value: string }) => new Promise((resolve) => {
+      finishers.push(() => { store.record = input.value; resolve({ status: "saved", record: { updatedAt: ++updatedAt } }); });
+    }));
+    const view = renderHook(({ value }) => useEditorAutosave({ arm: armed, mode: "user", draftSignature: value, getSnapshot: () => ({ mode: "user", value }) as unknown as EditorAutosaveInput }), { initialProps: { value: "A" } });
+    const finish = async () => { await act(async () => { finishers.shift()!(); }); };
+    return { ...view, store, finish, finishers };
+  }
+
+  it("A→B를 쓰는 중 A로 돌아오면 저장된 것으로 보지 않고, flush가 A를 최종으로 남긴다", async () => {
+    const { result, rerender, store, finish } = renderWithStore();
+    rerender({ value: "B" });
+    await act(async () => { void result.current.flushAutosave(); });
+    rerender({ value: "A" });
+    expect(result.current.settled).toBe(false);
+    expect(result.current.isSettled()).toBe(false);
+
+    let outcome: string | undefined;
+    await act(async () => { void result.current.flushAutosave().then((value) => { outcome = value; }); });
+    expect(outcome).toBeUndefined();
+    await finish();
+    expect(store.record).toBe("B");
+    expect(result.current.isSettled()).toBe(false);
+    await finish();
+    expect(outcome).toBe("saved");
+    expect(store.record).toBe("A");
+    expect(result.current.settled).toBe(true);
+    expect(result.current.isSettled()).toBe(true);
+  });
+
+  it("flush하지 않아도 debounce 뒤에 A를 다시 저장한다", async () => {
+    const { result, rerender, store, finish } = renderWithStore();
+    rerender({ value: "B" });
+    await act(async () => { vi.advanceTimersByTime(autosaveDebounceMs); });
+    rerender({ value: "A" });
+    await finish();
+    expect(result.current.settled).toBe(false);
+    await act(async () => { vi.advanceTimersByTime(autosaveDebounceMs); });
+    await finish();
+    expect(store.record).toBe("A");
+    expect(result.current.settled).toBe(true);
+  });
+
+  it("쓰는 중 초안을 정리하면 늦게 끝난 저장이 기준선을 되돌리거나 레코드를 되살리지 않는다", async () => {
+    const { result, rerender, finish, finishers } = renderWithStore();
+    rerender({ value: "B" });
+    await act(async () => { void result.current.flushAutosave(); });
+    rerender({ value: "C" });
+    act(() => result.current.resetAutosave());
+    await finish();
+    expect(mocks.clearAutosaveDraft).toHaveBeenCalledOnce();
+    expect(result.current).toMatchObject({ settled: true, status: "idle", lastSavedAt: null });
+    await act(async () => { vi.advanceTimersByTime(autosaveDebounceMs * 2); });
+    expect(finishers).toHaveLength(0);
+    expect(mocks.writeAutosaveDraft).toHaveBeenCalledOnce();
+
+    rerender({ value: "D" });
+    await act(async () => { vi.advanceTimersByTime(autosaveDebounceMs); });
+    expect(mocks.writeAutosaveDraft).toHaveBeenLastCalledWith(expect.objectContaining({ value: "D" }), null);
+  });
+});

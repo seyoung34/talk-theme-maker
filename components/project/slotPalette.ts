@@ -1,7 +1,7 @@
 import { getContrastBackground, getMinimumContrastRatio, type ContrastContext } from "@/components/project/slotContrast";
 import { getDefaultColor, getResolvedColor } from "@/components/project/projectModel";
 import { autoMainPaletteCandidateId, autoToneCandidateId } from "@/lib/theme/autoColor";
-import { parseThemeColor, setThemeColorRgb, themeColorAlphaPercent, themeColorContrast } from "@/lib/theme/color";
+import { parseThemeColor, setThemeColorRgb, themeColorContrast } from "@/lib/theme/color";
 import {
   minimumIconContrast, minimumTextContrast, paletteStepCount, recommendForegroundColors, recommendSurfaceColors, resolvePaletteTone, themeColorToOklch,
   type PaletteFamilyId, type PaletteRecommendation, type PaletteTone,
@@ -66,10 +66,10 @@ function recommendForTone(slot: ThemeAssetSlot, tone: PaletteTone, context: Pale
   const slotClass = classify(slot.role, context);
   if (slotClass.kind === "surface") return { kind: "surface", ...recommendSurfaceColors(tone, isDarkSurface(slot, context)) };
   // 테두리는 일부러 옅게 비치는 선이라 투명도를 높이라고 하지 않는다.
-  const alphaPercent = slot.role === "main_body_cell_border_color" ? 100 : themeColorAlphaPercent(resolveColor(slot, context));
+  const alpha = slot.role === "main_body_cell_border_color" ? 1 : parseThemeColor(resolveColor(slot, context))?.alpha ?? 1;
   return {
     kind: slotClass.kind,
-    ...recommendForegroundColors({ tone, background: slotClass.background, minimumRatio: slotClass.minimumRatio, alphaPercent, vivid: slotClass.kind !== "text" }),
+    ...recommendForegroundColors({ tone, background: slotClass.background, minimumRatio: slotClass.minimumRatio, alpha, vivid: slotClass.kind !== "text" }),
   };
 }
 

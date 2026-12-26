@@ -389,8 +389,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     exitDestination: isAdminMode ? "/admin/templates" : "/template",
     // 자동 저장이 끝났거나 지금 저장하면 되는 편집은 묻지 않는다. 관리자 편집은 자동 저장이 없어 늘 묻는다.
     forceConfirm: exportExitGuardActive || (isAdminMode && hasUnsavedChanges),
-    autosaveSettled: session.autosaveSettled,
-    hasUnsavedChanges,
+    isAutosaveSettled: session.isAutosaveSettled,
     flushAutosave: session.flushAutosave,
     blockWhileMaterializationPending,
     hasPendingMaterializationReads,

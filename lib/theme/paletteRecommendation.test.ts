@@ -63,10 +63,21 @@ describe("바탕 위 색 추천", () => {
 
   it("투명도를 합성한 색으로 대비를 맞추고, 불가능하면 알린다", () => {
     const options = { tone: resolvePaletteTone("mint", "#000000"), background: "#FFFFFF", minimumRatio: 4.5 };
-    const translucent = recommendForegroundColors({ ...options, alphaPercent: 80 });
+    const translucent = recommendForegroundColors({ ...options, alpha: 0.8 });
     expect(translucent.alphaTooLow).toBeUndefined();
     for (const { color } of translucent.primary) expect(themeColorContrast(setThemeColorAlpha(color, 80), "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
-    expect(recommendForegroundColors({ ...options, alphaPercent: 10 }).alphaTooLow).toBe(true);
+    expect(recommendForegroundColors({ ...options, alpha: 0.1 }).alphaTooLow).toBe(true);
+  });
+
+  it("저장되는 알파 그대로 대비를 잰다(0x89는 54%로 반올림하면 통과로 보인다)", () => {
+    const background = "#FCFCFC";
+    const options = { tone: resolvePaletteTone("mono", "#000000"), background, minimumRatio: 4.5 };
+    expect(themeColorContrast("#8A000000", background)).toBeGreaterThanOrEqual(4.5);
+    expect(themeColorContrast("#89000000", background)).toBeLessThan(4.5);
+    expect(recommendForegroundColors({ ...options, alpha: 0x89 / 255 }).alphaTooLow).toBe(true);
+    const readable = recommendForegroundColors({ ...options, alpha: 0x8a / 255 });
+    expect(readable.alphaTooLow).toBeUndefined();
+    for (const { color } of readable.primary) expect(themeColorContrast(`#8A${color.slice(1)}`, background)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

@@ -1,4 +1,4 @@
-import { mixThemeColors, parseThemeColor, setThemeColorAlpha, themeColorContrast, themeColorRgbHex } from "@/lib/theme/color";
+import { mixThemeColors, parseThemeColor, themeColorContrast, themeColorRgbHex, withThemeColorAlpha } from "@/lib/theme/color";
 
 /**
  * OKLCH 기반 색 추천. 화면·저장소를 모르는 순수 함수만 둔다.
@@ -78,18 +78,18 @@ export type ForegroundOptions = {
   /** 대비 상대의 실제 색. 버튼·배지는 그 위에 놓이는 아이콘·글자색이다. */
   background: string;
   minimumRatio: number;
-  /** 이 슬롯의 현재 투명도(%). 합성된 색으로 대비를 잰다. */
-  alphaPercent?: number;
+  /** 이 슬롯이 그대로 간직하는 투명도(0~1, `parseThemeColor`의 값). 합성된 색으로 대비를 재므로 퍼센트로 반올림하면 안 된다. */
+  alpha?: number;
   /** 글자보다 면적이 커서 채도를 조금 더 준다. */
   vivid?: boolean;
 };
 
 /** 바탕 위에 놓이는 색(글자·아이콘·버튼) 추천. 돌려주는 색은 모두 `minimumRatio` 이상이다. */
-export function recommendForegroundColors({ tone, background, minimumRatio, alphaPercent = 100, vivid = false }: ForegroundOptions): PaletteRecommendation {
-  const contrastAt = (alpha: number) => (hex: string) => themeColorContrast(alpha >= 100 ? hex : setThemeColorAlpha(hex, alpha), background);
+export function recommendForegroundColors({ tone, background, minimumRatio, alpha = 1, vivid = false }: ForegroundOptions): PaletteRecommendation {
+  const contrastAt = (value: number) => (hex: string) => themeColorContrast(value >= 1 ? hex : withThemeColorAlpha(hex, value), background);
   const reach = (contrast: (hex: string) => number) => Math.max(contrast("#FFFFFF"), contrast("#000000"));
-  const alphaTooLow = alphaPercent < 100 && reach(contrastAt(alphaPercent)) < minimumRatio;
-  const contrast = contrastAt(alphaTooLow ? 100 : alphaPercent);
+  const alphaTooLow = alpha < 1 && reach(contrastAt(alpha)) < minimumRatio;
+  const contrast = contrastAt(alphaTooLow ? 1 : alpha);
   const lighter = contrast("#FFFFFF") >= contrast("#000000");
   const max = reach(contrast);
   const top = Math.max(minimumRatio, Math.min(13, max * 0.98));

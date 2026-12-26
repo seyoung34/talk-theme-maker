@@ -131,13 +131,20 @@ test.describe("모바일 편집기", () => {
     await page.getByRole("button", { name: "나만의 말풍선 만들기" }).click();
     await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeVisible();
     await expect(page.getByText("적용하면 지금 말풍선을 교체해요").first()).toBeVisible();
-    const preserved = await page.evaluate(async () => {
+    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "나만의 말풍선 만들기" })).toBeHidden();
+
+    // 저장본(`user-templates`)은 편집과 무관하게 그대로라 근거가 되지 않는다. 자동 맞춤이 덮지 않는 색을 하나 바꿔 자동 저장된 현재 초안을 읽는다.
+    await page.evaluate(() => (window as unknown as { __editorDebug: { setColorByRole: (role: string, value: string) => boolean } }).__editorDebug.setColorByRole("chat_send_button_color", "#123456"));
+    const readDraft = () => page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => { const r = indexedDB.open("kakaotalk-theme-maker"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-      const record = await new Promise<{ bubbleDesigns: { bubble_me_1: { familyId: string } } }>((resolve, reject) => { const r = db.transaction("user-templates").objectStore("user-templates").get("engine-test"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      const record = await new Promise<{ draft: { colors: Record<string, string>; uploads: Record<string, unknown[]>; bubbleDesigns: Record<string, { familyId: string }> } } | undefined>((resolve, reject) => { const r = db.transaction("editor-autosave-drafts").objectStore("editor-autosave-drafts").get("editor-autosave:user"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
       db.close();
-      return record.bubbleDesigns.bubble_me_1.familyId;
+      if (!record) return null;
+      const { colors, uploads, bubbleDesigns } = record.draft;
+      return { edited: Object.values(colors).includes("#123456"), uploads: Object.values(uploads).flat().length, designs: Object.values(bubbleDesigns).map((design) => design.familyId) };
     });
-    expect(preserved).toBe("engine-test");
+    await expect.poll(readDraft, { timeout: 20_000 }).toEqual({ edited: true, uploads: 0, designs: ["engine-test"] });
   });
   for (const width of [320, 412]) {
     test(`${width}px 색상 팝오버가 화면 안에 열리고 Escape로 닫힌다`, async ({ page }) => {

@@ -61,6 +61,18 @@ describe("역할별 추천", () => {
   });
 });
 
+it("슬롯에 남는 알파 바이트 그대로 읽기 어려운지 판단한다", () => {
+  const base = contextOf("android", "light");
+  const title = slotOf(base, "main_title_color");
+  const at = (alpha: string) => {
+    const context = { ...base, colors: { ...base.colors, [slotOf(base, "main_background_color").id]: "#FCFCFC", [title.id]: `#${alpha}000000` } };
+    expect(getContrastBackground(title.role, context).color).toBe("#FCFCFC");
+    return recommendSlotColors(title, "mono", "#000000", context);
+  };
+  expect(at("89").alphaTooLow).toBe(true);
+  expect(at("8A").alphaTooLow).toBeUndefined();
+});
+
 describe("테마 전체 톤", () => {
   it.each(platforms.flatMap((platform) => modes.flatMap((mode) => families.map((family) => [platform, mode, family] as const))))("%s %s %s: 배경 톤을 고르면 자동 색이 모두 읽힌다", (platform, mode, family) => {
     const context = contextOf(platform, mode);
