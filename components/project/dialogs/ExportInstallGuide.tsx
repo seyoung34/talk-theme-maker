@@ -2,6 +2,7 @@
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { savedThemeMessage } from "@/lib/runtime/appChannel";
 
+import { androidInstallNotice, installGuideHref } from "@/lib/guide/install";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ExternalLink, FileDown, ShieldAlert, Smartphone } from "lucide-react";
@@ -26,7 +27,7 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
   {
     code: "download_location",
     label: "다운로드 위치 못 찾음",
-    help: "Safari는 주소창 옆 ‘⋯’ → 다운로드, Android는 ‘내 파일 > 다운로드’ 폴더를 확인해 주세요. 인앱 브라우저에서 안 보이면 마이페이지에서 7일 내 무료로 다시 받을 수 있어요.",
+    help: "Safari는 ‘다운로드’ 목록, Android는 ‘내 파일 > 다운로드’ 폴더를 확인해 주세요. 인앱 브라우저에서 안 보이면 마이페이지 → 최근 테마 파일에서 완료 후 최대 7일간 무료로 다시 받을 수 있어요.",
     linkHref: () => "/account#exports",
     linkLabel: "마이페이지에서 무료로 다시 받기",
   },
@@ -34,15 +35,15 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
     code: "share_target",
     label: "공유 대상 없음",
     help: "파일 화면의 공유 시트에서 ‘카카오톡’을 찾아 주세요. 목록에 없다면 기기 ‘파일’ 앱에 먼저 저장한 뒤 카카오톡으로 열어보세요.",
-    linkHref: (platform) => `/guide?platform=${platform}`,
+    linkHref: installGuideHref,
     linkLabel: "상세 적용 가이드 열기",
     openInNewTab: true,
   },
   {
     code: "security_warning",
     label: "보안 경고",
-    help: "외부 APK 설치 시 기기별 보안 확인이 표시될 수 있어요. 출처와 파일 이름을 확인하고, 계속 차단되면 무리하게 진행하지 말고 설치를 중단한 뒤 가이드나 지원 안내를 확인해 주세요.",
-    linkHref: (platform) => `/guide?platform=${platform}`,
+    help: androidInstallNotice,
+    linkHref: installGuideHref,
     linkLabel: "보안·설치 안내 보기",
     openInNewTab: true,
   },
@@ -57,7 +58,7 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
     code: "visual_mismatch",
     label: "모양이 다름",
     help: "미리보기와 실제 기기 표시가 다를 수 있어요. OS·카카오톡 버전을 확인하고 가이드의 문제 해결 항목을 살펴보거나 편집 화면에서 해당 요소만 다시 조정해 보세요.",
-    linkHref: (platform) => `/guide?platform=${platform}`,
+    linkHref: installGuideHref,
     linkLabel: "문제 해결 가이드 보기",
     openInNewTab: true,
   },
@@ -68,7 +69,7 @@ const OK_CLOSE_DELAY_MS = 900;
 function getInstallSteps(result: ExportDownloadResult): string[] {
   if (result.platform === "ios") {
     return [
-      "브라우저 다운로드 목록 열기 (Safari 주소창 옆 ‘⋯’ → 다운로드)",
+      "브라우저 다운로드 목록 열기 (예: Safari의 ‘다운로드’)",
       `${result.fileName} 파일 공유하기`,
       "카카오톡 ‘나에게’로 보내기",
       "대화방에서 파일을 터치해 테마 적용하기",
@@ -231,8 +232,7 @@ function WebExportInstallGuide({
         <div className="flex items-start gap-2.5 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-3.5 py-3 text-xs leading-5 text-[var(--tt-ink-soft)]">
           <ShieldAlert size={15} className="mt-0.5 shrink-0 text-[var(--tt-ink)]" aria-hidden="true" />
           <p className="min-w-0 break-words">
-            Android에서는 외부 앱(.apk) 설치 시 기기별 보안 확인이 표시될 수 있어요. 출처와 파일 이름을 먼저 확인하고,
-            보안 경고가 차단되면 설치를 중단한 뒤 파일 출처나 공식 안내를 확인해 주세요. 설치된 테마는 별도 앱으로 추가됩니다.
+            {androidInstallNotice} 설치된 테마는 별도 앱으로 추가돼요.
           </p>
         </div>
       ) : null}
@@ -275,13 +275,13 @@ function WebExportInstallGuide({
           <Link href={handoffPath} className="font-semibold text-[var(--tt-ink)] underline underline-offset-2">
             마이페이지 내보내기 이력
           </Link>
-          에서 <strong className="font-semibold text-[var(--tt-ink-soft)]">7일 내 무료 재다운로드</strong>가 가능해요.
+          에서 <strong className="font-semibold text-[var(--tt-ink-soft)]">완료 후 최대 7일 내 무료 재다운로드</strong>가 가능해요.
         </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
-          href={`/guide?platform=${result.platform}`}
+          href={installGuideHref(result.platform)}
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => trackAnalyticsEvent("install_help_requested", { platform: result.platform })}
