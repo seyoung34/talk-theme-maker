@@ -5,7 +5,6 @@ import { X } from "lucide-react";
 import { useRef } from "react";
 import { useAppBack } from "@/components/runtime/useAppBack";
 import type { AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
-import type { ParticleSource } from "./promptParticles";
 
 function styleDescription(id: string) {
   switch (id) {
@@ -33,7 +32,7 @@ export default function AiTemplateModal({ template, trigger, onClose, onUse }: {
   template: AiPromptTemplate;
   trigger: HTMLButtonElement;
   onClose: () => void;
-  onUse: (source: ParticleSource) => void;
+  onUse: (source: DOMRect) => void;
 }) {
   const preview = useRef<HTMLImageElement>(null);
   const applying = useRef(false);
@@ -54,7 +53,7 @@ export default function AiTemplateModal({ template, trigger, onClose, onUse }: {
             <Dialog.Close aria-label="닫기" className="grid size-11 place-items-center rounded-full hover:bg-tt-surface-quiet"><X size={20} /></Dialog.Close>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img ref={preview} src={template.thumbnail} alt={`${template.title} 스타일 미리보기`} className="mx-auto aspect-square max-h-[36dvh] w-full rounded-tt-control object-contain" />
+          <img ref={preview} src={template.thumbnail} alt={`${template.title} 스타일 미리보기`} className="mx-auto aspect-square w-full max-w-[36dvh] rounded-tt-control object-cover" />
           <Dialog.Description className="text-sm leading-6">
             {styleDescription(template.styleTemplateId ?? template.id)}
           </Dialog.Description>
@@ -62,7 +61,7 @@ export default function AiTemplateModal({ template, trigger, onClose, onUse }: {
             const image = preview.current;
             if (!image) return;
             applying.current = true;
-            onUse({ image, rect: image.getBoundingClientRect() });
+            onUse(image.getBoundingClientRect());
           }}>이 스타일 사용하기</button>
         </Dialog.Content>
       </Dialog.Portal>
