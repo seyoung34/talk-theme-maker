@@ -29,6 +29,27 @@ it("merges background color into one selected image row", () => {
   expect(screen.getByRole("button", { name: /채팅방 배경.*색상.*#123456/ })).toHaveAttribute("aria-pressed", "true");
 });
 
+it("hides each rail independently after its last scroll even while hovered", () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = renderRail(slots);
+    const [groups, list] = container.querySelectorAll(".tt-rail-scroll");
+    fireEvent.mouseEnter(list);
+    expect(list).not.toHaveClass("tt-scrollbar-visible");
+    fireEvent.scroll(groups);
+    fireEvent.scroll(list);
+    vi.advanceTimersByTime(500);
+    fireEvent.scroll(list);
+    vi.advanceTimersByTime(350);
+    expect(groups).not.toHaveClass("tt-scrollbar-visible");
+    expect(list).toHaveClass("tt-scrollbar-visible");
+    vi.advanceTimersByTime(500);
+    expect(list).not.toHaveClass("tt-scrollbar-visible");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 function renderRail(allSlots: typeof slots, compatibilitySlots = [] as typeof slots) {
   return render(
     <ProjectGroupRail

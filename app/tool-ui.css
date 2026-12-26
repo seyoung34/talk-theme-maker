@@ -386,6 +386,15 @@
   .tt-edit-scroll, .tt-edit-scroll * { scrollbar-width: thin !important; scrollbar-color: transparent transparent !important; }
   .tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active { scrollbar-color: var(--tt-ink-muted) transparent !important; }
 }
+/* Keep the rail gutter fixed even while the pointer rests over an idle rail. */
+.tt-edit-scroll .tt-rail-scroll { --tt-scroll-thumb: transparent; }
+.tt-edit-scroll .tt-rail-scroll.tt-scrollbar-visible {
+  --tt-scroll-thumb: color-mix(in srgb, var(--tt-ink-muted) 65%, transparent);
+}
+.tt-edit-scroll .tt-rail-scroll::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
+@supports (-moz-appearance: none) {
+  .tt-edit-scroll .tt-rail-scroll { scrollbar-color: var(--tt-scroll-thumb) transparent !important; }
+}
 .tt-thin-scroll {
   scrollbar-gutter: stable;
 }

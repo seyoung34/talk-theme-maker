@@ -16,16 +16,15 @@ import {
   summarizeJobProgress
 } from "@/lib/theme/engineResult/client";
 import { MAX_REFERENCES } from "@/lib/theme/engineResult/referenceLimits";
+import { useScrollbarActivity } from "./useScrollbarActivity";
 import {
-  useCallback,
   useEffect,
   useId,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
-  type KeyboardEvent,
-  type UIEvent
+  type KeyboardEvent
 } from "react";
 
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
@@ -47,28 +46,6 @@ import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { AiResultGallery, AssetPreviewDialog, type ImagePreview } from "./ai/AiResultGallery";
 
 import { AI_GENERATION_QUALITY } from "./aiQuality";
-
-const SCROLLBAR_IDLE_MS = 850;
-
-function useScrollbarActivity() {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  return useCallback((event: UIEvent<HTMLElement>) => {
-    const element = event.currentTarget;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    element.classList.add("tt-scrollbar-visible");
-    timerRef.current = setTimeout(() => {
-      element.classList.remove("tt-scrollbar-visible");
-      timerRef.current = null;
-    }, SCROLLBAR_IDLE_MS);
-  }, []);
-}
 
 export type AiSidePanelProps = {
   analyticsVisible?: boolean;
