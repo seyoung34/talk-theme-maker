@@ -447,7 +447,7 @@
  * phoneTransition.ts then fades it out over the real controls.
  */
 /* 100vw: the page being left may show a classic scrollbar that /edit does not have, which would shift the measured phone slot. */
-[data-phone-transition-scrim] { position: absolute; inset: 0 auto 0 0; width: 100vw; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 240ms ease-out; }
+[data-phone-transition-scrim] { position: absolute; inset: 0 auto 0 0; width: 100vw; background: var(--tt-canvas); will-change: opacity; animation: tt-phone-scrim-in 360ms ease-out; }
 /* The travelling phone lands here, so the placeholder would be a second phone. */
 html[data-phone-transition] [data-editor-skeleton-phone] { visibility: hidden; }
 @keyframes tt-phone-scrim-in { from { opacity: 0; } }

@@ -1,6 +1,7 @@
 import type { BubbleEditState } from "@/lib/theme/project/state";
 import { getResolvedAssetUrl, getResolvedColor, getSelectedCandidate, getSelectedSharedSlotEntry, isImageSlotDisabled } from "@/lib/theme/project/state";
 import { getPreviewColorRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
+import { withThemeColorAlpha } from "@/lib/theme/color";
 import { getThemeAssetSignedUrls } from "@/lib/theme/remoteAssets";
 import { previewUrlOf } from "@/lib/theme/assetCatalog/previewUrl";
 import type { RemoteSlotUploads, SystemTemplateSummary } from "@/lib/theme/systemTemplates/types";
@@ -63,9 +64,13 @@ export type TemplatePreviewVisual = {
   mainHeaderColor: string;
   mainHeaderForegroundColor: string;
   bodyCellColor: string;
-  // 리치 목업 텍스트 색상
+  // 리치 목업 텍스트 색상. 편집기(`ThemeScreensPreview`)와 같은 자리에 같은 role을 쓴다.
+  /** 이름(프로필·친구·채팅방). */
   titleColor: string;
+  /** 친구 목록의 상태 메시지. */
   descriptionColor: string;
+  /** 채팅 목록의 마지막 메시지와 시각. */
+  paragraphColor: string;
   sectionTitleColor: string;
   bodyCellBorderColor: string;
   unreadColor: string;
@@ -76,6 +81,11 @@ export type TemplatePreviewVisual = {
   // 하단 탭바 아이콘 (모달 상세에서만 채워짐)
   tabIcons?: TabIconUrls;
 };
+
+/** iOS 헤더에는 배경 슬롯이 없어 메인 배경이 비친다. 템플릿 기본색을 칠하면 편집기에 없는 띠가 생긴다. */
+export function resolvePreviewHeaderColor(platform: ThemePlatform, resolveAndroid: () => string) {
+  return platform === "ios" ? "transparent" : resolveAndroid();
+}
 
 /** 채팅방 입력바의 색. 이름은 `ChatroomInputBarV2`의 prop과 같다. */
 export type ChatInputColors = {
@@ -268,13 +278,14 @@ export function createSystemTemplatePreviewVisual({
     friendBubbleFlipX2: summary.previewMetadata.bubbles?.friendBubble2?.flipX,
     chatInput: resolveChatInputColors((role, fallback) => resolveColor(slots, role, summary, templateId, template, fallback), platform, template),
     profileImage: resolveImage(slots, "profile_image_1", summary, templateId, template, signedUrls),
-    mainHeaderColor: resolveColor(slots, "main_header_color", summary, templateId, template, template.defaults.mainHeader),
+    mainHeaderColor: resolvePreviewHeaderColor(platform, () => resolveColor(slots, "main_header_color", summary, templateId, template, template.defaults.mainHeader)),
     mainHeaderForegroundColor: resolveColor(slots, "main_header_foreground_color", summary, templateId, template, template.defaults.mainTitle),
     bodyCellColor: resolveColor(slots, "main_body_cell_color", summary, templateId, template, template.defaults.mainBackground),
     titleColor: resolveColor(slots, "main_title_color", summary, templateId, template, template.defaults.mainTitle),
     descriptionColor: resolveColor(slots, "main_description_color", summary, templateId, template, template.defaults.mainBody),
+    paragraphColor: resolveColor(slots, "tab_paragraph_color", summary, templateId, template, template.defaults.mainBody),
     sectionTitleColor: resolveColor(slots, "main_section_title_color", summary, templateId, template, template.defaults.mainTitle),
-    bodyCellBorderColor: resolveColor(slots, "main_body_cell_border_color", summary, templateId, template, template.defaults.mainBody),
+    bodyCellBorderColor: resolveColor(slots, "main_body_cell_border_color", summary, templateId, template, withThemeColorAlpha(template.defaults.mainTitle, 0.2)),
     unreadColor: resolveColor(slots, "chat_unread_count_color", summary, templateId, template, template.accent),
     profileImage2: resolveImage(slots, "profile_image_2", summary, templateId, template, signedUrls),
     profileImage3: resolveImage(slots, "profile_image_3", summary, templateId, template, signedUrls),

@@ -75,7 +75,7 @@ afterEach(() => {
 
 /** 준비 신호 뒤 조용한 프레임 두 번. */
 const settle = () => vi.advanceTimersByTime(48);
-const land = () => { vi.advanceTimersByTime(600); animations[0].onfinish!(); };
+const land = () => { vi.advanceTimersByTime(620); animations[0].onfinish!(); };
 const modalRect = new DOMRect(595, 150, 249, 540);
 function start(options: Partial<Parameters<typeof beginPhoneTransition>[0]> = {}) {
   const view = render(<PhoneTransitionHost />);
@@ -107,8 +107,8 @@ describe("PhoneTransitionHost", () => {
   });
 
   it.each([
-    ["아직 받지 못한 이미지", (source: HTMLElement) => { const image = document.createElement("img"); Object.defineProperty(image, "complete", { value: false }); source.append(image); }],
-    ["받지 못한 이미지", (source: HTMLElement) => { const image = document.createElement("img"); Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 0 } }); source.append(image); }],
+    ["아직 받지 못한 화면 이미지", (source: HTMLElement) => { const image = document.createElement("img"); Object.defineProperty(image, "complete", { value: false }); image.getBoundingClientRect = () => modalRect; source.append(image); }],
+    ["받지 못한 화면 이미지", (source: HTMLElement) => { const image = document.createElement("img"); Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 0 } }); image.getBoundingClientRect = () => modalRect; source.append(image); }],
     ["복사할 수 없는 캔버스", () => { vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null); }],
   ])("%s가 있으면 가짜 폰을 만들지 않는다", (_name, spoil) => {
     render(<PhoneTransitionHost />);
@@ -118,11 +118,23 @@ describe("PhoneTransitionHost", () => {
     expectClean(source);
   });
 
+  it("아이콘 하나를 받지 못했으면 그 자리만 비우고 떠난다", () => {
+    render(<PhoneTransitionHost />);
+    const source = phone(modalRect);
+    const image = document.createElement("img");
+    Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 0 } });
+    image.getBoundingClientRect = () => new DOMRect(600, 600, 20, 20);
+    source.append(image);
+    expect(beginPhoneTransition({ frame: source })).toBe(true);
+    expect(box()!.querySelector("img")!.style.visibility).toBe("hidden");
+    expect(image.style.visibility).toBe("");
+  });
+
   it("누르는 즉시 편집기 준비 화면의 폰 자리로 떠난다", () => {
     start();
     expect(getPhoneTransitionState()).toBe("flying");
     expect(animations).toHaveLength(1);
-    expect(animations[0].options).toMatchObject({ duration: 600, easing: "cubic-bezier(.22,1,.36,1)" });
+    expect(animations[0].options).toMatchObject({ duration: 620, easing: "cubic-bezier(.33,1,.68,1)" });
     expect(animations[0].keyframes[0].transform).toBe(flipTransform(modalRect, editorRect));
     expect(box()!.style).toMatchObject({ left: "900px", top: "100px", width: "332px", height: "720px" });
     expect(scrim()!.querySelector("[data-editor-skeleton]")).not.toBeNull();
@@ -185,7 +197,7 @@ describe("PhoneTransitionHost", () => {
     expect(box()!.style.left).toBe("595px");
     arrivePhoneTransition(editor().frame, same);
     settle();
-    expect(animations[1].options.duration).toBe(600);
+    expect(animations[1].options.duration).toBe(620);
     expect(animations[1].keyframes[0].transform).toBe(flipTransform(modalRect, editorRect));
   });
 
@@ -403,7 +415,7 @@ describe("PhoneTransitionHost", () => {
     vi.advanceTimersByTime(100);
     window.dispatchEvent(new Event("resize"));
     expect(animations[0].cancel).toHaveBeenCalled();
-    expect(animations[2].options.duration).toBe(452);
+    expect(animations[2].options.duration).toBe(472);
     expect(animations[2].keyframes[0].transform).toBe(flipTransform(new DOMRect(700, 120, 280, 607), new DOMRect(800, 100, 332, 720)));
     expect(getPhoneTransitionState()).toBe("arriving");
     frame.getBoundingClientRect = () => new DOMRect(810, 100, 332, 720);

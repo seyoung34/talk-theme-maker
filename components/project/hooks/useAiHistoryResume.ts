@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clearUrlAiJobId } from "@/components/project/aiJobUrl";
-import { downloadAiJobResult } from "@/lib/theme/engineResult/client";
+import { openAiResume } from "@/components/project/aiResumeLoader";
 import { readAiThread, type AiThreadEntry } from "@/lib/theme/engineResult/aiProject";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { AiRestoreSession } from "./useAiJob";
@@ -42,24 +42,7 @@ export function useAiHistoryResume({
     const { signal } = controller;
     void (async () => {
       try {
-        // 상세 확인과 매니페스트를 함께 시작하고, 파일은 상세 확인을 통과한 뒤에만 받는다.
-        const gate = (async () => {
-          const res = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/detail`, { cache: "no-store", signal });
-          if (!res.ok) throw new Error("AI job detail unavailable");
-          const detail = await res.json();
-          if (cancelled || detail.cleanupState === "deleted" || detail.engineJobId !== jobId) throw new Error("AI job is no longer available");
-          return detail;
-        })();
-        const platformNow = current.current.platform;
-        const download = downloadAiJobResult(jobId, {
-          signal,
-          beforeFiles: () => gate,
-          ...(session ? { onFile: session.onFile } : {}),
-          ...(platformNow ? { priorityPlatform: platformNow } : {}),
-        });
-        download.catch(() => { /* 아래에서 처리한다. */ });
-        const detail = await gate;
-        const result = await download;
+        const { detail, result } = await openAiResume(jobId, { signal, platform: current.current.platform, onFile: session?.onFile });
         if (cancelled) return;
         session?.done(result);
         const outcome = await current.current.apply(result.manifest, result.files, { prompt: detail.concept, thread: readAiThread(detail.thread) });

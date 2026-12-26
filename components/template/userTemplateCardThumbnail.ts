@@ -1,5 +1,6 @@
 import { getMissingRemoteUploadSlotIds } from "@/components/project/projectImporterHelpers";
 import { preparePersonalPreviewUploads } from "@/components/template/personalPreviewUploads";
+import { withEditorColors, type PreviewRecord } from "@/components/template/userTemplateVisual";
 import { openThumbnail, type ThumbnailTicket } from "@/lib/theme/preview/thumbnailStore";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { generateSystemTemplateThumbnail } from "@/lib/theme/systemTemplates/thumbnail";
@@ -20,7 +21,7 @@ export function openUserTemplateThumbnail(record: Pick<UserTemplateRecord, "id" 
 const baking = new Map<string, Promise<Blob | null>>();
 
 /** 캐시에 없는 저장본을 굽고 저장한다. 원격 이미지는 이때만 복원한다. */
-export function bakeUserTemplateThumbnail(record: UserTemplateRecord, ticket: ThumbnailTicket, remoteUploadRefs: RemoteSlotUploads = {}): Promise<Blob | null> {
+export function bakeUserTemplateThumbnail(record: PreviewRecord, ticket: ThumbnailTicket, remoteUploadRefs: RemoteSlotUploads = {}): Promise<Blob | null> {
   const key = `${record.id}|${record.updatedAt}`;
   const active = baking.get(key);
   if (active) return active;
@@ -36,7 +37,8 @@ export function bakeUserTemplateThumbnail(record: UserTemplateRecord, ticket: Th
 }
 
 /** `complete`가 false면 고른 이미지 중 그리지 못한 것이 있다. */
-export async function renderRecordThumbnail(record: UserTemplateRecord): Promise<{ blob: Blob | null; complete: boolean }> {
+export async function renderRecordThumbnail(source: PreviewRecord): Promise<{ blob: Blob | null; complete: boolean }> {
+  const record = await withEditorColors(source);
   let complete = true;
   const blob = await generateSystemTemplateThumbnail({
     baseTemplateId: record.templateId,

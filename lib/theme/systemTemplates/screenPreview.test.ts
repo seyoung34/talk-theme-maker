@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findUnsignedPreviewAssets, generatePreviewScreens } from "@/lib/theme/systemTemplates/screenPreview";
 import { createRecordPreviewVisual, emptyPreviewRecord } from "@/components/template/userTemplateVisual";
+import { chatListPreviewRows, friendBirthdayRows } from "@/lib/theme/systemTemplates/previewScreenData";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 
 const background = "system-templates/x/main-background.png";
@@ -77,6 +78,7 @@ describe("구운 화면의 고정 요소", () => {
       profileImage: undefined, profileImage2: undefined, profileImage3: undefined, tabIcons: {},
       myBubbleImage: undefined, myBubbleImage2: undefined, friendBubbleImage: undefined, friendBubbleImage2: undefined,
       chatBackgroundColor: "#111111",
+      titleColor: "#a00001", descriptionColor: "#a00002", paragraphColor: "#a00003", sectionTitleColor: "#a00004",
     };
     expect(Object.keys(await generatePreviewScreens(visual))).toHaveLength(4);
 
@@ -87,6 +89,10 @@ describe("구운 화면의 고정 요소", () => {
     expect(texts.find(({ text }) => text === "채팅방")).toMatchObject({ color: "#FFFFFF" });
     expect(texts.some(({ text }) => text === "사용자 입력")).toBe(true);
     expect(texts.some(({ text }) => text === "762")).toBe(platform === "ios");
+    // 이름은 제목, 상태 메시지는 설명, 채팅 목록의 메시지·시각은 본문 색이다(편집기와 같다).
+    const colorOf = (text: string) => texts.find((entry) => entry.text === text)?.color;
+    expect([colorOf("수아"), colorOf(friendBirthdayRows[0].sub), colorOf("생일인 친구 4")]).toEqual(["#a00001", "#a00002", "#a00004"]);
+    expect([colorOf(chatListPreviewRows[0].name), colorOf(chatListPreviewRows[0].message), colorOf(chatListPreviewRows[0].time)]).toEqual(["#a00001", "#a00003", "#a00003"]);
     const first = texts.find(({ text }) => text === "오늘 저녁 뭐 먹지 ㅋㅋ")!;
     const last = texts.find(({ text }) => text === "6시에 보자!")!;
     expect(first.y).toBeGreaterThan(60);

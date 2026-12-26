@@ -144,6 +144,21 @@ test.describe("AI 이력에서 시작", () => {
     await expect(page.getByRole("heading", { name: resumeHeading })).toHaveCount(0);
   });
 
+  test("불러오는 동안에는 교체 안내가 로딩 안내와 겹치지 않고, 끝난 뒤에 보인다", async ({ page }) => {
+    await makeRecentWork(page);
+    let release = () => {};
+    await mockAiJobs(page, { hold: new Promise<void>((resolve) => { release = resolve; }) });
+    await page.goto(`/edit?aiJob=${jobId}`);
+    await page.getByRole("button", { name: "새 테마로 시작" }).click();
+    await expect(page.getByText("AI 테마를 불러오는 중이에요.").first()).toBeVisible();
+    await page.waitForTimeout(500);
+    const replaceNotice = page.getByText("기존 최근 작업이 새 작업으로 교체됩니다.", { exact: false });
+    await expect(replaceNotice).toHaveCount(0);
+    release();
+    await expect(replaceNotice).toBeVisible();
+    await expect(page.locator(".tt-editor-loading-status")).toHaveCount(0);
+  });
+
   for (const viewport of [{ name: "desktop", width: 1280, height: 720 }, { name: "mobile", width: 390, height: 844 }]) {
     test(`갤러리 카드는 완료된 작업만 합성 썸네일로 보이고 모달에서 이어서 편집한다 (${viewport.name})`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -165,6 +180,7 @@ test.describe("AI 이력에서 시작", () => {
       await dialog.getByRole("button", { name: "이어서 편집" }).click();
       await expect(page).toHaveURL(/\/edit$/);
       await expect(page.getByRole("button", { name: "편집 종료" })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => performance.getEntriesByType("mark").map((entry) => entry.name).filter((name) => name.startsWith("tt-phone-transition-")).join())).toMatch(/^tt-phone-transition-flying,.*tt-phone-transition-revealed,tt-phone-transition-disposed$/);
       await shot("editor");
     });
   }

@@ -6,7 +6,7 @@ import { clearThumbnails } from "@/lib/theme/preview/thumbnailStore";
 const downloadAiJobResult = vi.hoisted(() => vi.fn(async () => ({ manifest: {}, files: new Map() })));
 const generateSystemTemplateThumbnail = vi.hoisted(() => vi.fn(async () => new Blob(["baked"])));
 vi.mock("@/lib/theme/engineResult/client", () => ({ downloadAiJobResult }));
-vi.mock("@/lib/theme/engineResult/applyToEditor", () => ({ assembleEngineResultForEditor: async () => ({ ok: true, platformView: { uploads: {}, colors: {}, candidateSelections: {} } }) }));
+vi.mock("@/lib/theme/engineResult/applyToEditor", () => ({ assembleEngineResultForEditor: async () => ({ ok: true, roleDraft: {}, platformView: { uploads: {}, colors: {}, candidateSelections: {} } }) }));
 vi.mock("@/lib/theme/systemTemplates/thumbnail", () => ({ generateSystemTemplateThumbnail }));
 import { getAiHistoryThumbnailSource, openAiHistoryRecord } from "./aiHistoryRecord";
 

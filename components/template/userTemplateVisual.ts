@@ -1,13 +1,24 @@
+import { resolveEditorColors } from "@/components/project/autoColorRecommendations";
+import { withThemeColorAlpha } from "@/lib/theme/color";
 import { resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import type { EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { getResolvedAssetUrl, getResolvedColor, getSelectedCandidate, getSelectedUpload } from "@/lib/theme/project/state";
 import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
-import { buildTabIconUrls, resolveChatInputColors, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
+import { buildTabIconUrls, resolveChatInputColors, resolvePreviewHeaderColor, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import { getThemeSlots, themeTemplates, type ThemeAssetSlot, type ThemeTemplate } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
+import type { ThemeMode } from "@/lib/theme/themeMode";
 import type { UserTemplateRecord } from "@/lib/theme/userTemplates";
 
 /** 내 템플릿·최근 작업·AI 이력을 갤러리 모달이 그리는 값으로 바꾼다. */
+
+/** 저장하지 않는 미리보기용 레코드. 최상위에 `themeMode`가 없는 내 템플릿은 `roleDraft`에서 읽는다. */
+export type PreviewRecord = UserTemplateRecord & { themeMode?: ThemeMode; /** 저장본이 아니라 방금 조립한 AI 결과다. */ isFreshResult?: boolean };
+
+/** 저장된 색 대신 편집기가 보여 줄 색을 담은 사본. 이미지를 복원한 뒤에 부른다(자동 색상이 이미지에서 나온다). */
+export async function withEditorColors(record: PreviewRecord): Promise<PreviewRecord> {
+  return { ...record, ...await resolveEditorColors({ ...record, themeMode: record.themeMode ?? record.roleDraft?.themeMode }) };
+}
 
 export function createUserTemplatePreviewUrls(record: UserTemplateRecord) {
   const urls: Record<string, string> = {};
@@ -29,7 +40,7 @@ export function releasePreviewUrls(urls: Record<string, string> | undefined) {
   Object.values(urls ?? {}).forEach(releaseSharedImageUrl);
 }
 
-export function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserTemplateRecord {
+export function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): PreviewRecord {
   return {
     id: record.id,
     name: "최근 작업",
@@ -50,6 +61,7 @@ export function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): UserT
     bubbleBodyStyle: record.draft.bubbleBodyStyle,
     bubbleDesigns: record.draft.bubbleDesigns,
     bubbleDecorationSources: record.draft.bubbleDecorationSources,
+    themeMode: record.draft.themeMode ?? record.roleDraft?.themeMode,
   };
 }
 
@@ -99,13 +111,14 @@ function createUserTemplatePreviewVisual(record: UserTemplateRecord, template: T
     ...bubblePreviewFields("bubble_you_2", "friendBubble", "2"),
     chatInput: resolveChatInputColors((role, fallback) => resolveUserTemplateColor(slots, role, record, template, fallback), record.platform, template),
     profileImage: resolveUserTemplateImage(slots, "profile_image_1", record, templateId, template, uploadPreviewUrls),
-    mainHeaderColor: resolveUserTemplateColor(slots, "main_header_color", record, template, template.defaults.mainHeader),
+    mainHeaderColor: resolvePreviewHeaderColor(record.platform, () => resolveUserTemplateColor(slots, "main_header_color", record, template, template.defaults.mainHeader)),
     mainHeaderForegroundColor: resolveUserTemplateColor(slots, "main_header_foreground_color", record, template, template.defaults.mainTitle),
     bodyCellColor: resolveUserTemplateColor(slots, "main_body_cell_color", record, template, template.defaults.mainBackground),
     titleColor: resolveUserTemplateColor(slots, "main_title_color", record, template, template.defaults.mainTitle),
     descriptionColor: resolveUserTemplateColor(slots, "main_description_color", record, template, template.defaults.mainBody),
+    paragraphColor: resolveUserTemplateColor(slots, "tab_paragraph_color", record, template, template.defaults.mainBody),
     sectionTitleColor: resolveUserTemplateColor(slots, "main_section_title_color", record, template, template.defaults.mainTitle),
-    bodyCellBorderColor: resolveUserTemplateColor(slots, "main_body_cell_border_color", record, template, template.defaults.mainBody),
+    bodyCellBorderColor: resolveUserTemplateColor(slots, "main_body_cell_border_color", record, template, withThemeColorAlpha(template.defaults.mainTitle, 0.2)),
     unreadColor: resolveUserTemplateColor(slots, "chat_unread_count_color", record, template, template.accent),
     profileImage2: resolveUserTemplateImage(slots, "profile_image_2", record, templateId, template, uploadPreviewUrls),
     profileImage3: resolveUserTemplateImage(slots, "profile_image_3", record, templateId, template, uploadPreviewUrls),

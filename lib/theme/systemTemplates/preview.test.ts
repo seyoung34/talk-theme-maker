@@ -18,6 +18,7 @@ function visual(overrides: Partial<TemplatePreviewVisual> = {}): TemplatePreview
     mainHeaderForegroundColor: "#000000",
     bodyCellColor: "#ffffff",
     titleColor: "#000000",
+    paragraphColor: "#000000",
     descriptionColor: "#000000",
     sectionTitleColor: "#000000",
     bodyCellBorderColor: "#eeeeee",
