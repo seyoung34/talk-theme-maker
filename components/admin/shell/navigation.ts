@@ -54,6 +54,7 @@ export const adminConsoleNavGroups: AdminConsoleNavGroup[] = [
       { href: "/admin/analytics", label: "분석", icon: "analytics" },
       { href: "/admin/ai", label: "AI 관제", icon: "exports" },
       { href: "/admin/exports", label: "Export 진단", icon: "exports", badge: "staleExports" },
+      { href: "/admin/export-history", label: "최근 Export", icon: "exports" },
     ],
   },
 ];
