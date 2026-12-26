@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollbarActivity } from "./useScrollbarActivity";
 import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, Info, SlidersHorizontal } from "lucide-react";
@@ -59,6 +60,8 @@ export function ProjectGroupRail({
   onSelectSlot: (slot: ThemeAssetSlot) => void;
   variant?: "panel" | "sheet";
 }) {
+  const onGroupScroll = useScrollbarActivity();
+  const onSlotScroll = useScrollbarActivity();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [compatibilityOpen, setCompatibilityOpen] = useState(false);
   const uploadPreviewUrls = useSharedUploadPreviewUrls(uploads);
@@ -83,7 +86,7 @@ export function ProjectGroupRail({
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
     <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-4 overflow-hidden p-tt-2 md:max-h-none"}>
-        <div className={`relative flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
+        <div onScroll={onGroupScroll} className={`tt-rail-scroll relative flex min-w-0 gap-2 overflow-x-auto pb-1 ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
           {variant === "panel" ? <SelectionIndicator preset="calm" activeKey={activeGroup} className="tt-group-indicator rounded-xl" /> : null}
           {groups.map((group) => (
             <button
@@ -99,7 +102,7 @@ export function ProjectGroupRail({
           ))}
         </div>
         <div className="h-px bg-tt-line" />
-        <div className="grid min-w-0 content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5 tt-thin-scroll">
+        <div onScroll={onSlotScroll} className="tt-rail-scroll grid min-w-0 content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5">
         {basicSlots.map((slot) => (
           <SlotRailItem allSlots={allSlots}
             key={slot.id}
