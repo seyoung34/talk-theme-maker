@@ -12,6 +12,18 @@ const preview = (onStart: (platform: "android" | "ios") => void): ComponentProps
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
+it.each([undefined, "/portrait.png"])("채팅방에서는 사진과 대체 아이콘을 빼고 프로필에는 설명만 남긴다 (%s)", (profileImage) => {
+  const visual = { ...createRecordPreviewVisual(emptyPreviewRecord("android")), profileImage };
+  render(<TemplatePreviewModal preview={{ ...preview(vi.fn()), visual }} roleStart={false} onClose={() => {}} />);
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "다음 화면" }));
+  next();
+  next();
+  expect(document.querySelector('[data-preview-screen] :is(img[src="/portrait.png"], .lucide-user-round)')).toBeNull();
+  next();
+  expect(screen.queryByText("내 프로필")).toBeNull();
+  expect(screen.getByText("기본 프로필 사진")).toBeTruthy();
+});
+
 describe("template preview start", () => {
   it("keeps the original platform button when the gate is off", () => {
     const start = vi.fn();

@@ -7,7 +7,7 @@ import {
 } from "./fixtures/editor";
 import { openGalleryWithUserTemplate, startButton, templateCard } from "./fixtures/gallery";
 
-const resumeHeading = "편집하던 테마가 있어요";
+const resumeHeading = "어떤 작업을 열까요?";
 const restoredNotice = "이전 편집을 이어서 열었어요";
 
 /**
@@ -86,7 +86,7 @@ test.describe("편집기 자동 저장", () => {
     await openGalleryWithUserTemplate(page, "교체할 템플릿");
     await templateCard(page, "교체할 템플릿").click();
     await startButton(page).click();
-    await page.getByRole("button", { name: "새 테마로 시작" }).click();
+    await page.getByRole("button", { name: "선택한 내 템플릿 열기" }).click();
     await waitForEditorReady(page);
     await uploadSlotImage(page, { name: "e2e-replacement.png", rgb: [200, 60, 60] });
     // "저장됨" 배지는 이전 작업의 저장 때문에 이미 떠 있다. debounce(2.5초)가 끝나 새 내용이 저장될 때까지 기다린다.
@@ -121,7 +121,7 @@ test.describe("편집기 자동 저장", () => {
 
     // 결정을 미뤘으므로 최근 작업은 그대로다.
     await start.click();
-    await conflict.getByRole("button", { name: "이어서 편집" }).click();
+    await conflict.getByRole("button", { name: "최근 작업 이어서 편집" }).click();
     await waitForEditorReady(page);
 
     const restored = await readRenderedUploadImage(page);
@@ -206,7 +206,7 @@ test.describe("편집기 자동 저장", () => {
     await templateCard(page, "저장본 미리보기").click();
     await startButton(page).click();
     await expect(page.getByRole("heading", { name: resumeHeading })).toBeVisible();
-    await page.getByRole("button", { name: "새 테마로 시작" }).click();
+    await page.getByRole("button", { name: "선택한 내 템플릿 열기" }).click();
     await waitForEditorReady(page);
 
     // 아무것도 바꾸지 않고 나왔으므로 replace 의도는 아직 실행되지 않아야 한다.

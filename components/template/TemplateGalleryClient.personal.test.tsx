@@ -95,13 +95,13 @@ describe("서버 AI 이력 카드", () => {
     fireEvent.click(await screen.findByRole("button", { name: "테마 a 미리보기" }));
     const start = () => fireEvent.click(within(screen.getByLabelText("테마 a 미리보기", { selector: "[role=dialog]" })).getByText("이어서 편집"));
     start();
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "편집하던 테마가 있어요" }), { key: "Escape" });
-    expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "어떤 작업을 열까요?" }), { key: "Escape" });
+    expect(screen.queryByText("어떤 작업을 열까요?")).toBeNull();
     expect(screen.getByRole("dialog", { name: "테마 a 미리보기" })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
 
     start();
-    fireEvent.click(screen.getByRole("button", { name: "새 테마로 시작" }));
+    fireEvent.click(screen.getByRole("button", { name: "선택한 AI 테마 열기" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/edit?aiJob=engine-a"));
     expect(startPayload()).toMatchObject({ aiJobId: "engine-a", autosaveAction: "replace" });
   });
@@ -111,7 +111,7 @@ describe("서버 AI 이력 카드", () => {
     render(<TemplateGalleryClient />);
     fireEvent.click(await screen.findByRole("button", { name: "테마 a 미리보기" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "테마 a 미리보기" })).getByRole("button", { name: "이어서 편집" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "편집하던 테마가 있어요" })).getByRole("button", { name: "이어서 편집" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "어떤 작업을 열까요?" })).getByRole("button", { name: "최근 작업 이어서 편집" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/edit"));
     // 고르지 않은 AI 테마를 받던 것은 멈춘다.
     expect(discardAiResumePreload).toHaveBeenCalled();
@@ -154,7 +154,7 @@ it("최근 작업 카드도 모달을 먼저 열고, 이어서 편집하면 다�
   fireEvent.click(within(screen.getByRole("dialog", { name: "최근 작업 미리보기" })).getByRole("button", { name: "이어서 편집" }));
   expect(push).toHaveBeenCalledWith("/edit");
   expect(startPayload()).toMatchObject({ autosaveAction: "resume" });
-  expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+  expect(screen.queryByText("어떤 작업을 열까요?")).toBeNull();
 });
 
 /** 시작 버튼에서 편집기까지: 폰 전환, 확인창 뒤의 멈춤, 미리 받기. */
@@ -188,27 +188,27 @@ describe("편집기로 떠나기", () => {
     expect(beginPhoneTransition).toHaveBeenCalledWith({ frame: frameOf(dialog), screenId: "friends" });
   });
 
-  it.each(["새 테마로 시작", "이어서 편집"])("확인창에서 %s을 고르면 모달의 폰을 잠깐 보인 뒤 떠나고, 받기는 먼저 시작한다", async (answer) => {
+  it.each(["선택한 AI 테마 열기", "최근 작업 이어서 편집"])("확인창에서 %s을 고르면 모달의 폰을 잠깐 보인 뒤 떠나고, 받기는 먼저 시작한다", async (answer) => {
     await saveRecentWork();
     render(<TemplateGalleryClient />);
     const dialog = await openAi();
     fireEvent.click(within(dialog).getByRole("button", { name: "이어서 편집" }));
     expect(preloadAiResume).toHaveBeenCalledTimes(1);
-    const conflict = screen.getByRole("dialog", { name: "편집하던 테마가 있어요" });
+    const conflict = screen.getByRole("dialog", { name: "어떤 작업을 열까요?" });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       fireEvent.click(within(conflict).getByRole("button", { name: answer }));
-      expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+      expect(screen.queryByText("어떤 작업을 열까요?")).toBeNull();
       act(() => { vi.advanceTimersByTime(dialogDepartureDelayMs - 1); });
       expect(frameOf(dialog)?.isConnected).toBe(true);
       expect(beginPhoneTransition).not.toHaveBeenCalled();
       expect(push).not.toHaveBeenCalled();
       // 기다리는 동안 다시 눌러도 확인창이 또 열리거나 두 번 떠나지 않는다.
       fireEvent.click(within(dialog).getByText("이어서 편집"));
-      expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+      expect(screen.queryByText("어떤 작업을 열까요?")).toBeNull();
       act(() => { vi.advanceTimersByTime(1); });
       // 최근 작업은 보던 AI 테마와 다른 장면이라 화면을 넘기지 않는다.
-      expect(beginPhoneTransition).toHaveBeenCalledWith({ frame: frameOf(dialog), screenId: answer === "새 테마로 시작" ? "friends" : undefined });
+      expect(beginPhoneTransition).toHaveBeenCalledWith({ frame: frameOf(dialog), screenId: answer === "선택한 AI 테마 열기" ? "friends" : undefined });
       expect(push).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
@@ -221,7 +221,7 @@ describe("편집기로 떠나기", () => {
     fireEvent.click(within(await openAi()).getByRole("button", { name: "이어서 편집" }));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      fireEvent.click(screen.getByRole("button", { name: "새 테마로 시작" }));
+      fireEvent.click(screen.getByRole("button", { name: "선택한 AI 테마 열기" }));
       await act(async () => { await vi.advanceTimersByTimeAsync(dialogDepartureDelayMs - 1); });
       expect(push).not.toHaveBeenCalled();
       fireEvent.keyDown(window, { key: "Escape" });
@@ -239,7 +239,7 @@ describe("편집기로 떠나기", () => {
     await saveRecentWork();
     render(<TemplateGalleryClient />);
     fireEvent.click(within(await openAi()).getByRole("button", { name: "이어서 편집" }));
-    fireEvent.click(screen.getByRole("button", { name: "새 테마로 시작" }));
+    fireEvent.click(screen.getByRole("button", { name: "선택한 AI 테마 열기" }));
     expect(push).toHaveBeenCalledTimes(1);
     vi.mocked(window.matchMedia).mockRestore();
   });

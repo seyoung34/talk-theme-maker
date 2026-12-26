@@ -14,7 +14,7 @@ import { createSolidPng } from "./fixtures/image";
 const flagOn = process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED?.trim() === "1";
 const aiTitle = "봄날 고양이";
 const previousName = "직전 내 템플릿";
-const resumeHeading = "편집하던 테마가 있어요";
+const resumeHeading = "어떤 작업을 열까요?";
 
 const manifest = JSON.parse(readFileSync(path.join(process.cwd(), "lib/theme/engineResult/fixtures/fake-provider-result.json"), "utf8")) as { jobId: string; assets: { path: string; bytes: number; width: number; height: number }[] };
 const mascot = readFileSync(path.join(process.cwd(), "lib/theme/engineResult/compose/fixtures/fake-mascot.png"));
@@ -72,6 +72,29 @@ async function makeRecentWork(page: Page) {
 test.describe("AI 이력에서 시작", () => {
   test.skip(!flagOn, "AI 결과 적용은 읽기 플래그를 켠 빌드(NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED=1)에서만 동작한다.");
 
+  test("AI 생성 확인을 닫거나 최근 작업을 선택하면 생성 요청을 보내지 않는다", async ({ page }) => {
+    test.skip(process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED !== "1", "AI 생성이 켜진 빌드에서 실행한다.");
+    await makeRecentWork(page);
+    let submissions = 0;
+    await page.route("**/api/session", (route) => route.fulfill({ json: { user: { id: "test" }, isAdmin: false } }));
+    await page.route("**/api/ai/jobs", (route) => {
+      if (route.request().method() === "POST") submissions++;
+      return route.fulfill({ json: { items: [] } });
+    });
+    await page.goto("/template");
+    await page.getByRole("textbox", { name: "테마 컨셉" }).fill("봄날 고양이");
+    const submit = page.getByRole("button", { name: "AI로 테마 만들기" });
+    await submit.click();
+    const dialog = page.getByRole("dialog", { name: resumeHeading });
+    await expect(dialog.getByRole("button", { name: "AI 테마 생성하기" })).toBeVisible();
+    await expect(dialog).toContainText("봄날 고양이");
+    await dialog.getByRole("button", { name: "닫기" }).click();
+    await submit.click();
+    await dialog.getByRole("button", { name: "최근 작업 이어서 편집" }).click();
+    await waitForEditorReady(page);
+    expect(submissions).toBe(0);
+  });
+
   test("직전 템플릿을 보이지 않고 로딩을 유지하다 AI 테마를 새 작업으로 연다", async ({ page }) => {
     await openUserTemplateFirst(page);
     let release = () => {};
@@ -120,7 +143,7 @@ test.describe("AI 이력에서 시작", () => {
     await mockAiJobs(page);
     await page.goto(`/edit?aiJob=${jobId}`);
     await expect(page.getByRole("heading", { name: resumeHeading })).toBeVisible();
-    await page.getByRole("button", { name: "새 테마로 시작" }).click();
+    await page.getByRole("button", { name: "요청한 AI 테마 열기" }).click();
     await waitForEditorReady(page);
     await expect(projectName(page, aiTitle)).toBeVisible();
     // 자동 저장 debounce(2.5초)가 지나도 편집하지 않았으면 그대로여야 한다.
@@ -134,7 +157,7 @@ test.describe("AI 이력에서 시작", () => {
     await makeRecentWork(page);
     await mockAiJobs(page);
     await page.goto(`/edit?aiJob=${jobId}`);
-    await page.getByRole("button", { name: "이어서 편집" }).click();
+    await page.getByRole("button", { name: "최근 작업 이어서 편집" }).click();
     await waitForEditorReady(page);
     await expect(page.getByText("내 업로드").first()).toBeVisible();
     await expect(projectName(page, aiTitle)).toHaveCount(0);
@@ -144,18 +167,19 @@ test.describe("AI 이력에서 시작", () => {
     await expect(page.getByRole("heading", { name: resumeHeading })).toHaveCount(0);
   });
 
-  test("불러오는 동안에는 교체 안내가 로딩 안내와 겹치지 않고, 끝난 뒤에 보인다", async ({ page }) => {
+  test("교체 안내는 선택 전에 보이고 AI 결과를 불러오는 동안에는 로딩 안내만 보인다", async ({ page }) => {
     await makeRecentWork(page);
     let release = () => {};
     await mockAiJobs(page, { hold: new Promise<void>((resolve) => { release = resolve; }) });
     await page.goto(`/edit?aiJob=${jobId}`);
-    await page.getByRole("button", { name: "새 테마로 시작" }).click();
+    const replaceNotice = page.getByText("자동 저장하면 최근 작업이 교체돼요.", { exact: false });
+    await expect(replaceNotice).toBeVisible();
+    await page.getByRole("button", { name: "요청한 AI 테마 열기" }).click();
     await expect(page.getByText("AI 테마를 불러오는 중이에요.").first()).toBeVisible();
-    await page.waitForTimeout(500);
-    const replaceNotice = page.getByText("기존 최근 작업이 새 작업으로 교체됩니다.", { exact: false });
     await expect(replaceNotice).toHaveCount(0);
     release();
-    await expect(replaceNotice).toBeVisible();
+    await expect(projectName(page, aiTitle)).toBeVisible();
+    await expect(replaceNotice).toHaveCount(0);
     await expect(page.locator(".tt-editor-loading-status")).toHaveCount(0);
   });
 
