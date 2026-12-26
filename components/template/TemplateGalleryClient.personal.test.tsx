@@ -37,6 +37,16 @@ async function saveRecentWork() {
 }
 const startPayload = () => JSON.parse(localStorage.getItem(templateStartStorageKey) ?? "null");
 
+/**
+ * 카드를 화면에 들어온 것으로 알린다. 카드는 DOM에 먼저 보이고 IntersectionObserver는 그 뒤 passive effect에서 붙는다.
+ * 붙기를 기다리지 않으면 알림이 아무에게도 가지 않아, 부하에 따라 썸네일 요청이 통째로 빠진다.
+ */
+async function enterViewport(...cards: Element[]) {
+  const observersIn = (card: Element) => intersect.filter(({ element }) => card.contains(element));
+  await waitFor(() => cards.forEach((card) => expect(observersIn(card).length).toBeGreaterThan(0)));
+  await act(async () => cards.flatMap(observersIn).forEach((entry) => entry.show()));
+}
+
 beforeEach(async () => {
   localStorage.clear();
   await deleteLocalUserThemeData();
@@ -117,9 +127,7 @@ describe("서버 AI 이력 카드", () => {
     const cardOf = (name: string) => screen.getByRole("button", { name }).closest("article")!;
     await screen.findByRole("button", { name: "테마 b 미리보기" });
     expect(bakeAiThumbnail).not.toHaveBeenCalled();
-    await waitFor(() => expect(intersect.filter(({ element }) => cardOf("테마 b 미리보기").contains(element)).length).toBeGreaterThan(0));
-    const show = (name: string) => intersect.filter(({ element }) => cardOf(name).contains(element)).forEach((entry) => entry.show());
-    await act(async () => { show("테마 a 미리보기"); show("테마 b 미리보기"); });
+    await enterViewport(cardOf("테마 a 미리보기"), cardOf("테마 b 미리보기"));
     expect(bakeAiThumbnail.mock.calls.map(([target]) => target.jobId)).toEqual(["a"]);
     await act(async () => finish[0](new Blob(["baked"])));
     expect(cardOf("테마 a 미리보기").querySelector("img")?.getAttribute("src")).toMatch(/^blob:/);
@@ -144,14 +152,13 @@ it("최근 작업 카드도 모달을 먼저 열고, 이어서 편집하면 다�
 describe("내 템플릿 카드", () => {
   const save = (name = "내 고양이") => saveUserTemplate({ name, templateId: "basic", platform: "android", colors: {}, uploads: {}, candidateSelections: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} } });
   const cardOf = (name: string) => screen.getByRole("button", { name: `${name} 템플릿 확인` }).closest("article")!;
-  const show = (name: string) => act(async () => { intersect.filter(({ element }) => cardOf(name).contains(element)).forEach((entry) => entry.show()); });
 
   it("저장된 썸네일이 있으면 굽지 않고 바로 보인다", async () => {
     const saved = await save();
     await openThumbnail({ scope: "local", ownerId: saved.id, revision: saved.updatedAt }).write(new Blob(["stored"], { type: "image/webp" }));
     render(<TemplateGalleryClient />);
     await screen.findByRole("button", { name: "내 고양이 템플릿 확인" });
-    await show("내 고양이");
+    await enterViewport(cardOf("내 고양이"));
     await waitFor(() => expect(cardOf("내 고양이").querySelector("img")?.getAttribute("src")).toMatch(/^blob:/));
     expect(bakeUserTemplateThumbnail).not.toHaveBeenCalled();
   });
@@ -163,7 +170,7 @@ describe("내 템플릿 카드", () => {
     render(<TemplateGalleryClient />);
     await screen.findByRole("button", { name: "내 고양이 템플릿 확인" });
     expect(bakeUserTemplateThumbnail).not.toHaveBeenCalled();
-    await show("내 고양이");
+    await enterViewport(cardOf("내 고양이"));
     await waitFor(() => expect(bakeUserTemplateThumbnail).toHaveBeenCalledTimes(1));
     const visual = cardOf("내 고양이").querySelector("[data-card-thumbnail]")!;
     expect(visual.className).toContain("aspect-[16/15]");
