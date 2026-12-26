@@ -63,7 +63,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
   const expectedUpdatedAtRef = useRef<number | null>(null);
   // 기존 레코드를 남긴 채 새 작업을 시작했다. 다음 저장 한 번이 그 레코드를 이어 쓰지 않고 교체한다.
   const startsNewWorkRef = useRef(false);
-  // 다른 탭이 같은 레코드를 쓰고 있으면 이 탭의 저장을 멈춘다. 되살리려면 새로고침해야 한다.
+  // 다른 탭이 같은 레코드를 쓰고 있으면 이 탭의 저장을 멈춘다. 새로고침하거나, 정리할 때 그 레코드가 이미 없어졌어야 되살아난다.
   const stoppedRef = useRef(false);
   const timerRef = useRef<number | null>(null);
   // 저장과 정리가 겹치면 정리 뒤에 저장이 끝나면서 레코드가 되살아난다. 순서를 강제한다.
@@ -89,6 +89,13 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
     const next = queueRef.current.then(run, run);
     queueRef.current = next.catch(() => undefined);
     return next;
+  }, []);
+
+  /** 다른 탭이 레코드를 가져갔다. 멈춤과 화면 상태는 항상 함께 바꾼다. */
+  const stopForConflict = useCallback(() => {
+    stoppedRef.current = true;
+    setStatus("conflict");
+    setMessage("다른 탭에서 같은 편집기를 열어 자동 저장을 멈췄습니다. 이 탭의 변경은 저장되지 않습니다.");
   }, []);
 
   const armState = arm.state;
@@ -127,9 +134,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
         try {
           const result = await writeAutosaveDraft(getSnapshotRef.current(), expectedUpdatedAtRef.current, ...(startsNewWorkRef.current ? [{ startsNewWork: true }] : []));
           if (result.status === "stale") {
-            stoppedRef.current = true;
-            setStatus("conflict");
-            setMessage("다른 탭에서 같은 편집기를 열어 자동 저장을 멈췄습니다. 이 탭의 변경은 저장되지 않습니다.");
+            stopForConflict();
             return "conflict";
           }
           const isCurrentBaseline = epoch === baselineEpochRef.current;
@@ -158,7 +163,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
           return "failed";
         }
       }),
-    [enqueue, mode, notice, onSaved, setBaseline],
+    [enqueue, mode, notice, onSaved, setBaseline, stopForConflict],
   );
 
   // 새 초안은 요청과 같은 배치에서 렌더된다. 렌더된 서명을 기준선으로 삼아야 초안 교체 자체가 편집으로 저장되지 않는다.
@@ -170,8 +175,9 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
     setBaseline(draftSignatureRef.current);
   }, [rebaseRequest, setBaseline]);
 
+  const isStopped = status === "conflict";
   useEffect(() => {
-    if (armState !== "armed" || stoppedRef.current) return;
+    if (armState !== "armed" || isStopped || stoppedRef.current) return;
     if (savedSignatureRef.current === null || savedSignatureRef.current === draftSignature) return;
     // 쓰는 동안 이전 내용으로 되돌아가면 그 쓰기가 끝나면서 기준선이 어긋난다. `savedSignature`가 바뀔 때도 다시 본다.
 
@@ -185,7 +191,7 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     };
-  }, [armState, draftSignature, savedSignature, save]);
+  }, [armState, draftSignature, isStopped, savedSignature, save]);
 
   const flushAutosave = useCallback((): Promise<AutosaveFlushResult> => {
     if (timerRef.current !== null) {
@@ -210,29 +216,33 @@ export function useEditorAutosave({ arm, mode, draftSignature, getSnapshot, onSa
   /**
    * 저장한 내용이 다른 곳에 안전하게 남은 시점(내 템플릿 저장·내보내기 성공)이나 새 작업을 시작할 때
    * 레코드를 지우고 기준선을 현재 초안으로 다시 잡는다.
+   *
+   * 다른 탭이 쓴 레코드는 지우지 않는다. 이미 충돌로 멈췄거나 먼저 시작한 저장이 늦게 충돌하면 멈춘 채로 두고,
+   * 그 레코드가 사라져 실제로 정리됐을 때만 다시 저장을 시작한다.
    */
   const resetAutosave = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    stoppedRef.current = false;
     startsNewWorkRef.current = false;
     baselineEpochRef.current += 1;
     setBaseline(draftSignatureRef.current);
-    const forgetRecord = () => {
-      expectedUpdatedAtRef.current = null;
+    const showCleared = () => {
       setStatus("idle");
       setLastSavedAt(null);
       setMessage(null);
     };
-    forgetRecord();
-    void enqueue(() => {
-      // 먼저 시작한 저장이 그 사이 끝나면서 남긴 시각·상태도 레코드와 함께 지운다.
-      forgetRecord();
-      return clearAutosaveDraft(mode);
+    if (!stoppedRef.current) showCleared();
+    void enqueue(async () => {
+      // 먼저 시작한 저장이 끝난 뒤라 `expectedUpdatedAtRef`는 이 탭이 마지막으로 쓴 레코드를 가리킨다. 자동 저장을 쓰지 않는 편집은 견줄 레코드가 없다.
+      const outcome = await clearAutosaveDraft(mode, armState === "armed" ? { expectedUpdatedAt: expectedUpdatedAtRef.current } : undefined);
+      if (outcome === "stale") { stopForConflict(); return; }
+      expectedUpdatedAtRef.current = null;
+      stoppedRef.current = false;
+      showCleared();
     }).catch((error) => console.error(error));
-  }, [enqueue, mode, setBaseline]);
+  }, [armState, enqueue, mode, setBaseline, stopForConflict]);
 
   /**
    * 초안을 새 시작 상태로 바꾸면서 기준선만 옮긴다. 기존 레코드와 `expectedUpdatedAt`은 그대로 두어,

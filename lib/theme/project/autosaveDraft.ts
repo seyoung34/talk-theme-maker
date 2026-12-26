@@ -168,15 +168,28 @@ export async function writeAutosaveDraft(
   }
 }
 
-export async function clearAutosaveDraft(mode: EditorMode) {
-  await withThemeDatabaseStore<undefined>(
-    themeDatabaseStores.editorAutosaveDrafts,
-    "readwrite",
-    (store) => store.delete(autosaveDraftId(mode)),
-  );
+/**
+ * 자동 저장 레코드를 지운다. `expectedUpdatedAt`을 넘기면 이 탭이 마지막으로 확인한 레코드일 때만 지우고,
+ * 그 사이 다른 탭이 쓴 레코드면 그대로 두고 `stale`을 돌려준다. 확인과 삭제는 한 transaction이다.
+ */
+export async function clearAutosaveDraft(mode: EditorMode, condition?: { expectedUpdatedAt: number | null }): Promise<"cleared" | "stale"> {
+  const outcome = await withThemeDatabaseTransaction<"cleared" | "stale">(themeDatabaseStores.editorAutosaveDrafts, "readwrite", (store, setResult) => {
+    const remove = () => {
+      store.delete(autosaveDraftId(mode));
+      setResult("cleared");
+    };
+    if (!condition) { remove(); return; }
+    const getRequest = store.get(autosaveDraftId(mode));
+    getRequest.onsuccess = () => {
+      if (isStaleWrite(getRequest.result as EditorAutosaveDraft | undefined, condition.expectedUpdatedAt)) setResult("stale");
+      else remove();
+    };
+  });
+  if (outcome === "stale") return "stale";
   // 숨겨진 role 값까지 함께 지운다(초기화·만료·정리). 실패해도 삼킨다: 고아는 결속 값이 달라 쓰이지 않는다.
   await deleteRoleDraftSideRecords("autosave", [autosaveDraftId(mode)]);
   await deleteThumbnail("local", autosaveDraftId(mode));
+  return "cleared";
 }
 
 /**

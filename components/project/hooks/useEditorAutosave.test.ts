@@ -41,7 +41,7 @@ function renderAutosave(signature = "baseline") {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  mocks.clearAutosaveDraft.mockReset().mockResolvedValue(undefined);
+  mocks.clearAutosaveDraft.mockReset().mockResolvedValue("cleared");
   mocks.trackAnalyticsEvent.mockReset();
   mocks.writeAutosaveDraft.mockReset().mockResolvedValue({
     status: "saved",
@@ -243,5 +243,88 @@ describe("useEditorAutosave 쓰는 중 되돌리기", () => {
     rerender({ value: "D" });
     await act(async () => { vi.advanceTimersByTime(autosaveDebounceMs); });
     expect(mocks.writeAutosaveDraft).toHaveBeenLastCalledWith(expect.objectContaining({ value: "D" }), null);
+  });
+});
+
+describe("useEditorAutosave.resetAutosave와 다른 탭의 레코드", () => {
+  /** 다른 탭과 함께 쓰는 저장소. `updatedAt`이 기대와 다르면 실제 저장소처럼 stale이다. */
+  function renderWithSharedStore() {
+    const store: { record: { value: string; updatedAt: number } | null } = { record: null };
+    let clock = 0;
+    let release: (() => void) | null = null;
+    const put = (value: string) => (store.record = { value, updatedAt: ++clock });
+    const isStale = (expected: number | null) => store.record !== null && store.record.updatedAt !== expected;
+    mocks.writeAutosaveDraft.mockImplementation(async (input: { value: string }, expected: number | null) => {
+      if (input.value === "B") await new Promise<void>((resolve) => { release = resolve; });
+      return isStale(expected) ? { status: "stale" } : { status: "saved", record: put(input.value) };
+    });
+    mocks.clearAutosaveDraft.mockImplementation(async (_mode: string, condition?: { expectedUpdatedAt: number | null }) => {
+      if (condition && isStale(condition.expectedUpdatedAt)) return "stale";
+      store.record = null;
+      return "cleared";
+    });
+    const view = renderHook(({ value }) => useEditorAutosave({ arm: armed, mode: "user", draftSignature: value, getSnapshot: () => ({ mode: "user", value }) as unknown as EditorAutosaveInput }), { initialProps: { value: "A" } });
+    const startSavingB = async () => {
+      view.rerender({ value: "B" });
+      await act(async () => { void view.result.current.flushAutosave(); });
+    };
+    const finishB = async () => { await act(async () => { release!(); }); };
+    const debounce = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(autosaveDebounceMs); }); };
+    return { ...view, store, put, startSavingB, finishB, debounce };
+  }
+
+  it("정리한 뒤 늦게 끝난 저장이 충돌하면 다른 탭의 레코드를 남기고, 멈춘 사실을 계속 알린다", async () => {
+    const { result, rerender, store, put, startSavingB, finishB, debounce } = renderWithSharedStore();
+    await startSavingB();
+    const other = put("다른 탭");
+    act(() => result.current.resetAutosave());
+    await finishB();
+
+    expect(store.record).toBe(other);
+    expect(result.current).toMatchObject({ status: "conflict", settled: false, message: expect.stringContaining("다른 탭") });
+    expect(result.current.isSettled()).toBe(false);
+
+    rerender({ value: "C" });
+    await debounce();
+    expect(await result.current.flushAutosave()).toBe("conflict");
+    expect(result.current.status).toBe("conflict");
+    expect(store.record).toBe(other);
+  });
+
+  it("쓰는 중인 저장이 없어도 다른 탭이 가져간 레코드는 지우지 않고 충돌로 알린다", async () => {
+    const { result, store, put } = renderWithSharedStore();
+    const other = put("다른 탭");
+    await act(async () => { result.current.resetAutosave(); });
+    expect(store.record).toBe(other);
+    expect(result.current).toMatchObject({ status: "conflict", settled: false });
+  });
+
+  it("충돌한 레코드가 사라진 뒤 정리하면 저장이 되살아나고, 정리하는 사이의 편집도 저장한다", async () => {
+    const { result, rerender, store, put, startSavingB, finishB, debounce } = renderWithSharedStore();
+    await startSavingB();
+    put("다른 탭");
+    await finishB();
+    expect(result.current.status).toBe("conflict");
+
+    store.record = null;
+    let finishClear!: () => void;
+    mocks.clearAutosaveDraft.mockImplementationOnce(() => new Promise((resolve) => { finishClear = () => resolve("cleared"); }));
+    await act(async () => { result.current.resetAutosave(); });
+    expect(result.current.status).toBe("conflict");
+    rerender({ value: "C" });
+    await act(async () => { finishClear(); });
+    expect(result.current).toMatchObject({ status: "idle", message: null });
+    await debounce();
+    expect(store.record).toMatchObject({ value: "C" });
+    expect(result.current).toMatchObject({ status: "saved", settled: true });
+  });
+
+  it("이 탭의 저장이 늦게 성공하면 그 레코드까지 정리한다", async () => {
+    const { result, store, startSavingB, finishB } = renderWithSharedStore();
+    await startSavingB();
+    act(() => result.current.resetAutosave());
+    await finishB();
+    expect(store.record).toBeNull();
+    expect(result.current).toMatchObject({ status: "idle", settled: true, lastSavedAt: null });
   });
 });

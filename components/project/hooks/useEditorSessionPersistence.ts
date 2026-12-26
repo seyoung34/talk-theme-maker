@@ -141,9 +141,9 @@ export function useEditorSessionPersistence({
 
   // 다시 저장에 성공하면 걷는다. 스스로 사라지지 않으므로 띄운 쪽이 지워야 한다.
   // 다른 알림이 이미 덮었으면 건드리지 않도록 객체 동일성으로 확인한다.
-  // conflict는 새로고침 전까지 저장이 멈춘 상태라 여기서 해제되지 않는다.
+  // conflict는 저장이 멈춘 상태라 남긴다. 레코드가 정리돼 저장이 되살아나면(idle) 걷는다.
   useEffect(() => {
-    if (autosaveStatus !== "saved" || !autosaveNoticeRef.current) return;
+    if ((autosaveStatus !== "saved" && autosaveStatus !== "idle") || !autosaveNoticeRef.current) return;
     const restored = autosaveNoticeRef.current;
     autosaveNoticeRef.current = null;
     setNotice((current) => (current === restored ? null : current));
