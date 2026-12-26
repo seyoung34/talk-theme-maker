@@ -181,6 +181,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
   const requestDrawerOpen = useCallback(() => setDrawerOpenRequest((count) => count + 1), []);
   const bridge = useAiEditorBridge({
+    activeUserTemplateId: activeUserTemplate?.id,
     setNotice,
     platform,
     projectScope: `${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`,
@@ -196,7 +197,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setMobileSheetSnap,
     requestDrawerOpen,
   });
-  const { aiProject, aiProjectRef, changeAiProject, aiPreview, aiJob } = bridge;
+  const { aiProject, aiProjectRef, changeAiProject, aiPreview } = bridge;
+  const { staged, beginRestore, cancelRestore } = bridge.aiJob;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const { setSelectedSlotId } = nav;
   const carriedNoticeRef = useRef<string | undefined>(undefined);
@@ -339,7 +341,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // AI 적용은 초안을 통째로 바꾼다. 그 전에 띄운 실행 취소가 새 초안에 옛 값을 섞지 않게 만료시킨다.
   const replaceDraftFromAi = useCallback((next: ThemeDraft) => { clearAutoColorUndo(); replaceDraft(next); }, [clearAutoColorUndo, replaceDraft]);
   const aiResultApply = useAiResultApply({
-    staged: aiJob.staged,
+    staged,
     aiProject,
     onAiProjectChange: changeAiProject,
     roleDraftEnabled,
@@ -360,7 +362,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     jobId: aiHistoryStart?.jobId ?? null,
     apply: (manifest, files, options) => aiResultApply.applyEngineResult(manifest, files, { ...options, skipAutosave: aiHistoryStart?.replacesRecentWork }),
     platform,
-    beginRestore: aiJob.beginRestore,
+    beginRestore,
     onLoaded: (title) => {
       // AI 테마는 새 작업이다. 이전 템플릿의 정체성이 남으면 저장 창이 그 템플릿을 덮어쓰려 한다.
       setProjectName(title);
@@ -451,15 +453,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (state.aiProject !== undefined) changeAiProject(state.aiProject ?? undefined);
   });
 
-  const handleTemplateAiRestored = useLatestCallback((id: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => {
-    if (activeUserTemplate?.id !== id || aiProjectRef.current) return false;
-    changeAiProject(project);
-    return true;
-  });
-  const beginAiRestore = useLatestCallback((jobId: string, retry: () => void) => aiJob.beginRestore(jobId, retry));
   useEditorBootstrap({
-    onTemplateAiRestored: handleTemplateAiRestored,
-    beginAiRestore,
+    onTemplateAiRestored: bridge.onTemplateAiRestored,
+    beginAiRestore: bridge.beginAiRestore,
     isActiveUserTemplate,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
@@ -486,7 +482,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     nav.resetSelectionMemory();
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();
-    aiJob.cancelRestore();
+    cancelRestore();
     changeAiProject(undefined);
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });

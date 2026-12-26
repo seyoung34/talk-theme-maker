@@ -38,6 +38,25 @@ vi.mock("@/lib/theme/engineResult/client", async (importOriginal) => {
   };
 });
 
+it("ignores a replaced restore session and aborts the current one on unmount", async () => {
+  const { loadFixtureEngineResult } = await import("@/lib/theme/engineResult/client");
+  const { result, unmount } = renderHook(() => useAiJob({ enabled: false }));
+  const { beginRestore } = result.current;
+  let first!: ReturnType<typeof beginRestore>;
+  let second!: ReturnType<typeof beginRestore>;
+  act(() => {
+    first = beginRestore("first", vi.fn());
+    second = beginRestore("second", vi.fn());
+    first.done(loadFixtureEngineResult());
+  });
+  expect(first.signal.aborted).toBe(true);
+  expect(second.signal.aborted).toBe(false);
+  expect(result.current.restore?.jobId).toBe("second");
+  expect(result.current.staged).toBeNull();
+  unmount();
+  expect(second.signal.aborted).toBe(true);
+});
+
 describe("deriveAiJobProgress", () => {
   const base = {
     submitting: false,
