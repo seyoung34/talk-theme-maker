@@ -64,7 +64,7 @@ function Details({ row, close }: { row: ExportRow; close: () => void }) {
       <button className="shrink-0 p-2" onClick={() => ref.current?.close()}>닫기</button>
     </div>
     <div className="mb-4 break-all text-xs leading-5">
-      <p>{row.platform} · {statusNames[row.status]} · {row.stage} · {row.export_backend} · {time.format(new Date(row.created_at))} KST</p>
+      <p>{row.platform} · {statusNames[row.status] ?? row.status} · {row.stage} · {row.export_backend} · {time.format(new Date(row.created_at))} KST</p>
       <p>작업 ID {row.id}</p>
       <p>{row.file_name}</p>
       {row.error_code && <p className="font-bold">오류 코드 {row.error_code}</p>}

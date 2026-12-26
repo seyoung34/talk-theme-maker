@@ -48,7 +48,9 @@ export async function exportPreview(id: string) {
   if (job.output_bytes > maxBytes) return fail(413);
   const result = await resolveExportDownload(job.user_id, id, job.platform);
   if (result.kind !== "ready") return fail(410);
-  const response = await fetch(result.downloadUrl, { redirect: "error", cache: "no-store" });
+  const response = await fetch(result.downloadUrl, {
+    redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30_000),
+  });
   if (!response.ok || !response.body) return fail(response.status === 404 ? 410 : 502);
   if (Number(response.headers.get("content-length")) > maxBytes) {
     await response.body.cancel();

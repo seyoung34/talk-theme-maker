@@ -11,6 +11,12 @@ it("reads CSS and scaled images from iOS packages", async () => {
   expect(data.colors["ios-main-background-color"]).toBe("#112233");
   expect(data.analysis.resources[0].role).toBe("bubble_me_1");
 });
+it("reads the iOS tab background after the exported section comment", async () => {
+  const tabCss = new TextEncoder().encode("/* TabBar Style */\nTabBarStyle-Main\n{\n    background-color: #11223380;\n}");
+  const archive = createStoredZipBytes([{ path: "KakaoTalkTheme.css", bytes: tabCss }]);
+  const data = await readExportPreview(archive.slice().buffer, "ios");
+  expect(data.colors["ios-tab-background-color"]).toBe("#80112233");
+});
 it("maps compiled APK drawables and avoids stripping the border twice", async () => {
   const archive = createStoredZipBytes([{ path: "res/drawable-xxhdpi-v4/theme_chatroom_bubble_me_01_image.9.png", bytes }]);
   const data = await readExportPreview(archive.slice().buffer, "android");

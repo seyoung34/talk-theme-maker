@@ -59,7 +59,8 @@ function directory(buffer: ArrayBuffer) {
 function cssColors(bytes: Uint8Array) {
   if (bytes.length > 256 * 1024) throw Error("css_limit");
   const colors = new Map<string, string>();
-  for (const block of decoder.decode(bytes).split("}")) {
+  const css = decoder.decode(bytes).replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
+  for (const block of css.split("}")) {
     const [name, body] = block.split("{");
     for (const line of body?.split(";") ?? []) {
       const [property, raw] = line.split(":");
