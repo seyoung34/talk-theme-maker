@@ -2,6 +2,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createPublicPageMetadata } from "@/lib/seo/site";
 import TemplateGalleryClient from "@/components/template/TemplateGalleryClient";
+import { listTemplates } from "@/lib/admin/aiTemplatesApi";
+
+export const revalidate = 60;
+
+/** Public AI cards in admin sort order, so the first paint already has the final order. Any failure falls back to the client fetch. */
+async function loadInitialAiTemplates() {
+  try { return await listTemplates(true); } catch { return null; }
+}
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "테마 템플릿 고르기",
@@ -9,6 +17,7 @@ export const metadata: Metadata = createPublicPageMetadata({
   path: "/template",
 });
 
-export default function TemplatePage() {
-  return <Suspense fallback={null}><TemplateGalleryClient /></Suspense>;
+export default async function TemplatePage() {
+  const [initialAiTemplates] = await Promise.all([loadInitialAiTemplates()]);
+  return <Suspense fallback={null}><TemplateGalleryClient initialAiTemplates={initialAiTemplates} /></Suspense>;
 }
