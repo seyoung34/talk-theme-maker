@@ -6,7 +6,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { readRecentColors } from "@/components/project/color-picker/recentColors";
 import type { SlotCandidate } from "@/components/project/projectModel";
-import { recommendSlotColors, type PaletteContext, type TonePick } from "@/components/project/slotPalette";
+import { recommendationInputsKey, recommendSlotColors, type PaletteContext, type TonePick } from "@/components/project/slotPalette";
 import { parseThemeColor, themeColorRgbHex } from "@/lib/theme/color";
 import { getPaletteFamilyLabel, paletteFamilies, type PaletteFamilyId } from "@/lib/theme/paletteRecommendation";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
@@ -43,9 +43,12 @@ type Props = {
  * 바뀌어 견본이 밀리므로, 의미 있는 전환(키 변경)에서만 최신 값으로 다시 만든다.
  */
 export function useFrozenBy<T>(key: string, compute: () => T): T {
-  const ref = useRef<{ key: string; value: T } | null>(null);
-  if (!ref.current || ref.current.key !== key) ref.current = { key, value: compute() };
-  return ref.current.value;
+  const [state, setState] = useState(() => ({ key, value: compute() }));
+  if (state.key === key) return state.value;
+  // React 공식 derived-state 패턴: 렌더 중 같은 컴포넌트의 상태만 갱신하므로 중단된 렌더가 캐시를 오염시키지 않는다.
+  const next = { key, value: compute() };
+  setState(next);
+  return next.value;
 }
 
 /** 팔레트를 새로 만들어야 하는 테마 컨텍스트 전환(배경 이미지, 테마 밝기, 템플릿, 플랫폼). 슬롯 색 편집은 포함하지 않는다. */
@@ -95,12 +98,12 @@ function ExpandableSwatches({ swatches, current, limit }: { swatches: Swatch[]; 
 
 function RecommendedColors({ slot, value, current, context: liveContext, density, onApplyTone, pick, boundary }: Pick<Props, "slot" | "value" | "context" | "density" | "onApplyTone"> & { current: string; pick: (color: string) => Swatch; boundary: string }) {
   // 추천의 재료가 되는 테마 상태는 이 탭을 여는 시점으로 고정한다. 색을 고를 때마다 다시 계산되면 견본이 밀린다.
-  const context = useFrozenBy(boundary, () => liveContext);
+  // 목록 순서는 고정하되, 대비 판정에 쓰이는 바탕색·투명도·최소 대비가 바뀌면(Undo, AI 적용, 투명도 조정) 그 시점의 값으로 다시 만든다.
+  const context = useFrozenBy(`${boundary}|${recommendationInputsKey(slot, liveContext)}`, () => liveContext);
   const [family, setFamily] = useState<PaletteFamilyId>(sessionFamily);
-  // "지금 색"은 고를 때마다 기준이 흔들리지 않게, 이 목록에 없는 색으로 바뀌었을 때만 다시 잡는다.
-  const [seedColor, setSeedColor] = useState(current);
+  // "지금 색" 기준은 이 탭을 연 시점의 색으로 고정한다. HEX·피커로 목록 밖 색을 넣어도 견본이 밀리지 않고, 탭을 다시 열면 새 색을 기준으로 잡는다.
+  const [seedColor] = useState(current);
   const recommendation = useMemo(() => recommendSlotColors(slot, family, seedColor, context), [slot, family, seedColor, context]);
-  if (current !== seedColor && ![...recommendation.primary, ...recommendation.companion].some(({ color }) => color === current)) setSeedColor(current);
 
   // 색이 확정될 때 최근 색이 늘어난다. 값이 바뀔 때만 다시 읽는다.
   const recent = useMemo(() => (density === "desktop" && value ? readRecentColors() : []), [density, value]);
