@@ -5,6 +5,7 @@ import { adminTemplateMergeMessage } from "../systemTemplateMergeNotice";
 
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { clearUrlAiJobId, readUrlAiJobId } from "@/components/project/aiJobUrl";
+import { decideEntry, entryPolicy, restoredVersion, savedAiJobToRestore, templateAttempt } from "../editorEntryDecision";
 import { persistEditorSession, takeTemplateStartPayload, type TakenTemplateStart } from "@/components/project/editorSession";
 import { clearAutosaveDraft, readAutosaveDraft, type EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import type { ActiveSystemTemplate, EditorRestoredState, InitialLoadState, ProjectNotice } from "@/components/project/editorTypes";
@@ -75,9 +76,6 @@ type UseEditorBootstrapOptions = {
 /** 시스템 템플릿의 반대 플랫폼 variant를 읽어 합치는 데 기다리는 기본 시간. 넘기면 합치지 않고 이 variant만 연다. */
 export const defaultSystemVariantTimeoutMs = 8000;
 
-/** 읽는 동안 계정이 바뀌면 처음부터 다시 읽는다. 계속 바뀌면 이 횟수에서 멈추고 복구 화면을 보인다. */
-const maxAuthRestarts = 2;
-
 export function useEditorBootstrap({
   enabled = true,
   hydratePreviewUploads,
@@ -108,9 +106,10 @@ export function useEditorBootstrap({
     if (!enabled) return;
     let active = true;
     let restoreSession: import("./useAiJob").AiRestoreSession | undefined;
-    const payload = pendingStartRef.current?.mode === mode ? pendingStartRef.current.payload : takeTemplateStartPayload(mode, mode === "user" ? readUrlAiJobId() : null);
-    const handoffId = payload?.handoffId;
-    pendingStartRef.current = payload && !payload.fromSession ? { mode, payload } : null;
+    const policy = entryPolicy(mode);
+    const start = pendingStartRef.current?.mode === mode ? pendingStartRef.current.payload : takeTemplateStartPayload(mode, policy.readUrlJob ? readUrlAiJobId() : null);
+    const handoffId = start?.handoffId;
+    pendingStartRef.current = start && !start.fromSession ? { mode, payload: start } : null;
     // 부트스트랩이 끝나고 자동 저장을 켤 때 넘길 기준선. 이어받은 경우에만 값이 생긴다.
     let autosaveExpectedUpdatedAt: number | null = null;
     let deferredReplacement = false;
@@ -206,42 +205,35 @@ export function useEditorBootstrap({
 
       // 관리자 시스템 템플릿 편집(`/admin/edit`)은 명시적 저장만 사용한다.
       // 로컬 IndexedDB 자동저장 복원은 서버 기준선(`editorBaseline`)을 잃게 하고 의도치 않은 초안을 되살리므로 비활성화한다.
-      const autosave = mode === "admin"
+      const autosave = policy.autosave === "clear"
         ? (void clearAutosaveDraft(mode).catch(() => undefined), null)
         : await readAutosaveDraft(mode).catch((error) => {
             console.error(error);
             return null;
           });
       if (!active) return;
-      if (autosave) {
-        // 새로 고른 테마가 없으면(새로고침·`/edit` 직접 진입) 하던 작업을 계속하려는 것이므로 묻지 않고 바로 복원한다.
-        // 새로 고른 테마가 있는데 최근 작업을 어떻게 할지 아직 정하지 않았을 때만 묻는다.
-        if (!payload || payload.fromSession || payload.autosaveAction === "resume") {
-          if (await applyAutosave(autosave)) autosaveExpectedUpdatedAt = autosave.updatedAt;
-          return;
-        }
-        if (payload.autosaveAction !== "replace") {
-          setInitialLoadState(createInitialLoadProgress("이전 편집 내용을 확인하는 중입니다.", 0, 1));
-          const decision = await requestAutosaveDecision(autosave);
-          if (!active) return;
-          if (decision === "resume") {
-            // 이전 작업을 골랐으므로 주소에 남은 AI 작업은 열지 않는다. 새로고침해도 다시 묻지 않게 함께 지운다.
-            clearUrlAiJobId();
-            if (await applyAutosave(autosave)) autosaveExpectedUpdatedAt = autosave.updatedAt;
-            return;
-          }
-        }
-        // 새 테마로 시작한다. 기존 레코드는 첫 실제 변경이 저장될 때 expectedUpdatedAt 조건으로 한 번에 교체하며,
-        // 아무것도 바꾸지 않고 나가면 그대로 둔다.
-        autosaveExpectedUpdatedAt = autosave.updatedAt;
-        deferredReplacement = true;
+      const input = { mode, start, autosave };
+      let entry = decideEntry(input);
+      if (entry.source === "prompt") {
+        setInitialLoadState(createInitialLoadProgress("이전 편집 내용을 확인하는 중입니다.", 0, 1));
+        const answer = await requestAutosaveDecision(entry.record);
+        if (!active) return;
+        entry = decideEntry({ ...input, answer });
       }
-
-      if (!payload) {
+      if (entry.source === "autosave") {
+        if (entry.clearAiJob) clearUrlAiJobId();
+        // 읽을 수 없는 새 스키마는 기준선을 null로 유지해 덮어쓰기를 막는다.
+        autosaveExpectedUpdatedAt = restoredVersion(entry.expectedUpdatedAt, await applyAutosave(entry.record));
+        return;
+      }
+      if (entry.source !== "template") {
         setInitialLoadState({ status: "ready" });
         return;
       }
 
+      const { payload } = entry;
+      autosaveExpectedUpdatedAt = entry.expectedUpdatedAt;
+      deferredReplacement = entry.deferredReplacement;
       if (!resumeToken) void clearRecoveryDraft(mode).catch((error) => console.error(error));
       const requiresSystemTemplateLoad = Boolean(payload.systemTemplateId || (payload.sourceSystemTemplateId && payload.systemTemplateBundleId));
       // 내 템플릿도 최종 초안을 적용할 때까지 ready를 미룬다. 먼저 열면 기본 테마가 잠깐 보인다.
@@ -272,16 +264,17 @@ export function useEditorBootstrap({
       }
 
       for (let restarts = 0; ; restarts += 1) {
-        let authChanged = false;
-        const stopAuthWatch = watchAuthChange(() => { authChanged = true; });
-        // 폐기된 준비물은 다음 시도에 넘기지 않는다. 다시 읽는 것은 모두 현재 인증으로 요청한다.
-        const attemptHandoff = restarts === 0 ? handoff : null;
-        const outcome = await openSavedTemplate(payload, attemptHandoff, () => authChanged || Boolean(attemptHandoff?.isRevoked())).finally(() => stopAuthWatch?.());
-        if (!active || outcome !== "auth-changed") return;
-        if (restarts >= maxAuthRestarts) {
+        const attempt = templateAttempt(restarts);
+        if (attempt === "error") {
           setInitialLoadState({ status: "error", message: "템플릿을 불러오지 못했습니다.", detail: "불러오는 동안 로그인 상태가 바뀌었습니다. 다시 시도하거나 기본 템플릿으로 시작할 수 있습니다." });
           return;
         }
+        let authChanged = false;
+        const stopAuthWatch = watchAuthChange(() => { authChanged = true; });
+        // 폐기된 준비물은 다음 시도에 넘기지 않는다. 다시 읽는 것은 모두 현재 인증으로 요청한다.
+        const attemptHandoff = attempt === "use-handoff" ? handoff : null;
+        const outcome = await openSavedTemplate(payload, attemptHandoff, () => authChanged || Boolean(attemptHandoff?.isRevoked())).finally(() => stopAuthWatch?.());
+        if (!active || outcome !== "auth-changed") return;
       }
     };
 
@@ -465,8 +458,8 @@ export function useEditorBootstrap({
           sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId),
         });
         setInitialLoadState({ status: "ready" });
-        if (savedTemplate.aiJobId && !new URL(window.location.href).searchParams.has("aiJob")) {
-          const aiJobId = savedTemplate.aiJobId;
+        const aiJobId = savedAiJobToRestore(savedTemplate.aiJobId, new URL(window.location.href).searchParams.has("aiJob"));
+        if (aiJobId) {
           const isStale = () => !active || isActiveUserTemplate?.(savedTemplate.id) === false;
           const restoreAi = (retry = false) => {
             if (retry && isStale()) {
