@@ -5,7 +5,8 @@ export async function installMockRoutes(context, baseURL) {
     if (url.origin !== new URL(baseURL).origin) return route.abort();
     const json = body => route.fulfill({ json: body });
     if (url.pathname === "/api/session") return json({ user: { id: "capture", email: "capture@local.test" }, isAdmin: false });
-    if (url.pathname === "/api/me") return json({ user: { id: "capture", email: "capture@local.test" }, credits: 10, isAdmin: false });
+    if (url.pathname === "/api/me") return json({ user: { id: "capture", email: "capture@local.test" }, credits: 10, isAdmin: false,
+      exportQuota: { used: 0, limit: 1, remaining: 1, overflowMode: 'block' } });
     if (url.pathname.includes("signup-bonus")) return json({ granted: false });
     if (url.pathname === "/api/theme-assets/recommended") {
       const role = url.searchParams.get("slotRole");
@@ -21,6 +22,11 @@ export async function installMockRoutes(context, baseURL) {
       const { paths } = route.request().postDataJSON();
       return json({ signedUrls: Object.fromEntries(paths.map(path => [path, `${baseURL}/template-assets/basic/android/${path}`])) });
     }
+    if (url.pathname === "/api/ai/config") return json({ engineConfigured: true, canRevise: true, billing: null });
+    if (url.pathname === "/api/ai/consent") return json({ consented: true, version: "capture" });
+    if (url.pathname === "/api/ai/jobs") return json(route.request().method() === "POST"
+      ? { jobId: "job-capture", created: true } : { items: [], nextCursor: null });
+    if (url.pathname === "/api/ai/jobs/job-capture") return json({ id: "job-capture", status: "queued", done: false, steps: [], issues: [] });
     if (url.pathname.startsWith("/api/export/") || url.pathname.startsWith("/api/ai/")) return route.abort();
     return route.continue();
   });

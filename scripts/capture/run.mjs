@@ -33,7 +33,10 @@ const captureEnvs = {
    */
   mock: () => ({
     TALKTHEME_CAPTURE_FIXTURES: "1",
-    NEXT_PUBLIC_AI_SETTINGS_ENABLED: "0",
+    NEXT_PUBLIC_AI_SETTINGS_ENABLED: "1",
+    NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED: "1",
+    NEXT_PUBLIC_PLATFORM_TOGGLE_ENABLED: "1",
+    NEXT_PUBLIC_SYSTEM_TEMPLATE_SWITCH_ENABLED: "1",
     NEXT_PUBLIC_SUPABASE_URL: "",
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
     SUPABASE_SECRET_KEY: "",
@@ -187,6 +190,12 @@ if (typeof args["tone-down"] === "string") profile.toneDown = Number(args["tone-
 // screenshot으로 바꾸면 되지만 커서·클릭 강조를 잃는다. 어느 쪽이 나은지는 눈으로 보고 정한다.
 if (typeof args.backend === "string") profile.backend = args.backend;
 const scenes = selectScenes(sceneIds, profile.id);
+if (profile.isMobile && sceneIds.includes("ios-make-file")) {
+  if (sceneIds.length !== 1) throw new Error("Capture ios-make-file separately at the Safari recording aspect ratio.");
+  profile.viewport = { width: 603, height: 1216 };
+  profile.deviceScaleFactor = 2;
+  profile.capture = profile.spec = { width: 1206, height: 2432 };
+}
 const outDir = resolveOutDir(args, profile.id);
 
 let server = null;

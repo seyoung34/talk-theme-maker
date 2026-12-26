@@ -15,8 +15,6 @@ import { enterEditorViaGallery, expandMobileSlotList, openSection, resetEditorSe
 /**
  * 편집기를 연다. 대기는 전부 카메라 밖에서 끝낸다.
  *
- * **iOS는 갤러리를 거쳐야 한다.** 편집기에 플랫폼 전환 UI가 없어서, 어느 플랫폼으로 편집하는지는
- * 갤러리에서 무엇을 눌렀느냐로 정해진다. Android는 기본값이라 `/edit`으로 바로 간다.
  */
 async function openEditorFor({ page, baseURL, platform, dismissNotices, offCamera }, waitReady) {
   await offCamera(async () => {
@@ -148,8 +146,12 @@ export const guideEditBubble = {
      */
     for (const slot of [/나의 첫 말풍선/, /나의 이어진 말풍선/]) {
       await click(page.getByRole("button", { name: slot }).first());
-      await hold(1.1);
+      await hold(0.6);
     }
+    await click(page.getByRole("button", { name: "나만의 말풍선 만들기" }).first());
+    await hold(0.8);
+    await click(page.locator('input[type="range"]:visible').first());
+    await hold(1.5);
   },
 };
 
@@ -236,8 +238,14 @@ export const guideEditBubbleMobile = {
     for (const slot of [/나의 첫 말풍선/, /나의 이어진 말풍선/]) {
       await expandMobileSlotList(ctx);
       await click(page.getByRole("button", { name: slot }).first());
-      await hold(1.1);
+      await hold(0.6);
     }
+    await click(page.getByRole("button", { name: "나만의 말풍선 만들기" }).first());
+    await hold(0.8);
+    await click(page.getByRole("tab", { name: "말풍선", exact: true }));
+    await hold(0.6);
+    await click(page.locator('input[type="range"]:visible').first());
+    await hold(1.5);
   },
 };
 

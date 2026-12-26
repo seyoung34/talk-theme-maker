@@ -228,6 +228,7 @@ function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: n
                 {detail.title}
               </summary>
               <p className="mt-2 pl-[23px] text-sm font-medium leading-6 text-[var(--color-on-surface-variant)]">{detail.body}</p>
+              {detail.media ? <div className="mt-3"><EasyStepMediaFrame step={detail} label={`${detail.title} 화면`} /></div> : null}
             </details>
           ))}
         </div>

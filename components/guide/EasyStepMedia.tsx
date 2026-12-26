@@ -39,7 +39,7 @@ function frameStyle(aspect: string | undefined) {
  * 비율도 주석 좌표도 함께 바뀐다. 카드가 비율을 정하고 자료만 갈아 끼우는 구조였다면 세로 자료가
  * 16:9 칸에서 오류 없이 잘렸을 것이다.
  */
-export function EasyStepMediaFrame({ step, label }: { step: EasyStep; label: string }) {
+export function EasyStepMediaFrame({ step, label }: { step: Pick<EasyStep, "media" | "mobileMedia">; label: string }) {
   const viewport = useViewportMode();
   /**
    * 편집기와 **같은 기준(1024px)** 으로 가른다. 폰으로 가이드를 보는 사람에게 보여줄 것은

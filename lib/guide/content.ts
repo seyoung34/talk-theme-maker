@@ -85,7 +85,7 @@ export type EasyStep = {
 };
 
 /** 접힌 심화 항목. 제목만 보이고 펴야 본문이 나온다. */
-export type EasyDetail = {
+export type EasyDetail = Pick<EasyStep, "media" | "mobileMedia"> & {
   title: string;
   body: string;
 };
@@ -101,7 +101,12 @@ export const editingSteps: EasyStep[] = [
     title: "마음에 드는 템플릿 고르기",
     caption: "‘테마 템플릿’에서 테마를 고르고 미리보기를 넘겨 봐요. ‘선택한 템플릿으로 시작’을 눌러요.",
     details: [
-      { title: "AI 테마 생성으로 시작하려면", body: "‘AI 테마 생성’에서 스타일을 고르거나 원하는 분위기를 적어요. 필요하면 참고 사진을 더하고 예상 크레딧을 확인한 뒤 ‘생성’을 눌러요. 결과는 편집기에서 확인해요." },
+      {
+        title: "AI 테마 생성으로 시작하려면",
+        media: { type: "video", src: "/guide/editor/ai-create.mp4", poster: "/guide/editor/ai-create-poster.webp" },
+        mobileMedia: { type: "video", src: "/guide/editor/ai-create-mobile.mp4", poster: "/guide/editor/ai-create-mobile-poster.webp", aspect: "9 / 16" },
+        body: "‘AI 테마 생성’에서 스타일을 고르거나 원하는 분위기를 적어요. 필요하면 참고 사진을 더하고 예상 크레딧을 확인한 뒤 ‘생성’을 눌러요. 결과는 편집기에서 확인해요.",
+      },
       { title: "저장한 작업을 열려면", body: "‘내 템플릿’에서 ‘이어서 편집’을 눌러요." },
     ],
     media: {
@@ -324,7 +329,12 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
           "카카오톡 테마 설정에서 새 테마를 골라 적용해요.",
         ],
         hardStep: true,
-        // 경고 우회 장면이 담긴 기존 영상은 재촬영 전까지 노출하지 않는다.
+        media: {
+          type: "video",
+          src: "/guide/editor/android-install-apply.mp4",
+          poster: "/guide/editor/android-install-apply-poster.webp",
+          aspect: "1080 / 2122",
+        },
         details: [
           {
             title: "만들 때마다 앱이 하나씩 늘어나요",
@@ -355,6 +365,12 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
       {
         ...makeFileStep("iPhone용 테마 이름을 확인해요. 파일은 .ktheme으로 만들어져요."),
         media: {
+          type: "video",
+          src: "/guide/editor/ios-make-file-desktop.mp4",
+          poster: "/guide/editor/ios-make-file-desktop-poster.webp",
+          aspect: "16 / 9",
+        },
+        mobileMedia: {
           type: "video",
           src: "/guide/editor/ios-make-file.mp4",
           poster: "/guide/editor/ios-make-file-poster.webp",
