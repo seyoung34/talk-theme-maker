@@ -211,6 +211,31 @@ html[data-app-channel="android-play"],
 html[data-app-channel="android-play"] body { overscroll-behavior-y: none; }
 html[data-app-channel="android-play"]:has([data-app-tab-bar]) { --app-tab-bar-height: 56px; }
 html[data-app-channel="android-play"] body { padding-bottom: var(--app-tab-bar-height, 0px); }
+
+/* 마지막 카드와 전역 푸터 모두 입력바 위까지 스크롤할 수 있게 한다. */
+body:has(#template-panel-ai:not([hidden])) {
+  padding-bottom: calc(var(--template-composer-height, 120px) + var(--app-tab-bar-height, 0px) + 24px + env(safe-area-inset-bottom));
+}
+
+/* 좁은 웹 화면에서는 쿠키 설정을 푸터 바로 뒤의 문서 흐름에 둔다. */
+@media (max-width: 800px) {
+  body:has(#template-panel-ai:not([hidden])) [data-cookie-settings] {
+    position: static;
+    margin: 12px;
+  }
+}
+
+body:has(#template-panel-ai:not([hidden])) [data-analytics-dialog] {
+  top: max(1rem, env(safe-area-inset-top));
+  bottom: auto;
+  z-index: 45;
+}
+
+body:has(#template-panel-ai:not([hidden])) [data-in-app-notice] {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+}
 html[data-app-channel="android-play"] main.min-h-screen { min-height: calc(var(--tt-dvh) - var(--app-tab-bar-height, 0px)); }
 
 /* 정적 페이지는 웹 모드로 그려진 뒤 앱 모드로 바뀐다. 그 사이 웹 헤더는 자리(앱 상단바 높이)만, 푸터는 아예 없앤다. */

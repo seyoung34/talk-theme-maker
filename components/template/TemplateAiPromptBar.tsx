@@ -74,10 +74,13 @@ export default function TemplateAiPromptBar({
     const panel = panelRef.current;
     if (!panel || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      panel.parentElement?.style.setProperty("--composer-height", panel.offsetHeight + "px");
+      document.body.style.setProperty("--template-composer-height", panel.offsetHeight + "px");
     });
     observer.observe(panel);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      document.body.style.removeProperty("--template-composer-height");
+    };
   }, []);
   const [concept, setConcept] = useState(initialConcept);
   const [removedRevision, setRemovedRevision] = useState<number>();

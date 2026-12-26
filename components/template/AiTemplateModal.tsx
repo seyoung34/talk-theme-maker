@@ -14,8 +14,9 @@ const descriptions: Record<string, string> = {
   "silly-doodle": "툭툭 끊기는 낙서 선과 단순한 색면을 써요. 살짝 어긋난 모양이 장난스럽고 편안한 느낌을 줘요.",
 };
 
-export default function AiTemplateModal({ template, onClose, onUse }: {
+export default function AiTemplateModal({ template, trigger, onClose, onUse }: {
   template: AiPromptTemplate;
+  trigger: HTMLButtonElement;
   onClose: () => void;
   onUse: (source: ParticleSource) => void;
 }) {
@@ -27,7 +28,10 @@ export default function AiTemplateModal({ template, onClose, onUse }: {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[var(--tt-scrim)]" />
         <Dialog.Content
-          onCloseAutoFocus={(event) => { if (applying.current) event.preventDefault(); }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (!applying.current && trigger.isConnected) trigger.focus({ preventScroll: true });
+          }}
           className="fixed left-1/2 top-1/2 z-50 grid max-h-[92dvh] w-[min(420px,92vw)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-tt-panel bg-tt-surface p-5 text-tt-ink shadow-tt-dialog"
         >
           <div className="flex items-center justify-between">

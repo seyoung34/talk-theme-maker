@@ -28,7 +28,7 @@ test.describe("Android 앱", () => {
     await expect(page.getByRole("link", { name: "고객지원·사업자 정보" })).toBeVisible();
 
     await page.getByRole("link", { name: "이용 방법" }).click();
-    await expect(page.getByRole("heading", { name: /받기/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "파일은 어디서 받나요?" })).toBeVisible();
     await expect(tabs).toHaveCount(0);
     await page.getByRole("button", { name: "뒤로가기" }).click();
     await expect(page).toHaveURL(/\/account$/);

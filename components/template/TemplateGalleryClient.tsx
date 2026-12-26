@@ -138,7 +138,7 @@ export default function TemplateGalleryClient() {
   const galleryAvailability = useRef<boolean | undefined>(undefined);
   useEffect(() => { if (galleryAvailability.current !== showAiPromptBar) { galleryAvailability.current = showAiPromptBar; trackAiInteraction("gallery_viewed", { ai_tab_available: showAiPromptBar }); } }, [showAiPromptBar]);
   const [templateSelection, setTemplateSelection] = useState<TemplateAiPromptBarProps["templateSelection"]>();
-  const [selectedAiTemplate, setSelectedAiTemplate] = useState<AiPromptTemplate | null>(null);
+  const [selectedAiTemplate, setSelectedAiTemplate] = useState<{ template: AiPromptTemplate; trigger: HTMLButtonElement } | null>(null);
 
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const aiHistory = usePersonalAiHistory(activeGalleryTab === "personal");
@@ -894,7 +894,7 @@ export default function TemplateGalleryClient() {
             </div>
           </div>
 
-          {showAiPromptBar ? <div {...tabPanel("ai")} hidden={activeGalleryTab !== "ai"} className="pb-[calc(var(--composer-height,120px)+1.5rem+env(safe-area-inset-bottom))]">
+          {showAiPromptBar ? <div {...tabPanel("ai")} hidden={activeGalleryTab !== "ai"}>
             <TemplateAiPromptBar
               templateSelection={templateSelection}
               initialConcept={initialAiConcept}
@@ -921,7 +921,12 @@ export default function TemplateGalleryClient() {
                     title={template.title}
                     openLabel={template.title}
                     disabled={isSubmittingAiPrompt}
-                    onOpen={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); setAiPromptError(null); setSelectedAiTemplate(template); }}
+                    onOpen={(trigger) => {
+                      trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) });
+                      selectedAiCards.current.add(template.id);
+                      setAiPromptError(null);
+                      setSelectedAiTemplate({ template, trigger });
+                    }}
                     framedVisual
                     mobileVisual={visual}
                     desktopVisual={visual}
@@ -970,10 +975,11 @@ export default function TemplateGalleryClient() {
 
       {selectedAiTemplate ? (
         <AiTemplateModal
-          template={selectedAiTemplate}
+          template={selectedAiTemplate.template}
+          trigger={selectedAiTemplate.trigger}
           onClose={() => setSelectedAiTemplate(null)}
           onUse={(source) => {
-            const template = selectedAiTemplate;
+            const { template } = selectedAiTemplate;
             setSelectedAiTemplate(null);
             setTemplateSelection((previous) => ({
               template,

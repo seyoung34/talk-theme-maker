@@ -18,7 +18,7 @@ export default function TemplateCard({
   disabled = false,
 }: {
   title: string;
-  onOpen: () => void;
+  onOpen: (trigger: HTMLButtonElement) => void;
   /** 열 것 같을 때 한 번 미리 부른다. 스쳐 지나가는 포인터와 스크롤은 세지 않는다. */
   onIntent?: () => void;
   openLabel?: string;
@@ -60,7 +60,7 @@ export default function TemplateCard({
         type="button"
         aria-label={openLabel ?? `${title} 열기`}
         className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-none"
-        onClick={onOpen}
+        onClick={(event) => onOpen(event.currentTarget)}
         disabled={disabled}
         {...intentProps}
       />

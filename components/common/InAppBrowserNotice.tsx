@@ -75,6 +75,7 @@ export default function InAppBrowserNotice({ ready, hasRecentWork }: InAppBrowse
 
   return (
     <aside
+      data-in-app-notice=""
       role="dialog"
       aria-label="외부 브라우저 안내"
       // 동의 배너가 미결정이면 숨기고, 표시 후에도 z-90으로 저장·내보내기 모달(z-100/101) 아래에 둔다.
