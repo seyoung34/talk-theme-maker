@@ -51,6 +51,7 @@ import { type AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
 import { useAiTemplates } from "./useAiTemplates";
 import { matchTemplatesByConcept } from "@/components/template/conceptTemplateMatch";
 import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
+import { saveRequestPreview } from "@/components/project/aiRequestPreview";
 import { writeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { AiEngineClientError, createAiJob } from "@/lib/theme/engineResult/client";
 import { aiHistoryTitle, visiblePersonalAiHistory } from "./personalAiHistory";
@@ -177,6 +178,7 @@ export default function TemplateGalleryClient({ initialAiTemplates }: { initialA
     concept: string;
     files: File[];
     quality?: number;
+    card?: AiPromptTemplate;
     styleTemplateId?: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
@@ -428,7 +430,7 @@ export default function TemplateGalleryClient({ initialAiTemplates }: { initialA
   };
 
   const runAiPromptSubmission = async (
-    input: { concept: string; files: File[]; quality?: number; styleTemplateId?: string },
+    input: { concept: string; files: File[]; quality?: number; card?: AiPromptTemplate; styleTemplateId?: string },
     autosaveAction?: ThemeStartPayload["autosaveAction"],
   ): Promise<boolean> => {
     const clickedAt = Date.now();
@@ -449,6 +451,7 @@ export default function TemplateGalleryClient({ initialAiTemplates }: { initialA
         idempotencyKey,
       });
       trackAiGenerationStarted({ entry: "template_prompt", platform, has_references: input.files.length > 0, reference_count: input.files.length });
+      await saveRequestPreview(jobId, input.files, input.card);
       writeAiStartHandoff({ jobId, concept: input.concept, platform, quality: AI_GENERATION_QUALITY, styleTemplateId: input.styleTemplateId }, clickedAt);
       launchTemplateStart(
         {
@@ -476,7 +479,7 @@ export default function TemplateGalleryClient({ initialAiTemplates }: { initialA
     }
   };
 
-  const handleAiPromptSubmit = async (input: { concept: string; files: File[]; quality?: number; styleTemplateId?: string }): Promise<boolean> => {
+  const handleAiPromptSubmit = async (input: { concept: string; files: File[]; quality?: number; card?: AiPromptTemplate; styleTemplateId?: string }): Promise<boolean> => {
     if (isSubmittingAiPrompt) return false;
     setIsSubmittingAiPrompt(true);
     try {
@@ -497,7 +500,7 @@ export default function TemplateGalleryClient({ initialAiTemplates }: { initialA
     }
     if (recentWork) {
       return new Promise<boolean>((resolve) => {
-        setPendingAiSubmission({ concept: input.concept, files: input.files, quality: input.quality, styleTemplateId: input.styleTemplateId, resolve });
+        setPendingAiSubmission({ concept: input.concept, files: input.files, card: input.card, quality: input.quality, styleTemplateId: input.styleTemplateId, resolve });
       });
     }
     return runAiPromptSubmission(input);
@@ -1025,7 +1028,7 @@ export default function TemplateGalleryClient({ initialAiTemplates }: { initialA
           onStartNew={() => {
             const sub = pendingAiSubmission;
             setPendingAiSubmission(null);
-            void runAiPromptSubmission({ concept: sub.concept, files: sub.files, quality: sub.quality, styleTemplateId: sub.styleTemplateId }, "replace").then(sub.resolve);
+            void runAiPromptSubmission({ concept: sub.concept, files: sub.files, card: sub.card, quality: sub.quality, styleTemplateId: sub.styleTemplateId }, "replace").then(sub.resolve);
           }}
           onClose={() => {
             pendingAiSubmission.resolve(false);

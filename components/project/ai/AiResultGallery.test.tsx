@@ -46,9 +46,7 @@ it("preserves all 27 gallery labels independently of comparison wording", async 
   const { container } = render(<AiResultGallery
     aiJob={{ ...result.current, partial }}
     applying={false}
-    canUndoAiApply={false}
     bubbleFallback={null}
-    handleUndo={vi.fn(async () => {})}
     handleRetryBubbleCompose={vi.fn(async () => {})}
     setPreviewImage={vi.fn()}
   />);
@@ -70,7 +68,7 @@ it("opens bubble color editing from floating card pencils without opening previe
  fixture.manifest.slots.ios = roles.map(role => ({ role, status: "generated", assetPath: `${role}.png` })) as typeof fixture.manifest.slots.ios;
  const { result } = renderHook(() => useAiJob({ enabled: false }));
  const edit = vi.fn(), preview = vi.fn();
- render(<AiResultGallery aiJob={{ ...result.current, staged: { ...fixture, source: "engine", jobId: fixture.manifest.jobId, title: "test" } }} currentRoleDraft={draft} platform="ios" onBubbleEdit={edit} applying={false} canUndoAiApply={false} bubbleFallback={null} handleUndo={vi.fn()} handleRetryBubbleCompose={vi.fn()} setPreviewImage={preview} />);
+ render(<AiResultGallery aiJob={{ ...result.current, staged: { ...fixture, source: "engine", jobId: fixture.manifest.jobId, title: "test" } }} currentRoleDraft={draft} platform="ios" onBubbleEdit={edit} applying={false} bubbleFallback={null} handleRetryBubbleCompose={vi.fn()} setPreviewImage={preview} />);
  expect(await screen.findByRole("heading", { name: "말풍선" })).toBeTruthy();
  fireEvent.click(await screen.findByRole("button", { name: "나의 첫 말풍선 색 바꾸기" }));
  expect(edit).toHaveBeenCalledWith("bubble_me_1");
@@ -100,9 +98,7 @@ it("distinguishes completed thumbnails from pending skeleton placeholders while 
     <AiResultGallery
       aiJob={{ ...result.current, isGenerating: true, partial }}
       applying={false}
-      canUndoAiApply={false}
       bubbleFallback={null}
-      handleUndo={vi.fn(async () => {})}
       handleRetryBubbleCompose={vi.fn(async () => {})}
       setPreviewImage={vi.fn()}
     />,
@@ -123,9 +119,7 @@ it("shows skeleton placeholders when generating with no partial assets yet", () 
     <AiResultGallery
       aiJob={{ ...result.current, isGenerating: true, partial: null }}
       applying={false}
-      canUndoAiApply={false}
       bubbleFallback={null}
-      handleUndo={vi.fn(async () => {})}
       handleRetryBubbleCompose={vi.fn(async () => {})}
       setPreviewImage={vi.fn()}
     />,
@@ -144,9 +138,7 @@ it("omits fallback banner when all gallery roles succeeded", async () => {
       aiJob={{ ...result.current, staged: { ...fixture, source: "engine", jobId: fixture.manifest.jobId, title: "test" } }}
       platform="ios"
       applying={false}
-      canUndoAiApply={false}
       bubbleFallback={null}
-      handleUndo={vi.fn(async () => {})}
       handleRetryBubbleCompose={vi.fn(async () => {})}
       setPreviewImage={vi.fn()}
     />,
@@ -175,9 +167,7 @@ it("shows a concise 1-line fallback banner when gallery roles fall back while ke
       aiJob={{ ...result.current, staged: { ...fixture, manifest, source: "engine", jobId: manifest.jobId, title: "test" } }}
       platform="ios"
       applying={false}
-      canUndoAiApply={false}
       bubbleFallback={null}
-      handleUndo={vi.fn(async () => {})}
       handleRetryBubbleCompose={vi.fn(async () => {})}
       setPreviewImage={vi.fn()}
     />,
@@ -208,7 +198,7 @@ it.each([[true, ["메인/채팅 배경"]], [false, ["메인 배경", "채팅 배
   }
   const open = vi.fn();
   const { result } = renderHook(() => useAiJob({ enabled: false }));
-  render(<AiResultGallery aiJob={{ ...result.current, staged: { ...fixture, manifest, source: "engine", jobId: manifest.jobId, title: "test" } }} platform="ios" applying={false} canUndoAiApply={false} bubbleFallback={null} handleUndo={vi.fn()} handleRetryBubbleCompose={vi.fn()} setPreviewImage={open} />);
+  render(<AiResultGallery aiJob={{ ...result.current, staged: { ...fixture, manifest, source: "engine", jobId: manifest.jobId, title: "test" } }} platform="ios" applying={false} bubbleFallback={null} handleRetryBubbleCompose={vi.fn()} setPreviewImage={open} />);
   for (const label of expected) fireEvent.click(await screen.findByRole("button", { name: `${label} 크게 보기` }));
   expect(open.mock.calls.map((call) => call[0].label)).toEqual(expected);
 });

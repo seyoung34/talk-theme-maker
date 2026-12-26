@@ -350,7 +350,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     templateId,
     activeTemplateKey: `${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`,
     isBusy: isPlatformSwitchBusy,
-    getDraft,
     getRoleDraft,
     seedRoleDraft,
     replaceDraft: replaceDraftFromAi,

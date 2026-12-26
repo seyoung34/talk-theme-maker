@@ -11,6 +11,7 @@ import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { editableKindLabels } from "@/lib/theme/engineResult/editTargets";
 import { createFirstPreviewReporter, trackAiGenerationStarted } from "@/lib/analytics/aiFunnel";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+import { saveRequestPreview } from "../aiRequestPreview";
 import { useAiJobState } from "./useAiJobState";
 import { clearActiveJob } from "./aiActiveJob";
 import { useAiRestore, useAiSessionRecovery } from "./useAiRestore";
@@ -269,6 +270,7 @@ export function useAiJob(options: UseAiJobOptions = {}) {
           references: payload.files,
           idempotencyKey: payload.idempotencyKey,
         });
+        await saveRequestPreview(jobId, payload.files);
         setThreadJobId(jobId);
         trackAiGenerationStarted({ entry: "edit_panel", platform: platformRef.current, has_references: payload.files.length > 0, reference_count: payload.files.length });
         metricRef.current = createFirstPreviewReporter({ entry: "edit_panel", platform: platformRef.current, startedAt });
@@ -344,10 +346,9 @@ export function useAiJob(options: UseAiJobOptions = {}) {
 
   const markApplied = useCallback(() => {
     clearActiveJob();
-    appendThread("result", "테마를 적용했어요.");
     setUnreadReady(false);
     setApplied(true);
-  }, [appendThread, setApplied, setUnreadReady]);
+  }, [setApplied, setUnreadReady]);
 
   const lastJobId = activeJobId;
   const isGenerating = submitting || pollingJobId !== null || downloading;
