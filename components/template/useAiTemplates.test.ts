@@ -29,6 +29,12 @@ describe("AI gallery data", () => {
     expect(result.current.cards.map(item => item.id)).toEqual(["silly-doodle", "pixel"]);
     expect(fetchMock).not.toHaveBeenCalled(); unmount(); vi.unstubAllGlobals();
   });
+  it("treats an empty server list as final and does not fetch", () => {
+    const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
+    const { result, unmount } = renderHook(() => useAiTemplates(true, []));
+    expect(result.current).toEqual({ cards: [], loading: false });
+    expect(fetchMock).not.toHaveBeenCalled(); unmount(); vi.unstubAllGlobals();
+  });
   it("shows loading instead of built-in cards until the response arrives, then uses server order", async () => {
     let resolve!: (value: unknown) => void;
     vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(r => { resolve = r; })));
