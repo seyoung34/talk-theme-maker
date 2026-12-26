@@ -40,7 +40,8 @@ it("opens the latest wording and saves edits as a new version without publishing
   fireEvent.click(screen.getByRole("button", { name: "새 버전으로 저장" }));
   expect(await screen.findByText(/4번 버전을 저장했습니다/)).toBeInTheDocument();
   expect(calls).toEqual([{ url: "/api/admin/ai-styles/fake-style/versions", method: "POST", body: { baseVersion: 3, definition: definition("edited"), note: "" } }]);
-  expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  // 저장 메시지는 dirty를 알리는 effect보다 먼저 화면에 보인다.
+  await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
 });
 it("shows field problems without calling the server", async () => {
   await open();
@@ -56,7 +57,8 @@ it("keeps the draft when someone else saved first", async () => {
   fireEvent.click(screen.getByRole("button", { name: "새 버전으로 저장" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("다른 곳에서 저장됨");
   expect(direction()).toHaveValue("my draft");
-  expect(screen.getByText("미공개 수정 있음 · 버전 4")).toBeInTheDocument();
+  // 409 알림이 먼저 뜨고, 버전 목록은 그 뒤에 다시 받는다.
+  expect(await screen.findByText("미공개 수정 있음 · 버전 4")).toBeInTheDocument();
 });
 it("publishes a newer version and rolls back to an older one", async () => {
   await open(); tab("버전 이력");
