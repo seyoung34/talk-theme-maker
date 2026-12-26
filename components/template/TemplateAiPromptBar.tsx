@@ -48,7 +48,7 @@ export type TemplateAiPromptBarProps = {
   error: string | null;
   suggestions: TemplateAiSuggestion[];
   onConceptChange: (concept: string) => void;
-  onSubmit: (input: { concept: string; files: File[]; quality: number; styleTemplateId?: string }) => Promise<boolean> | boolean;
+  onSubmit: (input: { concept: string; files: File[]; quality: number; styleTemplateId?: string; card?: AiPromptTemplate }) => Promise<boolean> | boolean;
   onOpenSuggestion: (id: string) => void;
 };
 
@@ -219,6 +219,7 @@ export default function TemplateAiPromptBar({
     setValidationError(null);
     const ok = await onSubmit({
       concept: trimmed,
+      ...(selectedCard ? { card: selectedCard } : {}),
       ...(styleTemplateId ? { styleTemplateId } : {}),
       quality: AI_GENERATION_QUALITY,
       files: attachments.map((item) => item.file),

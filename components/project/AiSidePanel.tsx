@@ -66,7 +66,6 @@ export type AiSidePanelProps = {
   initialQuality?: number;
   aiJob: UseAiJobReturn;
   applying: boolean;
-  canUndoAiApply: boolean;
   bubbleFallback: BubbleComposeFallback | null;
   lastSummary: EngineApplySummary | null;
   onApplyEngineResult: (
@@ -75,7 +74,6 @@ export type AiSidePanelProps = {
     options?: { name?: string; prompt?: string; quality?: number; overwriteRoles?: readonly CanonicalRole[] },
   ) => Promise<ApplyEngineResultOutcome>;
   onRetryBubbleCompose: () => Promise<RetryBubbleComposeOutcome>;
-  onUndoAiApply: () => Promise<UndoAiApplyOutcome>;
 };
 
 export function AiSidePanel({
@@ -83,11 +81,9 @@ export function AiSidePanel({
   presentation = "desktop", analyticsVisible = true, onPromptSubmit, onDirectEdit, onBubbleEdit, initialQuality = AI_GENERATION_QUALITY,
   aiJob,
   applying,
-  canUndoAiApply,
   bubbleFallback,
   onApplyEngineResult,
   onRetryBubbleCompose,
-  onUndoAiApply,
 }: AiSidePanelProps) {
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const conceptId = useId();
@@ -223,7 +219,7 @@ export function AiSidePanel({
     // 직접 고친 부분이 있으면 그대로 두고 나머지만 적용한다. 되돌리고 싶은 요소는 "AI 기본값으로 되돌리기"로 바꾼다.
     const keptEdits = !outcome.ok && outcome.reason === "comparison";
     if (keptEdits) outcome = await onApplyEngineResult(staged.manifest, staged.files, { ...options, overwriteRoles: [] });
-    const keptEditsNotice = "직접 고친 부분은 그대로 두고 적용했어요";
+    const keptEditsNotice = "직접 고친 부분은 그대로 유지했어요";
     if (!outcome.ok && outcome.reason === "autosave") {
       // 화면에는 이미 적용됐다. 적용됨 상태는 유지하고 저장 실패만 알린다.
       markApplied();
@@ -237,20 +233,8 @@ export function AiSidePanel({
     }
     if (staged.source === "engine") trackAiResultAppliedOnce(staged.jobId, { platform: platform ?? "unknown", applied_revision: staged.manifest.revision, has_bubble_fallback: Boolean(outcome.summary.bubbleFallback) });
     markApplied();
-    setNotice(
-      outcome.summary.bubbleFallback
-        ? "테마를 적용했습니다. 말풍선 합성은 실패해 기본 말풍선을 유지했습니다."
-        : keptEdits ? keptEditsNotice : `테마("${outcome.summary.name}")를 적용했어요.`,
-    );
+    if (keptEdits) setNotice(keptEditsNotice);
     return true;
-  };
-
-  const handleUndo = async () => {
-    setError(null);
-    const outcome = await onUndoAiApply();
-    if (!outcome.ok) {
-      setError(outcome.issues?.[0] ?? "이전 상태로 되돌리지 못했습니다.");
-    }
   };
 
   const handleRetryBubbleCompose = async () => {
@@ -260,6 +244,16 @@ export function AiSidePanel({
       setError("말풍선을 다시 합성하지 못했어요. 잠시 후 다시 시도해 주세요.");
     }
   };
+
+  const requestJobId = aiJob.threadJobId ?? (aiJob.thread.length ? undefined : aiProject?.jobId);
+  const prompt = submittedRequest?.concept ?? aiProject?.prompt;
+  const thread = aiJob.thread.length ? aiJob.thread : aiProject?.thread ?? [];
+  const initial = thread[0]?.kind === "user" && thread[0].text === prompt
+    ? thread[0]
+    : prompt ? { id: "initial", at: submittedRequest?.createdAt ?? aiProject?.appliedAt ?? "", kind: "user" as const, text: prompt } : undefined;
+  const entries = canRevise
+    ? initial && initial !== thread[0] ? [initial, ...thread] : thread
+    : initial ? [initial] : [];
 
   const progressSummary = jobStatus ? summarizeJobProgress(jobStatus) : null;
 
@@ -271,7 +265,7 @@ export function AiSidePanel({
       {consentDialog}
       {presentation === "mobile" && isGenerating ? <div role="status" className="sticky top-0 z-20 mb-3 rounded-xl border border-tt-line bg-tt-surface px-3 py-2 text-xs font-bold text-tt-ink">{downloading ? "결과 파일 다운로드 중" : progressSummary?.text ?? "작업 요청 중"}</div> : null}
 
-      {canRevise && <AiThread versions={aiProject?.versions} onVersion={v => { if (aiProject) aiJob.resumeRevision(aiProject.jobId, v.revisionId, v.baseManifestRevision, v.chargedCredits); }} entries={aiJob.thread.length ? aiJob.thread : aiProject?.thread ?? (submittedRequest ? [{ id: "initial", at: submittedRequest.createdAt, kind: "user", text: submittedRequest.concept }] : [])} />}
+      {(entries.length > 0 || (canRevise && aiProject?.versions?.length)) ? <AiThread requestJobId={initial ? requestJobId : undefined} versions={canRevise ? aiProject?.versions : undefined} onVersion={v => { if (aiProject) aiJob.resumeRevision(aiProject.jobId, v.revisionId, v.baseManifestRevision, v.chargedCredits); }} entries={entries} /> : null}
 
       {!staged && partial?.plan && (
         <section className="tt-ai-reply" aria-label="생성 계획" aria-live="polite">
@@ -292,7 +286,7 @@ export function AiSidePanel({
 
       {showComposer && <hr className="tt-ai-divider" />}
 
-      <AiResultGallery setPreviewImage={setPreviewImage} analyticsVisible={analyticsVisible} aiJob={aiJob} aiProject={aiProject} currentRoleDraft={currentRoleDraft} platform={platform} applying={applying} onBubbleEdit={onBubbleEdit} onSelectBackground={onSelectBackground} canUndoAiApply={canUndoAiApply} bubbleFallback={bubbleFallback} handleUndo={handleUndo} handleRetryBubbleCompose={handleRetryBubbleCompose} />
+      <AiResultGallery setPreviewImage={setPreviewImage} analyticsVisible={analyticsVisible} aiJob={aiJob} aiProject={aiProject} currentRoleDraft={currentRoleDraft} platform={platform} applying={applying} onBubbleEdit={onBubbleEdit} onSelectBackground={onSelectBackground} bubbleFallback={bubbleFallback} handleRetryBubbleCompose={handleRetryBubbleCompose} />
 
       {selectedSlot && isCanonicalRole(selectedSlot.role) && canResetAiRole?.(selectedSlot.role) && onResetAiRole && <button type="button" className="mt-3 min-h-9 rounded-full border border-tt-line-strong px-3 text-xs font-semibold text-tt-ink disabled:opacity-45" disabled={applying} onClick={async () => {
         if (!isCanonicalRole(selectedSlot.role)) return;

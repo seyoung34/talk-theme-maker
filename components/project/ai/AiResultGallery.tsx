@@ -212,12 +212,11 @@ function AssetThumbnail({
   );
 }
 
-type Props = Pick<AiSidePanelProps, "analyticsVisible" | "aiJob" | "aiProject" | "currentRoleDraft" | "platform" | "applying" | "onBubbleEdit" | "onSelectBackground" | "canUndoAiApply" | "bubbleFallback"> & {
+type Props = Pick<AiSidePanelProps, "analyticsVisible" | "aiJob" | "aiProject" | "currentRoleDraft" | "platform" | "applying" | "onBubbleEdit" | "onSelectBackground" | "bubbleFallback"> & {
   setPreviewImage: (image: ImagePreview) => void;
-  handleUndo: () => Promise<void>;
   handleRetryBubbleCompose: () => Promise<void>;
 };
-export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRoleDraft, platform, applying, onBubbleEdit, onSelectBackground, canUndoAiApply, bubbleFallback, handleUndo, handleRetryBubbleCompose, setPreviewImage }: Props) {
+export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRoleDraft, platform, applying, onBubbleEdit, onSelectBackground, bubbleFallback, handleRetryBubbleCompose, setPreviewImage }: Props) {
   const { staged, setError, restore } = aiJob;
   const restoring = restore?.status === "loading";
   // 불러오는 중에는 지금까지 도착한 파일을 그린다.
@@ -526,9 +525,8 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
         )}
       </section>
 
-      {(canUndoAiApply || bubbleFallback) && (
+      {bubbleFallback && (
         <section aria-label="적용 결과 및 복구" className="tt-ai-reply mt-3 grid gap-2">
-          {bubbleFallback && (
             <div className="rounded-xl border border-tt-line-strong bg-tt-surface p-2.5 text-[11px] text-tt-ink">
               <p className="m-0 font-semibold">말풍선 합성에 실패해 기본 말풍선을 유지했습니다.</p>
               <button
@@ -541,19 +539,6 @@ export function AiResultGallery({ analyticsVisible, aiJob, aiProject, currentRol
                 <span>말풍선 다시 합성</span>
               </button>
             </div>
-          )}
-
-          {canUndoAiApply && (
-            <button
-              type="button"
-              onClick={() => void handleUndo()}
-              disabled={applying}
-              className="tt-press inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-full border border-tt-line-strong bg-tt-surface px-3 py-1.5 text-xs font-semibold text-tt-ink hover:bg-tt-surface-quiet disabled:opacity-45"
-            >
-              <RotateCcw size={13} aria-hidden="true" />
-              <span>되돌리기</span>
-            </button>
-          )}
         </section>
       )}
 

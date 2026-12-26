@@ -106,7 +106,7 @@ describe("TemplateAiPromptBar", () => {
     expect(screen.getByAltText(file.name)).toBeVisible();
     fireEvent.change(input, { target: { value: " " } });
     fireEvent.click(submit);
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ files: [file], styleTemplateId: "pixel-art", concept: "첨부한 사진의 캐릭터로 테마 만들어줘" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ files: [file], card: expect.objectContaining({ styleTemplateId: "pixel-art" }), styleTemplateId: "pixel-art", concept: "첨부한 사진의 캐릭터로 테마 만들어줘" }));
     fireEvent.click(screen.getByLabelText("스타일 제거"));
     expect(screen.getByAltText(file.name)).toBeVisible();
     expect(submit).toBeEnabled();

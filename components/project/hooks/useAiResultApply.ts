@@ -23,14 +23,6 @@ import type { ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 import { ownedId } from "@/lib/theme/role/ownedId";
 
-export type AiApplySnapshot = {
-  aiProject?: AiProjectState;
-  originalRoleDraft?: RoleDraft;
-  roleDraft: RoleDraft;
-  view: ThemeDraft;
-  platform: ThemePlatform;
-};
-
 export type ApplyEngineResultOutcome =
   | { ok: true; summary: EngineApplySummary }
   | { ok: false; reason: "disabled" | "busy" | "manifest" | "import" | "comparison"; issues?: string[] }
@@ -44,7 +36,7 @@ export type RetryBubbleComposeOutcome =
 
 export type UndoAiApplyOutcome =
   | { ok: true }
-  | { ok: false; reason: "disabled" | "busy" | "no-snapshot" | "autosave"; applied?: true; issues?: string[] };
+  | { ok: false; reason: "disabled" | "busy" | "autosave"; applied?: true; issues?: string[] };
 
 async function flushIssue(flush: () => Promise<unknown>, saveFailed: string): Promise<string[] | undefined> {
   const result = await flush();
@@ -62,7 +54,6 @@ export type UseAiResultApplyOptions = {
   templateId: ThemeTemplateId;
   activeTemplateKey?: string;
   isBusy: () => boolean;
-  getDraft: () => ThemeDraft;
   getRoleDraft: () => RoleDraft | undefined;
   seedRoleDraft: (next: RoleDraft | undefined) => void;
   replaceDraft: (next: ThemeDraft) => void;
@@ -71,7 +62,7 @@ export type UseAiResultApplyOptions = {
 };
 
 /**
- * AI 결과 정본 주입(S2)과 적용 직전 스냅샷·1단계 되돌리기(S3), 말풍선 합성 실패 폴백 재시도를 관리한다.
+ * AI 결과 정본 주입과 말풍선 합성 실패 폴백 재시도를 관리한다.
  */
 export function useAiResultApply({
   staged,
@@ -80,9 +71,8 @@ export function useAiResultApply({
   roleDraftEnabled,
   platform,
   templateId,
-  activeTemplateKey,
   isBusy,
-  getDraft,
+  activeTemplateKey,
   getRoleDraft,
   seedRoleDraft,
   replaceDraft,
@@ -97,20 +87,16 @@ export function useAiResultApply({
   const setOriginal = useCallback((next: RoleDraft | null) => { originalRef.current = next; setHasOriginal(next !== null); }, []);
   const [applying, setApplying] = useState(false);
   const applyingRef = useRef(false);
-  const [undoSnapshot, setUndoSnapshot] = useState<AiApplySnapshot | null>(null);
-  const undoSnapshotRef = useRef<AiApplySnapshot | null>(null);
   const [bubbleFallback, setBubbleFallback] = useState<BubbleComposeFallback | null>(null);
   const [lastSummary, setLastSummary] = useState<EngineApplySummary | null>(null);
   const retryContextRef = useRef<{ manifest: EngineResultManifest; files: ReadonlyMap<string, Blob>; roles?: CanonicalRole[] } | null>(null);
 
   const clearAiApplyState = useCallback(() => {
     setOriginal(null);
-    undoSnapshotRef.current = null;
-    setUndoSnapshot(null);
     retryContextRef.current = null;
     setBubbleFallback(null);
     setLastSummary(null);
-  }, []);
+  }, [setOriginal]);
 
   const scopeKey = `${platform}|${templateId}|${activeTemplateKey ?? ""}`;
   const prevScopeKeyRef = useRef(scopeKey);
@@ -118,11 +104,9 @@ export function useAiResultApply({
     if (prevScopeKeyRef.current === scopeKey) return;
     prevScopeKeyRef.current = scopeKey;
     setOriginal(null);
-    undoSnapshotRef.current = null;
-    setUndoSnapshot(null);
     retryContextRef.current = null;
     setBubbleFallback(null);
-  }, [scopeKey]);
+  }, [scopeKey, setOriginal]);
 
   const applyEngineResult = useCallback(
     async (
@@ -158,10 +142,7 @@ export function useAiResultApply({
         const next = mergeRevisionIntoDraft(latest, assembled.roleDraft, roles);
         next.themeMode = assembled.roleDraft.themeMode;
         for (const role of kept) next.setBy![role] = "operator";
-        const snapshot: AiApplySnapshot = { roleDraft: latest, view: getDraft(), platform, aiProject, originalRoleDraft: originalRef.current ?? undefined };
         setOriginal(assembled.roleDraft);
-        undoSnapshotRef.current = snapshot;
-        setUndoSnapshot(snapshot);
 
         seedRoleDraft(next);
         replaceDraft(projectDraftToPlatform(next, platform).draft);
@@ -188,7 +169,6 @@ export function useAiResultApply({
       setOriginal,
       composeBubbles,
       flushAutosave,
-      getDraft,
       getRoleDraft,
       isBusy,
       platform,
@@ -228,8 +208,6 @@ export function useAiResultApply({
           // Keep the successfully assembled revision and its style override for a later retry.
         }
       }
-      const snapshot = { roleDraft: latest ?? initial, view: getDraft(), platform, aiProject, originalRoleDraft: originalRef.current ?? undefined };
-      undoSnapshotRef.current = snapshot; setUndoSnapshot(snapshot);
       seedRoleDraft(assembled.roleDraft); replaceDraft(assembled.platformView);
       const baseline = { ...aiProject.baseline };
       for (const role of assembled.appliedRoles) baseline[role] = roleFingerprint(assembled.roleDraft, role);
@@ -243,7 +221,7 @@ export function useAiResultApply({
       if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true, summary: assembled.summary };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getDraft, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, templateId, saveFailed]);
+  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, templateId, saveFailed]);
 
   const selectBackground = useCallback(async (candidateId: string): Promise<UndoAiApplyOutcome> => {
     if (!roleDraftEnabled || !staged || !aiProject || staged.jobId !== aiProject.jobId) return { ok: false, reason: "disabled" };
@@ -323,44 +301,6 @@ export function useAiResultApply({
     seedRoleDraft,
   ]);
 
-  const undoAiApply = useCallback(async (): Promise<UndoAiApplyOutcome> => {
-    if (!roleDraftEnabled) return { ok: false, reason: "disabled" };
-    if (isBusy() || applyingRef.current) return { ok: false, reason: "busy" };
-    const snapshot = undoSnapshotRef.current;
-    if (!snapshot) return { ok: false, reason: "no-snapshot" };
-
-    applyingRef.current = true;
-    setApplying(true);
-    try {
-      setOriginal(snapshot.originalRoleDraft ?? null);
-      undoSnapshotRef.current = null;
-      setUndoSnapshot(null);
-      retryContextRef.current = null;
-      setBubbleFallback(null);
-      setLastSummary(null);
-
-      seedRoleDraft(snapshot.roleDraft);
-      replaceDraft(snapshot.view);
-      onAiProjectChange?.(snapshot.aiProject);
-
-      const issues = await flushIssue(flushAutosave, saveFailed);
-      if (issues) return { ok: false, reason: "autosave", applied: true, issues };
-      return { ok: true };
-    } finally {
-      applyingRef.current = false;
-      setApplying(false);
-    }
-  }, [
-      saveFailed,
-    onAiProjectChange,
-    setOriginal,
-    flushAutosave,
-    isBusy,
-    replaceDraft,
-    roleDraftEnabled,
-    seedRoleDraft,
-  ]);
-
   const restorableStaged = staged && staged.jobId === aiProject?.jobId && staged.manifest.revision === aiProject.appliedRevision ? staged : null;
   const canResetAiRole = (role: CanonicalRole) => Boolean((hasOriginal || restorableStaged) && getRoleDraft()?.setBy?.[resolveRoleAlias(role).canonical] === "operator");
   const resetAiRole = useCallback(async (role: CanonicalRole): Promise<UndoAiApplyOutcome> => {
@@ -390,14 +330,12 @@ export function useAiResultApply({
     canResetAiRole,
     resetAiRole,
     applying,
-    canUndoAiApply: undoSnapshot !== null,
     bubbleFallback,
     lastSummary,
     applyEngineResult,
     applyEngineRevision,
     selectBackground,
     retryBubbleCompose,
-    undoAiApply,
     clearAiApplyState,
   };
 }
