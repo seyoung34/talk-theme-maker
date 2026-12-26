@@ -1,8 +1,8 @@
 "use client";
 
+import { imageUrlForPreview } from "@/components/preview/previewResourceUtils";
 import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
-
-
+import { isAndroidNinePatchSourceName } from "@/lib/theme/sourceImage";
 import { describeUploadEntry } from "@/lib/theme/project/uploadEntrySource";
 import { useEffect, useRef, useState } from "react";
 import type { SlotUploads } from "@/components/project/projectModel";
@@ -15,6 +15,7 @@ type PreviewUrlEntry = {
    * catalog preview URL이 바뀌어도 옛 URL을 계속 쓴다.
    */
   source: File | string | undefined;
+  /** 아직 만들고 있으면 빈 문자열이다. 그동안은 결과에 넣지 않는다. */
   url: string;
   /**
    * 우리가 만든 blob URL인가.
@@ -31,12 +32,39 @@ function hasSameUrls(left: Record<string, string>, right: Record<string, string>
   return leftIds.length === Object.keys(right).length && leftIds.every((id) => left[id] === right[id]);
 }
 
+/**
+ * 업로드 id별 **표시용** URL.
+ *
+ * `.9.png` File은 1px 검정 마커를 뗀 그림을 준다. 저장·내보내기·편집기는 File 바이트를 직접 읽으므로
+ * (`describeUploadEntry().editSource`, `resolveActiveEditableSource`) 원본 마커는 그대로 남는다.
+ */
 export function useUploadPreviewUrls(uploads: SlotUploads) {
   const entriesRef = useRef<Record<string, PreviewUrlEntry>>({});
   const retiredUrlsRef = useRef<string[]>([]);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    const publish = () => {
+      const nextUrls = Object.fromEntries(Object.entries(entriesRef.current).filter(([, entry]) => entry.url).map(([id, entry]) => [id, entry.url]));
+      setPreviewUrls((current) => (hasSameUrls(current, nextUrls) ? current : nextUrls));
+    };
+    const stripMarkers = (file: File): PreviewUrlEntry => {
+      const entry: PreviewUrlEntry = { source: file, url: "", owned: false };
+      // 기다리는 사이 교체·삭제되거나 언마운트된 항목의 늦은 결과는 버린다.
+      const isCurrent = () => Object.values(entriesRef.current).includes(entry);
+      imageUrlForPreview(file, true).then((url) => {
+        if (!isCurrent()) return;
+        entry.url = url;
+        publish();
+      }, () => {
+        if (!isCurrent()) return;
+        // 마커를 떼지 못하면 빈 칸보다 원본이 낫다.
+        entry.url = acquireSharedImageUrl(file);
+        entry.owned = true;
+        publish();
+      });
+      return entry;
+    };
     const nextEntries: Record<string, PreviewUrlEntry> = {};
     // source → 항목. 같은 source를 가진 항목끼리는 같은 PreviewUrlEntry 객체를 공유한다.
     const previousBySource = new Map<File | string, PreviewUrlEntry>();
@@ -59,7 +87,9 @@ export function useUploadPreviewUrls(uploads: SlotUploads) {
       }
       const created: PreviewUrlEntry = typeof source === "string"
         ? { source, url: source, owned: false }
-        : { source, url: acquireSharedImageUrl(source), owned: true };
+        : isAndroidNinePatchSourceName(source.name)
+          ? stripMarkers(source)
+          : { source, url: acquireSharedImageUrl(source), owned: true };
       nextEntries[entry.id] = created;
       nextBySource.set(source, created);
     }
@@ -70,8 +100,7 @@ export function useUploadPreviewUrls(uploads: SlotUploads) {
     }
 
     entriesRef.current = nextEntries;
-    const nextUrls = Object.fromEntries(Object.entries(nextEntries).map(([id, entry]) => [id, entry.url]));
-    setPreviewUrls((current) => (hasSameUrls(current, nextUrls) ? current : nextUrls));
+    publish();
   }, [uploads]);
 
   useEffect(() => {

@@ -22,6 +22,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   bubbleEdits,
   selectedSlotId,
   selectionPulseKey = 0,
+  showSelectionOutline = true,
   className,
   deviceFrame = false,
   onSelectSlot,
@@ -46,6 +47,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   bubbleEdits: Partial<Record<ThemeResourceRole, BubbleEditState>>;
   selectedSlotId?: string;
   selectionPulseKey?: number;
+  /** 끄면 프리뷰 안의 활성 슬롯 외곽선·말풍선 선택선·pulse를 숨긴다. 선택 자체는 유지된다. */
+  showSelectionOutline?: boolean;
   className?: string;
   /** 채팅방·메인·탭·더보기 미리보기를 기기 프레임 안에 그린다(플랫폼 토글이 보이는 조건과 같을 때만). 잠금·공통 화면은 그대로다. */
   deviceFrame?: boolean;
@@ -69,7 +72,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   const frameContainer = deviceFrame ? " [container-type:size]" : "";
 
   return (
-    <aside className={`relative preview-selection-motion grid min-h-0 place-items-center text-[13px] leading-[1.45]  ${deviceFrame && activeSection !== "common" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2}>
+    <aside className={`relative preview-selection-motion grid min-h-0 place-items-center text-[13px] leading-[1.45]  ${deviceFrame && activeSection !== "common" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2} data-selection-outline={showSelectionOutline ? undefined : "off"}>
       <div
         className={`col-start-1 row-start-1 grid h-full min-h-0 w-full min-w-0 place-items-center${frameContainer} ${chatroomActive ? "" : "pointer-events-none invisible"}`}
         aria-hidden={!chatroomActive}
@@ -79,6 +82,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
           platform={analysis.summary.platform}
           slots={slots}
           selectedSlotId={selectedSlotId}
+          showSelectionOutline={showSelectionOutline}
           colors={colors}
           selections={selections}
           template={template}

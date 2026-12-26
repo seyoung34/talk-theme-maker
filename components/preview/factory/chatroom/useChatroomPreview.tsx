@@ -16,6 +16,7 @@ import { themeColorToCss } from "@/lib/theme/color";
 import { selectPreviewFiles, fileSignature, getContrastingHeaderColor, getReadableTextColor, mapMarkersToPreview } from "./previewUtils";
 import { type ChatMessageTexts, Hotspot, minScrollCanvasHeight } from "./layout";
 import { drawChatPreview } from "./drawChatPreview";
+import { fitChatCanvas, useCanvasDeviceSize } from "./canvasBacking";
 
 export function useChatroomPreview({
   analysis,
@@ -27,6 +28,7 @@ export function useChatroomPreview({
   templateId,
   bubbleEdits,
   selectedSlotId,
+  showSelectionOutline = true,
   onSelectSlot,
   compactScrollEnd = false,
   messageTexts,
@@ -41,6 +43,7 @@ export function useChatroomPreview({
   templateId: ThemeTemplateId;
   bubbleEdits: Partial<Record<ThemeResourceRole, BubbleEditState>>;
   selectedSlotId?: string;
+  showSelectionOutline?: boolean;
   onSelectSlot?: (slotId: string) => void;
   iosInputBarAppearance?: boolean;
   compactScrollEnd?: boolean;
@@ -68,6 +71,7 @@ export function useChatroomPreview({
     [selectedFiles, slotByRole],
   );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasDeviceSize = useCanvasDeviceSize(canvasRef);
   const [backgroundImage, setBackgroundImage] = useState<HTMLImageElement | null>(null);
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(null);
   const [profileImage, setProfileImage] = useState<HTMLImageElement | null>(null);
@@ -278,11 +282,13 @@ export function useChatroomPreview({
     let active = true;
     const render = () => {
     if (!active) return;
+    fitChatCanvas(canvas, ctx, canvasDeviceSize, contentCanvasHeight);
     drawChatPreview(ctx, {
       defaults: analysis.previewDefaults,
       platform,
       slots: slotByRole,
       selectedSlotId,
+      showSelectionOutline,
       bubbleAssets,
       bubbleEdits,
       myBubbleTextColor,
@@ -301,7 +307,7 @@ export function useChatroomPreview({
     setCanvasDrawn(true);
     void document.fonts?.ready.then(render);
     return () => { active = false; };
-  }, [analysis.previewDefaults, bubbleAssets, bubbleEdits, compactScrollEnd, contentCanvasHeight, expectedBubbleAssetSlotIds, friendBubbleTextColor, headerForeground, messageTexts, myBubbleTextColor, platform, profileImage, selectedSlotId, slotByRole, unreadCountColor]);
+  }, [analysis.previewDefaults, bubbleAssets, bubbleEdits, canvasDeviceSize, compactScrollEnd, contentCanvasHeight, expectedBubbleAssetSlotIds, friendBubbleTextColor, headerForeground, messageTexts, myBubbleTextColor, platform, profileImage, selectedSlotId, showSelectionOutline, slotByRole, unreadCountColor]);
 
   const sceneSettled = canvasDrawn
     && loadedBubbleSignature === bubbleFilesSignature

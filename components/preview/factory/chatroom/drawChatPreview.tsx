@@ -14,6 +14,8 @@ export function drawChatPreview(
     platform: ThemePlatform;
     slots: Partial<Record<ThemeResourceRole, ThemeAssetSlot>>;
     selectedSlotId?: string;
+    /** 끄면 선택 상태와 무관하게 말풍선 선택선을 그리지 않는다. */
+    showSelectionOutline?: boolean;
     bubbleAssets: Record<string, BubbleAsset | undefined>;
     bubbleEdits: Partial<Record<ThemeResourceRole, BubbleEditState>>;
     myBubbleTextColor: string;
@@ -28,7 +30,7 @@ export function drawChatPreview(
     onCanvasHeightChange: (height: number) => void;
   },
 ) {
-  const { defaults, platform, slots, selectedSlotId, bubbleAssets, bubbleEdits, myBubbleTextColor, friendBubbleTextColor, unreadCountColor, authorColor, profileImage, canvasHeight, compactScrollEnd, messageTexts, onHotspotsChange, onCanvasHeightChange } = options;
+  const { defaults, platform, slots, selectedSlotId, showSelectionOutline = true, bubbleAssets, bubbleEdits, myBubbleTextColor, friendBubbleTextColor, unreadCountColor, authorColor, profileImage, canvasHeight, compactScrollEnd, messageTexts, onHotspotsChange, onCanvasHeightChange } = options;
 
   ctx.clearRect(0, 0, previewCanvasWidth, canvasHeight);
 
@@ -77,7 +79,7 @@ export function drawChatPreview(
       text,
       fill: message.mine ? (defaults?.myBubble ?? "#facc15") : (defaults?.friendBubble ?? "#ffffff"),
       textColor: message.mine ? myBubbleTextColor : friendBubbleTextColor,
-      selected: selectedSlotId === slot?.id,
+      selected: showSelectionOutline && selectedSlotId === slot?.id,
     });
 
     if (slot) hotspots.push({ slotId: slot.id, x, y, width: size.width, height: size.height, messageIndex });

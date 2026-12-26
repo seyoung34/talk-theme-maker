@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import dynamic from "next/dynamic";
 import { AutosaveResumeDialog } from "@/components/project/dialogs/AutosaveResumeDialog";
 import { BubbleCopyConfirmDialog, type PendingBubbleCopy } from "@/components/project/dialogs/BubbleCopyConfirmDialog";
+import { EditorConfirmDialog } from "@/components/project/dialogs/EditorConfirmDialog";
 import { ExitConfirmDialog } from "@/components/project/dialogs/ExitConfirmDialog";
 import { ExportDialog } from "@/components/project/dialogs/ExportDialog";
 import { InAppBrowserExportGate } from "@/components/project/dialogs/InAppBrowserExportGate";
@@ -36,6 +37,10 @@ export type EditorDialogsProps = {
     onClose: () => void;
   };
   bubbleCopy: { pending: PendingBubbleCopy | null; onCancel: () => void; onConfirm: (copy: PendingBubbleCopy) => void };
+  /** 합성 말풍선은 다시 편집할 수 없어 새로 만들지 묻는다. */
+  bubbleRebuild: { open: boolean; onCancel: () => void; onConfirm: () => void };
+  /** 복구 임시 저장에 실패한 채로 로그인·충전 화면으로 옮길지 묻는다. */
+  unsavedNavigation: { open: boolean; onCancel: () => void; onConfirm: () => void };
   saveTemplate: {
     open: boolean;
     activeUserTemplate: ActiveUserTemplate | null;
@@ -58,7 +63,7 @@ export type EditorDialogsProps = {
 
 /** 편집기의 모든 대화상자. 열림 상태와 동작은 호출부가 가진 훅이 정하고, 여기서는 연결만 한다. */
 export function EditorDialogs({
-  platform, isAdminMode, bubbleBuilder, autosaveResume, bubbleCopy, saveTemplate, inAppGate,
+  platform, isAdminMode, bubbleBuilder, autosaveResume, bubbleCopy, bubbleRebuild, unsavedNavigation, saveTemplate, inAppGate,
   exportFlow, persistence, adminForm, exitGuard, hasUnsavedChanges, exportExitGuardActive,
   blockWhileMaterializationPending, persistRecoveryThenNavigate,
 }: EditorDialogsProps) {
@@ -75,6 +80,19 @@ export function EditorDialogs({
         />
       ) : null}
       <BubbleCopyConfirmDialog pending={bubbleCopy.pending} onCancel={bubbleCopy.onCancel} onConfirm={bubbleCopy.onConfirm} />
+      <EditorConfirmDialog
+        {...bubbleRebuild}
+        title="새 말풍선을 만들까요?"
+        description="합성 말풍선은 다시 편집할 수 없어요. 새 말풍선을 적용하기 전까지 기존 말풍선은 유지돼요."
+        confirmLabel="새로 만들기"
+      />
+      <EditorConfirmDialog
+        {...unsavedNavigation}
+        danger
+        title="저장하지 않고 이동할까요?"
+        description="편집 내용을 임시 저장하지 못했어요. 지금 이동하면 작업 내용을 잃을 수 있어요."
+        confirmLabel="이동하기"
+      />
       <SaveTemplateDialog
         open={saveTemplate.open}
         activeUserTemplate={saveTemplate.activeUserTemplate}

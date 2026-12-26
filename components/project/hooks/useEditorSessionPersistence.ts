@@ -179,6 +179,15 @@ export function useEditorSessionPersistence({
     setHasUnsavedChanges(draftSignature !== savedSignatureRef.current);
   }, [draftSignature, loadReady]);
 
+  // 복구 초안을 남기지 못했을 때의 이동 확인. 답할 때까지 이동하지 않고 편집기에 머문다.
+  const [unsavedNavigation, setUnsavedNavigation] = useState<"login" | "credits" | null>(null);
+  const cancelUnsavedNavigation = useCallback(() => setUnsavedNavigation(null), []);
+  const confirmUnsavedNavigation = useCallback(() => {
+    if (!unsavedNavigation) return;
+    setUnsavedNavigation(null);
+    router.push(unsavedNavigation === "login" ? "/login?returnTo=%2Fedit&reason=export" : "/credits?entry=export_block&returnTo=%2Fedit");
+  }, [router, unsavedNavigation]);
+
   const persistRecoveryThenNavigate = useCallback(async (
     reason: "login_required" | "insufficient_credits",
     destination: "login" | "credits",
@@ -199,9 +208,7 @@ export function useEditorSessionPersistence({
         : `/credits?entry=export_block&returnTo=${encodeURIComponent(returnTo)}`);
     } catch (error) {
       console.error(error);
-      const continueWithoutRecovery = window.confirm("편집 내용을 임시 저장하지 못했습니다. 작업 내용을 잃을 수 있습니다. 그래도 이동할까요?");
-      if (!continueWithoutRecovery) return;
-      router.push(destination === "login" ? "/login?returnTo=%2Fedit&reason=export" : "/credits?entry=export_block&returnTo=%2Fedit");
+      setUnsavedNavigation(destination);
     }
   }, [activeGroup, activeSection, activeSystemTemplate, activeUserTemplate, aiProjectRef, blockWhileMaterializationPending, getDraft, mode, platform, roleDraft, router, selectedSlotId, sourceSystemTemplateBundleId, systemTemplateBundleId, templateId]);
 
@@ -209,5 +216,6 @@ export function useEditorSessionPersistence({
     draftSignature, hasUnsavedChanges, markDraftSaved, resetBaseline, rebaseToLoadedDraft,
     armAutosave, requestAutosaveDecision, answerAutosaveDecision, dismissAutosaveDecision, pendingAutosave,
     autosaveStatus, autosaveSavedAt, flushAutosave, resetAutosave, persistRecoveryThenNavigate,
+    unsavedNavigation, cancelUnsavedNavigation, confirmUnsavedNavigation,
   };
 }

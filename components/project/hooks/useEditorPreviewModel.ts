@@ -28,13 +28,14 @@ type Options = {
   showPlatformToggle: boolean;
   passcodeMode: "number" | "pattern";
   setPasscodeMode: (mode: "number" | "pattern") => void;
+  showSelectionOutline: boolean;
 };
 
 /**
  * 프리뷰가 읽는 분석·말풍선 편집·색 선택을 만든다. 프리뷰는 내보내기와 같은 프로젝트 상태를 읽어야 하므로
  * 값은 모두 `draft`에서 파생하고, AI 비교 프리뷰가 있을 때만 그쪽으로 바꿔 끼운다.
  */
-export function useEditorPreviewModel({ activeTemplate, templateId, platform, slots, authoringSlots, adminCompatibilitySlots, draft, liveBubblePreview, aiPreview, nav, showPlatformToggle, passcodeMode, setPasscodeMode }: Options) {
+export function useEditorPreviewModel({ activeTemplate, templateId, platform, slots, authoringSlots, adminCompatibilitySlots, draft, liveBubblePreview, aiPreview, nav, showPlatformToggle, passcodeMode, setPasscodeMode, showSelectionOutline }: Options) {
   const { uploads, colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX } = draft;
   const { selectedSlot, previewSection, setPreviewSection, selectionPulseKey, selectPreviewSlot } = nav;
   const analysis = useMemo(
@@ -90,12 +91,13 @@ export function useEditorPreviewModel({ activeTemplate, templateId, platform, sl
     bubbleEdits: compareBubbleEdits,
     selectedSlotId: previewSelectedSlotId,
     selectionPulseKey,
+    showSelectionOutline,
     deviceFrame: showPlatformToggle,
     onSelectSlot: handlePreviewSelectSlot,
     onNavigate: handlePreviewNavigate,
     chatMessageTexts,
     onChatMessageTextChange: handleChatMessageTextChange,
-  }), [activeTemplate, chatMessageTexts, handleChatMessageTextChange, compareAnalysis, compareBubbleEdits, handlePreviewNavigate, handlePreviewSelectSlot, previewColors, previewEditorSlots, previewPasscodeMode, previewSection, previewSelectedSlotId, previewSelections, selectionPulseKey, setPasscodeMode, showPlatformToggle, slots, templateId]);
+  }), [activeTemplate, chatMessageTexts, handleChatMessageTextChange, compareAnalysis, compareBubbleEdits, handlePreviewNavigate, handlePreviewSelectSlot, previewColors, previewEditorSlots, previewPasscodeMode, previewSection, previewSelectedSlotId, previewSelections, selectionPulseKey, setPasscodeMode, showPlatformToggle, showSelectionOutline, slots, templateId]);
 
   return { analysis, previewProps };
 }

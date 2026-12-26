@@ -24,6 +24,7 @@ export function ChatroomPreview({
   templateId,
   bubbleEdits,
   selectedSlotId,
+  showSelectionOutline = true,
   onSelectSlot,
   iosInputBarAppearance = false,
   compactScrollEnd = false,
@@ -40,6 +41,8 @@ export function ChatroomPreview({
   templateId: ThemeTemplateId;
   bubbleEdits: Partial<Record<ThemeResourceRole, BubbleEditState>>;
   selectedSlotId?: string;
+  /** 말풍선 선택선은 캔버스에 그려 CSS로 숨길 수 없다. */
+  showSelectionOutline?: boolean;
   onSelectSlot?: (slotId: string) => void;
   iosInputBarAppearance?: boolean;
   compactScrollEnd?: boolean;
@@ -87,6 +90,7 @@ export function ChatroomPreview({
     templateId,
     bubbleEdits,
     selectedSlotId,
+    showSelectionOutline,
     onSelectSlot,
     iosInputBarAppearance,
     compactScrollEnd,
@@ -125,7 +129,8 @@ export function ChatroomPreview({
         }}
       >
         <div className="relative w-full" style={{ aspectRatio: `${previewCanvasWidth} / ${contentCanvasHeight}` }}>
-          <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" width={previewCanvasWidth} height={contentCanvasHeight} />
+          {/* width/height를 JSX로 주면 React가 값을 다시 쓸 때 캔버스가 지워진다. 크기는 그리는 쪽(`fitChatCanvas`)만 정한다. */}
+          <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
           {hotspots.map((hotspot) => (
             <button
               key={hotspot.messageIndex}
