@@ -49,9 +49,15 @@ export async function exportPreview(id: string) {
   const result = await resolveExportDownload(job.user_id, id, job.platform);
   if (result.kind !== "ready") return fail(410);
   const response = await fetch(result.downloadUrl, {
-    redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30_000),
+    // workerd rejects redirect: "error". Never follow a signed URL redirect.
+    redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(30_000),
   });
-  if (!response.ok || !response.body) return fail(response.status === 404 ? 410 : 502);
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    if (response.status === 404) return fail(410);
+    console.error("admin_export_preview", { code: response.status, message: "GCS download failed or returned no body" });
+    return fail(502);
+  }
   if (Number(response.headers.get("content-length")) > maxBytes) {
     await response.body.cancel();
     return fail(413);

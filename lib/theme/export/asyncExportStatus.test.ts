@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { recoverStalePendingExportBeforeReservation, resolveExportSettlement, resolveExportStatus } from "@/lib/theme/export/asyncExportStatus";
+import { recoverStalePendingExportBeforeReservation, resolveExportDownload, resolveExportSettlement, resolveExportStatus } from "@/lib/theme/export/asyncExportStatus";
 import { BuildEnqueueError } from "@/lib/theme/export/buildJobClient";
 import { setObservationStage, withRequestObservation } from "@/lib/ops/requestObservation";
 
@@ -69,6 +69,25 @@ describe("resolveExportStatus watchdog transition and enqueue recovery", () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it("returns an absolute GCS signed URL with a once-encoded Korean APK name", async () => {
+    const fileName = "보노보노.apk";
+    mocks.maybeSingle.mockResolvedValue({ data: pendingRow({ status: "succeeded", file_name: fileName }) });
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null))
+      .mockResolvedValueOnce(Response.json({ signedBlob: btoa("sig") }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await resolveExportDownload("user-1", "job-1", "android");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://storage.googleapis.com/storage/v1/b/output-bucket/o/" + encodeURIComponent("job-1/" + fileName),
+    );
+    expect(result).toEqual({ kind: "ready", fileName, downloadUrl: expect.any(String) });
+    if (result.kind !== "ready") throw new Error("expected ready download");
+    const url = new URL(result.downloadUrl);
+    expect(url.origin).toBe("https://storage.googleapis.com");
+    expect(url.pathname).toBe("/output-bucket/job-1/" + encodeURIComponent(fileName));
+    expect(url.searchParams.get("X-Goog-SignedHeaders")).toBe("host");
+    expect(url.searchParams.get("X-Goog-Signature")).toBe("736967");
   });
 
   function pendingRow(overrides: Record<string, unknown> = {}) {

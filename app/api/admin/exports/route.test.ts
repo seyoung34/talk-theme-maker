@@ -20,7 +20,10 @@ beforeEach(() => {
   mocks.auth.mockResolvedValue({ configured: true, user: {}, profile: {} });
   mocks.from.mockReturnValue(query);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 it.each([401, 403])("blocks both routes before database reads (%i)", async status => {
   mocks.auth.mockResolvedValue({ configured: true, user: status === 401 ? null : {}, profile: null });
@@ -51,4 +54,18 @@ it("streams privately and handles deletion after signing", async () => {
   expect(response.headers.get("cache-control")).toContain("no-store");
   expect(await response.text()).toBe("ok");
   expect((await preview(request, context)).status).toBe(413);
+});
+
+it("uses Workers manual redirects and never logs signed URLs", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const downloadUrl = "https://storage.googleapis.com/output/job/theme.apk?X-Goog-Signature=secret";
+  mocks.resolve.mockResolvedValue({ kind: "ready", downloadUrl, fileName: row.file_name });
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.redirect("https://example.org"))
+    .mockRejectedValueOnce(new TypeError(downloadUrl));
+  vi.stubGlobal("fetch", fetchMock);
+  expect((await preview(request, context)).status).toBe(502);
+  expect(fetchMock).toHaveBeenCalledExactlyOnceWith(downloadUrl, expect.objectContaining({ redirect: "manual" }));
+  expect((await preview(request, context)).status).toBe(502);
+  expect(log.mock.calls.map(call => call[1].code)).toEqual([302, "type_error"]);
+  expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
 });

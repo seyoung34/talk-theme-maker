@@ -102,6 +102,7 @@ export function AiPromptComposer({ conceptId, concept, setConcept, files, setFil
 }
 export function AiPromptError({ aiJob, handleRetry }: { aiJob: UseAiJobReturn; handleRetry: () => void }) {
   const { error, canRetry, isGenerating } = aiJob;
+  const safety = aiJob.generationFailure?.kind === "safety";
   return <>
       {error && (
         <div role="alert" className="tt-ai-reply tt-ai-issue-reply">
@@ -112,10 +113,14 @@ export function AiPromptError({ aiJob, handleRetry }: { aiJob: UseAiJobReturn; h
               <p>{error}</p>
               {aiJob.generationFailure?.status === 402 && <BillingLink href="/credits" target="_blank" rel="noopener noreferrer">크레딧 충전하기</BillingLink>}
               {aiJob.generationFailure && !isGenerating && <div>
-                <p>{aiJob.generationFailure.kind === "safety" ? "이 컨셉으로는 만들 수 없었어요. 다른 분위기의 템플릿으로 바로 시작할 수도 있어요." : aiJob.generationFailure.kind === "paused" ? "잠시 후 다시 시도하세요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
-                <Link href={buildTemplateHref(aiJob.submittedRequest?.concept, { safety: aiJob.generationFailure.kind === "safety" })} onClick={() => trackAnalyticsEvent("ai_failure_template_clicked", { failure_kind: aiJob.generationFailure!.kind })}>템플릿 둘러보기</Link>
+                <p>{safety ? "저작권이나 안전 정책 때문에 AI가 생성을 거절했을 수 있어요. 다른 캐릭터나 설명으로 다시 시도하거나, 템플릿을 직접 편집해 원하는 이미지로 꾸며 보세요." : aiJob.generationFailure.kind === "paused" ? "잠시 후 다시 시도하세요." : "비슷한 분위기의 템플릿으로 바로 시작할 수도 있어요."}</p>
+                <Link
+                  className="tt-press mt-2 inline-flex min-h-9 items-center rounded-full border border-tt-line-strong bg-tt-surface px-3 text-xs font-semibold text-tt-ink no-underline hover:bg-tt-surface-quiet"
+                  href={buildTemplateHref(aiJob.submittedRequest?.concept, { safety })}
+                  onClick={() => trackAnalyticsEvent("ai_failure_template_clicked", { failure_kind: aiJob.generationFailure!.kind })}
+                >템플릿 둘러보기</Link>
               </div>}
-              {canRetry && aiJob.generationFailure && !isGenerating && (
+              {canRetry && aiJob.generationFailure && !safety && !isGenerating && (
                 <button
                   type="button"
                   onClick={handleRetry}
