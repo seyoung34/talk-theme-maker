@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
@@ -52,6 +52,12 @@ export function useFrozenBy<T>(key: string, compute: () => T): T {
 }
 
 /** 팔레트를 새로 만들어야 하는 테마 컨텍스트 전환(배경 이미지, 테마 밝기, 템플릿, 플랫폼). 슬롯 색 편집은 포함하지 않는다. */
+/** 지금 편집 중인 슬롯을 뺀 나머지 슬롯의 색·선택. Undo·AI 적용처럼 밖에서 바뀐 색은 반영하되, 이 슬롯의 색 편집에는 흔들리지 않는다. */
+export function otherSlotsKey(context: PaletteContext, slotId: string) {
+  const others = (record: Record<string, unknown> | undefined) => Object.entries(record ?? {}).filter(([id]) => id !== slotId).sort(([a], [b]) => (a < b ? -1 : 1));
+  return JSON.stringify([others(context?.colors), others(context?.selections)]);
+}
+
 export function paletteBoundaryKey(context: PaletteContext) {
   return [context?.platform, context?.templateId, context?.themeMode ?? "", JSON.stringify(context?.imageColorPalette ?? null), (context?.imageBackedRoles ?? []).join(",")].join("|");
 }
@@ -62,7 +68,7 @@ export function ColorPalettePanel({ slot, value, candidates, context, density, o
   const current = themeColorRgbHex(value);
   const boundary = paletteBoundaryKey(context);
   // 탭을 옮기거나 테마 컨텍스트가 바뀔 때만 최신 목록을 반영하고, 같은 슬롯을 편집하는 동안은 순서와 위치를 고정한다.
-  const frozen = useFrozenBy(`${tab}|${boundary}`, () => {
+  const frozen = useFrozenBy(`${tab}|${boundary}|${otherSlotsKey(context, slot.id)}`, () => {
     const colorsOf = (group: SlotCandidate["paletteGroup"]) => candidates.flatMap((candidate) => (candidate.paletteGroup === group && candidate.colorValue ? [candidate.colorValue] : []));
     return { theme: colorsOf("current"), neutral: colorsOf("neutral") };
   });

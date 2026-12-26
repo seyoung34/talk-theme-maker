@@ -185,3 +185,26 @@ it("탭을 다시 열거나 슬롯이 바뀌면 최신 색으로 팔레트를 �
   open("지금 색");
   expect(labels()).toEqual(reopened);
 });
+
+it("다른 슬롯의 색이 밖에서 바뀌면 내 테마가 갱신되고, 이 슬롯의 색 편집에는 고정된다", () => {
+  let setOther: (value: string) => void = () => undefined;
+  let setOwn: (value: string) => void = () => undefined;
+  function Host() {
+    const [own, setOwnState] = useState("#D4EBF9");
+    const [other, setOtherState] = useState("#AA0000");
+    setOther = setOtherState;
+    setOwn = setOwnState;
+    const colors = { [background.id]: own, [title.id]: other };
+    const context: PaletteContext = { platform: "android", slots, colors, selections, templateId: "basic", template, imageColorPalette: null, themeMode: "light", imageBackedRoles: [] };
+    const candidates = buildSlotCandidates(background, {}, colors, selections, "basic", template, slots);
+    return <ColorPalettePanel slot={background} value={own} candidates={candidates} context={context} density="desktop" onPick={setOwnState} onApplyTone={(pick: TonePick) => setOwnState(pick.color)} />;
+  }
+  render(<Host />);
+  expect(labels()).toContain("#AA0000");
+  act(() => setOwn("#123456"));
+  expect(labels()).toContain("#AA0000");
+  expect(labels()).not.toContain("#123456");
+  act(() => setOther("#00AA55"));
+  expect(labels()).toContain("#00AA55");
+  expect(labels()).not.toContain("#AA0000");
+});
