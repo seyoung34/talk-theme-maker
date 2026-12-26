@@ -41,7 +41,8 @@ export function CandidateCard({
           {candidate.title}
         </span>
       </button></Tooltip.Trigger>{layoutKind === "color" && candidate.colorValue ? <Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={7} className="pointer-events-none z-[100] rounded-lg border border-black/10 bg-white px-2 py-1 font-mono text-xs text-black shadow-md">{themeColorRgbHex(candidate.colorValue).toUpperCase()}<Tooltip.Arrow className="fill-white" width={10} height={5} /></Tooltip.Content></Tooltip.Portal> : null}</Tooltip.Root>
-      {onRemove ? (
+      {/* 선택 중인 항목은 지울 수 없다. 같은 모서리의 선택 배지와도 겹치지 않는다. */}
+      {onRemove && !candidate.selected ? (
         <button
           type="button"
           aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}
@@ -126,7 +127,7 @@ export function CompactCandidateCard({ candidate, expanded, hideTitle = candidat
           </span>
           <span className={hideTitle ? "hidden" : "truncate text-center text-[11px] font-semibold text-tt-ink"}>{candidate.title}</span>
         </button>
-        {removable ? (
+        {removable && !candidate.selected ? (
           <button
             type="button"
             aria-label={`${getCandidateAccessibleName(candidate)} 삭제`}

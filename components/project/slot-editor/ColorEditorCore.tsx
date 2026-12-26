@@ -116,7 +116,7 @@ function DesktopColorEditor({
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
       <div className="mx-auto grid w-full min-w-0 max-w-xl content-start gap-4 py-2 lg:gap-4 lg:px-4 lg:py-4">
         <h2 className="text-xl font-bold text-[var(--tt-ink)]">{slot.label}</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5">
             <ThemeColorPicker value={effectiveColor} label={slot.label} onChange={commitFromPicker} suggestions={[...(recommendedColor ? [themeColorRgbHex(recommendedColor)] : []), ...(themeColors ?? [])]}>
               <button
@@ -136,13 +136,13 @@ function DesktopColorEditor({
               value={draft}
               aria-invalid={!normalizedDraftRgb}
               aria-describedby={!normalizedDraftRgb ? `${colorId}-error` : undefined}
-              className={`tt-editor-input w-20 min-w-0 px-2 font-mono text-sm font-semibold text-[var(--tt-ink)] ${normalizedDraftRgb ? "" : "border-[#ef4444]"}`}
+              className="tt-editor-input w-24 min-w-0 px-2 font-mono text-sm font-semibold text-[var(--tt-ink)]"
               onChange={(event) => commitRgb(event.currentTarget.value)}
               onBlur={() => normalizedDraftRgb && setDraft(normalizedDraftRgb)}
             />
           </div>
           {alphaSupported ? (
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="flex min-w-[90px] flex-1 items-center gap-2.5">
               <input
                 id={alphaId}
                 type="range"
@@ -303,7 +303,7 @@ function ColorControls({
           value={hexDraft}
           inputMode="text"
           spellCheck={false}
-          className="w-24 min-w-0 shrink-0 rounded-xl border border-tt-line-strong bg-tt-surface px-3 py-2.5 font-mono text-base lg:text-sm font-semibold text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
+          className="w-28 min-w-0 shrink-0 rounded-xl border border-tt-line bg-tt-surface px-3 py-2.5 font-mono text-base lg:text-sm font-semibold text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
           onChange={(event) => setHexDraft(event.currentTarget.value)}
           onBlur={commitHex}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitHex(); } }}

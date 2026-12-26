@@ -72,6 +72,7 @@ import { useSlotMutations } from "@/components/project/hooks/useSlotMutations";
 import { useTemplatePersistence } from "@/components/project/hooks/useTemplatePersistence";
 import { useThemeDraft } from "@/components/project/hooks/useThemeDraft";
 import { useUnsavedChangesWarning } from "@/components/project/hooks/useUnsavedChangesWarning";
+import { usePreviewSelectionOutline } from "@/components/project/hooks/usePreviewSelectionOutline";
 import { useUploadPreviewUrls } from "@/components/project/hooks/useUploadPreviewUrls";
 import { useViewportMode } from "@/components/project/hooks/useViewportMode";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
@@ -171,6 +172,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [bodyStyleOpen, setBodyStyleOpen] = useState(false);
   const [bodyStyleInitialRole, setBodyStyleInitialRole] = useState<BubbleBodyRole | undefined>(undefined);
   const [bubbleBuilderOpen, setBubbleBuilderOpen] = useState(false);
+  const [bubbleRebuildOpen, setBubbleRebuildOpen] = useState(false);
+  const [previewOutline, setPreviewOutline] = usePreviewSelectionOutline();
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const { uploadRequestTrackerRef, hasPendingMaterialization, hasPendingMaterializationReads, invalidatePendingSlotUpload, handleBubbleDecorationReadPendingChange, trackPendingSlotRead, blockWhileMaterializationPending, runPlatformBound, isMaterializationPending, handlePlatformSwitchBlocked } = useMaterializationTracker({ setNotice });
 
@@ -259,7 +262,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setNotice,
     blockWhileMaterializationPending,
   });
-  const { analysis, previewProps } = useEditorPreviewModel({ activeTemplate, templateId, platform, slots, authoringSlots, adminCompatibilitySlots, draft, liveBubblePreview, aiPreview, nav, showPlatformToggle, passcodeMode, setPasscodeMode });
+  const { analysis, previewProps } = useEditorPreviewModel({ activeTemplate, templateId, platform, slots, authoringSlots, adminCompatibilitySlots, draft, liveBubblePreview, aiPreview, nav, showPlatformToggle, passcodeMode, setPasscodeMode, showSelectionOutline: previewOutline });
   const autoColors = useProjectAutoColors({ activeTemplate, analysis, candidateSelections, colors, platform, setCandidateSelections, setColors, slots, templateId, themeMode: draft.themeMode });
   // 잠금화면도 함께 센다. 훅 안의 기록 effect는 이미 넷을 다 기다리는데 여기만 셋이면, 분석이
   // 끝나기 전에 벌크 버튼이 눌려 옛 값이 저장되고 곧바로 effect가 덮어쓴다.
@@ -280,10 +283,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const selectedBubbleVariant = selectedSlot ? bubbleVariantFromRole(selectedSlot.role) : null;
   const selectedBubbleDesign = selectedSlot && selectedBubbleSlot ? getBubbleDesign(bubbleDesigns, selectedSlot.role, selectedBubbleSlot) : undefined;
   const openBubbleBuilder = () => {
-    if (selectedBubbleDesign?.design.variants) {
-      if (!window.confirm("합성 말풍선은 다시 편집할 수 없습니다. 새 말풍선을 만들까요? 적용하기 전까지 기존 말풍선은 유지됩니다.")) return;
-    }
-    setBubbleBuilderOpen(true);
+    if (selectedBubbleDesign?.design.variants) setBubbleRebuildOpen(true);
+    else setBubbleBuilderOpen(true);
   };
   const adminAssets = useProjectAssetUploads({ platform, selectedSlot, setNotice });
   const { adminAssetsWithPreview } = adminAssets;
@@ -687,6 +688,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           onClose: () => { session.dismissAutosaveDecision(); exitGuard.leaveEditor(); },
         }}
         bubbleCopy={{ pending: pendingBubbleCopy, onCancel: () => setPendingBubbleCopy(null), onConfirm: (copy) => { setPendingBubbleCopy(null); void mutations.copyBubbleToPair(copy.sourceSlot, copy.targetSlot); } }}
+        bubbleRebuild={{ open: bubbleRebuildOpen, onCancel: () => setBubbleRebuildOpen(false), onConfirm: () => { setBubbleRebuildOpen(false); setBubbleBuilderOpen(true); } }}
+        unsavedNavigation={{ open: session.unsavedNavigation !== null, onCancel: session.cancelUnsavedNavigation, onConfirm: session.confirmUnsavedNavigation }}
         saveTemplate={{ open: saveDialogOpen, activeUserTemplate, mode: saveMode, name: saveName, onClose: () => setSaveDialogOpen(false), onModeChange: setSaveMode, onNameChange: setSaveName }}
         inAppGate={{
           open: !isAndroidPlayApp && inAppExportGateOpen,
@@ -764,7 +767,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           )}
         </div>
       ) : null}
-      {showAiSettings ? <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} /> : null}
+      {showAiSettings ? <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} previewOutline={previewOutline} onPreviewOutlineChange={setPreviewOutline} /> : null}
     </main>
     </UploadPreviewUrlsProvider>
   );

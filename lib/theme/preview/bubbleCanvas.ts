@@ -42,14 +42,16 @@ export function drawBubble(
       ctx.scale(-1, 1);
       ctx.translate(-x, 0);
     }
-    if (platform === "ios") {
-      const source = getIosSourceCanvas(asset);
-      const fallback = centeredBubbleGeometry(source.width, source.height);
-      const stretch = normalizeStretchPoint(edit?.geometry?.stretch ?? edit?.stretch ?? fallback.stretch, source.width, source.height);
-      renderCapInset(ctx, asset, stretch, x, y, width, height);
-    } else {
-      renderNinePatch(ctx, getAndroidRenderAsset(asset, edit), x, y, width, height);
-    }
+    drawArtwork(ctx, x, y, width, height, (target, left, top) => {
+      if (platform === "ios") {
+        const source = getIosSourceCanvas(asset);
+        const fallback = centeredBubbleGeometry(source.width, source.height);
+        const stretch = normalizeStretchPoint(edit?.geometry?.stretch ?? edit?.stretch ?? fallback.stretch, source.width, source.height);
+        renderCapInset(target, asset, stretch, left, top, width, height);
+      } else {
+        renderNinePatch(target, getAndroidRenderAsset(asset, edit), left, top, width, height);
+      }
+    });
     if (flipX) ctx.restore();
   } else {
     ctx.fillStyle = fill;
@@ -70,6 +72,34 @@ export function drawBubble(
   }
 
   drawText(ctx, text, contentRect.x + 14, contentRect.y + 10, Math.max(24, contentRect.width - 28), Math.max(24, contentRect.height - 20), textColor);
+}
+
+/**
+ * 9-slice 그림을 그린다. 캔버스에 배율이 걸려 있으면 배율 없는 레이어에 먼저 합성한 뒤 한 번에 줄인다.
+ *
+ * 조각마다 따로 줄이면 경계가 기기 픽셀 중간에 걸려 이음선이 비치고, 늘어난 변과 모서리의 선 굵기가 달라진다.
+ * 배율이 없으면(썸네일·갤러리) 예전처럼 바로 그린다.
+ */
+function drawArtwork(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  draw: (target: CanvasRenderingContext2D, x: number, y: number) => void,
+) {
+  const scale = Math.abs(ctx.getTransform?.()?.a ?? 1);
+  if (scale === 1 || !(scale > 0) || typeof document === "undefined") return draw(ctx, x, y);
+  const layer = document.createElement("canvas");
+  // 확대해서 그리는 경우에도 원본 해상도를 잃지 않게 정수 배로 키워 둔다.
+  const density = Math.ceil(scale);
+  layer.width = Math.ceil(width) * density;
+  layer.height = Math.ceil(height) * density;
+  const layerContext = layer.getContext("2d");
+  if (!layerContext) return draw(ctx, x, y);
+  layerContext.scale(density, density);
+  draw(layerContext, 0, 0);
+  ctx.drawImage(layer, x, y, Math.ceil(width), Math.ceil(height));
 }
 
 export function getAutoBubbleSize(ctx: CanvasRenderingContext2D, asset: BubbleAsset | null, platform: ThemePlatform, edit: BubbleEditState | undefined, text: string) {

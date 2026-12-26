@@ -82,10 +82,15 @@ function readStoredProviderProfile(): AiProviderProfile {
 export function AiSettingsModal({
   open,
   onClose,
+  previewOutline,
+  onPreviewOutlineChange,
   isProduction = process.env.NODE_ENV === "production",
 }: {
   open: boolean;
   onClose: () => void;
+  /** 프리뷰 활성 슬롯 외곽선. 새로고침하면 켜진 상태로 돌아가며 저장하지 않는다. */
+  previewOutline: boolean;
+  onPreviewOutlineChange: (visible: boolean) => void;
   isProduction?: boolean;
 }) {
   const [storedProfile, setStoredProfile] = useState<AiProviderProfile>("api");
@@ -288,6 +293,25 @@ export function AiSettingsModal({
                         );
                       })}
                     </div>
+                  </fieldset>
+
+                  <fieldset className="border-0 p-0">
+                    <legend className="mb-2 p-0 text-xs font-bold text-tt-ink-muted">미리보기</legend>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={previewOutline}
+                      onClick={() => onPreviewOutlineChange(!previewOutline)}
+                      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl border border-tt-line bg-tt-surface px-3.5 py-2.5 text-left transition-colors hover:bg-tt-surface-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-bold text-tt-ink">활성 슬롯 외곽선 표시</span>
+                        <span className="block text-[11px] text-tt-ink-muted">새로고침하면 다시 켜져요.</span>
+                      </span>
+                      <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors motion-reduce:transition-none ${previewOutline ? "bg-tt-ink" : "bg-tt-line-strong"}`}>
+                        <span className={`size-5 rounded-full bg-tt-surface shadow-sm transition-transform motion-reduce:transition-none ${previewOutline ? "translate-x-4" : ""}`} />
+                      </span>
+                    </button>
                   </fieldset>
                 </div>
               ) : <>
