@@ -104,7 +104,7 @@ test.describe("공개 페이지", () => {
 
 test.describe("템플릿 선택", () => {
   test("템플릿을 골라 Android 편집기로 들어간다", async ({ page }) => {
-    await page.goto("/template");
+    await page.goto("/template?tab=basic");
 
     // E2E 서버는 Supabase를 비활성화하므로 공개 시스템 템플릿을 못 불러온다.
     // 코드 base 템플릿을 갤러리 상품처럼 대신 노출하지 않고, 실패를 빈 목록으로 말하지도 않는다.

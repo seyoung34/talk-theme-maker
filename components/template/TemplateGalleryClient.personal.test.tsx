@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 
 /** 내 테마 탭: 모든 카드가 미리보기 모달을 먼저 열고, 거기서 이어서 편집한다. */
+const search = vi.hoisted(() => ({ value: "tab=personal" }));
 const push = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ push, prefetch: vi.fn() }));
 const openAiHistoryRecord = vi.hoisted(() => vi.fn());
@@ -13,7 +14,7 @@ const preloadAiResume = vi.hoisted(() => vi.fn());
 const discardAiResumePreload = vi.hoisted(() => vi.fn());
 vi.mock("./phoneTransition", async (original) => ({ ...(await original<typeof import("./phoneTransition")>()), beginPhoneTransition }));
 vi.mock("@/components/project/aiResumeLoader", () => ({ preloadAiResume, discardAiResumePreload }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams("tab=personal"), usePathname: () => "/template" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams(search.value), usePathname: () => "/template" }));
 vi.mock("@/components/layout/SiteHeader", () => ({ default: () => null }));
 vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
 vi.mock("./useAiTemplates", () => ({ useAiTemplates: () => [] }));
@@ -54,6 +55,7 @@ async function enterViewport(...cards: Element[]) {
 }
 
 beforeEach(async () => {
+  search.value = "tab=personal";
   localStorage.clear();
   await deleteLocalUserThemeData();
   intersect = [];
@@ -344,4 +346,12 @@ describe("내 템플릿 카드", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "내 고양이 템플릿 확인" })).toBeNull());
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+});
+
+it.each(["", "tab=ai", "tab=basic", "tab=theme", "tab=mine", "tab=personal"])("shows the composer only on the AI tab (%s)", async (query) => {
+  search.value = query;
+  render(<TemplateGalleryClient />);
+  const input = screen.getByLabelText("테마 컨셉");
+  if (!query || query === "tab=ai") expect(input).toBeVisible();
+  else expect(input).not.toBeVisible();
 });

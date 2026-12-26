@@ -8,10 +8,10 @@ import { parseGalleryTab, type GalleryTab } from "@/components/template/GalleryT
 import { trackAiInteraction } from "@/lib/analytics/aiFunnel";
 import { useAppChannel } from "./AppChannelProvider";
 import { useAppBack } from "./useAppBack";
-import { useKeyboardOpen } from "./useKeyboardOpen";
+import { useKeyboardGeometry } from "./useKeyboardOpen";
 
 const tabs: { id: GalleryTab | "account"; href: string; label: string; icon: typeof LayoutGrid }[] = [
-  { id: "theme", href: "/template", label: "템플릿", icon: LayoutGrid },
+  { id: "theme", href: "/template?tab=basic", label: "템플릿", icon: LayoutGrid },
   { id: "ai", href: "/template?tab=ai", label: "AI 만들기", icon: Sparkles },
   { id: "personal", href: "/template?tab=personal", label: "내 테마", icon: FolderHeart },
   { id: "account", href: "/account", label: "마이", icon: UserRound },
@@ -28,13 +28,13 @@ export function AppTabBar() {
 function TabBar({ pathname }: { pathname: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const keyboardOpen = useKeyboardOpen();
+  const keyboard = useKeyboardGeometry();
   const active = pathname === "/account" ? "account" : parseGalleryTab(searchParams.get("tab"));
 
   // 다른 탭의 첫 화면에서 뒤로가면 앱이 바로 내려가지 않고 템플릿 탭을 거친다.
   useAppBack(active !== "theme", () => {
-    if (pathname === "/template") window.history.replaceState(null, "", "/template");
-    else router.replace("/template");
+    if (pathname === "/template") window.history.replaceState(null, "", "/template?tab=basic");
+    else router.replace("/template?tab=basic");
   });
 
   const select = (event: MouseEvent, tab: (typeof tabs)[number]) => {
@@ -51,9 +51,9 @@ function TabBar({ pathname }: { pathname: string }) {
     window.scrollTo({ top: 0 });
   };
 
-  if (keyboardOpen) return null;
+  if (keyboard && active !== "ai") return null;
   return (
-    <nav data-app-tab-bar="" aria-label="앱 메뉴" className="fixed inset-x-0 bottom-0 z-40 grid h-14 grid-cols-4 border-t border-tt-line bg-tt-canvas">
+    <nav data-app-tab-bar="" style={keyboard ? { bottom: -keyboard.layoutShrink, visibility: "hidden" } : undefined} aria-label="앱 메뉴" className="fixed inset-x-0 bottom-0 z-40 grid h-14 grid-cols-4 border-t border-tt-line bg-tt-canvas">
       {tabs.map((tab) => {
         const selected = tab.id === active;
         const Icon = tab.icon;

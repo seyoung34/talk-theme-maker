@@ -76,7 +76,7 @@ export default function AnalyticsProvider() {
       <>
         <AnalyticsPageTracker consent={consent} />
         {isPrompt || isSettingsOpen ? (
-          <aside className={isEditor ? editorPosition : "fixed inset-x-3 bottom-[calc(var(--app-tab-bar-height,0px)+12px)] z-[45] mx-auto max-w-xl rounded-2xl border border-tt-line bg-tt-surface p-4 shadow-tt-dialog"} role="dialog" aria-label="이용 분석 설정">
+          <aside data-analytics-dialog className={isEditor ? editorPosition : "fixed inset-x-3 bottom-[calc(var(--app-tab-bar-height,0px)+12px)] z-[45] mx-auto max-w-xl rounded-2xl border border-tt-line bg-tt-surface p-4 shadow-tt-dialog"} role="dialog" aria-label="이용 분석 설정">
             <p className="text-sm font-medium leading-5 text-tt-ink-soft">{isPrompt ? "이용 분석을 허용할까요?" : consent === "granted" ? "이용 분석을 허용하고 있어요." : "이용 분석을 허용하지 않고 있어요."} <PolicyLink slug="privacy" className="font-semibold underline underline-offset-2">개인정보 처리방침</PolicyLink></p>
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" className="min-h-11 rounded-xl border border-tt-line-strong px-4 text-sm font-semibold text-tt-ink-soft" onClick={() => (isPrompt ? chooseConsent("denied") : setIsSettingsOpen(false))}>{isPrompt ? "허용 안 함" : "닫기"}</button>
@@ -92,7 +92,7 @@ export default function AnalyticsProvider() {
     <>
       <AnalyticsPageTracker consent={consent} />
       {isConsentPromptReady && consent === null ? (
-        <aside className={isEditor ? editorPosition : "fixed inset-x-4 bottom-4 z-[200] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 shadow-xl sm:flex sm:items-center sm:gap-4"} role="dialog" aria-label="분석 쿠키 동의">
+        <aside data-analytics-dialog className={isEditor ? editorPosition : "fixed inset-x-4 bottom-4 z-[200] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 shadow-xl sm:flex sm:items-center sm:gap-4"} role="dialog" aria-label="분석 쿠키 동의">
           <p className="text-sm font-medium leading-5 text-slate-700">{isEditor ? "이용 분석 쿠키를 허용할까요? 거부해도 편집할 수 있어요." : "서비스 이용 흐름을 분석하기 위해 분석 쿠키를 사용합니다. 동의 전에는 분석 쿠키와 사용자 행동 이벤트를 수집하지 않습니다."} <Link href="/privacy" className="font-semibold underline underline-offset-2">개인정보 처리방침</Link></p>
           <div className="mt-3 flex shrink-0 justify-end gap-2 sm:mt-0">
             <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700" onClick={() => chooseConsent("denied")}>거부</button>
@@ -105,6 +105,7 @@ export default function AnalyticsProvider() {
           type="button"
           className="fixed bottom-3 left-3 z-[200] grid size-10 place-items-center rounded-full bg-white/90 text-slate-600 shadow-sm ring-1 ring-slate-200 transition hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700"
           aria-label="분석 쿠키 설정"
+          data-cookie-settings=""
           title="분석 쿠키 설정"
           onClick={() => setIsSettingsOpen(true)}
         >
@@ -112,7 +113,7 @@ export default function AnalyticsProvider() {
         </button>
       ) : null}
       {isSettingsOpen ? (
-        <aside className={isEditor ? editorPosition : "fixed inset-x-4 bottom-4 z-[201] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"} role="dialog" aria-label="분석 쿠키 설정">
+        <aside data-analytics-dialog className={isEditor ? editorPosition : "fixed inset-x-4 bottom-4 z-[201] mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-4 shadow-xl"} role="dialog" aria-label="분석 쿠키 설정">
           <p className="text-sm font-medium leading-5 text-slate-700">{consent === "granted" ? "분석 쿠키를 끄면 이 브라우저에서 이후 분석 이벤트를 전송하지 않습니다." : "분석 쿠키를 켜면 동의 이후의 서비스 이용 흐름을 분석합니다."} <Link href="/privacy" className="font-semibold underline underline-offset-2">개인정보 처리방침</Link></p>
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700" onClick={() => setIsSettingsOpen(false)}>{consent === "granted" ? "유지" : "닫기"}</button>
