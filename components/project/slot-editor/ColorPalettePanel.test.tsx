@@ -96,3 +96,25 @@ it("너무 투명한 글자는 투명도를 높이라고 안내한다", () => {
   open("추천 색");
   expect(screen.getByText(/투명도를 높여 주세요/)).toBeTruthy();
 });
+
+it("내 테마·무채색은 같은 슬롯에서 색을 골라도 견본 순서가 유지된다", () => {
+  mount("desktop", background, "#D4EBF9");
+  const before = swatches().map((item) => item.getAttribute("aria-label")?.replace(/^.*, /, ""));
+  fireEvent.click(swatches()[Math.min(3, swatches().length - 1)]);
+  fireEvent.click(swatches()[0]);
+  expect(swatches().map((item) => item.getAttribute("aria-label"))).toEqual(before.map((color) => color));
+  open("무채색");
+  const neutral = swatches().map((item) => item.getAttribute("aria-label"));
+  fireEvent.click(swatches()[5]);
+  fireEvent.click(swatches()[1]);
+  expect(swatches().map((item) => item.getAttribute("aria-label"))).toEqual(neutral);
+});
+
+it("추천 색은 같은 슬롯에서 톤을 골라도 목록이 재계산되지 않는다", () => {
+  mount("desktop", title, "#1F2937");
+  open("추천 색");
+  const before = swatches().map((item) => item.getAttribute("aria-label"));
+  fireEvent.click(swatches()[2]);
+  fireEvent.click(swatches()[4]);
+  expect(swatches().map((item) => item.getAttribute("aria-label"))).toEqual(before);
+});

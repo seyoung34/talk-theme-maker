@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
@@ -38,12 +38,33 @@ type Props = {
   onApplyTone: (pick: TonePick) => void;
 };
 
+/**
+ * 키가 같은 동안은 처음 계산한 값을 그대로 돌려준다. 같은 슬롯에서 색을 고르거나 조정하면 팔레트의 재료(빈도·추천 기준)가
+ * 바뀌어 견본이 밀리므로, 의미 있는 전환(키 변경)에서만 최신 값으로 다시 만든다.
+ */
+export function useFrozenBy<T>(key: string, compute: () => T): T {
+  const ref = useRef<{ key: string; value: T } | null>(null);
+  if (!ref.current || ref.current.key !== key) ref.current = { key, value: compute() };
+  return ref.current.value;
+}
+
+/** 팔레트를 새로 만들어야 하는 테마 컨텍스트 전환(배경 이미지, 테마 밝기, 템플릿, 플랫폼). 슬롯 색 편집은 포함하지 않는다. */
+export function paletteBoundaryKey(context: PaletteContext) {
+  return [context?.platform, context?.templateId, context?.themeMode ?? "", JSON.stringify(context?.imageColorPalette ?? null), (context?.imageBackedRoles ?? []).join(",")].join("|");
+}
+
 /** 색상 슬롯의 팔레트. 슬롯이 바뀌면 호출부가 `key`로 새로 만든다. */
 export function ColorPalettePanel({ slot, value, candidates, context, density, onPick, onApplyTone }: Props) {
   const [tab, setTab] = useState<PaletteTab>("theme");
   const current = themeColorRgbHex(value);
+  const boundary = paletteBoundaryKey(context);
+  // 탭을 옮기거나 테마 컨텍스트가 바뀔 때만 최신 목록을 반영하고, 같은 슬롯을 편집하는 동안은 순서와 위치를 고정한다.
+  const frozen = useFrozenBy(`${tab}|${boundary}`, () => {
+    const colorsOf = (group: SlotCandidate["paletteGroup"]) => candidates.flatMap((candidate) => (candidate.paletteGroup === group && candidate.colorValue ? [candidate.colorValue] : []));
+    return { theme: colorsOf("current"), neutral: colorsOf("neutral") };
+  });
   const pick = (color: string): Swatch => ({ color, label: color, onSelect: () => onPick(color) });
-  const swatchesOf = (group: SlotCandidate["paletteGroup"]) => candidates.flatMap((candidate) => (candidate.paletteGroup === group && candidate.colorValue ? [pick(candidate.colorValue)] : []));
+  const swatchesOf = (group: "theme" | "neutral") => frozen[group].map(pick);
 
   return (
     <Tooltip.Provider delayDuration={0}>
@@ -54,9 +75,9 @@ export function ColorPalettePanel({ slot, value, candidates, context, density, o
             <button key={id} type="button" data-indicator-active={tab === id ? "" : undefined} aria-pressed={tab === id} onClick={() => setTab(id)} className="tt-editor-choice tt-press relative z-10 inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-xl px-3 text-[12px] font-semibold text-tt-ink lg:h-10">{label}</button>
           ))}
         </div>
-        {tab === "theme" ? <ExpandableSwatches swatches={swatchesOf("current")} current={current} limit={visibleSwatchCount[density]} /> : null}
+        {tab === "theme" ? <ExpandableSwatches swatches={swatchesOf("theme")} current={current} limit={visibleSwatchCount[density]} /> : null}
         {tab === "neutral" ? <SwatchGrid swatches={swatchesOf("neutral")} current={current} /> : null}
-        {tab === "recommended" ? <RecommendedColors {...{ slot, value, current, context, density, onApplyTone, pick }} /> : null}
+        {tab === "recommended" ? <RecommendedColors {...{ slot, value, current, context, density, onApplyTone, pick, boundary }} /> : null}
       </section>
     </Tooltip.Provider>
   );
@@ -72,7 +93,9 @@ function ExpandableSwatches({ swatches, current, limit }: { swatches: Swatch[]; 
   );
 }
 
-function RecommendedColors({ slot, value, current, context, density, onApplyTone, pick }: Pick<Props, "slot" | "value" | "context" | "density" | "onApplyTone"> & { current: string; pick: (color: string) => Swatch }) {
+function RecommendedColors({ slot, value, current, context: liveContext, density, onApplyTone, pick, boundary }: Pick<Props, "slot" | "value" | "context" | "density" | "onApplyTone"> & { current: string; pick: (color: string) => Swatch; boundary: string }) {
+  // 추천의 재료가 되는 테마 상태는 이 탭을 여는 시점으로 고정한다. 색을 고를 때마다 다시 계산되면 견본이 밀린다.
+  const context = useFrozenBy(boundary, () => liveContext);
   const [family, setFamily] = useState<PaletteFamilyId>(sessionFamily);
   // "지금 색"은 고를 때마다 기준이 흔들리지 않게, 이 목록에 없는 색으로 바뀌었을 때만 다시 잡는다.
   const [seedColor, setSeedColor] = useState(current);
