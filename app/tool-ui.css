@@ -373,8 +373,9 @@
 .tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active { --tt-scroll-thumb: var(--tt-ink-muted); }
 .tt-edit-scroll:is([class*="overflow-auto"], [class*="overflow-y-auto"], [class*="overflow-x-auto"]),
 .tt-edit-scroll :is([class*="overflow-auto"], [class*="overflow-y-auto"], [class*="overflow-x-auto"]) { scrollbar-gutter: stable; }
+/* 실제 편집기와 전환용 준비 화면이 동일한 폰 중심선을 사용한다. */
+.tt-edit-scroll { scrollbar-gutter: auto !important; }
 @media (min-width: 1024px) {
-  .tt-edit-scroll { scrollbar-gutter: auto !important; }
   .tt-edit-scroll header { position: relative; }
   .tt-edit-scroll header > div:first-child { gap: 20px; }
 }
@@ -384,6 +385,15 @@
 @supports (-moz-appearance: none) {
   .tt-edit-scroll, .tt-edit-scroll * { scrollbar-width: thin !important; scrollbar-color: transparent transparent !important; }
   .tt-edit-scroll:hover, .tt-edit-scroll *:hover, .tt-edit-scroll *:active { scrollbar-color: var(--tt-ink-muted) transparent !important; }
+}
+/* Keep the rail gutter fixed even while the pointer rests over an idle rail. */
+.tt-edit-scroll .tt-rail-scroll { --tt-scroll-thumb: transparent; }
+.tt-edit-scroll .tt-rail-scroll.tt-scrollbar-visible {
+  --tt-scroll-thumb: color-mix(in srgb, var(--tt-ink-muted) 65%, transparent);
+}
+.tt-edit-scroll .tt-rail-scroll::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
+@supports (-moz-appearance: none) {
+  .tt-edit-scroll .tt-rail-scroll { scrollbar-color: var(--tt-scroll-thumb) transparent !important; }
 }
 .tt-thin-scroll {
   scrollbar-gutter: stable;
@@ -509,6 +519,28 @@ html[data-phone-transition] [data-editor-loading] { visibility: hidden; }
 /* 동적 뷰포트 높이. dvh를 모르는 구형 웹뷰는 vh로 받는다. */
 :root { --tt-dvh: 100vh; }
 @supports (height: 100dvh) { :root { --tt-dvh: 100dvh; } }
+
+/* 접힌 동안만 문서에 스크롤 여유를 둔다. 폰과 액션 바를 함께 고정해 시트가 열릴 때도 위치를 유지한다. */
+.tt-edit-scroll:has([data-mobile-sheet-snap="collapsed"]) {
+  overflow: visible;
+  overflow-x: clip;
+}
+html:not([data-app-channel="android-play"]) .tt-edit-scroll:has([data-mobile-sheet-snap="collapsed"])::after {
+  content: "";
+  display: block;
+  height: 10rem;
+}
+[data-editor-entry]:has(> [data-mobile-sheet-snap="collapsed"]) {
+  position: sticky;
+  top: 0.75rem;
+}
+@media (min-width: 48rem) {
+  [data-editor-entry]:has(> [data-mobile-sheet-snap]) {
+    top: 1rem;
+    height: calc(var(--tt-dvh) - 2rem);
+  }
+}
+
 
 /* 편집기에서 아래로 당길 때 새로고침되지 않게 한다. 다른 페이지는 그대로다. `/template`에 숨겨 둔 준비 화면 원본(PhoneTransitionHost)은 편집기가 아니다. */
 html:has(.tt-edit-scroll:not([hidden] *)), html:has(.tt-edit-scroll:not([hidden] *)) body { overscroll-behavior-y: none; }

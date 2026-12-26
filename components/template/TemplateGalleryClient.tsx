@@ -37,6 +37,7 @@ import type { ThemeStartPayload } from "@/lib/theme/templates";
 import { useAdminSession } from "@/components/project/hooks/useAdminSession";
 import { isPlatformToggleFlagEnabled, shouldShowPlatformToggle } from "@/components/project/platformToggleGate";
 import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
+import { usePreferredPlatform } from "@/components/account/PlatformPreference";
 import { readLastPlatform } from "@/components/project/lastPlatform";
 import { discardPendingTemplateStart } from "@/components/project/editorSession";
 import { watchStartAbandon } from "@/components/template/startAbandonWatch";
@@ -97,6 +98,8 @@ type LoadedRecord = {
 };
 
 type PendingTemplateStart = {
+  displayName?: string;
+  savedAt?: number;
   payload: ThemeStartPayload;
   analytics: { templateKey: string; templateSource: "base" | "system" | "user" | "ai"; platform: ThemePlatform };
   preferredSystemPlatform?: ThemePlatform;
@@ -122,6 +125,7 @@ export default function TemplateGalleryClient() {
   const showAiPromptBar = true;
   const [aiLoginOpen, setAiLoginOpen] = useState(false);
   const [selectedGalleryTemplateId, setSelectedGalleryTemplateId] = useState<string | null>(null);
+  const preferredPlatform = usePreferredPlatform();
   const { isAndroidPlayApp } = useAppChannel();
   // 주소가 탭의 단일 출처다. 웹 탭, 앱 하단 탭, 브라우저 뒤로가기가 모두 주소만 바꾼다.
   const galleryTab = parseGalleryTab(useSearchParams().get("tab"));
@@ -134,8 +138,8 @@ export default function TemplateGalleryClient() {
   const galleryAvailability = useRef<boolean | undefined>(undefined);
   useEffect(() => { if (galleryAvailability.current !== showAiPromptBar) { galleryAvailability.current = showAiPromptBar; trackAiInteraction("gallery_viewed", { ai_tab_available: showAiPromptBar }); } }, [showAiPromptBar]);
   const [templateSelection, setTemplateSelection] = useState<TemplateAiPromptBarProps["templateSelection"]>();
-  const [selectedAiTemplate, setSelectedAiTemplate] = useState<AiPromptTemplate | null>(null);
-  const aiModalSessionRef = useRef(0);
+  const [selectedAiTemplate, setSelectedAiTemplate] = useState<{ template: AiPromptTemplate; trigger: HTMLButtonElement } | null>(null);
+
   const [userTemplates, setUserTemplates] = useState<UserTemplateSummary[]>([]);
   const aiHistory = usePersonalAiHistory(activeGalleryTab === "personal");
   const [systemTemplates, setSystemTemplates] = useState<SystemTemplateSummary[]>([]);
@@ -428,7 +432,7 @@ export default function TemplateGalleryClient() {
     autosaveAction?: ThemeStartPayload["autosaveAction"],
   ): Promise<boolean> => {
     const clickedAt = Date.now();
-    const platform = readLastPlatform();
+    const platform = preferredPlatform ?? readLastPlatform();
     if (!(await ensureConsent())) return false;
     const idempotencyKey = getAiIdempotencyKey(input.concept, input.files, AI_GENERATION_QUALITY, input.styleTemplateId);
     setIsSubmittingAiPrompt(true);
@@ -569,6 +573,7 @@ export default function TemplateGalleryClient() {
     requestTemplateStart({
       screenId,
       payload: { templateId: template.id, platform },
+      displayName: template.name,
       analytics: { templateKey: template.id, templateSource: "base", platform },
     });
   };
@@ -579,6 +584,8 @@ export default function TemplateGalleryClient() {
     const source = userTemplateSourceRef.current;
     return {
       payload: { templateId: template.templateId, platform: startPlatform, userTemplateId: template.id, ...(useRoleStartPlatform ? { useRoleStartPlatform: true } : {}) },
+      displayName: template.name,
+      savedAt: template.updatedAt,
       analytics: { templateKey: "user_template", templateSource: "user", platform: startPlatform },
       revision: template.updatedAt,
       ...(source?.id === template.id ? { userRecord: source } : {}),
@@ -666,6 +673,8 @@ export default function TemplateGalleryClient() {
     requestTemplateStart({
       screenId,
       payload: { templateId: "basic", platform, editMode: "user", aiJobId: item.engineJobId },
+      displayName: aiHistoryTitle(item),
+      savedAt: Date.parse(item.updatedAt),
       analytics: { templateKey: "ai_history", templateSource: "ai", platform },
     });
   }
@@ -687,6 +696,7 @@ export default function TemplateGalleryClient() {
     const bundleId = variant.bundleId ?? variant.id;
     return {
       payload: { templateId: variant.baseTemplateId, platform: variant.platform, systemTemplateId: variant.id, systemTemplateBundleId: bundleId, editMode: "user" },
+      displayName: item.title,
       analytics: { templateKey: `system:${bundleId}`, templateSource: "system", platform: variant.platform },
       revision: variant.updatedAt,
       ...(roleStart ? { preferredSystemPlatform: platform } : {}),
@@ -792,7 +802,7 @@ export default function TemplateGalleryClient() {
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => { if (pendingDelete) void deleteConfirmedTemplate(pendingDelete); }}
       />
-      <SiteHeader currentPath="/template" appTitle={{ theme: "템플릿", ai: "AI 만들기", personal: "내 테마" }[activeGalleryTab]} />
+      <SiteHeader currentPath="/template" appTitle={{ theme: "테마 템플릿", ai: "AI 테마 생성", personal: "내 템플릿" }[activeGalleryTab]} />
 
       <div className="grid gap-8 px-5 py-8 app:gap-6 app:px-4 app:py-4 mx-auto max-w-7xl md:px-8 md:py-10">
         <InAppBrowserNotice ready={isRecentWorkResolved} hasRecentWork={Boolean(recentWork)} />
@@ -801,25 +811,6 @@ export default function TemplateGalleryClient() {
         {notice ? (
           <div role="status" className="fixed inset-x-4 bottom-[calc(var(--app-tab-bar-height,0px)+max(1rem,env(safe-area-inset-bottom)))] z-[100] mx-auto flex max-w-xl items-center gap-3 rounded-[var(--tt-radius-control)] border border-[var(--tt-line)] bg-[var(--tt-surface)] py-1 pl-4 pr-1 text-sm font-medium text-[var(--color-on-surface-variant)] shadow-tt-card">
             <span className="flex-1">{notice}</span><button type="button" aria-label="알림 닫기" className="grid size-11 shrink-0 place-items-center" onClick={() => setNotice(null)}><X className="size-4" aria-hidden="true" /></button>
-          </div>
-        ) : null}
-
-        {showAiPromptBar ? (
-          <div className="contents" hidden={isAndroidPlayApp && activeGalleryTab !== "ai"}>
-          <TemplateAiPromptBar
-            templateSelection={templateSelection}
-            initialConcept={initialAiConcept}
-            platform={readLastPlatform()}
-            busy={isSubmittingAiPrompt}
-            error={aiPromptError}
-            suggestions={activeGalleryTab === "theme" ? aiSuggestions : []}
-            onConceptChange={(next) => {
-              setAiPromptConcept(next);
-              if (aiPromptError) setAiPromptError(null);
-            }}
-            onSubmit={handleAiPromptSubmit}
-            onOpenSuggestion={handleOpenAiSuggestion}
-          />
           </div>
         ) : null}
 
@@ -860,7 +851,7 @@ export default function TemplateGalleryClient() {
               })}
               {visibleAiHistory.map((item) => {
                 const title = aiHistoryTitle(item);
-                const platform = readLastPlatform();
+                const platform = preferredPlatform ?? readLastPlatform();
                 const key = `ai:${item.engineJobId}|${item.latestRevision}|${platform}`;
                 // 모바일·데스크톱 자리 중 화면에 보이는 쪽만 뷰포트 진입을 알린다.
                 const visual = (
@@ -904,6 +895,21 @@ export default function TemplateGalleryClient() {
           </div>
 
           {showAiPromptBar ? <div {...tabPanel("ai")} hidden={activeGalleryTab !== "ai"}>
+            <TemplateAiPromptBar
+              templateSelection={templateSelection}
+              initialConcept={initialAiConcept}
+              platform={preferredPlatform ?? readLastPlatform()}
+              busy={isSubmittingAiPrompt}
+              error={aiPromptError}
+              suggestions={aiSuggestions}
+              onConceptChange={(next) => {
+                setAiPromptConcept(next);
+                if (aiPromptError) setAiPromptError(null);
+              }}
+              onSubmit={handleAiPromptSubmit}
+              onOpenSuggestion={handleOpenAiSuggestion}
+            />
+
             {aiPromptTemplates.length === 0 ? <p className="py-10 text-center text-sm font-medium text-tt-ink-muted">공개된 AI 템플릿이 없어요</p> : null}
             <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
               {aiPromptTemplates.map((template, position) => {
@@ -915,7 +921,12 @@ export default function TemplateGalleryClient() {
                     title={template.title}
                     openLabel={template.title}
                     disabled={isSubmittingAiPrompt}
-                    onOpen={() => { trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) }); selectedAiCards.current.add(template.id); aiModalSessionRef.current += 1; setAiPromptError(null); setSelectedAiTemplate(template); }}
+                    onOpen={(trigger) => {
+                      trackAiInteraction("ai_template_card_selected", { template_key: template.id, ...(template.styleTemplateId ? { style_template_id: template.styleTemplateId } : {}), position: position + 1, is_repeat: selectedAiCards.current.has(template.id) });
+                      selectedAiCards.current.add(template.id);
+                      setAiPromptError(null);
+                      setSelectedAiTemplate({ template, trigger });
+                    }}
                     framedVisual
                     mobileVisual={visual}
                     desktopVisual={visual}
@@ -964,44 +975,16 @@ export default function TemplateGalleryClient() {
 
       {selectedAiTemplate ? (
         <AiTemplateModal
-          template={selectedAiTemplate}
-          busy={isSubmittingAiPrompt}
-          error={aiPromptError}
-          suppressDismiss={aiLoginOpen || Boolean(pendingAiSubmission)}
-          onClose={() => {
-            aiModalSessionRef.current += 1;
+          template={selectedAiTemplate.template}
+          trigger={selectedAiTemplate.trigger}
+          onClose={() => setSelectedAiTemplate(null)}
+          onUse={(source) => {
+            const { template } = selectedAiTemplate;
             setSelectedAiTemplate(null);
-            setAiPromptError(null);
-          }}
-          onGenerate={async (input) => {
-            const sessionId = aiModalSessionRef.current;
-            const targetTemplate = selectedAiTemplate;
-            const ok = await handleAiPromptSubmit(input);
-            if (aiModalSessionRef.current !== sessionId) return ok;
-            if (ok) {
-              trackAiInteraction("ai_prompt_submitted", {
-                platform: readLastPlatform(),
-                has_references: input.files.length > 0,
-                reference_count: input.files.length,
-                template_key: targetTemplate.id,
-                ...(targetTemplate.styleTemplateId ? { style_template_id: targetTemplate.styleTemplateId } : {}),
-                prompt_edited: input.concept !== targetTemplate.promptKo,
-              });
-              aiModalSessionRef.current += 1;
-              setSelectedAiTemplate(null);
-            }
-            return ok;
-          }}
-          onEditPrompt={({ template, prompt, files, source }) => {
-            aiModalSessionRef.current += 1;
-            setSelectedAiTemplate(null);
-            setAiPromptError(null);
             setTemplateSelection((previous) => ({
               template,
               revision: (previous?.revision ?? 0) + 1,
               source,
-              promptOverride: prompt,
-              ...(files.length > 0 ? { files } : {}),
             }));
           }}
         />
@@ -1018,6 +1001,12 @@ export default function TemplateGalleryClient() {
       {pendingTemplateStart && recentWork ? (
         <AutosaveResumeDialog
           record={recentWork}
+          selection={{
+            source: pendingTemplateStart.analytics.templateSource,
+            name: pendingTemplateStart.displayName,
+            platform: pendingTemplateStart.preferredSystemPlatform ?? pendingTemplateStart.analytics.platform,
+            savedAt: pendingTemplateStart.savedAt,
+          }}
           onResume={resumeFromDialog}
           onStartNew={startSelectedTemplate}
           onClose={cancelTemplateStart}
@@ -1026,6 +1015,7 @@ export default function TemplateGalleryClient() {
       {pendingAiSubmission && recentWork ? (
         <AutosaveResumeDialog
           record={recentWork}
+          selection={{ source: "generate", name: pendingAiSubmission.concept, platform: preferredPlatform ?? readLastPlatform() }}
           onResume={() => {
             pendingAiSubmission.resolve(false);
             setPendingAiSubmission(null);

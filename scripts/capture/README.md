@@ -5,13 +5,15 @@
 2026-12 갱신: `mock` 빌드는 `TALKTHEME_CAPTURE_FIXTURES=1`로 촬영 전용 저장소를
 연결한다. 기본 템플릿과 로컬 PNG를 사용한 카드·추천 에셋, 고정 계정/크레딧 응답을
 사용하며 외부 요청과 실제 내보내기/AI 요청은 브라우저 라우트에서 차단한다.
-일반 빌드는 이 저장소를 사용하지 않는다. AI 설정은 빌드 시 `0`으로 고정한다.
-일곱 씬 전체를 찍으려면 `--scenes=template-gallery,choose-screen,change-color,pick-background,pick-icons,edit-bubble,export-dialog`를 지정한다.
+일반 빌드는 이 저장소를 사용하지 않는다. mock 빌드는 통합 편집과 AI UI 플래그를 켜고
+브라우저 라우트가 생성 작업을 고정된 대기 상태로 응답한다. AI 씬은 mock에서만 동작한다.
+두 프로필 모두 `--env=mock --scenes=template-gallery,ai-create,choose-screen,change-color,pick-background,pick-icons,edit-bubble,export-dialog`를 사용한다.
+데스크톱은 위 목록에 `ios-make-file`을 추가한다. `--profile=guide-mobile --env=mock --scenes=ios-make-file`은 Safari 영상과 비율을 맞추기 위해 별도 실행한다.
 `CAPTURE_PORT=3224` 등 격리 포트를 사용하고 두 번째 프로필은 같은 오프라인 빌드에만
 `--no-build`를 사용한다.
 
 두 결과를 QA 폴더의 `desktop` / `mobile`에 모은 다음
-`node scripts/capture/publishGuide.mjs <QA 폴더>`로 28파일만 반영한다.
+`node scripts/capture/publishGuide.mjs <QA 폴더>`로 36파일만 반영한다.
 파일별 해상도·길이·바이트와 포스터 몽타주는 QA 폴더에 남긴다. 12초를 넘는 루프는
 동작을 생략하지 않고 배속하고, 1,500,000바이트를 초과하면 압축 후 다시 검사한다.
 

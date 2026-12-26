@@ -331,9 +331,9 @@ async function openModalWithRecentWork(page: Page, beforeGallery: () => Promise<
 test("최근 작업이 있으면 새 테마로 시작을 고른 뒤에만 폰을 옮긴다", async ({ page }) => {
   await openModalWithRecentWork(page);
   await startButton(page).click();
-  await expect(page.getByRole("dialog", { name: "편집하던 테마가 있어요" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "어떤 작업을 열까요?" })).toBeVisible();
   expect(await marks(page)).toEqual([]);
-  await page.getByRole("button", { name: "새 테마로 시작" }).click();
+  await page.getByRole("button", { name: "선택한 내 템플릿 열기" }).click();
   await waitForEditorReady(page);
   await expect.poll(async () => (await marks(page)).join()).toMatch(finished);
   await expectNoResidue(page);
@@ -343,7 +343,7 @@ test("확인창이 닫히면 모달의 폰을 잠깐 보인 뒤 떠난다", asyn
   await openModalWithRecentWork(page);
   await startButton(page).click();
   await page.evaluate(() => { window.__phoneSampling = true; });
-  await page.getByRole("button", { name: "새 테마로 시작" }).click();
+  await page.getByRole("button", { name: "선택한 내 템플릿 열기" }).click();
   await waitForEditorReady(page);
   await expectNoResidue(page);
   const { waited, samples } = await page.evaluate(() => {
@@ -375,9 +375,9 @@ test("새로 시작한 뒤 이동을 기다리며 다시 눌러도 선택창이 
   let release = () => {};
   // 모달을 열면 `/edit`를 미리 받으므로 그 전에 붙잡는다.
   await openModalWithRecentWork(page, async () => { release = await holdEditorRoute(page); });
-  const conflict = page.getByRole("dialog", { name: "편집하던 테마가 있어요" });
+  const conflict = page.getByRole("dialog", { name: "어떤 작업을 열까요?" });
   await startButton(page).click();
-  await page.getByRole("button", { name: "새 테마로 시작" }).click();
+  await page.getByRole("button", { name: "선택한 내 템플릿 열기" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
   await startButton(page).click();
   await expect(page.locator("html")).toHaveAttribute("data-phone-transition", /^(flying|waiting)$/);
@@ -385,7 +385,7 @@ test("새로 시작한 뒤 이동을 기다리며 다시 눌러도 선택창이 
   await expectNoResidue(page);
   await startButton(page).click();
   await expect(conflict).toBeVisible();
-  await conflict.getByRole("button", { name: "이어서 편집" }).click();
+  await conflict.getByRole("button", { name: "최근 작업 이어서 편집" }).click();
   release();
   await expect(page).toHaveURL(/\/edit$/);
   await waitForEditorReady(page);

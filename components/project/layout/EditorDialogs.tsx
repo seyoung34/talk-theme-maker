@@ -47,6 +47,7 @@ export type EditorDialogsProps = {
     onNameChange: (name: string) => void;
   };
   inAppGate: { open: boolean; browser: InAppBrowser | null; onClose: () => void; onContinue: () => void };
+  onGiftSwitch?: () => void;
   exportFlow: ReturnType<typeof useProjectExport>;
   persistence: ReturnType<typeof useTemplatePersistence>;
   adminForm: ReturnType<typeof useAdminTemplateForm>;
@@ -60,7 +61,7 @@ export type EditorDialogsProps = {
 /** 편집기의 모든 대화상자. 열림 상태와 동작은 호출부가 가진 훅이 정하고, 여기서는 연결만 한다. */
 export function EditorDialogs({
   platform, isAdminMode, bubbleBuilder, autosaveResume, unsavedNavigation, saveTemplate, inAppGate,
-  exportFlow, persistence, adminForm, exitGuard, hasUnsavedChanges, exportExitGuardActive,
+  onGiftSwitch, exportFlow, persistence, adminForm, exitGuard, hasUnsavedChanges, exportExitGuardActive,
   blockWhileMaterializationPending, persistRecoveryThenNavigate,
 }: EditorDialogsProps) {
   const { exportMode, exportName } = exportFlow;
@@ -70,6 +71,7 @@ export function EditorDialogs({
       {autosaveResume.record ? (
         <AutosaveResumeDialog
           record={autosaveResume.record}
+          selection={{ source: "ai" }}
           onResume={() => autosaveResume.onAnswer("resume")}
           onStartNew={() => autosaveResume.onAnswer("replace")}
           onClose={autosaveResume.onClose}
@@ -106,6 +108,7 @@ export function EditorDialogs({
         />
       ) : null}
       <ExportDialog
+        onGiftSwitch={onGiftSwitch}
         open={exportFlow.exportDialogOpen}
         isExporting={exportFlow.isExporting}
         isExportQueued={exportFlow.isExportQueued}

@@ -1,5 +1,5 @@
 import { loadNinePatchBlob } from "@/lib/theme/android/ninepatch";
-import { drawBubble, getAutoBubbleSize } from "@/lib/theme/preview/bubbleCanvas";
+import { drawBubble, getAutoBubbleSize, wrapTextLines } from "@/lib/theme/preview/bubbleCanvas";
 import type { BubbleEditState } from "@/lib/theme/project/state";
 import { getContrastingHeaderColor, getReadableTextColor } from "@/lib/theme/preview/headerContrast";
 import {
@@ -543,21 +543,24 @@ function drawChatBubbleRow(
   const asset = images.bubbles.get(key) ?? null;
   const { edit, textColor, fillColor: fill } = getPreviewBubble(visual, mine, variant);
 
-  const avatarSize = 24;
-  const maxBubbleWidth = W - contentPadX * 2 - (mine ? 22 : avatarSize + 6 + 22);
+  const maxBubbleWidth = W - contentPadX * 2 - 22;
   const rendered = asset ? renderBubble(asset, edit, visual.platform, text, fill, textColor, maxBubbleWidth) : null;
 
-  const bubbleWidth = rendered?.width ?? Math.min(maxBubbleWidth, context.measureText(text).width + 24);
-  const bubbleHeight = rendered?.height ?? 26;
+  const font = previewFont(500, 11);
+  context.save();
+  context.font = font;
+  const lines = rendered ? [] : wrapTextLines(context, text, maxBubbleWidth - 24);
+  const bubbleWidth = rendered?.width ?? Math.min(maxBubbleWidth, Math.max(...lines.map((line) => context.measureText(line).width)) + 24);
+  context.restore();
+  const bubbleHeight = rendered?.height ?? 26 + (lines.length - 1) * 15;
 
-  const startX = mine ? W - contentPadX - bubbleWidth : contentPadX + avatarSize + 6;
-  if (!mine) drawAvatar(context, contentPadX, top + bubbleHeight - avatarSize, avatarSize, images.profiles[0]);
+  const startX = mine ? W - contentPadX - bubbleWidth : contentPadX;
 
   if (rendered) {
     context.drawImage(rendered.canvas, startX, top, bubbleWidth, bubbleHeight);
   } else {
     fillRoundRect(context, startX, top, bubbleWidth, bubbleHeight, 12, fill);
-    drawText(context, text, startX + 10, top + bubbleHeight / 2, { font: previewFont(500, 11), color: textColor, maxWidth: bubbleWidth - 20 });
+    lines.forEach((line, index) => drawText(context, line, startX + 10, top + 13 + index * 15, { font, color: textColor }));
   }
 
   const timeX = mine ? startX - 4 : startX + bubbleWidth + 4;
@@ -626,10 +629,9 @@ function drawProfileScreen(context: CanvasRenderingContext2D, visual: TemplatePr
 
   const centerY = H / 2;
   const heroSize = 112;
-  drawAvatar(context, W / 2 - heroSize / 2, centerY - heroSize / 2 - 16, heroSize, images.profiles[0]);
+  drawAvatar(context, W / 2 - heroSize / 2, centerY - heroSize / 2 - 12, heroSize, images.profiles[0]);
 
-  drawText(context, previewLabels.myProfile, W / 2, centerY + heroSize / 2 + 2, { font: previewFont(700, 13), color: visual.titleColor, align: "center" });
-  drawText(context, previewLabels.profilePhoto, W / 2, centerY + heroSize / 2 + 20, { font: previewFont(800, 9), color: visual.descriptionColor, align: "center" });
+  drawText(context, previewLabels.profilePhoto, W / 2, centerY + heroSize / 2 + 6, { font: previewFont(700, 11), color: visual.descriptionColor, align: "center" });
 }
 
 // ---------------------------------------------------------------- 아이콘

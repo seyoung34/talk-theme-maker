@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollbarActivity } from "./useScrollbarActivity";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AiReadyCallout } from "./AiReadyCallout";
 import { AiStatusMark } from "./AiControlButton";
@@ -37,6 +38,7 @@ export function ProjectSectionRail({
   onDrawerOpenChange?: (open: boolean) => void;
   openRequest?: number;
 }) {
+  const onSectionScroll = useScrollbarActivity();
   const [drawerWidth, setDrawerWidth] = useState(360);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerDragging, setDrawerDragging] = useState(false);
@@ -197,7 +199,7 @@ export function ProjectSectionRail({
     {rail}
     {/* Match the remaining viewport width from the 116px rail to avoid an uncovered right edge. */}
     <motion.div id="project-side-panel" inert={!drawerOpen} data-open={drawerOpen} className="tt-side-panel" initial={false} animate={{ width: drawerOpen ? effectiveWidth : 0 }} transition={drawerDragging || reducedMotion ? spring.immediate : spring.drawer}>
-      <div className="tt-side-panel-inner relative flex h-full flex-col overflow-hidden" style={{ width: effectiveWidth }}><div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{panelContent}</div></div>
+      <div className="tt-side-panel-inner relative flex h-full flex-col overflow-hidden" style={{ width: effectiveWidth }}><div onScroll={onSectionScroll} className="tt-rail-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{panelContent}</div></div>
       {drawerOpen && <div role="separator" aria-label="사이드 패널 너비" aria-orientation="vertical" aria-valuemin={280} aria-valuemax={drawerMax} aria-valuenow={effectiveWidth} aria-valuetext={`${effectiveWidth}픽셀`} tabIndex={0} className="tt-side-panel-resize" title="드래그하거나 방향키로 폭 조절" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); const step = event.shiftKey ? 48 : 16; saveDrawer(Math.max(280, Math.min(drawerMax, effectiveWidth + (event.key === "ArrowRight" ? step : -step))), true); } }} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDrawerDragging(true); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) { const left = event.currentTarget.parentElement?.getBoundingClientRect().left ?? 0; saveDrawer(Math.max(280, Math.min(drawerMax, Math.round(event.clientX - left))), true); } }} onPointerUp={() => setDrawerDragging(false)} onPointerCancel={() => setDrawerDragging(false)}><span aria-hidden="true" className="tt-side-panel-resize-grip" /></div>}
     </motion.div>
     </div>;

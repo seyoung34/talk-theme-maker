@@ -52,13 +52,13 @@ describe("구운 화면의 고정 요소", () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
   /** 그린 글자와 채운 도형의 색을 순서대로 적는 2D 컨텍스트. */
-  function record() {
+  function record(messageWidth = 5) {
     const texts: Array<{ text: string; color: string; x: number; y: number }> = [];
     const fills: string[] = [];
     const context = new Proxy({} as Record<string, unknown>, {
       get(target, key: string) {
         if (key in target) return target[key];
-        if (key === "measureText") return (text: string) => ({ width: text.length * 5 });
+        if (key === "measureText") return (text: string) => ({ width: text.length * (text.startsWith("오늘") ? messageWidth : 5) });
         if (key === "fillText") return (text: string, x: number, y: number) => texts.push({ text, color: String(target.fillStyle), x, y });
         if (key === "fill") return () => fills.push(String(target.fillStyle));
         return () => undefined;
@@ -69,6 +69,18 @@ describe("구운 화면의 고정 요소", () => {
     vi.stubGlobal("Path2D", class {});
     return { texts, fills };
   }
+
+  it("너비를 넘는 일반 말풍선은 줄을 나누고 시각을 화면 안에 둔다", async () => {
+    const { texts } = record(20);
+    const visual = createRecordPreviewVisual(emptyPreviewRecord("android"));
+    await generatePreviewScreens({ ...visual, mainBackgroundImage: undefined, chatBackgroundImage: undefined, tabIcons: {}, tabBackgroundImage: undefined,
+      profileImage: undefined, profileImage2: undefined, profileImage3: undefined, myBubbleImage: undefined, myBubbleImage2: undefined, friendBubbleImage: undefined, friendBubbleImage2: undefined });
+    const start = texts.findIndex(({ text }) => text.startsWith("오늘 저녁 뭐"));
+    expect(texts[start].text + texts[start + 1].text).toBe("오늘 저녁 뭐 먹지 ㅋㅋ");
+    expect(texts[start + 1].y).toBeGreaterThan(texts[start].y);
+    expect(texts[start + 2].text).toBe("5:41");
+    expect(texts[start + 2].x + 20).toBeLessThanOrEqual(250);
+  });
 
   it.each(["ios", "android"] as const)("모달 DOM과 같은 배지 색·제목·입력 안내를 쓰고 메시지를 위에서부터 쌓는다 (%s)", async (platform) => {
     const { texts, fills } = record();
@@ -95,6 +107,11 @@ describe("구운 화면의 고정 요소", () => {
     expect([colorOf(chatListPreviewRows[0].name), colorOf(chatListPreviewRows[0].message), colorOf(chatListPreviewRows[0].time)]).toEqual(["#a00001", "#a00003", "#a00003"]);
     const first = texts.find(({ text }) => text === "오늘 저녁 뭐 먹지 ㅋㅋ")!;
     const last = texts.find(({ text }) => text === "6시에 보자!")!;
+    expect(first.x).toBe(22); // 좌우 여백 12 + 말풍선 안쪽 10
+    expect(texts.filter(({ text }) => text === "내 프로필")).toHaveLength(2);
+    expect(texts.filter(({ text }) => text === "기본 프로필 사진")).toHaveLength(1);
+    expect(texts.find(({ text }) => text === "5:41")!.x).toBeGreaterThan(first.x);
+    expect(texts.find(({ text }) => text === "5:42")!.x).toBeLessThan(last.x);
     expect(first.y).toBeGreaterThan(60);
     expect(first.y).toBeLessThan(90);
     expect(last.y).toBeGreaterThan(first.y);

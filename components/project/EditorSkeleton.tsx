@@ -51,7 +51,7 @@ export function EditorSkeleton() {
         </div>
       </div>
 
-      <div className="flex h-[calc(var(--tt-dvh)-1.5rem)] flex-col overflow-hidden lg:hidden">
+      <div className="flex h-[calc(var(--tt-dvh)-1.5rem)] md:h-[calc(var(--tt-dvh)-2rem)] flex-col overflow-hidden lg:hidden">
         <div className="shrink-0 px-1 pb-2 pt-[max(0.25rem,env(safe-area-inset-top))]">
           <div className="flex h-14 items-center gap-2 px-2 py-1.5">
             <Block className={`m-1.5 size-8 ${onCanvas}`} />

@@ -1,4 +1,5 @@
 "use client";
+import { useLearnExportPlatform } from "@/components/account/PlatformPreference";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { isAndroidPlayRuntime } from "@/lib/runtime/nativeBridge";
 import { savedThemeMessage, appSaveProgressSteps, appSaveCreditError } from "@/lib/runtime/appChannel";
@@ -61,6 +62,7 @@ export function useProjectExport({
   sourceSystemTemplateBundleId,
 }: UseProjectExportOptions) {
   const { channel } = useAppChannel();
+  const learnExportPlatform = useLearnExportPlatform();
   const downloadsAllowed = useCallback(() => !isAndroidPlayRuntime(channel), [channel]);
   const aiProvenanceRef = useRef(aiProvenance);
   aiProvenanceRef.current = aiProvenance;
@@ -102,7 +104,7 @@ export function useProjectExport({
     }
   }, []);
 
-  const openExportDialog = useCallback(async () => {
+  const openExportDialog = useCallback(async (target = platform) => {
     if (exportPreparingRef.current) return;
     exportPreparingRef.current = true;
     setIsPreparingExport(true);
@@ -110,8 +112,8 @@ export function useProjectExport({
     setExportDialogOpen(true);
     setExportDownloadResult(null);
     setIsExportQueued(false);
-    setExportName(displayTemplateName);
-    setExportMode(platform === "android" ? "apk" : "ktheme");
+    if (target === platform) setExportName(displayTemplateName);
+    setExportMode(target === "android" ? "apk" : "ktheme");
     setExportProgressStep(0);
     setExportElapsedSeconds(0);
 
@@ -260,6 +262,7 @@ export function useProjectExport({
         // 인앱 브라우저는 그 조합을 처리하지 못해 파일이 조용히 오지 않았다. 직접 이동은 `/account`의
         // 다시 받기가 이미 같은 형태의 URL로 쓰고 있는 검증된 경로다.
         // 덤으로 수십 MB짜리 APK를 메모리에 통째로 올리던 것도 사라진다.
+        if (accountState?.user) learnExportPlatform(platform);
         if (downloadsAllowed()) window.location.href = outcome.downloadUrl;
         await refreshAccountState();
         await onExportCompleted?.();
@@ -275,10 +278,11 @@ export function useProjectExport({
         progressTimer = null;
       }
       setExportProgressStep(progressSteps.length - 1);
-      if (!downloadsAllowed()) throw new Error("테마 저장을 확인하지 못했어요. 내 테마에서 저장 상태를 확인해 주세요.");
+      if (!downloadsAllowed()) throw new Error("테마 저장을 확인하지 못했어요. 내 템플릿에서 저장 상태를 확인해 주세요.");
       const blob = await response.blob();
       const fileName = getDownloadFileName(response.headers.get("content-disposition")) ?? `${exportName}-${platform}-export`;
       triggerDownload(blob, fileName);
+      if (accountState?.user) learnExportPlatform(platform);
       const remainingCredits = Number(response.headers.get("X-Credits-Remaining"));
       if (Number.isFinite(remainingCredits)) setAccountState((current) => ({
         user: current?.user ?? accountState?.user ?? null,
@@ -323,6 +327,7 @@ export function useProjectExport({
     }
   }, [
     downloadsAllowed,
+    learnExportPlatform,
     accountState?.credits,
     accountState?.exportQuota,
     accountState?.isAdmin,

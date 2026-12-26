@@ -371,7 +371,7 @@ describe("ProjectImporterClient AI 이력 시작", () => {
     expect(await screen.findByRole("heading", { name: "AI 테마를 불러오지 못했어요" })).toBeInTheDocument();
     expect(screen.queryByText("직전 템플릿")).toBeNull();
     expect(screen.queryByRole("button", { name: "기본 템플릿으로 시작" })).toBeNull();
-    expect(screen.getByRole("link", { name: "내 테마로" })).toHaveAttribute("href", "/template?tab=personal");
+    expect(screen.getByRole("link", { name: "내 템플릿으로" })).toHaveAttribute("href", "/template?tab=personal");
     fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
     expect((await screen.findAllByRole("button", { name: "봄날 고양이" })).length).toBeGreaterThan(0);
   });

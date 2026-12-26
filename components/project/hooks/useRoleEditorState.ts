@@ -48,7 +48,7 @@ type UseRoleEditorStateOptions = {
    * 저장·내보내기·저장 대화상자가 진행 중인가. 저장·내보내기 훅은 이 훅보다 뒤에 선언되어(서로 순환 의존) 값이 아니라 콜백으로 받는다.
    * 부작용 없는 판정이어야 한다.
    */
-  isBusy?: () => boolean;
+  isBusy?: (fromExport?: boolean) => boolean;
   /** 선택한 이미지를 초안에 넣는 중인가. 부작용 없는 판정이어야 한다. */
   isMaterializationPending?: () => boolean;
   /** 전환이 막혔을 때(안내 표시용). 상태는 바뀌지 않는다. */
@@ -103,7 +103,7 @@ export function useRoleEditorState({
 
   const { ready, activeSystemTemplate, activeUserTemplate, roleMerged } = guard;
   const getSwitchBlock = useCallback(
-    (next: ThemePlatform): PlatformSwitchBlock | null =>
+    (next: ThemePlatform, fromExport = false): PlatformSwitchBlock | null =>
       getPlatformSwitchBlock({
         enabled,
         current: platform,
@@ -112,15 +112,15 @@ export function useRoleEditorState({
         activeSystemTemplate,
         activeUserTemplate,
         roleMerged,
-        busy: isBusy?.() ?? false,
+        busy: isBusy?.(fromExport) ?? false,
         materializationPending: isMaterializationPending?.() ?? false,
       }),
     [activeSystemTemplate, activeUserTemplate, enabled, isBusy, isMaterializationPending, platform, ready, roleMerged],
   );
 
   const switchPlatform = useCallback(
-    (next: ThemePlatform): PlatformSwitchResult => {
-      const reason = getSwitchBlock(next);
+    (next: ThemePlatform, fromExport = false): PlatformSwitchResult => {
+      const reason = getSwitchBlock(next, fromExport);
       if (reason) {
         // 같은 플랫폼을 다시 고른 것은 거부가 아니라 아무 일도 없는 것이다. 안내하지 않는다.
         if (reason !== "same-platform" && reason !== "disabled") onSwitchBlocked?.(reason);

@@ -178,9 +178,11 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // 편집기 상태의 정본(RoleDraft)과 플랫폼 전환. 저장·내보내기 훅은 이 아래에 선언되어(서로 순환 의존) 진행 여부를 ref로 넘긴다.
   const { adminRoleAuthorityEnabled, roleDraftEnabled, isSignedIn, showLocalReview, showPlatformToggle, showAiEntry, showAiSettings } = useEditorFeatureFlags({ isAdminMode, activeSystemTemplate });
   const platformSwitchBusyRef = useRef(false);
-  const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
+  const exportOpenRef = useRef(false);
+  const isPlatformSwitchBusy = useCallback((fromExport = false) => platformSwitchBusyRef.current || (!fromExport && exportOpenRef.current), []);
   const requestDrawerOpen = useCallback(() => setDrawerOpenRequest((count) => count + 1), []);
   const bridge = useAiEditorBridge({
+    activeUserTemplateId: activeUserTemplate?.id,
     setNotice,
     platform,
     projectScope: `${templateId}|${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}`,
@@ -196,7 +198,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setMobileSheetSnap,
     requestDrawerOpen,
   });
-  const { aiProject, aiProjectRef, changeAiProject, aiPreview, aiJob } = bridge;
+  const { aiProject, aiProjectRef, changeAiProject, aiPreview } = bridge;
+  const { staged, beginRestore, cancelRestore } = bridge.aiJob;
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const { setSelectedSlotId } = nav;
   const carriedNoticeRef = useRef<string | undefined>(undefined);
@@ -339,7 +342,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // AI 적용은 초안을 통째로 바꾼다. 그 전에 띄운 실행 취소가 새 초안에 옛 값을 섞지 않게 만료시킨다.
   const replaceDraftFromAi = useCallback((next: ThemeDraft) => { clearAutoColorUndo(); replaceDraft(next); }, [clearAutoColorUndo, replaceDraft]);
   const aiResultApply = useAiResultApply({
-    staged: aiJob.staged,
+    staged,
     aiProject,
     onAiProjectChange: changeAiProject,
     roleDraftEnabled,
@@ -360,7 +363,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     jobId: aiHistoryStart?.jobId ?? null,
     apply: (manifest, files, options) => aiResultApply.applyEngineResult(manifest, files, { ...options, skipAutosave: aiHistoryStart?.replacesRecentWork }),
     platform,
-    beginRestore: aiJob.beginRestore,
+    beginRestore,
     onLoaded: (title) => {
       // AI 테마는 새 작업이다. 이전 템플릿의 정체성이 남으면 저장 창이 그 템플릿을 덮어쓰려 한다.
       setProjectName(title);
@@ -396,7 +399,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
   // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
   // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
-  platformSwitchBusyRef.current = persistence.isSavingTemplate || persistence.isSavingSystemTemplate || exportFlow.isExporting || exportFlow.isPreparingExport || exportFlow.exportDialogOpen || saveDialogOpen || adminForm.systemSaveDialogOpen || exitGuard.exitConfirmOpen || bubbleBuilderOpen || aiResultApply.applying;
+  exportOpenRef.current = exportFlow.exportDialogOpen;
+  platformSwitchBusyRef.current = persistence.isSavingTemplate || persistence.isSavingSystemTemplate || exportFlow.isExporting || exportFlow.isPreparingExport || saveDialogOpen || adminForm.systemSaveDialogOpen || exitGuard.exitConfirmOpen || bubbleBuilderOpen || aiResultApply.applying;
 
   /**
    * 다운로드의 단일 입구. 인앱 브라우저면 빌드가 시작되기 전에 한 번 안내한다.
@@ -451,15 +455,9 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (state.aiProject !== undefined) changeAiProject(state.aiProject ?? undefined);
   });
 
-  const handleTemplateAiRestored = useLatestCallback((id: string, project: import("@/lib/theme/engineResult/aiProject").AiProjectState) => {
-    if (activeUserTemplate?.id !== id || aiProjectRef.current) return false;
-    changeAiProject(project);
-    return true;
-  });
-  const beginAiRestore = useLatestCallback((jobId: string, retry: () => void) => aiJob.beginRestore(jobId, retry));
   useEditorBootstrap({
-    onTemplateAiRestored: handleTemplateAiRestored,
-    beginAiRestore,
+    onTemplateAiRestored: bridge.onTemplateAiRestored,
+    beginAiRestore: bridge.beginAiRestore,
     isActiveUserTemplate,
     enabled: editorTabLockStatus === "acquired",
     hydratePreviewUploads,
@@ -486,7 +484,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     nav.resetSelectionMemory();
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();
-    aiJob.cancelRestore();
+    cancelRestore();
     changeAiProject(undefined);
     void clearRecoveryDraft(mode).catch((error) => console.error(error));
     persistEditorSession(mode, { templateId: "basic", platform: "android", editMode: mode });
@@ -654,6 +652,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     <main className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-tt-ink md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
       {bodyStyleOpen && canRecolor && roleDraft && <BubbleBodyStylePanel draft={roleDraft} initialRole={bodyStyleInitialRole} onApply={applyBodyStyle} onClose={() => setBodyStyleOpen(false)} />}
       <EditorDialogs
+        onGiftSwitch={showPlatformToggle && exportFlow.exportDialogOpen && !getSwitchBlock(platform === "android" ? "ios" : "android", true) ? () => {
+          const next = platform === "android" ? "ios" : "android";
+          if (switchPlatform(next, true).ok) void exportFlow.openExportDialog(next);
+        } : undefined}
         platform={platform}
         isAdminMode={isAdminMode}
         bubbleBuilder={selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? {
@@ -713,7 +715,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
           message={initialLoadState.message ?? "AI 테마를 불러오지 못했어요"}
           detail={initialLoadState.detail}
           onRetry={() => { setInitialLoadState({ status: "loading", message: "AI 테마를 불러오는 중이에요." }); retryAiHistory(); }}
-          backLink={{ href: "/template?tab=personal", label: "내 테마로" }}
+          backLink={{ href: "/template?tab=personal", label: "내 템플릿으로" }}
         />
       ) : initialLoadState.status === "error" ? <InitialTemplateErrorPanel message={initialLoadState.message ?? "템플릿을 불러오지 못했습니다."} detail={initialLoadState.detail} onRetry={() => window.location.reload()} onStartDefault={startDefaultTemplate} /> : null}
 

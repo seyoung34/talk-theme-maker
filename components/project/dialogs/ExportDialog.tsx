@@ -15,12 +15,13 @@ import type { ThemePlatform } from "@/lib/theme/types";
 
 const savedThemesPath = "/template?tab=personal";
 
-export function ExportDialog({ open = true,
+export function ExportDialog({ open = true, onGiftSwitch,
   isExporting, isExportQueued, isPreparingExport, preparationError, downloadResult, platform, exportMode, exportName, progressStep,
   elapsedSeconds, accountState, isAccountLoading, onClose, onModeChange, onNameChange,
   onLogin, onBuyCredits, onRetryPreparation, onSubmit,
 }: {
   open?: boolean;
+  onGiftSwitch?: () => void;
   isExporting: boolean; isExportQueued: boolean; isPreparingExport: boolean; preparationError: string | null; downloadResult: ExportDownloadResult | null; platform: ThemePlatform; exportMode: ExportMode;
   exportName: string; progressStep: number; elapsedSeconds: number; accountState: AccountState | null;
   isAccountLoading: boolean; onClose: () => void; onModeChange: (mode: ExportMode) => void; onNameChange: (value: string) => void;
@@ -71,14 +72,20 @@ export function ExportDialog({ open = true,
                 </div>
                 <div className="mx-auto h-2 w-56 max-w-full overflow-hidden rounded-full bg-[var(--tt-line)]"><div className="h-full w-2/3 animate-pulse rounded-full bg-[var(--tt-link)]" /></div>
                 {isExportQueued
-                  ? <p className="text-sm leading-6 text-[var(--tt-ink-muted)]">닫아도 계속 만들어요 · <Link href={isAndroidPlayApp ? savedThemesPath : "/account"} className="font-semibold text-[var(--tt-link)] underline underline-offset-2">{isAndroidPlayApp ? "내 테마에서 확인" : "마이페이지에서 확인"}</Link></p>
+                  ? <p className="text-sm leading-6 text-[var(--tt-ink-muted)]">닫아도 계속 만들어요 · <Link href={isAndroidPlayApp ? savedThemesPath : "/account"} className="font-semibold text-[var(--tt-link)] underline underline-offset-2">{isAndroidPlayApp ? "내 템플릿에서 확인" : "마이페이지에서 확인"}</Link></p>
                   : <p className="text-sm leading-6 text-[var(--tt-ink-muted)]">{waitNotice ? <>{waitNotice}<br />접수될 때까지 이 창을 열어 두세요.</> : "다운로드가 끝날 때까지 이 창을 열어 두세요."}</p>}
               </div>
             ) : downloadResult && isAndroidPlayApp ? <div className="grid justify-items-center gap-3 py-6 text-center" role="status">
               <span className="grid size-14 place-items-center rounded-full bg-[var(--tt-ink)] text-[var(--tt-on-ink)]"><Check size={26} aria-hidden="true" /></span>
               <p className="tt-wrap text-base font-bold text-[var(--tt-ink)]">{exportName}</p>
-              <p className="text-sm leading-6 text-[var(--tt-ink-muted)]">내 테마에서 저장한 테마를 확인할 수 있어요.</p>
-            </div> : downloadResult ? <ExportInstallGuide result={downloadResult} onClose={onClose} /> : isPreparingExport ? <div className="grid min-h-56 place-content-center gap-4 py-4 text-center" role="status" aria-live="polite"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]"><LoaderCircle className="animate-spin" size={22} aria-hidden="true" /></span><p className="text-base font-semibold text-[var(--tt-ink)]">계정과 버전 확인 중</p></div> : preparationError ? <div className="grid min-h-56 place-content-center gap-3 py-4 text-center" role="alert"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-ink)]"><X size={22} aria-hidden="true" /></span><div><p className="text-base font-bold text-[var(--tt-ink)]">{isAndroidPlayApp ? "저장 정보를 준비하지 못했습니다" : "다운로드 정보를 준비하지 못했습니다"}</p><p className="mt-2 max-w-md text-sm font-medium leading-6 text-[var(--tt-ink-muted)]">{preparationError}</p></div></div> : <>
+              <p className="text-sm leading-6 text-[var(--tt-ink-muted)]">내 템플릿에서 저장한 테마를 확인할 수 있어요.</p>
+            </div> : downloadResult ? <ExportInstallGuide onGiftSwitch={isAndroidPlayApp ? undefined : onGiftSwitch} result={downloadResult} onClose={onClose} /> : isPreparingExport ? <div className="grid min-h-56 place-content-center gap-4 py-4 text-center" role="status" aria-live="polite"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]"><LoaderCircle className="animate-spin" size={22} aria-hidden="true" /></span><p className="text-base font-semibold text-[var(--tt-ink)]">계정과 버전 확인 중</p></div> : preparationError ? <div className="grid min-h-56 place-content-center gap-3 py-4 text-center" role="alert"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-ink)]"><X size={22} aria-hidden="true" /></span><div><p className="text-base font-bold text-[var(--tt-ink)]">{isAndroidPlayApp ? "저장 정보를 준비하지 못했습니다" : "다운로드 정보를 준비하지 못했습니다"}</p><p className="mt-2 max-w-md text-sm font-medium leading-6 text-[var(--tt-ink-muted)]">{preparationError}</p></div></div> : <>
+              {!isAndroidPlayApp && onGiftSwitch && <p className="text-sm">
+                다른 기기 친구에게 선물하나요?{" "}
+                <button type="button" className="font-bold text-[var(--tt-link)] underline" onClick={onGiftSwitch}>
+                  {platform === "android" ? "iPhone으로 전환" : "Android로 전환"}
+                </button>
+              </p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 {/* applicationId·identifier 자동 발급은 사용자가 선택하거나 확인할 것이 없는 내부 동작이라 안내하지 않는다. */}
                 <Field label={platform === "android" && !isAndroidPlayApp ? "앱 이름" : "테마 이름"} value={exportName} disabled={isExporting} error={exportNameError} onChange={onNameChange} />
@@ -97,7 +104,7 @@ export function ExportDialog({ open = true,
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--tt-line)] bg-[var(--tt-surface)] px-5 py-4">
             <button type="button" className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface)] px-4 py-2 text-sm font-semibold text-[var(--tt-ink-soft)]" onClick={onClose} disabled={!canCloseWhileExporting}>{downloadResult || isExportQueued ? "닫기" : "취소"}</button>
             {preparationError ? <button type="button" className="tt-press min-h-11 rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-[var(--tt-on-ink)]" onClick={onRetryPreparation}>다시 시도</button> : !isPreparingExport && !downloadResult && !isExporting ? <button type="button" className="tt-press min-h-11 rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-[var(--tt-on-ink)] disabled:cursor-not-allowed disabled:opacity-50" onClick={!isLoggedIn ? onLogin : needsCredits ? onBuyCredits : onSubmit} disabled={(isAndroidPlayApp && needsCredits) || isAccountLoading || (isLoggedIn && (blocked || (!needsCredits && !canSubmit)))}>{ctaLabel}</button> : null}
-            {downloadResult && isAndroidPlayApp ? <Link href={savedThemesPath} className="tt-press inline-flex min-h-11 items-center rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-[var(--tt-on-ink)]">내 테마 보기</Link> : null}
+            {downloadResult && isAndroidPlayApp ? <Link href={savedThemesPath} className="tt-press inline-flex min-h-11 items-center rounded-xl bg-[var(--tt-ink)] px-4 py-2 text-sm font-semibold text-[var(--tt-on-ink)]">내 템플릿 보기</Link> : null}
 
           </div>
         </Dialog.Content>

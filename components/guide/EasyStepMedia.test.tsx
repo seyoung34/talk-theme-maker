@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { EasyStepMediaFrame } from "@/components/guide/EasyStepMedia";
-import type { EasyStep, EasyStepMedia } from "@/lib/guide/content";
+import { editingSteps, guideContent, type EasyStep, type EasyStepMedia } from "@/lib/guide/content";
 
 const label = "Android 설치하고 카톡에 적용하기 화면";
 const videoMedia: EasyStepMedia = { type: "video", src: "/guide/android/05-install.webm", poster: "/guide/android/05-install.webp" };
@@ -100,6 +100,31 @@ describe("EasyStepMediaFrame - 자료 선택", () => {
    * 폰으로 가이드를 보는 사람은 대개 폰으로 편집도 한다. 데스크톱 편집기 화면을 보여 주면
    * 자기 화면에 없는 UI를 따라 하라고 시키는 셈이 된다.
    */
+  it.each([true, false])("공통 편집 단계의 실제 포스터를 표시한다 (desktop=%s)", (desktop) => {
+    isDesktop = desktop;
+    prefersReducedMotion = true;
+    const first = editingSteps[0];
+    const { container } = render(<EasyStepMediaFrame step={first} label={`공통 ${first.title} 화면`} />);
+    expect(container.querySelector("img")).toHaveAttribute("src", desktop
+      ? "/guide/editor/template-gallery-poster.webp"
+      : "/guide/editor/template-gallery-mobile-poster.webp");
+  });
+
+  it.each([true, false])("AI 생성 안내의 기기별 영상을 표시한다 (desktop=%s)", (desktop) => {
+    isDesktop = desktop;
+    const detail = editingSteps[0].details!.find(item => item.title.includes("AI 테마 생성"))!;
+    const { container } = render(<EasyStepMediaFrame step={detail} label={detail.title} />);
+    const path = `/guide/editor/ai-create${desktop ? "" : "-mobile"}`;
+    expect(container.querySelector("video")).toHaveAttribute("src", `${path}.mp4`);
+    expect(container.querySelector("video")).toHaveAttribute("poster", `${path}-poster.webp`);
+  });
+
+  it.each([true, false])("iPhone 파일 만들기는 화면 폭에 맞는 편집기를 보여 준다 (desktop=%s)", (desktop) => {
+    isDesktop = desktop;
+    const { container } = render(<EasyStepMediaFrame step={guideContent.ios.fileSteps[0]} label="iPhone 파일 만들기" />);
+    expect(container.querySelector("video")).toHaveAttribute("src", `/guide/editor/ios-make-file${desktop ? "-desktop" : ""}.mp4`);
+  });
+
   it("좁은 화면에서는 모바일 자료를 쓴다", () => {
     isDesktop = false;
     const mobile: EasyStepMedia = { type: "image", src: "/guide/android/01-mobile.webp" };

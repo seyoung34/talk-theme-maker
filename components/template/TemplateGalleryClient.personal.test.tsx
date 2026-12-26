@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 
 /** 내 테마 탭: 모든 카드가 미리보기 모달을 먼저 열고, 거기서 이어서 편집한다. */
+const search = vi.hoisted(() => ({ value: "tab=personal" }));
 const push = vi.hoisted(() => vi.fn());
 const router = vi.hoisted(() => ({ push, prefetch: vi.fn() }));
 const openAiHistoryRecord = vi.hoisted(() => vi.fn());
@@ -13,7 +14,7 @@ const preloadAiResume = vi.hoisted(() => vi.fn());
 const discardAiResumePreload = vi.hoisted(() => vi.fn());
 vi.mock("./phoneTransition", async (original) => ({ ...(await original<typeof import("./phoneTransition")>()), beginPhoneTransition }));
 vi.mock("@/components/project/aiResumeLoader", () => ({ preloadAiResume, discardAiResumePreload }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams("tab=personal"), usePathname: () => "/template" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams(search.value), usePathname: () => "/template" }));
 vi.mock("@/components/layout/SiteHeader", () => ({ default: () => null }));
 vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
 vi.mock("./useAiTemplates", () => ({ useAiTemplates: () => [] }));
@@ -32,6 +33,7 @@ import { deleteLocalUserThemeData } from "@/lib/theme/project/deleteLocalUserDat
 import { openThumbnail } from "@/lib/theme/preview/thumbnailStore";
 import { deleteUserTemplate, saveUserTemplate } from "@/lib/theme/userTemplates";
 import TemplateGalleryClient, { dialogDepartureDelayMs } from "./TemplateGalleryClient";
+import * as userTemplateVisual from "./userTemplateVisual";
 
 const item = (id: string, status = "settled") => ({ jobId: id, engineJobId: `engine-${id}`, status, cleanupState: null, concept: "고양이", titleKo: `테마 ${id}`, summaryKo: null, thumbnailUrl: `/files/${id}.png`, latestRevision: 1, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-20T00:00:00Z" }) as AiHistoryDto;
 const emptyRecord = { id: "r", name: "r", templateId: "basic", platform: "ios", createdAt: 1, updatedAt: 1, colors: {}, uploads: {}, candidateSelections: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} } };
@@ -53,6 +55,7 @@ async function enterViewport(...cards: Element[]) {
 }
 
 beforeEach(async () => {
+  search.value = "tab=personal";
   localStorage.clear();
   await deleteLocalUserThemeData();
   intersect = [];
@@ -94,13 +97,13 @@ describe("서버 AI 이력 카드", () => {
     fireEvent.click(await screen.findByRole("button", { name: "테마 a 미리보기" }));
     const start = () => fireEvent.click(within(screen.getByLabelText("테마 a 미리보기", { selector: "[role=dialog]" })).getByText("이어서 편집"));
     start();
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "편집하던 테마가 있어요" }), { key: "Escape" });
-    expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "어떤 작업을 열까요?" }), { key: "Escape" });
+    expect(screen.queryByText("어떤 작업을 열까요?")).toBeNull();
     expect(screen.getByRole("dialog", { name: "테마 a 미리보기" })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
 
     start();
-    fireEvent.click(screen.getByRole("button", { name: "새 테마로 시작" }));
+    fireEvent.click(screen.getByRole("button", { name: "선택한 AI 테마 열기" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/edit?aiJob=engine-a"));
     expect(startPayload()).toMatchObject({ aiJobId: "engine-a", autosaveAction: "replace" });
   });
@@ -110,7 +113,7 @@ describe("서버 AI 이력 카드", () => {
     render(<TemplateGalleryClient />);
     fireEvent.click(await screen.findByRole("button", { name: "테마 a 미리보기" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "테마 a 미리보기" })).getByRole("button", { name: "이어서 편집" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "편집하던 테마가 있어요" })).getByRole("button", { name: "이어서 편집" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "어떤 작업을 열까요?" })).getByRole("button", { name: "최근 작업 이어서 편집" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/edit"));
     // 고르지 않은 AI 테마를 받던 것은 멈춘다.
     expect(discardAiResumePreload).toHaveBeenCalled();
@@ -153,7 +156,7 @@ it("최근 작업 카드도 모달을 먼저 열고, 이어서 편집하면 다�
   fireEvent.click(within(screen.getByRole("dialog", { name: "최근 작업 미리보기" })).getByRole("button", { name: "이어서 편집" }));
   expect(push).toHaveBeenCalledWith("/edit");
   expect(startPayload()).toMatchObject({ autosaveAction: "resume" });
-  expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+  expect(screen.queryByText("어떤 작업을 열까요?")).toBeNull();
 });
 
 /** 시작 버튼에서 편집기까지: 폰 전환, 확인창 뒤의 멈춤, 미리 받기. */
@@ -187,27 +190,27 @@ describe("편집기로 떠나기", () => {
     expect(beginPhoneTransition).toHaveBeenCalledWith({ frame: frameOf(dialog), screenId: "friends" });
   });
 
-  it.each(["새 테마로 시작", "이어서 편집"])("확인창에서 %s을 고르면 모달의 폰을 잠깐 보인 뒤 떠나고, 받기는 먼저 시작한다", async (answer) => {
+  it.each(["선택한 AI 테마 열기", "최근 작업 이어서 편집"])("확인창에서 %s을 고르면 모달의 폰을 잠깐 보인 뒤 떠나고, 받기는 먼저 시작한다", async (answer) => {
     await saveRecentWork();
     render(<TemplateGalleryClient />);
     const dialog = await openAi();
     fireEvent.click(within(dialog).getByRole("button", { name: "이어서 편집" }));
     expect(preloadAiResume).toHaveBeenCalledTimes(1);
-    const conflict = screen.getByRole("dialog", { name: "편집하던 테마가 있어요" });
+    const conflict = screen.getByRole("dialog", { name: "어떤 작업을 열까요?" });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       fireEvent.click(within(conflict).getByRole("button", { name: answer }));
-      expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+      expect(screen.queryByText("어떤 작업을 열까요?")).toBeNull();
       act(() => { vi.advanceTimersByTime(dialogDepartureDelayMs - 1); });
       expect(frameOf(dialog)?.isConnected).toBe(true);
       expect(beginPhoneTransition).not.toHaveBeenCalled();
       expect(push).not.toHaveBeenCalled();
       // 기다리는 동안 다시 눌러도 확인창이 또 열리거나 두 번 떠나지 않는다.
       fireEvent.click(within(dialog).getByText("이어서 편집"));
-      expect(screen.queryByText("편집하던 테마가 있어요")).toBeNull();
+      expect(screen.queryByText("어떤 작업을 열까요?")).toBeNull();
       act(() => { vi.advanceTimersByTime(1); });
       // 최근 작업은 보던 AI 테마와 다른 장면이라 화면을 넘기지 않는다.
-      expect(beginPhoneTransition).toHaveBeenCalledWith({ frame: frameOf(dialog), screenId: answer === "새 테마로 시작" ? "friends" : undefined });
+      expect(beginPhoneTransition).toHaveBeenCalledWith({ frame: frameOf(dialog), screenId: answer === "선택한 AI 테마 열기" ? "friends" : undefined });
       expect(push).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
@@ -218,10 +221,19 @@ describe("편집기로 떠나기", () => {
     await saveRecentWork();
     render(<TemplateGalleryClient />);
     fireEvent.click(within(await openAi()).getByRole("button", { name: "이어서 편집" }));
-    fireEvent.click(screen.getByRole("button", { name: "새 테마로 시작" }));
-    fireEvent.keyDown(window, { key: "Escape" });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, dialogDepartureDelayMs + 40)); });
-    expect(push).not.toHaveBeenCalled();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "선택한 AI 테마 열기" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(dialogDepartureDelayMs - 1); });
+      expect(push).not.toHaveBeenCalled();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(beginPhoneTransition).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("움직임 줄이기에서는 확인창이 닫히는 즉시 떠난다", async () => {
@@ -229,7 +241,7 @@ describe("편집기로 떠나기", () => {
     await saveRecentWork();
     render(<TemplateGalleryClient />);
     fireEvent.click(within(await openAi()).getByRole("button", { name: "이어서 편집" }));
-    fireEvent.click(screen.getByRole("button", { name: "새 테마로 시작" }));
+    fireEvent.click(screen.getByRole("button", { name: "선택한 AI 테마 열기" }));
     expect(push).toHaveBeenCalledTimes(1);
     vi.mocked(window.matchMedia).mockRestore();
   });
@@ -284,12 +296,23 @@ describe("내 템플릿 카드", () => {
   });
 
   it("읽는 사이에 닫으면 늦게 온 저장본이 모달을 다시 열지 않는다", async () => {
-    await save();
+    const saved = await save();
     render(<TemplateGalleryClient />);
-    fireEvent.click(await screen.findByRole("button", { name: "내 고양이 템플릿 확인" }));
-    fireEvent.keyDown(window, { key: "Escape" });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    const card = await screen.findByRole("button", { name: "내 고양이 템플릿 확인" });
+    let finish!: () => void;
+    const pending = new Promise<typeof saved>((resolve) => { finish = () => resolve(saved); });
+    const prepare = vi.spyOn(userTemplateVisual, "withEditorColors").mockReturnValueOnce(pending);
+    try {
+      fireEvent.click(card);
+      await waitFor(() => expect(prepare).toHaveBeenCalledOnce());
+      expect(screen.getByRole("dialog").querySelector(".skeleton-shimmer")).toBeTruthy();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await act(async () => { finish(); await pending; });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      prepare.mockRestore();
+    }
   });
 
   it("다른 곳에서 지운 템플릿이면 모달을 닫고 알린다", async () => {
@@ -323,4 +346,12 @@ describe("내 템플릿 카드", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "내 고양이 템플릿 확인" })).toBeNull());
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+});
+
+it.each(["", "tab=ai", "tab=basic", "tab=theme", "tab=mine", "tab=personal"])("shows the composer only on the AI tab (%s)", async (query) => {
+  search.value = query;
+  render(<TemplateGalleryClient />);
+  const input = screen.getByLabelText("테마 컨셉");
+  if (!query || query === "tab=ai") expect(input).toBeVisible();
+  else expect(input).not.toBeVisible();
 });

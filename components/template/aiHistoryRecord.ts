@@ -16,7 +16,7 @@ export async function loadAiHistoryRecord(item: AiHistoryDto, platform: ThemePla
     import("@/lib/theme/engineResult/client"),
     import("@/lib/theme/engineResult/applyToEditor"),
   ]);
-  const result = await downloadAiJobResult(item.engineJobId, { priorityPlatform: platform, ...(signal ? { signal } : {}) });
+  const result = await downloadAiJobResult(item.engineJobId, { priorityPlatform: platform, proxyOnly: true, ...(signal ? { signal } : {}) });
   signal?.throwIfAborted();
   const assembled = await assembleEngineResultForEditor(result.manifest, result.files, { activePlatform: platform, templateId: "basic" });
   if (!assembled.ok) throw new Error(`AI result could not be assembled: ${assembled.issues[0] ?? assembled.stage}`);

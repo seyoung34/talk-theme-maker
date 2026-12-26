@@ -1,5 +1,6 @@
 "use client";
 
+import { useScrollbarActivity } from "./useScrollbarActivity";
 import { baseCandidateId, isOwnCandidate } from "@/lib/theme/role/ownedId";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, Info, SlidersHorizontal } from "lucide-react";
@@ -59,6 +60,8 @@ export function ProjectGroupRail({
   onSelectSlot: (slot: ThemeAssetSlot) => void;
   variant?: "panel" | "sheet";
 }) {
+  const onGroupScroll = useScrollbarActivity();
+  const onSlotScroll = useScrollbarActivity();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [compatibilityOpen, setCompatibilityOpen] = useState(false);
   const uploadPreviewUrls = useSharedUploadPreviewUrls(uploads);
@@ -83,7 +86,7 @@ export function ProjectGroupRail({
   return (
     <Tooltip.Provider delayDuration={260} skipDelayDuration={100}>
     <aside className={variant === "sheet" ? "grid min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-3 overflow-hidden" : "grid max-h-[560px] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] gap-tt-4 overflow-hidden p-tt-2 md:max-h-none"}>
-        <div className={`relative flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
+        <div onScroll={onGroupScroll} className={`tt-rail-scroll relative flex min-w-0 gap-2 overflow-x-auto pb-1 ${variant === "sheet" ? "" : "lg:grid lg:overflow-visible lg:pb-0"}`}>
           {variant === "panel" ? <SelectionIndicator preset="calm" activeKey={activeGroup} className="tt-group-indicator rounded-xl" /> : null}
           {groups.map((group) => (
             <button
@@ -99,7 +102,7 @@ export function ProjectGroupRail({
           ))}
         </div>
         <div className="h-px bg-tt-line" />
-        <div className="grid min-w-0 content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5 tt-thin-scroll">
+        <div onScroll={onSlotScroll} className="tt-rail-scroll grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2 overflow-x-hidden overflow-y-auto pr-1.5">
         {basicSlots.map((slot) => (
           <SlotRailItem allSlots={allSlots}
             key={slot.id}
@@ -113,7 +116,7 @@ export function ProjectGroupRail({
           />
         ))}
         {advancedSlots.length > 0 ? (
-          <div className="mt-1 grid gap-2 border-t border-tt-line pt-2">
+          <div className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 border-t border-tt-line pt-2">
             <button
               type="button"
               className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
@@ -129,7 +132,7 @@ export function ProjectGroupRail({
           </div>
         ) : null}
         {compatibilitySlots.length > 0 ? (
-          <div className="mt-1 grid gap-2 border-t border-tt-line pt-2">
+          <div className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 border-t border-tt-line pt-2">
             <button
               type="button"
               className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet focus-visible:outline-2 focus-visible:outline-tt-focus-ring"
@@ -193,18 +196,18 @@ function SlotRailItem({ allSlots, slot, selected, status, thumbnailUrl, warning,
   const colorPreview = slot.kind === "color" || status.startsWith("색상 ·") ? getStatusColorPreview(status) : null;
   const isImageSlot = slot.kind !== "color";
   return (
-    <div className="group relative">
-      <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press tt-slot-choice min-h-12 w-full rounded-xl px-3 py-3 pr-10 text-left`} onClick={onSelect}>
+    <div className="group relative min-w-0">
+      <button type="button" aria-pressed={selected} className={`tt-editor-choice tt-press tt-slot-choice min-h-12 w-full min-w-0 rounded-xl px-3 py-3 pr-10 text-left`} onClick={onSelect}>
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
+          <span title={displayLabel} className={`min-w-0 flex-1 truncate text-[14px] text-tt-ink ${selected ? "font-bold" : "font-semibold"}`}>{displayLabel}</span>
           {badge ? <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-tt-ink-muted">{badge}</span> : null}
           {linked ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-ink-soft">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-tt-surface-quiet px-1.5 py-0.5 text-[10px] font-bold text-tt-ink-soft">
               자동
             </span>
           ) : null}
           {warning ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
               <AlertTriangle size={11} aria-hidden="true" />
               대비
             </span>

@@ -73,6 +73,14 @@ function recommendForTone(slot: ThemeAssetSlot, tone: PaletteTone, context: Pale
   };
 }
 
+/** 추천 결과가 달라질 수 있는 대비 입력(바탕색·최소 대비·투명도·밝은/어두운 바탕). 값이 같으면 같은 슬롯의 추천 목록도 같다. */
+export function recommendationInputsKey(slot: ThemeAssetSlot, context: PaletteContext) {
+  const slotClass = classify(slot.role, context);
+  if (slotClass.kind === "surface") return `surface|${isDarkSurface(slot, context)}`;
+  const alpha = slot.role === "main_body_cell_border_color" ? 1 : parseThemeColor(resolveColor(slot, context))?.alpha ?? 1;
+  return `${slotClass.kind}|${slotClass.background}|${slotClass.minimumRatio}|${alpha}`;
+}
+
 /** 추천 색에서 고른 스와치. `step`은 계열 줄의 단계이고, 함께 쓰기 줄에서 골랐으면 없다. */
 export type TonePick = { color: string; family: PaletteFamilyId; seedColor: string; step?: number };
 export type ThemeTonePlan = {
