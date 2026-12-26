@@ -1,4 +1,4 @@
-import { enterEditorViaGallery, resetEditorSession, settle, waitForEditorReady, waitForMobileEditorReady } from "./shared.mjs";
+import { switchDevice, enterEditorViaGallery, resetEditorSession, settle, waitForEditorReady, waitForMobileEditorReady } from "./shared.mjs";
 
 /**
  * `/guide` 쉬운 모드의 스텝에 꽂을 짧은 클립들.
@@ -13,7 +13,6 @@ import { enterEditorViaGallery, resetEditorSession, settle, waitForEditorReady, 
  */
 
 /** 각 씬이 같은 자리에서 시작하도록 편집기를 연다. 대기는 전부 카메라 밖에서 끝낸다. */
-/** iOS는 갤러리에서 "iOS로 시작"을 거쳐야 한다. 편집기에 플랫폼 전환 UI가 없다. */
 async function openEditorFor({ page, baseURL, platform, dismissNotices, offCamera }, waitReady) {
   await offCamera(async () => {
     await resetEditorSession(page, baseURL);
@@ -47,10 +46,12 @@ export const guideChooseScreen = {
     await openEditor(ctx);
     await hold(0.5);
 
-    for (const section of ["채팅방", "친구·메인"]) {
+    for (const section of ["채팅·탭바", "채팅방", "친구·메인"]) {
       await click(page.getByRole("button", { name: section, exact: true }).first());
-      await hold(1.2);
+      await hold(0.8);
     }
+    await switchDevice(ctx, "ios");
+    await hold(1);
   },
 };
 
@@ -85,9 +86,10 @@ export const guideChangeColor = {
 
     // 팔레트 스와치는 색상 코드가 그대로 접근성 이름이다. 직접 고르는 편이 색상 코드를
     // 타이핑하는 것보다 실제 사용에 가깝고, 누르는 순간이 화면에 남는다.
-    const palette = page.getByRole("button", { name: "#1F2937" }).first();
-    await palette.waitFor({ state: "visible", timeout: 20_000 });
-    await click(palette);
+    for (const name of ["무채색", "추천 색", "핑크", /핑크, 5단계/]) {
+      await click(page.getByRole("button", { name, exact: true }).first());
+      await hold(0.6);
+    }
     await hold(1.6);
   },
 };
@@ -117,10 +119,12 @@ export const guideMobileChooseScreen = {
     await hold(0.5);
 
     // 시트가 접힌 상태에서도 섹션 칩은 보인다. 그래서 펼치지 않고 바로 고를 수 있다.
-    for (const section of ["채팅방", "친구·메인"]) {
+    for (const section of ["채팅·탭바", "채팅방", "친구·메인"]) {
       await click(page.getByRole("button", { name: section, exact: true }).first());
-      await hold(1.2);
+      await hold(0.8);
     }
+    await switchDevice(ctx, "ios");
+    await hold(1);
   },
 };
 
@@ -148,9 +152,10 @@ export const guideMobileChangeColor = {
     await click(page.getByRole("button", { name: "색상", exact: true }).first());
     await hold(0.7);
 
-    const palette = page.getByRole("button", { name: "#1F2937" }).first();
-    await palette.waitFor({ state: "visible", timeout: 20_000 });
-    await click(palette);
+    for (const name of ["무채색", "추천 색", "핑크", /핑크, 5단계/]) {
+      await click(page.getByRole("button", { name, exact: true }).first());
+      await hold(0.6);
+    }
     await hold(1.6);
   },
 };

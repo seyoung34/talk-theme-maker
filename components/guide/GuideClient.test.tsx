@@ -21,6 +21,7 @@ it("기기 전환과 방문 기록 이동 시 공통 편집을 유지하고 적�
   const { container, rerender } = render(<GuideClient initialPlatform="android" />);
   const first = container.querySelector("#step-1");
   expect(first).toHaveTextContent("AI 테마 생성");
+  expect(screen.getByText("AI 테마 생성으로 시작하려면 화면").closest("details")).toBeInTheDocument();
   expect(container.querySelector("#step-8")).toHaveTextContent("설치를 멈추고");
   expect(container).not.toHaveTextContent(/그냥 진행|무시하고 설치/);
   fireEvent.mouseDown(screen.getByRole("tab", { name: "iOS" }), { button: 0 });

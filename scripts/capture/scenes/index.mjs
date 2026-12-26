@@ -3,7 +3,7 @@
 // 클립을 통짜로 찍지 않고 씬으로 끊는 이유는 편집기 UI가 바뀌었을 때 바뀐 씬만 다시 찍기
 // 위해서다(계획서 §5). manifest에 씬 경계 시각이 남으므로 합성 쪽에서 잘라 쓸 수 있다.
 import { editorTour } from "./editorTour.mjs";
-import { guideExportDialog, guideExportDialogMobile } from "./exportDialog.mjs";
+import { iosMakeFile, guideExportDialog, guideExportDialogMobile } from "./exportDialog.mjs";
 import {
   guideEditBubble,
   guideEditBubbleMobile,
@@ -14,7 +14,7 @@ import {
 } from "./guideAssetSteps.mjs";
 import { guideChangeColor, guideChooseScreen, guideMobileChangeColor, guideMobileChooseScreen } from "./guideSteps.mjs";
 import { mobileEdit } from "./mobileEdit.mjs";
-import { templateGallery, templateGalleryIos, templateGalleryIosMobile, templateGalleryMobile } from "./templateGallery.mjs";
+import { aiCreate, templateGallery, templateGalleryIos, templateGalleryIosMobile, templateGalleryMobile } from "./templateGallery.mjs";
 
 /**
  * 씬 id는 프로필 안에서만 유일하면 된다. 데스크톱과 모바일 가이드가 같은 스텝을 가리키므로
@@ -95,8 +95,8 @@ export function defaultSceneIds(profileId, environment = "mock") {
  * 순간 이름으로도 못 고르게 되면, 되살리려면 코드를 고쳐야 하고 그때는 이미 낡아 있다.
  */
 const optionalScenes = {
-  guide: iosEditorScenes,
-  "guide-mobile": iosEditorScenesMobile,
+  guide: [aiCreate, iosMakeFile, ...iosEditorScenes],
+  "guide-mobile": [aiCreate, iosMakeFile, ...iosEditorScenesMobile],
 };
 
 export function selectScenes(ids, profileId) {

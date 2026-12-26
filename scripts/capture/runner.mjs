@@ -154,6 +154,7 @@ export async function runCapture({
     profile.highlights ? page.evaluate(() => window.__capture?.highlight(null)) : Promise.resolve();
 
   const ctx = {
+    captureEnv,
     page,
     baseURL,
     profile,
