@@ -6,7 +6,7 @@ import { isGuidePlatform } from "@/lib/guide/content";
 
 export const metadata: Metadata = createPublicPageMetadata({
   title: "카카오톡 테마 만드는 방법",
-  description: "Android와 iOS 카카오톡 테마의 편집, 내보내기, 적용 방법과 상세 파일 규격을 확인하세요.",
+  description: "한 번 꾸민 테마를 Android와 iPhone에서 받고 적용하는 방법을 알아보세요.",
   path: "/guide",
 });
 

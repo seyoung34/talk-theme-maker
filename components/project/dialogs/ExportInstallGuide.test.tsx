@@ -46,7 +46,7 @@ describe("ExportInstallGuide", () => {
     expect(screen.queryByTestId("desktop-qr-handoff-card")).toBeNull();
     expect(screen.queryByRole("img", { name: /QR 코드/ })).toBeNull();
     expect(screen.getByRole("link", { name: /마이페이지 내보내기 이력/ }).getAttribute("href")).toBe("/account#exports");
-    expect(screen.getByRole("link", { name: /상세 가이드 새 탭으로 보기/ }).getAttribute("href")).toBe("/guide?platform=ios");
+    expect(screen.getByRole("link", { name: /상세 가이드 새 탭으로 보기/ }).getAttribute("href")).toBe("/guide?platform=ios#step-8");
     expect(screen.getByRole("link", { name: /상세 가이드 새 탭으로 보기/ }).getAttribute("target")).toBe("_blank");
 
     expect(trackMock).toHaveBeenCalledTimes(1);
@@ -74,7 +74,8 @@ describe("ExportInstallGuide", () => {
 
     expect(screen.getAllByText(/cream-cat\.apk/).length).toBeGreaterThan(0);
     expect(screen.getByText(/카카오톡 설정 > 테마/)).toBeTruthy();
-    expect(screen.getByText(/보안 경고가 차단되면 설치를 중단한 뒤/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /상세 가이드 새 탭으로 보기/ })).toHaveAttribute("href", "/guide?platform=android#step-8");
+    expect(screen.getByText(/보안 경고로 차단되면 설치를 멈추고 공식 안내를 확인해요/)).toBeTruthy();
     expect(screen.queryByText(/무시하고 설치/)).toBeNull();
     expect(trackMock).toHaveBeenCalledWith("install_guide_open", { platform: "android", device_type: "mobile" });
   });

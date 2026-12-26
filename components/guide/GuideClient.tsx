@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Tabs from "@radix-ui/react-tabs";
 import { AlertTriangle, Apple, Check, ChevronRight, Smartphone } from "lucide-react";
-import { guideContent, type EasyStep, type GuidePlatform, type GuideSection } from "@/lib/guide/content";
+import { editingSteps, guideContent, type EasyStep, type GuidePlatform, type GuideSection } from "@/lib/guide/content";
 import { EasyStepMediaFrame } from "@/components/guide/EasyStepMedia";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 
@@ -14,19 +14,6 @@ type GuideClientProps = {
   initialPlatform: GuidePlatform;
 };
 
-/**
- * 가이드는 **한 페이지다.**
- *
- * 예전에는 "쉬운 / 자세한" 두 모드를 먼저 고르게 했다. 처음 오는 사람에게는 그 자체가 부담이다 —
- * 무엇이 다른지 모르는 채로 골라야 하고, 잘못 고르면 자기가 찾던 것이 없는 화면에 도착한다.
- * 게다가 쉬운 쪽 8스텝과 자세한 쪽 `01 처음부터 적용까지`는 같은 흐름을 두 번 쓴 것이었다.
- *
- * 이제 위에서 아래로 깊어진다. 8스텝 영상이 먼저 오고, 규격과 문제 해결은 그 아래에 있다.
- * 처음 오는 사람은 위만 보면 되고, 다시 오는 사람은 찾아 내려온다.
- *
- * **플랫폼 구분은 남긴다.** 모드와 달리 Android와 iOS는 결과물이 다르다(APK 대 .ktheme,
- * 설치 경로, 규격). 합치면 모든 문단에 "Android는… iOS는…"이 붙는다.
- */
 export default function GuideClient({ initialPlatform }: GuideClientProps) {
   const { isAndroidPlayApp } = useAppChannel();
   return isAndroidPlayApp ? <AppGuideView /> : <WebGuideClient initialPlatform={initialPlatform} />;
@@ -47,34 +34,31 @@ function WebGuideClient({ initialPlatform }: GuideClientProps) {
   };
 
   return (
-    <Tabs.Root value={platform} onValueChange={selectPlatform}>
-      <header className="grid gap-5 border-b border-[var(--tt-line)] pb-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-end">
+    <>
+      <header className="grid gap-3 border-b border-tt-line pb-6">
         <h1 className="tt-h1 text-tt-ink">테마 만들기와 적용</h1>
-        <div className="grid gap-2.5">
-          <Tabs.List className="grid w-full grid-cols-2 rounded-full border border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] p-1" aria-label="가이드 플랫폼 선택">
-            <PlatformTab value="android" label="Android" icon={<Smartphone size={17} aria-hidden="true" />} />
-            <PlatformTab value="ios" label="iOS" icon={<Apple size={17} aria-hidden="true" />} />
-          </Tabs.List>
-        </div>
+        <p>테마는 한 번만 꾸며요. 다운로드 전에 편집기에서 사용할 기기를 골라요.</p>
       </header>
-
-      {(["android", "ios"] as const).map((value) => (
-        <Tabs.Content key={value} value={value} className="outline-none focus-visible:ring-2 focus-visible:ring-[var(--tt-focus-ring)]">
-          {/*
-            목차를 **넓은 화면에서만** 옆에 세운다. 1280px 미만에서는 스텝 카드가 이미 화면 폭을
-            다 쓰고 있어서, 옆에 210px를 떼어 주면 영상이 그만큼 작아진다. 좁을 때는 위쪽에
-            가로로 눕혀 자리를 차지하지 않게 한다.
-          */}
-          <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-10">
-            <GuideToc platform={value} />
-            <div className="min-w-0">
-              <EasyGuide platform={value} />
-              <PlatformManual platform={value} />
-            </div>
-          </div>
-        </Tabs.Content>
-      ))}
-    </Tabs.Root>
+      <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-10">
+        <GuideToc platform={platform} />
+        <div className="min-w-0">
+          <EasyGuide steps={editingSteps} />
+          <Tabs.Root value={platform} onValueChange={selectPlatform} className="mt-10">
+            <h2 className="mb-3 text-xl font-bold">기기별 파일 만들기와 적용</h2>
+            <Tabs.List className="grid max-w-sm grid-cols-2 rounded-full border border-tt-line bg-tt-surface-quiet p-1" aria-label="가이드 플랫폼 선택">
+              <PlatformTab value="android" label="Android" icon={<Smartphone size={17} aria-hidden="true" />} />
+              <PlatformTab value="ios" label="iOS" icon={<Apple size={17} aria-hidden="true" />} />
+            </Tabs.List>
+            {(["android", "ios"] as const).map((value) => (
+              <Tabs.Content key={value} value={value}>
+                <EasyGuide steps={guideContent[value].fileSteps} offset={editingSteps.length} platformLabel={guideContent[value].label} />
+                <PlatformManual platform={value} />
+              </Tabs.Content>
+            ))}
+          </Tabs.Root>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -89,17 +73,9 @@ function PlatformTab({ value, label, icon }: { value: GuidePlatform; label: stri
   );
 }
 
-/**
- * 페이지 목차.
- *
- * 스텝이 아홉이고 그 아래 문서가 넷이라, 다시 찾아온 사람이 필요한 자리로 바로 갈 방법이 있어야
- * 한다. 예전에는 문서 쪽에만 목차가 있었는데 그건 이미 문서까지 내려온 사람에게만 보였다.
- *
- * 스텝과 문서를 **한 목록에 담는다.** 둘을 나누면 "규격은 어디 있지"를 두 곳에서 찾게 된다.
- */
 function GuideToc({ platform }: { platform: GuidePlatform }) {
   const guide = guideContent[platform];
-  const steps = guide.easySteps ?? [];
+  const steps = [...editingSteps, ...guide.fileSteps];
   const listRef = useRef<HTMLOListElement>(null);
   const activeId = useActiveSection([...steps.map((_, index) => `step-${index + 1}`), ...guide.sections.map((section) => section.id)]);
 
@@ -180,26 +156,12 @@ function TocLink({ href, index, label, active }: { href: string; index: string; 
   );
 }
 
-function EasyGuide({ platform }: { platform: GuidePlatform }) {
-  const guide = guideContent[platform];
-  const steps = guide.easySteps;
-
-  if (!steps || steps.length === 0) {
-    return (
-      <div className="pt-10">
-        <div className="mx-auto grid max-w-lg place-items-center gap-3 rounded-[18px] border border-[var(--tt-line)] bg-tt-surface px-6 py-14 text-center">
-          <p className="text-base font-bold text-tt-ink">{guide.label} 화면 가이드를 준비하고 있어요</p>
-          <a href="#guide-document" className="inline-flex min-h-11 items-center text-sm font-bold text-tt-ink underline underline-offset-4">문서로 보기</a>
-        </div>
-      </div>
-    );
-  }
-
+function EasyGuide({ steps, offset = 0, platformLabel = "공통" }: { steps: EasyStep[]; offset?: number; platformLabel?: string }) {
   return (
     <div className="pt-8">
-      <ol className="grid gap-5">
+      <ol start={offset + 1} className="grid gap-5">
         {steps.map((step, index) => (
-          <EasyStepCard key={step.title} step={step} index={index} platformLabel={guide.label} />
+          <EasyStepCard key={step.title} step={step} index={index + offset} platformLabel={platformLabel} />
         ))}
       </ol>
     </div>
@@ -209,7 +171,7 @@ function EasyGuide({ platform }: { platform: GuidePlatform }) {
 function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: number; platformLabel: string }) {
   // `scroll-mt`가 필요하다. 사이트 헤더가 상단에 붙어 있어 그냥 이동하면 제목이 그 아래로 숨는다.
   return (
-    <li id={`step-${index + 1}`} className="scroll-mt-36 xl:scroll-mt-24 overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-tt-surface">
+    <li id={`step-${index + 1}`} className={`${index === editingSteps.length ? "scroll-mt-72 xl:scroll-mt-60" : "scroll-mt-36 xl:scroll-mt-24"} overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-tt-surface`}>
       {/*
         가로 2단이 아니라 세로로 쌓는다. 편집기 화면을 절반 폭 칸에 넣으면 1920으로 찍은 자료가
         698px로 줄어(2.75배 버림) 슬롯 이름 같은 작은 글자를 읽을 수 없다. 세로로 쌓으면 같은
@@ -231,21 +193,12 @@ function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: n
       </div>
 
       {/* 자료는 화면 높이에 맞춰 줄어들 수 있어 카드보다 좁아진다. 남는 자리를 띠로 채워 가운데 정렬이 의도로 보이게 한다. */}
-      <div className="border-y border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] px-5 py-5 sm:px-7 sm:py-6">
-        {step.media ? (
+      {step.media ? (
+        <div className="border-y border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] px-5 py-5 sm:px-7 sm:py-6">
           <EasyStepMediaFrame step={step} label={`${platformLabel} ${step.title} 화면`} />
-        ) : (
-          <p className="py-6 text-center text-sm text-tt-ink-soft">화면 사진은 준비 중이에요. 아래 순서를 그대로 따라 하면 돼요.</p>
-        )}
-      </div>
+        </div>
+      ) : null}
 
-      {/*
-        순서가 곧 내용인 스텝만 여기까지 온다. 번호를 보이게 그리는 이유는, 설치 허용처럼
-        건너뛰면 다음이 진행되지 않는 동작이 섞여 있어서 "몇 번째까지 했는지"가 중요하기 때문이다.
-
-        카드 폭을 다 쓰면 한 줄이 너무 길어 읽는 눈이 되돌아올 자리를 놓친다. 폭을 제한하고
-        왼쪽에 붙여 위쪽 제목과 같은 선에서 시작하게 한다.
-      */}
       {step.actions?.length ? (
         <ol className="grid max-w-3xl gap-2 p-5 sm:p-7">
           {step.actions.map((action, actionIndex) => (
@@ -289,21 +242,6 @@ function PlatformManual({ platform }: { platform: GuidePlatform }) {
   return (
     <div className="pt-7">
       <div id="guide-document" className="scroll-mt-36 border-t border-tt-line pt-7 xl:scroll-mt-24">
-        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-          <div>
-            <h2 className="text-xl font-bold tracking-[-0.02em] text-tt-ink sm:text-2xl">{guide.label} 가이드 문서</h2>
-            <p className="mt-2 max-w-2xl text-[15px] leading-7 text-tt-ink-soft">{guide.intro}</p>
-          </div>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 tt-caption md:min-w-[260px]">
-            <div><dt className="font-bold text-tt-ink-muted">기준 샘플</dt><dd className="mt-1 font-extrabold text-[var(--color-on-background)]">{guide.sourceVersion}</dd></div>
-            <div><dt className="font-bold text-tt-ink-muted">출력 형식</dt><dd className="mt-1 font-extrabold text-[var(--color-on-background)]">{guide.output}</dd></div>
-            {/* <div className="col-span-2 min-w-0"><dt className="font-bold text-tt-ink-muted">참조 경로</dt><dd className="mt-1 truncate tt-numeric tt-caption font-bold" title={guide.sourcePath}>{guide.sourcePath}</dd></div> */}
-          </dl>
-        </div>
-      </div>
-
-      {/* 안쪽 목차는 없앴다. 페이지 목차가 스텝과 문서를 함께 담으므로 여기 또 두면 같은 목록이 두 벌이 된다. */}
-      <div className="mt-7">
         <div className="min-w-0 divide-y divide-[var(--tt-line)]">
           {guide.sections.map((section) => <GuideSectionBlock key={section.id} section={section} />)}
         </div>
