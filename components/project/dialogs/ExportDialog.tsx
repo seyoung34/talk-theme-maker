@@ -15,12 +15,13 @@ import type { ThemePlatform } from "@/lib/theme/types";
 
 const savedThemesPath = "/template?tab=personal";
 
-export function ExportDialog({ open = true,
+export function ExportDialog({ open = true, onGiftSwitch,
   isExporting, isExportQueued, isPreparingExport, preparationError, downloadResult, platform, exportMode, exportName, progressStep,
   elapsedSeconds, accountState, isAccountLoading, onClose, onModeChange, onNameChange,
   onLogin, onBuyCredits, onRetryPreparation, onSubmit,
 }: {
   open?: boolean;
+  onGiftSwitch?: () => void;
   isExporting: boolean; isExportQueued: boolean; isPreparingExport: boolean; preparationError: string | null; downloadResult: ExportDownloadResult | null; platform: ThemePlatform; exportMode: ExportMode;
   exportName: string; progressStep: number; elapsedSeconds: number; accountState: AccountState | null;
   isAccountLoading: boolean; onClose: () => void; onModeChange: (mode: ExportMode) => void; onNameChange: (value: string) => void;
@@ -78,7 +79,13 @@ export function ExportDialog({ open = true,
               <span className="grid size-14 place-items-center rounded-full bg-[var(--tt-ink)] text-[var(--tt-on-ink)]"><Check size={26} aria-hidden="true" /></span>
               <p className="tt-wrap text-base font-bold text-[var(--tt-ink)]">{exportName}</p>
               <p className="text-sm leading-6 text-[var(--tt-ink-muted)]">내 테마에서 저장한 테마를 확인할 수 있어요.</p>
-            </div> : downloadResult ? <ExportInstallGuide result={downloadResult} onClose={onClose} /> : isPreparingExport ? <div className="grid min-h-56 place-content-center gap-4 py-4 text-center" role="status" aria-live="polite"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]"><LoaderCircle className="animate-spin" size={22} aria-hidden="true" /></span><p className="text-base font-semibold text-[var(--tt-ink)]">계정과 버전 확인 중</p></div> : preparationError ? <div className="grid min-h-56 place-content-center gap-3 py-4 text-center" role="alert"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-ink)]"><X size={22} aria-hidden="true" /></span><div><p className="text-base font-bold text-[var(--tt-ink)]">{isAndroidPlayApp ? "저장 정보를 준비하지 못했습니다" : "다운로드 정보를 준비하지 못했습니다"}</p><p className="mt-2 max-w-md text-sm font-medium leading-6 text-[var(--tt-ink-muted)]">{preparationError}</p></div></div> : <>
+            </div> : downloadResult ? <ExportInstallGuide onGiftSwitch={isAndroidPlayApp ? undefined : onGiftSwitch} result={downloadResult} onClose={onClose} /> : isPreparingExport ? <div className="grid min-h-56 place-content-center gap-4 py-4 text-center" role="status" aria-live="polite"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-link)]"><LoaderCircle className="animate-spin" size={22} aria-hidden="true" /></span><p className="text-base font-semibold text-[var(--tt-ink)]">계정과 버전 확인 중</p></div> : preparationError ? <div className="grid min-h-56 place-content-center gap-3 py-4 text-center" role="alert"><span className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--tt-surface-quiet)] text-[var(--tt-ink)]"><X size={22} aria-hidden="true" /></span><div><p className="text-base font-bold text-[var(--tt-ink)]">{isAndroidPlayApp ? "저장 정보를 준비하지 못했습니다" : "다운로드 정보를 준비하지 못했습니다"}</p><p className="mt-2 max-w-md text-sm font-medium leading-6 text-[var(--tt-ink-muted)]">{preparationError}</p></div></div> : <>
+              {!isAndroidPlayApp && onGiftSwitch && <p className="text-sm">
+                다른 기기 친구에게 선물하나요?{" "}
+                <button type="button" className="font-bold text-[var(--tt-link)] underline" onClick={onGiftSwitch}>
+                  {platform === "android" ? "iPhone" : "Android"}으로 전환
+                </button>
+              </p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 {/* applicationId·identifier 자동 발급은 사용자가 선택하거나 확인할 것이 없는 내부 동작이라 안내하지 않는다. */}
                 <Field label={platform === "android" && !isAndroidPlayApp ? "앱 이름" : "테마 이름"} value={exportName} disabled={isExporting} error={exportNameError} onChange={onNameChange} />

@@ -1,3 +1,4 @@
+import { PlatformPreferenceProvider } from "@/components/account/PlatformPreference";
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { AppTabBar } from "@/components/runtime/AppTabBar";
@@ -54,7 +55,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </head>
       <body>
         <AppChannelProvider initialChannel={channel}>
-        {children}
+        <PlatformPreferenceProvider>{children}</PlatformPreferenceProvider>
         <SiteFooter />
         <Suspense fallback={null}><AppTabBar /></Suspense>
         <PhoneTransitionHost />

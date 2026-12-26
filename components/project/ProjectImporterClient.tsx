@@ -178,7 +178,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // 편집기 상태의 정본(RoleDraft)과 플랫폼 전환. 저장·내보내기 훅은 이 아래에 선언되어(서로 순환 의존) 진행 여부를 ref로 넘긴다.
   const { adminRoleAuthorityEnabled, roleDraftEnabled, isSignedIn, showLocalReview, showPlatformToggle, showAiEntry, showAiSettings } = useEditorFeatureFlags({ isAdminMode, activeSystemTemplate });
   const platformSwitchBusyRef = useRef(false);
-  const isPlatformSwitchBusy = useCallback(() => platformSwitchBusyRef.current, []);
+  const exportOpenRef = useRef(false);
+  const isPlatformSwitchBusy = useCallback((fromExport = false) => platformSwitchBusyRef.current || (!fromExport && exportOpenRef.current), []);
   const requestDrawerOpen = useCallback(() => setDrawerOpenRequest((count) => count + 1), []);
   const bridge = useAiEditorBridge({
     activeUserTemplateId: activeUserTemplate?.id,
@@ -398,7 +399,8 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
   // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
   // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
-  platformSwitchBusyRef.current = persistence.isSavingTemplate || persistence.isSavingSystemTemplate || exportFlow.isExporting || exportFlow.isPreparingExport || exportFlow.exportDialogOpen || saveDialogOpen || adminForm.systemSaveDialogOpen || exitGuard.exitConfirmOpen || bubbleBuilderOpen || aiResultApply.applying;
+  exportOpenRef.current = exportFlow.exportDialogOpen;
+  platformSwitchBusyRef.current = persistence.isSavingTemplate || persistence.isSavingSystemTemplate || exportFlow.isExporting || exportFlow.isPreparingExport || saveDialogOpen || adminForm.systemSaveDialogOpen || exitGuard.exitConfirmOpen || bubbleBuilderOpen || aiResultApply.applying;
 
   /**
    * 다운로드의 단일 입구. 인앱 브라우저면 빌드가 시작되기 전에 한 번 안내한다.
@@ -650,6 +652,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     <main className="tt-edit-scroll min-h-[var(--tt-dvh)] w-full max-w-full overflow-x-hidden overflow-y-auto bg-tt-canvas py-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-tt-ink md:py-4 lg:h-[var(--tt-dvh)] lg:overflow-hidden lg:pl-0">
       {bodyStyleOpen && canRecolor && roleDraft && <BubbleBodyStylePanel draft={roleDraft} initialRole={bodyStyleInitialRole} onApply={applyBodyStyle} onClose={() => setBodyStyleOpen(false)} />}
       <EditorDialogs
+        onGiftSwitch={showPlatformToggle && exportFlow.exportDialogOpen && !getSwitchBlock(platform === "android" ? "ios" : "android", true) ? () => {
+          const next = platform === "android" ? "ios" : "android";
+          if (switchPlatform(next, true).ok) void exportFlow.openExportDialog(next);
+        } : undefined}
         platform={platform}
         isAdminMode={isAdminMode}
         bubbleBuilder={selectedSlot && selectedBubbleSlot && selectedBubbleVariant ? {

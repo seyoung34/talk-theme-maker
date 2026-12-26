@@ -8,6 +8,7 @@ import ChatroomScreenPreview from "@/components/template/ChatroomScreenPreview";
 import { type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import { previewScreens, type PreviewScreenId } from "@/lib/theme/systemTemplates/previewScreenData";
 import type { ThemePlatform } from "@/lib/theme/types";
+import { usePreferredPlatform } from "@/components/account/PlatformPreference";
 import { readLastPlatform } from "@/components/project/lastPlatform";
 import { FriendsScreenPreview, ChatsScreenPreview, ProfileScreenPreview } from "./TemplatePreviewScenes";
 
@@ -54,6 +55,7 @@ const screenStepButtonClassName =
 const screenStepIconClassName = "size-5 transition-transform duration-150 ease-out motion-safe:group-active:scale-90";
 
 export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = false, phoneFrameRef, onClose }: { preview: TemplatePreviewModel; roleStart: boolean; isPreviewLoading?: boolean; /** 전환의 출발 위치를 재는 폰 바깥 상자. */ phoneFrameRef?: Ref<HTMLDivElement>; onClose: () => void }) {
+  const preferredPlatform = usePreferredPlatform();
   const [activeScreenIndex, setActiveScreenIndex] = useState(0);
   // 바깥을 눌러서 시작한 클릭만 닫는다. 모달 안에서 드래그하다 바깥에서 손을 떼면 click은 공통 조상인
   // 배경에서 발생하므로, 눌린 곳을 따로 기억하지 않으면 글자를 긁다가 창이 닫힌다.
@@ -176,7 +178,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
           </div>
 
           <div className="grid content-start min-h-0 grid-cols-2 gap-2">
-            {preview.continueAction ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onClick={() => preview.continueAction?.onContinue(activeScreen.id)}>{preview.continueAction.label}</button> : roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" disabled={preview.startDisabled} onFocus={() => preview.onIntent?.(readLastPlatform())} onPointerDown={() => preview.onIntent?.(readLastPlatform())} onClick={() => preview.onStart(readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
+            {preview.continueAction ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" onClick={() => preview.continueAction?.onContinue(activeScreen.id)}>{preview.continueAction.label}</button> : roleStart ? <button className="tt-press col-span-2 min-h-12 whitespace-nowrap rounded-full bg-[var(--tt-ink)] px-4 text-sm font-bold text-[var(--tt-on-ink)] transition-colors hover:bg-[var(--tt-ink-soft)]" type="button" disabled={preview.startDisabled} onFocus={() => preview.onIntent?.(preferredPlatform ?? readLastPlatform())} onPointerDown={() => preview.onIntent?.(preferredPlatform ?? readLastPlatform())} onClick={() => preview.onStart(preferredPlatform ?? readLastPlatform(), activeScreen.id)}>선택한 템플릿으로 시작</button> : actions.map((action) => (
               <button key={action.platform} className={`tt-press min-h-12 whitespace-nowrap rounded-full px-4 text-sm font-bold ${actions.length === 1 ? "col-span-2" : ""} ${action.className}`} type="button" disabled={preview.startDisabled} onFocus={() => preview.onIntent?.(action.platform)} onPointerDown={() => preview.onIntent?.(action.platform)} onClick={() => preview.onStart(action.platform, activeScreen.id)}>
                 {action.label}
               </button>
