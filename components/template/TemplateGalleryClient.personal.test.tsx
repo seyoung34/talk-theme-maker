@@ -32,6 +32,7 @@ import { deleteLocalUserThemeData } from "@/lib/theme/project/deleteLocalUserDat
 import { openThumbnail } from "@/lib/theme/preview/thumbnailStore";
 import { deleteUserTemplate, saveUserTemplate } from "@/lib/theme/userTemplates";
 import TemplateGalleryClient, { dialogDepartureDelayMs } from "./TemplateGalleryClient";
+import * as userTemplateVisual from "./userTemplateVisual";
 
 const item = (id: string, status = "settled") => ({ jobId: id, engineJobId: `engine-${id}`, status, cleanupState: null, concept: "고양이", titleKo: `테마 ${id}`, summaryKo: null, thumbnailUrl: `/files/${id}.png`, latestRevision: 1, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-20T00:00:00Z" }) as AiHistoryDto;
 const emptyRecord = { id: "r", name: "r", templateId: "basic", platform: "ios", createdAt: 1, updatedAt: 1, colors: {}, uploads: {}, candidateSelections: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} } };
@@ -218,10 +219,19 @@ describe("편집기로 떠나기", () => {
     await saveRecentWork();
     render(<TemplateGalleryClient />);
     fireEvent.click(within(await openAi()).getByRole("button", { name: "이어서 편집" }));
-    fireEvent.click(screen.getByRole("button", { name: "새 테마로 시작" }));
-    fireEvent.keyDown(window, { key: "Escape" });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, dialogDepartureDelayMs + 40)); });
-    expect(push).not.toHaveBeenCalled();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "새 테마로 시작" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(dialogDepartureDelayMs - 1); });
+      expect(push).not.toHaveBeenCalled();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(beginPhoneTransition).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("움직임 줄이기에서는 확인창이 닫히는 즉시 떠난다", async () => {
@@ -284,12 +294,23 @@ describe("내 템플릿 카드", () => {
   });
 
   it("읽는 사이에 닫으면 늦게 온 저장본이 모달을 다시 열지 않는다", async () => {
-    await save();
+    const saved = await save();
     render(<TemplateGalleryClient />);
-    fireEvent.click(await screen.findByRole("button", { name: "내 고양이 템플릿 확인" }));
-    fireEvent.keyDown(window, { key: "Escape" });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    const card = await screen.findByRole("button", { name: "내 고양이 템플릿 확인" });
+    let finish!: () => void;
+    const pending = new Promise<typeof saved>((resolve) => { finish = () => resolve(saved); });
+    const prepare = vi.spyOn(userTemplateVisual, "withEditorColors").mockReturnValueOnce(pending);
+    try {
+      fireEvent.click(card);
+      await waitFor(() => expect(prepare).toHaveBeenCalledOnce());
+      expect(screen.getByRole("dialog").querySelector(".skeleton-shimmer")).toBeTruthy();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await act(async () => { finish(); await pending; });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      prepare.mockRestore();
+    }
   });
 
   it("다른 곳에서 지운 템플릿이면 모달을 닫고 알린다", async () => {
