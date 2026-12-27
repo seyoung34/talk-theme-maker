@@ -1,4 +1,6 @@
 "use client";
+
+import Link from "next/link";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { AppGuideView } from "@/components/guide/AppGuideView";
 
@@ -245,6 +247,10 @@ function PlatformManual({ platform }: { platform: GuidePlatform }) {
       <div id="guide-document" className="scroll-mt-36 border-t border-tt-line pt-7 xl:scroll-mt-24">
         <div className="min-w-0 divide-y divide-[var(--tt-line)]">
           {guide.sections.map((section) => <GuideSectionBlock key={section.id} section={section} />)}
+          <nav className="flex flex-wrap gap-5 pt-6 font-bold underline underline-offset-4">
+            <Link href="/guide/iphone-ktheme">아이폰 .ktheme 적용 방법</Link>
+            <Link href="/guide/galaxy-apk">갤럭시 APK 설치와 적용 방법</Link>
+          </nav>
         </div>
       </div>
     </div>

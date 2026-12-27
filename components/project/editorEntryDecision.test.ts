@@ -6,6 +6,13 @@ const input = { mode: "user", aiJobId: null, lastPlatform: "ios", oneShotRequest
 const entry = { mode: "user", start, autosave: { updatedAt: 42 } } as const;
 
 describe("decideStart", () => {
+  it("prefers AI, then URL over storage, and ignores URLs for admin", () => {
+    const urlStart = { templateId: "basic", platform: "ios", urlTemplate: "basic", intent: "download" } as const;
+    expect(decideStart({ ...input, urlStart }).source).toBe("url");
+    expect(decideStart({ ...input, urlStart, aiJobId: "job" }).source).toBe("ai");
+    expect(decideStart({ ...input, urlStart, mode: "admin" }).source).toBe("request");
+  });
+
   it.each([null, start, { ...start, aiJobId: "old" }])("AI 이력은 다른 시작 요청이나 세션의 템플릿을 열지 않는다 (%#)", oneShotRequest => {
     const payload = { templateId: "basic", platform: "ios", editMode: "user" };
     expect(decideStart({ ...input, oneShotRequest, aiJobId: "new" })).toEqual({

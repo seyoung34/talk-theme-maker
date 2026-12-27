@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: mocks.replace, refresh: mocks.refresh }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/components/layout/SiteHeader", () => ({ default: () => null }));
 vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
@@ -62,7 +62,18 @@ describe("LoginClient email signup consent failure", () => {
     mocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
     mocks.claimBonus.mockResolvedValue({ granted: true, campaignKey: "signup_bonus_v1", creditsGranted: 1 });
   });
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); window.history.replaceState({}, "", "/"); });
+
+  it.each(["theme", "export"])("defaults to signup only before a successful login for %s", reason => {
+    window.history.replaceState({}, "", "/login?reason=" + reason);
+    render(<LoginClient />);
+    expect(screen.getByRole("tab", { name: "회원가입" })).toHaveAttribute("aria-selected", "true");
+    expect(mocks.track).toHaveBeenCalledWith("auth_prompt_viewed", { mode: "signup", reason });
+    cleanup();
+    localStorage.setItem("talktheme:logged-in-before", "1");
+    render(<LoginClient />);
+    expect(screen.getByRole("tab", { name: "로그인" })).toHaveAttribute("aria-selected", "true");
+  });
 
   it("selects and clears all four requirements together", () => {
     render(<LoginClient />);

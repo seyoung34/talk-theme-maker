@@ -7,12 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const readAutosaveDraft = vi.fn();
 const clearAutosaveDraft = vi.fn(async () => undefined);
 const getUserTemplate = vi.fn(async () => null);
+const readVariant = vi.fn();
 const getMetadata = vi.fn(async () => null);
 vi.mock("@/lib/theme/project/autosaveDraft", () => ({ readAutosaveDraft: () => readAutosaveDraft(), clearAutosaveDraft: () => clearAutosaveDraft() }));
 vi.mock("@/lib/theme/project/recoveryDraft", () => ({ readRecoveryDraft: vi.fn(async () => null), clearRecoveryDraft: vi.fn(async () => undefined) }));
 vi.mock("@/lib/theme/userTemplates", () => ({ getUserTemplate: () => getUserTemplate() }));
 vi.mock("@/lib/theme/project/catalogPreviewHydration", () => ({ hydrateCatalogPreviewUrls: async (uploads: unknown) => uploads }));
-vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { getMetadata: () => getMetadata(), getVariantMetadataByBundle: vi.fn(async () => null), get: vi.fn() } }));
+vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { getMetadata: () => getMetadata(), getVariantMetadataByBundle: (...args: unknown[]) => readVariant(...args), get: vi.fn() } }));
 
 import { editorSessionStorageKey } from "@/components/project/editorSession";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
@@ -32,7 +33,7 @@ const saveStart = (payload: ThemeStartPayload) => localStorage.setItem(templateS
 function createOptions(decision: "resume" | "replace" = "replace") {
   return {
     hydratePreviewUploads: vi.fn(async () => ({})), mode: "user" as const, onRecoveryRestored: vi.fn(), requestAutosaveDecision: vi.fn(async () => decision),
-    onAutosaveArmed: vi.fn(), onAutosaveRestored: vi.fn(), onAiJobStart: vi.fn(), resumeToken: null, onRestored: vi.fn(), setInitialLoadState: vi.fn(), setNotice: vi.fn(),
+    onAutosaveArmed: vi.fn(), onAutosaveRestored: vi.fn(), onUrlStart: vi.fn(), onAiJobStart: vi.fn(), resumeToken: null, onRestored: vi.fn(), setInitialLoadState: vi.fn(), setNotice: vi.fn(),
   };
 }
 type Options = ReturnType<typeof createOptions>;
@@ -48,6 +49,49 @@ beforeEach(() => {
   window.history.replaceState({}, "", "/edit");
 });
 afterEach(() => { window.history.replaceState({}, "", "/"); vi.clearAllMocks(); });
+
+describe("template URL", () => {
+  const id = "11111111-1111-1111-1111-111111111111";
+  beforeEach(() => {
+    readVariant.mockReset();
+    window.history.replaceState({}, "", "/edit?template=" + id + "&platform=ios&intent=download&focus=bubble&utm_source=test");
+  });
+
+  it.each([{ status: "draft", visibility: "public" }, { status: "published", visibility: "private" }])("rejects unpublished metadata %# even when RLS allows it", async metadata => {
+    readVariant.mockResolvedValue(metadata);
+    const options = createOptions();
+    await run(options);
+    expect(statuses(options).at(-1)).toBe("error");
+    expect(options.onUrlStart).not.toHaveBeenCalled();
+    expect(window.location.search).toContain(id);
+  });
+
+  it("uses a public fallback once in StrictMode and remembers just the resolved variant", async () => {
+    readVariant.mockResolvedValueOnce(null).mockResolvedValue({
+      id: "v", bundleId: id, platform: "android", title: "test", tags: [], status: "published", visibility: "public",
+      baseTemplateId: "basic", overrides: { colors: {}, candidateSelections: {}, uploadRefs: {}, bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {}, designs: {} } },
+    });
+    const options = createOptions();
+    await run(options, StrictMode);
+    expect(readVariant.mock.calls).toEqual([[id, "ios"], [id, "android"]]);
+    expect(options.onUrlStart).toHaveBeenCalledOnce();
+    expect(options.onUrlStart).toHaveBeenCalledWith(expect.objectContaining({ intent: "download", platform: "android" }));
+    expect(window.location.search).toBe("?utm_source=test");
+    const saved = JSON.parse(localStorage.getItem(editorSessionStorageKey("user"))!);
+    expect(saved.systemTemplateId).toBe("v");
+    expect(saved.intent).toBeUndefined();
+    expect(saved.urlTemplate).toBeUndefined();
+  });
+
+  it("drops intent when recent work wins", async () => {
+    readAutosaveDraft.mockResolvedValue(recentWork());
+    const options = createOptions("resume");
+    await run(options);
+    expect(options.onUrlStart).not.toHaveBeenCalled();
+    expect(readVariant).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("?utm_source=test");
+  });
+});
 
 describe("`/edit?aiJob` 진입", () => {
   beforeEach(() => window.history.replaceState({}, "", "/edit?aiJob=engine-1"));

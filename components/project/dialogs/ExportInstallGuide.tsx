@@ -2,7 +2,7 @@
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { savedThemeMessage } from "@/lib/runtime/appChannel";
 
-import { androidInstallNotice, installGuideHref } from "@/lib/guide/install";
+import { androidInstallNotice, installGuideHref, shareHelp, securityHelp } from "@/lib/guide/install";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ExternalLink, FileDown, ShieldAlert, Smartphone } from "lucide-react";
@@ -35,7 +35,7 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
     code: "share_target",
     label: "공유 대상 없음",
     help: "파일 화면의 공유 시트에서 ‘카카오톡’을 찾아 주세요. 목록에 없다면 기기 ‘파일’ 앱에 먼저 저장한 뒤 카카오톡으로 열어보세요.",
-    linkHref: installGuideHref,
+    linkHref: () => shareHelp,
     linkLabel: "상세 적용 가이드 열기",
     openInNewTab: true,
   },
@@ -43,7 +43,7 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
     code: "security_warning",
     label: "보안 경고",
     help: androidInstallNotice,
-    linkHref: installGuideHref,
+    linkHref: () => securityHelp,
     linkLabel: "보안·설치 안내 보기",
     openInNewTab: true,
   },

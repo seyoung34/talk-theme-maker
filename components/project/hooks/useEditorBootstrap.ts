@@ -4,6 +4,7 @@ import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { adminTemplateMergeMessage } from "../systemTemplateMergeNotice";
 
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { clearTemplateStart } from "../templateStartUrl";
 import { clearUrlAiJobId, readUrlAiJobId } from "@/components/project/aiJobUrl";
 import { decideEntry, entryPolicy, restoredVersion, savedAiJobToRestore, templateAttempt } from "../editorEntryDecision";
 import { persistEditorSession, takeTemplateStartPayload, type TakenTemplateStart } from "@/components/project/editorSession";
@@ -59,6 +60,7 @@ type UseEditorBootstrapOptions = {
    * 빈 기본 상태가 준비됐으니 이 AI 작업의 결과를 불러와 적용한다. 그때까지 로딩 화면을 유지하고, `ready`와 오류 표시는 받는 쪽이 정한다.
    * `replacesRecentWork`면 적용한 것만으로 최근 작업을 덮어쓰지 않는다.
    */
+  onUrlStart?: (payload: ThemeStartPayload) => void;
   onAiJobStart?: (jobId: string, options: { replacesRecentWork: boolean }) => void;
   onAutosaveRestored: () => void;
   resumeToken: string | null;
@@ -88,6 +90,7 @@ export function useEditorBootstrap({
   requestAutosaveDecision,
   onAutosaveArmed,
   onAutosaveRestored,
+  onUrlStart,
   onAiJobStart,
   resumeToken,
   setInitialLoadState,
@@ -107,9 +110,7 @@ export function useEditorBootstrap({
     let active = true;
     let restoreSession: import("./useAiJob").AiRestoreSession | undefined;
     const policy = entryPolicy(mode);
-    const start = pendingStartRef.current?.mode === mode ? pendingStartRef.current.payload : takeTemplateStartPayload(mode, policy.readUrlJob ? readUrlAiJobId() : null);
-    const handoffId = start?.handoffId;
-    pendingStartRef.current = start && !start.fromSession ? { mode, payload: start } : null;
+    let handoffId: string | undefined;
     // 부트스트랩이 끝나고 자동 저장을 켤 때 넘길 기준선. 이어받은 경우에만 값이 생긴다.
     let autosaveExpectedUpdatedAt: number | null = null;
     let deferredReplacement = false;
@@ -191,6 +192,7 @@ export function useEditorBootstrap({
               aiProject: recovery.aiProject ?? null,
             });
             setInitialLoadState({ status: "ready" });
+            if (mode === "user") clearTemplateStart();
             onRecoveryRestored(recovery.exportOptions);
             // 복구 draft가 더 최신이므로 남아 있던 자동 저장 레코드는 낡은 상태다. 되살아나지 않게 지운다.
             await clearAutosaveDraft(mode).catch((clearError) => console.error(clearError));
@@ -202,6 +204,11 @@ export function useEditorBootstrap({
           setNotice({ tone: "warning", message: "이전 내보내기 준비 작업을 복원하지 못했습니다. 현재 템플릿으로 계속할 수 있습니다." });
         }
       }
+
+      // 복구가 끝나기 전에는 우선순위가 낮은 시작 요청으로 세션을 덮어쓰지 않는다.
+      const start = pendingStartRef.current?.mode === mode ? pendingStartRef.current.payload : takeTemplateStartPayload(mode, policy.readUrlJob ? readUrlAiJobId() : null);
+      handoffId = start?.handoffId;
+      pendingStartRef.current = start && !start.fromSession ? { mode, payload: start } : null;
 
       // 관리자 시스템 템플릿 편집(`/admin/edit`)은 명시적 저장만 사용한다.
       // 로컬 IndexedDB 자동저장 복원은 서버 기준선(`editorBaseline`)을 잃게 하고 의도치 않은 초안을 되살리므로 비활성화한다.
@@ -221,7 +228,7 @@ export function useEditorBootstrap({
         entry = decideEntry({ ...input, answer });
       }
       if (entry.source === "autosave") {
-        if (entry.clearAiJob) clearUrlAiJobId();
+        if (entry.clearAiJob) { clearUrlAiJobId(); clearTemplateStart(); }
         // 읽을 수 없는 새 스키마는 기준선을 null로 유지해 덮어쓰기를 막는다.
         autosaveExpectedUpdatedAt = restoredVersion(entry.expectedUpdatedAt, await applyAutosave(entry.record));
         return;
@@ -235,7 +242,7 @@ export function useEditorBootstrap({
       autosaveExpectedUpdatedAt = entry.expectedUpdatedAt;
       deferredReplacement = entry.deferredReplacement;
       if (!resumeToken) void clearRecoveryDraft(mode).catch((error) => console.error(error));
-      const requiresSystemTemplateLoad = Boolean(payload.systemTemplateId || (payload.sourceSystemTemplateId && payload.systemTemplateBundleId));
+      const requiresSystemTemplateLoad = Boolean((payload.urlTemplate && payload.urlTemplate !== "basic") || payload.systemTemplateId || (payload.sourceSystemTemplateId && payload.systemTemplateBundleId));
       // 내 템플릿도 최종 초안을 적용할 때까지 ready를 미룬다. 먼저 열면 기본 테마가 잠깐 보인다.
       setInitialLoadState(payload.aiJobId ? { status: "loading", message: "AI 테마를 불러오는 중이에요." } : requiresSystemTemplateLoad
         ? createInitialLoadProgress("템플릿 정보를 확인하는 중입니다.", 0, 3)
@@ -250,7 +257,9 @@ export function useEditorBootstrap({
         platform: payload.platform,
         draft: initialDraft,
         ...(roleDraftEnabled ? { roleDraft: createRoleDraftFromView(initialDraft, payload.platform, payload.templateId) } : {}),
-        navigation: navigationForStartScreen(handoff?.screenId, payload.platform),
+        navigation: payload.focus === "bubble"
+          ? { activeSection: "chatroom", activeGroup: "bubbles", selectedSlotId: undefined }
+          : navigationForStartScreen(handoff?.screenId, payload.platform),
         projectName: null,
         activeUserTemplate: null,
         activeSystemTemplate: null,
@@ -259,7 +268,15 @@ export function useEditorBootstrap({
         ...(payload.aiJobId ? { aiProject: null } : {}),
       });
       if (payload.aiJobId) {
+        clearTemplateStart();
         onAiJobStart?.(payload.aiJobId, { replacesRecentWork: deferredReplacement });
+        return;
+      }
+
+      if (payload.urlTemplate === "basic") {
+        persistEditorSession(mode, { templateId: "basic", platform: payload.platform, editMode: mode });
+        clearTemplateStart();
+        onUrlStart?.(payload);
         return;
       }
 
@@ -283,7 +300,7 @@ export function useEditorBootstrap({
      * 검사는 await마다가 아니라 적용 직전에 한다. 검사와 `onRestored` 사이에 await를 넣지 않는다.
      */
     const openSavedTemplate = async (payload: ThemeStartPayload, handoff: ClaimedTemplateStart | null, isAuthStale: () => boolean): Promise<"auth-changed" | void> => {
-      if (payload.systemTemplateId) {
+      if (payload.systemTemplateId || payload.urlTemplate) {
         try {
           setInitialLoadState(createInitialLoadProgress("템플릿 정보를 확인하는 중입니다.", 0, 3));
           const prepared = await handoff?.resources.system;
@@ -291,14 +308,23 @@ export function useEditorBootstrap({
           if (isAuthStale()) return "auth-changed";
           // 갤러리가 본 버전과 다르면 준비물을 버리고 다시 조회한다.
           const reusable = prepared && prepared.record.id === payload.systemTemplateId && prepared.record.updatedAt === handoff?.revision ? prepared : undefined;
-          const savedTemplate = reusable?.record ?? await systemTemplateRepository.getMetadata(payload.systemTemplateId);
+          const requestedPlatform = payload.platform;
+          const publicOnly = Boolean(payload.urlTemplate || payload.publicOnly);
+          const readVariant = async (platform: ThemePlatform) => {
+            const variant = await systemTemplateRepository.getVariantMetadataByBundle(payload.urlTemplate!, platform);
+            return variant?.status === "published" && variant.visibility === "public" ? variant : null;
+          };
+          const savedTemplate = payload.urlTemplate
+            ? await readVariant(requestedPlatform) ?? await readVariant(requestedPlatform === "ios" ? "android" : "ios")
+            : reusable?.record ?? await systemTemplateRepository.getMetadata(payload.systemTemplateId!);
           if (!active) return;
-          if (!savedTemplate) {
+          if (!savedTemplate || (publicOnly && (savedTemplate.status !== "published" || savedTemplate.visibility !== "public"))) {
             if (isAuthStale()) return "auth-changed";
             setInitialLoadState({ status: "error", message: "시스템 템플릿을 찾을 수 없습니다." });
             return;
           }
 
+          if (publicOnly) payload = { ...payload, platform: savedTemplate.platform };
           const { previewSlotIds } = planSystemTemplatePreview(savedTemplate);
           const progressTotal = Math.max(3, previewSlotIds.length + 2);
           setInitialLoadState(createInitialLoadProgress("미리보기 에셋을 준비하는 중입니다.", 1, progressTotal, previewSlotIds.length ? `${previewSlotIds.length}개 핵심 에셋을 불러옵니다.` : "저장된 색상과 기본 에셋으로 미리보기를 준비합니다."));
@@ -316,6 +342,7 @@ export function useEditorBootstrap({
           const merged = roleDraftEnabled && (adminRoleAuthority || isSystemTemplateSwitchEnabled()) && payload.platform === savedTemplate.platform
             ? await mergeCounterpartSystemVariant({
                 saved: savedTemplate,
+                publicOnly,
                 activeView: variantDraft,
                 hydratePreviewUploads,
                 timeoutMs: systemVariantTimeoutMs,
@@ -333,6 +360,12 @@ export function useEditorBootstrap({
           onRestored({
             templateId: savedTemplate.baseTemplateId,
             platform: payload.platform,
+            ...(payload.urlTemplate ? {
+              systemTemplateBundleId: savedTemplate.bundleId,
+              navigation: payload.focus === "bubble"
+                ? { activeSection: "chatroom" as const, activeGroup: "bubbles" as const, selectedSlotId: undefined }
+                : navigationForStartScreen(undefined, payload.platform),
+            } : {}),
             draft: merged ? merged.view : variantDraft,
             ...(roleDraftEnabled ? { roleDraft: merged ? merged.roleDraft : createRoleDraftFromView(variantDraft, payload.platform, savedTemplate.baseTemplateId) } : {}),
             activeSystemTemplate: { ...(merged ? { roleMerge: merged.roleMerge } : {}), id: savedTemplate.id, bundleId: savedTemplate.bundleId ?? savedTemplate.id, title: savedTemplate.title, description: savedTemplate.description, tags: savedTemplate.tags, status: savedTemplate.status, visibility: savedTemplate.visibility, pricingType: savedTemplate.pricingType, priceAmount: savedTemplate.priceAmount, creditCost: savedTemplate.creditCost, createdAt: savedTemplate.createdAt },
@@ -344,6 +377,15 @@ export function useEditorBootstrap({
               ? `${savedTemplate.title}의 Android/iOS 기반 템플릿이 달라 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다.`
               : `${savedTemplate.title}의 반대 플랫폼 버전이 없어 단일 플랫폼(${savedTemplate.platform}) 모드로 열렸습니다. 관리자 목록에서 반대 버전을 먼저 추가해 주세요.`
             : null;
+          if (payload.urlTemplate) {
+            persistEditorSession(mode, {
+              templateId: savedTemplate.baseTemplateId, platform: savedTemplate.platform, editMode: mode,
+              systemTemplateId: savedTemplate.id, systemTemplateBundleId: savedTemplate.bundleId, publicOnly: true,
+            });
+            clearTemplateStart();
+            onUrlStart?.(payload);
+            if (requestedPlatform !== payload.platform) setNotice({ tone: "warning", message: "선택한 기기용 테마가 없어 다른 기기용 테마로 열었어요." });
+          }
           const openWarning = mergeMessage ?? adminSingleMessage;
           if (openWarning) setNotice({ tone: "warning", message: openWarning });
           setInitialLoadState({ status: "ready" });
@@ -502,7 +544,7 @@ export function useEditorBootstrap({
       // 버려질 복원이 로딩·오류 표시와 전송 차단을 남기지 않게 한다(끝난 세션에는 아무 일도 없다).
       restoreSession?.cancel();
     };
-  }, [isActiveUserTemplate, beginAiRestore, enabled, hydratePreviewUploads, mode, onAiJobStart, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
+  }, [isActiveUserTemplate, beginAiRestore, enabled, hydratePreviewUploads, mode, onUrlStart, onAiJobStart, onAutosaveArmed, onAutosaveRestored, onRecoveryRestored, onRestored, onTemplateAiRestored,
     requestAutosaveDecision, resumeToken, roleDraftEnabled, setInitialLoadState, setNotice, systemVariantTimeoutMs,
   ]);
 }
@@ -516,6 +558,7 @@ export function useEditorBootstrap({
  */
 async function mergeCounterpartSystemVariant({
   saved,
+  publicOnly,
   activeView,
   hydratePreviewUploads,
   timeoutMs,
@@ -525,6 +568,7 @@ async function mergeCounterpartSystemVariant({
   onUnavailable,
 }: {
   saved: SystemTemplateMetadataRecord;
+  publicOnly: boolean;
   activeView: ThemeDraft;
   hydratePreviewUploads: UseEditorBootstrapOptions["hydratePreviewUploads"];
   timeoutMs: number;
@@ -538,7 +582,7 @@ async function mergeCounterpartSystemVariant({
   const otherPlatform: ThemePlatform = saved.platform === "android" ? "ios" : "android";
   const load = async () => {
     const other = await systemTemplateRepository.getVariantMetadataByBundle(bundleId, otherPlatform);
-    if (!other || other.platform !== otherPlatform) { onUnavailable?.("missing-counterpart"); return null; }
+    if (!other || other.platform !== otherPlatform || (publicOnly && (other.status !== "published" || other.visibility !== "public"))) { onUnavailable?.("missing-counterpart"); return null; }
     if (other.baseTemplateId !== saved.baseTemplateId) { onUnavailable?.("base-mismatch"); return null; }
     const canonical = (useFreshRoleViews || process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED === "1")
       ? await systemTemplateRepository.getFreshRoleViews(bundleId).catch(() => null)

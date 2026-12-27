@@ -17,6 +17,7 @@ for (const route of policyCachePaths) {
       entry.type !== 'app' || typeof entry.html !== 'string' || typeof entry.rsc !== 'string') {
     throw new Error(`${route} must remain a build-time HTML/RSC app page`);
   }
+  await mkdir(path.dirname(path.join(target, filename)), { recursive: true });
   await copyFile(source, path.join(target, filename));
 }
 console.log(`Prepared static incremental cache: ${policyCachePaths.join(', ')}`);

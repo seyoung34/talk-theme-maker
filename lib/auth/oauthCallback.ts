@@ -21,19 +21,30 @@ export async function finishOAuth(params: URLSearchParams) {
     return redirectToLogin(next, "인증 정보를 확인할 수 없습니다. 다시 시도해 주세요.");
   }
 
+  const response = NextResponse.redirect(new URL(next, getSiteUrl()));
   try {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) return redirectToLogin(next, "인증 링크가 만료됐거나 이미 사용됐습니다. 인증 메일을 다시 요청해 주세요.");
     if (policyConsentSource) await recordCurrentPolicyConsents(supabase, policyConsentSource);
     else if (minimumAgeConfirmationSource) await recordMinimumAgeConfirmation(supabase, minimumAgeConfirmationSource);
     if (policyConsentSource && params.get("aiConsent") === aiGenerationConsentVersion) await recordAiGenerationConsent(supabase);
     await claimSignupBonusAfterAuth(supabase);
+    if (data?.user?.app_metadata?.provider === "kakao") {
+      // Either tab can lead to a new account. Estimate first sign-in from the auth timestamps.
+      const { created_at, last_sign_in_at } = data.user;
+      const signedInAt = last_sign_in_at ? Date.parse(last_sign_in_at) : Date.now();
+      const ageAtSignIn = signedInAt - Date.parse(created_at);
+      const isNewAccount = ageAtSignIn >= 0 && ageAtSignIn <= 60_000;
+      response.cookies.set("tt_kakao_done", isNewAccount ? "signup" : "signin", {
+        path: "/", maxAge: 120, sameSite: "lax", secure: response.headers.get("location")?.startsWith("https:"),
+      });
+    }
   } catch {
     return redirectToLogin(next, "인증을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");
   }
 
-  return NextResponse.redirect(new URL(next, getSiteUrl()));
+  return response;
 }
 
 async function claimSignupBonusAfterAuth(supabase: Awaited<ReturnType<typeof createClient>>) {

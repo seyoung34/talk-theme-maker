@@ -62,6 +62,10 @@ export type ThemeTemplate = {
 };
 
 export type ThemeStartPayload = {
+  urlTemplate?: string;
+  publicOnly?: boolean;
+  focus?: "photo" | "bubble";
+  intent?: "download";
   templateId: ThemeTemplateId;
   platform: ThemePlatform;
   userTemplateId?: string;
