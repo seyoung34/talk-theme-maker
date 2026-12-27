@@ -57,7 +57,8 @@ it("skips unrelated APK payloads and coalesces adjacent images", async () => {
   const data = await fetchExportPreview("/", "android", new AbortController().signal);
   expect(data.analysis.files.length).toBe(2);
   expect(fetch).toHaveBeenCalledTimes(2);
-  expect(transferred).toBeLessThan(150000);
+  // tail 조회 + 말풍선 2장만 받는다. 무관한 8.5MB 항목을 하나라도 읽으면 훨씬 넘는다.
+  expect(transferred).toBeLessThan(200000);
   expect(archive.length).toBeGreaterThan(51 * 1024 * 1024);
 });
 

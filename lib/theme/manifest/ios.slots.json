@@ -1398,7 +1398,7 @@
       "alpha": "mixed"
     },
     "defaultAssetUrls": {
-      "basic": "/template-assets/basic/android/icon.png"
+      "basic": "/template-assets/basic/ios/commonIcoTheme.png"
     }
   },
   {

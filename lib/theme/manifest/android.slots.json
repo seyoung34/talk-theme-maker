@@ -1638,6 +1638,9 @@
       "alpha": "opaque",
       "runtimeNotes": ["Android 12 미만에서만 테마 splash가 적용됩니다."]
     },
+    "defaultAssetUrls": {
+      "basic": "/template-assets/basic/android/theme_splash_landscape_image.png"
+    },
     "export": {
       "android": {
         "type": "file",
