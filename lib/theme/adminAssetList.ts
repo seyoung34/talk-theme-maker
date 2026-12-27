@@ -34,6 +34,7 @@ export type AdminAssetListTarget = {
 export type AdminAssetListItem = {
   readonly id: string;
   readonly title: string;
+  readonly enabled: boolean;
   readonly assetKind?: AdminAssetKind;
   /** 대표 target에서 온 값. `asset_kind`가 비어 있는 옛 행의 카드 라벨에만 쓴다. */
   readonly slotRole: ThemeResourceRole;
@@ -86,7 +87,7 @@ export type AssetListQuery = {
   search: string;
   sort: AdminAssetListSortKey;
   direction: AdminAssetListSortDirection;
-  filter: "all" | "linked" | "unlinked" | "unknown" | "missing";
+  filter: "all" | "linked" | "unlinked" | "unknown" | "missing" | "hidden";
   cursor?: string;
 };
 
@@ -104,6 +105,7 @@ export function toAdminAssetListItem(
   return {
     id: asset.id,
     title: asset.title,
+    enabled: asset.enabled,
     ...(asset.assetKind ? { assetKind: asset.assetKind } : {}),
     slotRole: asset.slotRole,
     platform: asset.platform,

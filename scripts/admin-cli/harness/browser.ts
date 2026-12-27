@@ -38,6 +38,17 @@ export async function list(kind?: string) {
     if (data.length < 100) return rows;
   }
 }
+export async function readVisibility(id: string) {
+  const { data, error } = await db.from("admin_assets")
+    .select("id,title,enabled").eq("id", id).maybeSingle();
+  if (error) throw Error();
+  return data;
+}
+export async function writeVisibility({ id, enabled }: { id: string; enabled: boolean }) {
+  const { data, error } = await db.from("admin_assets")
+    .update({ enabled }).eq("id", id).eq("enabled", !enabled).select("enabled").single();
+  if (error || data.enabled !== enabled) throw Error();
+}
 export async function read(id: string) {
   const { data: row, error } = await db
     .from("admin_assets")

@@ -50,7 +50,7 @@ export function useAdminAssetLibrary(input: {
 
   const query = useMemo(() => ({ assetKind, search: term, sort, direction: sortDirection, filter }),
     [assetKind, term, sort, sortDirection, filter]);
-  const version = filter === "all" || filter === "missing" ? undefined : usageVersion;
+  const version = filter === "all" || filter === "hidden" || filter === "missing" ? undefined : usageVersion;
   const loadedPages = useRef(1);
   const load = useCallback(async (after?: string, reset = false) => {
     const seq = ++requestSeqRef.current;

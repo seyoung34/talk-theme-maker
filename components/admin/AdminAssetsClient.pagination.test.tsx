@@ -81,3 +81,24 @@ it("keeps later pages after removal and resolves a republished item outside the 
   expect(result.current.assets).toEqual([third]);
   expect(result.current.total).toBe(1);
 });
+
+it("filters hidden cards and saves recommendation visibility through metadata", async () => {
+  const hidden = { ...asset, enabled: false };
+  const items = [toAdminAssetListItem(hidden)];
+  vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValue({ complete: true, unknownReferences: 0, byAssetId: {}, checkedAt: "now" });
+  vi.mocked(getAdminAssetCandidate).mockResolvedValue(hidden);
+  vi.mocked(updateAdminAssetCandidate).mockResolvedValue(asset);
+  const list = vi.mocked(listAdminAssetLibrary).mockResolvedValue({ items, truncated: false });
+  render(<AdminAssetsClient initialData={{ ok: true, value: { items: [first, ...items], truncated: false } }} />);
+  expect(screen.getByRole("article", { name: "First" })).not.toHaveTextContent("비공개");
+  expect(screen.getByRole("article", { name: "Second" })).toHaveTextContent("비공개");
+  fireEvent.change(screen.getByLabelText("시스템 템플릿 연결 필터"), { target: { value: "hidden" } });
+  await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ filter: "hidden" })));
+  fireEvent.click(await screen.findByRole("button", { name: "Second 에셋 상세 보기" }));
+  const toggle = await screen.findByRole("switch", { name: "추천 목록 공개" });
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-checked", "true");
+  fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
+  await waitFor(() => expect(updateAdminAssetCandidate).toHaveBeenCalledWith(asset.id, { title: asset.title, enabled: true }));
+});

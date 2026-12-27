@@ -124,6 +124,7 @@ export default function AdminAssetsClient({ initialData }: {
   initialData?: AdminInitialData<AdminAssetListPayload>;
 }) {
   const bubblePreviewPlatform: ThemePlatform = "android";
+  const [enabled, setEnabled] = useState(true);
   const [title, setTitle] = useState("");
   const [legacy, setLegacy] = useState(false);
   const [assetKind, setAssetKind] = useState<AdminAssetKind>("background");
@@ -142,7 +143,7 @@ export default function AdminAssetsClient({ initialData }: {
   const [assetPendingDelete, setAssetPendingDelete] = useState<AdminAssetListItem | null>(null);
   // 삭제 확인 창에 "이 에셋을 쓰는 템플릿"을 보여 준다. `null`은 아직 조회 중이라는 뜻이다.
   const { usageIndex, usageError, usageVersion, detailUsage, detailError, refreshUsage } = useAdminAssetUsage(editingAsset?.id);
-  const [usageFilter, setUsageFilter] = useState<"all" | "linked" | "unlinked" | "unknown" | "missing">("all");
+  const [usageFilter, setUsageFilter] = useState<"all" | "linked" | "unlinked" | "unknown" | "missing" | "hidden">("all");
   const templatesUsingPendingDelete = assetPendingDelete && detailUsage ? (detailUsage.byAssetId[assetPendingDelete.id] ?? []).map((bundle) => bundle.title) : null;
   const [isSavingAsset, setIsSavingAsset] = useState(false);
   const [isLoadingEditAsset, setIsLoadingEditAsset] = useState(false);
@@ -274,7 +275,7 @@ export default function AdminAssetsClient({ initialData }: {
     setSortDirection: setAssetSortDirection,
     refresh: refreshAssets,
   } = useAdminAssetLibrary({ assetKind: legacy ? "legacy" : assetKind,
-    filter: usageFilter === "missing" || (usageIndex && !usageError &&
+    filter: usageFilter === "hidden" || usageFilter === "missing" || (usageIndex && !usageError &&
       (usageFilter !== "unlinked" || (usageIndex.complete && !usageIndex.unknownReferences))) ? usageFilter : "all",
     usageVersion, editingId: editingAsset?.id, onError: notifyLibraryError, initialData });
   // 등록 화면에서는 슬롯을 선택하지 않는다. 기존 저장 계약(slot_role)과 말풍선 편집기의
@@ -324,7 +325,7 @@ export default function AdminAssetsClient({ initialData }: {
     () => assetKind === "bubble" ? bubbleAdjustmentToSpec(effectiveBubbleAdjustment, effectiveBubbleGeometry) ?? bubbleBuilderDraft?.bubbleSpec : undefined,
     [assetKind, bubbleBuilderDraft, effectiveBubbleAdjustment, effectiveBubbleGeometry],
   );
-  const editSignature = JSON.stringify({ title: title.trim(), bubbleAdjustment: assetKind === "bubble" ? bubbleAdjustment : undefined, bubbleSpec, recipe: bubbleBuilderDraft?.recipe });
+  const editSignature = JSON.stringify({ enabled, title: title.trim(), bubbleAdjustment: assetKind === "bubble" ? bubbleAdjustment : undefined, bubbleSpec, recipe: bubbleBuilderDraft?.recipe });
   const [hasUnsavedEdit, setHasUnsavedEdit] = useState(false);
   useEffect(() => {
     if (editingAsset && !isLoadingEditAsset && editBaselineRef.current?.asset !== editingAsset) {
@@ -466,10 +467,10 @@ export default function AdminAssetsClient({ initialData }: {
     });
   };
 
-  const onlyTitleChanged = () => {
+  const onlyMetadataChanged = () => {
     const baseline = editBaselineRef.current;
     return editingAsset && baseline?.asset === editingAsset && !bubbleBuilderDraft &&
-      JSON.stringify({ ...JSON.parse(baseline.signature), title: title.trim() }) === editSignature;
+      JSON.stringify({ ...JSON.parse(baseline.signature), enabled, title: title.trim() }) === editSignature;
   };
 
   const requestSave = () => {
@@ -483,7 +484,7 @@ export default function AdminAssetsClient({ initialData }: {
       return;
     }
     if (!canSaveAsset) return;
-    if (onlyTitleChanged()) {
+    if (onlyMetadataChanged()) {
       void submit();
     } else setIsSaveConfirmOpen(true);
   };
@@ -517,8 +518,7 @@ export default function AdminAssetsClient({ initialData }: {
           recipe: bubbleBuilderDraft.recipe,
           decorations: bubbleBuilderDraft.decorations,
           geometryMode: bubbleGeometryMode,
-          // 활성/비활성 토글은 제거했다. 기존 레코드를 다시 저장해도 후보로 유지한다.
-          enabled: true,
+          enabled,
         });
         if (!isCurrentSave()) return;
         applySavedAssets([updatedAsset], saveKind);
@@ -543,8 +543,9 @@ export default function AdminAssetsClient({ initialData }: {
       try {
         setIsSavingAsset(true);
         const updatedAsset = await updateAdminAssetCandidate(editingAsset.id, {
+          ...(enabled !== editingAsset.enabled ? { enabled } : {}),
           title: title.trim() || editingAsset.title,
-          ...(assetKind === "bubble" && !onlyTitleChanged() ? { bubbleAdjustment, bubbleSpec } : {}),
+          ...(assetKind === "bubble" && !onlyMetadataChanged() ? { bubbleAdjustment, bubbleSpec } : {}),
         });
         if (!isCurrentSave()) return;
         applySavedAssets([updatedAsset], saveKind, false);
@@ -911,6 +912,7 @@ export default function AdminAssetsClient({ initialData }: {
     setBubbleBuilderDraft(null);
     setBubbleBuilderInitial(null);
     setTitle(asset.title);
+    setEnabled(asset.enabled);
     setFile(null);
     setBubbleVariantFiles({});
     setBubbleGeometry(asset.bubbleSpec?.geometry ?? {});
@@ -1058,7 +1060,7 @@ export default function AdminAssetsClient({ initialData }: {
               </div>
               {isLoadingEditAsset ? <div className="inline-flex items-center gap-2 border-t border-[var(--color-outline-variant)] px-4 py-2.5 text-xs font-bold text-[var(--color-on-surface-variant)]"><LoaderCircle size={14} className="animate-spin" /> 원본 불러오는 중</div> : null}
                 <fieldset id="admin-asset-add-panel" disabled={isSavingAsset || isLoadingEditAsset} className="relative grid min-w-0 gap-3 border-0 p-4" role="region" aria-busy={isSavingAsset || isLoadingEditAsset} aria-label={editingAsset ? "에셋 수정" : "에셋 등록"}>
-                  {editingAsset ? <AdminAssetInspector key={editingAsset.id} asset={editingAsset} /> : null}
+                  {editingAsset ? <AdminAssetInspector key={editingAsset.id} asset={editingAsset} enabled={enabled} onChange={setEnabled} disabled={isSavingAsset} /> : null}
                   {editingAsset ? <div className="grid gap-1 text-xs text-tt-ink-muted">
                     <p>추천 범위 · {formatAdminAssetTargets(editingAsset, slots)}</p>
                     <p>미리보기 {currentItem?.catalogRegistered === undefined ? "게시 여부 미확인" : currentItem.catalogRegistered ? "게시됨" : missing.length ? "미게시 · " + missing.map(platform => platform === "ios" ? "iOS" : "Android").join(", ") : "미게시"}</p>
@@ -1426,6 +1428,7 @@ export default function AdminAssetsClient({ initialData }: {
                 <select aria-label="시스템 템플릿 연결 필터" value={usageFilter} onChange={(event) => setUsageFilter(event.currentTarget.value as typeof usageFilter)} className="h-10 rounded-lg border border-tt-line bg-white px-3">
                   <option value="all">전체</option><option value="linked" disabled={!usageIndex || Boolean(usageError)}>템플릿 연결</option>
                   <option value="unlinked" disabled={!usageIndex?.complete || Boolean(usageError) || Boolean(usageIndex?.unknownReferences)}>미연결</option><option value="unknown" disabled={!usageIndex || Boolean(usageError)}>확인 필요</option>
+                  <option value="hidden">비공개</option>
                   <option value="missing">미리보기 미게시</option>
                 </select>
                 <span className="text-xs">표시 {filteredAssets.length} / 전체 {total}</span>

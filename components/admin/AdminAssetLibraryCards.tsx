@@ -29,6 +29,7 @@ export function AdminAssetCard({ asset, selected, count, onEdit, disabled }: {
       <div className="size-full bg-contain bg-center bg-no-repeat" style={{ backgroundImage: url ? "url(" + url + ")" : undefined }} />
     </div>
     <div className="px-3 py-2">
+      {asset.enabled === false && <span className="absolute left-2 top-2 rounded-md bg-slate-800 px-2 py-1 text-xs font-bold text-white">비공개</span>}
       <strong className="block truncate text-sm">{asset.title}</strong>
       <div className="mt-1 flex items-center justify-between text-xs text-tt-ink-muted">
         <span id={"usage-" + asset.id}>{count === undefined ? "연결 확인 필요" : "템플릿 " + count + "개"}</span>

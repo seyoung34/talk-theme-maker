@@ -95,7 +95,7 @@ export async function listAdminAssetLibrary(options: Partial<AssetListQuery> & {
   return payload;
 }
 
-/** 편집기 피커가 쓰는 추천 목록. 등록된 후보는 kind/target 규칙으로만 추천한다. */
+/** 편집기 피커가 쓰는 추천 목록. 공개된 후보에 kind/target 규칙을 적용한다. */
 export async function listRecommendedAssetCandidatePage(options: Required<Pick<AdminAssetListOptions, "platform" | "assetKind">> & AdminAssetListOptions): Promise<AdminAssetPage> {
   const params = new URLSearchParams({
     platform: options.platform,

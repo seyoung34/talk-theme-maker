@@ -36,6 +36,7 @@ function listItem(overrides: Partial<AdminAssetListItem> = {}): AdminAssetListIt
   return {
     id: "a",
     title: "가",
+    enabled: true,
     slotRole: "main_background",
     platform: "all",
     createdAt: 0,

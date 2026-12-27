@@ -51,6 +51,8 @@ export function args(argv) {
     tokens: true,
     options: {
       apply: flag,
+      hidden: flag,
+      public: flag,
       "dry-run": flag,
       json: flag,
       "confirm-prod": value,
@@ -62,7 +64,7 @@ export function args(argv) {
   const used = tokens.filter((t) => t.kind === "option").map((t) => t.name);
   check(new Set(used).size === used.length);
   const command = p[0] === "asset" ? p[1] : p[0] === "whoami" ? "whoami" : "";
-  const write = ["import", "republish"].includes(command);
+  const write = ["import", "republish", "visibility"].includes(command);
   check(write || command === "list" || command === "whoami");
   check(p.length === (write ? 3 : command === "list" ? 2 : 1));
   check(!(v.apply && v["dry-run"]) && (!v.apply || write));
@@ -77,6 +79,14 @@ export function args(argv) {
     v["confirm-prod"] === undefined ||
       (v.apply && /^[a-z0-9]+$/.test(v["confirm-prod"])),
   );
+  if (command === "visibility") {
+    check(!!v.hidden !== !!v.public, "choose --hidden or --public");
+    const ids = p[2].toLowerCase().split(",");
+    check(ids.every(id => /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)));
+    check(new Set(ids).size === ids.length, "duplicate asset ID");
+    return { ...v, command, ids, apply: !!v.apply };
+  }
+  check(!v.hidden && !v.public);
   if (command === "republish") check(keyPattern.test(p[2]));
   return { ...v, command, input: p[2], apply: !!v.apply };
 }
@@ -185,6 +195,7 @@ export async function manifest(file, only) {
         a.title.trim().length <= 100,
       "invalid title",
     );
+    check(a.enabled === undefined || typeof a.enabled === "boolean", "invalid enabled");
     const source = path.resolve(path.dirname(file), a.file);
     check(
       /\.png$/i.test(source) &&
@@ -206,6 +217,7 @@ export async function manifest(file, only) {
       slotRole: a.role,
       platform: a.platform,
       assetKind: a.asset_kind,
+      ...(a.enabled === undefined ? {} : { enabled: a.enabled }),
       title: a.title,
       tags: [],
       fileName: path.basename(source),
@@ -232,6 +244,18 @@ export async function manifest(file, only) {
   );
   return items;
 }
+// Resolve after the remote read so the journal fingerprint stays tied to the manifest.
+export function resolveImportVisibility(item, current) {
+  if (!current || item.input.enabled !== undefined) return item;
+  const { enabled } = current.row;
+  check(typeof enabled === "boolean", "missing asset visibility");
+  return {
+    ...item,
+    input: { ...item.input, enabled },
+    payload: { ...item.payload, asset: { ...item.payload.asset, enabled } },
+  };
+}
+
 export function plan(item, current, resume = false) {
   if (!current) return "create";
   const { asset, targets, bubbleSpec } = item.payload;
@@ -258,4 +282,20 @@ export function publicationError(pub, ref) {
     return `catalog publishing skipped: ${pub.reason || "unknown"}`;
   if (pub.postCommitError || pub.previewsSkipped)
     return "incomplete publication or post-commit read";
+}
+
+export async function visibility(item, apply, call, journal) {
+  const { id, input } = item;
+  const current = await call("readVisibility", id);
+  check(current && typeof current.enabled === "boolean", "asset not found");
+  const result = {
+    id, title: current.title, before: current.enabled, after: input.enabled,
+    action: current.enabled === input.enabled ? "skip" : "update",
+  };
+  if (apply && result.action === "update") {
+    journal.backup(id, current);
+    journal.record({ ...result, stage: "before-write" });
+    await call("writeVisibility", { id, enabled: input.enabled });
+  }
+  return result;
 }

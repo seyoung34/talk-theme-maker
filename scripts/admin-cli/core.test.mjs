@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,8 +12,10 @@ import {
   manifest,
   plan,
   publicationError,
+  resolveImportVisibility,
   target,
   uuid,
+  visibility,
 } from "./core.mjs";
 
 const assets = JSON.parse(
@@ -131,6 +133,16 @@ describe("admin CLI", () => {
       current.row.asset_object_id = "linked";
       expect(plan(item, current)).toBe("skip");
       expect(plan(item, current, true)).toBe("republish");
+      const hidden = { ...current, row: { ...current.row, enabled: false } };
+      const resolved = resolveImportVisibility(item, hidden);
+      expect(plan(resolved, hidden)).toBe("skip");
+      expect(plan(resolved, { ...hidden, sha: "changed" })).toBe("update");
+      expect(resolved.input.enabled).toBe(false);
+      expect(item.input.enabled).toBeUndefined();
+      const [explicit] = await load({ ...a, enabled: true });
+      expect(plan(resolveImportVisibility(explicit, hidden), hidden)).toBe("update");
+      const [privateItem] = await load({ ...a, enabled: false });
+      expect(plan(resolveImportVisibility(privateItem, current), current)).toBe("update");
       expect(plan(item, { ...current, sha: "different" })).toBe("update");
       current.row.title = "changed";
       expect(plan(item, current)).toBe("update");
@@ -140,6 +152,7 @@ describe("admin CLI", () => {
         { title: "a".repeat(101) },
         { role: "unknown" },
         { stretch: null },
+        { enabled: "false" },
       ])
         await expect(load({ ...a, ...invalid })).rejects.toThrow();
       writeFileSync(path.join(dir, a.file), "invalid");
@@ -147,5 +160,42 @@ describe("admin CLI", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("asset visibility", () => {
+  const id = uuid("sample");
+  const cmd = ["asset", "visibility", id];
+  const item = { id, input: { enabled: false } };
+  const current = { id, title: "Sample", enabled: true };
+  it("requires a single action, unique UUIDs and confirmed remote writes", () => {
+    const ref = "abcdefghijklmnopqrst";
+    const url = "https://" + ref + ".supabase.co";
+    expect(() => args(cmd)).toThrow();
+    expect(() => args([...cmd, "--hidden", "--public"])).toThrow();
+    expect(() => args(["asset", "visibility", id + "," + id, "--hidden"])).toThrow();
+    expect(() => args(["asset", "visibility", "bad", "--hidden"])).toThrow();
+    const apply = [...cmd, "--public", "--apply"];
+    expect(() => target(url, args(apply))).toThrow("confirmation");
+    expect(() => target(url, args([...apply, "--confirm-prod", "wrong"]))).toThrow();
+    expect(target(url, args([...apply, "--confirm-prod", ref])).ref).toBe(ref);
+  });
+  it("previews, journals writes, skips matching rows and propagates errors", async () => {
+    const call = vi.fn().mockResolvedValue(current);
+    const journal = { record: vi.fn(), backup: vi.fn() };
+    const result = await visibility(item, args([...cmd, "--hidden"]).apply, call, journal);
+    expect(result).toEqual({ id, title: "Sample", before: true, after: false, action: "update" });
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(journal.record).not.toHaveBeenCalled();
+    await visibility(item, true, call, journal);
+    expect(journal.record).toHaveBeenCalledWith({ ...result, stage: "before-write" });
+    expect(call).toHaveBeenLastCalledWith("writeVisibility", { id, enabled: false });
+    call.mockResolvedValueOnce({ ...current, enabled: false });
+    expect((await visibility(item, true, call, journal)).action).toBe("skip");
+    expect(call).toHaveBeenCalledTimes(4);
+    call.mockResolvedValueOnce(null);
+    await expect(visibility(item, true, call, journal)).rejects.toThrow("asset not found");
+    call.mockResolvedValueOnce(current).mockRejectedValueOnce(new Error("failed"));
+    await expect(visibility(item, true, call, journal)).rejects.toThrow("failed");
   });
 });

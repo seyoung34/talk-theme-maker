@@ -14,7 +14,9 @@ import {
   manifest,
   plan,
   publicationError,
+  resolveImportVisibility,
   uuid,
+  visibility,
 } from "./core.mjs";
 import { config, run } from "./runner.mjs";
 import { resumeJournal } from "./journal.mjs";
@@ -87,10 +89,13 @@ async function processItems(options, items, ref, call) {
     async ({ runId, record, backup, done }) => {
       const results = [];
       for (const item of items) {
-        const { key, id, input } = item;
+        const { key, id } = item;
+        let input = item.input;
         const result = { key, id };
         try {
           if (done.has(id)) result.action = "completed";
+          else if (options.command === "visibility")
+            Object.assign(result, await visibility(item, options.apply, call, { record, backup }));
           else if (!call)
             result.action = "upsert (offline, remote state unknown)";
           else {
@@ -122,7 +127,9 @@ async function processItems(options, items, ref, call) {
                       .some(Boolean)),
                 "unsupported variants or design",
               );
-              result.action = plan(item, current, options.resume);
+              const resolved = resolveImportVisibility(item, current);
+              input = resolved.input;
+              result.action = plan(resolved, current, options.resume);
             }
             if (options.apply && result.action !== "skip") {
               const retry = result.action === "republish";
@@ -189,6 +196,8 @@ async function main() {
   }
   const options = args(argv);
   let items;
+  if (options.command === "visibility")
+    items = options.ids.map(id => ({ id, input: { enabled: !!options.public } }));
   if (options.command === "import")
     items = await manifest(options.input, options.only);
   if (options.command === "republish") {

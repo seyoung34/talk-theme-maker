@@ -40,3 +40,17 @@ With `--apply`, a failed template does not stop the remaining ones. The report l
 Upsert supports offline validation without login fields. The dark asset set has 28 Android and 16 iOS images. Android bubbles are uploaded as plain PNGs: a sibling nine-patch only supplies the markers, and export rebuilds the `.9.png`. Roles present on both platforms are uploaded as one file with one name and the same bubble values (square images of different sizes use the larger one), and the upsert plan reports what would still differ in `roleMerge`. For a standalone Android bubble PNG supply `platforms.android.markers[slotId]` with top, bottom, left and right ranges (one-based, exclusive end). All 44 Android and 41 iOS color slots are required for a two-platform import.
 
 Template backups under `%LOCALAPPDATA%/talktheme-admin/backups` contain the bundle and variant rows. Restore only trusted backups for the same project and existing IDs. It restores metadata and references, so keep the referenced Storage files. Template saves and preview regeneration through this CLI retain previous files for recovery. Concurrent web changes can still conflict between requests.
+
+### Recommendation visibility
+
+On import, omitting `enabled` preserves the current visibility of existing assets, including when their files change. New assets default to public. Set `enabled` explicitly to a JSON boolean to override visibility.
+
+Run with admin credentials, including for dry runs. Use comma-separated asset UUIDs and exactly one visibility flag.
+
+```sh
+node scripts/admin-cli/index.mjs asset visibility <id1,id2,...> --hidden --json
+node scripts/admin-cli/index.mjs asset visibility <id1,id2,...> --hidden --apply --confirm-prod <ref>
+node scripts/admin-cli/index.mjs asset visibility <id1,id2,...> --public --dry-run
+```
+
+Review each title and the before/after enabled values before applying. Matching rows are skipped. Only recommendation visibility changes. Existing template references, signed access and exports remain available. Cached picker results can persist until expiry. The usual apply lock, journal, resume and exit codes apply.

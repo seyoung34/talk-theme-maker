@@ -379,7 +379,7 @@ describe("admin asset paste", () => {
     render(<AdminAssetsClient />);
     fireEvent.click(screen.getByRole("button", { name: `${asset.title} 에셋 상세 보기` }));
     await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
-    expect(screen.getByText("Linked")).toBeInTheDocument();
+    expect(await screen.findByText("Linked")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `${asset.title} 에셋 상세 보기` })).toHaveAccessibleDescription("템플릿 1개");
     expect(screen.queryByRole("button", { name: /템플릿 열기/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "이 이미지로 새 후보 만들기" })).not.toBeInTheDocument();

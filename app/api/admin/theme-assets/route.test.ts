@@ -400,6 +400,13 @@ describe("GET /api/admin/theme-assets", () => {
     expect(unlinked.items).toEqual([]);
   });
 
+  it("비공개 필터는 페이지 조회 전에 enabled=false로 제한하고 카드에 상태를 전달한다", async () => {
+    const GET = await load([[row(assetId, { enabled: false })]]);
+    const payload = await (await GET(request("assetKind=background&filter=hidden"))).json();
+    expect(assetFilters).toContainEqual({ column: "enabled", value: false });
+    expect(payload.items[0]).toMatchObject({ id: assetId, enabled: false });
+  });
+
   it("기존 enabled 값과 무관하게 등록된 후보를 모두 읽는다", async () => {
     const GET = await load([[row(assetId, { enabled: false })]]);
     await GET(request("assetKind=background"));
