@@ -183,6 +183,7 @@ describe("GET /api/admin/theme-assets", () => {
     const payload = await (await GET(request("assetKind=bubble"))).json();
 
     expect(payload.items[0].catalogRegistered).toBe(false);
+    expect(payload.items[0].missingPlatforms).toEqual(["ios"]);
   });
 
   /**

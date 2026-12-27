@@ -67,7 +67,7 @@ export async function readAdminAssetList(assetKind: string): Promise<AdminAssetL
     return toAdminAssetListItem(candidate, {
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       ...(thumbnailUrl ? {} : { previewUrl: signedUrls.get(candidate.storagePath) }),
-      ...(catalogIndex ? { catalogRegistered: isFullyRegistered(candidate, catalogIndex) } : {}),
+      ...(catalogIndex ? catalogStatus(candidate, catalogIndex) : {}),
     });
   });
   
@@ -150,19 +150,19 @@ async function readActiveCatalogRows(
  * 부모 canonical이 없는 빌더 후보는 정상 상태다. 그래서 부모를 항상 요구하지 않고, 전용본이
  * 없는 플랫폼에 대해서만 본다.
  */
-function isFullyRegistered(asset: AdminAssetCandidate, index: CatalogRowIndex): boolean {
+function catalogStatus(asset: AdminAssetCandidate, index: CatalogRowIndex) {
   // 행은 **자기 논리 에셋 안에서만** 센다. 행 id로만 찾으면 다른 에셋의 행이 포인터가 같다는
   // 이유로 잡힐 수 있다.
   const byRowId = index.get(adminLogicalAssetId(asset.id));
-  if (!byRowId) return false;
 
-  return requiredPlatforms(asset).every((platform) => {
+  const missingPlatforms = requiredPlatforms(asset).filter((platform) => {
     const variant = (asset.variants ?? []).find((item) => item.platform === platform);
-    if (variant) return Boolean(variant.assetObjectId && byRowId.get(variant.assetObjectId) === platform);
-    if (!asset.assetObjectId) return false;
+    if (variant) return !(variant.assetObjectId && byRowId?.get(variant.assetObjectId) === platform);
+    if (!asset.assetObjectId || !byRowId) return true;
     const variantKey = byRowId.get(asset.assetObjectId);
-    return variantKey === canonicalVariantKey || variantKey === platform;
+    return variantKey !== canonicalVariantKey && variantKey !== platform;
   });
+  return { catalogRegistered: !missingPlatforms.length, missingPlatforms };
 }
 
 /**

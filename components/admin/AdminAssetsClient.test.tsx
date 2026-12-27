@@ -12,22 +12,23 @@ import { defaultImageEditState } from "@/lib/theme/imageEdit";
 import type { BubbleBuilderEditor } from "@/components/editor/BubbleBuilderDialog";
 import { createBubbleFamilyDesignSpec, type GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn(), save: vi.fn(), source: vi.fn(), generate: vi.fn(), bubbleProps: null as ComponentProps<typeof MobileBubbleEditor> | null, builderProps: null as ComponentProps<typeof BubbleBuilderEditor> | null, builderDirty: false, builderBusy: false, builderRequestClose: vi.fn() }));
+const mocks = vi.hoisted(() => ({ publish: vi.fn(), builderSave: vi.fn(), get: vi.fn(), update: vi.fn(), save: vi.fn(), source: vi.fn(), generate: vi.fn(), bubbleProps: null as ComponentProps<typeof MobileBubbleEditor> | null, builderProps: null as ComponentProps<typeof BubbleBuilderEditor> | null, builderDirty: false, builderBusy: false, builderRequestClose: vi.fn() }));
 vi.mock("@/lib/theme/bubbleBuilder", async (original) => ({ ...await original<typeof import("@/lib/theme/bubbleBuilder")>(), generateBubbleAsset: mocks.generate }));
 vi.mock("@/lib/theme/adminAssets", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/theme/adminAssets")>(),
   getAdminAssetCandidate: mocks.get,
   updateAdminAssetCandidate: mocks.update,
   saveAdminAssetCandidate: mocks.save,
+  saveAdminBubbleBuilderCandidate: mocks.builderSave,
   adminAssetToFile: mocks.source,
 }));
 vi.mock("@/lib/theme/assetCatalog/shadowPublishClient", () => ({
-  shadowPublishThemeAsset: vi.fn(), whenShadowPublishesSettle: vi.fn(async () => undefined),
+  shadowPublishThemeAsset: mocks.publish, whenShadowPublishesSettle: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/theme/adminAssetUsage", async (original) => ({ ...await original<typeof import("@/lib/theme/adminAssetUsage")>(), fetchAdminAssetUsageIndex: vi.fn(async () => ({ byAssetId: {}, complete: true, unknownReferences: 0, checkedAt: new Date().toISOString() })) }));
 vi.mock("@/components/admin/hooks/useAdminAssetLibrary", () => ({
   useAdminAssetLibrary: () => ({
-    assets: [toAdminAssetListItem(asset)], visibleAssets: [toAdminAssetListItem(asset)],
+    assets: [toAdminAssetListItem(asset, { catalogRegistered: false, missingPlatforms: ["ios"] })], visibleAssets: [toAdminAssetListItem(asset)],
     setAssets: vi.fn(), truncated: false, isLoading: false,
     search: "", setSearch: vi.fn(), sort: "created", setSort: vi.fn(),
     sortDirection: "desc", setSortDirection: vi.fn(), refresh: vi.fn(),
@@ -73,7 +74,118 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+async function applyGeneratedBubble() {
+  const generated: GeneratedBubbleDesign = { spec: createBubbleFamilyDesignSpec("me"), asset: { platform: "android", role: "bubble_me_1", variant: "first", file: image("generated.png"), ...createDefaultBubbleAdjustment({ width: 80, height: 60 }) }, warnings: [] };
+  mocks.generate.mockImplementation(async ({ platform }) => ({ ...generated, asset: { ...generated.asset, platform } }));
+  await act(async () => { await mocks.builderProps!.onApply!(generated, {}); });
+}
+
 describe("admin asset paste", () => {
+  it("reuses the committed builder id after the first detail read fails", async () => {
+    mocks.builderSave.mockImplementationOnce(async (_, committed) => {
+      committed("builder-id");
+      throw new Error("detail read failed");
+    }).mockResolvedValueOnce({ ...asset, id: "builder-id" });
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
+    fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
+    await applyGeneratedBubble();
+    fireEvent.click(screen.getByRole("button", { name: "빌더 후보 저장" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "빌더 후보 재시도" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    await screen.findByText("관리 후보를 추가했습니다.");
+    expect(mocks.builderSave.mock.calls.map(([input]) => input.id)).toEqual([undefined, "builder-id"]);
+  });
+
+  it("locks adjustment and builder entry for a committed upload awaiting verification", async () => {
+    mocks.save.mockImplementationOnce(async (_, committed) => {
+      committed("saved-bubble", Promise.resolve({ status: "disabled" }));
+      throw new Error("상세 조회 오류");
+    });
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    paste([image("bubble.png")]);
+    fireEvent.click(screen.getByRole("button", { name: "중앙에서 조정" }));
+    fireEvent.click(screen.getByRole("button", { name: "관리 후보 저장" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    await screen.findByText("상세 조회 오류");
+    expect(screen.getByRole("button", { name: "말풍선 빌더 열기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "중앙에서 조정" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "말풍선 편집 화면 보기" })).toBeNull();
+    expect(screen.getByRole("button", { name: "남은 항목 재시도" })).toBeEnabled();
+  });
+
+  it("moves focus into the drawer and restores each trigger on close", async () => {
+    render(<AdminAssetsClient />);
+    const add = screen.getByRole("button", { name: "+ 에셋 등록" });
+    add.focus();
+    fireEvent.click(add);
+    expect(screen.getByRole("complementary", { name: "에셋 등록 패널" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "패널 닫기" })).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(add).toHaveFocus();
+    const card = screen.getByRole("button", { name: /에셋 상세 보기/ });
+    card.focus();
+    fireEvent.click(card);
+    await screen.findByRole("complementary", { name: "에셋 상세 및 수정" });
+    const close = screen.getByRole("button", { name: "패널 닫기" });
+    expect(close).toHaveFocus();
+    fireEvent.click(close);
+    expect(card).toHaveFocus();
+  });
+
+  it("keeps the file rejection reason visible beyond the normal notice timeout", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<AdminAssetsClient />);
+      fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
+      const oversized = image("large.png");
+      Object.defineProperty(oversized, "size", { value: 20 * 1024 * 1024 + 1 });
+      fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [oversized] } });
+      act(() => { vi.advanceTimersByTime(4000); });
+      expect(screen.getByText(/large.png.*20 MiB/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rechecks a committed id without uploading successful or uncertain files again", async () => {
+    const { container } = render(<AdminAssetsClient />);
+    expect(container.querySelector("aside")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [image("one.png"), image("two.png")] } });
+    fireEvent.change(screen.getByLabelText("two.png 후보 이름"), { target: { value: "second" } });
+    mocks.save.mockImplementationOnce(async (_, committed) => {
+      committed("existing", Promise.resolve({ status: "disabled" }));
+      throw new Error("detail failed");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "2개 후보 저장" }));
+    fireEvent.click(await screen.findByRole("button", { name: "2개 저장하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "남은 항목 재시도" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("existing"));
+    expect(mocks.save.mock.calls.map(([input]) => input.title)).toEqual(["one", "second"]);
+  });
+
+  it("preserves the exact role, OS and priority when regenerating a bubble", async () => {
+    const targets = [{ platform: "ios", slotRole: "bubble_me_2", targetKind: "exact_role", priority: 17, enabled: true }];
+    const original = { ...asset, slotRole: "bubble_me_2", platform: "ios", targets };
+    mocks.get.mockResolvedValue(original);
+    mocks.builderSave.mockResolvedValue(original);
+    vi.stubGlobal("confirm", () => true);
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
+    await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
+    await applyGeneratedBubble();
+    fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    expect(mocks.builderSave).toHaveBeenCalledWith(expect.objectContaining({ targets, slotRole: original.slotRole }));
+  });
+
   it("shows the seeded library while usage loads through its separate API", () => {
     vi.mocked(fetchAdminAssetUsageIndex).mockImplementation(() => new Promise(() => {}));
     render(<AdminAssetsClient initialData={{ ok: true, value: { items: [toAdminAssetListItem(asset)], truncated: false } }} />);
@@ -83,7 +195,8 @@ describe("admin asset paste", () => {
   });
   it.each(["select", "drop"] as const)("protects a new adjusted bubble before replacing it via %s", async (method) => {
     const { container } = render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     const input = container.querySelector('input[type="file"]')!;
     const first = image("first.png");
     const second = image("second.png");
@@ -110,7 +223,8 @@ describe("admin asset paste", () => {
   });
   it("defers central adjustment until the dirty builder close is confirmed", () => {
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
     mocks.builderDirty = true;
     fireEvent.click(screen.getByRole("button", { name: "중앙에서 조정" }));
@@ -126,7 +240,8 @@ describe("admin asset paste", () => {
   });
   it("uses the newly applied builder dimensions for deferred central adjustment", async () => {
     const { container } = render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [image("old.png")] } });
     await screen.findByText("자동 분석: 80x60");
     fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
@@ -151,7 +266,8 @@ describe("admin asset paste", () => {
   });
   it("delegates paste to the decoration builder instead of replacing the candidate", () => {
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
     paste([image("decoration.png")]);
     expect(screen.queryByRole("button", { name: "decoration.png 제거" })).not.toBeInTheDocument();
@@ -159,27 +275,29 @@ describe("admin asset paste", () => {
   });
   it("does not revive an external transition after builder close was cancelled", () => {
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
     mocks.builderDirty = true;
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "icon" } });
+    fireEvent.click(screen.getByRole("button", { name: "아이콘", hidden: true }));
     expect(mocks.builderRequestClose).toHaveBeenCalledTimes(1);
     act(() => mocks.builderProps!.onCloseCancelled?.());
     act(() => mocks.builderProps!.onClose?.());
-    expect(screen.getByLabelText("에셋 분류")).toHaveValue("bubble");
+    expect(screen.getByRole("button", { name: "말풍선", hidden: true })).toHaveAttribute("aria-pressed", "true");
   });
   it("blocks source transitions and saving while builder work is pending", () => {
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
     mocks.builderBusy = true;
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "icon" } });
-    expect(screen.getByLabelText("에셋 분류")).toHaveValue("bubble");
+    fireEvent.click(screen.getByRole("button", { name: "아이콘", hidden: true }));
+    expect(screen.getByRole("button", { name: "말풍선", hidden: true })).toHaveAttribute("aria-pressed", "true");
     expect(mocks.save).not.toHaveBeenCalled();
   });
   it("does not count passive preview initialization as dirty or rebase edits on remount", async () => {
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
     fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
     await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
     const geometry = centeredBubbleGeometry(80, 60);
@@ -192,14 +310,14 @@ describe("admin asset paste", () => {
     act(() => mocks.bubbleProps!.onPreviewChange?.({ ...bubbleGeometryToLegacyEdit(changed, 80, 60), flipX: false, isInitial: false }));
     expect(screen.getByRole("button", { name: "변경 저장" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "말풍선 후보 라이브러리 보기" }));
-    fireEvent.click(screen.getByRole("button", { name: "말풍선 편집 화면 보기" }));
+    fireEvent.click(screen.getByRole("button", { name: "중앙에서 조정" }));
     act(() => mocks.bubbleProps!.onPreviewChange?.({ ...bubbleGeometryToLegacyEdit(changed, 80, 60), flipX: false, isInitial: true }));
     fireEvent.click(screen.getAllByRole("button", { name: "새 후보" })[0]);
     expect(await screen.findByRole("button", { name: "계속 편집" })).toBeInTheDocument();
   });
   it("stores transformed artwork as a new candidate instead of losing its bytes in metadata update", async () => {
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
     fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
     await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
     const geometry = centeredBubbleGeometry(80, 60);
@@ -222,13 +340,45 @@ describe("admin asset paste", () => {
     expect(screen.getByRole("button", { name: "변경 저장" })).toBeDisabled();
     expect(mocks.update).not.toHaveBeenCalled();
   });
+  it("saves only the changed title without a second confirmation", async () => {
+    mocks.update.mockResolvedValue({ ...asset, title: "New" });
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
+    const input = await screen.findByLabelText("후보 이름");
+    await waitFor(() => expect(input).toBeEnabled());
+    expect(input).toHaveAttribute("maxlength", "100");
+    fireEvent.change(input, { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(asset.id, { title: "New" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("republishes only the missing iOS source even if its signed URL is unavailable", async () => {
+    mocks.get.mockResolvedValue({ ...asset, previewUrl: "/parent.png", variants: [
+      { platform: "ios", fileName: "ios.png", mimeType: "image/png", storagePath: "ios.png" },
+    ] });
+    mocks.publish.mockResolvedValue({ status: "disabled" });
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
+    const retry = await screen.findByRole("button", { name: "누락 미리보기 재게시" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    fireEvent.click(retry);
+    await screen.findByText(/게시 비활성/);
+    expect(mocks.source).toHaveBeenLastCalledWith(expect.objectContaining({ storagePath: "ios.png", previewUrl: undefined }));
+    expect(mocks.publish).toHaveBeenCalledTimes(1);
+    expect(mocks.publish).toHaveBeenCalledWith(expect.objectContaining({ sourceId: asset.id, variantKey: "ios" }));
+    mocks.publish.mockResolvedValueOnce({ status: "skipped", reason: "HTTP 503" });
+    fireEvent.click(retry);
+    await screen.findByText(/게시 실패.*HTTP 503/);
+  });
+
   it("opens linked information from the full card without extra actions", async () => {
     vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValueOnce({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [{ id: "variant", platform: "ios", slots: ["slot"], appliedSlots: [] }] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" });
     render(<AdminAssetsClient />);
     fireEvent.click(screen.getByRole("button", { name: `${asset.title} 에셋 상세 보기` }));
     await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
     expect(screen.getByText("Linked")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: `${asset.title} 에셋 상세 보기` })).toHaveAccessibleDescription("연결 있음");
+    expect(screen.getByRole("button", { name: `${asset.title} 에셋 상세 보기` })).toHaveAccessibleDescription("템플릿 1개");
     expect(screen.queryByRole("button", { name: /템플릿 열기/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "이 이미지로 새 후보 만들기" })).not.toBeInTheDocument();
   });
@@ -236,7 +386,7 @@ describe("admin asset paste", () => {
     let resolveSource!: (value: File) => void;
     mocks.source.mockReturnValue(new Promise<File>((resolve) => { resolveSource = resolve; }));
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
     fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
     await screen.findByRole("button", { name: "원본 다시 조회" });
     expect(screen.getByLabelText("후보 이름")).toBeDisabled();
@@ -300,7 +450,7 @@ describe("admin asset paste", () => {
     paste([image("replacement.png")]);
     fireEvent.click(await screen.findByRole("button", { name: "저장 후 이동" }));
     await waitFor(() => expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole("button", { name: /에셋 상세 보기/ })).toHaveAccessibleDescription("연결 있음");
+    expect(screen.getByRole("button", { name: /에셋 상세 보기/ })).toHaveAccessibleDescription("템플릿 1개");
     expect(screen.queryByText("연결 조회 중 · 전체 후보 표시 중")).not.toBeInTheDocument();
   });
   it("forces a usage refresh right after deleting", async () => {
@@ -333,7 +483,8 @@ describe("admin asset paste", () => {
     let resolveDetail!: (value: AdminAssetCandidate) => void;
     mocks.get.mockReturnValue(new Promise<AdminAssetCandidate>((resolve) => { resolveDetail = resolve; }));
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.click(screen.getAllByRole("button", { name: /에셋 상세 보기/ })[0]);
     await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(1));
     paste([image("pasted.png")]);
@@ -347,7 +498,8 @@ describe("admin asset paste", () => {
     let resolveSource!: (value: File) => void;
     mocks.source.mockReturnValue(new Promise<File>((resolve) => { resolveSource = resolve; }));
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.click(screen.getAllByRole("button", { name: /에셋 상세 보기/ })[0]);
     await waitFor(() => expect(mocks.source).toHaveBeenCalledTimes(2));
     paste([image("pasted.png")]);
@@ -359,7 +511,8 @@ describe("admin asset paste", () => {
 
   it("saves a pasted image as a new candidate rather than clearing the edited bubble", async () => {
     render(<AdminAssetsClient />);
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.click(screen.getAllByRole("button", { name: /에셋 상세 보기/ })[0]);
     await waitFor(() => expect(screen.getAllByText("편집 중 · Existing bubble").length).toBeGreaterThan(0));
     await waitFor(() => expect(mocks.source).toHaveBeenCalledTimes(2));
@@ -376,6 +529,7 @@ describe("admin asset paste", () => {
 
   it("replaces the new candidate queue with the first valid clipboard image", async () => {
     const { container } = render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     const input = container.querySelector('input[type="file"]')!;
     fireEvent.change(input, { target: { files: [image("first.png")] } });
     fireEvent.change(input, { target: { files: [image("second.png")] } });
@@ -427,7 +581,8 @@ describe("admin console sidebar navigation from the asset workspace", () => {
 
   it("blocks the sidebar while builder work is pending", () => {
     const guard = renderInShell();
-    fireEvent.change(screen.getByLabelText("에셋 분류"), { target: { value: "bubble" } });
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
     fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
     mocks.builderBusy = true;
     let blocked = false;
