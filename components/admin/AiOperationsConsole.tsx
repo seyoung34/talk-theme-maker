@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import AiUsageDashboard from "./AiUsageDashboard";
 import {
   aiJobFilters,
   aiSettingNumbers,
@@ -72,12 +73,62 @@ export default function AiOperationsConsole() {
     setJobs(body.jobs);
   }
   return (
-    <div className="space-y-6 text-[var(--color-on-surface)]">
-      <p role="status" aria-live="polite" className="text-sm">
+    <div className="min-w-0 space-y-4 text-[var(--color-on-surface)]">
+      <AiUsageDashboard
+        cap={expected?.daily_cost_usd}
+        control={
+          <button
+            role="switch"
+            aria-label="AI 접수"
+            aria-checked={!!expected?.enabled}
+            className="flex items-center gap-2 rounded-full border border-neutral-300 px-3 py-2 font-semibold disabled:opacity-50"
+            disabled={!expected || busy}
+            onClick={() =>
+              expected &&
+              run(async () => {
+                const body = await api("settings", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    expected,
+                    settings: { ...expected, enabled: !expected.enabled },
+                  }),
+                });
+                setExpected(body.settings);
+                setSettings(
+                  (current) =>
+                    current && { ...current, enabled: body.settings.enabled },
+                );
+                setMessage(
+                  body.settings.enabled
+                    ? "새 접수를 재개했습니다."
+                    : "새 접수를 중단했습니다. 진행 중인 작업은 계속됩니다.",
+                );
+              })
+            }
+          >
+            <span
+              className={
+                expected?.enabled
+                  ? "rounded-full bg-black p-1 pl-4"
+                  : "rounded-full bg-neutral-400 p-1 pr-4"
+              }
+            >
+              <span className="block size-3 rounded-full bg-white" />
+            </span>
+            {!expected
+              ? "접수 상태 확인 중"
+              : expected.enabled
+                ? "AI 접수 중단"
+                : "AI 접수 재개"}
+          </button>
+        }
+      />
+      <p role="status" aria-live="polite" className="text-sm empty:hidden">
         {message}
       </p>
-      <section className={section} aria-label="AI 설정">
-        <h2 className="text-lg font-semibold">생성 접수 제어</h2>
+      <details className={section}>
+        <summary className="cursor-pointer font-semibold">고급 설정</summary>
         <p className="text-sm text-[var(--color-on-surface-variant)]">
           킬 스위치는 새 생성·수정 접수를 막습니다. 진행 중인 엔진 작업은
           계속됩니다. 일일 기준은 한국 시간이며 비용 상한은 관측된 비용
@@ -116,17 +167,6 @@ export default function AiOperationsConsole() {
             }}
             className="space-y-4"
           >
-            <label className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                checked={!settings.enabled}
-                disabled={busy}
-                onChange={(e) =>
-                  setSettings({ ...settings, enabled: !e.target.checked })
-                }
-              />
-              킬 스위치 — 새 접수 중단
-            </label>
             <label className="flex min-h-11 items-center gap-3">
               <input
                 type="checkbox"
@@ -196,9 +236,11 @@ export default function AiOperationsConsole() {
             </div>
           </form>
         )}
-      </section>
-      <section className={section} aria-label="AI 작업">
-        <h2 className="text-lg font-semibold">최근 AI 작업</h2>
+      </details>
+      <details className={section}>
+        <summary className="cursor-pointer font-semibold">
+          문제 작업 조회
+        </summary>
         <form
           className="flex flex-wrap gap-3"
           onSubmit={(e) => {
@@ -306,65 +348,68 @@ export default function AiOperationsConsole() {
             <p className="py-4 text-sm">표시할 작업이 없습니다.</p>
           )
         )}
-      </section>
-      {target && (
-        <section className={section} aria-label="삭제 확인">
-          <h2 className="text-lg font-semibold">엔진 데이터 영구 삭제</h2>
-          <p className="break-all text-sm">
-            소유자 {target.user_id}의 작업 {target.id} 및 수정 작업 결과를
-            삭제합니다.
-          </p>
-          <label className="grid gap-2 text-sm">
-            작업 ID를 입력해 주세요
-            <input
-              className={input}
-              value={confirmation}
-              disabled={busy}
-              onChange={(e) => setConfirmation(e.target.value)}
-            />
-          </label>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={checked}
-              disabled={busy}
-              onChange={(e) => setChecked(e.target.checked)}
-            />
-            소유자와 삭제 범위를 확인했으며 복구할 수 없음을 이해합니다.
-          </label>
-          <div className="flex gap-3">
-            <button
-              className={input}
-              disabled={busy || !checked || confirmation !== target.id}
-              onClick={() =>
-                run(async () => {
-                  await api(`jobs/${target.id}`, {
-                    method: "DELETE",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      confirmed: true,
-                      confirmJobId: confirmation,
-                      confirmOwnerRef: target.user_id,
-                    }),
-                  });
-                  setTarget(null);
-                  await loadJobs();
-                  setMessage("엔진 데이터 삭제를 확인했습니다.");
-                })
-              }
-            >
-              영구 삭제
-            </button>
-            <button
-              className={input}
-              disabled={busy}
-              onClick={() => setTarget(null)}
-            >
-              취소
-            </button>
-          </div>
-        </section>
-      )}
+        {target && (
+          <section
+            className="space-y-4 rounded-xl border border-red-300 p-4 text-red-900"
+            aria-label="삭제 확인"
+          >
+            <h2 className="text-lg font-semibold">엔진 데이터 영구 삭제</h2>
+            <p className="break-all text-sm">
+              소유자 {target.user_id}의 작업 {target.id} 및 수정 작업 결과를
+              삭제합니다.
+            </p>
+            <label className="grid gap-2 text-sm">
+              작업 ID를 입력해 주세요
+              <input
+                className={input}
+                value={confirmation}
+                disabled={busy}
+                onChange={(e) => setConfirmation(e.target.value)}
+              />
+            </label>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={busy}
+                onChange={(e) => setChecked(e.target.checked)}
+              />
+              소유자와 삭제 범위를 확인했으며 복구할 수 없음을 이해합니다.
+            </label>
+            <div className="flex gap-3">
+              <button
+                className={input}
+                disabled={busy || !checked || confirmation !== target.id}
+                onClick={() =>
+                  run(async () => {
+                    await api(`jobs/${target.id}`, {
+                      method: "DELETE",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        confirmed: true,
+                        confirmJobId: confirmation,
+                        confirmOwnerRef: target.user_id,
+                      }),
+                    });
+                    setTarget(null);
+                    await loadJobs();
+                    setMessage("엔진 데이터 삭제를 확인했습니다.");
+                  })
+                }
+              >
+                영구 삭제
+              </button>
+              <button
+                className={input}
+                disabled={busy}
+                onClick={() => setTarget(null)}
+              >
+                취소
+              </button>
+            </div>
+          </section>
+        )}
+      </details>
     </div>
   );
 }
