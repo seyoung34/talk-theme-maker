@@ -110,7 +110,7 @@ export function buildOverviewActivity(days: OverviewDayInput[]): Pick<AdminOverv
         trend: trend((counts) => counts.refundsCount),
       }),
       todayCard("exports", "export 성공", today?.exportsSucceeded, {
-        href: "/admin/export-history",
+        href: "/admin/exports?tab=history",
         hint: today ? `실패 ${formatCount(today.exportsFailed)} · 취소 ${formatCount(today.exportsCancelled)} · 대기 ${formatCount(today.exportsPending)}` : undefined,
         trend: trend((counts) => counts.exportsSucceeded),
       }),
