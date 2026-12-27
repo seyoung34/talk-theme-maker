@@ -101,7 +101,7 @@ export type PlatformGuide = {
 export const editingSteps: EasyStep[] = [
   {
     title: "마음에 드는 템플릿 고르기",
-    caption: "‘AI 테마 생성’ 탭이 먼저 열려요. ‘테마 템플릿’ 탭으로 옮겨 테마를 고르고 미리보기를 넘겨 봐요. ‘선택한 템플릿으로 시작’을 눌러요.",
+    caption: "마음에 드는 테마를 고르고 미리보기를 넘겨 봐요. ‘선택한 템플릿으로 시작’을 눌러요.",
     details: [
       {
         title: "AI 테마 생성으로 시작하려면",
@@ -356,7 +356,7 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
         steps: [
           { title: "아이콘이 흐림", body: "작은 이미지를 크게 확대한 경우예요. 여백이 있는 고해상도 정사각형 원본으로 교체해요." },
           { title: "말풍선 모서리가 늘어남", body: "모서리를 빼고 말풍선 가운데만 늘어나도록 조절해요." },
-          { title: "APK 설치가 차단됨", body: "설치를 멈추고 차단 이유를 확인해요.", officialHelp: true },
+          { title: "APK 설치가 차단됨", body: "기기에 표시된 차단 이유와 Google 공식 안내를 확인해요.", officialHelp: true },
           { title: "적용 버튼이 동작하지 않음", body: "카카오톡 설치 여부를 확인하고 테마 앱을 종료한 뒤 다시 실행해요." },
         ],
       },

@@ -38,7 +38,7 @@ test.describe("모바일 편집기", () => {
   test("비로그인 사용자에게 AI 입력을 보여주고 요청 시 로그인을 안내한다", async ({ page }) => {
     let jobs = 0;
     await page.route("**/api/ai/jobs", async (route) => { jobs += 1; await route.abort(); });
-    await page.goto("/template");
+    await page.goto("/template?tab=ai");
     const input = page.getByRole("textbox", { name: "테마 컨셉" });
     await expect(input).toBeVisible();
     await input.fill("따뜻한 고양이 테마");

@@ -22,11 +22,9 @@ export default async function GuidePage({ searchParams }: GuidePageProps) {
     : /iPhone|iPad|iPod/i.test((await headers()).get("user-agent") ?? "") ? "ios" : "android";
 
   return (
-    <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--color-on-background)]">
+    <main className="min-h-screen bg-tt-surface text-tt-ink [--tt-header-glass:color-mix(in_srgb,var(--tt-surface)_92%,transparent)]">
       <SiteHeader currentPath="/guide" />
-      <div className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8 md:py-11">
-        <GuideClient initialPlatform={initialPlatform} />
-      </div>
+      <GuideClient initialPlatform={initialPlatform} />
     </main>
   );
 }

@@ -231,7 +231,7 @@ describe("AiSidePanel", () => {
     } else if (kind) expect(retry).toBeTruthy();
     if (kind === null) expect(link).toBeNull();
     else {
-      expect(link?.getAttribute("href")).toBe(kind === "safety" ? "/template" : "/template?concept=%EB%B4%84+%EA%B3%A0%EC%96%91%EC%9D%B4&from=ai_failure");
+      expect(link?.getAttribute("href")).toBe(kind === "safety" ? "/template" : "/template?tab=ai&concept=%EB%B4%84+%EA%B3%A0%EC%96%91%EC%9D%B4&from=ai_failure");
       view.rerender(<AiSidePanel {...createProps()} aiJob={{ ...aiJob, isGenerating: true }} />);
       expect(screen.queryByRole("link", { name: "템플릿 둘러보기" })).toBeNull();
     }

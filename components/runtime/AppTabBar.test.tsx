@@ -16,7 +16,7 @@ function show(pathname: string, search = "", channel: AppChannel = "android-play
   return render(<AppChannelProvider initialChannel={channel}><AppTabBar /></AppChannelProvider>);
 }
 
-it.each([["/template", "", "AI 테마 생성"], ["/template", "tab=basic", "테마 템플릿"], ["/template", "tab=ai", "AI 테마 생성"], ["/template", "tab=personal", "내 템플릿"], ["/account", "", "마이"]])("marks the current tab on %s?%s", (pathname, search, label) => {
+it.each([["/template", "", "테마 템플릿"], ["/template", "tab=basic", "테마 템플릿"], ["/template", "tab=ai", "AI 테마 생성"], ["/template", "tab=personal", "내 템플릿"], ["/account", "", "마이"]])("marks the current tab on %s?%s", (pathname, search, label) => {
   show(pathname, search);
   expect(screen.getAllByRole("link")).toHaveLength(4);
   expect(screen.getByRole("link", { name: label })).toHaveAttribute("aria-current", "page");
@@ -42,7 +42,7 @@ it("lifts only the composer when the visual viewport shrinks", () => {
   const viewport = Object.assign(new EventTarget(), { height: 840, offsetTop: 0 });
   vi.stubGlobal("visualViewport", viewport);
   vi.stubGlobal("innerHeight", 840);
-  show("/template");
+  show("/template", "tab=ai");
   render(<TemplateAiPromptBar platform="android" busy={false} error={null} suggestions={[]} onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()} />);
   const bar = screen.getByRole("navigation");
   const panel = screen.getByRole("region", { name: "한 줄로 테마 만들기" });
