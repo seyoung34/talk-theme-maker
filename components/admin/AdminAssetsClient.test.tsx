@@ -287,6 +287,34 @@ describe("admin asset paste", () => {
     await screen.findByText(/미리보기와 내보내기에 필요한 원본/);
     expect(screen.getByRole("button", { name: "삭제" })).toBeDisabled();
   });
+  it("forces a usage refresh after saving while keeping the previous connection state", async () => {
+    vi.mocked(fetchAdminAssetUsageIndex)
+      .mockResolvedValueOnce({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" })
+      .mockReturnValue(new Promise(() => {}));
+    mocks.update.mockResolvedValue({ ...asset, title: "Changed title" });
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getAllByRole("button", { name: /에셋 상세 보기/ })[0]);
+    await screen.findByRole("button", { name: "원본 다시 조회" });
+    await waitFor(() => expect(screen.queryByText("원본 불러오는 중")).not.toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText("후보 이름"), { target: { value: "Changed title" } });
+    paste([image("replacement.png")]);
+    fireEvent.click(await screen.findByRole("button", { name: "저장 후 이동" }));
+    await waitFor(() => expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: /에셋 상세 보기/ })).toHaveAccessibleDescription("연결 있음");
+    expect(screen.queryByText("연결 조회 중 · 전체 후보 표시 중")).not.toBeInTheDocument();
+  });
+  it("forces a usage refresh right after deleting", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    render(<AdminAssetsClient />);
+    await waitFor(() => expect(screen.getByLabelText("시스템 템플릿 연결 필터")).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
+    await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "에셋 삭제" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "삭제" })).toBeEnabled());
+    expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "삭제" }));
+    await waitFor(() => expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(3));
+  });
   it("keeps all candidates accessible when a linked-filter refresh fails", async () => {
     vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValueOnce({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" });
     render(<AdminAssetsClient />);

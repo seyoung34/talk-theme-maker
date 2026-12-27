@@ -149,6 +149,7 @@ const historyColumns: { label: string; pick: (row: Required<OverviewHistoryRow>[
   { label: "환불", pick: (counts) => counts.refundsCount },
   { label: "export 성공", pick: (counts) => counts.exportsSucceeded },
   { label: "export 실패", pick: (counts) => counts.exportsFailed },
+  { label: "export 취소", pick: (counts) => counts.exportsCancelled },
   { label: "P1·P2", pick: (counts) => counts.p1Issues + counts.p2Issues },
 ];
 

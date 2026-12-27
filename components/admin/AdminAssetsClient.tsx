@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import Link from "next/link";
 import type { AdminInitialData } from "@/lib/admin/initialData";
 import { AdminAssetConnections, AdminAssetInspector } from "@/components/admin/AdminAssetInspector";
-import { fetchAdminAssetUsageIndex, type AdminAssetUsageIndex } from "@/lib/theme/adminAssetUsage";
+import { useAdminAssetUsage } from "@/components/admin/hooks/useAdminAssetUsage";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, ArrowDownUp, Check, ChevronDown, Edit3, ImagePlus, Library, LoaderCircle, PanelLeftClose, PanelLeftOpen, Save, Search, SlidersHorizontal, X, Trash2 } from "lucide-react";
 import { ImageEditDialog } from "@/components/image-editor/ImageEditDialog";
@@ -146,9 +146,7 @@ export default function AdminAssetsClient({ initialData }: {
   const [editingAsset, setEditingAsset] = useState<AdminAssetCandidate | null>(null);
   const [assetPendingDelete, setAssetPendingDelete] = useState<AdminAssetListItem | null>(null);
   // 삭제 확인 창에 "이 에셋을 쓰는 템플릿"을 보여 준다. `null`은 아직 조회 중이라는 뜻이다.
-  const [usageIndex, setUsageIndex] = useState<AdminAssetUsageIndex | null>(null);
-  const [usageError, setUsageError] = useState<string | null>(null);
-  const [usageRevision, setUsageRevision] = useState(0);
+  const { usageIndex, usageError, refreshUsage } = useAdminAssetUsage();
   const [usageFilter, setUsageFilter] = useState<"all" | "linked" | "unlinked" | "unknown">("all");
   const templatesUsingPendingDelete = assetPendingDelete && usageIndex ? (usageIndex.byAssetId[assetPendingDelete.id] ?? []).map((bundle) => bundle.title) : null;
   const [isSavingAsset, setIsSavingAsset] = useState(false);
@@ -490,6 +488,7 @@ export default function AdminAssetsClient({ initialData }: {
       const added = savedAssets.filter((asset) => !previousById.has(asset.id)).map((asset) => nextById.get(asset.id)!);
       return [...added.slice().reverse(), ...replaced];
     });
+    refreshUsage();
     void whenShadowPublishesSettle().then(() => {
       if (assetKindRef.current === saveKind) void refreshAssets();
     });
@@ -714,29 +713,6 @@ export default function AdminAssetsClient({ initialData }: {
     }
   };
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setUsageIndex(null);
-    setUsageError(null);
-    void fetchAdminAssetUsageIndex(controller.signal).then((index) => {
-      if (!controller.signal.aborted) setUsageIndex(index);
-    }).catch(() => {
-      if (!controller.signal.aborted) setUsageError("연결 정보를 불러오지 못했습니다. 다시 조회해 주세요.");
-    });
-    return () => controller.abort();
-  }, [usageRevision]);
-  useEffect(() => {
-    let lastRefresh = Date.now();
-    const refreshUsage = () => {
-      if (document.visibilityState === "hidden" || Date.now() - lastRefresh < 1000) return;
-      lastRefresh = Date.now();
-      setUsageRevision((value) => value + 1);
-    };
-    window.addEventListener("focus", refreshUsage);
-    document.addEventListener("visibilitychange", refreshUsage);
-    return () => { window.removeEventListener("focus", refreshUsage); document.removeEventListener("visibilitychange", refreshUsage); };
-  }, []);
-
   /**
    * catalog registry에 빠진 에셋을 다시 게시한다.
    *
@@ -805,11 +781,11 @@ export default function AdminAssetsClient({ initialData }: {
       }
       setAssetPendingDelete(null);
       setNotice("관리 후보를 삭제했습니다.");
+      refreshUsage();
     } catch (error) {
       console.error(error);
       setNotice(error instanceof Error ? error.message : "관리 후보를 삭제하지 못했습니다.");
-      setUsageIndex(null);
-      setUsageRevision((value) => value + 1);
+      refreshUsage();
     } finally {
       setDeletingAssetId(null);
     }
@@ -1316,9 +1292,9 @@ export default function AdminAssetsClient({ initialData }: {
                     : `${formatAdminAssetScope(activeKindSlots)}에 후보로 등록됩니다.`}
                 </p>
               </div>
-              {editingAsset ? <AdminAssetConnections assetId={editingAsset.id} usage={usageIndex} error={usageError} onRetry={() => setUsageRevision((value) => value + 1)} /> : null}
+              {editingAsset ? <AdminAssetConnections assetId={editingAsset.id} usage={usageIndex} error={usageError} onRetry={refreshUsage} /> : null}
               {editingAsset ? <div className="flex justify-end"><button type="button" disabled={isSavingAsset || isLoadingEditAsset || Boolean(deletingAssetId)} onClick={() => {
-                setUsageIndex(null); setUsageError(null); setAssetPendingDelete(toAdminAssetListItem(editingAsset)); setUsageRevision((value) => value + 1);
+                setAssetPendingDelete(toAdminAssetListItem(editingAsset)); refreshUsage();
               }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:opacity-40"><Trash2 size={14} aria-hidden="true" />에셋 삭제</button></div> : null}
               <button className="sticky bottom-0 z-10 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--color-inverse-surface)] px-4 py-2 text-sm font-black text-[var(--color-inverse-on-surface)] shadow-md transition hover:bg-[var(--color-on-surface)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface-low)] disabled:text-[var(--color-on-surface-variant)] disabled:shadow-none" type="button" disabled={!canSaveAsset} onClick={requestSave}>
                 {isSavingAsset ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : null}
@@ -1533,7 +1509,7 @@ export default function AdminAssetsClient({ initialData }: {
                 </select>
                 {usageFilter === "unlinked" && usageIndex && (!usageIndex.complete || usageIndex.unknownReferences > 0) ? <span role="status">미연결 판정 불가 · 전체 후보 표시 중</span> : null}
                 {!usageIndex ? <span role="status">{usageError ? "연결 조회 실패 · 전체 후보 표시 중" : "연결 조회 중 · 전체 후보 표시 중"}</span> : null}
-                {usageError ? <button type="button" onClick={() => setUsageRevision((value) => value + 1)} className="underline">연결 조회 재시도</button> : null}
+                {usageError ? <button type="button" onClick={refreshUsage} className="underline">연결 조회 재시도</button> : null}
               </div>
               {usageIndex?.unknownReferences ? <details className="mb-3 text-xs text-[var(--color-on-surface-variant)]"><summary className="cursor-pointer">연결 조회 안내</summary><p className="mt-1 leading-5">전체 시스템 템플릿 중 출처를 확인할 수 없는 참조 {usageIndex.unknownReferences}개가 있습니다. 선택한 에셋의 연결 수가 아니며, 연결이 없다고 확정할 수 없는 에셋은 확인 필요로 표시합니다.</p></details> : null}
               {isLoadingAssets && filteredAssets.length === 0 ? (
@@ -1658,7 +1634,7 @@ export default function AdminAssetsClient({ initialData }: {
               </p>
             ) : null}
             {!usageIndex && !usageError ? <p role="status" className="mt-3 text-xs">시스템 템플릿 연결 확인 중…</p> : null}
-            {usageError || (usageIndex && !usageIndex.complete) ? <div role="alert" className="mt-3 text-xs text-red-700">{usageError ?? "연결 조회가 일부만 완료되었습니다. 삭제할 수 없습니다."}<button type="button" onClick={() => setUsageRevision((value) => value + 1)} className="ml-2 underline">다시 조회</button></div> : null}
+            {usageError || (usageIndex && !usageIndex.complete) ? <div role="alert" className="mt-3 text-xs text-red-700">{usageError ?? "연결 조회가 일부만 완료되었습니다. 삭제할 수 없습니다."}<button type="button" onClick={refreshUsage} className="ml-2 underline">다시 조회</button></div> : null}
             {usageIndex?.unknownReferences ? <p className="mt-3 text-xs text-amber-800">출처를 확인할 수 없는 기존 참조가 있어 모든 연결을 보장할 수 없습니다.</p> : null}
             <div className="mt-5 grid grid-cols-2 gap-2">
               <Dialog.Close asChild>

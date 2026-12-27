@@ -47,7 +47,7 @@ describe("operations day boundaries", () => {
       refundsAmount: 0,
       refundsReviewRequired: 0,
       exportsSucceeded: 3,
-      exportsFailed: 1,
+      exportsFailed: 1, exportsCancelled: 0,
       exportsPending: 1,
       newInquiries: 1,
       openInquiries: 1,
