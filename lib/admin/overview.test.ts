@@ -22,7 +22,7 @@ const today: OpsDailySummaryCounts = {
   refundsAmount: 0,
   refundsReviewRequired: 0,
   exportsSucceeded: 12,
-  exportsFailed: 3,
+  exportsFailed: 3, exportsCancelled: 2,
   exportsPending: 1,
   newInquiries: 1,
   openInquiries: 9,
@@ -69,7 +69,7 @@ describe("buildAdminOverview", () => {
   it("오늘 카드는 금액과 보조 수치를 함께 보여준다", () => {
     const cards = buildAdminOverview(loaded).today;
     expect(cards.find((item) => item.id === "payments")?.hint).toBe("8,000원 · 실패 1");
-    expect(cards.find((item) => item.id === "exports")?.hint).toBe("실패 3 · 대기 1");
+    expect(cards.find((item) => item.id === "exports")?.hint).toBe("실패 3 · 취소 2 · 대기 1");
     expect(cards.find((item) => item.id === "issues")?.value).toBe("3");
   });
 

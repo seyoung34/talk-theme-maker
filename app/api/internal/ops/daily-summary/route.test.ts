@@ -40,7 +40,7 @@ const summary = {
   refundsAmount: 0,
   refundsReviewRequired: 0,
   exportsSucceeded: 0,
-  exportsFailed: 0,
+  exportsFailed: 0, exportsCancelled: 0,
   exportsPending: 0,
   newInquiries: 0,
   openInquiries: 0,

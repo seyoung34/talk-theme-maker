@@ -28,7 +28,9 @@ export type OpsDailySummaryCounts = {
   refundsAmount: number;
   refundsReviewRequired: number;
   exportsSucceeded: number;
+  /** 사용자 취소(`build_cancelled`)는 빼고 `exportsCancelled`로 따로 센다. */
   exportsFailed: number;
+  exportsCancelled: number;
   exportsPending: number;
   newInquiries: number;
   openInquiries: number;
@@ -369,6 +371,8 @@ function parseOpsDailySummary(row: unknown): OpsDailySummaryCounts {
     refundsReviewRequired: parseCount(row.refunds_review_required, "refunds_review_required"),
     exportsSucceeded: parseCount(row.exports_succeeded, "exports_succeeded"),
     exportsFailed: parseCount(row.exports_failed, "exports_failed"),
+    // 마이그레이션 적용 전의 RPC에는 이 열이 없다. 배포 순서가 어긋나도 요약 전체가 죽지 않게 0으로 읽는다.
+    exportsCancelled: row.exports_cancelled === undefined ? 0 : parseCount(row.exports_cancelled, "exports_cancelled"),
     exportsPending: parseCount(row.exports_pending, "exports_pending"),
     newInquiries: parseCount(row.new_inquiries, "new_inquiries"),
     openInquiries: parseCount(row.open_inquiries, "open_inquiries"),
