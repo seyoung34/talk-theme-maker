@@ -76,13 +76,17 @@ export type AdminAssetListItem = {
 
 export type AdminAssetListPayload = {
   readonly items: readonly AdminAssetListItem[];
-  /**
-   * 상한에 걸려 전체를 담지 못했는가.
-   *
-   * `true`면 화면은 총 개수와 정렬 결과를 "전체 기준"으로 설명하면 안 된다. 조용히 잘린
-   * 목록을 성공처럼 보여 주면 운영자가 없는 에셋을 없다고 판단한다.
-   */
+  readonly total?: number;
+  readonly nextCursor?: string;
   readonly truncated: boolean;
+};
+
+export type AssetListQuery = {
+  search: string;
+  sort: AdminAssetListSortKey;
+  direction: AdminAssetListSortDirection;
+  filter: "all" | "linked" | "unlinked" | "unknown" | "missing";
+  cursor?: string;
 };
 
 /**

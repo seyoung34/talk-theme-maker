@@ -1,4 +1,6 @@
 import "server-only";
+import { isAdminAssetListSortKey, type AssetListQuery } from "../adminAssetList";
+import { readUsageSummary } from "./adminAssetUsage";
 import { createAdminClient } from "@/lib/supabase/server";
 import { canonicalAdminAssetToCandidate, mapCanonicalAdminAssetRow, type AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { toAdminAssetListItem, type AdminAssetListItem, type AdminAssetListPayload } from "@/lib/theme/adminAssetList";
@@ -15,19 +17,41 @@ export const allowedAssetKinds = new Set(["background", "icon", "bubble", "profi
 /** `asset_kind`가 비어 있는 옛 행. backfill 전에도 관리자가 찾을 수 있어야 한다. */
 export const legacyAssetKind = "legacy";
 
-/** 한 번의 PostgREST 요청 크기. */
-const batchSize = 200;
+const pageSize = 60;
+const columns = { created: "created_at", updated: "updated_at", title: "title" } as const;
+type Position = { id: string; value: string };
+type Options = Omit<AssetListQuery, "cursor"> & { position?: Position };
 
-/**
- * 종류 하나가 이 수를 넘으면 전량 로드를 포기한다.
- *
- * 넘겼는데도 성공처럼 응답하면 운영자가 없는 에셋을 없다고 판단한다. `truncated`로 알리고
- * 화면이 총 개수·정렬을 "전체 기준"으로 설명하지 않게 한다.
- */
-const maxRows = 500;
+export function parseListOptions(params: URLSearchParams): Options | null {
+  const sort = params.get("sort") ?? "created";
+  const direction = params.get("direction") ?? "desc";
+  const filter = params.get("filter") ?? "all";
+  const search = (params.get("search") ?? "").trim();
+  if (!isAdminAssetListSortKey(sort) || (direction !== "asc" && direction !== "desc") ||
+    (filter !== "all" && filter !== "linked" && filter !== "unlinked" && filter !== "unknown" && filter !== "missing") ||
+    search.length > 100 || search.includes("\0")) return null;
+  const cursor = params.get("cursor");
+  const options: Options = { sort, direction, search, filter };
+  if (cursor === null) return options;
+  try {
+    if (cursor.length > 8192) return null;
+    const [key, order, value, id] = JSON.parse(Buffer.from(cursor, "base64url").toString());
+    if (key !== sort || order !== direction || typeof value !== "string" || value.includes("\0") ||
+      typeof id !== "string" || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) ||
+      (sort !== "title" && !Number.isFinite(Date.parse(value)))) return null;
+    return { ...options, position: { id, value } };
+  } catch {
+    return null;
+  }
+}
+
+// PostgREST quoted values escape both double quotes and backslashes.
+function quote(value: string) {
+  return '"' + value.replace(/["\\]/g, "\\$&") + '"';
+}
 
 /** 목록에 필요한 것만. `storage_path`는 썸네일 없는 에셋의 폴백 서명에만 쓰고 응답에는 넣지 않는다. */
-const listSelect = [
+const listFields = [
   "id",
   "slot_role",
   "platform",
@@ -45,13 +69,17 @@ const listSelect = [
   "admin_asset_targets(id,asset_id,platform,slot_role,target_kind,priority,enabled)",
   "admin_asset_bubble_specs(asset_id,android_markers,ios_insets,ios_stretch,geometry)",
   "admin_asset_variants(id,asset_id,platform,storage_path,asset_object_id,file_name,mime_type)",
-].join(",");
+];
+const listSelect = listFields.join(",");
+const catalogSelect = listFields.filter(field => field !== "analysis" && field !== "bubble_adjustment" &&
+  !field.startsWith("admin_asset_bubble_specs")).join(",");
 
+type ListRow = { id: string; title: string; created_at: string; updated_at: string };
 
 /** Shared initial-page/API loader; caller must authorize the administrator first. */
-export async function readAdminAssetList(assetKind: string): Promise<AdminAssetListPayload> {
+export async function readAdminAssetList(assetKind: string, options: Options = { sort: "created", direction: "desc", filter: "all", search: "" }): Promise<AdminAssetListPayload> {
   const admin = createAdminClient();
-  const { rows, truncated } = await readListRows(admin, assetKind);
+  const { rows, total, nextCursor } = await readListRows(admin, assetKind, options);
   const candidates = rows.map((row) => canonicalAdminAssetToCandidate(mapCanonicalAdminAssetRow(row)));
   
   // 썸네일과 등록 여부는 같은 행에서 나온다. 한 번만 읽고 둘로 나눈다 — 따로 읽으면
@@ -71,39 +99,72 @@ export async function readAdminAssetList(assetKind: string): Promise<AdminAssetL
     });
   });
   
-  const payload: AdminAssetListPayload = { items, truncated };
-  return payload;
+  return { items, total, nextCursor, truncated: Boolean(nextCursor) };
 }
 
-async function readListRows(
-  admin: ReturnType<typeof createAdminClient>,
-  assetKind: string,
-): Promise<{ rows: unknown[]; truncated: boolean }> {
-  const rows: unknown[] = [];
-  let offset = 0;
-
-  while (rows.length < maxRows) {
-    // 상한 바로 앞에서는 한 행을 더 요청해 501~599개인 종류도 정확히 잘렸다고 표시한다.
-    // 매번 200개를 요청하면 마지막 짧은 batch를 정상 종료로 오인할 수 있다.
-    const requestSize = Math.min(batchSize, maxRows + 1 - rows.length);
-    const base = admin.from("admin_assets").select(listSelect);
-    // 필터를 먼저 걸고 `range`는 마지막에 둔다. 범위를 잡은 뒤 조건을 더하면 배치 경계가
-    // 필터 이전 집합 기준이 되어 페이지마다 다른 모집단을 자르게 된다.
-    const query = assetKind === legacyAssetKind ? base.is("asset_kind", null) : base.eq("asset_kind", assetKind);
-
-    const { data, error } = await query
-      .order("updated_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(offset, offset + requestSize - 1);
+async function readListRows(admin: ReturnType<typeof createAdminClient>, kind: string, options: Options) {
+  const { filter, sort, direction, search } = options;
+  const column = columns[sort];
+  const ascending = direction === "asc";
+  const summary = filter === "all" || filter === "missing" ? null : await readUsageSummary();
+  const uncertain = summary && (!summary.complete || summary.unknownReferences > 0);
+  const matches: ListRow[] = [];
+  let position = options.position;
+  let total = 0;
+  // Derived filters need the same reference and platform rules as the cards.
+  // Only the first page counts all matches. Later pages stop after one extra hit.
+  const size = summary ? 500 : pageSize + 1;
+  const fields = summary ? "id,title,created_at,updated_at" : filter === "missing" ? catalogSelect : listSelect;
+  for (;;) {
+    const base = admin.from("admin_assets").select(fields,
+      filter === "all" && !position ? { count: "exact" } : {});
+    const query = kind === legacyAssetKind ? base.is("asset_kind", null) : base.eq("asset_kind", kind);
+    if (search) {
+      // PostgreSQL ***= treats the entire remaining regex as literal, including *, % and _.
+      const literal = quote("***=" + search);
+      query.or(["title", "file_name", "storage_path", "slot_role"].map(key => key + ".imatch." + literal).join(","));
+    }
+    if (position) {
+      const value = quote(position.value);
+      query.or(`${column}.${ascending ? "gt" : "lt"}.${value},and(${column}.eq.${value},id.lt.${position.id})`);
+    }
+    const { data, error, count } = await query.order(column, { ascending }).order("id", { ascending: false }).range(0, size - 1);
     if (error) throw error;
-    const batch = Array.isArray(data) ? data : [];
-    rows.push(...batch);
-    if (rows.length > maxRows) return { rows: rows.slice(0, maxRows), truncated: true };
-    if (batch.length < requestSize) return { rows, truncated: false };
-    offset += batch.length;
+    const batch = (data ?? []) as unknown as ListRow[];
+    if (filter === "all") {
+      matches.push(...batch);
+      total = count ?? batch.length;
+      break;
+    }
+    let selected = batch;
+    if (summary) {
+      selected = batch.filter(row => summary.counts[row.id] ? filter === "linked" : filter === (uncertain ? "unknown" : "unlinked"));
+    } else {
+      const assets = batch.map(row => canonicalAdminAssetToCandidate(mapCanonicalAdminAssetRow(row)));
+      const catalog = await readActiveCatalogRows(admin, assets);
+      if (!catalog) throw new Error("Catalog unavailable");
+      const index = toCatalogRowIndex(catalog);
+      selected = batch.filter((_, i) => !catalogStatus(assets[i], index).catalogRegistered);
+    }
+    total += selected.length;
+    matches.push(...selected.slice(0, Math.max(0, pageSize + 1 - matches.length)));
+    if (batch.length < size || (options.position && matches.length > pageSize)) break;
+    const last = batch[batch.length - 1];
+    position = { id: last.id, value: last[column] };
   }
-
-  return { rows, truncated: true };
+  const page = matches.slice(0, pageSize);
+  const last = page[page.length - 1];
+  const nextCursor = matches.length > pageSize
+    ? Buffer.from(JSON.stringify([sort, direction, last[column], last.id])).toString("base64url")
+    : undefined;
+  let rows: unknown[] = page;
+  if (filter !== "all" && page.length) {
+    const { data, error } = await admin.from("admin_assets").select(listSelect).in("id", page.map(row => row.id));
+    if (error) throw error;
+    const byId = new Map(((data ?? []) as unknown as ListRow[]).map(row => [row.id, row]));
+    rows = page.map(row => byId.get(row.id)).filter(Boolean);
+  }
+  return { rows, nextCursor, total: options.position ? undefined : total };
 }
 
 /**

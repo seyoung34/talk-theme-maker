@@ -191,7 +191,7 @@ describe("admin asset paste", () => {
     render(<AdminAssetsClient initialData={{ ok: true, value: { items: [toAdminAssetListItem(asset)], truncated: false } }} />);
     expect(screen.getByText("Existing bubble")).toBeTruthy();
     expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(1);
-    expect(fetchAdminAssetUsageIndex).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(fetchAdminAssetUsageIndex).toHaveBeenCalledWith(expect.any(AbortSignal), "summary");
   });
   it.each(["select", "drop"] as const)("protects a new adjusted bubble before replacing it via %s", async (method) => {
     const { container } = render(<AdminAssetsClient />);
@@ -347,9 +347,11 @@ describe("admin asset paste", () => {
     const input = await screen.findByLabelText("후보 이름");
     await waitFor(() => expect(input).toBeEnabled());
     expect(input).toHaveAttribute("maxlength", "100");
+    expect(fetchAdminAssetUsageIndex).toHaveBeenLastCalledWith(expect.any(AbortSignal), "detail", asset.id);
     fireEvent.change(input, { target: { value: "New" } });
     fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(asset.id, { title: "New" }));
+    expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -373,7 +375,7 @@ describe("admin asset paste", () => {
   });
 
   it("opens linked information from the full card without extra actions", async () => {
-    vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValueOnce({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [{ id: "variant", platform: "ios", slots: ["slot"], appliedSlots: [] }] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" });
+    vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValue({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [{ id: "variant", platform: "ios", slots: ["slot"], appliedSlots: [] }] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" });
     render(<AdminAssetsClient />);
     fireEvent.click(screen.getByRole("button", { name: `${asset.title} 에셋 상세 보기` }));
     await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
@@ -428,7 +430,7 @@ describe("admin asset paste", () => {
   });
   it("holds deletion while a stored system template reference exists", async () => {
     const usage = { byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" };
-    vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValueOnce(usage).mockResolvedValueOnce(usage);
+    vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValue(usage);
     render(<AdminAssetsClient />);
     await waitFor(() => expect(screen.getByLabelText("시스템 템플릿 연결 필터")).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
@@ -437,7 +439,7 @@ describe("admin asset paste", () => {
     await screen.findByText(/미리보기와 내보내기에 필요한 원본/);
     expect(screen.getByRole("button", { name: "삭제" })).toBeDisabled();
   });
-  it("forces a usage refresh after saving while keeping the previous connection state", async () => {
+  it("preserves usage on a title-only save without another scan", async () => {
     vi.mocked(fetchAdminAssetUsageIndex)
       .mockResolvedValueOnce({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" })
       .mockReturnValue(new Promise(() => {}));
@@ -461,9 +463,9 @@ describe("admin asset paste", () => {
     await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "에셋 삭제" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "삭제" })).toBeEnabled());
-    expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(2);
+    expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole("button", { name: "삭제" }));
-    await waitFor(() => expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(4));
   });
   it("keeps all candidates accessible when a linked-filter refresh fails", async () => {
     vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValueOnce({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" });

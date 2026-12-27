@@ -13,7 +13,7 @@ export const adminAssetUsageRefreshTtlMs = 60_000;
  * 에셋 사용처 조회. 재조회하는 동안에는 직전 값을 남긴다. 화면의 값이 잠시 낡아도 삭제는 서버가
  * 사용처를 다시 확인한 뒤에만 한다. 실패하면 값을 비워 "확인 필요"로 되돌린다.
  */
-export function useAdminAssetUsage() {
+export function useAdminAssetUsage(detailId?: string) {
   const [usageIndex, setUsageIndex] = useState<AdminAssetUsageIndex | null>(null);
   const [usageError, setUsageError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -25,7 +25,10 @@ export function useAdminAssetUsage() {
     const controller = new AbortController();
     lastStartedAtRef.current = Date.now();
     setUsageError(null);
-    void fetchAdminAssetUsageIndex(controller.signal).then((index) => {
+    const mode = detailId ? "detail" : revision ? "fresh" : "summary";
+    const request = detailId ? fetchAdminAssetUsageIndex(controller.signal, mode, detailId)
+      : fetchAdminAssetUsageIndex(controller.signal, mode);
+    void request.then((index) => {
       if (!controller.signal.aborted) setUsageIndex(index);
     }).catch(() => {
       if (controller.signal.aborted) return;
@@ -33,7 +36,7 @@ export function useAdminAssetUsage() {
       setUsageError("연결 정보를 불러오지 못했습니다. 다시 조회해 주세요.");
     });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, detailId]);
 
   useEffect(() => {
     const refreshIfStale = () => {
