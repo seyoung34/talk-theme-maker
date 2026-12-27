@@ -6,6 +6,7 @@ export type GuideStep = {
   title: string;
   body: string;
   note?: string;
+  officialHelp?: boolean;
 };
 
 export type GuideSection = {
@@ -60,6 +61,7 @@ export type EasyStepMedia = ({ type: "image"; src: string } | { type: "video"; s
 export type EasyStep = {
   title: string;
   caption: string;
+  officialHelp?: boolean;
   /** 순서대로 따라 하는 하위 동작. */
   actions?: string[];
   /** 넓은 화면(데스크톱)에서 쓰는 자료. */
@@ -99,7 +101,7 @@ export type PlatformGuide = {
 export const editingSteps: EasyStep[] = [
   {
     title: "마음에 드는 템플릿 고르기",
-    caption: "‘테마 템플릿’에서 테마를 고르고 미리보기를 넘겨 봐요. ‘선택한 템플릿으로 시작’을 눌러요.",
+    caption: "‘AI 테마 생성’ 탭이 먼저 열려요. ‘테마 템플릿’ 탭으로 옮겨 테마를 고르고 미리보기를 넘겨 봐요. ‘선택한 템플릿으로 시작’을 눌러요.",
     details: [
       {
         title: "AI 테마 생성으로 시작하려면",
@@ -201,7 +203,7 @@ export const editingSteps: EasyStep[] = [
         title: "배경을 바꿨더니 다른 색도 같이 바뀌었어요",
         body:
           "메인 배경 이미지를 바꾸면 평균색과 위아래 색을 살펴 관련 색을 맞춰 줘요. " +
-          "직접 고친 색은 그대로 두니 안심하세요. 추천 색은 필요할 때 다시 적용할 수 있어요.",
+          "직접 고친 색은 그대로 유지돼요. 추천 색은 필요할 때 다시 적용할 수 있어요.",
       },
     ],
   },
@@ -231,7 +233,7 @@ export const editingSteps: EasyStep[] = [
         body:
           "배경이 비치는 PNG가 가장 잘 어울려요. JPG도 넣을 수는 있지만 투명한 부분을 " +
           "담지 못해서 아이콘 뒤에 네모난 바탕이 남아요. 작은 그림을 크게 늘리면 흐려지니 " +
-          "넉넉한 크기의 원본을 쓰세요.",
+          "넉넉한 크기의 원본을 써요.",
       },
     ],
   },
@@ -242,7 +244,7 @@ export const editingSteps: EasyStep[] = [
       "‘채팅방’ 화면에서 말풍선 그룹을 열어요.",
       "‘나의 첫 말풍선’은 첫 번째 말풍선, ‘나의 이어진 말풍선’은 이어서 보내는 말풍선이에요.",
       "상대 말풍선도 같은 방식으로 두 종류를 넣어요.",
-      "모서리가 늘어나거나 글자가 말풍선 밖으로 나오면 아래 ‘말풍선을 더 다듬고 싶다면’을 펼쳐 보세요.",
+      "모서리가 늘어나거나 글자가 말풍선 밖으로 나오면 아래 ‘말풍선을 더 다듬고 싶다면’을 펼쳐 봐요.",
       "채팅방 미리보기로 실제로 어떻게 보이는지 확인해요.",
     ],
     // 주석 달린 정지 화면을 대신한다. 좌표 주석은 그 스크린샷에 맞춰 손으로 맞춘 값이라
@@ -266,7 +268,7 @@ export const editingSteps: EasyStep[] = [
         title: "말풍선을 더 다듬고 싶다면",
         body:
           "말풍선은 글자 길이에 따라 늘어나야 해서, 이미지 어디를 늘릴지 알려줘야 해요. " +
-          "슬롯을 고르면 나오는 ‘나만의 말풍선 만들기’에서 늘어나는 영역(stretch)과 글자가 들어갈 영역(content)을 조절할 수 있어요.",
+          "말풍선을 고르면 나오는 ‘나만의 말풍선 만들기’에서 늘어나는 영역과 글자가 들어갈 영역을 조절할 수 있어요.",
       },
       {
         title: "모서리가 이상하게 늘어나요",
@@ -289,12 +291,12 @@ const redownload = "같은 계정의 마이페이지 → 최근 테마 파일에
 function makeFileStep(options: string): EasyStep {
   return {
     title: "테마 파일 만들기",
-    caption: "편집기 미리보기에서 사용할 기기를 골라요. 전환 버튼이 보이지 않으면 현재 기기를 확인해 주세요.",
+    caption: "편집기 미리보기에서 사용할 기기를 골라요. 전환 버튼이 보이지 않으면 현재 기기를 확인해요.",
     actions: [
       "‘다운로드’를 눌러요. 휴대폰에서는 ··· → 다운로드를 열어요. 필요하면 로그인해요.",
       options,
       "무료 횟수 또는 필요한 크레딧을 확인하고 ‘테마 파일 받기’를 눌러요.",
-      "접수될 때까지 창을 열어 두세요. ‘다운로드 작업이 접수됐어요’가 뜨면 닫아도 돼요.",
+      "접수될 때까지 창을 열어 둬요. ‘다운로드 작업이 접수됐어요’가 뜨면 닫아도 돼요.",
       "바로 완료되면 파일을 받아 다음 단계로 넘어가요. PC에서 만들었다면 QR 코드로 휴대폰에서 이어받아요.",
       redownload,
     ],
@@ -306,7 +308,7 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
     label: "Android",
     fileSteps: [
       {
-        ...makeFileStep("앱 이름을 확인하고 ‘내가 바로 설치’(.apk) 또는 ‘카카오톡으로 공유하기 쉬운 파일’(.zip)을 골라요."),
+        ...makeFileStep("갤럭시용 앱 이름을 확인하고 ‘내가 바로 설치’(.apk) 또는 ‘카카오톡으로 공유하기 쉬운 파일’(.zip)을 골라요."),
         media: {
           type: "video",
           src: "/guide/editor/export-dialog.mp4",
@@ -323,6 +325,7 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
       {
         title: "설치하고 카톡에 적용하기",
         caption: androidInstallNotice,
+        officialHelp: true,
         actions: [
           "확인한 APK 파일을 열어 설치해요.",
           "설치된 테마 앱을 열고 ‘테마 적용하기’를 눌러요.",
@@ -349,12 +352,12 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
       {
         id: "android-troubleshooting",
         title: "문제가 생겼을 때",
-        summary: "내보내기를 다시 하기 전에 아래 항목을 먼저 확인하세요.",
+        summary: "내보내기를 다시 하기 전에 아래 항목을 먼저 확인해요.",
         steps: [
-          { title: "아이콘이 흐림", body: "작은 이미지를 크게 확대한 경우입니다. 여백이 있는 고해상도 정사각형 원본으로 교체합니다." },
-          { title: "말풍선 모서리가 늘어남", body: "stretch 영역이 모서리를 포함했는지 확인하고 중앙의 반복 가능한 영역만 지정합니다." },
-          { title: "APK 설치가 차단됨", body: "설치를 멈추고 기기 제조사나 Google의 공식 안내를 확인해요." },
-          { title: "적용 버튼이 동작하지 않음", body: "카카오톡 설치 여부를 확인하고 테마 앱을 종료한 뒤 다시 실행합니다." },
+          { title: "아이콘이 흐림", body: "작은 이미지를 크게 확대한 경우예요. 여백이 있는 고해상도 정사각형 원본으로 교체해요." },
+          { title: "말풍선 모서리가 늘어남", body: "모서리를 빼고 말풍선 가운데만 늘어나도록 조절해요." },
+          { title: "APK 설치가 차단됨", body: "설치를 멈추고 차단 이유를 확인해요.", officialHelp: true },
+          { title: "적용 버튼이 동작하지 않음", body: "카카오톡 설치 여부를 확인하고 테마 앱을 종료한 뒤 다시 실행해요." },
         ],
       },
     ],
@@ -363,7 +366,7 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
     label: "iOS",
     fileSteps: [
       {
-        ...makeFileStep("iPhone용 테마 이름을 확인해요. 파일은 .ktheme으로 만들어져요."),
+        ...makeFileStep("아이폰용 테마 이름을 확인해요. 파일은 .ktheme으로 만들어져요."),
         media: {
           type: "video",
           src: "/guide/editor/ios-make-file-desktop.mp4",
@@ -415,8 +418,8 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
         title: "문제가 생겼을 때",
         summary: "파일을 열거나 적용할 때 아래 항목을 확인해요.",
         steps: [
-          { title: "공유 메뉴에 카카오톡이 없음", body: "카카오톡이 최신 상태인지 확인하고 공유 대상의 ‘더 보기’에서 카카오톡을 활성화합니다." },
-          { title: "테마 파일을 열 수 없음", body: "확장자가 .ktheme인지, 압축 파일 내부가 아니라 실제 파일을 선택했는지 확인합니다." },
+          { title: "공유 메뉴에 카카오톡이 없음", body: "카카오톡이 최신 상태인지 확인하고 공유 대상의 ‘더 보기’에서 카카오톡을 활성화해요." },
+          { title: "테마 파일을 열 수 없음", body: "확장자가 .ktheme인지, 압축 파일 내부가 아니라 실제 파일을 선택했는지 확인해요." },
           { title: "일부 이미지만 보이지 않음", body: "원본 이미지를 다시 올리고 미리보기를 확인해요." },
           { title: "말풍선 글자가 잘림", body: "6단계의 ‘나만의 말풍선 만들기’에서 글자 영역을 말풍선 안쪽으로 맞춰요." },
         ],

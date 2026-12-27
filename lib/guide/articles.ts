@@ -27,6 +27,9 @@ export function getArticle(slug: string) {
   const guide = guideContent[article.platform];
   return {
     ...article, reviewed: "2026-12-28", steps: guide.fileSteps.slice(1),
-    issues: article.issues.map(issue => ({ ...issue, body: guide.sections[0].steps?.[issue.index].body })),
+    issues: article.issues.map(issue => {
+      const step = guide.sections[0].steps?.[issue.index];
+      return { ...issue, body: step?.body, officialHelp: step?.officialHelp };
+    }),
   };
 }

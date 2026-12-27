@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { createPublicPageMetadata } from "@/lib/seo/site";
 import GuideClient from "@/components/guide/GuideClient";
@@ -16,7 +17,9 @@ type GuidePageProps = {
 
 export default async function GuidePage({ searchParams }: GuidePageProps) {
   const params = await searchParams;
-  const initialPlatform = isGuidePlatform(params.platform) ? params.platform : "android";
+  const initialPlatform = isGuidePlatform(params.platform)
+    ? params.platform
+    : /iPhone|iPad|iPod/i.test((await headers()).get("user-agent") ?? "") ? "ios" : "android";
 
   return (
     <main className="min-h-screen bg-[var(--tt-canvas)] text-[var(--color-on-background)]">

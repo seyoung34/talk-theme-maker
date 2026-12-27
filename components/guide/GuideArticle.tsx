@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { OfficialHelpLink } from "./OfficialHelpLink";
 
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import { templateStartUrl } from "@/components/project/templateStartUrl";
@@ -18,11 +19,11 @@ export default function GuideArticle({ article }: { article: NonNullable<ReturnT
     <nav className="my-7 flex flex-wrap gap-3 text-sm font-bold">
       {article.issues.map(issue => <a key={issue.id} className="rounded-full border border-tt-line px-4 py-2" href={"#" + issue.id}>{issue.title} ↓</a>)}
     </nav>
-    {article.steps.map(({ title, caption, actions, media }, i) => (
+    {article.steps.map(({ title, caption, actions, media, officialHelp }, i) => (
       <section key={title} className="grid items-center gap-6 border-t border-tt-line py-9 sm:grid-cols-[1fr_220px] sm:gap-14">
         <div>
           <h2 className="text-2xl font-black">{i+1}. {title}</h2>
-          <p className="mt-3">{caption}</p>
+          <p className="mt-3">{caption}{officialHelp && <> <OfficialHelpLink /></>}</p>
           <ol className="mt-5 list-decimal space-y-3 pl-5 leading-7">{actions?.map(action => <li key={action}>{action}</li>)}</ol>
         </div>
         {media?.type === "video" && <video className="mx-auto w-52 rounded-3xl shadow-lg" style={{ aspectRatio: media.aspect }} aria-label={title} controls playsInline preload="none" poster={media.poster} src={media.src} />}
@@ -30,7 +31,7 @@ export default function GuideArticle({ article }: { article: NonNullable<ReturnT
     ))}
     {article.issues.map(issue => <section key={issue.id} id={issue.id} className="scroll-mt-24 border-t border-tt-line py-7">
       <h2 className="text-xl font-black">{issue.title}</h2>
-      <p className="mt-3 leading-7">{issue.check} {issue.body}</p>
+      <p className="mt-3 leading-7">{issue.check} {issue.body}{issue.officialHelp && <> <OfficialHelpLink /></>}</p>
     </section>)}
     <p className="mb-8 text-sm">안내 검토일 {article.reviewed} · 기기와 카카오톡 버전에 따라 메뉴 이름이 다를 수 있어요.</p>
     {notice && <p role="status" className="mb-4">편집한 내용은 브라우저에 저장돼요. 앱 메뉴에서 Safari나 Chrome으로 열어 주세요.</p>}

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { OfficialHelpLink } from "./OfficialHelpLink";
 import { AppGuideView } from "@/components/guide/AppGuideView";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import * as Tabs from "@radix-ui/react-tabs";
 import { AlertTriangle, Apple, Check, ChevronRight, Smartphone } from "lucide-react";
-import { editingSteps, guideContent, type EasyStep, type GuidePlatform, type GuideSection } from "@/lib/guide/content";
+import { editingSteps, guideContent, isGuidePlatform, type EasyStep, type GuidePlatform, type GuideSection } from "@/lib/guide/content";
 import { EasyStepMediaFrame } from "@/components/guide/EasyStepMedia";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 
@@ -21,30 +21,67 @@ export default function GuideClient({ initialPlatform }: GuideClientProps) {
   return isAndroidPlayApp ? <AppGuideView /> : <WebGuideClient initialPlatform={initialPlatform} />;
 }
 function WebGuideClient({ initialPlatform }: GuideClientProps) {
-  const router = useRouter();
   const [platform, setPlatform] = useState<GuidePlatform>(initialPlatform);
 
-  useEffect(() => setPlatform(initialPlatform), [initialPlatform]);
+  useEffect(() => {
+    function syncLocation() {
+      const hash = window.location.hash;
+      const target = hash === "#ios-troubleshooting" ? "ios" : hash === "#android-troubleshooting" ? "android" : null;
+      const url = new URL(window.location.href);
+      const query = url.searchParams.get("platform") ?? undefined;
+      if (target && target !== query) {
+        url.searchParams.set("platform", target);
+        window.history.replaceState(window.history.state, "", url);
+      }
+      setPlatform(target ?? (isGuidePlatform(query) ? query : initialPlatform));
+      if (target) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView());
+    }
+    syncLocation();
+    window.addEventListener("hashchange", syncLocation);
+    window.addEventListener("popstate", syncLocation);
+    return () => {
+      window.removeEventListener("hashchange", syncLocation);
+      window.removeEventListener("popstate", syncLocation);
+    };
+  }, [initialPlatform]);
   useEffect(() => {
     trackAnalyticsEvent("install_guide_viewed", { platform });
   }, [platform]);
 
   const selectPlatform = (value: string) => {
-    if (value !== "android" && value !== "ios") return;
+    if (!isGuidePlatform(value) || value === platform) return;
     setPlatform(value);
-    router.push(`/guide?platform=${value}`, { scroll: false });
+    // 바로 목차를 눌러도 새 기기 쿼리 뒤에 해시가 붙도록 주소를 동기적으로 갱신해요.
+    window.history.pushState(null, "", `/guide?platform=${value}`);
   };
 
   return (
     <>
       <header className="grid gap-3 border-b border-tt-line pb-6">
-        <h1 className="tt-h1 text-tt-ink">테마 만들기와 적용</h1>
-        <p>테마는 한 번만 꾸며요. 다운로드 전에 편집기에서 사용할 기기를 골라요.</p>
+        <h1 className="tt-h1 text-tt-ink">카카오톡 테마 만들기 가이드</h1>
+        <p className="text-sm leading-6 text-tt-ink-soft [word-break:keep-all]">
+          사진 한 장으로 테마를 꾸며요. 아이폰은 .ktheme, 갤럭시는 APK로 받아요.
+          <br />로그인하면 하루 1회 무료로 내보낼 수 있어요.
+        </p>
+        <GuideActions platform={platform} source="hero" />
+        <div role="group" aria-label="적용 기기 선택" className="mt-2 flex items-center gap-1 text-sm">
+          <span className="mr-2 text-tt-ink-soft">적용 기기</span>
+          {(["android", "ios"] as const).map((value) => (
+            <button key={value} type="button" aria-pressed={platform === value}
+              onClick={() => selectPlatform(value)}
+              className="min-h-11 rounded-full border border-tt-line px-4 font-semibold aria-pressed:bg-tt-ink aria-pressed:text-tt-on-ink">
+              {value === "ios" ? "아이폰" : "갤럭시"}
+            </button>
+          ))}
+          <a href="#step-7" className="ml-2 underline underline-offset-4">적용 방법</a>
+        </div>
       </header>
       <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-10">
         <GuideToc platform={platform} />
         <div className="min-w-0">
-          <EasyGuide steps={editingSteps} />
+          <h2 className="mt-6 text-xl font-bold">테마 꾸미기</h2>
+          <EasyGuide platform={platform} steps={editingSteps} />
+          <GuideActions platform={platform} source="step_6" />
           <Tabs.Root value={platform} onValueChange={selectPlatform} className="mt-10">
             <h2 className="mb-3 text-xl font-bold">기기별 파일 만들기와 적용</h2>
             <Tabs.List className="grid max-w-sm grid-cols-2 rounded-full border border-tt-line bg-tt-surface-quiet p-1" aria-label="가이드 플랫폼 선택">
@@ -52,15 +89,35 @@ function WebGuideClient({ initialPlatform }: GuideClientProps) {
               <PlatformTab value="ios" label="iOS" icon={<Apple size={17} aria-hidden="true" />} />
             </Tabs.List>
             {(["android", "ios"] as const).map((value) => (
-              <Tabs.Content key={value} value={value}>
-                <EasyGuide steps={guideContent[value].fileSteps} offset={editingSteps.length} platformLabel={guideContent[value].label} />
-                <PlatformManual platform={value} />
+              <Tabs.Content key={value} value={value} forceMount hidden={platform !== value} className="data-[state=inactive]:hidden">
+                <EasyGuide active={platform === value} steps={guideContent[value].fileSteps} offset={editingSteps.length} platform={value} />
+                <PlatformManual platform={value} active={platform === value} />
               </Tabs.Content>
             ))}
           </Tabs.Root>
+          <GuideActions platform={platform} source="footer" />
         </div>
       </div>
     </>
+  );
+}
+
+type GuideActionSource = "hero" | "step_1" | "step_6" | "footer";
+
+function trackGuideAction(source: GuideActionSource, destination: "template" | "edit", platform: GuidePlatform) {
+  trackAnalyticsEvent("growth_cta_clicked", {
+    page_type: "guide", page_key: "guide", cta: `${source}_${destination}`, platform,
+  });
+}
+
+function GuideActions({ source, platform }: { source: GuideActionSource; platform: GuidePlatform }) {
+  return (
+    <div className={`flex flex-wrap gap-2 text-sm font-semibold ${source === "hero" ? "" : "mt-5"}`}>
+      <a href="/template" className="rounded-full bg-tt-ink px-5 py-3 text-tt-on-ink"
+        onClick={() => trackGuideAction(source, "template", platform)}>테마 만들기</a>
+      <a href="/edit" className="rounded-full border border-tt-line px-5 py-3 hover:bg-tt-surface-quiet"
+        onClick={() => trackGuideAction(source, "edit", platform)}>편집기 열기</a>
+    </div>
   );
 }
 
@@ -99,7 +156,10 @@ function GuideToc({ platform }: { platform: GuidePlatform }) {
         넓은 화면에서는 스크롤을 따라오게 붙이고, 좁은 화면에서는 가로로 눕혀 옆으로 넘긴다.
         좁은 화면에서 세로로 세우면 목차만 한 화면을 채워 정작 내용이 아래로 밀린다.
       */}
-      <div className="xl:sticky xl:top-[88px]">
+      <div className="flex items-center xl:block xl:sticky xl:top-[88px]">
+        <a href="#step-7" className="mr-2 shrink-0 border-r border-tt-line py-3 pr-3 text-xs font-bold xl:hidden">
+          {platform === "ios" ? "아이폰" : "갤럭시"} 적용
+        </a>
         <ol ref={listRef} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:grid xl:gap-0.5 xl:overflow-visible xl:pb-0">
           {steps.map((step, index) => (
             <li key={step.title} className="shrink-0 xl:shrink">
@@ -158,22 +218,22 @@ function TocLink({ href, index, label, active }: { href: string; index: string; 
   );
 }
 
-function EasyGuide({ steps, offset = 0, platformLabel = "공통" }: { steps: EasyStep[]; offset?: number; platformLabel?: string }) {
+function EasyGuide({ active = true, steps, offset = 0, platform }: { active?: boolean; steps: EasyStep[]; offset?: number; platform: GuidePlatform }) {
   return (
     <div className="pt-8">
       <ol start={offset + 1} className="grid gap-5">
         {steps.map((step, index) => (
-          <EasyStepCard key={step.title} step={step} index={index + offset} platformLabel={platformLabel} />
+          <EasyStepCard active={active} key={step.title} step={step} index={index + offset} platform={platform} />
         ))}
       </ol>
     </div>
   );
 }
 
-function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: number; platformLabel: string }) {
+function EasyStepCard({ active, step, index, platform }: { active: boolean; step: EasyStep; index: number; platform: GuidePlatform }) {
   // `scroll-mt`가 필요하다. 사이트 헤더가 상단에 붙어 있어 그냥 이동하면 제목이 그 아래로 숨는다.
   return (
-    <li id={`step-${index + 1}`} className={`${index === editingSteps.length ? "scroll-mt-72 xl:scroll-mt-60" : "scroll-mt-36 xl:scroll-mt-24"} overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-tt-surface`}>
+    <li id={active ? `step-${index + 1}` : undefined} className={`${index === editingSteps.length ? "scroll-mt-72 xl:scroll-mt-60" : "scroll-mt-36 xl:scroll-mt-24"} overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-tt-surface`}>
       {/*
         가로 2단이 아니라 세로로 쌓는다. 편집기 화면을 절반 폭 칸에 넣으면 1920으로 찍은 자료가
         698px로 줄어(2.75배 버림) 슬롯 이름 같은 작은 글자를 읽을 수 없다. 세로로 쌓으면 같은
@@ -191,13 +251,17 @@ function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: n
         {step.hardStep ? (
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1 tt-caption font-black text-[var(--tt-ink-soft)]"><AlertTriangle size={12} aria-hidden="true" />가장 헷갈리는 곳</span>
         ) : null}
-        <p className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">{step.caption}</p>
+        <p className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">
+          {index === 0 && <><a href="/template" className="underline underline-offset-4"
+            onClick={() => trackGuideAction("step_1", "template", platform)}>테마 만들기</a>를 열면 </>}
+          {step.caption}{step.officialHelp && <> <OfficialHelpLink /></>}
+        </p>
       </div>
 
       {/* 자료는 화면 높이에 맞춰 줄어들 수 있어 카드보다 좁아진다. 남는 자리를 띠로 채워 가운데 정렬이 의도로 보이게 한다. */}
       {step.media ? (
         <div className="border-y border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] px-5 py-5 sm:px-7 sm:py-6">
-          <EasyStepMediaFrame step={step} label={`${platformLabel} ${step.title} 화면`} />
+          <EasyStepMediaFrame step={step} label={`${index < editingSteps.length ? "공통" : guideContent[platform].label} ${step.title} 화면`} />
         </div>
       ) : null}
 
@@ -239,12 +303,12 @@ function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: n
   );
 }
 
-function PlatformManual({ platform }: { platform: GuidePlatform }) {
+function PlatformManual({ platform, active }: { platform: GuidePlatform; active: boolean }) {
   const guide = guideContent[platform];
 
   return (
     <div className="pt-7">
-      <div id="guide-document" className="scroll-mt-36 border-t border-tt-line pt-7 xl:scroll-mt-24">
+      <div id={active ? "guide-document" : undefined} className="scroll-mt-36 border-t border-tt-line pt-7 xl:scroll-mt-24">
         <div className="min-w-0 divide-y divide-[var(--tt-line)]">
           {guide.sections.map((section) => <GuideSectionBlock key={section.id} section={section} />)}
           <nav className="flex flex-wrap gap-5 pt-6 font-bold underline underline-offset-4">
@@ -272,7 +336,7 @@ function GuideSectionBlock({ section }: { section: GuideSection }) {
                   <span className="grid size-7 place-items-center rounded-full bg-[var(--tt-link)] tt-numeric tt-caption font-bold text-tt-on-ink">{String(index + 1).padStart(2, "0")}</span>
                   <strong className="pt-1 text-sm font-extrabold text-[var(--color-on-background)]">{step.title}</strong>
                   <div className="col-start-2 text-sm font-medium leading-6 text-[var(--color-on-surface-variant)] sm:col-start-3">
-                    <p>{step.body}</p>
+                    <p>{step.body}{step.officialHelp && <> <OfficialHelpLink /></>}</p>
                     {step.note ? <p className="mt-1.5 flex items-start gap-1.5 tt-caption font-bold text-[var(--tt-link)]"><Check className="mt-0.5 shrink-0" size={14} aria-hidden="true" />{step.note}</p> : null}
                   </div>
                 </li>
