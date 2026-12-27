@@ -1,5 +1,12 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  mkdirSync,
+  cpSync,
+} from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import sharp from "sharp";
@@ -41,6 +48,27 @@ let root;
 function temp() {
   return (root ??= mkdtempSync(path.join(os.tmpdir(), "template-cli-")));
 }
+async function manifestFixture() {
+  const manifest = JSON.parse(
+    readFileSync(path.join(directory, "manifests/basic-dark.json")),
+  );
+  // --only still reads both platforms to merge shared roles. Never retain the
+  // operator's local asset directories from the sample manifest in a test.
+  for (const [platform, name] of [
+    ["android", "icon.png"],
+    ["ios", "commonIcoTheme.png"],
+  ]) {
+    const dir = path.join(temp(), platform);
+    mkdirSync(dir);
+    manifest.platforms[platform].dir = dir;
+    await sharp({
+      create: { width: 8, height: 8, channels: 4, background: "white" },
+    })
+      .png()
+      .toFile(path.join(dir, name));
+  }
+  return manifest;
+}
 afterEach(() => {
   vi.unstubAllEnvs();
   if (root) rmSync(root, { recursive: true, force: true });
@@ -65,9 +93,7 @@ it("maps both splash orientations and prefers Android nine patches", () => {
   expect(() => mapFiles("ios", ["unknown.png"])).toThrow("unmapped");
 });
 it("checks names, all colors, and marker borders before planning a private draft", async () => {
-  const m = JSON.parse(
-    readFileSync(path.join(directory, "manifests/basic-dark.json")),
-  );
+  const m = await manifestFixture();
   const file = path.join(temp(), "m.json");
   m.platforms.android.dir = path.join(temp(), "assets");
   const { mkdirSync } = await import("node:fs");
@@ -370,9 +396,7 @@ it("does not restore sort_order", () => {
   ).toEqual([]);
 });
 it("keeps omitted tags undefined and rejects unknown color or platform keys", async () => {
-  const m = JSON.parse(
-    readFileSync(path.join(directory, "manifests/basic-dark.json")),
-  );
+  const m = await manifestFixture();
   const { mkdirSync } = await import("node:fs");
   const file = path.join(temp(), "m.json");
   m.platforms.android.dir = path.join(temp(), "assets");
@@ -404,11 +428,14 @@ it("uploads shared roles as one file so both variants open without differences",
   const m = JSON.parse(
     readFileSync(path.join(directory, "manifests/basic-dark.json")),
   );
-  for (const platform of ["android", "ios"])
-    m.platforms[platform].dir = path.resolve(
-      "public/template-assets/basic",
-      platform,
+  for (const platform of ["android", "ios"]) {
+    m.platforms[platform].dir = path.join(temp(), platform);
+    cpSync(
+      path.join(directory, "../../public/template-assets/basic", platform),
+      m.platforms[platform].dir,
+      { recursive: true },
     );
+  }
   const file = path.join(temp(), "m.json");
   writeFileSync(file, JSON.stringify(m));
   const input = await templateManifest(file);
