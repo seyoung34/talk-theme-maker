@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, develop, "integration/**"]
   push:
-    branches: [main, develop, "integration/**"]
+    branches: [main]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -80,13 +80,13 @@ jobs:
 
   # 유닛 테스트가 CI 시간의 절반을 넘게 차지해 파일 단위로 나눠 동시에 돌린다.
   unit:
-    name: unit tests (${{ matrix.shard }}/4)
+    name: unit tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
 
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +94,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Unit tests
-        run: npm test -- --shard=${{ matrix.shard }}/4
+        run: npm test -- --shard=${{ matrix.shard }}/2
 
   # main 브랜치 보호 규칙이 이 이름의 체크를 요구한다. 이름을 바꾸면 PR을 병합할 수 없다.
   # `always()`가 없으면 앞 job이 실패했을 때 건너뛴 것으로 처리되고, GitHub은 건너뛴 필수 체크를 통과로 본다.
