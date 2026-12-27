@@ -14,7 +14,7 @@ it("previews public copy and hands off only the image source", () => {
   expect(screen.getByRole("dialog")).not.toHaveTextContent("private-direction");
   expect(screen.queryByRole("textbox")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "이 스타일 사용하기" }));
-  expect(onUse).toHaveBeenCalledWith({ image: screen.getByRole("img"), rect: expect.anything() });
+  expect(onUse).toHaveBeenCalledWith(screen.getByRole("img").getBoundingClientRect());
   fireEvent.keyDown(document, { key: "Escape" });
   expect(onClose).toHaveBeenCalled();
 });

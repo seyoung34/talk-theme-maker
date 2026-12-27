@@ -17,7 +17,7 @@ vi.mock("@/components/project/aiResumeLoader", () => ({ preloadAiResume, discard
 vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams(search.value), usePathname: () => "/template" }));
 vi.mock("@/components/layout/SiteHeader", () => ({ default: () => null }));
 vi.mock("@/components/common/InAppBrowserNotice", () => ({ default: () => null }));
-vi.mock("./useAiTemplates", () => ({ useAiTemplates: () => [] }));
+vi.mock("./useAiTemplates", () => ({ useAiTemplates: () => ({ cards: [], loading: false }) }));
 vi.mock("@/lib/analytics/ga4", async (original) => ({ ...(await original<typeof import("@/lib/analytics/ga4")>()), trackAnalyticsEvent: vi.fn() }));
 vi.mock("@/lib/theme/systemTemplates", () => ({ systemTemplateRepository: { listPage: async () => ({ items: [] }) } }));
 vi.mock("./userTemplateCardThumbnail", async () => {

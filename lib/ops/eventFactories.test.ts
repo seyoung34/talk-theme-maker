@@ -21,7 +21,7 @@ const dailySummary = {
   refundsAmount: 0,
   refundsReviewRequired: 0,
   exportsSucceeded: 3,
-  exportsFailed: 1,
+  exportsFailed: 1, exportsCancelled: 0,
   exportsPending: 1,
   newInquiries: 1,
   openInquiries: 1,
@@ -127,7 +127,7 @@ describe("operational event factories", () => {
         category: "payment",
       },
       dedupeKey: "inquiry:created:8c7202d6-8c50-44e4-936d-c12bfba9f1d8",
-      adminPath: "/admin/inquiries/8c7202d6-8c50-44e4-936d-c12bfba9f1d8",
+      adminPath: "/admin/inquiries?id=8c7202d6-8c50-44e4-936d-c12bfba9f1d8",
     });
     expect(JSON.stringify(event)).not.toContain("body");
   });

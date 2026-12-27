@@ -27,11 +27,16 @@ export async function GET(_request: Request, { params }: RouteContext) {
   }
   if (!inquiry) return NextResponse.json({ error: "문의를 찾을 수 없습니다." }, { status: 404 });
 
-  const { data: messages } = await admin
+  const { data: messages, error: messageError } = await admin
     .from("inquiry_messages")
     .select(inquiryMessageSelectColumns)
     .eq("inquiry_id", id)
     .order("created_at", { ascending: true });
+
+  if (messageError) {
+    console.error("관리자 문의 대화 조회 실패", messageError);
+    return NextResponse.json({ error: "문의 대화를 불러오지 못했습니다." }, { status: 500 });
+  }
 
   return NextResponse.json({
     inquiry: { ...mapInquiryRow(inquiry), messages: (messages ?? []).map(mapInquiryMessageRow) },

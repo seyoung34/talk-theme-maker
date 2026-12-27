@@ -87,6 +87,7 @@ export default function AdminPromotionsClient({ initialData, initialCampaign }: 
   };
 
   const updateStatus = async (item: GrantCode) => {
+    if (!window.confirm(`‘${item.name}’ 코드 사용을 ${item.status === "active" ? "중지" : "재개"}할까요?`)) return;
     if (updatingId) return;
     setUpdatingId(item.id);
     const nextStatus = item.status === "active" ? "inactive" : "active";
@@ -128,6 +129,7 @@ export default function AdminPromotionsClient({ initialData, initialCampaign }: 
               <Field label="캠페인 이름"><input className={inputClass} value={name} onChange={(event) => setName(event.currentTarget.value)} placeholder="신규 사용자 이벤트" maxLength={80} /></Field>
               <Field label="지급 크레딧"><input className={inputClass} type="number" min={1} max={100} step={1} value={credits} onChange={(event) => setCredits(event.currentTarget.value)} /></Field>
               <Field label="전체 사용 한도 (선택)"><input className={inputClass} type="number" min={1} step={1} value={maxRedemptions} onChange={(event) => setMaxRedemptions(event.currentTarget.value)} placeholder="제한 없음" /></Field>
+              {!maxRedemptions && <p className="text-xs font-bold text-[var(--color-error)]">무제한 발급 · 한도를 비워 두면 전체 사용 횟수에 제한이 없습니다.</p>}
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1"><Field label="시작 일시 (선택)"><input className={inputClass} type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.currentTarget.value)} /></Field><Field label="종료 일시 (선택)"><input className={inputClass} type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.currentTarget.value)} /></Field></div>
               {formError ? <p className="flex gap-1.5 text-xs font-bold leading-5 text-[var(--color-error)]" role="alert"><AlertCircle className="mt-0.5 shrink-0" size={14} aria-hidden="true" />{formError}</p> : null}
               <button type="submit" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--color-inverse-surface)] px-4 py-3 text-sm font-extrabold text-[var(--color-inverse-on-surface)] disabled:opacity-55" disabled={isCreating}>{isCreating ? <LoaderCircle className="animate-spin" size={17} aria-hidden="true" /> : <Gift size={17} aria-hidden="true" />}코드 생성</button>

@@ -7,6 +7,7 @@ export type AdminAssetUsageBundle = {
 };
 
 export type AdminAssetUsageIndex = {
+  counts?: Record<string, number>;
   byAssetId: Record<string, AdminAssetUsageBundle[]>;
   complete: boolean;
   unknownReferences: number;
@@ -76,8 +77,11 @@ export function buildAdminAssetUsageIndex(rows: AdminAssetUsageVariantRow[], com
   return { byAssetId, complete, unknownReferences, checkedAt: new Date().toISOString() };
 }
 
-export async function fetchAdminAssetUsageIndex(signal?: AbortSignal): Promise<AdminAssetUsageIndex> {
-  const response = await fetch("/api/admin/theme-assets/usage", { cache: "no-store", signal });
+export async function fetchAdminAssetUsageIndex(signal?: AbortSignal, mode = "summary", assetId?: string): Promise<AdminAssetUsageIndex> {
+  const params = new URLSearchParams({ mode: mode === "fresh" ? "summary" : mode });
+  if (mode === "fresh") params.set("fresh", "1");
+  if (assetId) params.set("assetId", assetId);
+  const response = await fetch(`/api/admin/theme-assets/usage?${params}`, { cache: "no-store", signal });
   if (!response.ok) throw new Error("시스템 템플릿 연결 정보를 불러오지 못했습니다.");
   return response.json() as Promise<AdminAssetUsageIndex>;
 }

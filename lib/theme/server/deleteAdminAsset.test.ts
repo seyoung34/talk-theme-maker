@@ -15,6 +15,14 @@ beforeEach(() => {
   mocks.client.mockResolvedValue({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mocks.read }) }), delete: () => ({ eq: mocks.removeRow }) }), storage: { from: () => ({ remove: mocks.removeStorage }) } });
 });
 describe("delete unreferenced admin asset", () => {
+  it("checks again when a reference appears between two delete attempts", async () => {
+    mocks.read.mockResolvedValueOnce({ data: null, error: null });
+    expect(await deleteUnreferencedAdminAsset(id)).toBe("missing");
+    mocks.usage.mockResolvedValueOnce({ byAssetId: { [id]: [{}] }, complete: true });
+    expect(await deleteUnreferencedAdminAsset(id)).toBe("linked");
+    expect(mocks.usage).toHaveBeenCalledTimes(2);
+    expect(mocks.removeRow).not.toHaveBeenCalled();
+  });
   it("never mutates linked assets", async () => {
     mocks.usage.mockResolvedValue({ byAssetId: { [id]: [{}] }, complete: true });
     expect(await deleteUnreferencedAdminAsset(id)).toBe("linked");

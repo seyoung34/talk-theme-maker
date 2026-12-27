@@ -132,7 +132,6 @@ function renderApplyHarness(options?: {
         platform,
         templateId,
         isBusy,
-        getDraft,
         getRoleDraft: roleEditor.getRoleDraft,
         seedRoleDraft: roleEditor.seedRoleDraft,
         replaceDraft,
@@ -223,7 +222,6 @@ describe("useAiResultApply (S2 + S3)", () => {
     expect(outcome.summary.bubbleFallback).toBeNull();
     expect(outcome.summary.report.needsResize.map((entry) => entry.role).sort()).toEqual(["profile_image_1", "theme_icon"]);
     expect(flushAutosave).toHaveBeenCalledTimes(1);
-    expect(result.current.aiApply.canUndoAiApply).toBe(true);
 
     const iosSlots = getThemeSlots("ios");
     const myBubbleIosSlot = iosSlots.find((s) => s.role === "bubble_me_1")!;
@@ -296,98 +294,6 @@ describe("useAiResultApply (S2 + S3)", () => {
     expect(flushAutosave).toHaveBeenCalledTimes(2);
   });
 
-  it("snapshots previous state before apply and restores it completely on undoAiApply", async () => {
-    const manifest = loadFixtureManifest();
-    const files = filesOf(manifest);
-    const composeBubbles: ComposeRoleBubblesFn = vi.fn<ComposeRoleBubblesFn>(async (draft) => ({
-      ok: true as const,
-      draft: composedBubblesToRoleDraft(draft, fakeComposedBubbleSet()),
-    }));
-
-    const iosSlots = getThemeSlots("ios");
-    const mainBgColorSlot = iosSlots.find((s) => s.role === "main_background_color")!;
-    const mainBgSlot = iosSlots.find((s) => s.role === "theme_icon")!;
-    const colorKey = mainBgColorSlot.colorKey ?? mainBgColorSlot.id;
-    const customFile = new File(["user"], "user-custom.png", { type: "image/png" });
-    const initialDraft: ThemeDraft = {
-      ...createEmptyThemeDraft(),
-      colors: { [colorKey]: "#abcdef" },
-      uploads: {
-        [mainBgSlot.id]: [{ id: `${mainBgSlot.id}:upload:1`, file: customFile, source: "user" }],
-      },
-      candidateSelections: { [mainBgSlot.id]: `${mainBgSlot.id}:upload:1` },
-    };
-
-    const { result, flushAutosave } = renderApplyHarness({
-      initialPlatform: "ios",
-      initialDraft,
-      composeBubbles,
-    });
-
-    await act(async () => {
-      await result.current.aiApply.applyEngineResult(manifest, files);
-    });
-
-    expect(result.current.draft.colors[colorKey]).not.toBe("#abcdef");
-    expect(result.current.aiApply.canUndoAiApply).toBe(true);
-
-    await act(async () => {
-      const undoOutcome = await result.current.aiApply.undoAiApply();
-      expect(undoOutcome).toEqual({ ok: true });
-    });
-
-    expect(result.current.draft.colors[colorKey]).toBe("#abcdef");
-    expect(result.current.draft.uploads[mainBgSlot.id]?.[0]?.file).toBe(customFile);
-    expect(result.current.roleDraft?.colors.main_background_color).toBe("#abcdef");
-    expect(result.current.aiApply.canUndoAiApply).toBe(false);
-    expect(flushAutosave).toHaveBeenCalledTimes(2);
-
-    // Snapshot is consumed after undo
-    await act(async () => {
-      const secondUndo = await result.current.aiApply.undoAiApply();
-      expect(secondUndo).toEqual({ ok: false, reason: "no-snapshot" });
-    });
-  });
-
-  it("expires snapshot on platform switch, template switch, and clearAiApplyState", async () => {
-    const manifest = loadFixtureManifest();
-    const files = filesOf(manifest);
-    const composeBubbles: ComposeRoleBubblesFn = vi.fn<ComposeRoleBubblesFn>(async (draft) => ({
-      ok: true as const,
-      draft: composedBubblesToRoleDraft(draft, fakeComposedBubbleSet()),
-    }));
-
-    const { result, rerender } = renderApplyHarness({ initialPlatform: "ios", composeBubbles });
-
-    // 1. Platform switch expires snapshot
-    await act(async () => {
-      await result.current.aiApply.applyEngineResult(manifest, files);
-    });
-    expect(result.current.aiApply.canUndoAiApply).toBe(true);
-    act(() => {
-      result.current.switchPlatform("android");
-    });
-    expect(result.current.aiApply.canUndoAiApply).toBe(false);
-
-    // 2. Template switch expires snapshot
-    await act(async () => {
-      await result.current.aiApply.applyEngineResult(manifest, files);
-    });
-    expect(result.current.aiApply.canUndoAiApply).toBe(true);
-    rerender({ busy: false, templateId: "minimal" as ThemeTemplateId });
-    expect(result.current.aiApply.canUndoAiApply).toBe(false);
-
-    // 3. New project (clearAiApplyState) expires snapshot
-    await act(async () => {
-      await result.current.aiApply.applyEngineResult(manifest, files);
-    });
-    expect(result.current.aiApply.canUndoAiApply).toBe(true);
-    act(() => {
-      result.current.aiApply.clearAiApplyState();
-    });
-    expect(result.current.aiApply.canUndoAiApply).toBe(false);
-  });
-
   it("rejects applyEngineResult when roleDraftEnabled is false or isBusy is true", async () => {
     const manifest = loadFixtureManifest();
     const files = filesOf(manifest);
@@ -408,29 +314,24 @@ describe("useAiResultApply (S2 + S3)", () => {
   });
 });
 
-it("first apply records provenance and undo restores it with the draft", async () => {
+it("first apply records provenance", async () => {
   const { result } = renderApplyHarness();
   const manifest = loadFixtureManifest();
   await act(async () => { await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest), { prompt: "저장된 프롬프트", quality: 3 }); });
   expect(result.current.aiProject).toMatchObject({ prompt: "저장된 프롬프트", quality: 3 });
   expect(result.current.aiProject?.jobId).toBe(manifest.jobId);
-  await act(async () => { await result.current.aiApply.undoAiApply(); });
-  expect(result.current.aiProject).toBeUndefined();
 });
 
-it("revision apply keeps locally modified baseline protected across revisions and undo", async () => {
+it("revision apply keeps locally modified baseline protected across revisions", async () => {
   const { result } = renderApplyHarness();
   const manifest = loadFixtureManifest();
   const files = filesOf(manifest);
   await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files, { prompt: "최초 생성 요청" }); });
-  const before = result.current.aiProject;
   const revision = { instruction: "배경만 수정", id: "rev-2", state: "succeeded" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
   const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: manifest.revision + 1 }, files, changedSlotIds: manifest.slots.android.filter(s => s.role === "chat_background").map(s => s.slotId), since: manifest.revision, revision };
   await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
   expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
   expect(result.current.aiProject?.prompt).toBe("최초 생성 요청");
-  await act(async () => { await result.current.aiApply.undoAiApply(); });
-  expect(result.current.aiProject).toEqual(before);
 });
 
 it("protects operator edits on first apply, supports keep/overwrite and auto reset", async () => {
@@ -469,10 +370,9 @@ it.each(["conflict", "stale"])("reports %s autosave without claiming apply succe
     expect(outcome).toMatchObject({ ok: false, reason: "autosave", applied: true, issues: [expect.stringContaining("다른 탭에서 변경되어")] });
   });
   // 저장은 실패했어도 메모리상 적용은 끝났고 되돌리기 스냅샷도 있다.
-  expect(result.current.aiApply.canUndoAiApply).toBe(true);
 });
 
-it("exposes the reset button from state right after apply, and hides it after undo", async () => {
+it("exposes the reset button from state right after apply", async () => {
   const manifest = loadFixtureManifest();
   const files = filesOf(manifest);
   const initial = createEmptyThemeDraft();
@@ -483,8 +383,6 @@ it("exposes the reset button from state right after apply, and hides it after un
   expect(result.current.aiApply.canResetAiRole("chat_background_color")).toBe(false);
   await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files, { overwriteRoles: [] }); });
   expect(result.current.aiApply.canResetAiRole("chat_background_color")).toBe(true);
-  await act(async () => { await result.current.aiApply.undoAiApply(); });
-  expect(result.current.aiApply.canResetAiRole("chat_background_color")).toBe(false);
 });
 
 it("rechecks edits made while first-result assembly is running", async () => {

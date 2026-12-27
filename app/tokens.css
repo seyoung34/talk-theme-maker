@@ -140,7 +140,7 @@
   --spacing-tt-10: var(--tt-space-10);
 }
 
-[data-theme="dark"] {
+[data-theme="dark"]:not(:has([data-admin-console])) {
   --tt-success: #78d6aa;
   --tt-danger: #ff939b;
   --tt-accent: #f0f2f6;

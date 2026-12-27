@@ -9,9 +9,8 @@ export default async function AdminAiPage() {
   return (
     <main className={adminPageClassName}>
       <AdminPageHeader
-        eyebrow="AI operations"
-        title="AI 관제"
-        description="생성 접수 제어 · 최근 작업과 실패 조회 · 엔진 데이터 정리"
+        eyebrow="Usage & billing"
+        title="AI 사용량"
       />
       <AiOperationsConsole />
     </main>

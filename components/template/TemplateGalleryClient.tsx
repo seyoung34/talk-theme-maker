@@ -51,6 +51,7 @@ import { type AiPromptTemplate } from "@/lib/theme/aiPromptTemplates";
 import { useAiTemplates } from "./useAiTemplates";
 import { matchTemplatesByConcept } from "@/components/template/conceptTemplateMatch";
 import { isAiSettingsFlagEnabled } from "@/components/project/aiSettingsGate";
+import { saveRequestPreview } from "@/components/project/aiRequestPreview";
 import { writeAiStartHandoff } from "@/components/project/aiStartHandoff";
 import { AiEngineClientError, createAiJob } from "@/lib/theme/engineResult/client";
 import { aiHistoryTitle, visiblePersonalAiHistory } from "./personalAiHistory";
@@ -115,7 +116,7 @@ export const dialogDepartureDelayMs = 160;
 
 const editPathOf = (payload: ThemeStartPayload) => (payload.aiJobId ? aiJobEditPath(payload.aiJobId) : "/edit");
 
-export default function TemplateGalleryClient() {
+export default function TemplateGalleryClient({ initialAiTemplates }: { initialAiTemplates?: readonly unknown[] | null } = {}) {
   const { ensureConsent, consentDialog } = useAiConsent();
   const router = useRouter();
   const toggleFlag = isPlatformToggleFlagEnabled();
@@ -132,7 +133,7 @@ export default function TemplateGalleryClient() {
   const openGalleryTab = (tab: GalleryTab) => { const url = new URL(window.location.href); url.searchParams.set("tab", tab); window.history.pushState(null, "", url); };
   // 앱에는 갤러리 안의 탭이 없어 탭 패널 역할도 붙이지 않는다.
   const tabPanel = (tab: GalleryTab) => ({ id: `template-panel-${tab}`, ...(isAndroidPlayApp ? {} : { role: "tabpanel", "aria-labelledby": `template-tab-${tab}` }) });
-  const aiPromptTemplates = useAiTemplates(showAiPromptBar);
+  const { cards: aiPromptTemplates, loading: aiTemplatesLoading } = useAiTemplates(showAiPromptBar, initialAiTemplates);
   const activeGalleryTab = !showAiPromptBar && galleryTab === "ai" ? "theme" : galleryTab;
   const selectedAiCards = useRef(new Set<string>());
   const galleryAvailability = useRef<boolean | undefined>(undefined);
@@ -177,6 +178,7 @@ export default function TemplateGalleryClient() {
     concept: string;
     files: File[];
     quality?: number;
+    card?: AiPromptTemplate;
     styleTemplateId?: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
@@ -428,7 +430,7 @@ export default function TemplateGalleryClient() {
   };
 
   const runAiPromptSubmission = async (
-    input: { concept: string; files: File[]; quality?: number; styleTemplateId?: string },
+    input: { concept: string; files: File[]; quality?: number; card?: AiPromptTemplate; styleTemplateId?: string },
     autosaveAction?: ThemeStartPayload["autosaveAction"],
   ): Promise<boolean> => {
     const clickedAt = Date.now();
@@ -449,6 +451,7 @@ export default function TemplateGalleryClient() {
         idempotencyKey,
       });
       trackAiGenerationStarted({ entry: "template_prompt", platform, has_references: input.files.length > 0, reference_count: input.files.length });
+      await saveRequestPreview(jobId, input.files, input.card);
       writeAiStartHandoff({ jobId, concept: input.concept, platform, quality: AI_GENERATION_QUALITY, styleTemplateId: input.styleTemplateId }, clickedAt);
       launchTemplateStart(
         {
@@ -476,7 +479,7 @@ export default function TemplateGalleryClient() {
     }
   };
 
-  const handleAiPromptSubmit = async (input: { concept: string; files: File[]; quality?: number; styleTemplateId?: string }): Promise<boolean> => {
+  const handleAiPromptSubmit = async (input: { concept: string; files: File[]; quality?: number; card?: AiPromptTemplate; styleTemplateId?: string }): Promise<boolean> => {
     if (isSubmittingAiPrompt) return false;
     setIsSubmittingAiPrompt(true);
     try {
@@ -497,7 +500,7 @@ export default function TemplateGalleryClient() {
     }
     if (recentWork) {
       return new Promise<boolean>((resolve) => {
-        setPendingAiSubmission({ concept: input.concept, files: input.files, quality: input.quality, styleTemplateId: input.styleTemplateId, resolve });
+        setPendingAiSubmission({ concept: input.concept, files: input.files, card: input.card, quality: input.quality, styleTemplateId: input.styleTemplateId, resolve });
       });
     }
     return runAiPromptSubmission(input);
@@ -910,8 +913,9 @@ export default function TemplateGalleryClient() {
               onOpenSuggestion={handleOpenAiSuggestion}
             />
 
-            {aiPromptTemplates.length === 0 ? <p className="py-10 text-center text-sm font-medium text-tt-ink-muted">공개된 AI 템플릿이 없어요</p> : null}
+            {!aiTemplatesLoading && aiPromptTemplates.length === 0 ? <p className="py-10 text-center text-sm font-medium text-tt-ink-muted">공개된 AI 템플릿이 없어요</p> : null}
             <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 xl:gap-4">
+              {aiTemplatesLoading ? [0, 1, 2, 3].map(index => <div key={index} data-testid="ai-template-skeleton" aria-hidden="true" className="animate-pulse overflow-hidden rounded-2xl border border-tt-line bg-tt-surface"><div className="aspect-[16/15] w-full bg-tt-line/60" /><div className="m-3 h-4 w-2/3 rounded bg-tt-line/60" /></div>) : null}
               {aiPromptTemplates.map((template, position) => {
                 // eslint-disable-next-line @next/next/no-img-element
                 const visual = <img src={template.thumbnail} alt="" className="aspect-[16/15] w-full object-cover" />;
@@ -1024,7 +1028,7 @@ export default function TemplateGalleryClient() {
           onStartNew={() => {
             const sub = pendingAiSubmission;
             setPendingAiSubmission(null);
-            void runAiPromptSubmission({ concept: sub.concept, files: sub.files, quality: sub.quality, styleTemplateId: sub.styleTemplateId }, "replace").then(sub.resolve);
+            void runAiPromptSubmission({ concept: sub.concept, files: sub.files, card: sub.card, quality: sub.quality, styleTemplateId: sub.styleTemplateId }, "replace").then(sub.resolve);
           }}
           onClose={() => {
             pendingAiSubmission.resolve(false);

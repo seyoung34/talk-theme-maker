@@ -86,6 +86,7 @@ describe("ops repository contract guards", () => {
         refunds_review_required: "0",
         exports_succeeded: "3",
         exports_failed: "1",
+        exports_cancelled: "2",
         exports_pending: "1",
         new_inquiries: "1",
         open_inquiries: "1",
@@ -99,7 +100,7 @@ describe("ops repository contract guards", () => {
     await expect(getOpsDailySummary({
       startAt: "2026-09-01T15:00:00.000Z",
       endAt: "2026-09-02T15:00:00.000Z",
-    })).resolves.toMatchObject({ signups: 2, paymentsPaidAmount: 4900, exportsFailed: 1 });
+    })).resolves.toMatchObject({ signups: 2, paymentsPaidAmount: 4900, exportsFailed: 1, exportsCancelled: 2 });
   });
 
   it("parses the current status snapshot without exposing payloads", async () => {

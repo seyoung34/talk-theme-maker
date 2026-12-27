@@ -84,6 +84,7 @@ export type EngineProgress = {
 };
 
 export type EngineJobStatus = {
+  brief?: { styleTemplateId?: string };
   snapshotReady?: boolean;
   errorCode?: string;
   progress?: EngineProgress;

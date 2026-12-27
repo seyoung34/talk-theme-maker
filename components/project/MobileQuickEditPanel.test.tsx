@@ -42,7 +42,7 @@ function adminAssetsFor(slotRole: string, count: number): Array<AdminAssetCandid
 }
 
 type Overrides = {
-  bubbleColorAction?: React.ReactNode;
+  onOpenBubbleColor?: () => void;
   showBubbleEditor?: boolean;
   pairedBubbleSlot?: typeof tabIconSlot;
   slot?: typeof tabIconSlot;
@@ -65,7 +65,7 @@ type Overrides = {
 function panelElement(overrides: Overrides, onLoadMoreAdminAssets: () => void) {
   return (
     <MobileQuickEditPanel
-      bubbleColorAction={overrides.bubbleColorAction}
+      onOpenBubbleColor={overrides.onOpenBubbleColor}
       slot={overrides.slot ?? tabIconSlot}
       slots={slots}
       paletteContext={{ slots: slots, uploads: {}, selections: overrides.selections ?? selections, colors: overrides.colors ?? {}, templateId: "basic", template, imageBackedRoles: [] } as never}
@@ -117,15 +117,18 @@ function renderPanel(overrides: Overrides = {}) {
   };
 }
 
-it("places builder and copy before the editor and color after it", () => {
-  renderPanel({ slot: bubbleSlot, showBubbleEditor: true, pairedBubbleSlot: bubbleSlot, bubbleColorAction: <button>말풍선 색</button> });
+it("groups builder, copy and color before the editor", () => {
+  const onOpenBubbleColor = vi.fn();
+  renderPanel({ slot: bubbleSlot, showBubbleEditor: true, pairedBubbleSlot: bubbleSlot, onOpenBubbleColor });
   const builder = screen.getByRole("button", { name: "나만의 말풍선 만들기" });
   const copy = screen.getByRole("button", { name: "같은 말풍선 적용" });
   const editor = screen.getByTestId("bubble-editor");
   const color = screen.getByRole("button", { name: "말풍선 색" });
-  expect(builder.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(copy.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(editor.compareDocumentPosition(color) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const group = screen.getByRole("group", { name: "말풍선 작업" });
+  expect(Array.from(group.querySelectorAll("button"))).toEqual([builder, copy, color]);
+  expect(group.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(color);
+  expect(onOpenBubbleColor).toHaveBeenCalledOnce();
   cleanup();
 });
 

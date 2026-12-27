@@ -33,6 +33,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   onPasscodeModeChange = () => {},
   onPreviewReady,
   onPreviewUnsettled,
+  readOnly = false,
+  hideContrastWarning = false,
 }: {
   passcodeMode?: "number" | "pattern";
   onPasscodeModeChange?: (mode: "number" | "pattern") => void;
@@ -60,6 +62,9 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   onPreviewReady?: (signal: PreviewReadySignal) => void;
   /** 기한 안에 준비되지 못했거나 그 전에 사라졌을 때 `onPreviewReady` 대신 한 번 부른다. */
   onPreviewUnsettled?: (reason: PreviewUnsettledReason) => void;
+  /** 보기 전용(관리자 Export 확인). 슬롯 선택·문구 편집·포커스가 일어나지 않는다. 대화 스크롤과 암호 입력은 된다. */
+  readOnly?: boolean;
+  hideContrastWarning?: boolean;
 }) {
   const chatroomActive = activeSection === "chatroom";
   const framePlatform = analysis.summary.platform;
@@ -70,6 +75,8 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
   usePreviewReady({ frameRef: activeFrameRef, section: activeSection, platform: framePlatform, sceneSettled: chatroomActive ? chatroomSettled : screensSettled, onReady: onPreviewReady, onUnsettled: onPreviewUnsettled });
   const frame = (content: ReactNode, active: boolean) => (deviceFrame ? <PreviewPhoneFrame platform={framePlatform} frameRef={active ? activeFrameRef : undefined}>{content}</PreviewPhoneFrame> : content);
   const frameContainer = deviceFrame ? " [container-type:size]" : "";
+  // 친구·채팅·더보기 화면은 누르면 슬롯을 고르는 것 말고는 동작이 없어 통째로 비활성화한다.
+  const screens = (content: ReactNode) => (readOnly ? <div inert>{content}</div> : content);
 
   return (
     <aside className={`relative preview-selection-motion grid min-h-0 place-items-center text-[13px] leading-[1.45]  ${deviceFrame && activeSection !== "common" ? "overflow-visible" : "overflow-hidden"}  ${className ?? ""}`} data-selection-pulse={selectionPulseKey % 2} data-selection-outline={showSelectionOutline ? undefined : "off"}>
@@ -93,6 +100,7 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
           messageTexts={chatMessageTexts}
           onMessageTextChange={onChatMessageTextChange}
           onSceneSettled={setChatroomSettled}
+          readOnly={readOnly}
         />, chatroomActive)}
       </div>
       {!chatroomActive ? (
@@ -106,9 +114,9 @@ export const ProjectPreviewPanel = memo(function ProjectPreviewPanel({
               onSelectSlot={onSelectSlot}
             />
           ) : activeSection === "passcode" ? (
-            <PasscodePreview mode={passcodeMode} onModeChange={onPasscodeModeChange} analysis={analysis} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} deviceFrame={deviceFrame} />
+            <PasscodePreview mode={passcodeMode} onModeChange={onPasscodeModeChange} analysis={analysis} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} deviceFrame={deviceFrame} hideContrastWarning={hideContrastWarning} />
           ) : (
-            frame(<ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} onSceneSettled={setScreensSettled} />, true)
+            frame(screens(<ThemeScreensPreview analysis={analysis} section={activeSection} slots={slots} selectedSlotId={selectedSlotId} colors={colors} selections={selections} template={template} templateId={templateId} onSelectSlot={onSelectSlot} onSceneSettled={setScreensSettled} />), true)
           )}
         </div>
       ) : null}

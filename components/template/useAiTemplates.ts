@@ -17,10 +17,15 @@ export function parseAiTemplateCards(payload: unknown): AiPromptTemplate[] {
     return [{ id: card.slug, title: card.title, promptKo: card.promptKo, subjectHighlight: card.subjectHighlight, thumbnail: card.thumbnailUrl, styleTemplateId: isEngineStyleTemplateId(card.styleTemplateId) ? card.styleTemplateId : undefined }];
   });
 }
-export function useAiTemplates(enabled: boolean) {
-  const [cards, setCards] = useState<readonly AiPromptTemplate[]>(DEFAULT_AI_PROMPT_TEMPLATES);
+/** `initialTemplates` is the raw public list rendered on the server (same shape as the API). `loading` is true only while the first client fetch is pending. */
+export function useAiTemplates(enabled: boolean, initialTemplates?: readonly unknown[] | null) {
+  const [initial] = useState<AiPromptTemplate[] | null>(() => {
+    if (!initialTemplates) return null;
+    try { return parseAiTemplateCards({ templates: initialTemplates }); } catch { return null; }
+  });
+  const [cards, setCards] = useState<readonly AiPromptTemplate[] | null>(initial);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || initial) return;
     const controller = new AbortController();
     let active = true;
     const timeout = setTimeout(() => controller.abort(), 5000);
@@ -30,6 +35,6 @@ export function useAiTemplates(enabled: boolean) {
       if (active) setCards(items);
     }).catch(() => { if (active) setCards(DEFAULT_AI_PROMPT_TEMPLATES); }).finally(() => clearTimeout(timeout));
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [enabled]);
-  return cards;
+  }, [enabled, initial]);
+  return { cards: cards ?? [], loading: cards === null };
 }

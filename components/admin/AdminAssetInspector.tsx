@@ -52,7 +52,7 @@ export function AdminAssetInspector({ asset }: {
   const toolClass = "inline-flex size-9 items-center justify-center rounded-lg bg-white/95 text-[var(--color-on-surface-variant)] shadow-sm transition hover:bg-[var(--color-surface-low)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-info)] disabled:opacity-40";
   return <section className="grid gap-2" aria-label="기존 에셋 상세">
     {hasVariants ? <div className="flex gap-1">{(["android", "ios"] as const).map((value) => <button key={value} type="button" disabled={asset.platform !== "all" && asset.platform !== value && !asset.variants?.some((item) => item.platform === value)} aria-pressed={platform === value} onClick={() => setPlatform(value)} className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40 ${platform === value ? "bg-[var(--color-info-container)]" : "bg-[var(--color-surface-low)]"}`}>{value === "android" ? "Android" : "iOS"}</button>)}</div> : null}
-    <div className="relative grid h-48 place-items-center overflow-hidden rounded-xl" style={TRANSPARENCY_CHECKER_STYLE}>
+    <div className="relative grid h-48 place-items-center overflow-hidden rounded-xl" style={asset.assetKind === "background" ? undefined : TRANSPARENCY_CHECKER_STYLE}>
       {url && failedUrl !== url ? <>
         <Image unoptimized width={variant.analysis?.width || 400} height={variant.analysis?.height || 300} key={url} src={url} alt={`${asset.title} · ${platform} 원본`} className="max-h-48 max-w-full object-contain" onLoad={() => setLoadedUrl(url)} onError={() => setFailedUrl(url)} />
         {loadedUrl !== url ? <p role="status" className="absolute rounded-lg bg-white/90 px-3 py-2 text-xs">이미지 불러오는 중…</p> : null}
@@ -63,7 +63,7 @@ export function AdminAssetInspector({ asset }: {
         <Dialog.Trigger asChild><button type="button" aria-label="확대 보기" title="확대 보기" disabled={!url || failedUrl === url} className={toolClass}><Maximize2 size={16} aria-hidden="true" /></button></Dialog.Trigger>
         <Dialog.Portal><Dialog.Overlay className="radix-dialog-overlay fixed inset-0 z-50 bg-black/60" /><Dialog.Content className="radix-dialog-content fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[90vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 gap-3 overflow-auto rounded-2xl bg-white p-4">
           <Dialog.Title className="font-bold">{asset.title} · {platform}</Dialog.Title><Dialog.Description className="text-xs">{describeAdminAssetAnalysis(variant.analysis)} · {variant.fileName}</Dialog.Description>
-          {url ? <div style={TRANSPARENCY_CHECKER_STYLE}><Image unoptimized width={variant.analysis?.width || 400} height={variant.analysis?.height || 300} src={url} alt={asset.title} className="mx-auto max-h-[70vh] w-auto max-w-full object-contain" /></div> : null}
+          {url ? <div style={asset.assetKind === "background" ? undefined : TRANSPARENCY_CHECKER_STYLE}><Image unoptimized width={variant.analysis?.width || 400} height={variant.analysis?.height || 300} src={url} alt={asset.title} className="mx-auto max-h-[70vh] w-auto max-w-full object-contain" /></div> : null}
           <Dialog.Close className="justify-self-end rounded-lg border px-4 py-2 text-sm">닫기</Dialog.Close>
         </Dialog.Content></Dialog.Portal>
       </Dialog.Root>

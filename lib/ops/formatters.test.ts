@@ -61,7 +61,7 @@ describe("Telegram message formatter", () => {
         refundsAmount: 0,
         refundsReviewRequired: 0,
         exportsSucceeded: 3,
-        exportsFailed: 1,
+        exportsFailed: 1, exportsCancelled: 0,
         exportsPending: 1,
         inquiriesNew: 1,
         inquiriesOpen: 1,
@@ -263,7 +263,7 @@ describe("/exports", () => {
 describe("/week", () => {
   const counts = {
     signups: 3, paymentsPaid: 2, paymentsPaidAmount: 9_800, paymentFailures: 1, refundsCount: 0, refundsAmount: 0,
-    refundsReviewRequired: 0, exportsSucceeded: 40, exportsFailed: 2, exportsPending: 1, newInquiries: 4, openInquiries: 2,
+    refundsReviewRequired: 0, exportsSucceeded: 40, exportsFailed: 2, exportsCancelled: 0, exportsPending: 1, newInquiries: 4, openInquiries: 2,
     p1Issues: 0, p2Issues: 1, deadLetterNotifications: 0,
   };
 

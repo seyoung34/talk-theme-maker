@@ -14,8 +14,11 @@ export type AdminConsoleIcon =
   | "assets"
   | "notices"
   | "inquiries"
+  | "customers"
   | "promotions"
   | "analytics"
+  | "aiTemplates"
+  | "aiUsage"
   | "exports";
 
 export type AdminConsoleNavItem = {
@@ -33,29 +36,30 @@ export type AdminConsoleNavGroup = {
 export const adminConsoleNavGroups: AdminConsoleNavGroup[] = [
   { items: [{ href: "/admin", label: "개요", icon: "overview" }] },
   {
+    label: "고객",
+    items: [
+      { href: "/admin/inquiries", label: "문의", icon: "inquiries", badge: "openInquiries" },
+      { href: "/admin/customers", label: "고객", icon: "customers" },
+      { href: "/admin/promotions", label: "크레딧 코드", icon: "promotions" },
+    ],
+  },
+  {
     label: "콘텐츠",
     items: [
       { href: "/admin/templates", label: "시스템 템플릿", icon: "templates" },
-      { href: "/admin/ai-templates", label: "AI 템플릿", icon: "templates" },
+      { href: "/admin/ai-templates", label: "AI 템플릿", icon: "aiTemplates" },
       { href: "/admin/assets", label: "에셋", icon: "assets" },
       { href: "/admin/notices", label: "공지", icon: "notices" },
     ],
   },
   {
-    label: "고객",
+    label: "운영",
     items: [
-      { href: "/admin/inquiries", label: "문의", icon: "inquiries", badge: "openInquiries" },
-      { href: "/admin/promotions", label: "프로모션", icon: "promotions" },
+      { href: "/admin/exports", label: "Export", icon: "exports", badge: "staleExports" },
+      { href: "/admin/ai", label: "AI 사용량", icon: "aiUsage" },
     ],
   },
-  {
-    label: "성과",
-    items: [
-      { href: "/admin/analytics", label: "분석", icon: "analytics" },
-      { href: "/admin/ai", label: "AI 관제", icon: "exports" },
-      { href: "/admin/exports", label: "Export 진단", icon: "exports", badge: "staleExports" },
-    ],
-  },
+  { label: "성과", items: [{ href: "/admin/analytics", label: "분석", icon: "analytics" }] },
 ];
 
 /**

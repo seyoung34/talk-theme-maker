@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { readJsonResponse } from "@/lib/shared/api/http";
-import type { AdminAssetListPayload } from "@/lib/theme/adminAssetList";
+import type { AdminAssetListPayload, AssetListQuery } from "@/lib/theme/adminAssetList";
 import { shadowPublishThemeAsset } from "@/lib/theme/assetCatalog/shadowPublishClient";
 import {
   getThemeAssetSignedUrls,
@@ -85,14 +85,14 @@ const adminAssetSelect = [
   "admin_asset_bubble_designs!admin_asset_bubble_designs_asset_id_fkey(asset_id,recipe,geometry_mode,admin_asset_bubble_decorations(layer_id,storage_path,file_name,mime_type))",
 ].join(",");
 
-export async function listAdminAssetLibrary(options: {
+export async function listAdminAssetLibrary(options: Partial<AssetListQuery> & {
   readonly assetKind: AdminAssetKind | "legacy";
 }): Promise<AdminAssetListPayload> {
-  const params = new URLSearchParams({ assetKind: options.assetKind });
+  const params = new URLSearchParams(options);
   const response = await fetch(`/api/admin/theme-assets?${params.toString()}`, { cache: "no-store" });
   const payload = await readJsonResponse<AdminAssetListPayload & { readonly error?: string }>(response);
   if (!response.ok) throw new Error(payload.error ?? "관리 후보를 불러오지 못했습니다.");
-  return { items: payload.items ?? [], truncated: Boolean(payload.truncated) };
+  return payload;
 }
 
 /** 편집기 피커가 쓰는 추천 목록. 등록된 후보는 kind/target 규칙으로만 추천한다. */
@@ -113,7 +113,7 @@ export async function listRecommendedAssetCandidatePage(options: Required<Pick<A
   return { items: payload.items ?? [], nextCursor: payload.nextCursor };
 }
 
-export async function saveAdminAssetCandidate(input: AdminAssetCandidateInput): Promise<AdminAssetCandidate> {
+export async function saveAdminAssetCandidate(input: AdminAssetCandidateInput, onCommitted?: (id: string, publication: ReturnType<typeof shadowPublishThemeAsset>) => void): Promise<AdminAssetCandidate> {
   assertValidAdminAssetCandidateInput(input);
   const supabase = createClient();
   const id = input.id ?? crypto.randomUUID();
@@ -163,12 +163,13 @@ export async function saveAdminAssetCandidate(input: AdminAssetCandidateInput): 
      * 저장이 끝난 **뒤에** 부르고 실패는 삼킨다. 기존 Supabase 저장이 진짜이고 이건 그림자다.
      * 이게 없으면 앞으로 추가되는 추천 에셋이 registry에 들어가지 않아 피커 썸네일 없이 남는다.
      */
-    void shadowPublishThemeAsset({
+    const publication = shadowPublishThemeAsset({
       kind: "admin",
       sourceId: id,
       canonical: new File([input.blob], input.fileName, { type: mimeType }),
     });
 
+    onCommitted?.(id, publication);
     const saved = await getAdminAssetCandidate(id);
     // 커밋이 끝난 뒤에야 이전 revision을 지운다. 먼저 지우면 RPC 실패 시 되돌아갈 바이트가 없다.
     if (previousPath && previousPath !== storagePath) {
@@ -267,7 +268,10 @@ export type AdminBubbleBuilderCandidateInput = {
   readonly enabled?: boolean;
 };
 
-export async function saveAdminBubbleBuilderCandidate(input: AdminBubbleBuilderCandidateInput): Promise<AdminAssetCandidate> {
+export async function saveAdminBubbleBuilderCandidate(
+  input: AdminBubbleBuilderCandidateInput,
+  onCommitted?: (id: string) => void,
+): Promise<AdminAssetCandidate> {
   const title = input.title.trim();
   if (!title || title.length > 100) throw new Error("INVALID_ASSET_TITLE");
   const androidVariant = input.variants.find((variant) => variant.platform === "android");
@@ -324,7 +328,7 @@ export async function saveAdminBubbleBuilderCandidate(input: AdminBubbleBuilderC
       p_asset: {
         id,
         slot_role: input.slotRole,
-        platform: "all",
+        platform: previous?.platform ?? "all",
         asset_kind: "bubble",
         analysis: primary.analysis,
         bubble_adjustment: {
@@ -366,6 +370,7 @@ export async function saveAdminBubbleBuilderCandidate(input: AdminBubbleBuilderC
     // must retain the new files; deleting them would leave DB rows pointing at
     // missing storage objects.
     persisted = true;
+    onCommitted?.(id);
 
     // 새 variant 바이트가 저장되면 이전 catalog object 연결은 즉시 끊는다. publisher가
     // 성공하기 전까지 추천 API는 legacy field 경로로만 내려가야 stale object를 보낼 수 없다.

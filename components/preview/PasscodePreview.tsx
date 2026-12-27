@@ -5,10 +5,11 @@ import { PasscodePreview as FactoryPasscodePreview } from "@/components/preview/
 import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
 
 type FactoryProps = ComponentProps<typeof FactoryPasscodePreview>;
-type Props = Omit<FactoryProps, "resetKey" | "onWarningsChange"> & { deviceFrame?: boolean };
+type Props = Omit<FactoryProps, "resetKey" | "onWarningsChange"> & { deviceFrame?: boolean; hideContrastWarning?: boolean };
 
-export function PasscodePreview({ deviceFrame = false, ...props }: Props) {
-  const [warnings, setWarnings] = useState("");
+export function PasscodePreview({ deviceFrame = false, hideContrastWarning = false, ...props }: Props) {
+  const [contrastWarnings, setWarnings] = useState("");
+  const warnings = hideContrastWarning ? "" : contrastWarnings;
   const platform = props.analysis.summary.platform;
   const backgroundSelected = !!props.selectedSlotId && props.slots.some((slot) => slot.id === props.selectedSlotId && (slot.role === "passcode_background" || slot.role === "passcode_background_color"));
   const device = <div data-passcode-device className="relative h-full w-full">

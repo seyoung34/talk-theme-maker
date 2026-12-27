@@ -15,6 +15,11 @@ it("creates an unspecified-style draft using the API field contract", async () =
   vi.stubGlobal("fetch", fetch); render(<AdminAiTemplatesClient />);
   await screen.findByText("등록된 AI 템플릿이 없습니다.");
   fireEvent.click(screen.getByText("새 템플릿"));
+  for (const label of ["슬러그", "그림체 ID"]) {
+    const pattern = new RegExp("^" + screen.getByLabelText(label).getAttribute("pattern") + "$", "v");
+    expect(pattern.test("style-1")).toBe(true);
+    expect(pattern.test("style!")).toBe(false);
+  }
   fireEvent.change(screen.getByLabelText("슬러그"), { target: { value: "sample" } });
   fireEvent.change(screen.getByLabelText("제목"), { target: { value: "강아지" } });
   fireEvent.change(screen.getByLabelText("프롬프트"), { target: { value: "귀여운 강아지" } });

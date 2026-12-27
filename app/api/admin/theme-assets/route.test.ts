@@ -29,14 +29,21 @@ function row(id: string, overrides: Record<string, unknown> = {}) {
 
 describe("GET /api/admin/theme-assets", () => {
   let getCurrentAdmin: ReturnType<typeof vi.fn>;
+  let expressions: string[];
+  let orders: string[];
   let rangeStarts: number[];
   let signedPaths: string[][];
   let assetFilters: { column: string; value: unknown }[];
   let registryRows: unknown[];
 
-  async function load(batches: readonly unknown[][], options: { r2Origin?: string } = {}) {
+  async function load(batches: readonly unknown[][], options: { r2Origin?: string; unknownReferences?: number } = {}) {
     vi.resetModules();
     rangeStarts = [];
+    expressions = [];
+    orders = [];
+    vi.doMock("@/lib/theme/server/adminAssetUsage", () => ({ readUsageSummary: async () => ({
+      complete: true, counts: { [assetId]: 1 }, unknownReferences: options.unknownReferences ?? 0,
+    }) }));
     signedPaths = [];
     assetFilters = [];
 
@@ -47,10 +54,15 @@ describe("GET /api/admin/theme-assets", () => {
             select: vi.fn(() => query),
             eq: vi.fn((column: string, value: unknown) => { assetFilters.push({ column, value }); return query; }),
             is: vi.fn((column: string, value: unknown) => { assetFilters.push({ column, value }); return query; }),
-            order: vi.fn(() => query),
+            order: vi.fn((key, { ascending }) => { orders.push(key + (ascending ? "+" : "-")); return query; }),
+            or: vi.fn(value => { expressions.push(value); return query; }),
+            in: vi.fn((_key, ids) => ({ data: ids.map((id: string) => row(id)), error: null })),
             range: vi.fn(async (start: number) => {
               rangeStarts.push(start);
-              return { data: batches[rangeStarts.length - 1] ?? [], error: null };
+              const rows = batches[rangeStarts.length - 1] ?? [];
+              const search = expressions.find(value => value.startsWith("title.imatch."));
+              const data = search ? rows.filter(item => search.includes((item as { title: string }).title)) : rows;
+              return { data: data.slice(0, 61), count: data.length, error: null };
             }),
           };
           return query;
@@ -183,6 +195,7 @@ describe("GET /api/admin/theme-assets", () => {
     const payload = await (await GET(request("assetKind=bubble"))).json();
 
     expect(payload.items[0].catalogRegistered).toBe(false);
+    expect(payload.items[0].missingPlatforms).toEqual(["ios"]);
   });
 
   /**
@@ -329,29 +342,62 @@ describe("GET /api/admin/theme-assets", () => {
     expect(payload.items[0].previewUrl).toContain("https://signed.test/");
   });
 
-  it("한 배치를 넘는 종류도 전량을 읽는다", async () => {
-    const first = Array.from({ length: 200 }, (_, index) => row(`asset-${String(index).padStart(3, "0")}`));
-    const GET = await load([first, [row("tail")]]);
-
-    const response = await GET(request("assetKind=background"));
-    const payload = await response.json();
-
-    expect(rangeStarts).toEqual([0, 200]);
-    expect(payload.items).toHaveLength(201);
-    expect(payload.truncated).toBe(false);
+  it("searches beyond 500 before limiting and quotes literal search syntax", async () => {
+    const search = 'tail%_*",id.eq.1)\\';
+    const rows = Array.from({ length: 500 }, (_, i) => row(String(i)));
+    const GET = await load([[...rows, row(assetId, { title: "tail" })]]);
+    const payload = await (await GET(request("assetKind=background&search=" + encodeURIComponent(search)))).json();
+    expect(payload.items.map((item: { id: string }) => item.id)).toEqual([assetId]);
+    expect(expressions).toEqual([["title", "file_name", "storage_path", "slot_role"]
+      .map(key => key + '.imatch."***=tail%_*\\",id.eq.1)\\\\"').join(",")]);
+    expect((await GET(request("assetKind=background&search=" + "a".repeat(101)))).status).toBe(400);
   });
 
-  /** 잘린 목록을 성공처럼 보여 주면 운영자가 없는 에셋을 없다고 판단한다. */
-  it("501~599개인 종류도 500개로 자르고 truncated로 알린다", async () => {
-    const batch = (count: number, prefix: string) => Array.from({ length: count }, (_, index) => row(`${prefix}-${index}`));
-    const GET = await load([batch(200, "first"), batch(200, "second"), batch(101, "third")]);
+  it.each(["1", "2026-01-02", "2026-01-02T00:00:00", "not-a-date"])("rejects non-timestamp cursor %s", async value => {
+    const GET = await load([]);
+    const cursor = Buffer.from(JSON.stringify(["created", "desc", value, assetId])).toString("base64url");
+    expect((await GET(request("assetKind=background&cursor=" + cursor))).status).toBe(400);
+    expect(rangeStarts).toEqual([]);
+  });
 
-    const response = await GET(request("assetKind=background"));
-    const payload = await response.json();
+  it("scopes the drawer fallback to a validated id and its kind", async () => {
+    const GET = await load([[row(assetId)]]);
+    expect((await GET(request("assetKind=background&assetId=bad"))).status).toBe(400);
+    expect((await GET(request("assetKind=background&assetId=" + assetId))).status).toBe(200);
+    expect(assetFilters).toEqual([{ column: "asset_kind", value: "background" }, { column: "id", value: assetId }]);
+  });
 
-    expect(payload.items).toHaveLength(500);
-    expect(payload.truncated).toBe(true);
-    expect(rangeStarts).toEqual([0, 200, 400]);
+  it.each(["created", "updated", "title"])("seeks past tied %s rows by descending id", async sort => {
+    const rows = Array.from({ length: 61 }, (_, i) => row("11111111-2222-4333-8444-" + String(61 - i).padStart(12, "0"), { title: "same" }));
+    const GET = await load([rows, rows.slice(60)]);
+    const url = "assetKind=background&sort=" + sort + "&direction=asc";
+    const first = await (await GET(request(url))).json();
+    expect(first.items).toHaveLength(60);
+    expect(first.total).toBe(61);
+    const second = await (await GET(request(url + "&cursor=" + first.nextCursor))).json();
+    expect(second.items[0].id).toBe(rows[60].id);
+    expect(second.nextCursor).toBeUndefined();
+    const key = sort === "title" ? "title" : sort + "_at";
+    expect(orders.slice(0, 2)).toEqual([key + "+", "id-"]);
+    expect(expressions[0]).toContain(key + ".gt.");
+    expect(expressions[0]).toContain("id.lt." + rows[59].id);
+    expect((await GET(request(url + "&cursor=bad"))).status).toBe(400);
+  });
+
+  it.each(["linked", "unlinked", "missing", "unknown"])("filters %s before pagination", async filter => {
+    registryRows = [{ id: "registry-1", logical_asset_id: `admin:${assetId}`, variant_key: "canonical" }];
+    const GET = await load([[row(assetId), row("other", { asset_object_id: null })]]);
+    const result = await (await GET(request("assetKind=background&filter=" + filter))).json();
+    expect(result.items.map((item: { id: string }) => item.id)).toEqual(filter === "linked" ? [assetId] : filter === "unknown" ? [] : ["other"]);
+  });
+
+  it("keeps ambiguous references out of the unlinked set", async () => {
+    const rows = [row(assetId), row("other")];
+    const GET = await load([rows, rows], { unknownReferences: 1 });
+    const unknown = await (await GET(request("assetKind=background&filter=unknown"))).json();
+    expect(unknown.items[0].id).toBe("other");
+    const unlinked = await (await GET(request("assetKind=background&filter=unlinked"))).json();
+    expect(unlinked.items).toEqual([]);
   });
 
   it("기존 enabled 값과 무관하게 등록된 후보를 모두 읽는다", async () => {

@@ -10,7 +10,7 @@ import { startAdminOverview } from "./loadOverview";
 const day: OpsDailySummaryCounts = {
   signups: 4, paymentsPaid: 1, paymentsPaidAmount: 1000, paymentFailures: 0,
   refundsCount: 0, refundsAmount: 0, refundsReviewRequired: 0,
-  exportsSucceeded: 2, exportsFailed: 0, exportsPending: 1,
+  exportsSucceeded: 2, exportsFailed: 0, exportsCancelled: 0, exportsPending: 1,
   newInquiries: 1, openInquiries: 3, p1Issues: 0, p2Issues: 0, deadLetterNotifications: 0,
 };
 

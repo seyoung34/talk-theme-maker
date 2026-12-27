@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import TemplateAiPromptBar from "@/components/template/TemplateAiPromptBar";
 import { aiPromptTemplates } from "@/lib/theme/aiPromptTemplates";
+import { createAiJob } from "@/lib/theme/engineResult/client";
+import { parseAiTemplateCards } from "./useAiTemplates";
 import type { TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 
 const motionPreference = vi.hoisted(() => ({ reduced: false }));
@@ -32,6 +34,35 @@ const dummyVisual: TemplatePreviewVisual = {
 };
 
 describe("TemplateAiPromptBar", () => {
+  it.each([
+    ["silly-doodle", "silly-doodle"], ["glossy-3d", "glossy-3d"], ["pixel", "pixel-art"],
+    ["handdrawn", "wobbly-handdrawn"], ["paper", "soft-paper-cut"],
+  ])("submits the latest %s selection with its reference to the jobs API", async (slug, styleTemplateId) => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ jobId: "job" }));
+    vi.stubGlobal("fetch", fetcher);
+    const [template] = parseAiTemplateCards({ templates: [{
+      slug, styleTemplateId, title: slug, promptKo: "cat", subjectHighlight: "cat", thumbnailUrl: "/images/ai-templates/cat.webp",
+    }] });
+    const bar = (card: typeof template, revision: number) => (
+      <TemplateAiPromptBar platform="ios" initialConcept="cat" busy={false} error={null} suggestions={[]}
+        onConceptChange={vi.fn()} onOpenSuggestion={vi.fn()} templateSelection={{ template: card, revision }}
+        onSubmit={async ({ files, ...input }) => {
+          await createAiJob({ ...input, references: files });
+          return false;
+        }} />
+    );
+    const view = render(bar(aiPromptTemplates[1], 1));
+    const file = new File(["cat"], "cat.png", { type: "image/png" });
+    fireEvent.change(view.container.querySelector("input")!, { target: { files: [file] } });
+    view.rerender(bar(template, 2));
+    await waitFor(() => expect(screen.getByText(slug)).toBeVisible());
+    fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
+    const [url, { body }] = fetcher.mock.calls[0];
+    expect(url).toBe("/api/ai/jobs");
+    expect(body.getAll("styleTemplateId")).toEqual([styleTemplateId]);
+    expect(body.get("references").name).toBe(file.name);
+  });
+
   it("uses one fixed placeholder and keeps errors in the page flow", () => {
     render(<TemplateAiPromptBar platform="ios" busy={false} error="생성 실패" suggestions={[]} onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()} />);
     expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "어떤 테마를 만들까요?");
@@ -75,7 +106,7 @@ describe("TemplateAiPromptBar", () => {
     expect(screen.getByAltText(file.name)).toBeVisible();
     fireEvent.change(input, { target: { value: " " } });
     fireEvent.click(submit);
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ files: [file], styleTemplateId: "pixel-art", concept: "첨부한 사진의 캐릭터로 테마 만들어줘" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ files: [file], card: expect.objectContaining({ styleTemplateId: "pixel-art" }), styleTemplateId: "pixel-art", concept: "첨부한 사진의 캐릭터로 테마 만들어줘" }));
     fireEvent.click(screen.getByLabelText("스타일 제거"));
     expect(screen.getByAltText(file.name)).toBeVisible();
     expect(submit).toBeEnabled();
@@ -90,7 +121,43 @@ describe("TemplateAiPromptBar", () => {
 
   afterEach(() => {
     cleanup();
+    motionPreference.reduced = false;
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it.each([false, true])("flies the actual thumbnail unless reduced motion is enabled (%s)", (reduced) => {
+    motionPreference.reduced = reduced;
+    const flight = { cancel: vi.fn(), onfinish: null as (() => void) | null };
+    const animate = vi.fn(() => flight);
+    const original = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "animate");
+    Object.defineProperty(HTMLImageElement.prototype, "animate", { configurable: true, value: animate });
+    onTestFinished(() => {
+      if (original) Object.defineProperty(HTMLImageElement.prototype, "animate", original);
+      else Reflect.deleteProperty(HTMLImageElement.prototype, "animate");
+    });
+    vi.spyOn(HTMLImageElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 500, 64, 64));
+    const { container, unmount } = render(
+      <TemplateAiPromptBar platform="ios" busy={false} error={null} suggestions={[]}
+        onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()}
+        templateSelection={{ template: aiPromptTemplates[0], revision: 1, source: new DOMRect(40, 100, 256, 256) }} />,
+    );
+    const card = screen.getByLabelText("스타일 제거").parentElement!;
+    expect(card).toHaveClass("size-16", "sm:size-[72px]", "shrink-0");
+    expect(card).not.toHaveClass("overflow-hidden");
+    expect(card.parentElement).not.toHaveClass("overflow-hidden");
+    expect(screen.getByText(aiPromptTemplates[0].title)).toHaveClass("min-w-0", "truncate");
+    expect(animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    if (!reduced) {
+      expect(animate).toHaveBeenCalledWith([
+        { transform: "translate(20px, -400px) scale(4, 4)" }, { transform: "none" },
+      ], expect.objectContaining({ duration: 380 }));
+      expect(container.querySelector("[data-style-flight] img")).toBeTruthy();
+      flight.onfinish?.();
+    }
+    expect(container.querySelector("[data-style-flight]")).toBeNull();
+    unmount();
+    expect(flight.cancel).toHaveBeenCalledTimes(reduced ? 0 : 1);
   });
 
   it("disables submit when empty and submits concept and files", async () => {
@@ -168,8 +235,8 @@ describe("TemplateAiPromptBar", () => {
     fireEvent.change(fileInput, { target: { files: validFiles } });
     expect(screen.queryByRole("alert")).toBeNull();
     const removeButton = screen.getByRole("button", { name: "img1.png 제거" });
-    expect(removeButton).toHaveClass("size-5", "bg-black/70");
-    expect(removeButton).not.toHaveClass("size-11", "sm:size-5");
+    expect(removeButton).toHaveClass("size-6", "after:size-11", "bg-black/70");
+    expect(removeButton.parentElement).toHaveClass("size-16", "sm:size-[72px]");
 
     const fifthFile = new File(["x"], "img5.png", { type: "image/png" });
     fireEvent.change(fileInput, { target: { files: [fifthFile] } });

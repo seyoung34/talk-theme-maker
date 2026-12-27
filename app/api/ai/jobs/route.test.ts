@@ -304,15 +304,19 @@ describe("AI engine proxy routes", () => {
     process.env.TALKTHEME_ENGINE_URL = "http://engine.invalid";
     fetchSpy.mockImplementation(() => Promise.resolve(Response.json({ jobId: "job-1" })));
     styles.loadPublicStyle.mockImplementation(async (id: string) => ({ ok: true, style: `{"id":"${id}","planDirection":"from the database"}` }));
-    for (const style of ["wobbly-handdrawn", "soft-paper-cut", "pixel-art", "brand-new-style"]) {
+    const ids = ["wobbly-handdrawn", "soft-paper-cut", "pixel-art", "silly-doodle", "glossy-3d", "brand-new-style"];
+    for (const style of ids) {
       const form = new FormData(); form.set("concept", "cat"); form.set("styleTemplateId", style); form.set("style", "from the browser");
+      form.append("references", new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "cat.png", { type: "image/png" }));
       expect((await createJob(new Request("http://localhost", { method: "POST", body: form }))).status).toBe(200);
       expect((fetchSpy.mock.lastCall![1].body as FormData).get("styleTemplateId")).toBe(style);
+      expect(styles.loadPublicStyle).toHaveBeenLastCalledWith(style);
+      expect((fetchSpy.mock.lastCall![1].body as FormData).getAll("references")).toHaveLength(1);
       expect((fetchSpy.mock.lastCall![1].body as FormData).getAll("style")).toEqual([`{"id":"${style}","planDirection":"from the database"}`]);
     }
     const invalid = new FormData(); invalid.set("concept", "cat"); invalid.set("styleTemplateId", "../bad");
     expect((await createJob(new Request("http://localhost", { method: "POST", body: invalid }))).status).toBe(400);
-    expect(fetchSpy).toHaveBeenCalledTimes(4);
+    expect(fetchSpy).toHaveBeenCalledTimes(ids.length);
     const plain = new FormData(); plain.set("concept", "cat"); plain.set("style", "from the browser");
     await createJob(new Request("http://localhost", { method: "POST", body: plain }));
     expect((fetchSpy.mock.lastCall![1].body as FormData).has("style")).toBe(false);

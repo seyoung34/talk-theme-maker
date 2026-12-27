@@ -94,14 +94,17 @@ async function IssuesSection({ data }: { data: Promise<AdminOverview["issues"]> 
           ) : (
             <ul className="divide-y divide-[var(--color-outline-variant)]">
               {issues.value.map((issue) => (
-                <li key={issue.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                  <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black ${issue.severity === "P1" ? "bg-[var(--color-error)] text-[var(--color-on-error)]" : "bg-[var(--color-error-container)] text-[var(--color-on-error-container)]"}`}>
-                    {issue.severity}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-bold text-[var(--color-on-surface)]">{issue.label}</span>
-                  <time dateTime={issue.occurredAt} className="shrink-0 text-xs font-semibold text-[var(--color-on-surface-variant)]">
-                    {timeFormatter.format(new Date(issue.occurredAt))}
-                  </time>
+                <li key={issue.id}>
+                  <Link href={issue.href} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-[var(--color-surface-low)]">
+                    <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black ${issue.severity === "P1" ? "bg-[var(--color-error)] text-[var(--color-on-error)]" : "bg-[var(--color-error-container)] text-[var(--color-on-error-container)]"}`}>
+                      {issue.severity}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-bold text-[var(--color-on-surface)]">{issue.label}</span>
+                    <time dateTime={issue.occurredAt} className="shrink-0 text-xs font-semibold text-[var(--color-on-surface-variant)]">
+                      {timeFormatter.format(new Date(issue.occurredAt))}
+                    </time>
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -146,6 +149,7 @@ const historyColumns: { label: string; pick: (row: Required<OverviewHistoryRow>[
   { label: "환불", pick: (counts) => counts.refundsCount },
   { label: "export 성공", pick: (counts) => counts.exportsSucceeded },
   { label: "export 실패", pick: (counts) => counts.exportsFailed },
+  { label: "export 취소", pick: (counts) => counts.exportsCancelled },
   { label: "P1·P2", pick: (counts) => counts.p1Issues + counts.p2Issues },
 ];
 
