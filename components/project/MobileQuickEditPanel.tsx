@@ -22,7 +22,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SplashComposeControl } from "./SplashComposeControl";
 
 export type MobileQuickEditPanelProps = SlotEditorSharedProps & {
-  bubbleColorAction?: React.ReactNode;
   /** 후보 펼쳐 보기 상태. 시트 높이와 독립이다. */
   candidateGridExpanded?: boolean;
   onToggleCandidateGrid?: () => void;
@@ -243,7 +242,7 @@ function ImageControls({
         onChange={(event) => onUpload(slot, event.currentTarget.files)}
       />
 
-<BubbleSlotActions {...props} slot={slot} density="compact" controller={controller} bubbleColorAction={props.bubbleColorAction} />
+<BubbleSlotActions {...props} slot={slot} density="compact" controller={controller} />
     </div>
   );
 }
