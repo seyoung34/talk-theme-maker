@@ -11,23 +11,28 @@ import { GET } from "./route";
 const getUser = vi.hoisted(() => vi.fn());
 const bonus = vi.hoisted(() => vi.fn());
 const exchange = vi.hoisted(() => vi.fn());
+const upsert = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => ({
     auth: { getUser, exchangeCodeForSession: exchange },
-    from: () => ({ upsert: async () => ({ error: null }) }),
+    from: () => ({ upsert }),
   }),
 }));
 vi.mock("@/lib/billing/credits", () => ({ claimSignupBonusWithClient: bonus, isSignupBonusUnavailableError: () => false }));
 beforeEach(() => {
+  upsert.mockReset().mockResolvedValue({ error: null });
   getUser.mockReset().mockResolvedValue({ data: { user: null } });
   exchange.mockReset().mockResolvedValue({ error: null });
 });
 
 const origin = "https://talktheme.shop";
-async function start(next = "/edit") {
+async function start(next = "/edit", signup = false) {
+  const callback = new URL("/auth/callback", origin);
+  callback.searchParams.set("next", next);
+  const params = signup ? new URL(addPolicyConsentToCallbackUrl(callback.href, "kakao_signup")).searchParams : callback.searchParams;
   const response = await POST(new Request(origin + "/api/auth/mobile-oauth/start", {
     method: "POST", headers: { origin, "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ next }).toString(),
+    body: params.toString(),
   }));
   expect(response.headers.get("set-cookie")).toMatch(/Secure.*HttpOnly.*SameSite=lax/i);
   const { nonce } = await response.json();
@@ -35,6 +40,13 @@ async function start(next = "/edit") {
   request.cookies.set(mobileCookie, response.cookies.get(mobileCookie)!.value);
   return request;
 }
+
+it("preserves signup AI consent through the WebView cookie", async () => {
+  await GET(await start("/edit", true));
+  expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+    policy_type: "ai_generation", policy_version: "2026-12-07",
+  }), expect.anything());
+});
 
 it("exchanges once and clears the WebView cookie", async () => {
   const request = await start();

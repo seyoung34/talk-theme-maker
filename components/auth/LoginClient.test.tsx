@@ -81,12 +81,27 @@ describe("LoginClient email signup consent failure", () => {
     const all = screen.getByRole("checkbox", { name: "모두 동의" });
     const items = screen.getAllByRole("checkbox", { name: /필수/ });
     expect(items).toHaveLength(4);
-    expect(screen.getByLabelText(/외부 AI 제공자.*보관되는 것에 동의합니다/)).toBeInTheDocument();
-    expect(screen.queryByText(/사진 속 인물|자료 사용 권리/)).toBeNull();
+    expect(screen.getByLabelText(/외부 AI 제공자.*보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다/)).toBeInTheDocument();
     fireEvent.click(all);
     for (const item of items) expect(item).toBeChecked();
     fireEvent.click(all);
     for (const item of items) expect(item).not.toBeChecked();
+  });
+
+  it.each([true, false])("sends AI consent only from Kakao signup (signup=%s)", async (signup) => {
+    mocks.oauth.mockResolvedValue({ error: null });
+    render(<LoginClient />);
+    if (signup) {
+      fireEvent.click(screen.getByRole("tab", { name: "회원가입" }));
+      fireEvent.click(screen.getByLabelText("모두 동의"));
+    } else {
+      expect(screen.queryByLabelText(/외부 AI 제공자/)).toBeNull();
+    }
+    fireEvent.click(screen.getByRole("button", { name: signup ? "카카오로 시작하기" : /카카오로 로그인/ }));
+    await waitFor(() => expect(mocks.oauth).toHaveBeenCalledOnce());
+    const params = new URL(mocks.oauth.mock.calls[0][0].options.redirectTo).searchParams;
+    expect(params.get("aiConsent")).toBe(signup ? "2026-12-07" : null);
+    expect(params.get("policyConsentSource")).toBe(signup ? "kakao_signup" : null);
   });
 
   it("enables both signup methods only while all individual requirements are checked", () => {
