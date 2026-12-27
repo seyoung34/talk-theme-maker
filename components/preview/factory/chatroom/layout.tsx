@@ -50,24 +50,16 @@ export const bubbleRightInset = 24;
 
 
 /**
- * 대화 맨 아래의 홍보 겸 늘어남 확인용 말풍선. 가장 긴 줄과 많은 줄 수로 가로·세로 9-slice를 함께 본다.
- * 한글 글꼴은 폭이 고르지 않으므로 오른쪽 변을 닫는 상자는 쓰지 않고, 그림은 폭이 같은 ■·□만으로 만든다.
+ * 대화 맨 아래의 서명 겸 늘어남 확인용 말풍선. 넓은 장식 줄과 여섯 줄 높이로 가로·세로 9-slice를 함께 본다.
+ * 미리보기 글꼴은 글자 폭이 고르지 않으므로 오른쪽 변을 닫는 상자 없이, 왼쪽 기준으로만 모양이 잡히게 만든다.
  */
 const talkThemeArt = [
-  "━━━━━━━━━━━━━━━━━━",
-  "■■■■■□■■■■■",
-  "□□■□□□□□■□□",
-  "□□■□□□□□■□□",
-  "□□■□□□□□■□□",
-  "",
-  "T A L K  T H E M E",
-  "내 손으로 만드는 나만의 카톡 테마",
-  "━━━━━━━━━━━━━━━━━━",
-  "💬 말풍선 늘어남 체크",
-  "↔ 가로: 끝까지 쭉 늘려도 모서리는 그대로",
-  "↕ 세로: 길게 늘려도 테두리는 매끈하게",
-  "",
-  "지금 TalkTheme에서 만들어 보기 ✨",
+  "✦ · ♡ · ✧ · ♡ · ✦ · ♡ · ✧ · ♡ · ✦",
+  "         ∧,,,∧",
+  "      ( • ᴗ • )",
+  "      /    づ♡   TalkTheme",
+  "내 손으로 만드는 나만의 카톡 테마 ✨",
+  "✦ · ♡ · ✧ · ♡ · ✦ · ♡ · ✧ · ♡ · ✦",
 ].join("\n");
 
 /**
@@ -112,6 +104,6 @@ export const sampleMessages = [
   { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:32", text: "헐 그런 것도 돼?" },
   { role: "bubble_you_2" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:32", text: "어려운 거 아니야? 나 디자인 하나도 모르는데" },
   { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:33", text: "사진 올리고 색만 고르면 끝이야\n안드로이드랑 아이폰 둘 다 만들 수 있어" },
-  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:34", text: "나도 알려줘!!" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:34", text: "나도 알려줘!!\n우리 강아지 사진을 배경으로 깔고\n말풍선은 분홍색으로 하면 진짜 귀엽겠다\n주말에 만나면 같이 만들어 보자 ☺️" },
   { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:35", text: talkThemeArt },
 ];
