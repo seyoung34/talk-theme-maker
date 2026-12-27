@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentAdmin } from "@/lib/supabase/auth";
-import { allowedAssetKinds, legacyAssetKind, readAdminAssetList } from "@/lib/theme/server/adminAssetList";
+import { allowedAssetKinds, legacyAssetKind, parseListOptions, readAdminAssetList } from "@/lib/theme/server/adminAssetList";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +12,10 @@ export async function GET(request: NextRequest) {
   if (!assetKind || (!allowedAssetKinds.has(assetKind) && assetKind !== legacyAssetKind)) {
     return NextResponse.json({ error: "assetKind가 올바르지 않습니다." }, { status: 400 });
   }
+  const options = parseListOptions(request.nextUrl.searchParams);
+  if (!options) return NextResponse.json({ error: "Invalid query" }, { status: 400 });
   try {
-    return NextResponse.json(await readAdminAssetList(assetKind), { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json(await readAdminAssetList(assetKind, options), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Admin asset listing failed", JSON.stringify(serializeError(error)));
     return NextResponse.json({ error: "관리 후보를 불러오지 못했습니다." }, { status: 500 });

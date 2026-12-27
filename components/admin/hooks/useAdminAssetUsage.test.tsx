@@ -51,3 +51,17 @@ describe("useAdminAssetUsage", () => {
     expect(result.current.usageError).toBeTruthy();
   });
 });
+
+it("never replays a forced summary request on drawer close", async () => {
+  const { result, rerender } = await act(async () => renderHook(({ id }: { id?: string }) =>
+    useAdminAssetUsage(id), { initialProps: {} }));
+  await act(async () => result.current.refreshUsage());
+  expect(fetchUsage).toHaveBeenLastCalledWith(expect.any(AbortSignal), "fresh");
+  await act(async () => rerender({ id: "second" }));
+  await act(async () => result.current.refreshUsage());
+  expect(fetchUsage).toHaveBeenLastCalledWith(expect.any(AbortSignal), "detail", "second");
+  await act(async () => rerender({}));
+  expect(fetchUsage).toHaveBeenCalledTimes(4);
+  expect(result.current.detailUsage).toBeNull();
+  expect(result.current.usageIndex).toBeTruthy();
+});

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ client: vi.fn(), gt: vi.fn(), read: vi.fn(), a
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createAdminClient: mocks.client }));
 vi.mock("@/lib/theme/adminAssetAppliedUsage", () => ({ annotateAdminAssetAppliedUsage: mocks.annotate }));
-import { readAdminAssetUsageIndex } from "./adminAssetUsage";
+import { readAdminAssetUsageIndex, readUsageSummary } from "./adminAssetUsage";
 const id = "11111111-2222-4333-8444-555555555555";
 const batch = (offset: number) => Array.from({ length: 200 }, (_, n) => ({ id: String(offset + n), platform: "android", upload_refs: { bg: [{ catalog: { assetId: `admin:${id}` } }] }, system_template_bundles: { id: "bundle", title: "Template" } }));
 beforeEach(() => {
@@ -40,4 +40,22 @@ describe("admin usage server pagination", () => {
     mocks.read.mockReturnValue({ data: null, error: new Error("offline") });
     await expect(readAdminAssetUsageIndex()).rejects.toThrow("offline");
   });
+});
+
+it("reuses counts but rechecks current references for deletion", async () => {
+  mocks.read.mockReturnValueOnce({ data: [], error: null }).mockReturnValueOnce({ data: batch(0).slice(0, 1), error: null });
+  expect((await readUsageSummary(true)).counts).toEqual({});
+  expect((await readUsageSummary()).counts).toEqual({});
+  expect(mocks.read).toHaveBeenCalledTimes(1);
+  const current = await readAdminAssetUsageIndex({ includeApplied: false });
+  expect(current.byAssetId[id]).toHaveLength(1);
+  expect(await readUsageSummary()).toMatchObject({ counts: { [id]: 1 }, byAssetId: {} });
+});
+
+it("limits applied-slot evaluation to the drawer asset", async () => {
+  mocks.read.mockReturnValueOnce({ data: batch(0).slice(0, 1), error: null });
+  const detail = await readAdminAssetUsageIndex({ assetId: "other" });
+  expect(detail.byAssetId).toEqual({ other: [] });
+  expect(detail.counts).toEqual({ [id]: 1 });
+  expect(mocks.annotate).toHaveBeenCalledWith(detail, expect.any(Array), expect.any(Set));
 });

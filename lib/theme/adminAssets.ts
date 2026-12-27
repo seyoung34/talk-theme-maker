@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { readJsonResponse } from "@/lib/shared/api/http";
-import type { AdminAssetListPayload } from "@/lib/theme/adminAssetList";
+import type { AdminAssetListPayload, AssetListQuery } from "@/lib/theme/adminAssetList";
 import { shadowPublishThemeAsset } from "@/lib/theme/assetCatalog/shadowPublishClient";
 import {
   getThemeAssetSignedUrls,
@@ -85,14 +85,14 @@ const adminAssetSelect = [
   "admin_asset_bubble_designs!admin_asset_bubble_designs_asset_id_fkey(asset_id,recipe,geometry_mode,admin_asset_bubble_decorations(layer_id,storage_path,file_name,mime_type))",
 ].join(",");
 
-export async function listAdminAssetLibrary(options: {
+export async function listAdminAssetLibrary(options: Partial<AssetListQuery> & {
   readonly assetKind: AdminAssetKind | "legacy";
 }): Promise<AdminAssetListPayload> {
-  const params = new URLSearchParams({ assetKind: options.assetKind });
+  const params = new URLSearchParams(options);
   const response = await fetch(`/api/admin/theme-assets?${params.toString()}`, { cache: "no-store" });
   const payload = await readJsonResponse<AdminAssetListPayload & { readonly error?: string }>(response);
   if (!response.ok) throw new Error(payload.error ?? "관리 후보를 불러오지 못했습니다.");
-  return { items: payload.items ?? [], truncated: Boolean(payload.truncated) };
+  return payload;
 }
 
 /** 편집기 피커가 쓰는 추천 목록. 등록된 후보는 kind/target 규칙으로만 추천한다. */
