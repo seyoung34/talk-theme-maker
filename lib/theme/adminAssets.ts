@@ -113,7 +113,7 @@ export async function listRecommendedAssetCandidatePage(options: Required<Pick<A
   return { items: payload.items ?? [], nextCursor: payload.nextCursor };
 }
 
-export async function saveAdminAssetCandidate(input: AdminAssetCandidateInput): Promise<AdminAssetCandidate> {
+export async function saveAdminAssetCandidate(input: AdminAssetCandidateInput, onCommitted?: (id: string, publication: ReturnType<typeof shadowPublishThemeAsset>) => void): Promise<AdminAssetCandidate> {
   assertValidAdminAssetCandidateInput(input);
   const supabase = createClient();
   const id = input.id ?? crypto.randomUUID();
@@ -163,12 +163,13 @@ export async function saveAdminAssetCandidate(input: AdminAssetCandidateInput): 
      * 저장이 끝난 **뒤에** 부르고 실패는 삼킨다. 기존 Supabase 저장이 진짜이고 이건 그림자다.
      * 이게 없으면 앞으로 추가되는 추천 에셋이 registry에 들어가지 않아 피커 썸네일 없이 남는다.
      */
-    void shadowPublishThemeAsset({
+    const publication = shadowPublishThemeAsset({
       kind: "admin",
       sourceId: id,
       canonical: new File([input.blob], input.fileName, { type: mimeType }),
     });
 
+    onCommitted?.(id, publication);
     const saved = await getAdminAssetCandidate(id);
     // 커밋이 끝난 뒤에야 이전 revision을 지운다. 먼저 지우면 RPC 실패 시 되돌아갈 바이트가 없다.
     if (previousPath && previousPath !== storagePath) {
@@ -324,7 +325,7 @@ export async function saveAdminBubbleBuilderCandidate(input: AdminBubbleBuilderC
       p_asset: {
         id,
         slot_role: input.slotRole,
-        platform: "all",
+        platform: previous?.platform ?? "all",
         asset_kind: "bubble",
         analysis: primary.analysis,
         bubble_adjustment: {
