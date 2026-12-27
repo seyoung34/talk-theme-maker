@@ -14,7 +14,7 @@ vi.mock("@/lib/theme/adminAssetUsage", async original => ({
   ...await original<typeof import("@/lib/theme/adminAssetUsage")>(), fetchAdminAssetUsageIndex: vi.fn(),
 }));
 vi.mock("@/lib/theme/assetCatalog/shadowPublishClient", () => ({ whenShadowPublishesSettle: async () => {} }));
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks(); });
 
 const asset: AdminAssetCandidate = {
   id: "second", title: "Second", assetKind: "background", slotRole: "main_background",
@@ -24,6 +24,39 @@ const asset: AdminAssetCandidate = {
 const first = toAdminAssetListItem({ ...asset, id: "first", title: "First" });
 const second = toAdminAssetListItem(asset, { catalogRegistered: false });
 const page = { items: [first], total: 2, nextCursor: "more", truncated: true };
+
+it("appends to the locally edited list without resurrecting deleted items", async () => {
+  const third = { ...second, id: "third" };
+  vi.mocked(listAdminAssetLibrary).mockResolvedValueOnce({ items: [third], truncated: false });
+  const { result } = renderHook(() => useAdminAssetLibrary({
+    assetKind: "background", onError: vi.fn(),
+    initialData: { ok: true, value: { ...page, items: [first, second], total: 3 } },
+  }));
+  await act(async () => {
+    result.current.invalidate("background");
+    result.current.setAssets(items => items.filter(item => item.id !== first.id));
+    result.current.setAssets(items => items.map(item => ({ ...item, title: "Edited" })));
+    await result.current.loadMore!();
+  });
+  expect(result.current.assets).toEqual([{ ...second, title: "Edited" }, third]);
+});
+
+it("does not extend the seed preview lifetime when appending a page", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+  vi.mocked(listAdminAssetLibrary)
+    .mockResolvedValueOnce({ items: [second], truncated: false })
+    .mockResolvedValueOnce({ items: [{ ...first, previewUrl: "renewed" }], truncated: false });
+  const { result } = renderHook(() => useAdminAssetLibrary({
+    assetKind: "background", onError: vi.fn(),
+    initialData: { ok: true, value: { ...page, items: [{ ...first, previewUrl: "seed" }] } },
+  }));
+  now.mockReturnValue(401_000);
+  await act(() => result.current.loadMore!());
+  expect(result.current.assets[0].previewUrl).toBe("seed");
+  now.mockReturnValue(602_000);
+  await act(() => result.current.refresh());
+  expect(result.current.assets[0].previewUrl).toBe("renewed");
+});
 
 it("retains the linked second page and drawer across detail reads and a rename", async () => {
   const summary = { complete: true, unknownReferences: 0, counts: { first: 1, second: 1 }, byAssetId: {}, checkedAt: "before" };
@@ -101,4 +134,79 @@ it("filters hidden cards and saves recommendation visibility through metadata", 
   expect(toggle).toHaveAttribute("aria-checked", "true");
   fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
   await waitFor(() => expect(updateAdminAssetCandidate).toHaveBeenCalledWith(asset.id, { title: asset.title, enabled: true }));
+});
+
+it("restores cached tabs, revalidates and expires the original signature after eight minutes", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(100);
+  const list = vi.mocked(listAdminAssetLibrary);
+  const signed = (previewUrl: string) => ({ items: [{ ...first, previewUrl }], truncated: false });
+  list.mockResolvedValue(signed("new"));
+  const initialData = { ok: true as const, value: signed("old") };
+  const { result, rerender } = renderHook(({ icon }) => useAdminAssetLibrary({
+    assetKind: icon ? "icon" : "background", initialData, onError: vi.fn(),
+  }), { initialProps: { icon: false } });
+  await act(async () => rerender({ icon: true }));
+  now.mockReturnValue(470_100);
+  rerender({ icon: false });
+  expect(result.current.isLoading).toBe(true);
+  expect(result.current.assets[0].previewUrl).toBe("old");
+  await act(async () => {});
+  expect(result.current.assets[0].previewUrl).toBe("old");
+  now.mockReturnValue(480_101);
+  await act(() => result.current.refresh());
+  expect(result.current.assets[0].previewUrl).toBe("new");
+  now.mockRestore();
+});
+
+it("separates sort and search entries and invalidates a kind while another tab is active", async () => {
+  const list = vi.mocked(listAdminAssetLibrary);
+  list.mockResolvedValue({ items: [second], truncated: false });
+  const { result, rerender } = renderHook(({ icon }) => useAdminAssetLibrary({
+    assetKind: icon ? "icon" : "background", initialData: { ok: true, value: page }, onError: vi.fn(),
+  }), { initialProps: { icon: false } });
+  act(() => result.current.setSort("title"));
+  expect(result.current.assets).toEqual([]);
+  await act(async () => {});
+  list.mockReturnValueOnce(new Promise(() => {}));
+  act(() => result.current.setSearch("x"));
+  await waitFor(() => expect(result.current.assets).toEqual([]));
+  await act(async () => rerender({ icon: true }));
+  act(() => result.current.invalidate("background"));
+  await act(async () => result.current.setSearch(""));
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ search: "" })));
+  rerender({ icon: false });
+  expect(result.current.assets).toEqual([]);
+  act(() => result.current.setSort("created"));
+  expect(result.current.assets).toEqual([]);
+  await act(async () => {});
+});
+
+it("retains a cached tab when revalidation fails", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const onError = vi.fn();
+  vi.mocked(listAdminAssetLibrary).mockResolvedValueOnce({ items: [], truncated: false })
+    .mockRejectedValueOnce(new Error("offline"));
+  const { result, rerender } = renderHook(({ icon }) => useAdminAssetLibrary({
+    assetKind: icon ? "icon" : "background", initialData: { ok: true, value: page }, onError,
+  }), { initialProps: { icon: false } });
+  await act(async () => rerender({ icon: true }));
+  await act(async () => rerender({ icon: false }));
+  expect(onError).toHaveBeenCalledOnce();
+  expect(result.current.assets).toEqual([first]);
+  expect(result.current.loadMore).toBeDefined();
+});
+
+it("retries a failed detail without reopening registration", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValue({
+    complete: true, unknownReferences: 0, byAssetId: {}, checkedAt: "now",
+  });
+  vi.mocked(getAdminAssetCandidate).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(asset);
+  render(<AdminAssetsClient initialData={{ ok: true, value: { items: [second], truncated: false } }} />);
+  fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
+  const retry = await screen.findByRole("button", { name: "다시 시도" });
+  expect(screen.queryByText("에셋 등록")).toBeNull();
+  fireEvent.click(retry);
+  await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
+  expect(getAdminAssetCandidate).toHaveBeenCalledTimes(2);
 });

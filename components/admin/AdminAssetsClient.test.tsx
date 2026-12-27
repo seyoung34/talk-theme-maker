@@ -12,7 +12,7 @@ import { defaultImageEditState } from "@/lib/theme/imageEdit";
 import type { BubbleBuilderEditor } from "@/components/editor/BubbleBuilderDialog";
 import { createBubbleFamilyDesignSpec, type GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 
-const mocks = vi.hoisted(() => ({ publish: vi.fn(), builderSave: vi.fn(), get: vi.fn(), update: vi.fn(), save: vi.fn(), source: vi.fn(), generate: vi.fn(), bubbleProps: null as ComponentProps<typeof MobileBubbleEditor> | null, builderProps: null as ComponentProps<typeof BubbleBuilderEditor> | null, builderDirty: false, builderBusy: false, builderRequestClose: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invalidate: vi.fn(), publish: vi.fn(), builderSave: vi.fn(), get: vi.fn(), update: vi.fn(), save: vi.fn(), source: vi.fn(), generate: vi.fn(), bubbleProps: null as ComponentProps<typeof MobileBubbleEditor> | null, builderProps: null as ComponentProps<typeof BubbleBuilderEditor> | null, builderDirty: false, builderBusy: false, builderRequestClose: vi.fn() }));
 vi.mock("@/lib/theme/bubbleBuilder", async (original) => ({ ...await original<typeof import("@/lib/theme/bubbleBuilder")>(), generateBubbleAsset: mocks.generate }));
 vi.mock("@/lib/theme/adminAssets", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/theme/adminAssets")>(),
@@ -29,7 +29,7 @@ vi.mock("@/lib/theme/adminAssetUsage", async (original) => ({ ...await original<
 vi.mock("@/components/admin/hooks/useAdminAssetLibrary", () => ({
   useAdminAssetLibrary: () => ({
     currentItem: toAdminAssetListItem(asset, { catalogRegistered: false, missingPlatforms: ["ios"] }), visibleAssets: [toAdminAssetListItem(asset)],
-    setAssets: vi.fn(), truncated: false, isLoading: false,
+    invalidate: mocks.invalidate, setAssets: vi.fn(), truncated: false, isLoading: false,
     search: "", setSearch: vi.fn(), sort: "created", setSort: vi.fn(),
     sortDirection: "desc", setSortDirection: vi.fn(), refresh: vi.fn(),
   }),
@@ -344,13 +344,14 @@ describe("admin asset paste", () => {
     mocks.update.mockResolvedValue({ ...asset, title: "New" });
     render(<AdminAssetsClient />);
     fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
-    const input = await screen.findByLabelText("후보 이름");
-    await waitFor(() => expect(input).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
+    const input = screen.getByLabelText("후보 이름");
     expect(input).toHaveAttribute("maxlength", "100");
     expect(fetchAdminAssetUsageIndex).toHaveBeenLastCalledWith(expect.any(AbortSignal), "detail", asset.id);
     fireEvent.change(input, { target: { value: "New" } });
     fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(asset.id, { title: "New" }));
+    expect(mocks.invalidate).toHaveBeenCalledWith("background");
     expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -466,6 +467,7 @@ describe("admin asset paste", () => {
     expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole("button", { name: "삭제" }));
     await waitFor(() => expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(4));
+    expect(mocks.invalidate).toHaveBeenCalledWith("background");
   });
   it("keeps all candidates accessible when a linked-filter refresh fails", async () => {
     vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValueOnce({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" });
@@ -593,4 +595,34 @@ describe("admin console sidebar navigation from the asset workspace", () => {
     expect(blocked).toBe(true);
     expect(screen.queryByRole("dialog", { name: "저장하지 않은 변경이 있습니다" })).not.toBeInTheDocument();
   });
+});
+
+it("renders a locked detail immediately and starts usage before detail resolves", async () => {
+  mocks.get.mockReturnValueOnce(new Promise(() => {}));
+  render(<AdminAssetsClient />);
+  fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
+  expect(screen.queryByText("에셋 등록")).toBeNull();
+  expect(screen.getByLabelText("후보 이름")).toHaveValue(asset.title);
+  expect(screen.getByLabelText("후보 이름")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "변경 저장" })).toBeDisabled();
+  expect(fetchAdminAssetUsageIndex).toHaveBeenCalledWith(expect.any(AbortSignal), "detail", asset.id);
+});
+
+it("uses the selected tab for portrait layout even for a bubble fixture", async () => {
+  render(<AdminAssetsClient />);
+  for (const tab of ["배경 이미지", "잠금화면 배경", "아이콘", "미분류"]) {
+    fireEvent.click(screen.getByRole("button", { name: tab }));
+    expect(screen.getByRole("article").firstElementChild).toHaveClass(tab.includes("배경") ? "aspect-[9/16]" : "h-36");
+  }
+  await act(async () => {});
+});
+
+it("invalidates the tab when hiding an asset", async () => {
+  mocks.update.mockResolvedValue({ ...asset, enabled: false });
+  render(<AdminAssetsClient />);
+  fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
+  await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
+  fireEvent.click(screen.getByRole("switch", { name: "추천 목록 공개" }));
+  fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
+  await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledWith("background"));
 });
