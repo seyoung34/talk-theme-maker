@@ -97,6 +97,10 @@ export function useAdminAssetLibrary(input: {
       setCursor(previous?.cursor);
       setTotal(previous?.total);
       setTruncated(previous?.truncated ?? false);
+      if (previous && Date.now() - previous.fetchedAt < 60_000) {
+        setIsLoading(false);
+        return;
+      }
     }
     const depth = previous?.loadedPages ?? 1;
     const fetchedAt = Date.now();
@@ -131,7 +135,8 @@ export function useAdminAssetLibrary(input: {
           previewTimes.set(item.id, fetchedAt);
         }
       }
-      const next = { kind: query.assetKind, items: [...merged.values()], fetchedAt, previewTimes,
+      const next = { kind: query.assetKind, items: [...merged.values()], previewTimes,
+        fetchedAt: after && previous ? previous.fetchedAt : fetchedAt,
         loadedPages: after ? depth + 1 : pages, total: after ? previous?.total : firstTotal,
         cursor: page.nextCursor, truncated: page.truncated };
       active.current = next;
@@ -172,7 +177,10 @@ export function useAdminAssetLibrary(input: {
     seeded.current = null;
     void load(undefined, changed);
   }, [load, query, key, seed]);
-  const refresh = useCallback(() => latest.current(), []);
+  const refresh = useCallback(() => {
+    invalidate(currentKind.current);
+    return latest.current();
+  }, [invalidate]);
 
   useEffect(() => {
     if (initialData && !initialData.ok) onErrorRef.current(initialData.error);

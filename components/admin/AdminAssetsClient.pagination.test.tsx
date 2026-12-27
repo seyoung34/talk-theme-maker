@@ -41,6 +41,27 @@ it("appends to the locally edited list without resurrecting deleted items", asyn
   expect(result.current.assets).toEqual([{ ...second, title: "Edited" }, third]);
 });
 
+it("revalidates the first page at 60 seconds even after loading more at 59 seconds", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(0);
+  const list = vi.mocked(listAdminAssetLibrary);
+  list.mockResolvedValueOnce({ items: [second], truncated: false })
+    .mockResolvedValueOnce({ items: [], truncated: false })
+    .mockResolvedValueOnce({ items: [first], truncated: false });
+  const { result, rerender } = renderHook((icon: boolean) => useAdminAssetLibrary({
+    assetKind: icon ? "icon" : "background", initialData: { ok: true, value: page }, onError: vi.fn(),
+  }), { initialProps: false });
+  now.mockReturnValue(59_000);
+  await act(() => result.current.loadMore!());
+  await act(async () => rerender(true));
+  now.mockReturnValue(60_000);
+  rerender(false);
+  expect(result.current.assets).toEqual([first, second]);
+  expect(result.current.isLoading).toBe(true);
+  await act(async () => {});
+  expect(list).toHaveBeenCalledTimes(3);
+  expect(result.current.assets).toEqual([first]);
+});
+
 it("does not extend the seed preview lifetime when appending a page", async () => {
   const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
   vi.mocked(listAdminAssetLibrary)
@@ -88,6 +109,8 @@ it("retains the linked second page and drawer across detail reads and a rename",
   fireEvent.click(screen.getByRole("button", { name: "패널 닫기" }));
   expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(2);
   expect(list).toHaveBeenCalledTimes(4);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Renamed 에셋 상세 보기" })); });
+  expect(getAdminAssetCandidate).toHaveBeenCalledTimes(2);
 });
 
 it("keeps later pages after removal and resolves a republished item outside the missing filter", async () => {
@@ -182,6 +205,7 @@ it("separates sort and search entries and invalidates a kind while another tab i
 });
 
 it("retains a cached tab when revalidation fails", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(0);
   vi.spyOn(console, "error").mockImplementation(() => {});
   const onError = vi.fn();
   vi.mocked(listAdminAssetLibrary).mockResolvedValueOnce({ items: [], truncated: false })
@@ -190,6 +214,7 @@ it("retains a cached tab when revalidation fails", async () => {
     assetKind: icon ? "icon" : "background", initialData: { ok: true, value: page }, onError,
   }), { initialProps: { icon: false } });
   await act(async () => rerender({ icon: true }));
+  now.mockReturnValue(60_000);
   await act(async () => rerender({ icon: false }));
   expect(onError).toHaveBeenCalledOnce();
   expect(result.current.assets).toEqual([first]);

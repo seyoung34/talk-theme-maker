@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDefaultBubbleAdjustment, type AdminAssetCandidate } from "@/lib/theme/adminAssets";
 import { toAdminAssetListItem } from "@/lib/theme/adminAssetList";
 import AdminAssetsClient from "./AdminAssetsClient";
+import * as inspector from "./AdminAssetInspector";
 import { AdminNavigationGuardProvider, useAdminNavigationGuardCheck } from "@/components/admin/shell/AdminNavigationGuard";
 import { fetchAdminAssetUsageIndex } from "@/lib/theme/adminAssetUsage";
 import { useImperativeHandle, type ComponentProps } from "react";
@@ -26,9 +27,10 @@ vi.mock("@/lib/theme/assetCatalog/shadowPublishClient", () => ({
   shadowPublishThemeAsset: mocks.publish, whenShadowPublishesSettle: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/theme/adminAssetUsage", async (original) => ({ ...await original<typeof import("@/lib/theme/adminAssetUsage")>(), fetchAdminAssetUsageIndex: vi.fn(async () => ({ byAssetId: {}, complete: true, unknownReferences: 0, checkedAt: new Date().toISOString() })) }));
+let listUpdatedAt = 1;
 vi.mock("@/components/admin/hooks/useAdminAssetLibrary", () => ({
   useAdminAssetLibrary: () => ({
-    currentItem: toAdminAssetListItem(asset, { catalogRegistered: false, missingPlatforms: ["ios"] }), visibleAssets: [toAdminAssetListItem(asset)],
+    currentItem: toAdminAssetListItem(asset, { catalogRegistered: false, missingPlatforms: ["ios"] }), visibleAssets: [toAdminAssetListItem({ ...asset, updatedAt: listUpdatedAt })],
     invalidate: mocks.invalidate, setAssets: vi.fn(), truncated: false, isLoading: false,
     search: "", setSearch: vi.fn(), sort: "created", setSort: vi.fn(),
     sortDirection: "desc", setSortDirection: vi.fn(), refresh: vi.fn(),
@@ -58,6 +60,7 @@ function paste(files: File[]) {
 function image(name: string) { return new File(["image"], name, { type: "image/png" }); }
 
 beforeEach(() => {
+  listUpdatedAt = asset.updatedAt;
   vi.clearAllMocks();
   mocks.builderDirty = false; mocks.builderBusy = false;
   localStorage.clear();
@@ -80,6 +83,46 @@ async function applyGeneratedBubble() {
   await act(async () => { await mocks.builderProps!.onApply!(generated, {}); });
 }
 
+async function reopenDetail() {
+  const close = screen.queryByRole("button", { name: "패널 닫기" });
+  if (close) fireEvent.click(close);
+  fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
+  await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
+}
+
+it("opens an isolated cached detail until five minutes or a list version change", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(100);
+  const inspect = vi.spyOn(inspector, "AdminAssetInspector");
+  mocks.get.mockResolvedValue({ ...asset });
+  render(<AdminAssetsClient />);
+  await reopenDetail();
+  const original = inspect.mock.calls.at(-1)![0].asset;
+  now.mockReturnValue(300_099);
+  await reopenDetail();
+  const cached = inspect.mock.calls.at(-1)![0].asset;
+  expect(cached).toEqual(original);
+  expect(cached).not.toBe(original);
+  expect(mocks.get).toHaveBeenCalledOnce();
+  now.mockReturnValue(300_100);
+  await reopenDetail();
+  expect(mocks.get).toHaveBeenCalledTimes(2);
+  listUpdatedAt++;
+  await reopenDetail();
+  expect(mocks.get).toHaveBeenCalledTimes(3);
+});
+
+it("skips sparse zero usage and replaces cached detail on explicit source refresh", async () => {
+  vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValue({ counts: {}, byAssetId: {}, complete: true, unknownReferences: 0, checkedAt: "now" });
+  await act(async () => { render(<AdminAssetsClient />); });
+  await reopenDetail();
+  expect(fetchAdminAssetUsageIndex).toHaveBeenCalledOnce();
+  mocks.get.mockResolvedValueOnce({ ...asset, title: "Refreshed" });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "원본 다시 조회" })); });
+  await reopenDetail();
+  expect(screen.getByLabelText("후보 이름")).toHaveValue("Refreshed");
+  expect(mocks.get).toHaveBeenCalledTimes(2);
+});
+
 describe("admin asset paste", () => {
   it("reuses the committed builder id after the first detail read fails", async () => {
     mocks.builderSave.mockImplementationOnce(async (_, committed) => {
@@ -93,7 +136,9 @@ describe("admin asset paste", () => {
     await applyGeneratedBubble();
     fireEvent.click(screen.getByRole("button", { name: "빌더 후보 저장" }));
     fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
-    fireEvent.click(await screen.findByRole("button", { name: "빌더 후보 재시도" }));
+    const retry = await screen.findByRole("button", { name: "빌더 후보 재시도" });
+    expect(mocks.invalidate).toHaveBeenCalledWith("bubble");
+    fireEvent.click(retry);
     fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
     await screen.findByText("관리 후보를 추가했습니다.");
     expect(mocks.builderSave.mock.calls.map(([input]) => input.id)).toEqual([undefined, "builder-id"]);
@@ -167,6 +212,24 @@ describe("admin asset paste", () => {
     fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith("existing"));
     expect(mocks.save.mock.calls.map(([input]) => input.title)).toEqual(["one", "second"]);
+  });
+
+  it("invalidates a regenerated bubble when the post-save detail read fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("confirm", () => true);
+    mocks.builderSave.mockRejectedValueOnce(new Error("detail read failed"));
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    await reopenDetail();
+    fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
+    await applyGeneratedBubble();
+    fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledWith("bubble"));
+    fireEvent.click(screen.getByRole("button", { name: "패널 닫기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "변경 폐기" }));
+    await reopenDetail();
+    expect(mocks.get).toHaveBeenCalledTimes(2);
   });
 
   it("preserves the exact role, OS and priority when regenerating a bubble", async () => {
@@ -373,6 +436,8 @@ describe("admin asset paste", () => {
     mocks.publish.mockResolvedValueOnce({ status: "skipped", reason: "HTTP 503" });
     fireEvent.click(retry);
     await screen.findByText(/게시 실패.*HTTP 503/);
+    await reopenDetail();
+    expect(mocks.get).toHaveBeenCalledTimes(2);
   });
 
   it("opens linked information from the full card without extra actions", async () => {
@@ -427,6 +492,11 @@ describe("admin asset paste", () => {
     expect(screen.getByRole("button", { name: "계속 편집" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "계속 편집" }));
     expect(screen.getByLabelText("후보 이름")).toHaveValue("Changed title");
+    expect(mocks.invalidate).toHaveBeenCalledWith("background");
+    fireEvent.click(screen.getByRole("button", { name: "패널 닫기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "변경 폐기" }));
+    await reopenDetail();
+    expect(mocks.get).toHaveBeenCalledTimes(2);
     log.mockRestore();
   });
   it("holds deletion while a stored system template reference exists", async () => {
@@ -468,6 +538,8 @@ describe("admin asset paste", () => {
     fireEvent.click(screen.getByRole("button", { name: "삭제" }));
     await waitFor(() => expect(fetchAdminAssetUsageIndex).toHaveBeenCalledTimes(4));
     expect(mocks.invalidate).toHaveBeenCalledWith("background");
+    await reopenDetail();
+    expect(mocks.get).toHaveBeenCalledTimes(2);
   });
   it("keeps all candidates accessible when a linked-filter refresh fails", async () => {
     vi.mocked(fetchAdminAssetUsageIndex).mockResolvedValueOnce({ byAssetId: { [asset.id]: [{ id: "bundle", title: "Linked", status: "draft", visibility: "private", variants: [] }] }, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" });
@@ -625,4 +697,6 @@ it("invalidates the tab when hiding an asset", async () => {
   fireEvent.click(screen.getByRole("switch", { name: "추천 목록 공개" }));
   fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
   await waitFor(() => expect(mocks.invalidate).toHaveBeenCalledWith("background"));
+  await reopenDetail();
+  expect(mocks.get).toHaveBeenCalledTimes(2);
 });

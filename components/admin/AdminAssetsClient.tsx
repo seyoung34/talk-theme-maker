@@ -146,7 +146,7 @@ export default function AdminAssetsClient({ initialData }: {
   const [pendingItem, setPendingItem] = useState<AdminAssetListItem>();
   const [failedItem, setFailedItem] = useState<AdminAssetListItem>();
   const detailItem = editingAsset ?? pendingItem ?? failedItem;
-  const { usageIndex, usageError, usageVersion, detailUsage, detailError, refreshUsage } = useAdminAssetUsage(editingAsset?.id ?? pendingItem?.id);
+  const { usageIndex, usageError, usageVersion, detailUsage, detailError, refreshUsage, clearUsageDetails } = useAdminAssetUsage(editingAsset?.id ?? pendingItem?.id);
   const [usageFilter, setUsageFilter] = useState<"all" | "linked" | "unlinked" | "unknown" | "missing" | "hidden">("all");
   const templatesUsingPendingDelete = assetPendingDelete && detailUsage ? (detailUsage.byAssetId[assetPendingDelete.id] ?? []).map((bundle) => bundle.title) : null;
   const [isSavingAsset, setIsSavingAsset] = useState(false);
@@ -180,6 +180,13 @@ export default function AdminAssetsClient({ initialData }: {
   const assetKindRef = useRef<AdminAssetKind>(assetKind);
   const bubbleWorkspaceModeRef = useRef<BubbleWorkspaceMode>(bubbleWorkspaceMode);
   const editRequestRef = useRef(0);
+  const detailCacheRef = useRef(new Map<string, { asset: AdminAssetCandidate; fetchedAt: number }>());
+  const rememberDetail = (asset: AdminAssetCandidate) => {
+    const cache = detailCacheRef.current;
+    cache.delete(asset.id);
+    cache.set(asset.id, { asset, fetchedAt: Date.now() });
+    if (cache.size > 40) cache.delete(cache.keys().next().value!);
+  };
   const bubbleDecorationReadPendingRef = useRef(false);
   const dirtyRef = useRef(false);
   const transitionBypassRef = useRef(false);
@@ -461,6 +468,8 @@ export default function AdminAssetsClient({ initialData }: {
    */
   const applySavedAssets = (savedAssets: readonly AdminAssetCandidate[], saveKind: AdminAssetKind, refreshReferences = true) => {
     if (savedAssets.length === 0) return;
+    for (const asset of savedAssets) detailCacheRef.current.delete(asset.id);
+    clearUsageDetails();
     const kind = legacy ? "legacy" : saveKind;
     invalidate(kind);
     setAssets((current) => {
@@ -512,6 +521,11 @@ export default function AdminAssetsClient({ initialData }: {
     // A pending clone belongs to the pre-save snapshot and must not replace it mid-mutation.
     editRequestRef.current += 1;
     const saveKind = assetKindRef.current;
+    // An update can commit before the follow-up detail read rejects.
+    const invalidateUnconfirmedSave = (id: string) => {
+      detailCacheRef.current.delete(id);
+      invalidate(legacy ? "legacy" : saveKind);
+    };
     const isCurrentSave = () => assetKindRef.current === saveKind;
     if (editingAsset && bubbleBuilderDraft) {
       try {
@@ -543,6 +557,7 @@ export default function AdminAssetsClient({ initialData }: {
         return true;
       } catch (error) {
         console.error(error);
+        invalidateUnconfirmedSave(editingAsset.id);
         setNotice("빌더 말풍선을 저장하지 못했습니다.");
       } finally {
         setIsSavingAsset(false);
@@ -565,6 +580,7 @@ export default function AdminAssetsClient({ initialData }: {
         return true;
       } catch (error) {
         console.error(error);
+        invalidateUnconfirmedSave(editingAsset.id);
         setNotice("에셋 정보를 저장하지 못했습니다.");
       } finally {
         setIsSavingAsset(false);
@@ -659,6 +675,7 @@ export default function AdminAssetsClient({ initialData }: {
         } catch (error) {
           console.error(error);
           const message = error instanceof Error && error.message ? error.message : "저장하지 못했습니다.";
+          if (savedId) invalidateUnconfirmedSave(savedId);
           failedItems.push({ ...pending, savedId, status: "error", error: message });
           if (isCurrentSave()) {
             setPendingFiles((current) => current.map((item) => item.id === pending.id ? { ...item, status: "error", error: message } : item));
@@ -712,6 +729,7 @@ export default function AdminAssetsClient({ initialData }: {
     } catch (error) {
       console.error(error);
       if (committedId) {
+        invalidateUnconfirmedSave(committedId);
         setBubbleWorkspaceMode("library");
         setNotice("말풍선은 저장됐지만 후속 처리에 실패했습니다. 재시도하면 같은 후보를 갱신합니다.");
       } else {
@@ -743,6 +761,7 @@ export default function AdminAssetsClient({ initialData }: {
         } catch { return "원본 조회 실패"; }
       }));
       setNotice(Array.from(keys, (key, index) => (key === "canonical" ? "원본" : key) + " " + results[index]).join(" · "));
+      detailCacheRef.current.delete(asset.id);
       invalidate(legacy ? "legacy" : assetKind);
       await refreshAssets();
     } finally {
@@ -757,6 +776,7 @@ export default function AdminAssetsClient({ initialData }: {
     try {
       setDeletingAssetId(asset.id);
       await deleteAdminAssetCandidate(asset.id);
+      detailCacheRef.current.delete(asset.id);
       invalidate(legacy ? "legacy" : assetKind);
       setAssets((current) => current.filter((item) => item.id !== asset.id));
       void refreshAssets();
@@ -915,8 +935,17 @@ export default function AdminAssetsClient({ initialData }: {
     let asset: AdminAssetCandidate;
     try {
       setIsLoadingEditAsset(true);
-      asset = await getAdminAssetCandidate(item.id);
-      if (!isCurrentRequest()) return;
+      const cache = detailCacheRef.current;
+      const cached = cache.get(item.id);
+      cache.delete(item.id);
+      if (cached && Date.now() - cached.fetchedAt < 300_000 && cached.asset.updatedAt === item.updatedAt) {
+        cache.set(item.id, cached);
+        asset = { ...cached.asset };
+      } else {
+        asset = await getAdminAssetCandidate(item.id);
+        if (!isCurrentRequest()) return;
+        rememberDetail(asset);
+      }
     } catch (error) {
       if (!isCurrentRequest()) return;
       console.error(error);
@@ -1097,7 +1126,7 @@ export default function AdminAssetsClient({ initialData }: {
                 <button type="button">삭제</button>
               </fieldset> :
                 <fieldset id="admin-asset-add-panel" disabled={isSavingAsset || isLoadingEditAsset} className="relative grid min-w-0 gap-3 border-0 p-4" role="region" aria-busy={isSavingAsset || isLoadingEditAsset} aria-label={editingAsset ? "에셋 수정" : "에셋 등록"}>
-                  {editingAsset ? <AdminAssetInspector key={editingAsset.id} asset={editingAsset} enabled={enabled} onChange={setEnabled} disabled={isSavingAsset} /> : null}
+                  {editingAsset ? <AdminAssetInspector key={editingAsset.id} asset={editingAsset} enabled={enabled} onChange={setEnabled} disabled={isSavingAsset} onRefreshed={rememberDetail} /> : null}
                   {editingAsset ? <div className="grid gap-1 text-xs text-tt-ink-muted">
                     <p>추천 범위 · {formatAdminAssetTargets(editingAsset, slots)}</p>
                     <p>미리보기 {currentItem?.catalogRegistered === undefined ? "게시 여부 미확인" : currentItem.catalogRegistered ? "게시됨" : missing.length ? "미게시 · " + missing.map(platform => platform === "ios" ? "iOS" : "Android").join(", ") : "미게시"}</p>

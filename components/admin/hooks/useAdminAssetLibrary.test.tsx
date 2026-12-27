@@ -6,9 +6,10 @@ import { listAdminAssetLibrary } from "@/lib/theme/adminAssets";
 import type { AdminAssetKind } from "@/lib/theme/adminAssets";
 
 vi.mock("@/lib/theme/adminAssets", () => ({ listAdminAssetLibrary: vi.fn(async () => ({ items: [], truncated: false })) }));
-afterEach(() => vi.clearAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
-it("initial background avoids duplicate fetch; kind switches and refresh still query", async () => {
+it("skips fresh tabs, revalidates at 60 seconds and bypasses TTL after invalidation or refresh", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(100);
   const initialData = { ok: true as const, value: { items: [], truncated: true } };
   const onError = vi.fn();
   const { result, rerender } = renderHook(({ assetKind }: { assetKind: AdminAssetKind }) => useAdminAssetLibrary({ assetKind, onError, initialData }), {
@@ -19,10 +20,23 @@ it("initial background avoids duplicate fetch; kind switches and refresh still q
   rerender({ assetKind: "icon" });
   await waitFor(() => expect(result.current.isLoading).toBe(false));
   expect(listAdminAssetLibrary).toHaveBeenCalledWith(expect.objectContaining({ assetKind: "icon" }));
+  now.mockReturnValue(60_099);
   rerender({ assetKind: "background" });
-  await waitFor(() => expect(listAdminAssetLibrary).toHaveBeenCalledTimes(2));
+  expect(result.current.truncated).toBe(true);
+  rerender({ assetKind: "icon" });
+  expect(listAdminAssetLibrary).toHaveBeenCalledTimes(1);
+  now.mockReturnValue(60_100);
+  rerender({ assetKind: "background" });
+  expect(result.current.truncated).toBe(true);
+  expect(result.current.isLoading).toBe(true);
+  await waitFor(() => expect(result.current.truncated).toBe(false));
+  expect(listAdminAssetLibrary).toHaveBeenCalledTimes(2);
   await act(() => result.current.refresh());
   expect(listAdminAssetLibrary).toHaveBeenCalledTimes(3);
+  await act(async () => rerender({ assetKind: "icon" }));
+  act(() => result.current.invalidate("background"));
+  await act(async () => rerender({ assetKind: "background" }));
+  expect(listAdminAssetLibrary).toHaveBeenCalledTimes(5);
 });
 
 it("appends a cursor page and resets on search", async () => {

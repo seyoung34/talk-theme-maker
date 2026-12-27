@@ -15,7 +15,8 @@ function slotLabels(platform: string, values: readonly string[]) {
   return values.map((value) => slots.find((slot) => slot.id === value || slot.role === value)?.label ?? value).join(", ");
 }
 
-export function AdminAssetInspector({ asset, enabled, onChange, disabled }: {
+export function AdminAssetInspector({ asset, enabled, onChange, disabled, onRefreshed }: {
+  onRefreshed?: (asset: AdminAssetCandidate) => void;
   enabled: boolean;
   onChange: (enabled: boolean) => void;
   disabled: boolean;
@@ -41,6 +42,7 @@ export function AdminAssetInspector({ asset, enabled, onChange, disabled }: {
       const refreshed = await getAdminAssetCandidate(asset.id);
       if (requestRef.current !== requestId) return;
       setPreviewAsset(refreshed);
+      onRefreshed?.(refreshed);
       setFailedUrl(null);
     } catch {
       if (requestRef.current === requestId) setPreviewError("원본 정보를 새로 불러오지 못했습니다.");
