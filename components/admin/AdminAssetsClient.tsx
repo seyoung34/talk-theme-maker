@@ -56,6 +56,7 @@ const ACCEPTED_IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 type AdminBubbleBuilderDraft = {
+  readonly committedId?: string;
   readonly recipe: BubbleFamilyDesignSpec;
   readonly decorations: Partial<Record<string, File>>;
   readonly variants: readonly GeneratedBubbleDesign[];
@@ -90,10 +91,10 @@ type AdminAssetUploadProgress = {
   readonly activeFileName?: string;
 };
 
-function pickValidImageFiles(files: FileList | File[] | null | undefined): { files: File[]; rejected: string[] } {
+function pickValidImageFiles(files: readonly File[]): { files: File[]; rejected: string[] } {
   const validFiles: File[] = [];
   const rejected: string[] = [];
-  for (const file of Array.from(files ?? [])) {
+  for (const file of files) {
     if (!file.type.startsWith("image/")) {
       rejected.push(`${file.name}: 이미지 파일만 추가할 수 있습니다.`);
       continue;
@@ -149,6 +150,16 @@ export default function AdminAssetsClient({ initialData }: {
   const [republishingAssetId, setRepublishingAssetId] = useState<string | null>(null);
   const [imageEditOpen, setImageEditOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
+  const drawerOpenerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (drawerOpen) {
+      drawerCloseRef.current?.focus();
+    } else {
+      drawerOpenerRef.current?.focus({ preventScroll: true });
+      drawerOpenerRef.current = null;
+    }
+  }, [drawerOpen]);
   const [bubbleWorkspaceMode, setBubbleWorkspaceMode] = useState<BubbleWorkspaceMode>("library");
   const [bubbleBuilderDraft, setBubbleBuilderDraft] = useState<AdminBubbleBuilderDraft | null>(null);
   const [bubbleBuilderInitial, setBubbleBuilderInitial] = useState<AdminBubbleBuilderInitial | null>(null);
@@ -200,12 +211,14 @@ export default function AdminAssetsClient({ initialData }: {
     if (isSavingAsset || blockBubbleWorkspaceChange()) return true;
     return confirmWorkspaceChange(() => { dirtyRef.current = false; window.location.assign(href); });
   });
+  const bubbleEditLocked = Boolean(pendingFiles[0]?.savedId || bubbleBuilderDraft?.committedId);
   const requestBubbleWorkspaceMode = useCallback((nextMode: BubbleWorkspaceMode, prepareRecommended = false) => {
+    if (bubbleEditLocked && nextMode !== "library") return;
     if (blockBubbleWorkspaceChange()) return;
     if (nextMode !== "builder" && builderEditorRef.current?.hasUnsavedChanges() && confirmWorkspaceChange(() => requestBubbleWorkspaceMode(nextMode, prepareRecommended))) return;
     if (prepareRecommended) recommendedAdjustmentRef.current?.();
     setBubbleWorkspaceMode(nextMode);
-  }, [blockBubbleWorkspaceChange, confirmWorkspaceChange]);
+  }, [blockBubbleWorkspaceChange, bubbleEditLocked, confirmWorkspaceChange]);
 
   const selectAssetKind = useCallback((nextKind: AdminAssetKind) => {
     if (assetKindRef.current === nextKind) return;
@@ -402,7 +415,7 @@ export default function AdminAssetsClient({ initialData }: {
   }, [assetKind, bubbleAnchorSlot?.role]);
 
   useEffect(() => {
-    if (!notice || /저장 성공|실패|못했|없습니다|확인해|준비 중/.test(notice)) return;
+    if (!notice || /파일 제외|저장 성공|실패|못했|없습니다|확인해|준비 중/.test(notice)) return;
     const timer = setTimeout(() => setNotice(null), 3500);
     return () => clearTimeout(timer);
   }, [notice]);
@@ -556,12 +569,14 @@ export default function AdminAssetsClient({ initialData }: {
       return;
     }
 
+    let committedId = bubbleBuilderDraft?.committedId;
     try {
       setIsSavingAsset(true);
       const representativeTarget = saveTargets[0];
       if (!representativeTarget) throw new Error("INVALID_ASSET_TARGET");
       if (bubbleBuilderDraft) {
         const savedAsset = await saveAdminBubbleBuilderCandidate({
+          id: committedId,
           title: title.trim() || "말풍선 빌더 후보",
           slotRole: saveSlotRole,
           targets: saveTargets,
@@ -570,6 +585,9 @@ export default function AdminAssetsClient({ initialData }: {
           recipe: bubbleBuilderDraft.recipe,
           decorations: bubbleBuilderDraft.decorations,
           geometryMode: bubbleGeometryMode,
+        }, (id) => {
+          committedId = id;
+          setBubbleBuilderDraft(current => current && { ...current, committedId: id });
         });
         if (!isCurrentSave()) return;
         setTitle("");
@@ -674,6 +692,7 @@ export default function AdminAssetsClient({ initialData }: {
         }
         const retryFile = failedItems[0]?.file ?? null;
         setPendingFiles(failedItems);
+        if (uncertain && saveKind === "bubble") setBubbleWorkspaceMode("library");
         setUploadProgress(null);
         setFile(retryFile);
         setBubbleVariantFiles(retryFile ? { android: retryFile, ios: retryFile } : {});
@@ -684,7 +703,12 @@ export default function AdminAssetsClient({ initialData }: {
       return failedItems.length === 0;
     } catch (error) {
       console.error(error);
-      setNotice("관리 후보를 저장하지 못했습니다.");
+      if (committedId) {
+        setBubbleWorkspaceMode("library");
+        setNotice("말풍선은 저장됐지만 후속 처리에 실패했습니다. 재시도하면 같은 후보를 갱신합니다.");
+      } else {
+        setNotice("관리 후보를 저장하지 못했습니다.");
+      }
     } finally {
       setIsSavingAsset(false);
     }
@@ -707,7 +731,7 @@ export default function AdminAssetsClient({ initialData }: {
           const canonical = await adminAssetToFile(source);
           const outcome = await shadowPublishThemeAsset({ kind: "admin", sourceId: asset.id, variantKey, canonical });
           if (outcome.status === "disabled") return "게시 비활성";
-          if (outcome.status === "skipped") return "게시 실패";
+          if (outcome.status === "skipped") return "게시 실패 · " + outcome.reason;
           return outcome.previewsSkipped ? "미리보기 생성 생략" : "게시 완료";
         } catch { return "원본 조회 실패"; }
       }));
@@ -753,13 +777,14 @@ export default function AdminAssetsClient({ initialData }: {
   const applyDroppedFiles = (files: FileList | File[] | null, options?: { queueMode?: "replace"; firstOnly?: boolean }) => {
     if (isSavingAsset) return;
     if (blockBubbleWorkspaceChange()) return;
-    const result = pickValidImageFiles(files);
+    const selection = Array.from(files ?? []);
+    const result = pickValidImageFiles(selection);
     if (result.files.length === 0) {
-      setNotice(result.rejected.join(" · ") || "이미지 파일만 추가할 수 있습니다.");
+      setNotice("파일 제외 · " + (result.rejected.join(" · ") || "이미지 파일만 추가할 수 있습니다."));
       return;
     }
     const append = options?.queueMode !== "replace" && !editingAsset && assetKind !== "bubble";
-    if (!append && confirmWorkspaceChange(() => applyDroppedFiles(result.files, options))) return;
+    if (!append && confirmWorkspaceChange(() => applyDroppedFiles(selection, options))) return;
     const selectedFiles = assetKind === "bubble" || options?.firstOnly ? result.files.slice(0, 1) : result.files;
     setDrawerOpen(true);
     // A new image ends the old detail/source request as well as its editing state.
@@ -797,8 +822,7 @@ export default function AdminAssetsClient({ initialData }: {
     if (nextFiles.length !== selectedFiles.length) notices.push("이미 대기열에 있는 파일은 제외했습니다.");
     if (result.rejected.length > 0) notices.push(result.rejected.join(" · "));
     if (assetKind === "bubble" && result.files.length > 1) notices.push("말풍선은 한 번에 한 장만 등록할 수 있습니다.");
-    if (notices.length === 0) notices.push(`${nextPendingFiles.length}개 이미지를 등록 대기열에 추가했습니다.`);
-    setNotice(notices.join(" "));
+    setNotice(notices.length ? "파일 제외 · " + notices.join(" ") : `${nextPendingFiles.length}개 이미지를 등록 대기열에 추가했습니다.`);
   };
 
   useEffect(() => {
@@ -861,10 +885,11 @@ export default function AdminAssetsClient({ initialData }: {
    * 목록 DTO에는 말풍선 spec/design, variant 원본, target 원문이 없다 — 카드 수십 장에 실어
    * 보내지 않으려고 뺀 값들이다. 편집은 한 건이므로 그때 그 하나만 온전히 받는다.
    */
-  const beginInPlaceEdit = async (item: AdminAssetListItem) => {
+  const beginInPlaceEdit = async (item: AdminAssetListItem, opener: HTMLButtonElement) => {
     if (isSavingAsset) return;
     if (blockBubbleWorkspaceChange()) return;
-    if (confirmWorkspaceChange(() => { void beginInPlaceEdit(item); })) return;
+    if (confirmWorkspaceChange(() => { void beginInPlaceEdit(item, opener); })) return;
+    drawerOpenerRef.current = opener;
     setDrawerOpen(true);
     const requestId = ++editRequestRef.current;
     const requestedKind = assetKindRef.current;
@@ -947,7 +972,7 @@ export default function AdminAssetsClient({ initialData }: {
   };
 
   const applyBubbleBuilder = async (result: GeneratedBubbleDesign, decorations: Partial<Record<string, File>>) => {
-    if (!bubbleAnchorSlot) return false;
+    if (!bubbleAnchorSlot || bubbleEditLocked) return false;
     const variant = bubbleVariantFromRole(editingAsset?.slotRole ?? bubbleAnchorSlot.role);
     if (!variant) return false;
     try {
@@ -1002,7 +1027,7 @@ export default function AdminAssetsClient({ initialData }: {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   });
-  const workbench = assetKind === "bubble" && bubbleWorkspaceMode !== "library";
+  const workbench = assetKind === "bubble" && !bubbleEditLocked && bubbleWorkspaceMode !== "library";
 
   return (
     <main className="grid h-[100dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-tt-surface-faint text-tt-ink [--color-error-container:#fff1f2]">
@@ -1023,7 +1048,7 @@ export default function AdminAssetsClient({ initialData }: {
       </header>
 
       <div className="relative flex min-h-0">
-          {drawerOpen && <aside className="absolute inset-y-0 right-0 z-20 w-[400px] max-w-full shrink-0 overflow-y-auto border-l border-tt-line bg-white shadow-lg lg:relative lg:order-last">
+          {drawerOpen && <aside aria-label={editingAsset ? "에셋 상세 및 수정" : "에셋 등록 패널"} className="absolute inset-y-0 right-0 z-20 w-[400px] max-w-full shrink-0 overflow-y-auto border-l border-tt-line bg-white shadow-lg lg:relative lg:order-last">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--color-outline-variant)] px-4 py-4">
                   <span className="min-w-0">
                     <span className="block text-sm font-black text-[var(--color-on-surface)]">{editingAsset ? "에셋 수정" : "에셋 등록"}</span>
@@ -1031,7 +1056,7 @@ export default function AdminAssetsClient({ initialData }: {
                     {editingAsset?.title ?? getAdminAssetKindLabel(assetKind)}
                   </span>
                 </span>
-                <button type="button" aria-label="패널 닫기" onClick={closeDrawer} className="rounded-lg p-2 hover:bg-tt-surface-faint"><X size={18} /></button>
+                <button ref={drawerCloseRef} type="button" aria-label="패널 닫기" onClick={closeDrawer} className="rounded-lg p-2 hover:bg-tt-surface-faint"><X size={18} /></button>
               </div>
               {isLoadingEditAsset ? <div className="inline-flex items-center gap-2 border-t border-[var(--color-outline-variant)] px-4 py-2.5 text-xs font-bold text-[var(--color-on-surface-variant)]"><LoaderCircle size={14} className="animate-spin" /> 원본 불러오는 중</div> : null}
                 <fieldset id="admin-asset-add-panel" disabled={isSavingAsset || isLoadingEditAsset} className="relative grid min-w-0 gap-3 border-0 p-4" role="region" aria-busy={isSavingAsset || isLoadingEditAsset} aria-label={editingAsset ? "에셋 수정" : "에셋 등록"}>
@@ -1130,6 +1155,7 @@ export default function AdminAssetsClient({ initialData }: {
                               {pending.status === "uploading" ? <LoaderCircle size={11} className="animate-spin" aria-hidden="true" /> : pending.status === "success" ? <Check size={11} aria-hidden="true" /> : pending.status === "error" ? <AlertTriangle size={11} aria-hidden="true" /> : null}
                               {pending.status === "uploading" ? "저장 중" : pending.status === "success" ? "저장 완료" : pending.status === "error" ? pending.savedId ? "저장됨·확인 필요" : "저장 실패" : "저장 대기"}
                             </p>
+                            {pending.error && <p className="break-all text-xs text-red-700">{pending.error}</p>}
                           </div>
                           <button type="button" aria-label={`${pending.file.name} 제거`} disabled={isSavingAsset} onClick={() => removePendingFile(pending.id)} className="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--color-on-surface-variant)] transition hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-40">
                             <X size={15} aria-hidden="true" />
@@ -1179,7 +1205,7 @@ export default function AdminAssetsClient({ initialData }: {
                     <button
                       type="button"
                       className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--color-outline-variant)] bg-white px-4 text-xs font-black text-[var(--color-on-surface-variant)] transition duration-200 ease-out hover:-translate-y-0.5 hover:border-[var(--color-info-outline)] hover:bg-[var(--color-info-container)] hover:text-[var(--color-info-strong)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-45"
-                      disabled={!file || pendingFiles.length > 1 || Boolean(pendingFiles[0]?.savedId)}
+                      disabled={!file || pendingFiles.length > 1 || bubbleEditLocked}
                       onClick={() => setImageEditOpen(true)}
                     >
                       <Edit3 size={15} aria-hidden="true" />
@@ -1230,8 +1256,8 @@ export default function AdminAssetsClient({ initialData }: {
               ) : null}
               {assetKind === "bubble" ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" className="rounded-lg bg-[var(--color-inverse-surface)] px-3 py-2 text-xs font-black text-[var(--color-inverse-on-surface)] transition hover:bg-[var(--color-on-surface)]" onClick={() => requestBubbleWorkspaceMode("builder")}>말풍선 빌더 열기</button>
-                  <button type="button" className="rounded-lg border border-[var(--color-outline-variant)] px-3 py-2 text-xs font-black text-[var(--color-on-surface-variant)] transition hover:bg-[var(--color-surface-low)]" onClick={() => requestBubbleWorkspaceMode("adjust", !editingAsset)}>중앙에서 조정</button>
+                  <button type="button" className="rounded-lg bg-[var(--color-inverse-surface)] px-3 py-2 text-xs font-black text-[var(--color-inverse-on-surface)] transition hover:bg-[var(--color-on-surface)] disabled:cursor-not-allowed disabled:opacity-50" disabled={bubbleEditLocked} onClick={() => requestBubbleWorkspaceMode("builder")}>말풍선 빌더 열기</button>
+                  <button type="button" className="rounded-lg border border-[var(--color-outline-variant)] px-3 py-2 text-xs font-black text-[var(--color-on-surface-variant)] transition hover:bg-[var(--color-surface-low)] disabled:cursor-not-allowed disabled:opacity-50" disabled={bubbleEditLocked} onClick={() => requestBubbleWorkspaceMode("adjust", !editingAsset)}>중앙에서 조정</button>
                 </div>
               ) : null}
 
@@ -1241,7 +1267,7 @@ export default function AdminAssetsClient({ initialData }: {
               }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:opacity-40"><Trash2 size={14} aria-hidden="true" />에셋 삭제</button></div> : null}
               <button className="sticky bottom-0 z-10 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--color-inverse-surface)] px-4 py-2 text-sm font-black text-[var(--color-inverse-on-surface)] shadow-md transition hover:bg-[var(--color-on-surface)] disabled:cursor-not-allowed disabled:bg-[var(--color-surface-low)] disabled:text-[var(--color-on-surface-variant)] disabled:shadow-none" type="button" disabled={!canSaveAsset} onClick={requestSave}>
                 {isSavingAsset ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : null}
-                {isSavingAsset ? "저장 중" : editingAsset ? "변경 저장" : pendingFiles.some(item => item.status === "error") ? "남은 항목 재시도" : bubbleBuilderDraft ? "빌더 후보 저장" : pendingFiles.length > 1 ? `${pendingFiles.length}개 후보 저장` : "관리 후보 저장"}
+                {isSavingAsset ? "저장 중" : editingAsset ? "변경 저장" : pendingFiles.some(item => item.status === "error") ? "남은 항목 재시도" : bubbleBuilderDraft?.committedId ? "빌더 후보 재시도" : bubbleBuilderDraft ? "빌더 후보 저장" : pendingFiles.length > 1 ? `${pendingFiles.length}개 후보 저장` : "관리 후보 저장"}
               </button>
                 </fieldset>
             </aside>}
@@ -1404,7 +1430,8 @@ export default function AdminAssetsClient({ initialData }: {
                   <option value="missing">미리보기 미게시</option>
                 </select>
                 {(assetSearch.trim() || usageFilter !== "all") && <span className="text-xs">표시 {filteredAssets.length} / 전체 {assets.length}</span>}
-                <button type="button" disabled={isSavingAsset} className="h-10 rounded-lg bg-tt-ink px-4 font-bold text-white" onClick={() => {
+                <button type="button" disabled={isSavingAsset} className="h-10 rounded-lg bg-tt-ink px-4 font-bold text-white" onClick={event => {
+                  drawerOpenerRef.current = event.currentTarget;
                   if (editingAsset || isLoadingEditAsset) exitInPlaceEdit();
                   setDrawerOpen(true);
                 }}>+ 에셋 등록</button>
@@ -1418,7 +1445,7 @@ export default function AdminAssetsClient({ initialData }: {
               ) : filteredAssets.length > 0 ? (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-3">
                   {filteredAssets.map(asset => (
-                    <AdminAssetCard key={asset.id} asset={asset} selected={editingAsset?.id === asset.id} count={usageIndex?.byAssetId[asset.id]?.length || (usageIndex?.complete && !usageIndex.unknownReferences && !usageError ? 0 : undefined)} disabled={Boolean(deletingAssetId) || isSavingAsset} onEdit={() => void beginInPlaceEdit(asset)} />
+                    <AdminAssetCard key={asset.id} asset={asset} selected={editingAsset?.id === asset.id} count={usageIndex?.byAssetId[asset.id]?.length || (usageIndex?.complete && !usageIndex.unknownReferences && !usageError ? 0 : undefined)} disabled={Boolean(deletingAssetId) || isSavingAsset} onEdit={opener => void beginInPlaceEdit(asset, opener)} />
                   ))}
                 </div>
               ) : (

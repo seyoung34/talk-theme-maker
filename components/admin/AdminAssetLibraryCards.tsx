@@ -17,7 +17,7 @@ export function AdminAssetCard({ asset, selected, count, onEdit, disabled }: {
   asset: AdminAssetListItem;
   selected: boolean;
   count?: number;
-  onEdit: () => void;
+  onEdit: (opener: HTMLButtonElement) => void;
   disabled: boolean;
 }) {
   const url = adminAssetListTileUrl(asset);
@@ -35,7 +35,7 @@ export function AdminAssetCard({ asset, selected, count, onEdit, disabled }: {
         {badge && <span className="rounded bg-blue-50 px-1 text-[10px] font-semibold text-blue-800">{badge}</span>}
       </div>
     </div>
-    <button type="button" disabled={disabled} onClick={onEdit} aria-label={asset.title + " 에셋 상세 보기"} aria-describedby={"usage-" + asset.id} className="absolute inset-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500" />
+    <button type="button" disabled={disabled} onClick={event => onEdit(event.currentTarget)} aria-label={asset.title + " 에셋 상세 보기"} aria-describedby={"usage-" + asset.id} className="absolute inset-0 cursor-pointer rounded-xl focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500" />
   </article>;
 }
 

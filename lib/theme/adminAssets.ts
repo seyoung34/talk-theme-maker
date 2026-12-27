@@ -268,7 +268,10 @@ export type AdminBubbleBuilderCandidateInput = {
   readonly enabled?: boolean;
 };
 
-export async function saveAdminBubbleBuilderCandidate(input: AdminBubbleBuilderCandidateInput): Promise<AdminAssetCandidate> {
+export async function saveAdminBubbleBuilderCandidate(
+  input: AdminBubbleBuilderCandidateInput,
+  onCommitted?: (id: string) => void,
+): Promise<AdminAssetCandidate> {
   const title = input.title.trim();
   if (!title || title.length > 100) throw new Error("INVALID_ASSET_TITLE");
   const androidVariant = input.variants.find((variant) => variant.platform === "android");
@@ -367,6 +370,7 @@ export async function saveAdminBubbleBuilderCandidate(input: AdminBubbleBuilderC
     // must retain the new files; deleting them would leave DB rows pointing at
     // missing storage objects.
     persisted = true;
+    onCommitted?.(id);
 
     // 새 variant 바이트가 저장되면 이전 catalog object 연결은 즉시 끊는다. publisher가
     // 성공하기 전까지 추천 API는 legacy field 경로로만 내려가야 stale object를 보낼 수 없다.

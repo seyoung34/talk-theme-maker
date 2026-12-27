@@ -74,7 +74,83 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+async function applyGeneratedBubble() {
+  const generated: GeneratedBubbleDesign = { spec: createBubbleFamilyDesignSpec("me"), asset: { platform: "android", role: "bubble_me_1", variant: "first", file: image("generated.png"), ...createDefaultBubbleAdjustment({ width: 80, height: 60 }) }, warnings: [] };
+  mocks.generate.mockImplementation(async ({ platform }) => ({ ...generated, asset: { ...generated.asset, platform } }));
+  await act(async () => { await mocks.builderProps!.onApply!(generated, {}); });
+}
+
 describe("admin asset paste", () => {
+  it("reuses the committed builder id after the first detail read fails", async () => {
+    mocks.builderSave.mockImplementationOnce(async (_, committed) => {
+      committed("builder-id");
+      throw new Error("detail read failed");
+    }).mockResolvedValueOnce({ ...asset, id: "builder-id" });
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
+    fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
+    await applyGeneratedBubble();
+    fireEvent.click(screen.getByRole("button", { name: "빌더 후보 저장" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "빌더 후보 재시도" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    await screen.findByText("관리 후보를 추가했습니다.");
+    expect(mocks.builderSave.mock.calls.map(([input]) => input.id)).toEqual([undefined, "builder-id"]);
+  });
+
+  it("locks adjustment and builder entry for a committed upload awaiting verification", async () => {
+    mocks.save.mockImplementationOnce(async (_, committed) => {
+      committed("saved-bubble", Promise.resolve({ status: "disabled" }));
+      throw new Error("상세 조회 오류");
+    });
+    render(<AdminAssetsClient />);
+    fireEvent.click(screen.getByRole("button", { name: "말풍선" }));
+    paste([image("bubble.png")]);
+    fireEvent.click(screen.getByRole("button", { name: "중앙에서 조정" }));
+    fireEvent.click(screen.getByRole("button", { name: "관리 후보 저장" }));
+    fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
+    await screen.findByText("상세 조회 오류");
+    expect(screen.getByRole("button", { name: "말풍선 빌더 열기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "중앙에서 조정" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "말풍선 편집 화면 보기" })).toBeNull();
+    expect(screen.getByRole("button", { name: "남은 항목 재시도" })).toBeEnabled();
+  });
+
+  it("moves focus into the drawer and restores each trigger on close", async () => {
+    render(<AdminAssetsClient />);
+    const add = screen.getByRole("button", { name: "+ 에셋 등록" });
+    add.focus();
+    fireEvent.click(add);
+    expect(screen.getByRole("complementary", { name: "에셋 등록 패널" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "패널 닫기" })).toHaveFocus();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(add).toHaveFocus();
+    const card = screen.getByRole("button", { name: /에셋 상세 보기/ });
+    card.focus();
+    fireEvent.click(card);
+    await screen.findByRole("complementary", { name: "에셋 상세 및 수정" });
+    const close = screen.getByRole("button", { name: "패널 닫기" });
+    expect(close).toHaveFocus();
+    fireEvent.click(close);
+    expect(card).toHaveFocus();
+  });
+
+  it("keeps the file rejection reason visible beyond the normal notice timeout", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<AdminAssetsClient />);
+      fireEvent.click(screen.getByRole("button", { name: "+ 에셋 등록" }));
+      const oversized = image("large.png");
+      Object.defineProperty(oversized, "size", { value: 20 * 1024 * 1024 + 1 });
+      fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [oversized] } });
+      act(() => { vi.advanceTimersByTime(4000); });
+      expect(screen.getByText(/large.png.*20 MiB/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rechecks a committed id without uploading successful or uncertain files again", async () => {
     const { container } = render(<AdminAssetsClient />);
     expect(container.querySelector("aside")).toBeNull();
@@ -104,9 +180,7 @@ describe("admin asset paste", () => {
     fireEvent.click(screen.getByRole("button", { name: /에셋 상세 보기/ }));
     await waitFor(() => expect(screen.getByLabelText("후보 이름")).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "말풍선 빌더 열기" }));
-    const generated: GeneratedBubbleDesign = { spec: createBubbleFamilyDesignSpec("me"), asset: { platform: "android", role: "bubble_me_1", variant: "first", file: image("generated.png"), ...createDefaultBubbleAdjustment({ width: 80, height: 60 }) }, warnings: [] };
-    mocks.generate.mockImplementation(async ({ platform }) => ({ ...generated, asset: { ...generated.asset, platform } }));
-    await act(async () => { await mocks.builderProps!.onApply!(generated, {}); });
+    await applyGeneratedBubble();
     fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
     fireEvent.click(await screen.findByRole("button", { name: "저장하기" }));
     expect(mocks.builderSave).toHaveBeenCalledWith(expect.objectContaining({ targets, slotRole: original.slotRole }));
@@ -293,6 +367,9 @@ describe("admin asset paste", () => {
     expect(mocks.source).toHaveBeenLastCalledWith(expect.objectContaining({ storagePath: "ios.png", previewUrl: undefined }));
     expect(mocks.publish).toHaveBeenCalledTimes(1);
     expect(mocks.publish).toHaveBeenCalledWith(expect.objectContaining({ sourceId: asset.id, variantKey: "ios" }));
+    mocks.publish.mockResolvedValueOnce({ status: "skipped", reason: "HTTP 503" });
+    fireEvent.click(retry);
+    await screen.findByText(/게시 실패.*HTTP 503/);
   });
 
   it("opens linked information from the full card without extra actions", async () => {
