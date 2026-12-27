@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { adaptiveIconFrame } from "../../lib/theme/android/rasterPlan.js";
 import {
   isAndroidNinePatchSourceName,
   normalizedSourceDimensions,
@@ -60,16 +61,12 @@ async function transformAndroidImage(
   try {
     // Browser의 renderAndroidImageBlob과 같은 중앙 cover 규칙을 쓴다. Android density별
     // target은 worker가 검증하고, builder는 catalog 원본의 실제 크기와 해시를 다시 확인한다.
-    return new Uint8Array(await sharp(Buffer.from(bytes), { failOn: "error", limitInputPixels: maxImagePixels })
-      .resize({
-        width: transform.targetDimensions.width,
-        height: transform.targetDimensions.height,
-        fit: "cover",
-        position: "centre",
-        withoutEnlargement: false,
-      })
-      .png()
-      .toBuffer());
+    const { width, height } = transform.targetDimensions;
+    const inset = transform.fit === "adaptive-icon" ? adaptiveIconFrame(width).inset : 0;
+    const image = sharp(Buffer.from(bytes), { failOn: "error", limitInputPixels: maxImagePixels })
+      .resize({ width: width - 2 * inset, height: height - 2 * inset, fit: "cover", position: "centre" });
+    if (inset) image.extend({ top: inset, bottom: inset, left: inset, right: inset, extendWith: "copy" });
+    return new Uint8Array(await image.png().toBuffer());
   } catch (error) {
     throw new CatalogImageTransformError(`Android raster 이미지 변환에 실패했습니다: ${formatError(error)}`);
   }

@@ -440,6 +440,9 @@ it("uploads shared roles as one file so both variants open without differences",
   writeFileSync(file, JSON.stringify(m));
   const input = await templateManifest(file);
   const [android, ios] = input.variants;
+  expect(android.files.some((f) => f.slot.startsWith("android-launcher-"))).toBe(false);
+  const icon = android.files.find((f) => f.slot === "android-common-theme-icon");
+  expect(icon?.sha).toEqual(ios.files.find((f) => f.slot === "ios-common-theme-icon").sha);
   expect(android.files.filter((f) => f.name.endsWith(".9.png"))).toEqual([]);
   for (const role of ["me_1", "me_2", "you_1", "you_2"]) {
     const [a, i] = ["android", "ios"].map((p) => p + "-bubble-" + role.replace("_", "-"));

@@ -76,7 +76,7 @@ export type BubbleImageSize = (role: BubbleRole) => { width: number; height: num
  *
  * - `read-substitute`: iOS에 슬롯이 없어 다른 role의 값을 대신 읽는다(`getPreviewColorRole`).
  * - `split-alpha`: iOS가 알파를 전용 슬롯에 따로 담는다(`getSplitAlphaSourceRole`).
- * - `derived-at-export`: Android 내보내기가 `launcher_background`에서 파생한다
+ * - `derived-at-export`: Android 내보내기가 `theme_icon`에서 파생한다
  *   (`android/export.ts`의 `shouldDeriveAndroidLauncherRole`). 초안 값은 그대로다.
  */
 export type PlatformTranslationRule = {
@@ -102,12 +102,12 @@ export const platformTranslationRules: readonly PlatformTranslationRule[] = [
     kind: "split-alpha",
     via: getSplitAlphaSourceRole(role, "ios") as CanonicalRole,
   })),
-  ...(["launcher_icon", "launcher_round", "launcher_foreground"] as const).map((role): PlatformTranslationRule => ({
+  ...(["launcher_background", "launcher_icon", "launcher_round", "launcher_foreground"] as const).map((role): PlatformTranslationRule => ({
     id: `android-derived-at-export:${role}`,
     platform: "android",
     role,
     kind: "derived-at-export",
-    via: "launcher_background",
+    via: "theme_icon",
   })),
 ];
 
@@ -457,6 +457,16 @@ export function assembleLiftedDraft(base: RoleDraft | undefined, parts: LiftedPa
   };
   if (parts.meta.themeMode) draft.themeMode = parts.meta.themeMode;
   if (parts.meta.setBy) draft.setBy = parts.meta.setBy;
+  // iOS has no launcher slots to reset in applyDraftCommand. Release a lone
+  // legacy background in the Android seed when the shared icon changes there.
+  const background = base?.selections.launcher_background;
+  if (background && background !== "launcher_background:base" && background === draft.selections.launcher_background
+    && (draft.selections.theme_icon !== base.selections.theme_icon
+      || (draft.setBy?.theme_icon === "operator" && base.setBy?.theme_icon !== "operator"))
+    && (["launcher_foreground", "launcher_icon", "launcher_round"] as const)
+      .every(role => !draft.selections[role] || draft.selections[role] === role + ":base")) {
+    draft.selections = { ...draft.selections, launcher_background: "launcher_background:base" };
+  }
   if (parts.legacy) draft.bubble.legacy = parts.legacy;
   if (parts.shadow) draft.shadow = parts.shadow;
   else delete draft.shadow;

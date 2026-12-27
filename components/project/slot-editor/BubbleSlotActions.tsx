@@ -48,6 +48,7 @@ export function BubbleSlotActions({ density, controller, onOpenBubbleColor, ...p
           platform={platform}
           sourceFile={directEditableSourceFile}
           sourceUrl={editableSourceUrl}
+          sourceName={controller.editableSourceName}
           initialImageState={selectedUploadEntry?.imageEdit?.state}
           target={imageEditTarget}
           geometry={geometry}

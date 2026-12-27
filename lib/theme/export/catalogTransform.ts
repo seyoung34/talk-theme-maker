@@ -19,7 +19,7 @@ export type CatalogTransform =
   | {
       readonly kind: "android-image";
       readonly outputFormat: "png";
-      readonly fit: "cover";
+      readonly fit: "cover" | "adaptive-icon";
       readonly targetDimensions: CatalogTransformDimensions;
     }
   | {
@@ -87,8 +87,9 @@ export function validateCatalogTransform(input: {
       if (isAndroidNinePatchSourceName(input.source.fileName)) return { valid: false, reason: "source_mismatch" };
       if (!hasPositiveDimensions(input.source.width, input.source.height)) return { valid: false, reason: "dimensions_mismatch" };
       if (!input.resourceRole || !isAndroidRasterPathForRole(input.resourceRole, normalizedPath)) return { valid: false, reason: "role_mismatch" };
-      const plan = getAndroidRasterPlan({ role: input.resourceRole }, normalizedPath);
-      if (!plan || plan.mode !== "cover" || !sameDimensions(transform.targetDimensions, plan)) return { valid: false, reason: "dimensions_mismatch" };
+      const plan = getAndroidRasterPlan({ role: input.resourceRole }, normalizedPath, transform.fit === "adaptive-icon");
+      if (transform.fit === "adaptive-icon" && input.resourceRole !== "launcher_background") return { valid: false, reason: "role_mismatch" };
+      if (!plan || plan.mode !== transform.fit || !sameDimensions(transform.targetDimensions, plan)) return { valid: false, reason: "dimensions_mismatch" };
       return { valid: true, transform };
     }
     if (transform.kind !== "android-nine-patch") return { valid: false, reason: "platform_mismatch" };
@@ -149,11 +150,11 @@ function parseCatalogTransformValue(value: unknown): CatalogTransform | undefine
   if (value.flipX !== undefined && typeof value.flipX !== "boolean") return undefined;
 
   if (value.kind === "android-image") {
-    if (value.fit !== "cover" || !isDimensions(value.targetDimensions) || !isRasterTargetDimensions(value.targetDimensions)) return undefined;
+    if ((value.fit !== "cover" && value.fit !== "adaptive-icon") || !isDimensions(value.targetDimensions) || !isRasterTargetDimensions(value.targetDimensions)) return undefined;
     return {
       kind: "android-image",
       outputFormat: "png",
-      fit: "cover",
+      fit: value.fit,
       targetDimensions: value.targetDimensions,
     };
   }

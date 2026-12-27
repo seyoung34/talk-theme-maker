@@ -1,13 +1,9 @@
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/types";
 
-/**
- * 사용자에게는 플랫폼과 무관하게 하나의 `테마 아이콘`으로 보이지만, 저장·export 계약은
- * 플랫폼별 canonical role을 유지한다. Android는 launcher family의 원본을 배경 role에 두고,
- * iOS는 테마 목록 아이콘 role 자체를 원본으로 사용한다.
- */
+// Both platforms author the same role. Android launcher layers are export targets.
 const themeIconSourceRoleByPlatform = {
-  android: "launcher_background",
+  android: "theme_icon",
   ios: "theme_icon",
 } as const;
 
@@ -51,7 +47,7 @@ export function getCommonResourceGroups(
 }
 
 export function getDerivedAssetSourceRole(targetRole: ThemeAssetSlot["role"], platform: ThemePlatform) {
-  if (platform === "android" && ["theme_icon", "launcher_icon", "launcher_round", "launcher_foreground"].includes(targetRole)) {
+  if (platform === "android" && ["launcher_background", "launcher_icon", "launcher_round", "launcher_foreground"].includes(targetRole)) {
     return getThemeIconSourceRole(platform);
   }
   return undefined;

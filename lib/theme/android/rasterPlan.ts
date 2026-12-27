@@ -15,8 +15,14 @@ import type { ThemeResourceRole } from "../types.js";
 export type AndroidRasterPlan = {
   width: number;
   height: number;
-  mode: "cover" | "transparent";
+  mode: "cover" | "adaptive-icon" | "transparent";
 };
+
+// A 72dp artwork centered in a 108dp adaptive layer leaves 18dp bleed per side.
+export function adaptiveIconFrame(size: number) {
+  const inset = Math.round(size / 6);
+  return { inset, artworkSize: size - 2 * inset };
+}
 
 const adaptiveIconSizes = {
   mdpi: 108,
@@ -35,7 +41,7 @@ const legacyIconSizes = {
 } as const;
 
 const derivedLauncherRoles = new Set<ThemeResourceRole>([
-  "theme_icon",
+  "launcher_background",
   "launcher_icon",
   "launcher_round",
   "launcher_foreground",
@@ -48,13 +54,13 @@ export function isAndroidDerivedLauncherRole(role: ThemeResourceRole) {
 /** `ThemeAssetSlot`에서 이 계산에 실제로 쓰이는 것은 `role` 하나뿐이다. */
 export type AndroidRasterPlanSlot = { role: ThemeResourceRole };
 
-export function getAndroidRasterPlan(slot: AndroidRasterPlanSlot, targetPath: string, transparentForeground = false): AndroidRasterPlan | undefined {
+export function getAndroidRasterPlan(slot: AndroidRasterPlanSlot, targetPath: string, derivedLauncher = false): AndroidRasterPlan | undefined {
   const density = readAndroidDensity(targetPath);
 
   if (slot.role === "theme_icon") return { width: 144, height: 144, mode: "cover" };
   if (slot.role === "launcher_background") {
     const size = density ? adaptiveIconSizes[density] : 432;
-    return { width: size, height: size, mode: "cover" };
+    return { width: size, height: size, mode: derivedLauncher ? "adaptive-icon" : "cover" };
   }
   if (slot.role === "launcher_icon" || slot.role === "launcher_round") {
     const size = density ? legacyIconSizes[density] : 192;
@@ -62,7 +68,7 @@ export function getAndroidRasterPlan(slot: AndroidRasterPlanSlot, targetPath: st
   }
   if (slot.role === "launcher_foreground") {
     const size = density ? adaptiveIconSizes[density] : 432;
-    return { width: size, height: size, mode: transparentForeground ? "transparent" : "cover" };
+    return { width: size, height: size, mode: derivedLauncher ? "transparent" : "cover" };
   }
   if (slot.role === "splash") {
     const size = targetPath.includes("drawable-xhdpi/") ? { width: 720, height: 1280 } : { width: 1440, height: 2560 };

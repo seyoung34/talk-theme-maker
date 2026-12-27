@@ -38,12 +38,18 @@ function readStageSize(stage: HTMLDivElement) {
   };
 }
 
+// The output slot may end in .9.png even when the artwork has no marker border.
+export function bubbleSourceFileName(url: string, name?: string) {
+  return name || (isAndroidNinePatchSourceName(url) ? "bubble.9.png" : "bubble.png");
+}
+
 export function MobileBubbleEditor({
   slot,
   bubbleSlot,
   platform,
   sourceFile,
   sourceUrl,
+  sourceName,
   initialImageState,
   target,
   geometry,
@@ -62,6 +68,7 @@ export function MobileBubbleEditor({
   platform: ThemePlatform;
   sourceFile: File | null;
   sourceUrl?: string;
+  sourceName?: string;
   initialImageState?: ImageEditState;
   target?: ImageEditTarget;
   geometry?: BubbleGeometry;
@@ -124,7 +131,7 @@ export function MobileBubbleEditor({
         const response = await fetch(sourceUrl, { cache: "reload", mode: "cors" });
         if (!response.ok) throw new Error("이미지를 불러오지 못했습니다.");
         const blob = await response.blob();
-        if (!cancelled) setPreparedFile(new File([blob], slot.fileName ?? `${slot.id}.png`, { type: blob.type || "image/png" }));
+        if (!cancelled) setPreparedFile(new File([blob], bubbleSourceFileName(sourceUrl, sourceName), { type: blob.type || "image/png" }));
       } catch {
         if (!cancelled) setError("현재 말풍선을 편집용으로 불러오지 못했습니다.");
       } finally {
@@ -133,7 +140,7 @@ export function MobileBubbleEditor({
     }
     void prepare();
     return () => { cancelled = true; };
-  }, [slot.fileName, slot.id, sourceFile, sourceUrl]);
+  }, [sourceName, sourceFile, sourceUrl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -315,7 +322,14 @@ export function MobileBubbleEditor({
     if (imageChanged) setLoading(true);
     setError(null);
     try {
-      const editedFile = imageChanged ? await renderEditedImageFile(preparedFile, draftToApply.imageState, undefined, target, { preserveNinePatchBorder: platform === "android" }) : undefined;
+      const preserveNinePatchBorder = platform === "android" && isAndroidNinePatchSourceName(preparedFile.name);
+      const editedFile = imageChanged ? await renderEditedImageFile(
+        preparedFile,
+        draftToApply.imageState,
+        preserveNinePatchBorder ? "bubble-edited.9.png" : undefined,
+        preserveNinePatchBorder ? undefined : target,
+        { preserveNinePatchBorder },
+      ) : undefined;
       const legacy = bubbleGeometryToLegacyEdit(draftToApply.geometry, artwork.width, artwork.height);
       onApply({ editedFile, sourceFile: preparedFile, imageState: draftToApply.imageState, target, ...legacy });
     } catch (applyError) {

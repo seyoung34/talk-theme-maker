@@ -179,6 +179,11 @@ it("exports one borderless bubble set, mixed catalog/uploads and hidden roles af
       // distinct from the theme icon's fixed 144px contract; both must use the same artwork.
       const launcher = roleToSlot("launcher_background", platform)!;
       expect(await outputRaster(exported, getAndroidSlotExportPaths(launcher)[0])).toEqual({ width: 432, height: 432, sources: ["theme_icon"] });
+      for (const role of ["launcher_icon", "launcher_round", "launcher_foreground"] as const) {
+        for (const path of getAndroidSlotExportPaths(roleToSlot(role, platform)!)) {
+          expect((await outputRaster(exported, path)).sources).toEqual(role === "launcher_foreground" ? [] : ["theme_icon"]);
+        }
+      }
       expect((await outputRaster(exported, getAndroidSlotExportPaths(roleToSlot("splash", platform)!)[0])).sources).toEqual(["hidden-splash"]);
     } else {
       for (const role of ["bubble_me_1_selected", "bubble_me_2_selected", "bubble_you_1_selected", "bubble_you_2_selected"] as const) {

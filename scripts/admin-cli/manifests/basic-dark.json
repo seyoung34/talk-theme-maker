@@ -8,6 +8,7 @@
   "visibility": "private",
   "platforms": {
     "android": {
+      "deriveLauncherFromThemeIcon": true,
       "dir": "E:/TalkTheme-자료/basic-v2-assets/dark/android"
     },
     "ios": {

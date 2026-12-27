@@ -6,7 +6,7 @@ import { exportSlotConcurrency } from "@/lib/theme/exportRequest";
 import { storagePathToFile } from "@/lib/theme/remoteAssets";
 import { isCatalogExportProducerEnabled } from "@/lib/theme/assetCatalog/exportGate";
 import { shouldUseDerivedAssetSource } from "@/lib/theme/project/assetSource";
-import { getImageAssetFallbackRole, getInheritedSourceSlot, getResolvedAssetUrl, getResolvedColor, getSelectedUpload, requireUploadFile, uploadEntryFileName, type BubbleEditState, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
+import { getLegacyLauncherBackground, getImageAssetFallbackRole, getInheritedSourceSlot, getResolvedAssetUrl, getResolvedColor, getSelectedUpload, requireUploadFile, uploadEntryFileName, type BubbleEditState, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import type { CatalogAssetSelection } from "@/lib/theme/assetCatalog/registry";
 import type { CatalogTransform } from "@/lib/theme/export/catalogTransform";
 import { blobFile, createStoredZip } from "@/lib/theme/project/zip";
@@ -56,6 +56,7 @@ export async function buildAndroidThemeExportFiles(options: AndroidExportOptions
   // 슬롯 해석은 서로 독립이고 대부분 fetch/디코딩 대기 시간이다. 순차로 돌리면
   // 45개 남짓한 이미지 슬롯의 지연이 그대로 누적되므로 동시 실행 수만 제한해 병렬 처리한다.
   const imageSlots = androidSlots.filter((slot) => slot.kind !== "color" && Boolean(slot.path));
+  const legacyIcon = getLegacyLauncherBackground(uploads, selections, androidSlots);
   const sources = await mapWithConcurrency(imageSlots, exportSlotConcurrency, (slot) =>
     shouldCreateTransparentLauncherForeground(slot, uploads, selections, templateId, template, androidSlots)
       ? Promise.resolve<AndroidExportSource>({ blob: new Blob() })
@@ -70,7 +71,7 @@ export async function buildAndroidThemeExportFiles(options: AndroidExportOptions
         slot,
         path,
         source,
-        shouldCreateTransparentLauncherForeground(slot, uploads, selections, templateId, template, androidSlots),
+        slot === legacyIcon || shouldDeriveAndroidLauncherRole(slot, uploads, selections, templateId, template, androidSlots),
       );
       if ("serverAsset" in rendered) files.push({ path, serverAsset: rendered.serverAsset });
       else if ("catalogAsset" in rendered) files.push({ path, catalogAsset: rendered.catalogAsset, resourceRole: slot.role, ...(rendered.transform ? { transform: rendered.transform } : {}) });
@@ -168,11 +169,9 @@ async function resolveAndroidSlotSource(
   const inheritedSource = getInheritedSourceSlot(slot, uploads, selections, templateId, template, allSlots);
   if (inheritedSource) return resolveAndroidSlotSource(inheritedSource, uploads, selections, templateId, template, bubbleEdit, allSlots, catalogExportUserId);
 
-  // 일반 편집기의 launcher source는 `launcher_background` 하나다. 다만 기본 템플릿은
-  // 기존 foreground/legacy icon에 artwork가 들어 있을 수 있으므로, 사용자가 background를
-  // 실제로 바꾼 경우에만 숨겨진 호환 role을 파생한다. 기본값에서는 role별 기본 에셋을 보존한다.
+  // Preserve explicit compatibility layers and derive the rest from the shared icon.
   if (shouldDeriveAndroidLauncherRole(slot, uploads, selections, templateId, template, allSlots)) {
-    const sourceSlot = allSlots.find((candidate) => candidate.role === "launcher_background" && candidate.platform === "android");
+    const sourceSlot = allSlots.find((candidate) => candidate.role === "theme_icon" && candidate.platform === "android");
     if (sourceSlot) return resolveAndroidSlotSource(sourceSlot, uploads, selections, templateId, template, bubbleEdit, allSlots, catalogExportUserId);
   }
 
@@ -255,27 +254,27 @@ async function materializeAndroidSource(
   slot: ThemeAssetSlot,
   targetPath: string,
   source: AndroidExportSource,
-  transparentForeground: boolean,
+  derivedLauncher: boolean,
 ): Promise<AndroidExportSource> {
-  const plan = getAndroidRasterPlan(slot, targetPath, transparentForeground);
+  const plan = getAndroidRasterPlan(slot, targetPath, derivedLauncher);
   if (!plan) return source;
   // catalog source도 원본 크기를 그대로 복사하면 density별 계약을 위반한다. 브라우저에서
   // legacyStoragePath로 우회하지 않고, 비동기 builder가 같은 cover 규칙을 적용하도록
   // 명시적인 Android raster transform을 함께 보낸다.
   if ("catalogAsset" in source) {
-    if (plan.mode !== "cover") return source;
-    return { ...source, transform: createAndroidImageCatalogTransform({ width: plan.width, height: plan.height, mode: "cover" }) };
+    if (plan.mode === "transparent") return source;
+    return { ...source, transform: createAndroidImageCatalogTransform({ width: plan.width, height: plan.height, mode: plan.mode }) };
   }
   if (plan.mode === "transparent") return { blob: await renderAndroidImageBlob(undefined, plan) };
   const blob = "blob" in source ? source.blob : await fetchAssetBlob(source.serverAsset);
   return { blob: await renderAndroidImageBlob(blob, plan) };
 }
 
-export function createAndroidImageCatalogTransform(plan: { width: number; height: number; mode: "cover" }): CatalogTransform {
+export function createAndroidImageCatalogTransform(plan: { width: number; height: number; mode: "cover" | "adaptive-icon" }): CatalogTransform {
   return {
     kind: "android-image",
     outputFormat: "png",
-    fit: "cover",
+    fit: plan.mode,
     targetDimensions: { width: plan.width, height: plan.height },
   };
 }

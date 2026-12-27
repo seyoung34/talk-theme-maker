@@ -1,4 +1,4 @@
-import type { AndroidRasterPlan } from "@/lib/theme/android/rasterPlan";
+import { adaptiveIconFrame, type AndroidRasterPlan } from "@/lib/theme/android/rasterPlan";
 
 // 크기·역할 규칙은 브라우저 전용 코드와 한 파일에 둘 수 없다. Cloud Run 빌더가 같은 규칙을
 // 써야 하는데, 이 파일은 DOM API를 쓰고 `@/` 별칭으로 `templates.ts`를 끌어온다. 빌더의
@@ -24,18 +24,42 @@ export async function renderAndroidImageBlob(source: Blob | undefined, plan: And
   if (!context) throw new Error("Android 이미지 파생 출력용 canvas를 만들지 못했습니다.");
   context.clearRect(0, 0, plan.width, plan.height);
 
-  if (plan.mode === "cover") {
+  if (plan.mode !== "transparent") {
     if (!source) throw new Error("Android 이미지 파생 출력의 원본을 찾지 못했습니다.");
     const image = await loadImage(source);
     const sourceWidth = image.naturalWidth || image.width;
     const sourceHeight = image.naturalHeight || image.height;
     if (!sourceWidth || !sourceHeight) throw new Error("Android 이미지 원본 크기를 확인하지 못했습니다.");
-    const scale = Math.max(plan.width / sourceWidth, plan.height / sourceHeight);
+    const inset = plan.mode === "adaptive-icon" ? adaptiveIconFrame(plan.width).inset : 0;
+    const scale = Math.max((plan.width - inset * 2) / sourceWidth, (plan.height - inset * 2) / sourceHeight);
     const drawWidth = sourceWidth * scale;
     const drawHeight = sourceHeight * scale;
+    if (inset) {
+      context.save();
+      context.beginPath();
+      context.rect(inset, inset, plan.width - inset * 2, plan.height - inset * 2);
+      context.clip();
+    }
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     context.drawImage(image, (plan.width - drawWidth) / 2, (plan.height - drawHeight) / 2, drawWidth, drawHeight);
+    if (inset) {
+      context.restore();
+      // Extend edge pixels like Sharp's extendWith: "copy", including the four corners.
+      const pixels = context.getImageData(0, 0, plan.width, plan.height);
+      const rows = new Uint32Array(pixels.data.buffer);
+      const size = plan.width;
+      for (let y = inset; y < size - inset; y++) {
+        const start = y * size;
+        rows.fill(rows[start + inset], start, start + inset);
+        rows.fill(rows[start + size - inset - 1], start + size - inset, start + size);
+      }
+      for (let y = 0; y < inset; y++) {
+        rows.copyWithin(y * size, inset * size, (inset + 1) * size);
+        rows.copyWithin((size - y - 1) * size, (size - inset - 1) * size, (size - inset) * size);
+      }
+      context.putImageData(pixels, 0, 0);
+    }
   }
 
   return canvasToPngBlob(canvas);

@@ -15,6 +15,7 @@ import {
   type SlotCandidate,
 } from "@/components/project/projectModel";
 import { setThemeColorRgb } from "@/lib/theme/color";
+import { uploadEntryFileName } from "@/lib/theme/project/sharedUploads";
 import { resolveActiveEditableSource } from "@/lib/theme/project/assetSource";
 import type { ImageEditState, ImageEditTarget } from "@/lib/theme/imageEdit";
 import type { BubbleGeometry, Insets, Markers, StretchPoint } from "@/lib/theme/types";
@@ -143,6 +144,7 @@ export function useSlotEditorController(
     selectedUploadEntry,
     selectedPickerCandidate,
     imageEditTarget,
+    editableSourceName: activeSource?.entry ? uploadEntryFileName(activeSource.entry) : undefined,
     directEditableSourceFile,
     editableSourceUrl,
     applyCandidate,

@@ -1,3 +1,4 @@
+import { mapAdminAssetExportAccessRow, type CatalogAssetExportAccess } from "@/lib/theme/assetCatalog/exportAccess";
 import { describe, expect, it } from "vitest";
 import {
   collectCatalogSelections,
@@ -255,5 +256,32 @@ describe("resolveCatalogManifest", () => {
     expect(result.resolved).toHaveLength(0);
     expect(result.passthrough).toEqual(items);
     expect(result.totals.referencedAssetBytes).toBe(0);
+  });
+});
+
+describe("Android launcher catalog permissions", () => {
+  const iconAccess: CatalogAssetExportAccess[] = [
+    { kind: "template", rolesByPlatform: { ios: ["theme_icon"] } },
+    { kind: "admin", asset: mapAdminAssetExportAccessRow({
+      id: "11111111-1111-4111-8111-111111111111", slot_role: "theme_icon", platform: "android",
+      asset_kind: "icon", enabled: true, admin_asset_targets: [],
+    }) },
+  ];
+  it.each(iconAccess)("accepts $kind theme artwork only for derived launcher images", (access) => {
+    const result = resolveCatalogManifest({
+      records: [record()], uploadedInputBytes: 0, platform: "android",
+      accessByAssetId: new Map([[selection.assetId, access]]),
+      manifest: [
+        ["launcher_icon", "ic_launcher", 192], ["launcher_round", "ic_launcher_round", 192],
+        ["launcher_background", "ic_launcher_background", 432], ["launcher_foreground", "ic_launcher_foreground", 432],
+      ].map(([resourceRole, name, size]) => ({
+        path: "src/main/res/mipmap-xxxhdpi/" + name + ".png", catalogAsset: selection, resourceRole: String(resourceRole),
+        transform: { kind: "android-image", outputFormat: "png", fit: resourceRole === "launcher_background" ? "adaptive-icon" : "cover",
+          targetDimensions: { width: size, height: size } },
+      })),
+    });
+    expect(result.failures.map(f => [f.path, f.reason])).toEqual([["src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png", "not_allowed"]]);
+    expect(result.resolved).toHaveLength(3);
+    expect(result.resolved[2].transform).toMatchObject({ fit: "adaptive-icon" });
   });
 });

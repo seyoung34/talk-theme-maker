@@ -134,7 +134,10 @@ export async function templateManifest(file, only) {
       .map((d) => path.relative(dir, path.join(d.parentPath, d.name)))
       .sort();
     check(names.length, "empty directory");
-    for (const [s, name] of mapFiles(platform, names)) {
+    const mapped = mapFiles(platform, names);
+    const deriveLauncher = platform === "android" && spec.deriveLauncherFromThemeIcon === true;
+    for (const [s, name] of mapped) {
+      if (deriveLauncher && s.role.startsWith("launcher_")) continue;
       let bytes = readFileSync(path.join(dir, name)),
         fileName = path.basename(name);
       const img = sharp(bytes, { limitInputPixels: 32000000 });
@@ -200,6 +203,7 @@ export async function templateManifest(file, only) {
         bytes,
       });
     }
+    if (deriveLauncher) check(files.some((f) => f.role === "theme_icon"), "missing icon.png");
     variants.push({ platform, colors, files, bubbleEdits });
   }
   shareRoles(variants);
