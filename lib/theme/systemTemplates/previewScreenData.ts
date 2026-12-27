@@ -44,13 +44,16 @@ export const updateProfileNames = [previewLabels.myProfile, "수아", "하늘", 
 
 export const friendBirthdayRows = [
   { name: "수아", sub: "오늘도 좋은 하루 ☺️" },
-  { name: "정하늘", sub: "새 프로필로 바꿨어요" },
-  { name: "이준서", sub: "여행 다녀왔습니다" },
+  { name: "정하늘", sub: "주말엔 아무것도 안 하기" },
+  { name: "이준서", sub: "제주 바다 보고 오는 중 🌊" },
 ];
 
-const suaChat = { name: "수아", message: "콜! 이따 6시에 보자 ㅎㅎ", time: "09:40" };
+// 편집기 친구 탭은 화면이 커서 한 줄을 더 보여 준다("생일인 친구 4").
+export const editorFriendRows = [...friendBirthdayRows, { name: "박서연", sub: "커피 수혈 중 ☕" }];
+
+const suaChat = { name: "수아", message: "토요일 2시에 전시회 앞에서 보자!", time: "09:40" };
 const familyChat = { name: "가족 단톡방", message: "엄마: 저녁 몇 시에 올 거야?", time: "어제" };
-const haneulChat = { name: "정하늘", message: "그 사진 봤어?? 완전 웃기다 ㅋㅋㅋ", time: "어제" };
+const haneulChat = { name: "정하늘", message: "어제 그 영상 봤어? 아직도 웃겨 ㅋㅋㅋ", time: "어제" };
 
 export const chatListPreviewRows = [
   { ...suaChat, unread: 2 },

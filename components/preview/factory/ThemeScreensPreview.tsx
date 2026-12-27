@@ -1,6 +1,6 @@
 "use client";
 
-import { editorChatRows, friendsBadge, previewAdBanner, previewBadgeColor, previewLabels, previewTabs, type PreviewTabKey } from "@/lib/theme/systemTemplates/previewScreenData";
+import { editorChatRows, editorFriendRows, friendsBadge, previewAdBanner, previewBadgeColor, previewLabels, previewTabs, updateProfileNames, type PreviewTabKey } from "@/lib/theme/systemTemplates/previewScreenData";
 import { applyPlatformColorAlpha, applySplitAlpha, getPreviewColorRole, getSplitAlphaSourceRole } from "@/lib/theme/project/platformColor";
 import { Bell, CalendarCheck2, CalendarClock, ChevronRight, Cloud, Gamepad2, Gift, IdCard, ListPlus, MessageCirclePlus, PackageOpen, PawPrint, Percent, Radio, Scan, Search, Settings, Share2, Smile, Store, UserPlus } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
@@ -13,13 +13,6 @@ import { readableThemeForeground, themeColorToCss } from "@/lib/theme/color";
 
 type RoleFiles = Partial<Record<ThemeResourceRole, ThemeProjectFile>>;
 type RoleUrls = Partial<Record<ThemeResourceRole, string>>;
-
-const friendRows = [
-  { name: "김민수", sub: "오늘도 화이팅", cta: "선물하기" },
-  { name: "미나미", sub: "야호", cta: "선물하기" },
-  { name: "정원이", sub: "거제", cta: "선물하기" },
-  { name: "김가영", sub: "신라공주", cta: "선물하기" },
-];
 
 const moreFeatureItems = [
   { label: "선물하기", icon: Gift },
@@ -225,7 +218,7 @@ function FriendsScreen({
           </button>
 
           <div className="grid grid-cols-5 gap-1 px-0.5">
-            {[previewLabels.myProfile, "코끼리", "강아지", "고양이", "다람쥐"].map((name, index) => (
+            {updateProfileNames.map((name, index) => (
               <div key={name} className="grid min-w-0 justify-items-center gap-1.5">
                 <div className="relative">
                   <AvatarCircle src={profileUrls[index % profileUrls.length]} size="h-10 w-10" />
@@ -265,7 +258,7 @@ function FriendsScreen({
               selected={selectedSlotId === sectionTitleSlot?.id}
               onClick={() => sectionTitleSlot && onSelectSlot?.(sectionTitleSlot.id)}
             />
-            {friendRows.map((row) => (
+            {editorFriendRows.map((row, index) => (
               <div key={row.name} className="grid gap-0.5">
                 <button
                   type="button"
@@ -276,7 +269,7 @@ function FriendsScreen({
                     if (slotByRole.main_body_cell_color) onSelectSlot?.(slotByRole.main_body_cell_color.id);
                   }}
                 >
-                  <AvatarCircle src={profileUrls[friendRows.indexOf(row) % profileUrls.length]} size="h-12 w-12" />
+                  <AvatarCircle src={profileUrls[index % profileUrls.length]} size="h-12 w-12" />
                   <div>
                     <strong className="block text-[14px] font-semibold leading-none" style={{ color: preview.titleColor }}>
                       {row.name}
@@ -286,7 +279,7 @@ function FriendsScreen({
                     </span>
                   </div>
                   <span className="rounded-full border border-[#7aa8af]/35 px-2 py-2 text-[10px] font-semibold" style={{ color: preview.descriptionPressedColor }}>
-                    {row.cta}
+                    선물하기
                   </span>
                 </button>
               </div>

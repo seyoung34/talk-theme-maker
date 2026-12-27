@@ -36,10 +36,10 @@ export function drawChatPreview(
 
   const hotspots: Hotspot[] = [];
   // v2-ext: iOS content begins below its header while the scroll viewport itself reaches behind it.
-  let y = 62 + (platform === "ios" ? canvasTopInset : 0);
+  let y = 110 + (platform === "ios" ? canvasTopInset : 0);
   let lastBubbleBottom = y;
 
-  drawTimelineStamp(ctx, y - 24, "19:47", authorColor); // v2-ext: contrast with the chat background
+  drawTimelineStamp(ctx, y - 100, sampleMessages[0].time, authorColor); // v2-ext: contrast with the chat background
 
   for (const [messageIndex, message] of sampleMessages.entries()) {
     const previousMessage = sampleMessages[messageIndex - 1];
@@ -94,7 +94,7 @@ export function drawChatPreview(
       ctx.fillStyle = authorColor; // v2-ext: timestamp contrasts with the chat background
       ctx.font = "26px Segoe UI, sans-serif";
       ctx.textAlign = message.mine ? "right" : "left";
-      ctx.fillText(message.mine ? "23:55" : "19:47", message.mine ? x - 20 : x + size.width + 72, y + size.height - 8);
+      ctx.fillText(message.time, message.mine ? x - 20 : x + size.width + 72, y + size.height - 8);
       ctx.textAlign = "left";
     }
 
@@ -112,7 +112,7 @@ export function drawChatPreview(
     onCanvasHeightChange(requiredCanvasHeight);
   }
 
-  if (!compactScrollEnd) drawTimelineStamp(ctx, Math.min(canvasHeight - 56, y + 26), "23:55", authorColor); // v2-ext: contrast with the chat background
+  if (!compactScrollEnd) drawTimelineStamp(ctx, Math.min(canvasHeight - 56, y + 26), sampleMessages[sampleMessages.length - 1].time, authorColor); // v2-ext: contrast with the chat background
   onHotspotsChange(hotspots);
 }
 
