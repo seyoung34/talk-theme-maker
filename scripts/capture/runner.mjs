@@ -56,7 +56,7 @@ export async function runCapture({
 
   await mkdir(outDir, { recursive: true });
 
-  const browser = await chromium.launch({ channel: "chromium" });
+  const browser = await chromium.launch({ channel: "chromium", args: ["--force-color-profile=srgb"] });
   const context = await browser.newContext({
     viewport: profile.viewport,
     deviceScaleFactor: profile.deviceScaleFactor,
@@ -395,7 +395,7 @@ async function materialize(captured, { profile, outDir, keepFrames, clips }) {
 
       const own = { path: path.basename(target), measured: await probeVideo(target) };
       if (profile.outputs.includes("poster")) {
-        own.poster = path.basename(await posterWebp(target, path.join(outDir, `${name}-poster.webp`), { atSec: 0.2 }));
+        own.poster = path.basename(await posterWebp(target, path.join(outDir, `${name}-poster.webp`), { atSec: 0, quality: 90 }));
       }
       // 씬이 "무엇이 보여야 하는가"를 선언했으면 여기서 확인한다. 인코딩이 끝난 **배포될 그
       // 파일**을 재야 한다 — 중간 산출물을 재면 실제로 나가는 것과 다른 것을 검사하게 된다.
@@ -447,6 +447,7 @@ async function cutScene(captured, clip, target, profile) {
       throw new Error(`'${clip.scene}' 씬의 프레임이 ${frames.length}장뿐입니다. 씬이 너무 짧거나 전부 offCamera였습니다.`);
     }
     await framesToVideo(frames, target, {
+      guide: profile.id === "guide" || profile.id === "guide-mobile",
       fps: profile.fps,
       slowdown: captured.slowdown,
       framesDir: path.dirname(captured.frames[0].file),
