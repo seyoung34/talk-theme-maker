@@ -82,6 +82,7 @@ export type AdminAssetListPayload = {
 };
 
 export type AssetListQuery = {
+  assetId?: string;
   search: string;
   sort: AdminAssetListSortKey;
   direction: AdminAssetListSortDirection;

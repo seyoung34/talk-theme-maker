@@ -18,6 +18,8 @@ export const allowedAssetKinds = new Set(["background", "icon", "bubble", "profi
 export const legacyAssetKind = "legacy";
 
 const pageSize = 60;
+const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const columns = { created: "created_at", updated: "updated_at", title: "title" } as const;
 type Position = { id: string; value: string };
 type Options = Omit<AssetListQuery, "cursor"> & { position?: Position };
@@ -30,15 +32,17 @@ export function parseListOptions(params: URLSearchParams): Options | null {
   if (!isAdminAssetListSortKey(sort) || (direction !== "asc" && direction !== "desc") ||
     (filter !== "all" && filter !== "linked" && filter !== "unlinked" && filter !== "unknown" && filter !== "missing") ||
     search.length > 100 || search.includes("\0")) return null;
+  const assetId = params.get("assetId");
+  if (assetId !== null && !uuid.test(assetId)) return null;
   const cursor = params.get("cursor");
-  const options: Options = { sort, direction, search, filter };
+  const options: Options = { sort, direction, search, filter, assetId: assetId ?? undefined };
   if (cursor === null) return options;
   try {
     if (cursor.length > 8192) return null;
     const [key, order, value, id] = JSON.parse(Buffer.from(cursor, "base64url").toString());
     if (key !== sort || order !== direction || typeof value !== "string" || value.includes("\0") ||
-      typeof id !== "string" || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) ||
-      (sort !== "title" && !Number.isFinite(Date.parse(value)))) return null;
+      typeof id !== "string" || !uuid.test(id) ||
+      (sort !== "title" && (!timestamp.test(value) || !Number.isFinite(Date.parse(value))))) return null;
     return { ...options, position: { id, value } };
   } catch {
     return null;
@@ -119,6 +123,7 @@ async function readListRows(admin: ReturnType<typeof createAdminClient>, kind: s
     const base = admin.from("admin_assets").select(fields,
       filter === "all" && !position ? { count: "exact" } : {});
     const query = kind === legacyAssetKind ? base.is("asset_kind", null) : base.eq("asset_kind", kind);
+    if (options.assetId) query.eq("id", options.assetId);
     if (search) {
       // PostgreSQL ***= treats the entire remaining regex as literal, including *, % and _.
       const literal = quote("***=" + search);

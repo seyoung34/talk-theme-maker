@@ -353,6 +353,20 @@ describe("GET /api/admin/theme-assets", () => {
     expect((await GET(request("assetKind=background&search=" + "a".repeat(101)))).status).toBe(400);
   });
 
+  it.each(["1", "2026-01-02", "2026-01-02T00:00:00", "not-a-date"])("rejects non-timestamp cursor %s", async value => {
+    const GET = await load([]);
+    const cursor = Buffer.from(JSON.stringify(["created", "desc", value, assetId])).toString("base64url");
+    expect((await GET(request("assetKind=background&cursor=" + cursor))).status).toBe(400);
+    expect(rangeStarts).toEqual([]);
+  });
+
+  it("scopes the drawer fallback to a validated id and its kind", async () => {
+    const GET = await load([[row(assetId)]]);
+    expect((await GET(request("assetKind=background&assetId=bad"))).status).toBe(400);
+    expect((await GET(request("assetKind=background&assetId=" + assetId))).status).toBe(200);
+    expect(assetFilters).toEqual([{ column: "asset_kind", value: "background" }, { column: "id", value: assetId }]);
+  });
+
   it.each(["created", "updated", "title"])("seeks past tied %s rows by descending id", async sort => {
     const rows = Array.from({ length: 61 }, (_, i) => row("11111111-2222-4333-8444-" + String(61 - i).padStart(12, "0"), { title: "same" }));
     const GET = await load([rows, rows.slice(60)]);

@@ -141,9 +141,8 @@ export default function AdminAssetsClient({ initialData }: {
   const [editingAsset, setEditingAsset] = useState<AdminAssetCandidate | null>(null);
   const [assetPendingDelete, setAssetPendingDelete] = useState<AdminAssetListItem | null>(null);
   // 삭제 확인 창에 "이 에셋을 쓰는 템플릿"을 보여 준다. `null`은 아직 조회 중이라는 뜻이다.
-  const { usageIndex, usageError, refreshUsage } = useAdminAssetUsage(editingAsset?.id);
+  const { usageIndex, usageError, usageVersion, detailUsage, detailError, refreshUsage } = useAdminAssetUsage(editingAsset?.id);
   const [usageFilter, setUsageFilter] = useState<"all" | "linked" | "unlinked" | "unknown" | "missing">("all");
-  const detailUsage = editingAsset && usageIndex?.counts && !usageIndex.byAssetId[editingAsset.id] ? null : usageIndex;
   const templatesUsingPendingDelete = assetPendingDelete && detailUsage ? (detailUsage.byAssetId[assetPendingDelete.id] ?? []).map((bundle) => bundle.title) : null;
   const [isSavingAsset, setIsSavingAsset] = useState(false);
   const [isLoadingEditAsset, setIsLoadingEditAsset] = useState(false);
@@ -262,7 +261,7 @@ export default function AdminAssetsClient({ initialData }: {
   const activeKindSlots = useMemo(() => slots.filter((slot) => inferAdminAssetKind(slot) === assetKind), [assetKind, slots]);
   const notifyLibraryError = useCallback((message: string) => setNotice(message), []);
   const {
-    assets,
+    currentItem,
     setAssets,
     visibleAssets,
     total, loadMore,
@@ -277,7 +276,7 @@ export default function AdminAssetsClient({ initialData }: {
   } = useAdminAssetLibrary({ assetKind: legacy ? "legacy" : assetKind,
     filter: usageFilter === "missing" || (usageIndex && !usageError &&
       (usageFilter !== "unlinked" || (usageIndex.complete && !usageIndex.unknownReferences))) ? usageFilter : "all",
-    usageVersion: usageIndex?.checkedAt, onError: notifyLibraryError, initialData });
+    usageVersion, editingId: editingAsset?.id, onError: notifyLibraryError, initialData });
   // 등록 화면에서는 슬롯을 선택하지 않는다. 기존 저장 계약(slot_role)과 말풍선 편집기의
   // 기준 크기를 위해 kind별 첫 슬롯만 내부 대표값으로 사용한다.
   /**
@@ -712,7 +711,6 @@ export default function AdminAssetsClient({ initialData }: {
     }
   };
 
-  const currentItem = assets.find(item => item.id === editingAsset?.id);
   const missing = currentItem?.missingPlatforms ?? [];
   const republishCatalog = async (asset: AdminAssetCandidate) => {
     if (republishingAssetId || deletingAssetId) return;
@@ -741,7 +739,7 @@ export default function AdminAssetsClient({ initialData }: {
   };
 
   const remove = async (asset: AdminAssetListItem) => {
-    if (deletingAssetId || !detailUsage?.complete || usageError) return;
+    if (deletingAssetId || !detailUsage?.complete || detailError) return;
     if (detailUsage.byAssetId[asset.id]?.length) return;
     if (blockBubbleWorkspaceChange()) return;
     try {
@@ -1261,7 +1259,7 @@ export default function AdminAssetsClient({ initialData }: {
                 </div>
               ) : null}
 
-              {editingAsset ? <AdminAssetConnections assetId={editingAsset.id} usage={detailUsage} error={usageError} onRetry={refreshUsage} /> : null}
+              {editingAsset ? <AdminAssetConnections assetId={editingAsset.id} usage={detailUsage} error={detailError} onRetry={refreshUsage} /> : null}
               {editingAsset ? <div className="flex justify-end"><button type="button" disabled={isSavingAsset || isLoadingEditAsset || Boolean(deletingAssetId)} onClick={() => {
                 setAssetPendingDelete(toAdminAssetListItem(editingAsset)); refreshUsage();
               }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:opacity-40"><Trash2 size={14} aria-hidden="true" />에셋 삭제</button></div> : null}
@@ -1561,9 +1559,9 @@ export default function AdminAssetsClient({ initialData }: {
                 {" "}미리보기와 내보내기에 필요한 원본을 보호하기 위해 삭제를 보류합니다. 템플릿에서 저장 참조를 모두 해제한 뒤 다시 조회해 주세요.
               </p>
             ) : null}
-            {!detailUsage && !usageError ? <p role="status" className="mt-3 text-xs">시스템 템플릿 연결 확인 중…</p> : null}
-            {usageError || (usageIndex && !usageIndex.complete) ? <div role="alert" className="mt-3 text-xs text-red-700">{usageError ?? "연결 조회가 일부만 완료되었습니다. 삭제할 수 없습니다."}<button type="button" onClick={refreshUsage} className="ml-2 underline">다시 조회</button></div> : null}
-            {usageIndex?.unknownReferences ? <p className="mt-3 text-xs text-amber-800">출처를 확인할 수 없는 기존 참조가 있어 모든 연결을 보장할 수 없습니다.</p> : null}
+            {!detailUsage && !detailError ? <p role="status" className="mt-3 text-xs">시스템 템플릿 연결 확인 중…</p> : null}
+            {detailError || (detailUsage && !detailUsage.complete) ? <div role="alert" className="mt-3 text-xs text-red-700">{detailError ?? "연결 조회가 일부만 완료되었습니다. 삭제할 수 없습니다."}<button type="button" onClick={refreshUsage} className="ml-2 underline">다시 조회</button></div> : null}
+            {detailUsage?.unknownReferences ? <p className="mt-3 text-xs text-amber-800">출처를 확인할 수 없는 기존 참조가 있어 모든 연결을 보장할 수 없습니다.</p> : null}
             <div className="mt-5 grid grid-cols-2 gap-2">
               <Dialog.Close asChild>
                 <button type="button" className="min-h-11 rounded-xl border border-[var(--color-outline-variant)] px-4 py-2.5 text-sm font-extrabold text-[var(--color-on-surface-variant)] focus-visible:outline-2 focus-visible:outline-[var(--color-secondary)] disabled:opacity-55" disabled={Boolean(deletingAssetId)}>취소</button>
@@ -1571,7 +1569,7 @@ export default function AdminAssetsClient({ initialData }: {
               <button
                 type="button"
                 className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-red-600 disabled:opacity-55"
-                disabled={Boolean(deletingAssetId) || !detailUsage?.complete || Boolean(usageError) || Boolean(templatesUsingPendingDelete?.length)}
+                disabled={Boolean(deletingAssetId) || !detailUsage?.complete || Boolean(detailError) || Boolean(templatesUsingPendingDelete?.length)}
                 onClick={() => { if (assetPendingDelete) void remove(assetPendingDelete); }}
               >
                 {deletingAssetId ? <><LoaderCircle className="animate-spin" size={17} aria-hidden="true" />삭제 중</> : "삭제"}

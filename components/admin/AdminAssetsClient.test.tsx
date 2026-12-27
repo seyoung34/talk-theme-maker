@@ -28,7 +28,7 @@ vi.mock("@/lib/theme/assetCatalog/shadowPublishClient", () => ({
 vi.mock("@/lib/theme/adminAssetUsage", async (original) => ({ ...await original<typeof import("@/lib/theme/adminAssetUsage")>(), fetchAdminAssetUsageIndex: vi.fn(async () => ({ byAssetId: {}, complete: true, unknownReferences: 0, checkedAt: new Date().toISOString() })) }));
 vi.mock("@/components/admin/hooks/useAdminAssetLibrary", () => ({
   useAdminAssetLibrary: () => ({
-    assets: [toAdminAssetListItem(asset, { catalogRegistered: false, missingPlatforms: ["ios"] })], visibleAssets: [toAdminAssetListItem(asset)],
+    currentItem: toAdminAssetListItem(asset, { catalogRegistered: false, missingPlatforms: ["ios"] }), visibleAssets: [toAdminAssetListItem(asset)],
     setAssets: vi.fn(), truncated: false, isLoading: false,
     search: "", setSearch: vi.fn(), sort: "created", setSort: vi.fn(),
     sortDirection: "desc", setSortDirection: vi.fn(), refresh: vi.fn(),
@@ -475,7 +475,8 @@ describe("admin asset paste", () => {
     fireEvent.change(screen.getByLabelText("시스템 템플릿 연결 필터"), { target: { value: "linked" } });
     vi.mocked(fetchAdminAssetUsageIndex).mockRejectedValueOnce(new Error("offline"));
     fireEvent.click(screen.getByRole("button", { name: "연결 다시 조회" }));
-    await screen.findByText("연결 조회 실패 · 전체 후보 표시 중");
+    await screen.findByText(/연결 정보를 불러오지 못했습니다/);
+    expect(screen.queryByText("연결 조회 실패 · 전체 후보 표시 중")).not.toBeInTheDocument();
     const filter = screen.getByLabelText("시스템 템플릿 연결 필터");
     expect(filter).not.toBeDisabled();
     fireEvent.change(filter, { target: { value: "all" } });

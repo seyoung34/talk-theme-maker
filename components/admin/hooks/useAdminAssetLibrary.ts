@@ -16,6 +16,7 @@ export function useAdminAssetLibrary(input: {
   readonly assetKind: AdminAssetKind | "legacy";
   readonly filter?: AssetListQuery["filter"];
   readonly usageVersion?: string;
+  readonly editingId?: string;
   readonly onError: (message: string) => void;
   readonly initialData?: AdminInitialData<AdminAssetListPayload>;
 }) {
@@ -50,9 +51,11 @@ export function useAdminAssetLibrary(input: {
   const query = useMemo(() => ({ assetKind, search: term, sort, direction: sortDirection, filter }),
     [assetKind, term, sort, sortDirection, filter]);
   const version = filter === "all" || filter === "missing" ? undefined : usageVersion;
-  const load = useCallback(async (after?: string) => {
+  const loadedPages = useRef(1);
+  const load = useCallback(async (after?: string, reset = false) => {
     const seq = ++requestSeqRef.current;
-    if (!after) {
+    if (reset) {
+      loadedPages.current = 1;
       setAssets([]);
       setCursor(undefined);
       setTotal(undefined);
@@ -60,14 +63,26 @@ export function useAdminAssetLibrary(input: {
     }
     setIsLoading(true);
     try {
-      const page = await listAdminAssetLibrary(after ? { ...query, cursor: after } : query);
+      // Rebuild the same depth from fresh cursors after a mutation. Commit
+      // atomically so a failure on a later page leaves the old list intact.
+      let page = await listAdminAssetLibrary(after ? { ...query, cursor: after } : query);
       if (seq !== requestSeqRef.current) return;
+      const firstTotal = page.total;
+      const items = [...page.items];
+      let pages = 1;
+      while (!after && pages < loadedPages.current && page.nextCursor) {
+        page = await listAdminAssetLibrary({ ...query, cursor: page.nextCursor });
+        if (seq !== requestSeqRef.current) return;
+        items.push(...page.items);
+        pages++;
+      }
+      loadedPages.current = after ? loadedPages.current + 1 : pages;
       setAssets(previous => {
-        if (!after) return [...page.items];
-        const seen = new Set(previous.map(item => item.id));
-        return [...previous, ...page.items.filter(item => !seen.has(item.id))];
+        const merged = new Map((after ? previous : []).map(item => [item.id, item]));
+        for (const item of items) merged.set(item.id, item);
+        return [...merged.values()];
       });
-      if (!after) setTotal(page.total);
+      if (!after) setTotal(firstTotal);
       setCursor(page.nextCursor);
       setTruncated(page.truncated);
     } catch (error) {
@@ -83,10 +98,11 @@ export function useAdminAssetLibrary(input: {
   const latest = useRef(load);
   const seeded = useRef(initialData ? query : null);
   useEffect(() => {
+    const changed = latest.current !== load;
     latest.current = load;
     if (seeded.current === query) return;
     seeded.current = null;
-    void load();
+    void load(undefined, changed);
   }, [load, query, version]);
   const refresh = useCallback(() => latest.current(), []);
 
@@ -94,7 +110,27 @@ export function useAdminAssetLibrary(input: {
     if (initialData && !initialData.ok) onErrorRef.current(initialData.error);
   }, [initialData]);
 
+  // An edit may move the selected item outside the loaded range or filter.
+  // Resolve its catalog status independently without adding it back to the grid.
+  const { editingId } = input;
+  const selected = assets.find(item => item.id === editingId);
+  const [drawerItem, setDrawerItem] = useState<AdminAssetListItem>();
+  useEffect(() => {
+    if (!editingId || selected) {
+      setDrawerItem(selected);
+      return;
+    }
+    if (isLoading) return;
+    let active = true;
+    void listAdminAssetLibrary({ assetKind, assetId: editingId }).then(page => {
+      if (active) setDrawerItem(page.items.find(item => item.id === editingId));
+    }).catch(() => {
+      if (active) setDrawerItem(undefined);
+    });
+    return () => { active = false; };
+  }, [assetKind, editingId, selected, isLoading]);
+  const currentItem = selected ?? (drawerItem?.id === editingId ? drawerItem : undefined);
   const loadMore = cursor ? () => load(cursor) : undefined;
-  return { assets, setAssets, visibleAssets: assets, truncated, total: total ?? assets.length, loadMore,
+  return { assets, setAssets, currentItem, visibleAssets: assets, truncated, total: total ?? assets.length, loadMore,
     isLoading, search, setSearch, sort, setSort, sortDirection, setSortDirection, refresh };
 }

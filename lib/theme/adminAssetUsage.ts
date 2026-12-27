@@ -78,7 +78,8 @@ export function buildAdminAssetUsageIndex(rows: AdminAssetUsageVariantRow[], com
 }
 
 export async function fetchAdminAssetUsageIndex(signal?: AbortSignal, mode = "summary", assetId?: string): Promise<AdminAssetUsageIndex> {
-  const params = new URLSearchParams({ mode });
+  const params = new URLSearchParams({ mode: mode === "fresh" ? "summary" : mode });
+  if (mode === "fresh") params.set("fresh", "1");
   if (assetId) params.set("assetId", assetId);
   const response = await fetch(`/api/admin/theme-assets/usage?${params}`, { cache: "no-store", signal });
   if (!response.ok) throw new Error("시스템 템플릿 연결 정보를 불러오지 못했습니다.");
