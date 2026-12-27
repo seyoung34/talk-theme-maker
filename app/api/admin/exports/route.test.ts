@@ -32,7 +32,7 @@ it.each([401, 403])("blocks both routes before database reads (%i)", async statu
   expect(mocks.from).not.toHaveBeenCalled();
 });
 it("filters before limiting and abbreviates owner IDs", async () => {
-  expect(await (await GET(request)).json()).toEqual([{ ...row, user_id: "12345678", previewable: true }]);
+  expect(await (await GET(request)).json()).toEqual([{ ...row, user_id: "12345678", expired: false, previewable: true }]);
   expect(query.eq.mock.calls).toEqual([["platform", "android"], ["status", "succeeded"]]);
   expect(query.order).toHaveBeenCalledWith("created_at", { ascending: false });
   expect(query.limit).toHaveBeenCalledWith(50);
@@ -48,7 +48,7 @@ it("maps failed and expired jobs to unavailable", async () => {
 it("streams privately and handles deletion after signing", async () => {
   mocks.resolve.mockResolvedValue({ kind: "ready", downloadUrl: "https://example.org/private" });
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 }))
-    .mockResolvedValueOnce(new Response("ok")).mockResolvedValueOnce(new Response("large", { headers: { "content-length": "40000000" } })));
+    .mockResolvedValueOnce(new Response("ok")).mockResolvedValueOnce(new Response("large", { headers: { "content-length": "70000000" } })));
   expect((await preview(request, context)).status).toBe(410);
   const response = await preview(request, context);
   expect(response.headers.get("cache-control")).toContain("no-store");
@@ -68,4 +68,31 @@ it("uses Workers manual redirects and never logs signed URLs", async () => {
   expect((await preview(request, context)).status).toBe(502);
   expect(log.mock.calls.map(call => call[1].code)).toEqual([302, "type_error"]);
   expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+});
+
+it.each(["bytes=2-1", "bytes=-0", "bytes=0-1,3-4", "bytes=0-67108864", "bytes=20-21", "items=1-2"])("rejects %s", async range => {
+  expect((await preview(new Request(request.url, { headers: { range } }), context)).status).toBe(416);
+  expect(mocks.resolve).not.toHaveBeenCalled();
+});
+
+it.each(["bytes=-2", "bytes=53477374-53477375"])("streams %s from a 51 MiB APK", async range => {
+  query.maybeSingle.mockResolvedValueOnce({ data: { ...row, output_bytes: 51 * 1024 * 1024 } });
+  mocks.resolve.mockResolvedValue({ kind: "ready", downloadUrl: "https://example.org/private" });
+  const headers = { "Content-Range": "bytes 53477374-53477375/53477376", "Content-Length": "2" };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("ok", { status: 206, headers })));
+  const response = await preview(new Request(request.url, { headers: { range } }), context);
+  expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ headers: { Range: range } }));
+  expect(response.status).toBe(206);
+  expect(response.headers.get("accept-ranges")).toBe("bytes");
+  for (const [key, value] of Object.entries(headers)) expect(response.headers.get(key)).toBe(value);
+  expect(await response.text()).toBe("ok");
+});
+
+it("excludes exports seven days after completion before signing", async () => {
+  const old = { ...row, completed_at: new Date(Date.now() - 7 * 86400000).toISOString() };
+  query.limit.mockResolvedValueOnce({ data: [old] });
+  expect(await (await GET(request)).json()).toMatchObject([{ expired: true, previewable: false }]);
+  query.maybeSingle.mockResolvedValueOnce({ data: old });
+  expect((await preview(request, context)).status).toBe(410);
+  expect(mocks.resolve).not.toHaveBeenCalled();
 });
