@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AdminInitialData } from "@/lib/admin/initialData";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, CheckCircle2, LoaderCircle, RefreshCw, Send } from "lucide-react";
 import { InfoTip } from "@/components/common/InfoTip";
@@ -11,7 +12,7 @@ import { inquiryLimits, inquiryStatuses, inquiryStatusLabels, type Inquiry, type
 
 export default function AdminInquiriesClient({ initialData, initialId }: { initialId?: string; initialData?: AdminInitialData<Inquiry[]> }) {
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialData?.ok ? initialData.value : []);
-  const [selected, setSelected] = useState<Inquiry | null>(null);
+  const [selected, setSelected] = useState<(Inquiry & { userId?: string }) | null>(null);
   const [filter, setFilter] = useState<InquiryStatus | "all">("open");
   const [isLoading, setIsLoading] = useState(!initialData);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -70,10 +71,10 @@ export default function AdminInquiriesClient({ initialData, initialId }: { initi
     setDetailError(null);
     try {
       const response = await fetch(`/api/admin/inquiries/${encodeURIComponent(id)}`, { cache: "no-store" });
-      const payload = (await response.json()) as { inquiry?: Inquiry; error?: string };
+      const payload = (await response.json()) as { inquiry?: Inquiry; userId?: string; error?: string };
       if (!response.ok) throw new Error(payload.error);
       if (request !== detailRequest.current) return;
-      setSelected(payload.inquiry ?? null);
+      setSelected(payload.inquiry ? { ...payload.inquiry, userId: payload.userId } : null);
     } catch (error) {
       if (request !== detailRequest.current) return;
       setSelected(null);
@@ -188,6 +189,11 @@ export default function AdminInquiriesClient({ initialData, initialId }: { initi
               <h2 className="mt-2 text-xl font-extrabold text-[var(--color-on-surface)]">{selected.title}</h2>
               {selected.exportJobId ? (
                 <p className="mt-1.5 text-xs font-bold text-tt-ink-soft">내보내기 작업 {selected.exportJobId}</p>
+              ) : null}
+              {selected.userId ? (
+                <Link href={`/admin/customers?id=${selected.userId}`} className="mt-2 inline-block text-xs font-bold underline underline-offset-4">
+                  고객 정보 보기
+                </Link>
               ) : null}
             </div>
             <div className="mt-5">

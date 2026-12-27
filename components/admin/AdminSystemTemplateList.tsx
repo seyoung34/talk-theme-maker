@@ -9,7 +9,7 @@ import AdminPageHeader from "@/components/admin/shell/AdminPageHeader";
 import TemplateCard from "@/components/template/TemplateCard";
 import TemplateVisualPreview from "@/components/template/TemplateVisualPreview";
 import { createSystemTemplatePreviewUrls, createSystemTemplatePreviewVisual, type SignedUrlCache, type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
-import { regenerateSystemTemplatePreviews } from "@/lib/theme/systemTemplates/regenerateAll";
+import { regenerateSystemTemplatePreviews, type RegenerateFailure, type RegenerateProgress, type RegenerateTarget } from "@/lib/theme/systemTemplates/regenerateAll";
 import { systemTemplateRepository, type SystemTemplateDeleteResult, type SystemTemplateStatus, type SystemTemplateSummary, type SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 import { isDefaultSystemTemplate } from "@/lib/theme/systemTemplates/types";
 import { templateStartStorageKey, themeTemplates } from "@/lib/theme/templates";
@@ -39,6 +39,8 @@ export default function AdminSystemTemplateList() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
+  const [regenerateProgress, setRegenerateProgress] = useState<RegenerateProgress | null>(null);
+  const [regenerateFailures, setRegenerateFailures] = useState<RegenerateFailure[]>([]);
   const [selectedBundleId, setSelectedBundleId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ bundle: SystemTemplateBundle; platform?: ThemePlatform } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -137,32 +139,40 @@ export default function AdminSystemTemplateList() {
     router.push("/admin/edit");
   };
 
-  const regenerateAllPreviews = async () => {
+  /** `retryTargets`가 있으면 그 대상만, 없으면 저장된 모든 variant를 다시 만든다. */
+  const regeneratePreviews = async (retryTargets?: RegenerateTarget[]) => {
     if (isRegenerating) return;
     try {
       setIsRegenerating(true);
       setError(null);
-      const all = await systemTemplateRepository.list();
-      const result = await regenerateSystemTemplatePreviews(
-        all.map((template) => ({ id: template.id, title: template.title })),
-        (id) => systemTemplateRepository.regeneratePreviewMetadata(id),
-      );
-      // 서버/스토리지 오류로 멈춘 경우에도 그때까지 갱신된 결과는 목록에 반영한다.
+      setNotice(null);
+      const targets = retryTargets ?? (await systemTemplateRepository.list())
+        .map((template) => ({ id: template.id, title: `${template.title} (${platformLabel(template.platform)})` }));
+      setRegenerateFailures([]);
+      const result = await regenerateSystemTemplatePreviews(targets, (id) => systemTemplateRepository.regeneratePreviewMetadata(id), setRegenerateProgress);
       // loadTemplates가 setError(null)로 시작하므로 안내는 목록을 다시 불러온 뒤에 띄운다.
       await loadTemplates();
-      if (result.failed) {
-        console.error(result.error);
-        setError(`서버 오류로 프리뷰 재생성을 중단했습니다. (완료 ${result.done}/${result.total}, 중단 지점: ${result.failed.title})`);
-      } else {
-        setNotice(`프리뷰 메타를 ${result.done}개 재생성했습니다.`);
-      }
+      setRegenerateFailures(result.failures);
+      if (result.failures.length === 0) setNotice(`프리뷰 메타를 ${result.done}개 재생성했습니다.`);
     } catch (regenerateError) {
       console.error(regenerateError);
       setError("프리뷰 재생성에 실패했습니다.");
     } finally {
+      setRegenerateProgress(null);
       setIsRegenerating(false);
     }
   };
+
+  // 재생성은 이 탭의 브라우저가 처리한다. 닫거나 새로고침하면 남은 대상이 처리되지 않는다.
+  useEffect(() => {
+    if (!isRegenerating) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isRegenerating]);
 
   const updatePublication = async (bundle: SystemTemplateBundle, status: SystemTemplateStatus, visibility: SystemTemplateVisibility) => {
     try {
@@ -266,10 +276,28 @@ export default function AdminSystemTemplateList() {
         onOpenChange={setIsRegenerateConfirmOpen}
         onConfirm={() => {
           setIsRegenerateConfirmOpen(false);
-          void regenerateAllPreviews();
+          void regeneratePreviews();
         }}
       />
 
+      {regenerateProgress ? (
+        <div role="status" className="grid gap-2 rounded-[18px] border border-[var(--color-outline-variant)] bg-white px-4 py-3 text-sm font-bold text-[var(--color-on-surface)]">
+          <p>프리뷰 재생성 {regenerateProgress.current} / {regenerateProgress.total} · {regenerateProgress.title}</p>
+          <progress className="h-2 w-full accent-[var(--color-info)]" value={regenerateProgress.current - 1} max={regenerateProgress.total} aria-label="프리뷰 재생성 진행률" />
+          <p className="text-xs font-semibold text-[var(--color-on-surface-variant)]">끝날 때까지 이 탭을 닫지 마세요.</p>
+        </div>
+      ) : null}
+      {regenerateFailures.length > 0 && !isRegenerating ? (
+        <div role="alert" className="grid gap-2 rounded-[18px] border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+          <p>{regenerateFailures.length}개 템플릿의 프리뷰를 만들지 못했습니다.</p>
+          <ul className="grid list-disc gap-1 pl-5 text-xs font-semibold">
+            {regenerateFailures.map((failure) => <li key={failure.target.id} className="break-all">{failure.target.title}: {failure.reason}</li>)}
+          </ul>
+          <button type="button" className={`${secondaryButtonClassName} w-fit`} onClick={() => void regeneratePreviews(regenerateFailures.map((failure) => failure.target))}>
+            실패분만 다시 시도
+          </button>
+        </div>
+      ) : null}
       {notice ? <p className="rounded-[18px] border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">{notice}</p> : null}
       {error ? <p className="rounded-[18px] border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</p> : null}
 
@@ -747,7 +775,7 @@ function RegeneratePreviewsConfirmDialog({
           <ul className="grid list-disc gap-1 rounded-xl bg-[var(--color-surface-container)] py-4 pl-9 pr-4 text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)] marker:text-[var(--color-outline)]">
             <li>공개 갤러리의 템플릿 썸네일도 새 결과로 바뀝니다.</li>
             <li>템플릿을 하나씩 순서대로 처리해 수에 따라 시간이 걸립니다.</li>
-            <li>서버 오류가 나면 그 지점에서 멈추고, 그때까지 처리한 결과는 남습니다.</li>
+            <li>일부가 실패해도 끝까지 진행하고, 실패한 템플릿만 다시 시도할 수 있습니다.</li>
             <li>템플릿 편집 내용과 게시 상태는 바뀌지 않습니다.</li>
           </ul>
           <div className="flex justify-end gap-2">

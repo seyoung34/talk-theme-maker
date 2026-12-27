@@ -14,6 +14,7 @@ export type AdminConsoleIcon =
   | "assets"
   | "notices"
   | "inquiries"
+  | "customers"
   | "promotions"
   | "analytics"
   | "aiTemplates"
@@ -48,6 +49,7 @@ export const adminConsoleNavGroups: AdminConsoleNavGroup[] = [
     label: "고객",
     items: [
       { href: "/admin/inquiries", label: "문의", icon: "inquiries", badge: "openInquiries" },
+      { href: "/admin/customers", label: "고객", icon: "customers" },
       { href: "/admin/promotions", label: "프로모션", icon: "promotions" },
     ],
   },

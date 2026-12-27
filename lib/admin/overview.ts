@@ -76,7 +76,7 @@ export function buildOverviewAttention(input: Pick<AdminOverviewInput, "snapshot
         hint: "아직 답하지 않은 문의",
       }),
       attentionCard("refund-reviews", "환불 검토 필요", input.refundReviews.ok ? input.refundReviews.value : undefined, {
-        href: "/admin/ai",
+        href: "/admin/customers",
         hint: "기간과 무관한 미처리 전체",
       }),
       attentionCard("stale-exports", "멈춘 export", snapshot?.staleExports, { href: "/admin/exports", hint: "15분 넘게 대기 중" }),
