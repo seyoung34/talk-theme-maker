@@ -587,7 +587,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     setBodyStyleInitialRole(role ?? slotRole);
     setBodyStyleOpen(true);
   };
-  const bodyStyleEntry = canRecolor && selectedBubbleSlot ? <button type="button" className="m-2 min-h-11 rounded-full border border-neutral-300 bg-white px-4 text-sm" onClick={() => openBodyStyle()}>말풍선 색</button> : null;
+  const onOpenBubbleColor = canRecolor && selectedBubbleSlot ? () => openBodyStyle() : undefined;
   const applyBodyStyle = async (style?: BubbleBodyStyleMap) => {
     const currentView = getDraft();
     const current = getRoleDraft();
@@ -605,10 +605,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     }
   };
   const quickEditPanel = viewportMode === "desktop"
-    ? <>{bodyStyleEntry}<ProjectQuickEditPanel {...slotEditorProps} candidateOpen={candidateOpen} onToggleCandidates={() => setCandidateOpen((current) => !current)} /></>
+    ? <ProjectQuickEditPanel onOpenBubbleColor={onOpenBubbleColor} {...slotEditorProps} candidateOpen={candidateOpen} onToggleCandidates={() => setCandidateOpen((current) => !current)} />
     : null;
   const mobileEditPanel = viewportMode === "mobile"
-    ? <><MobileQuickEditPanel {...slotEditorProps} bubbleColorAction={bodyStyleEntry} candidateGridExpanded={mobileCandidateGridExpanded} onToggleCandidateGrid={() => {
+    ? <><MobileQuickEditPanel {...slotEditorProps} onOpenBubbleColor={onOpenBubbleColor} candidateGridExpanded={mobileCandidateGridExpanded} onToggleCandidateGrid={() => {
         const nextExpanded = !mobileCandidateGridExpanded;
         setMobileCandidateGridExpanded(nextExpanded);
         // 4×4 후보 페이지를 처음 열 때만 필요한 공간을 확보한다. 이후 시트 드래그나 간단히 보기 전환은 서로의 상태를 바꾸지 않는다.

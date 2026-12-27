@@ -78,6 +78,7 @@ export type SlotEditorSharedProps = {
   onApplyAutoColor: () => void;
   onApplyAutoColorToAll: () => void;
   onGeometryChange: (geometry: BubbleGeometry) => void;
+  onOpenBubbleColor?: () => void;
   onOpenBubbleBuilder: () => void;
   onCopyBubbleToPair: (slot: ThemeAssetSlot) => void;
   onBubblePreviewChange?: (edit: BubbleEditState) => void;
