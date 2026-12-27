@@ -5,8 +5,8 @@ import SiteHeader from "@/components/layout/SiteHeader";
 import { isGuidePlatform } from "@/lib/guide/content";
 
 export const metadata: Metadata = createPublicPageMetadata({
-  title: "카카오톡 테마 만드는 방법",
-  description: "한 번 꾸민 테마를 Android와 iPhone에서 받고 적용하는 방법을 알아보세요.",
+  title: "카카오톡 테마 만들고 적용하는 방법 | 아이폰·갤럭시",
+  description: "카톡 테마를 직접 꾸미고 로그인 후 매일 한 번 무료로 받는 방법부터 아이폰과 갤럭시에 적용하는 순서까지 알아보세요.",
   path: "/guide",
 });
 

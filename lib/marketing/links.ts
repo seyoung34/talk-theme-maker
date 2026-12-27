@@ -79,7 +79,8 @@ export const campaigns = {
     endedOn: null,
     note:
       "launch_2608 의 후속. 유튜브(/r/yt)·커뮤니티(/r/cm)·네이버(/r/nv)·구글(/r/gg). "
-      + "2026-10-08 기준 아직 실사용 없음.",
+      + "템플릿 소개에는 /r/tiktok, /r/x, /r/postype, /r/nblog, /r/theme-file을 쓰고 "
+      + "사용법 안내에는 /r/nblog-ios, /r/nblog-android, /r/shorts-guide를 쓴다.",
   },
 } satisfies Record<string, MarketingCampaign>;
 
@@ -97,7 +98,7 @@ export type MarketingLink = {
 };
 
 /**
- * 단축 코드는 짧게 짓는다. 인스타 바이오·카카오톡·문자·QR에서 길이가 곧 불리함이다.
+ * 단축 코드는 영문 소문자와 숫자로 13자 이내로 짓는다. 채널과 용도는 하이픈으로 구분할 수 있다.
  *
  * **코드는 고정하고 목적지와 캠페인만 바꾼다.** 인스타 프로필에 링크를 한 번 걸어두면 캠페인이
  * 바뀌어도 다시 올릴 필요가 없다. 이것이 UTM 원본 링크 대신 단축 링크를 두는 가장 큰 실익이다.
@@ -150,6 +151,62 @@ export const marketingLinks: Record<string, MarketingLink> = {
     campaign: "c3_2610",
     placement: "네이버 블로그·카페 글",
   },
+  "tiktok": {
+    path: "/template",
+    source: "tiktok",
+    medium: "video",
+    campaign: "c3_2610",
+    placement: "틱톡 프로필",
+  },
+  "x": {
+    path: "/template",
+    source: "x",
+    medium: "social",
+    campaign: "c3_2610",
+    placement: "X 게시물",
+  },
+  "postype": {
+    path: "/template",
+    source: "postype",
+    medium: "referral",
+    campaign: "c3_2610",
+    placement: "포스타입 글",
+  },
+  "nblog": {
+    path: "/template",
+    source: "naver",
+    medium: "organic",
+    campaign: "c3_2610",
+    placement: "네이버 블로그 템플릿 소개",
+  },
+  "theme-file": {
+    path: "/template",
+    source: "theme_file",
+    medium: "referral",
+    campaign: "c3_2610",
+    placement: "테마 파일 배포 글",
+  },
+  "nblog-ios": {
+    path: "/guide?platform=ios",
+    source: "naver",
+    medium: "organic",
+    campaign: "c3_2610",
+    placement: "네이버 블로그 아이폰 사용법",
+  },
+  "nblog-android": {
+    path: "/guide",
+    source: "naver",
+    medium: "organic",
+    campaign: "c3_2610",
+    placement: "네이버 블로그 갤럭시 사용법",
+  },
+  "shorts-guide": {
+    path: "/guide",
+    source: "youtube",
+    medium: "video",
+    campaign: "c3_2610",
+    placement: "유튜브 쇼츠 사용법",
+  },
   gg: {
     path: "/",
     source: "google",
@@ -176,10 +233,9 @@ export function getMarketingCampaign(key: string) {
 
 /** 리다이렉트할 최종 주소. UTM 은 대장의 값만 붙으므로 임의 값이 섞일 수 없다. */
 export function buildMarketingDestination(origin: string, link: MarketingLink) {
-  const query = new URLSearchParams({
-    utm_source: link.source,
-    utm_medium: link.medium,
-    utm_campaign: link.campaign,
-  });
-  return `${origin}${link.path}?${query.toString()}`;
+  const url = new URL(link.path, origin);
+  url.searchParams.set("utm_source", link.source);
+  url.searchParams.set("utm_medium", link.medium);
+  url.searchParams.set("utm_campaign", link.campaign);
+  return url.toString();
 }

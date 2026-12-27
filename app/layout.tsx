@@ -8,7 +8,7 @@ import { AppChannelProvider } from "@/components/runtime/AppChannelProvider";
 import AnalyticsProvider from "@/components/analytics/AnalyticsProvider";
 import SiteFooter from "@/components/layout/SiteFooter";
 import PhoneTransitionHost from "@/components/template/PhoneTransitionHost";
-import { createVerificationMetadata, metadataBaseUrl, siteDescription, siteName, siteTitleDefault } from "@/lib/seo/site";
+import { createVerificationMetadata, defaultShareImage, metadataBaseUrl, siteDescription, siteName, siteTitleDefault } from "@/lib/seo/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,12 +29,14 @@ export const metadata: Metadata = {
     siteName,
     locale: "ko_KR",
     title: siteTitleDefault,
+    images: [defaultShareImage],
     description: siteDescription,
     url: "/",
   },
   twitter: {
     card: "summary_large_image",
     title: siteTitleDefault,
+    images: [defaultShareImage],
     description: siteDescription,
   },
 };

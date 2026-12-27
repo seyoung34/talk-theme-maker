@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import {
+  buildIosThemeExportFiles,
   canReuseIosServerAsset,
   canUseServerAssetReference,
   getIosCssValues,
@@ -9,7 +10,7 @@ import {
   resolveIosCatalogOutputScale,
 } from "@/lib/theme/ios/export";
 import { flipBubbleGeometryHorizontally } from "@/lib/theme/bubbleGeometry";
-import { iosThemeSlots } from "@/lib/theme/templates";
+import { iosThemeSlots, themeTemplates } from "@/lib/theme/templates";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
 
 /**
@@ -19,6 +20,21 @@ import type { ThemeAssetSlot } from "@/lib/theme/templates";
  * 내보낸 이미지의 실제 픽셀은 happy-dom에 2D 컨텍스트가 없어 여기서 확인할 수 없다.
  * 픽셀 검증은 Playwright 몫이다(`e2e/AGENTS.md`).
  */
+
+it("테마 CSS에 제작 도구와 템플릿 주소를 기록한다", async () => {
+  const template = themeTemplates[0];
+  const [file] = await buildIosThemeExportFiles({
+    analysis: {
+      summary: { platform: "ios", rootName: "Test", screens: [], resourceCount: 0, diagnosticsCount: 0 },
+      files: [], resources: [], diagnostics: [],
+    },
+    template, templateId: template.id, slots: [], uploads: {}, colors: {}, selections: {}, bubbleEditsBySlotId: {},
+  });
+  if (!("blob" in file)) throw new Error("테마 CSS 파일이 없습니다.");
+  const css = await file.blob.text();
+  expect(css).toContain("-kakaotalk-author-name: 'TalkTheme';");
+  expect(css).toContain("-kakaotalk-theme-url: 'https://talktheme.shop/template';");
+});
 
 const imageSlots = iosThemeSlots.filter((slot) => slot.kind !== "color" && Boolean(slot.path));
 

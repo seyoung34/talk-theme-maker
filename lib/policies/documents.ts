@@ -182,7 +182,7 @@ export const policyDocuments: Record<PolicyDocument["slug"], PolicyDocument> = {
   refund: {
     slug: "refund",
     title: "환불·청약철회 안내",
-    summary: "크레딧 구매와 디지털 결과물 생성 여부를 기준으로 처리 원칙을 안내합니다. 최종 정책은 결제 운영 기능과 사업자 정보 확정 후 법률 검토를 거칩니다.",
+    summary: "크레딧 구매와 디지털 결과물 생성 여부를 기준으로 처리 원칙을 안내합니다.",
     effectiveDate: "2026-12-07",
     sections: [
       { title: "1. 결제 취소", paragraphs: ["그로블 결제창에서 승인이 완료되기 전에 취소한 요청에는 크레딧이 지급되지 않습니다. 결제 완료 여부는 그로블이 전송한 결제 결과를 기준으로 확인합니다."] },

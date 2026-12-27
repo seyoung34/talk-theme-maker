@@ -36,7 +36,7 @@ export const publicSiteOrigin = resolvePublicOrigin();
 
 export const siteName = "TalkTheme";
 
-export const siteTitleDefault = "TalkTheme — 내 사진으로 만드는 카카오톡 테마";
+export const siteTitleDefault = "무료 카카오톡 테마 만들기 | 아이폰·갤럭시 | TalkTheme";
 
 /**
  * 검색결과 스니펫과 공유 카드에 그대로 나가는 문구다.
@@ -45,7 +45,7 @@ export const siteTitleDefault = "TalkTheme — 내 사진으로 만드는 카카
  * `Android APK`·`iOS 테마 파일` 같은 용어를 써서 일반 사용자에게 와닿지 않았다.
  * 무엇을 할 수 있는지 한 문장으로만 말한다.
  */
-export const siteDescription = "좋아하는 사진과 최애로 나만의 카카오톡 테마를 만들어 보세요.";
+export const siteDescription = "내 사진으로 아이폰·갤럭시용 카톡 테마를 꾸며 보세요. 로그인하면 매일 한 번 테마 파일을 무료로 받을 수 있어요.";
 
 export const metadataBaseUrl = publicSiteOrigin ? new URL(publicSiteOrigin) : undefined;
 
@@ -119,6 +119,13 @@ export function absoluteUrl(path: string): string | undefined {
   return new URL(path, publicSiteOrigin).toString();
 }
 
+export const defaultShareImage = {
+  url: "https://talktheme.shop/og-default.png",
+  width: 1200,
+  height: 630,
+  alt: "TalkTheme · 무료 카카오톡 테마 만들기 (아이폰·갤럭시)",
+};
+
 type PublicPageMetadataOptions = {
   /** 접미사 없는 순수 제목. 루트 layout의 `%s | TalkTheme` 템플릿을 탄다. */
   title: string;
@@ -126,6 +133,7 @@ type PublicPageMetadataOptions = {
   path: string;
   /** 랜딩처럼 접미사가 겹치면 안 되는 완성형 제목. */
   absoluteTitle?: string;
+  image?: typeof defaultShareImage;
 };
 
 /**
@@ -134,7 +142,7 @@ type PublicPageMetadataOptions = {
  * 페이지마다 `title`만 덮으면 Open Graph는 루트의 값을 그대로 물려받아 모든 공유 카드가 같아진다.
  * 카카오톡·인스타 DM 공유가 주요 유입 경로라 이게 그대로 손실이 된다. 제목·설명·URL을 함께 맞춘다.
  */
-export function createPublicPageMetadata({ title, description, path, absoluteTitle }: PublicPageMetadataOptions): Metadata {
+export function createPublicPageMetadata({ title, description, path, absoluteTitle, image = defaultShareImage }: PublicPageMetadataOptions): Metadata {
   const shareTitle = absoluteTitle ?? `${title} | ${siteName}`;
   const url = absoluteUrl(path);
 
@@ -147,10 +155,11 @@ export function createPublicPageMetadata({ title, description, path, absoluteTit
       siteName,
       locale: "ko_KR",
       title: shareTitle,
+      images: [image],
       description,
       ...(url ? { url } : {}),
     },
-    twitter: { card: "summary_large_image", title: shareTitle, description },
+    twitter: { card: "summary_large_image", title: shareTitle, description, images: [image] },
   };
 }
 
