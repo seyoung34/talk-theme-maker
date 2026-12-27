@@ -31,6 +31,7 @@ export function ChatroomPreview({
   messageTexts,
   onMessageTextChange,
   onSceneSettled,
+  readOnly = false,
 }: {
   analysis: ThemeProjectAnalysis;
   platform: ThemePlatform;
@@ -51,6 +52,8 @@ export function ChatroomPreview({
   onMessageTextChange?: (messageIndex: number, text: string | undefined) => void;
   /** 배경·프로필·말풍선을 모두 받아(실패 포함) 캔버스에 그렸는지 알린다. */
   onSceneSettled?: (settled: boolean) => void;
+  /** 보기 전용. 말풍선·배경 선택과 문구 편집을 없애고 헤더·입력바를 비활성화한다. 대화 스크롤은 남는다. */
+  readOnly?: boolean;
 }) {
   const [localTexts, setLocalTexts] = useState<ChatMessageTexts>({});
   const texts = messageTexts ?? localTexts;
@@ -100,7 +103,7 @@ export function ChatroomPreview({
 
   return (
     <div data-platform={platform} className="chatroom-preview relative mx-auto aspect-1080/2123 h-full max-h-full w-auto max-w-full overflow-hidden rounded-xl border border-transparent bg-white shadow-[0_12px_32px_rgba(15,23,42,0.08)]">
-      {backgroundSlot ? (
+      {backgroundSlot && !readOnly ? (
         <button
           type="button"
           className={`absolute inset-0 z-0 ${selectedSlotId === backgroundSlot.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
@@ -131,7 +134,7 @@ export function ChatroomPreview({
         <div className="relative w-full" style={{ aspectRatio: `${previewCanvasWidth} / ${contentCanvasHeight}` }}>
           {/* width/height를 JSX로 주면 React가 값을 다시 쓸 때 캔버스가 지워진다. 크기는 그리는 쪽(`fitChatCanvas`)만 정한다. */}
           <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
-          {hotspots.map((hotspot) => (
+          {!readOnly && hotspots.map((hotspot) => (
             <button
               key={hotspot.messageIndex}
               type="button"
@@ -151,6 +154,7 @@ export function ChatroomPreview({
         </div>
       </div>
 
+      <div inert={readOnly} className="contents">
       <ChatroomHeader platform={platform} foreground={headerForeground} iconColor={menuIconColor} buttonBackground={headerButtonBackground} onSelectIcon={selectHeaderIcon} />
 
       <ChatroomInputBarV2
@@ -171,6 +175,7 @@ export function ChatroomPreview({
         selectedSlotId={selectedSlotId}
         onSelectSlot={onSelectSlot}
       />
+      </div>
 
       <ChatMessageEditDialog
         message={editingIndex === null ? null : {

@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ExportHistory } from "./ExportHistory";
 
-vi.mock("next/dynamic", () => ({ default: () => () => null }));
+// 지연 로드하는 폰 자리에는 넘겨받은 화면 ID만 그린다.
+vi.mock("next/dynamic", () => ({ default: () => ({ scene }: { scene: string }) => <p data-testid="scene">{scene}</p> }));
 // Next는 history.replaceState를 useSearchParams에 반영한다. 테스트에서도 같은 연결만 흉내 낸다.
 const listeners = new Set<() => void>();
 vi.mock("next/navigation", () => ({
@@ -67,7 +68,7 @@ it("says so when the linked job does not exist", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("moves between previewable rows with buttons, arrows and swipes", async () => {
+it("moves files with the compact buttons and screens with arrows and swipes", async () => {
   const rows = ["First", "Skipped", "Last"].map((id, i) => ({
     id, export_name: id, created_at: "2026-01-01", previewable: i !== 1,
   }));
@@ -75,13 +76,21 @@ it("moves between previewable rows with buttons, arrows and swipes", async () =>
   render(<ExportHistory />);
   fireEvent.click(await screen.findByText("First"));
   const dialog = screen.getByRole("dialog");
-  fireEvent.click(screen.getByText("다음 →"));
-  expect(screen.getByRole("heading").textContent).toBe("Last");
+  const scene = () => screen.getByTestId("scene").textContent;
   fireEvent.keyDown(dialog, { key: "ArrowLeft" });
-  expect(screen.getByRole("heading").textContent).toBe("First");
+  expect(scene()).toBe("more");
   fireEvent.keyDown(dialog, { key: "ArrowRight" });
+  fireEvent.keyDown(dialog, { key: "ArrowRight" });
+  expect(scene()).toBe("tabs");
+  fireEvent.touchStart(dialog, { touches: [{ clientX: 150, clientY: 10 }] });
+  fireEvent.touchEnd(dialog, { changedTouches: [{ clientX: 10, clientY: 20 }] });
+  expect(scene()).toBe("chatroom");
+  expect(screen.getByRole("heading").textContent).toBe("First");
+
+  fireEvent.click(screen.getByRole("button", { name: "다음 Export" }));
   expect(screen.getByRole("heading").textContent).toBe("Last");
-  fireEvent.touchStart(dialog, { touches: [{ clientX: 10, clientY: 10 }] });
-  fireEvent.touchEnd(dialog, { changedTouches: [{ clientX: 150, clientY: 20 }] });
+  // 파일을 넘겨도 보던 화면은 남는다.
+  expect(scene()).toBe("chatroom");
+  fireEvent.click(screen.getByRole("button", { name: "이전 Export" }));
   expect(screen.getByRole("heading").textContent).toBe("First");
 });

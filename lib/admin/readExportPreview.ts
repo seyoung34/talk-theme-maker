@@ -1,8 +1,10 @@
 import { maxBytes, partialInfo } from "./previewRange";
 import { getThemeSlots } from "@/lib/theme/templates";
+import type { BubbleEditState } from "@/lib/theme/project/stateTypes";
 import type { ThemeProjectAnalysis } from "@/lib/theme/project/types";
-import type { ThemePlatform } from "@/lib/theme/types";
+import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 import { androidResourceColors } from "./androidResourceColors";
+import { iosBubbleEdits, ninePatchChunkEdit } from "./exportBubbleGeometry";
 
 const MiB = 1024 * 1024;
 const decoder = new TextDecoder();
@@ -104,10 +106,13 @@ async function extract({ local, compressed, method, size }: Entry, chunk: Chunk,
   }
 }
 
-function cssColors(bytes: Uint8Array) {
+function readCss(bytes: Uint8Array) {
   if (bytes.length > 256 * 1024) throw Error("css_limit");
+  return decoder.decode(bytes).replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
+}
+
+function cssColors(css: string) {
   const colors = new Map<string, string>();
-  const css = decoder.decode(bytes).replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "");
   for (const block of css.split("}")) {
     const [name, body] = block.split("{");
     for (const line of body?.split(";") ?? []) {
@@ -206,7 +211,11 @@ async function parse(tail: Chunk, platform: ThemePlatform, read?: Read, nested =
     const chunk = chunks.find(c => c.start <= entry.local && c.start + c.buffer.byteLength > entry.local)!;
     return extract(entry, chunk, central);
   }
-  const palette = !metadata ? new Map<string, string>() : ios ? cssColors(await load(metadata)) : androidResourceColors(await load(metadata));
+  const css = ios && metadata ? readCss(await load(metadata)) : "";
+  const palette = !metadata ? new Map<string, string>() : ios ? cssColors(css) : androidResourceColors(await load(metadata));
+  const bubbleEdits: Partial<Record<ThemeResourceRole, BubbleEditState>> = {};
+  const chunkEdits = new Map<string, BubbleEditState>();
+  const imageScales = new Map<ThemeResourceRole, number>();
   const analysis: ThemeProjectAnalysis = {
     summary: { platform, rootName: "Export", screens: [], resourceCount: 0, diagnosticsCount: 0 },
     resources: [], files: [], diagnostics: [],
@@ -229,12 +238,20 @@ async function parse(tail: Chunk, platform: ThemePlatform, read?: Read, nested =
       pixels += png.getUint32(16) * png.getUint32(20);
       if (pixels > 40_000_000) throw Error("pixel_limit");
       // AAPT has already stripped the one-pixel nine-patch border.
+      const chunkEdit = ios ? undefined : ninePatchChunkEdit(bytes);
+      if (chunkEdit) chunkEdits.set(path, chunkEdit);
       const name = path.split("/").pop()!.replace(".9.png", ".png");
       analysis.files.push({ path, name, file: new File([bytes], name, { type: "image/png" }), size: bytes.length });
+    }
+    if (slot.role.startsWith("bubble_")) {
+      const edit = chunkEdits.get(path);
+      if (edit) bubbleEdits[slot.role] = edit;
+      imageScales.set(slot.role, Number(/@([23])x\.png$/.exec(path)?.[1] ?? 1));
     }
     analysis.resources.push({ id: slot.id, slotId: slot.id, platform, role: slot.role, screen: slot.screen, filePath: path });
   }
   analysis.summary.resourceCount = analysis.resources.length;
   if (!analysis.files.length && !Object.keys(colors).length) throw Error("empty_preview");
-  return { analysis, colors };
+  if (ios) Object.assign(bubbleEdits, iosBubbleEdits(css, role => imageScales.get(role)));
+  return { analysis, colors, bubbleEdits };
 }
