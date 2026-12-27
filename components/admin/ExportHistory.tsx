@@ -5,12 +5,14 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ExportRow } from "@/lib/admin/exportHistory";
+import { stepExportScene, type ExportScene } from "./exportScenes";
 
 const ExportPhone = dynamic(() => import("./ExportPhone"), { loading: () => <p>프리뷰 준비 중…</p> });
 const time = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "medium" });
 const statusNames: Record<string, string> = { succeeded: "성공", failed: "실패", pending: "대기" };
 const selectStyle = "rounded-lg border border-[var(--color-outline-variant)] bg-[var(--color-surface)] p-2";
 const missing = "프리뷰 파일 만료/없음";
+const stepStyle = "grid size-9 place-items-center rounded-full text-lg hover:bg-[var(--color-surface)] disabled:opacity-35";
 
 /** 서버 화면을 다시 부르지 않고 주소만 바꾼다. Next의 useSearchParams가 함께 갱신된다. */
 function setQuery(changes: Record<string, string>) {
@@ -109,6 +111,9 @@ function Details({ row, rows, cache, select, close }: {
   function move(delta: number) {
     if (index >= 0 && rows[index + delta]) select(rows[index + delta]);
   }
+  // 파일을 넘겨도 보던 화면이 유지되도록 여기에 둔다.
+  const [scene, setScene] = useState<ExportScene>("main");
+  const stepScene = (delta: number) => setScene(current => stepExportScene(current, delta));
   const touch = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => () => cache.cancelExcept(), [cache]);
   const ref = useRef<HTMLDialogElement>(null);
@@ -117,7 +122,7 @@ function Details({ row, rows, cache, select, close }: {
     onKeyDown={event => {
       if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
-      move(event.key === "ArrowLeft" ? -1 : 1);
+      stepScene(event.key === "ArrowLeft" ? -1 : 1);
     }}
     onTouchStart={({ touches }) => {
       touch.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
@@ -127,24 +132,24 @@ function Details({ row, rows, cache, select, close }: {
       const dx = changedTouches[0].clientX - touch.current.x;
       const dy = changedTouches[0].clientY - touch.current.y;
       touch.current = null;
-      if (Math.abs(dx) >= 55 && Math.abs(dx) > 1.5 * Math.abs(dy)) move(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) >= 55 && Math.abs(dx) > 1.5 * Math.abs(dy)) stepScene(dx < 0 ? 1 : -1);
     }}
     className="m-auto max-h-[95dvh] w-[min(94vw,520px)] rounded-2xl bg-[var(--color-surface)] p-3 sm:p-4 text-[var(--color-on-surface)] backdrop:bg-black/50">
-    <div className="flex items-center justify-between gap-3">
-      <h2 id="export-title" className="truncate text-lg font-bold">{row.export_name || row.file_name || "Export 상세"}</h2>
+    <div className="flex items-center gap-2">
+      <h2 id="export-title" className="min-w-0 flex-1 truncate text-lg font-bold">{row.export_name || row.file_name || "Export 상세"}</h2>
+      {index >= 0 && <nav aria-label="Export 항목 이동" className="flex shrink-0 items-center rounded-full bg-[var(--color-surface-low)] font-bold">
+        <button aria-label="이전 Export" disabled={!previous} className={stepStyle} onClick={() => move(-1)}>‹</button>
+        <span aria-live="polite" className="text-xs tabular-nums">{index + 1}/{rows.length}</span>
+        <button aria-label="다음 Export" disabled={!next} className={stepStyle} onClick={() => move(1)}>›</button>
+      </nav>}
       <button className="shrink-0 p-2" onClick={() => ref.current?.close()}>닫기</button>
     </div>
-    {index >= 0 && <nav aria-label="Export 항목 이동" className="my-2 flex items-center justify-between rounded-xl bg-[var(--color-surface-low)] p-1 font-bold">
-      <button disabled={!previous} className="rounded-lg px-3 py-2 hover:bg-[var(--color-surface)] disabled:opacity-35" onClick={() => move(-1)}>← 이전</button>
-      <span aria-live="polite" className="text-xs tabular-nums">Export　{index + 1} / {rows.length}</span>
-      <button disabled={!next} className="rounded-lg px-3 py-2 hover:bg-[var(--color-surface)] disabled:opacity-35" onClick={() => move(1)}>다음 →</button>
-    </nav>}
     <div className="mb-2 break-all text-xs leading-4">
       <p>{row.platform} · {statusNames[row.status] ?? row.status} · {row.stage} · {row.export_backend} · {time.format(new Date(row.created_at))} KST</p>
       <p>작업 ID {row.id}</p>
       <p>{row.file_name}</p>
       {row.error_code && <p className="font-bold">오류 코드 {row.error_code}</p>}
     </div>
-    {row.previewable ? <ExportPhone key={row.id} row={row} cache={cache} previous={previous} next={next} /> : <p>{row.expired ? "파일 보관 기간(7일)이 지났습니다." : row.status === "succeeded" && row.file_name ? "프리뷰 용량 제한 초과" : missing}</p>}
+    {row.previewable ? <ExportPhone key={row.id} row={row} cache={cache} previous={previous} next={next} scene={scene} onSceneChange={setScene} /> : <p>{row.expired ? "파일 보관 기간(7일)이 지났습니다." : row.status === "succeeded" && row.file_name ? "프리뷰 용량 제한 초과" : missing}</p>}
   </dialog>;
 }

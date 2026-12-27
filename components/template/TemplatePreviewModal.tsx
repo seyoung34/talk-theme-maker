@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { ArrowLeft, ArrowRight, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useAppBack } from "@/components/runtime/useAppBack";
 import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
+import { PhoneScreenPager } from "@/components/preview/PhoneScreenPager";
 import ChatroomScreenPreview from "@/components/template/ChatroomScreenPreview";
 import { type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import { previewScreens, type PreviewScreenId } from "@/lib/theme/systemTemplates/previewScreenData";
@@ -38,21 +39,6 @@ export type TemplatePreviewModel = {
 };
 
 // 템플릿 미리보기 — 화면 목록과 예시 데이터는 굽는 쪽과 공유한다(previewScreenData).
-
-/**
- * 화면을 넘기는 좌우 버튼.
- *
- * 배경도 테두리도 두지 않는다. 화살표 자체가 바탕색과 충분히 대비되므로 판을 깔지 않아도 읽히고,
- * 프리뷰 옆에서 시선을 덜 가져간다. 보이는 것은 아이콘뿐이지만 클릭 영역은 32px(sm 이상 36px)이다.
- *
- * 판이 없으면 hover에 반응할 면도 없으므로 화살표를 제 방향으로 밀어 낸다. 색만 진해지는 것보다
- * "이쪽으로 넘어간다"가 분명하고, 누를 때는 살짝 줄여 hover가 없는 터치에서도 반응이 보이게 한다.
- */
-const screenStepButtonClassName =
-  "group grid size-11 shrink-0 place-items-center rounded-full text-[var(--color-on-surface-variant)] transition-colors hover:text-[var(--color-on-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-on-surface)] sm:size-9";
-
-// 움직임을 싫어하는 사용자에게는 색 변화만 남긴다.
-const screenStepIconClassName = "size-5 transition-transform duration-150 ease-out motion-safe:group-active:scale-90";
 
 export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = false, phoneFrameRef, onClose }: { preview: TemplatePreviewModel; roleStart: boolean; isPreviewLoading?: boolean; /** 전환의 출발 위치를 재는 폰 바깥 상자. */ phoneFrameRef?: Ref<HTMLDivElement>; onClose: () => void }) {
   const preferredPlatform = usePreferredPlatform();
@@ -124,16 +110,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
         {/* 폰과 화살표 줄이 좁은 화면의 안쪽 폭보다 넓다. 열을 묶어 두지 않으면 시작 버튼까지 같이 넓어져 오른쪽으로 쏠린다. */}
         <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-auto p-3 sm:p-5">
           <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] content-start justify-items-center gap-3 pt-1">
-            <div className="flex items-center gap-2 sm:gap-3">
-              <button
-                type="button"
-                aria-label="이전 화면"
-                className={screenStepButtonClassName}
-                onClick={goToPrevScreen}
-              >
-                <ArrowLeft className={`${screenStepIconClassName} motion-safe:group-hover:-translate-x-1`} strokeWidth={2.2} aria-hidden="true" />
-              </button>
-
+            <PhoneScreenPager onPrevious={goToPrevScreen} onNext={goToNextScreen}>
               <ModalScreenFrame platform={preview.visual.platform} frameRef={phoneFrameRef}>
                 {isPreviewLoading ? <ScreenPreviewSkeleton /> : activeScreenImage ? (
                   // 활성 화면만 렌더하므로 브라우저는 지금 보는 한 장만 받는다.
@@ -150,16 +127,7 @@ export function TemplatePreviewModal({ preview, roleStart, isPreviewLoading = fa
                   </>
                 )}
               </ModalScreenFrame>
-
-              <button
-                type="button"
-                aria-label="다음 화면"
-                className={screenStepButtonClassName}
-                onClick={goToNextScreen}
-              >
-                <ArrowRight className={`${screenStepIconClassName} motion-safe:group-hover:translate-x-1`} strokeWidth={2.2} aria-hidden="true" />
-              </button>
-            </div>
+            </PhoneScreenPager>
 
             <div className="flex items-center gap-2" aria-live="polite">
               <span className="text-sm font-black text-[var(--color-on-surface)]">{activeScreen.label}</span>

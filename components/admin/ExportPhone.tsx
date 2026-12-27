@@ -1,22 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ThemeScreensPreview } from "@/components/preview/ThemeScreensPreview";
-import { ChatroomPreview } from "@/components/preview/ChatroomPreview";
-import { PasscodePreview } from "@/components/preview/PasscodePreview";
-import { PreviewPhoneFrame } from "@/components/project/PreviewPhoneFrame";
+import { PhoneScreenPager } from "@/components/preview/PhoneScreenPager";
+import { MobileScaledPreview } from "@/components/project/MobileScaledPreview";
+import { ProjectPreviewPanel } from "@/components/project/ProjectPreviewPanel";
+import { exportScenes, stepExportScene, type ExportScene } from "./exportScenes";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import type { ExportRow } from "@/lib/admin/exportHistory";
 import { fetchExportPreview } from "@/lib/admin/readExportPreview";
 import type { ExportPreviewCache } from "@/lib/admin/exportPreviewCache";
 
-const scenes = { main: "친구", tabs: "채팅", chatroom: "채팅방", passcode: "잠금화면", more: "더보기" };
 const template = getThemeTemplate("basic");
+const noop = () => {};
 
-export default function ExportPhone({ row, cache, previous, next }: {
+export default function ExportPhone({ row, cache, previous, next, scene, onSceneChange }: {
   row: ExportRow; cache: ExportPreviewCache; previous?: ExportRow; next?: ExportRow;
+  scene: ExportScene; onSceneChange: (scene: ExportScene) => void;
 }) {
-  const [scene, setScene] = useState<keyof typeof scenes>("main");
   const [mode, setMode] = useState<"number" | "pattern">("number");
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof fetchExportPreview>>>();
   const [message, setMessage] = useState("파일을 확인하고 있습니다…");
@@ -36,19 +36,23 @@ export default function ExportPhone({ row, cache, previous, next }: {
     return () => { active = false; };
   }, [cache, row, previous, next]);
   if (!preview) return <p role="status">{message}</p>;
-  const props = { ...preview, template, templateId: template.id, slots: getThemeSlots(row.platform), selections: {}, selectedSlotId: "" };
   return <>
     <div className="mb-3 flex flex-wrap justify-center gap-1">
-      {(Object.keys(scenes) as (keyof typeof scenes)[]).map(key => <button key={key} aria-pressed={scene === key}
-        className="rounded-lg px-2 py-1.5 aria-pressed:bg-[var(--color-surface-low)] aria-pressed:font-bold" onClick={() => setScene(key)}>{scenes[key]}</button>)}
+      {(Object.keys(exportScenes) as ExportScene[]).map(key => <button key={key} aria-pressed={scene === key}
+        className="rounded-lg px-2 py-1.5 aria-pressed:bg-[var(--color-surface-low)] aria-pressed:font-bold" onClick={() => onSceneChange(key)}>{exportScenes[key]}</button>)}
     </div>
-    <div className="grid h-[min(56dvh,620px)] place-items-center [container-type:size]">
-      <PreviewPhoneFrame platform={row.platform}>
-        {scene === "passcode" ? <PasscodePreview {...props} mode={mode} onModeChange={setMode} /> :
-          scene === "chatroom" ? <ChatroomPreview {...props} platform={row.platform} bubbleEdits={{}} showSelectionOutline={false} /> :
-          <ThemeScreensPreview {...props} section={scene} />}
-      </PreviewPhoneFrame>
-    </div>
-    <p className="mt-3 text-center text-xs">파일에서 읽은 이미지와 색상으로 구성해 실제 말풍선 크기나 여백은 다를 수 있습니다.</p>
+    <PhoneScreenPager className="justify-center" onPrevious={() => onSceneChange(stepExportScene(scene, -1))} onNext={() => onSceneChange(stepExportScene(scene, 1))}>
+      {/* 폭을 폰 비율에 맞춰 두어야 화살표가 폰 바로 옆에 붙는다. 좁은 화면에서는 줄어든다. */}
+      <div className="h-[min(56dvh,620px)] w-[calc(min(56dvh,620px)*1080/2340)] min-w-0">
+        {/* 잠금화면·목록은 고정 px로 그려져 작은 폰에서 잘린다. 편집기 모바일처럼 기준 크기로 그린 뒤 통째로 줄인다.
+            화면마다 폰 크기가 달라지지 않게 section은 고정한다. */}
+        <MobileScaledPreview section="main">
+          <ProjectPreviewPanel {...preview} activeSection={scene} template={template} templateId={template.id} slots={getThemeSlots(row.platform)}
+            selections={{}} passcodeMode={mode} onPasscodeModeChange={setMode} onSelectSlot={noop}
+            className="h-full w-full" deviceFrame readOnly hideContrastWarning showSelectionOutline={false} />
+        </MobileScaledPreview>
+      </div>
+    </PhoneScreenPager>
+    <p className="mt-3 text-center text-xs">파일의 이미지·색상·말풍선 형상을 반영합니다. 일부 Android 간접 색상과 눌림 상태 이미지는 다를 수 있습니다.</p>
   </>;
 }

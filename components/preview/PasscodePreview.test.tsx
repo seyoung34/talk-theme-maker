@@ -36,3 +36,11 @@ it("renders the selected background ring above the phone content without interce
   expect(ring.previousElementSibling).toBeTruthy();
   expect(ring.className).toContain("pointer-events-none");
 });
+
+it("can hide contrast warnings for read-only viewers", () => {
+  color.value = "#ffffff";
+  const props = { analysis: { summary: { platform: "android" }, files: [], resources: [], diagnostics: [] }, slots: [], colors: {}, selections: {}, template: {}, templateId: "basic" } as unknown as Parameters<typeof PasscodePreview>[0];
+  render(<PasscodePreview {...props} mode="number" onModeChange={() => {}} hideContrastWarning />);
+  expect(screen.queryByRole("status")).toBeNull();
+  color.value = undefined;
+});
