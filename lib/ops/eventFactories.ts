@@ -183,7 +183,7 @@ export function createInquiryCreatedEvent(input: {
       category: input.category,
     },
     dedupeKey: `inquiry:created:${input.inquiryId}`,
-    adminPath: `/admin/inquiries/${encodeURIComponent(input.inquiryId)}`,
+    adminPath: `/admin/inquiries?id=${encodeURIComponent(input.inquiryId)}`,
   });
 }
 
@@ -203,7 +203,7 @@ export function createInquiryUserReplyEvent(input: {
       messageId: input.messageId,
     },
     dedupeKey: `inquiry:user-replied:${input.messageId}`,
-    adminPath: `/admin/inquiries/${encodeURIComponent(input.inquiryId)}`,
+    adminPath: `/admin/inquiries?id=${encodeURIComponent(input.inquiryId)}`,
   });
 }
 

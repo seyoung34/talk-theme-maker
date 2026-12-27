@@ -42,6 +42,7 @@ export default function SignupBonusControl({ initialData }: { initialData?: Prom
   const toggleStatus = async () => {
     if (!campaign || isUpdating) return;
     const nextStatus = campaign.status === "active" ? "inactive" : "active";
+    if (!window.confirm(nextStatus === "active" ? "신규 가입 보너스를 다시 지급할까요?" : "신규 가입 보너스 지급을 중지할까요?")) return;
     setIsUpdating(true);
     setError(null);
     try {

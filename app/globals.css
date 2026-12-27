@@ -79,7 +79,7 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"]:not(:has([data-admin-console])) {
   color-scheme: dark;
 }
 

@@ -97,6 +97,7 @@ describe("buildAdminOverview", () => {
 
   it("이슈는 운영자가 읽는 이름으로 바꾼다", () => {
     const issues = buildAdminOverview(loaded).issues;
+    expect(issues.ok && issues.value[0]?.href).toBe("/admin/exports");
     expect(issues.ok && issues.value[0]?.label).toBe("export 실패");
   });
 });

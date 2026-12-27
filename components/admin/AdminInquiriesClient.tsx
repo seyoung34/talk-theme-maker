@@ -9,15 +9,22 @@ import AdminPageHeader, { adminPageClassName, adminPageNarrowClassName } from "@
 import { InquiryHeader, InquiryMessageList, formatInquiryDate } from "@/components/inquiry/InquiryThread";
 import { inquiryLimits, inquiryStatuses, inquiryStatusLabels, type Inquiry, type InquiryStatus } from "@/lib/inquiries/types";
 
-export default function AdminInquiriesClient({ initialData }: { initialData?: AdminInitialData<Inquiry[]> }) {
+export default function AdminInquiriesClient({ initialData, initialId }: { initialId?: string; initialData?: AdminInitialData<Inquiry[]> }) {
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialData?.ok ? initialData.value : []);
   const [selected, setSelected] = useState<Inquiry | null>(null);
   const [filter, setFilter] = useState<InquiryStatus | "all">("open");
   const [isLoading, setIsLoading] = useState(!initialData);
-  const [notice, setNotice] = useState<string | null>(initialData && !initialData.ok ? initialData.error : null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(initialData && !initialData.ok ? initialData.error : null);
+  const notice = detailError ?? (!selected ? listError : null);
   const initialFilter = useRef(initialData ? "open" : null);
-  const [answer, setAnswer] = useState("");
+  const [draftsById, setDraftsById] = useState<Record<string, string>>({});
+  const answer = selected ? draftsById[selected.id] ?? "" : "";
+  const listRequest = useRef(0);
+  const detailRequest = useRef(0);
+  const [changing, setChanging] = useState<InquiryStatus | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const busy = isSending || changing !== null;
   const router = useRouter();
 
   /**
@@ -30,17 +37,23 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
   const refreshShellBadges = useCallback(() => router.refresh(), [router]);
 
   const load = useCallback(async () => {
-    setNotice(null);
+    const request = ++listRequest.current;
+    setIsLoading(true);
+    setDetailError(null);
+    setListError(null);
     try {
       const query = filter === "all" ? "" : `?status=${filter}`;
       const response = await fetch(`/api/admin/inquiries${query}`, { cache: "no-store" });
       const payload = (await response.json()) as { inquiries?: Inquiry[]; error?: string };
       if (!response.ok) throw new Error(payload.error);
+      if (request !== listRequest.current) return;
       setInquiries(payload.inquiries ?? []);
     } catch (error) {
-      setNotice(error instanceof Error && error.message ? error.message : "문의 목록을 불러오지 못했습니다.");
+      if (request !== listRequest.current) return;
+      setInquiries([]);
+      setListError(error instanceof Error && error.message ? error.message : "문의 목록을 불러오지 못했습니다.");
     } finally {
-      setIsLoading(false);
+      if (request === listRequest.current) setIsLoading(false);
     }
   }, [filter]);
 
@@ -52,19 +65,38 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
 
   const summary = useMemo(() => ({ total: inquiries.length }), [inquiries]);
 
-  const open = async (id: string) => {
+  const open = useCallback(async (id: string) => {
+    const request = ++detailRequest.current;
+    setDetailError(null);
     try {
-      const response = await fetch(`/api/admin/inquiries/${id}`, { cache: "no-store" });
+      const response = await fetch(`/api/admin/inquiries/${encodeURIComponent(id)}`, { cache: "no-store" });
       const payload = (await response.json()) as { inquiry?: Inquiry; error?: string };
       if (!response.ok) throw new Error(payload.error);
+      if (request !== detailRequest.current) return;
       setSelected(payload.inquiry ?? null);
     } catch (error) {
-      setNotice(error instanceof Error && error.message ? error.message : "문의를 불러오지 못했습니다.");
+      if (request !== detailRequest.current) return;
+      setSelected(null);
+      setDetailError(error instanceof Error && error.message ? error.message : "문의를 불러오지 못했습니다.");
     }
+  }, []);
+
+  useEffect(() => {
+    setSelected(null);
+    if (initialId) void open(initialId);
+    return () => { detailRequest.current++; };
+  }, [initialId, open]);
+
+  const close = () => {
+    detailRequest.current++;
+    setSelected(null);
+    setDetailError(null);
+    if (initialId) router.replace("/admin/inquiries");
   };
 
   const reply = async () => {
-    if (!selected) return;
+    if (!selected || busy || !answer.trim()) return;
+    setDetailError(null);
     setIsSending(true);
     try {
       const response = await fetch(`/api/admin/inquiries/${selected.id}`, {
@@ -74,19 +106,21 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
       });
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(payload.error);
-      setAnswer("");
-      await open(selected.id);
+      setDraftsById((prev) => ({ ...prev, [selected.id]: "" }));
       await load();
+      await open(selected.id);
       refreshShellBadges();
     } catch (error) {
-      setNotice(error instanceof Error && error.message ? error.message : "답변을 저장하지 못했습니다.");
+      setDetailError(error instanceof Error && error.message ? error.message : "답변을 저장하지 못했습니다.");
     } finally {
       setIsSending(false);
     }
   };
 
   const changeStatus = async (status: InquiryStatus) => {
-    if (!selected) return;
+    if (!selected || busy) return;
+    setDetailError(null);
+    setChanging(status);
     try {
       const response = await fetch(`/api/admin/inquiries/${selected.id}`, {
         method: "PATCH",
@@ -95,11 +129,13 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
       });
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(payload.error);
-      await open(selected.id);
       await load();
+      await open(selected.id);
       refreshShellBadges();
     } catch (error) {
-      setNotice(error instanceof Error && error.message ? error.message : "상태를 변경하지 못했습니다.");
+      setDetailError(error instanceof Error && error.message ? error.message : "상태를 변경하지 못했습니다.");
+    } finally {
+      setChanging(null);
     }
   };
 
@@ -120,13 +156,14 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
               <button
                 key={value}
                 type="button"
-                onClick={() => { setFilter(value); setSelected(null); }}
+                disabled={busy}
+                onClick={() => { close(); setFilter(value); }}
                 className={`rounded-full px-3 py-2 text-xs font-bold transition ${filter === value ? "bg-tt-ink text-white" : "border border-tt-line bg-tt-surface-faint text-tt-ink-soft hover:bg-tt-surface-quiet"}`}
               >
                 {value === "all" ? "전체" : inquiryStatusLabels[value]}
               </button>
             ))}
-            <button type="button" onClick={() => { void load(); refreshShellBadges(); }} className="inline-flex items-center gap-1.5 rounded-full border border-tt-line px-3 py-2 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
+            <button type="button" disabled={busy} onClick={() => { void (selected ? open(selected.id) : load()); refreshShellBadges(); }} className="inline-flex items-center gap-1.5 rounded-full border border-tt-line px-3 py-2 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
               <RefreshCw size={13} aria-hidden="true" />
               새로고침
             </button>
@@ -134,7 +171,7 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
         </AdminPageHeader>
 
         {notice ? (
-          <p className="mt-4 flex items-center gap-2 rounded-xl bg-[#fff1f0] px-4 py-3 text-xs font-bold text-[#c0392b]">
+          <p role="alert" className="mt-4 flex items-center gap-2 rounded-xl bg-[#fff1f0] px-4 py-3 text-xs font-bold text-[#c0392b]">
             <AlertCircle size={14} aria-hidden="true" />
             {notice}
           </p>
@@ -142,7 +179,7 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
 
         {selected ? (
           <section className="mt-6 rounded-[28px] border border-tt-line bg-white/92 px-6 py-7 shadow-[0_22px_62px_rgba(0,0,0,0.09)]">
-            <button type="button" onClick={() => setSelected(null)} className="inline-flex items-center gap-1 rounded-full border border-tt-line px-3 py-1.5 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
+            <button type="button" disabled={busy} onClick={close} className="inline-flex items-center gap-1 rounded-full border border-tt-line px-3 py-1.5 text-xs font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
               <ArrowLeft size={13} aria-hidden="true" />
               목록으로
             </button>
@@ -157,16 +194,19 @@ export default function AdminInquiriesClient({ initialData }: { initialData?: Ad
               <InquiryMessageList messages={selected.messages ?? []} />
             </div>
             <div className="mt-5 grid gap-2">
-              <textarea value={answer} onChange={(event) => setAnswer(event.target.value)} maxLength={inquiryLimits.bodyMax} rows={5} className="rounded-xl border border-tt-line bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-tt-focus-ring" placeholder="답변 내용" />
+              <textarea value={answer} disabled={busy} onChange={(event) => {
+                const value = event.currentTarget.value;
+                setDraftsById((prev) => ({ ...prev, [selected.id]: value }));
+              }} maxLength={inquiryLimits.bodyMax} rows={5} className="rounded-xl border border-tt-line bg-white p-3 text-sm font-semibold leading-6 outline-none focus-visible:border-tt-focus-ring" placeholder="답변 내용" />
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void reply()} disabled={isSending} className="inline-flex h-11 items-center gap-2 rounded-xl bg-tt-ink px-4 text-sm font-extrabold text-white transition hover:bg-tt-ink-soft disabled:opacity-60">
+                <button type="button" onClick={() => void reply()} disabled={busy || !answer.trim()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-tt-ink px-4 text-sm font-extrabold text-white transition hover:bg-tt-ink-soft disabled:opacity-60">
                   {isSending ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <Send size={15} aria-hidden="true" />}
                   답변 등록
                 </button>
                 {inquiryStatuses.filter((status) => status !== selected.status).map((status) => (
-                  <button key={status} type="button" onClick={() => void changeStatus(status)} className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-tt-line px-4 text-sm font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
+                  <button key={status} type="button" disabled={busy} onClick={() => void changeStatus(status)} className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-tt-line px-4 text-sm font-bold text-tt-ink-soft transition hover:bg-tt-surface-quiet">
                     <CheckCircle2 size={14} aria-hidden="true" />
-                    {inquiryStatusLabels[status]}으로
+                    {changing === status ? "변경 중…" : `${inquiryStatusLabels[status]}로`}
                   </button>
                 ))}
               </div>

@@ -45,6 +45,7 @@ export type OverviewCard = {
 };
 
 export type OverviewIssue = {
+  href: string;
   id: string;
   severity: "P1" | "P2";
   label: string;
@@ -75,11 +76,18 @@ export function buildOverviewAttention(input: Pick<AdminOverviewInput, "snapshot
         hint: "아직 답하지 않은 문의",
       }),
       attentionCard("refund-reviews", "환불 검토 필요", input.refundReviews.ok ? input.refundReviews.value : undefined, {
+        href: "/admin/ai",
         hint: "기간과 무관한 미처리 전체",
       }),
       attentionCard("stale-exports", "멈춘 export", snapshot?.staleExports, { href: "/admin/exports", hint: "15분 넘게 대기 중" }),
-      attentionCard("billing-holds", "결제 보류 계정", snapshot?.billingHolds, { hint: "결제 보류로 export가 막힌 계정" }),
-      attentionCard("dead-letters", "알림 전송 실패", snapshot?.deadLetterNotifications, { hint: "재시도를 멈춘 텔레그램 알림" }),
+      attentionCard("billing-holds", "결제 보류 계정", snapshot?.billingHolds, {
+        href: "/admin/ai",
+        hint: "결제 보류로 export가 막힌 계정",
+      }),
+      attentionCard("dead-letters", "알림 전송 실패", snapshot?.deadLetterNotifications, {
+        href: "#overview-issues",
+        hint: "재시도를 멈춘 텔레그램 알림",
+      }),
   ];
 }
 
@@ -92,18 +100,22 @@ export function buildOverviewActivity(days: OverviewDayInput[]): Pick<AdminOverv
     today: [
       todayCard("signups", "가입", today?.signups, { href: "/admin/analytics", trend: trend((counts) => counts.signups) }),
       todayCard("payments", "결제", today?.paymentsPaid, {
+        href: "/admin/ai",
         hint: today ? `${formatWon(today.paymentsPaidAmount)} · 실패 ${formatCount(today.paymentFailures)}` : undefined,
         trend: trend((counts) => counts.paymentsPaid),
       }),
       todayCard("refunds", "환불", today?.refundsCount, {
+        href: "/admin/ai",
         hint: today ? formatWon(today.refundsAmount) : undefined,
         trend: trend((counts) => counts.refundsCount),
       }),
       todayCard("exports", "export 성공", today?.exportsSucceeded, {
+        href: "/admin/export-history",
         hint: today ? `실패 ${formatCount(today.exportsFailed)} · 대기 ${formatCount(today.exportsPending)}` : undefined,
         trend: trend((counts) => counts.exportsSucceeded),
       }),
       todayCard("issues", "P1·P2 이슈", today ? today.p1Issues + today.p2Issues : undefined, {
+        href: "#overview-issues",
         hint: today ? `P1 ${formatCount(today.p1Issues)} · P2 ${formatCount(today.p2Issues)}` : undefined,
         trend: trend((counts) => counts.p1Issues + counts.p2Issues),
       }),
@@ -118,12 +130,21 @@ export function buildOverviewIssues(issues: Loaded<OpsIssue[]>): AdminOverview["
           ok: true,
           value: issues.value.map((issue) => ({
             id: issue.eventId,
+            href: issueHref(issue.eventType),
             severity: issue.severity,
             label: opsEventLabels[issue.eventType] ?? issue.eventType,
             occurredAt: issue.occurredAt,
           })),
         }
       : { ok: false };
+}
+
+function issueHref(type: OpsEventType) {
+  if (type.startsWith("inquiry.")) return "/admin/inquiries";
+  if (type.startsWith("export.")) return "/admin/exports";
+  if (type === "admin.template_published") return "/admin/templates";
+  if (type === "runtime.health_failed" || type === "ops.daily_summary") return "/admin/analytics";
+  return "/admin/ai";
 }
 
 const opsEventLabels: Record<OpsEventType, string> = {
