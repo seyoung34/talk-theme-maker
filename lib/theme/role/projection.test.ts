@@ -158,7 +158,7 @@ describe("불변식", () => {
 
 describe("β 번역 규칙 표", () => {
   it("platformColor.ts의 함수에서 얻은 값이며 대상 role이 해당 플랫폼에 있다", () => {
-    expect(platformTranslationRules.length).toBe(7);
+    expect(platformTranslationRules.length).toBe(8);
     for (const rule of platformTranslationRules) {
       expect(rolesVisibleOn(rule.platform).has(rule.via), rule.id).toBe(true);
       if (rule.kind === "read-substitute") {

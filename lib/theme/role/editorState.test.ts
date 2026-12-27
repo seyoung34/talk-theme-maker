@@ -240,3 +240,22 @@ describe("prepareRestoredEditorState", () => {
     expect(foreignKeys(prepared.draft as ThemeDraft, "ios")).toEqual([]);
   });
 });
+
+it("releases the old Android launcher when replacing or resetting the icon from iOS", () => {
+  const android = createInitialThemeDraft("android", "basic");
+  const bg = slotId("launcher_background", "android");
+  android.uploads[bg] = [{ id: "old", file: file("old.png") }];
+  android.candidateSelections[bg] = "old";
+  const ios = reselectPlatform({ view: android, platform: "android", next: "ios" });
+  expect(ios.roleDraft.selections.launcher_background).toBe("old");
+  const icon = slotId("theme_icon", "ios");
+  for (const selection of ["new", icon + ":base"]) {
+    const edited: ThemeDraft = {
+      ...ios.view, setBy: { theme_icon: "operator" },
+      uploads: { [icon]: [{ id: "new", file: file("new.png") }] },
+      candidateSelections: { ...ios.view.candidateSelections, [icon]: selection },
+    };
+    const back = reselectPlatform({ view: edited, platform: "ios", next: "android", base: ios.roleDraft });
+    expect(back.view.candidateSelections[bg]).toBe(bg + ":base");
+  }
+});

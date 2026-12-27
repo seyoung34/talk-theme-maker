@@ -15,7 +15,11 @@ function slotLabels(platform: string, values: readonly string[]) {
   return values.map((value) => slots.find((slot) => slot.id === value || slot.role === value)?.label ?? value).join(", ");
 }
 
-export function AdminAssetInspector({ asset }: {
+export function AdminAssetInspector({ asset, enabled, onChange, disabled, onRefreshed }: {
+  onRefreshed?: (asset: AdminAssetCandidate) => void;
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+  disabled: boolean;
   asset: AdminAssetCandidate;
 }) {
   const [platform, setPlatform] = useState<"android" | "ios">(asset.platform === "ios" ? "ios" : "android");
@@ -38,6 +42,7 @@ export function AdminAssetInspector({ asset }: {
       const refreshed = await getAdminAssetCandidate(asset.id);
       if (requestRef.current !== requestId) return;
       setPreviewAsset(refreshed);
+      onRefreshed?.(refreshed);
       setFailedUrl(null);
     } catch {
       if (requestRef.current === requestId) setPreviewError("원본 정보를 새로 불러오지 못했습니다.");
@@ -51,6 +56,15 @@ export function AdminAssetInspector({ asset }: {
   const hasVariants = Boolean(previewAsset.variants?.length);
   const toolClass = "inline-flex size-9 items-center justify-center rounded-lg bg-white/95 text-[var(--color-on-surface-variant)] shadow-sm transition hover:bg-[var(--color-surface-low)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-info)] disabled:opacity-40";
   return <section className="grid gap-2" aria-label="기존 에셋 상세">
+    <div className="flex items-center justify-between rounded-xl bg-tt-stage px-3 py-2">
+      <div><p className="text-sm font-bold">추천 목록 공개</p>
+        <p className="text-xs text-tt-ink-muted">기존 테마에는 영향을 주지 않습니다.</p></div>
+      <button type="button" role="switch" aria-label="추천 목록 공개" aria-checked={enabled} disabled={disabled}
+        onClick={() => onChange(!enabled)} className="flex items-center gap-2 text-xs font-semibold">
+        {enabled ? "공개" : "비공개"}
+        <span className={"flex w-9 rounded-full p-0.5 " + (enabled ? "justify-end bg-blue-600" : "bg-slate-400")}><span className="size-4 rounded-full bg-white" /></span>
+      </button>
+    </div>
     {hasVariants ? <div className="flex gap-1">{(["android", "ios"] as const).map((value) => <button key={value} type="button" disabled={asset.platform !== "all" && asset.platform !== value && !asset.variants?.some((item) => item.platform === value)} aria-pressed={platform === value} onClick={() => setPlatform(value)} className={`rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40 ${platform === value ? "bg-[var(--color-info-container)]" : "bg-[var(--color-surface-low)]"}`}>{value === "android" ? "Android" : "iOS"}</button>)}</div> : null}
     <div className="relative grid h-48 place-items-center overflow-hidden rounded-xl" style={asset.assetKind === "background" ? undefined : TRANSPARENCY_CHECKER_STYLE}>
       {url && failedUrl !== url ? <>

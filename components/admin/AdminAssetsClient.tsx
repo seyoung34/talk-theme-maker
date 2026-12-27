@@ -11,7 +11,7 @@ import { ImageEditDialog } from "@/components/image-editor/ImageEditDialog";
 import { MobileBubbleEditor } from "@/components/editor/MobileBubbleEditor";
 import { BubbleBuilderEditor, type BubbleBuilderEditorHandle } from "@/components/editor/BubbleBuilderDialog";
 import AdminBubbleTextPreview from "@/components/admin/AdminBubbleTextPreview";
-import { AdminAssetCard, AdminAssetSkeletonGrid, TRANSPARENCY_CHECKER_STYLE } from "@/components/admin/AdminAssetLibraryCards";
+import { AdminAssetCard, AdminAssetSkeletonGrid, libraryGridClass, TRANSPARENCY_CHECKER_STYLE } from "@/components/admin/AdminAssetLibraryCards";
 import {
   deleteAdminAssetCandidate,
   getAdminAssetCandidate,
@@ -38,6 +38,7 @@ import { useAdminAssetLibrary } from "@/components/admin/hooks/useAdminAssetLibr
 import { useAdminNavigationGuard } from "@/components/admin/shell/AdminNavigationGuard";
 import { shadowPublishThemeAsset, whenShadowPublishesSettle } from "@/lib/theme/assetCatalog/shadowPublishClient";
 import {
+  adminAssetListTileUrl,
   isAdminAssetListSortKey,
   toAdminAssetListItem,
   withPreviousCatalogRegistration,
@@ -124,6 +125,7 @@ export default function AdminAssetsClient({ initialData }: {
   initialData?: AdminInitialData<AdminAssetListPayload>;
 }) {
   const bubblePreviewPlatform: ThemePlatform = "android";
+  const [enabled, setEnabled] = useState(true);
   const [title, setTitle] = useState("");
   const [legacy, setLegacy] = useState(false);
   const [assetKind, setAssetKind] = useState<AdminAssetKind>("background");
@@ -140,9 +142,12 @@ export default function AdminAssetsClient({ initialData }: {
   const [notice, setNotice] = useState<string | null>(null);
   const [editingAsset, setEditingAsset] = useState<AdminAssetCandidate | null>(null);
   const [assetPendingDelete, setAssetPendingDelete] = useState<AdminAssetListItem | null>(null);
-  // 삭제 확인 창에 "이 에셋을 쓰는 템플릿"을 보여 준다. `null`은 아직 조회 중이라는 뜻이다.
-  const { usageIndex, usageError, usageVersion, detailUsage, detailError, refreshUsage } = useAdminAssetUsage(editingAsset?.id);
-  const [usageFilter, setUsageFilter] = useState<"all" | "linked" | "unlinked" | "unknown" | "missing">("all");
+  const shape = !legacy && (assetKind === "background" || assetKind === "passcode") ? "portrait" : "default";
+  const [pendingItem, setPendingItem] = useState<AdminAssetListItem>();
+  const [failedItem, setFailedItem] = useState<AdminAssetListItem>();
+  const detailItem = editingAsset ?? pendingItem ?? failedItem;
+  const { usageIndex, usageError, usageVersion, detailUsage, detailError, refreshUsage, clearUsageDetails } = useAdminAssetUsage(editingAsset?.id ?? pendingItem?.id);
+  const [usageFilter, setUsageFilter] = useState<"all" | "linked" | "unlinked" | "unknown" | "missing" | "hidden">("all");
   const templatesUsingPendingDelete = assetPendingDelete && detailUsage ? (detailUsage.byAssetId[assetPendingDelete.id] ?? []).map((bundle) => bundle.title) : null;
   const [isSavingAsset, setIsSavingAsset] = useState(false);
   const [isLoadingEditAsset, setIsLoadingEditAsset] = useState(false);
@@ -175,6 +180,13 @@ export default function AdminAssetsClient({ initialData }: {
   const assetKindRef = useRef<AdminAssetKind>(assetKind);
   const bubbleWorkspaceModeRef = useRef<BubbleWorkspaceMode>(bubbleWorkspaceMode);
   const editRequestRef = useRef(0);
+  const detailCacheRef = useRef(new Map<string, { asset: AdminAssetCandidate; fetchedAt: number }>());
+  const rememberDetail = (asset: AdminAssetCandidate) => {
+    const cache = detailCacheRef.current;
+    cache.delete(asset.id);
+    cache.set(asset.id, { asset, fetchedAt: Date.now() });
+    if (cache.size > 40) cache.delete(cache.keys().next().value!);
+  };
   const bubbleDecorationReadPendingRef = useRef(false);
   const dirtyRef = useRef(false);
   const transitionBypassRef = useRef(false);
@@ -272,9 +284,10 @@ export default function AdminAssetsClient({ initialData }: {
     setSort: setAssetSort,
     sortDirection: assetSortDirection,
     setSortDirection: setAssetSortDirection,
+    invalidate,
     refresh: refreshAssets,
   } = useAdminAssetLibrary({ assetKind: legacy ? "legacy" : assetKind,
-    filter: usageFilter === "missing" || (usageIndex && !usageError &&
+    filter: usageFilter === "hidden" || usageFilter === "missing" || (usageIndex && !usageError &&
       (usageFilter !== "unlinked" || (usageIndex.complete && !usageIndex.unknownReferences))) ? usageFilter : "all",
     usageVersion, editingId: editingAsset?.id, onError: notifyLibraryError, initialData });
   // 등록 화면에서는 슬롯을 선택하지 않는다. 기존 저장 계약(slot_role)과 말풍선 편집기의
@@ -324,7 +337,7 @@ export default function AdminAssetsClient({ initialData }: {
     () => assetKind === "bubble" ? bubbleAdjustmentToSpec(effectiveBubbleAdjustment, effectiveBubbleGeometry) ?? bubbleBuilderDraft?.bubbleSpec : undefined,
     [assetKind, bubbleBuilderDraft, effectiveBubbleAdjustment, effectiveBubbleGeometry],
   );
-  const editSignature = JSON.stringify({ title: title.trim(), bubbleAdjustment: assetKind === "bubble" ? bubbleAdjustment : undefined, bubbleSpec, recipe: bubbleBuilderDraft?.recipe });
+  const editSignature = JSON.stringify({ enabled, title: title.trim(), bubbleAdjustment: assetKind === "bubble" ? bubbleAdjustment : undefined, bubbleSpec, recipe: bubbleBuilderDraft?.recipe });
   const [hasUnsavedEdit, setHasUnsavedEdit] = useState(false);
   useEffect(() => {
     if (editingAsset && !isLoadingEditAsset && editBaselineRef.current?.asset !== editingAsset) {
@@ -402,6 +415,8 @@ export default function AdminAssetsClient({ initialData }: {
     editRequestRef.current += 1;
     setBubbleBuilderDraft(null);
     setBubbleBuilderInitial(null);
+    setPendingItem(undefined);
+    setFailedItem(undefined);
     setEditingAsset(null);
     setIsLoadingEditAsset(false);
     setBubbleGeometry({});
@@ -453,6 +468,10 @@ export default function AdminAssetsClient({ initialData }: {
    */
   const applySavedAssets = (savedAssets: readonly AdminAssetCandidate[], saveKind: AdminAssetKind, refreshReferences = true) => {
     if (savedAssets.length === 0) return;
+    for (const asset of savedAssets) detailCacheRef.current.delete(asset.id);
+    clearUsageDetails();
+    const kind = legacy ? "legacy" : saveKind;
+    invalidate(kind);
     setAssets((current) => {
       const previousById = new Map(current.map((item) => [item.id, item]));
       const nextById = new Map(savedAssets.map((asset) => [asset.id, withPreviousCatalogRegistration(toListItem(asset), previousById.get(asset.id))]));
@@ -462,14 +481,15 @@ export default function AdminAssetsClient({ initialData }: {
     });
     if (refreshReferences) refreshUsage();
     void whenShadowPublishesSettle().then(() => {
+      invalidate(kind);
       if (assetKindRef.current === saveKind) void refreshAssets();
     });
   };
 
-  const onlyTitleChanged = () => {
+  const onlyMetadataChanged = () => {
     const baseline = editBaselineRef.current;
     return editingAsset && baseline?.asset === editingAsset && !bubbleBuilderDraft &&
-      JSON.stringify({ ...JSON.parse(baseline.signature), title: title.trim() }) === editSignature;
+      JSON.stringify({ ...JSON.parse(baseline.signature), enabled, title: title.trim() }) === editSignature;
   };
 
   const requestSave = () => {
@@ -483,7 +503,7 @@ export default function AdminAssetsClient({ initialData }: {
       return;
     }
     if (!canSaveAsset) return;
-    if (onlyTitleChanged()) {
+    if (onlyMetadataChanged()) {
       void submit();
     } else setIsSaveConfirmOpen(true);
   };
@@ -501,6 +521,11 @@ export default function AdminAssetsClient({ initialData }: {
     // A pending clone belongs to the pre-save snapshot and must not replace it mid-mutation.
     editRequestRef.current += 1;
     const saveKind = assetKindRef.current;
+    // An update can commit before the follow-up detail read rejects.
+    const invalidateUnconfirmedSave = (id: string) => {
+      detailCacheRef.current.delete(id);
+      invalidate(legacy ? "legacy" : saveKind);
+    };
     const isCurrentSave = () => assetKindRef.current === saveKind;
     if (editingAsset && bubbleBuilderDraft) {
       try {
@@ -517,8 +542,7 @@ export default function AdminAssetsClient({ initialData }: {
           recipe: bubbleBuilderDraft.recipe,
           decorations: bubbleBuilderDraft.decorations,
           geometryMode: bubbleGeometryMode,
-          // 활성/비활성 토글은 제거했다. 기존 레코드를 다시 저장해도 후보로 유지한다.
-          enabled: true,
+          enabled,
         });
         if (!isCurrentSave()) return;
         applySavedAssets([updatedAsset], saveKind);
@@ -533,6 +557,7 @@ export default function AdminAssetsClient({ initialData }: {
         return true;
       } catch (error) {
         console.error(error);
+        invalidateUnconfirmedSave(editingAsset.id);
         setNotice("빌더 말풍선을 저장하지 못했습니다.");
       } finally {
         setIsSavingAsset(false);
@@ -543,8 +568,9 @@ export default function AdminAssetsClient({ initialData }: {
       try {
         setIsSavingAsset(true);
         const updatedAsset = await updateAdminAssetCandidate(editingAsset.id, {
+          ...(enabled !== editingAsset.enabled ? { enabled } : {}),
           title: title.trim() || editingAsset.title,
-          ...(assetKind === "bubble" && !onlyTitleChanged() ? { bubbleAdjustment, bubbleSpec } : {}),
+          ...(assetKind === "bubble" && !onlyMetadataChanged() ? { bubbleAdjustment, bubbleSpec } : {}),
         });
         if (!isCurrentSave()) return;
         applySavedAssets([updatedAsset], saveKind, false);
@@ -554,6 +580,7 @@ export default function AdminAssetsClient({ initialData }: {
         return true;
       } catch (error) {
         console.error(error);
+        invalidateUnconfirmedSave(editingAsset.id);
         setNotice("에셋 정보를 저장하지 못했습니다.");
       } finally {
         setIsSavingAsset(false);
@@ -648,6 +675,7 @@ export default function AdminAssetsClient({ initialData }: {
         } catch (error) {
           console.error(error);
           const message = error instanceof Error && error.message ? error.message : "저장하지 못했습니다.";
+          if (savedId) invalidateUnconfirmedSave(savedId);
           failedItems.push({ ...pending, savedId, status: "error", error: message });
           if (isCurrentSave()) {
             setPendingFiles((current) => current.map((item) => item.id === pending.id ? { ...item, status: "error", error: message } : item));
@@ -701,6 +729,7 @@ export default function AdminAssetsClient({ initialData }: {
     } catch (error) {
       console.error(error);
       if (committedId) {
+        invalidateUnconfirmedSave(committedId);
         setBubbleWorkspaceMode("library");
         setNotice("말풍선은 저장됐지만 후속 처리에 실패했습니다. 재시도하면 같은 후보를 갱신합니다.");
       } else {
@@ -732,6 +761,8 @@ export default function AdminAssetsClient({ initialData }: {
         } catch { return "원본 조회 실패"; }
       }));
       setNotice(Array.from(keys, (key, index) => (key === "canonical" ? "원본" : key) + " " + results[index]).join(" · "));
+      detailCacheRef.current.delete(asset.id);
+      invalidate(legacy ? "legacy" : assetKind);
       await refreshAssets();
     } finally {
       setRepublishingAssetId(null);
@@ -745,6 +776,8 @@ export default function AdminAssetsClient({ initialData }: {
     try {
       setDeletingAssetId(asset.id);
       await deleteAdminAssetCandidate(asset.id);
+      detailCacheRef.current.delete(asset.id);
+      invalidate(legacy ? "legacy" : assetKind);
       setAssets((current) => current.filter((item) => item.id !== asset.id));
       void refreshAssets();
       if (editingAsset?.id === asset.id) {
@@ -804,6 +837,8 @@ export default function AdminAssetsClient({ initialData }: {
     if (!append) {
       for (const pending of pendingFiles) URL.revokeObjectURL(pending.previewUrl);
     }
+    setPendingItem(undefined);
+    setFailedItem(undefined);
     setEditingAsset(null);
     setBubbleBuilderDraft(null);
     setTitle("");
@@ -883,11 +918,16 @@ export default function AdminAssetsClient({ initialData }: {
    * 목록 DTO에는 말풍선 spec/design, variant 원본, target 원문이 없다 — 카드 수십 장에 실어
    * 보내지 않으려고 뺀 값들이다. 편집은 한 건이므로 그때 그 하나만 온전히 받는다.
    */
-  const beginInPlaceEdit = async (item: AdminAssetListItem, opener: HTMLButtonElement) => {
+  const beginInPlaceEdit = async (item: AdminAssetListItem, opener: HTMLElement) => {
     if (isSavingAsset) return;
     if (blockBubbleWorkspaceChange()) return;
     if (confirmWorkspaceChange(() => { void beginInPlaceEdit(item, opener); })) return;
     drawerOpenerRef.current = opener;
+    setEditingAsset(null);
+    setFailedItem(undefined);
+    setPendingItem(item);
+    setTitle("");
+    clearFile();
     setDrawerOpen(true);
     const requestId = ++editRequestRef.current;
     const requestedKind = assetKindRef.current;
@@ -895,22 +935,33 @@ export default function AdminAssetsClient({ initialData }: {
     let asset: AdminAssetCandidate;
     try {
       setIsLoadingEditAsset(true);
-      asset = await getAdminAssetCandidate(item.id);
-      if (!isCurrentRequest()) return;
+      const cache = detailCacheRef.current;
+      const cached = cache.get(item.id);
+      cache.delete(item.id);
+      if (cached && Date.now() - cached.fetchedAt < 300_000 && cached.asset.updatedAt === item.updatedAt) {
+        cache.set(item.id, cached);
+        asset = { ...cached.asset };
+      } else {
+        asset = await getAdminAssetCandidate(item.id);
+        if (!isCurrentRequest()) return;
+        rememberDetail(asset);
+      }
     } catch (error) {
       if (!isCurrentRequest()) return;
       console.error(error);
-      setNotice("후보 정보를 불러오지 못했습니다.");
+      setPendingItem(undefined);
+      setFailedItem(item);
       return;
     } finally {
       if (isCurrentRequest()) setIsLoadingEditAsset(false);
     }
     if (!isCurrentRequest()) return;
-    clearFile();
+    setPendingItem(undefined);
     setEditingAsset(asset);
     setBubbleBuilderDraft(null);
     setBubbleBuilderInitial(null);
     setTitle(asset.title);
+    setEnabled(asset.enabled);
     setFile(null);
     setBubbleVariantFiles({});
     setBubbleGeometry(asset.bubbleSpec?.geometry ?? {});
@@ -960,6 +1011,8 @@ export default function AdminAssetsClient({ initialData }: {
     if (isSavingAsset || blockBubbleWorkspaceChange() || confirmWorkspaceChange(exitInPlaceEdit)) return;
     setIsLoadingEditAsset(false);
     editRequestRef.current += 1;
+    setPendingItem(undefined);
+    setFailedItem(undefined);
     setEditingAsset(null);
     setBubbleBuilderDraft(null);
     setBubbleBuilderInitial(null);
@@ -1010,6 +1063,8 @@ export default function AdminAssetsClient({ initialData }: {
     }
   };
 
+  const usageCount = (id: string) => usageIndex?.counts?.[id] ?? usageIndex?.byAssetId[id]?.length ?? (usageIndex?.complete && !usageIndex.unknownReferences && !usageError ? 0 : undefined);
+
   const closeDrawer = () => {
     if (isSavingAsset || blockBubbleWorkspaceChange() || confirmWorkspaceChange(closeDrawer)) return;
     exitInPlaceEdit();
@@ -1029,7 +1084,7 @@ export default function AdminAssetsClient({ initialData }: {
 
   return (
     <main className="grid h-[100dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-tt-surface-faint text-tt-ink [--color-error-container:#fff1f2]">
-      <header className="flex min-h-12 items-center justify-between gap-4 border-b border-tt-line bg-white px-4 shadow-[0_1px_0_rgba(0,0,0,0.03)]">
+      <header className="flex min-h-12 items-center justify-between gap-4 border-b border-tt-line bg-white px-4 lg:h-14">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/admin" onClick={(event) => {
             if (isSavingAsset || blockBubbleWorkspaceChange()) { event.preventDefault(); return; }
@@ -1041,24 +1096,37 @@ export default function AdminAssetsClient({ initialData }: {
         </div>
         <div className="flex items-center gap-2">
           {isSavingAsset ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-info-container)] px-3 py-1.5 text-xs font-black text-[var(--color-info-strong)]"><LoaderCircle size={13} className="animate-spin" /> 저장 중</span> : null}
-          {notice ? <span role="status" aria-live="polite" className="max-h-24 max-w-[42vw] overflow-auto break-all rounded-xl border border-[var(--color-outline-variant)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-on-surface-variant)]">{notice}<button type="button" aria-label="알림 닫기" className="ml-2" onClick={() => setNotice(null)}>×</button></span> : null}
+          {notice ? <span role="status" aria-live="polite" className="max-h-24 max-w-[42vw] overflow-auto break-all rounded-xl border border-[var(--color-outline-variant)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-on-surface-variant)] lg:max-h-12">{notice}<button type="button" aria-label="알림 닫기" className="ml-2" onClick={() => setNotice(null)}>×</button></span> : null}
         </div>
       </header>
 
       <div className="relative flex min-h-0">
-          {drawerOpen && <aside aria-label={editingAsset ? "에셋 상세 및 수정" : "에셋 등록 패널"} className="absolute inset-y-0 right-0 z-20 w-[400px] max-w-full shrink-0 overflow-y-auto border-l border-tt-line bg-white shadow-lg lg:relative lg:order-last">
+          {drawerOpen && <aside aria-label={detailItem ? "에셋 상세 및 수정" : "에셋 등록 패널"} className="absolute inset-y-0 right-0 z-20 w-[400px] max-w-full shrink-0 overflow-y-auto border-l border-tt-line bg-white shadow-lg lg:relative lg:order-last">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--color-outline-variant)] px-4 py-4">
                   <span className="min-w-0">
-                    <span className="block text-sm font-black text-[var(--color-on-surface)]">{editingAsset ? "에셋 수정" : "에셋 등록"}</span>
+                    <span className="block text-sm font-black text-[var(--color-on-surface)]">{detailItem ? "에셋 수정" : "에셋 등록"}</span>
                     <span className="mt-1 block truncate text-xs font-semibold text-[var(--color-on-surface-variant)]">
-                    {editingAsset?.title ?? getAdminAssetKindLabel(assetKind)}
+                    {detailItem?.title ?? getAdminAssetKindLabel(assetKind)}
                   </span>
                 </span>
                 <button ref={drawerCloseRef} type="button" aria-label="패널 닫기" onClick={closeDrawer} className="rounded-lg p-2 hover:bg-tt-surface-faint"><X size={18} /></button>
               </div>
               {isLoadingEditAsset ? <div className="inline-flex items-center gap-2 border-t border-[var(--color-outline-variant)] px-4 py-2.5 text-xs font-bold text-[var(--color-on-surface-variant)]"><LoaderCircle size={14} className="animate-spin" /> 원본 불러오는 중</div> : null}
+              {failedItem ? <div role="alert" className="grid gap-3 p-4 text-sm">
+                후보 정보를 불러오지 못했습니다.
+                <button type="button" onClick={event => void beginInPlaceEdit(failedItem, drawerOpenerRef.current ?? event.currentTarget)}>다시 시도</button>
+              </div> : pendingItem ? <fieldset disabled aria-label="에셋 수정" aria-busy="true" className="grid min-w-0 gap-4 p-4 text-sm">
+                {adminAssetListTileUrl(pendingItem) &&
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="h-64 w-full rounded-lg bg-tt-surface-faint object-contain" src={adminAssetListTileUrl(pendingItem)} alt={pendingItem.title} />}
+                <label>후보 이름<input className="mt-2 w-full rounded-lg border border-tt-line p-2" value={pendingItem.title} readOnly /></label>
+                <label><input type="checkbox" checked={pendingItem.enabled} readOnly /> {pendingItem.enabled ? "공개" : "비공개"}</label>
+                <p>{usageCount(pendingItem.id) === undefined ? "연결 확인 필요" : "템플릿 " + usageCount(pendingItem.id) + "개"}</p>
+                <button type="button" className="rounded-lg bg-tt-line p-3">변경 저장</button>
+                <button type="button">삭제</button>
+              </fieldset> :
                 <fieldset id="admin-asset-add-panel" disabled={isSavingAsset || isLoadingEditAsset} className="relative grid min-w-0 gap-3 border-0 p-4" role="region" aria-busy={isSavingAsset || isLoadingEditAsset} aria-label={editingAsset ? "에셋 수정" : "에셋 등록"}>
-                  {editingAsset ? <AdminAssetInspector key={editingAsset.id} asset={editingAsset} /> : null}
+                  {editingAsset ? <AdminAssetInspector key={editingAsset.id} asset={editingAsset} enabled={enabled} onChange={setEnabled} disabled={isSavingAsset} onRefreshed={rememberDetail} /> : null}
                   {editingAsset ? <div className="grid gap-1 text-xs text-tt-ink-muted">
                     <p>추천 범위 · {formatAdminAssetTargets(editingAsset, slots)}</p>
                     <p>미리보기 {currentItem?.catalogRegistered === undefined ? "게시 여부 미확인" : currentItem.catalogRegistered ? "게시됨" : missing.length ? "미게시 · " + missing.map(platform => platform === "ios" ? "iOS" : "Android").join(", ") : "미게시"}</p>
@@ -1267,7 +1335,7 @@ export default function AdminAssetsClient({ initialData }: {
                 {isSavingAsset ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : null}
                 {isSavingAsset ? "저장 중" : editingAsset ? "변경 저장" : pendingFiles.some(item => item.status === "error") ? "남은 항목 재시도" : bubbleBuilderDraft?.committedId ? "빌더 후보 재시도" : bubbleBuilderDraft ? "빌더 후보 저장" : pendingFiles.length > 1 ? `${pendingFiles.length}개 후보 저장` : "관리 후보 저장"}
               </button>
-                </fieldset>
+                </fieldset>}
             </aside>}
             <section className="relative min-w-0 flex-1">
               {workbench ? <div className="h-full overflow-auto p-4" inert={isSavingAsset || isLoadingEditAsset}>
@@ -1426,12 +1494,13 @@ export default function AdminAssetsClient({ initialData }: {
                 <select aria-label="시스템 템플릿 연결 필터" value={usageFilter} onChange={(event) => setUsageFilter(event.currentTarget.value as typeof usageFilter)} className="h-10 rounded-lg border border-tt-line bg-white px-3">
                   <option value="all">전체</option><option value="linked" disabled={!usageIndex || Boolean(usageError)}>템플릿 연결</option>
                   <option value="unlinked" disabled={!usageIndex?.complete || Boolean(usageError) || Boolean(usageIndex?.unknownReferences)}>미연결</option><option value="unknown" disabled={!usageIndex || Boolean(usageError)}>확인 필요</option>
+                  <option value="hidden">비공개</option>
                   <option value="missing">미리보기 미게시</option>
                 </select>
                 <span className="text-xs">표시 {filteredAssets.length} / 전체 {total}</span>
                 <button type="button" disabled={isSavingAsset || legacy} className="h-10 rounded-lg bg-tt-ink px-4 font-bold text-white" onClick={event => {
                   drawerOpenerRef.current = event.currentTarget;
-                  if (editingAsset || isLoadingEditAsset) exitInPlaceEdit();
+                  if (detailItem || isLoadingEditAsset) exitInPlaceEdit();
                   setDrawerOpen(true);
                 }}>+ 에셋 등록</button>
                 {usageFilter === "unlinked" && usageIndex && (!usageIndex.complete || usageIndex.unknownReferences > 0) ? <span role="status">미연결 판정 불가 · 전체 후보 표시 중</span> : null}
@@ -1440,11 +1509,11 @@ export default function AdminAssetsClient({ initialData }: {
               </div>
               {usageIndex?.unknownReferences ? <details className="mb-3 text-xs text-[var(--color-on-surface-variant)]"><summary className="cursor-pointer">연결 조회 안내</summary><p className="mt-1 leading-5">전체 시스템 템플릿 중 출처를 확인할 수 없는 참조 {usageIndex.unknownReferences}개가 있습니다. 선택한 에셋의 연결 수가 아니며, 연결이 없다고 확정할 수 없는 에셋은 확인 필요로 표시합니다.</p></details> : null}
               {isLoadingAssets && filteredAssets.length === 0 ? (
-                <AdminAssetSkeletonGrid />
+                <AdminAssetSkeletonGrid shape={shape} />
               ) : filteredAssets.length > 0 ? (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-3">
+                <div className={libraryGridClass(shape)}>
                   {filteredAssets.map(asset => (
-                    <AdminAssetCard key={asset.id} asset={asset} selected={editingAsset?.id === asset.id} count={usageIndex?.counts?.[asset.id] || usageIndex?.byAssetId[asset.id]?.length || (usageIndex?.complete && !usageIndex.unknownReferences && !usageError ? 0 : undefined)} disabled={Boolean(deletingAssetId) || isSavingAsset} onEdit={opener => void beginInPlaceEdit(asset, opener)} />
+                    <AdminAssetCard shape={shape} key={asset.id} asset={asset} selected={detailItem?.id === asset.id} count={usageCount(asset.id)} disabled={Boolean(deletingAssetId) || isSavingAsset} onEdit={opener => void beginInPlaceEdit(asset, opener)} />
                   ))}
                 </div>
               ) : (

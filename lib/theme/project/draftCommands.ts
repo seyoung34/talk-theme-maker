@@ -4,6 +4,8 @@ import type { GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import {
+  getDefaultSelectedCandidate,
+  getLegacyLauncherBackground,
   getInitialSlotCandidateSelections,
   getSelectedCandidate,
   isSlotColorLinked,
@@ -289,6 +291,17 @@ function withTouched(draft: ThemeDraft, roles: ThemeResourceRole[], effects: Dra
  */
 export function applyDraftCommand(draft: ThemeDraft, command: DraftCommand, ctx: DraftCommandContext): DraftCommandResult {
   const findSlot = (slotId: string) => ctx.slots.find((slot) => slot.id === slotId);
+
+  // A base selection is also the initial value, so release the old selection at
+  // the moment the user chooses an icon. Keep uploaded files available for undo.
+  if ((command.type === "add-upload" || command.type === "apply-admin-asset" || command.type === "select-candidate")
+    && findSlot(command.slotId)?.role === "theme_icon") {
+    const old = getLegacyLauncherBackground(draft.uploads, draft.candidateSelections, ctx.slots);
+    if (old) {
+      const base = getDefaultSelectedCandidate(old, ctx.templateId, ctx.template);
+      draft = { ...draft, candidateSelections: { ...draft.candidateSelections, [old.id]: base?.id } };
+    }
+  }
 
   switch (command.type) {
     case "add-upload": {

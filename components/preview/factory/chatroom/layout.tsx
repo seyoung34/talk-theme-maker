@@ -50,6 +50,19 @@ export const bubbleRightInset = 24;
 
 
 /**
+ * 대화 맨 아래의 서명 겸 늘어남 확인용 말풍선. 넓은 장식 줄과 여섯 줄 높이로 가로·세로 9-slice를 함께 본다.
+ * 미리보기 글꼴은 글자 폭이 고르지 않으므로 오른쪽 변을 닫는 상자 없이, 왼쪽 기준으로만 모양이 잡히게 만든다.
+ */
+const talkThemeArt = [
+  "✦ · ♡ · ✧ · ♡ · ✦ · ♡ · ✧ · ♡ · ✦",
+  "         ∧,,,∧",
+  "      ( • ᴗ • )",
+  "      /    づ♡   TalkTheme",
+  "내 손으로 만드는 나만의 카톡 테마 ✨",
+  "✦ · ♡ · ✧ · ♡ · ✦ · ♡ · ✧ · ♡ · ✦",
+].join("\n");
+
+/**
  * 프리뷰 대화 샘플.
  *
  * 길이를 일부러 들쭉날쭉하게 잡았다. 말풍선은 글자 수에 따라 늘어나는데, 모든 문장이 비슷한
@@ -69,19 +82,28 @@ export const bubbleRightInset = 24;
  * `_2`는 같은 사람이 이어서 보낸 연속형이므로 바로 앞 메시지와 발신자가 같아야 한다.
  */
 export const sampleMessages = [
-  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", text: "오늘 날씨 완전 좋다! 산책하기 딱이야 ☺️" },
-  // 초단문: 이미지 고유 크기가 글자보다 커서 말풍선 최소 폭이 결정되는 경우.
-  { role: "bubble_you_2" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", text: "어디야?" },
-  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", text: "공원 앞에 새로 생긴 카페! 커피가 진짜 맛있어" },
-  // 긴 문장: 자동 줄바꿈과 세로 확장. stretch 선을 잘못 잡으면 여기서 티가 난다.
-  { role: "bubble_me_2" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", text: "아 맞다, 저번에 말한 전시회 이번 주말까지래! 시간 괜찮으면 같이 갈래?" },
-
-  // 이모지만: 글자 폭 계산과 줄높이가 문자와 다르게 잡히는 경우.
-  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", text: "😍" },
-  { role: "bubble_you_2" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", text: "완전 좋다... 나도 이따 합류해도 돼?" },
-  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", text: "ㅇㅇ" },
-  { role: "bubble_me_2" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", text: "당연하지! 자리 맡아둘게" },
-  // 줄바꿈 포함 + 상대 쪽 세로 확장. 명시적 개행은 자동 줄바꿈과 다른 경로를 탄다.
-  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", text: "저녁 뭐 먹을지도 정해야 하는데\n떡볶이랑 파스타 중에 골라줘, 나는 둘 다 좋아" },
-  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", text: "떡볶이! 6시에 거기서 보자 ㅎㅎ" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:12", text: "오늘 날씨 완전 좋다! 산책하기 딱이야 ☺️" },
+  { role: "bubble_you_2" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:12", text: "퇴근하고 뭐 해?" },
+  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:14", text: "딱히 약속 없어. 바람 좀 쐬고 싶긴 해" },
+  { role: "bubble_me_2" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:14", text: "아 맞다, 저번에 말한 전시회 이번 주말까지래! 시간 괜찮으면 같이 갈래?" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:15", text: "😍" },
+  { role: "bubble_you_2" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:15", text: "완전 좋아. 토요일 2시 어때?" },
+  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:16", text: "ㅇㅇ" },
+  { role: "bubble_me_2" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:16", text: "예매는 내가 해둘게" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:18", text: "역시 든든하다\n끝나고 근처에서 저녁도 먹자\n떡볶이랑 파스타 중에 골라줘, 나는 둘 다 좋아" },
+  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:20", text: "떡볶이! 치즈 추가는 필수지 ㅎㅎ" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:21", text: "ㅋㅋ" },
+  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:21", text: "왜 웃어" },
+  { role: "bubble_me_2" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:21", text: "진심이야" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:22", text: "아니 지난번에도 치즈 두 번 추가했잖아. 사장님이 우리 얼굴 외우셨을걸?" },
+  { role: "bubble_you_2" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:22", text: "그래도 맛있었으니까 인정" },
+  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:24", text: "인정 👍" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:30", text: "근데 너 카톡 화면 뭐야? 아까 옆에서 봤는데 말풍선 귀엽더라" },
+  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:31", text: "아 그거 내가 만든 테마야" },
+  { role: "bubble_me_2" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:31", text: "배경이랑 말풍선, 탭 아이콘까지\n직접 골라서 바꿨어" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:32", text: "헐 그런 것도 돼?" },
+  { role: "bubble_you_2" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:32", text: "어려운 거 아니야? 나 디자인 하나도 모르는데" },
+  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:33", text: "사진 올리고 색만 고르면 끝이야\n안드로이드랑 아이폰 둘 다 만들 수 있어" },
+  { role: "bubble_you_1" as ThemeResourceRole, slot: "you" as BubbleSlot, mine: false, author: "수아", time: "17:34", text: "나도 알려줘!!\n우리 강아지 사진을 배경으로 깔고\n말풍선은 분홍색으로 하면 진짜 귀엽겠다\n주말에 만나면 같이 만들어 보자 ☺️" },
+  { role: "bubble_me_1" as ThemeResourceRole, slot: "me" as BubbleSlot, mine: true, author: "나", time: "17:35", text: talkThemeArt },
 ];

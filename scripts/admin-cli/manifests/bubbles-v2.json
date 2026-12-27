@@ -1,0 +1,580 @@
+{
+  "assets": [
+    {
+      "key": "bubbles-v2.1_white-pure.me_01",
+      "title": "1_white-pure me_01",
+      "role": "bubble_me_1",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/1_white-pure/me_01.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.1_white-pure.me_02",
+      "title": "1_white-pure me_02",
+      "role": "bubble_me_2",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/1_white-pure/me_02.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.1_white-pure.you_01",
+      "title": "1_white-pure you_01",
+      "role": "bubble_you_1",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/1_white-pure/you_01.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.1_white-pure.you_02",
+      "title": "1_white-pure you_02",
+      "role": "bubble_you_2",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/1_white-pure/you_02.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.2_coolgray-silver-B.me_01",
+      "title": "2_coolgray-silver-B me_01",
+      "role": "bubble_me_1",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/2_coolgray-silver-B/me_01.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.2_coolgray-silver-B.me_02",
+      "title": "2_coolgray-silver-B me_02",
+      "role": "bubble_me_2",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/2_coolgray-silver-B/me_02.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.2_coolgray-silver-B.you_01",
+      "title": "2_coolgray-silver-B you_01",
+      "role": "bubble_you_1",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/2_coolgray-silver-B/you_01.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.2_coolgray-silver-B.you_02",
+      "title": "2_coolgray-silver-B you_02",
+      "role": "bubble_you_2",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/2_coolgray-silver-B/you_02.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.3_charcoal-invert-A.me_01",
+      "title": "3_charcoal-invert-A me_01",
+      "role": "bubble_me_1",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/3_charcoal-invert-A/me_01.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.3_charcoal-invert-A.me_02",
+      "title": "3_charcoal-invert-A me_02",
+      "role": "bubble_me_2",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/3_charcoal-invert-A/me_02.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.3_charcoal-invert-A.you_01",
+      "title": "3_charcoal-invert-A you_01",
+      "role": "bubble_you_1",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/3_charcoal-invert-A/you_01.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.3_charcoal-invert-A.you_02",
+      "title": "3_charcoal-invert-A you_02",
+      "role": "bubble_you_2",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/3_charcoal-invert-A/you_02.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.4_deep-slate.me_01",
+      "title": "4_deep-slate me_01",
+      "role": "bubble_me_1",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/4_deep-slate/me_01.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.4_deep-slate.me_02",
+      "title": "4_deep-slate me_02",
+      "role": "bubble_me_2",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/4_deep-slate/me_02.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.4_deep-slate.you_01",
+      "title": "4_deep-slate you_01",
+      "role": "bubble_you_1",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/4_deep-slate/you_01.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    },
+    {
+      "key": "bubbles-v2.4_deep-slate.you_02",
+      "title": "4_deep-slate you_02",
+      "role": "bubble_you_2",
+      "platform": "all",
+      "asset_kind": "bubble",
+      "file": "E:/TalkTheme-자료/basic-v2-assets/bubbles-recommended/4_deep-slate/you_02.png",
+      "markers": {
+        "top": {
+          "start": 66,
+          "end": 68
+        },
+        "left": {
+          "start": 54,
+          "end": 56
+        },
+        "bottom": {
+          "start": 35,
+          "end": 99
+        },
+        "right": {
+          "start": 25,
+          "end": 85
+        }
+      },
+      "insets": {
+        "top": 24,
+        "right": 34,
+        "bottom": 24,
+        "left": 34
+      },
+      "stretch": {
+        "x": 65,
+        "y": 53
+      }
+    }
+  ]
+}

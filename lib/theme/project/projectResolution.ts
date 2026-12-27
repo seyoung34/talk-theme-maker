@@ -9,6 +9,20 @@ import type { SlotCandidateSelections, SlotColors, SlotUploads, ThemeProjectStat
 
 export const themeProjectStorageKey = "kakaotalk-theme-maker:project-state:v1";
 
+// Before theme_icon was visible, a lone launcher_background held the complete icon.
+// A separately selected launcher layer identifies a custom compatibility set.
+export function getLegacyLauncherBackground(
+  uploads: SlotUploads,
+  selections: SlotCandidateSelections,
+  allSlots: ThemeAssetSlot[],
+) {
+  const background = allSlots.find(slot => slot.role === "launcher_background" && slot.platform === "android");
+  if (!background || !getSelectedUpload(background, uploads, selections, allSlots)) return undefined;
+  const hasLayers = allSlots.some(slot => slot.platform === "android" && slot.role.startsWith("launcher_")
+    && slot !== background && getSelectedUpload(slot, uploads, selections, allSlots));
+  return hasLayers ? undefined : background;
+}
+
 // 파생 슬롯(예: 탭 선택 아이콘)이 직접 선택 없이 기본 슬롯을 상속 중이면 그 기본 슬롯을 돌려준다.
 // - 별도 업로드를 골랐거나 기본 candidate 외의 것을 직접 선택했으면 상속하지 않는다(독립).
 export function getInheritedSourceSlot(
@@ -20,12 +34,13 @@ export function getInheritedSourceSlot(
   allSlots: ThemeAssetSlot[],
 ): ThemeAssetSlot | undefined {
   if (!slot) return undefined;
-  const fallbackRole = getImageAssetFallbackRole(slot.role);
+  // Launcher targets use shouldUseDerivedAssetSource. Older projects stored the
+  // complete icon in launcher_background, so inherit a selected legacy upload only.
+  if (slot.role === "launcher_background") return undefined;
+  const legacyIcon = slot.platform === "android" && slot.role === "theme_icon";
+  const fallbackRole = legacyIcon ? "launcher_background" : getImageAssetFallbackRole(slot.role);
   if (!fallbackRole) return undefined;
-  if (slot.role === "launcher_background") {
-    const icon = allSlots.find(candidate => candidate.role === "theme_icon" && candidate.platform === slot.platform);
-    if (!icon || !getSelectedUpload(icon, uploads, selections, allSlots)) return undefined;
-  }
+  if (legacyIcon && !getLegacyLauncherBackground(uploads, selections, allSlots)) return undefined;
   if (getSelectedUpload(slot, uploads, selections, allSlots)) return undefined;
   const selectedId = selections[slot.id];
   const defaultCandidate = getDefaultSelectedCandidate(slot, templateId, template);

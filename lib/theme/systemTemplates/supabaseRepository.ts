@@ -329,7 +329,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
         }
       }
 
-      await removeObsoleteSystemTemplateStorage(supabase, resolvedVariantId, previousStorage, uploadRefs, previewMetadata);
+      if (!input.retainPreviousStorage) await removeObsoleteSystemTemplateStorage(supabase, resolvedVariantId, previousStorage, uploadRefs, previewMetadata);
 
       return {
         id: variant.id,
@@ -451,7 +451,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
     if (!data) throw new Error("System template bundle tags were not updated.");
   },
 
-  async regeneratePreviewMetadata(id) {
+  async regeneratePreviewMetadata(id, options) {
     const supabase = createClient();
     const { data, error } = await supabase
       .from("system_template_variants")
@@ -498,7 +498,7 @@ export const systemTemplateRepository: SystemTemplateRepository = {
       if (updateError) throw updateError;
       persisted = true;
 
-      await removeObsoleteSystemTemplateStorage(
+      if (!options?.retainPreviousStorage) await removeObsoleteSystemTemplateStorage(
         supabase,
         id,
         { uploadRefs, previewMetadata: normalizePreviewMetadata(row.preview_metadata) },

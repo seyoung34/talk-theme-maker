@@ -27,6 +27,9 @@ export function useAdminAssetUsage(detailId?: string) {
     return JSON.stringify([usageIndex.complete && !usageIndex.unknownReferences, linked.sort()]);
   }, [usageIndex]);
   const [revision, setRevision] = useState(0);
+  const summary = useRef<AdminAssetUsageIndex | null>(null);
+  const details = useRef(new Map<string, { detail: AdminAssetUsageIndex; fetchedAt: number }>());
+  const clearUsageDetails = useCallback(() => details.current.clear(), []);
   const lastStartedAtRef = useRef(0);
   /** TTL과 무관하게 다시 조회한다. 저장·삭제 직후와 사용자가 직접 요청한 경우에 쓴다. */
   const refreshUsage = useCallback(() => setRevision((value) => value + 1), []);
@@ -43,11 +46,31 @@ export function useAdminAssetUsage(detailId?: string) {
     const initial = previousRevision.current === null;
     const fresh = !initial && previousRevision.current !== revision;
     previousRevision.current = revision;
+    if (fresh) {
+      clearUsageDetails();
+      summary.current = null;
+      summaryRequest.current?.abort();
+    }
     // A detail response includes counts. Closing the drawer needs no request,
     // even after an explicit retry. Keep an in-flight initial summary alive.
     if (!detailId) {
       setDetail(undefined);
       if (!initial && !fresh) return;
+    }
+    const known = summary.current;
+    if (detailId && known?.complete && !known.unknownReferences && known.counts) {
+      // The summary is sparse. Only linked IDs appear in counts.
+      const count = known.counts[detailId] ?? 0;
+      const cached = details.current.get(detailId);
+      if (count === 0) {
+        setDetail({ id: detailId, index: known, error: null });
+        return;
+      }
+      if (cached && Date.now() - cached.fetchedAt < 300_000 &&
+          cached.detail.byAssetId[detailId]?.length === count) {
+        setDetail({ id: detailId, index: cached.detail, error: null });
+        return;
+      }
     }
     const controller = new AbortController();
     lastStartedAtRef.current = Date.now();
@@ -64,9 +87,13 @@ export function useAdminAssetUsage(detailId?: string) {
       if (controller.signal.aborted) return;
       if (detailId) {
         summaryRequest.current?.abort();
+        if (index.complete && !index.unknownReferences && index.byAssetId[detailId]?.length) {
+          details.current.set(detailId, { detail: index, fetchedAt: Date.now() });
+        }
         setDetail({ id: detailId, index, error: null });
       }
-      setUsageIndex(index.counts ? { ...index, byAssetId: {} } : index);
+      summary.current = index.counts ? { ...index, byAssetId: {} } : index;
+      setUsageIndex(summary.current);
       setUsageError(null);
     }).catch(() => {
       if (controller.signal.aborted) return;
@@ -79,7 +106,7 @@ export function useAdminAssetUsage(detailId?: string) {
       }
     });
     if (detailId) return () => controller.abort();
-  }, [revision, detailId]);
+  }, [revision, detailId, clearUsageDetails]);
 
   useEffect(() => {
     const refreshIfStale = () => {
@@ -96,6 +123,6 @@ export function useAdminAssetUsage(detailId?: string) {
     };
   }, [refreshUsage]);
 
-  return { usageIndex, usageError, usageVersion, refreshUsage,
+  return { usageIndex, usageError, usageVersion, refreshUsage, clearUsageDetails,
     detailUsage: current?.index ?? null, detailError: current?.error ?? null };
 }

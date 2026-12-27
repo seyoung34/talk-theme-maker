@@ -4,6 +4,7 @@ import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { createBubbleFamilyDesignSpec, type GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
 import { createEmptyThemeDraft, createInitialThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
+import { resolveProjectImageSource, shouldUseDerivedAssetSource } from "@/lib/theme/project/assetSource";
 import { applyBubbleDesignToDraft } from "@/lib/theme/project/applyBubbleDesign";
 import {
   applyDraftCommand,
@@ -598,5 +599,54 @@ describe("reset-selections-for-template (P7)", () => {
     expect(result.draft.candidateSelections).toStrictEqual(getInitialSlotCandidateSelections(slots, templateId, template));
     expect(result.draft.uploads).toBe(draft.uploads);
     expect(result.draft.colors).toBe(draft.colors);
+  });
+});
+
+describe("legacy Android launcher selection", () => {
+  const icon = slotByRole("theme_icon");
+  const background = slotByRole("launcher_background");
+  const foreground = slotByRole("launcher_foreground");
+  const launchers = slots.filter(slot => slot.role.startsWith("launcher_"));
+  const base = getInitialSlotCandidateSelections(slots, templateId, template);
+  const old = userEntry("old");
+  const replacement = userEntry("new");
+  const legacy = {
+    ...createEmptyThemeDraft(),
+    candidateSelections: { ...base, [background.id]: old.id },
+    uploads: { [background.id]: [old] },
+  };
+  const resolve = (draft: ThemeDraft, slot: ThemeAssetSlot) =>
+    resolveProjectImageSource(slot, draft.uploads, draft.candidateSelections, templateId, template, slots);
+  const replace = (draft: ThemeDraft) => applyDraftCommand(draft,
+    { type: "add-upload", slotId: icon.id, entry: replacement, clearStaleBubbleEdits: false }, ctx).draft;
+  const reset = (draft: ThemeDraft) => applyDraftCommand(draft,
+    { type: "select-candidate", slotId: icon.id, candidateId: base[icon.id]! }, ctx).draft;
+
+  it("uses the replacement for all launcher targets and restores defaults on reset", () => {
+    expect(resolve(legacy, icon).upload).toBe(old.file);
+    const next = replace(legacy);
+    for (const slot of launchers) {
+      expect(shouldUseDerivedAssetSource(slot, next.uploads, next.candidateSelections, templateId, template, slots)).toBe(true);
+      expect(resolve(next, slot).upload).toBe(replacement.file);
+    }
+    for (const restored of [reset(legacy), reset(next)]) {
+      for (const slot of [icon, ...launchers]) {
+        expect(resolve(restored, slot).sourceUrl).toBe(slot.defaultAssetUrls?.basic);
+      }
+    }
+  });
+
+  it("keeps an explicit foreground and background pair independent", () => {
+    const layer = userEntry("layer");
+    const paired = {
+      ...legacy,
+      uploads: { ...legacy.uploads, [foreground.id]: [layer] },
+      candidateSelections: { ...legacy.candidateSelections, [foreground.id]: layer.id },
+    };
+    for (const draft of [replace(paired), reset(paired)]) {
+      expect(resolve(draft, background).upload).toBe(old.file);
+      expect(resolve(draft, foreground).upload).toBe(layer.file);
+    }
+    expect(resolve(reset(paired), icon).sourceUrl).toBe(icon.defaultAssetUrls?.basic);
   });
 });

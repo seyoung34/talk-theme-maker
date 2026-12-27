@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { transformCatalogImage } from "./catalogImageTransform";
 
@@ -104,3 +105,29 @@ function pixel(data: Buffer, width: number, x: number, y: number) {
   const offset = (y * width + x) * 4;
   return [...data.subarray(offset, offset + 4)];
 }
+
+describe("adaptive icon safe area", () => {
+  it("places 72dp in the middle of 108dp and copies each edge into the bleed", async () => {
+    const input = await createPng(72, 72, (x, y) => [x, y, 80, 255]);
+    const { data } = await readPng(await transformCatalogImage(input,
+      { fileName: "theme_icon.png", sourceScale: 1, width: 72, height: 72 },
+      { kind: "android-image", outputFormat: "png", fit: "adaptive-icon", targetDimensions: { width: 108, height: 108 } }));
+    for (const x of [0, 17, 18, 19, 88, 89, 90, 107]) {
+      for (const y of [0, 17, 18, 19, 88, 89, 90, 107]) {
+        expect(pixel(data, 108, x, y)).toEqual([Math.min(71, Math.max(0, x - 18)), Math.min(71, Math.max(0, y - 18)), 80, 255]);
+      }
+    }
+  });
+
+  it("ships the same 288px artwork and bleed in the basic xxxhdpi layer", async () => {
+    const root = "public/template-assets/basic/";
+    const input = readFileSync(root + "ios/commonIcoTheme.png");
+    const actual = await readPng(readFileSync(root + "android/launcher/ic_launcher_background.png"));
+    const expected = await readPng(await transformCatalogImage(input,
+      { fileName: "commonIcoTheme.png", sourceScale: 1, width: 162, height: 162 },
+      { kind: "android-image", outputFormat: "png", fit: "adaptive-icon", targetDimensions: { width: 432, height: 432 } }));
+    expect(actual.data.equals(expected.data)).toBe(true);
+    expect(pixel(actual.data, 432, 0, 216)).toEqual(pixel(actual.data, 432, 72, 216));
+    expect(pixel(actual.data, 432, 216, 431)).toEqual(pixel(actual.data, 432, 216, 359));
+  });
+});

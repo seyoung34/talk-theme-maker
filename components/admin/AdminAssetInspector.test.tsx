@@ -5,7 +5,7 @@ import { getAdminAssetCandidate, type AdminAssetCandidate } from "@/lib/theme/ad
 vi.mock("@/lib/theme/adminAssets", async (original) => ({ ...await original<typeof import("@/lib/theme/adminAssets")>(), getAdminAssetCandidate: vi.fn() }));
 const asset: AdminAssetCandidate = { id: "a", title: "Original", platform: "all", assetKind: "background", slotRole: "chat_background", enabled: true, fileName: "original.png", mimeType: "image/png", storagePath: "path", previewUrl: "https://example.com/original.png", createdAt: 1, updatedAt: 1, tags: [], analysis: { width: 80, height: 60 } };
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
-const props = { usage: { byAssetId: {}, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" }, error: null, onRetry: vi.fn() };
+const props = { enabled: true, onChange: vi.fn(), disabled: false, usage: { byAssetId: {}, complete: true, unknownReferences: 0, checkedAt: "2026-10-02" }, error: null, onRetry: vi.fn() };
 describe("admin asset inspector", () => {
   it("shows the original with dimensions and accessible name", () => {
     render(<AdminAssetInspector {...props} asset={asset} />);

@@ -12,6 +12,17 @@ import {
 } from "@/lib/theme/adminAssetList";
 import type { AdminInitialData } from "@/lib/admin/initialData";
 
+type LibraryPage = {
+  kind: AdminAssetKind | "legacy";
+  items: AdminAssetListItem[];
+  total?: number;
+  cursor?: string;
+  truncated: boolean;
+  loadedPages: number;
+  fetchedAt: number;
+  previewTimes: Map<string, number>;
+};
+
 export function useAdminAssetLibrary(input: {
   readonly assetKind: AdminAssetKind | "legacy";
   readonly filter?: AssetListQuery["filter"];
@@ -21,7 +32,7 @@ export function useAdminAssetLibrary(input: {
   readonly initialData?: AdminInitialData<AdminAssetListPayload>;
 }) {
   const { assetKind, onError, initialData, filter = "all", usageVersion } = input;
-  const [assets, setAssets] = useState<AdminAssetListItem[]>(initialData?.ok ? [...initialData.value.items] : []);
+  const [assets, setVisibleItems] = useState<AdminAssetListItem[]>(initialData?.ok ? [...initialData.value.items] : []);
   const [truncated, setTruncated] = useState(initialData?.ok ? initialData.value.truncated : false);
   const [total, setTotal] = useState(initialData?.ok ? initialData.value.total : undefined);
   const [cursor, setCursor] = useState(initialData?.ok ? initialData.value.nextCursor : undefined);
@@ -50,17 +61,49 @@ export function useAdminAssetLibrary(input: {
 
   const query = useMemo(() => ({ assetKind, search: term, sort, direction: sortDirection, filter }),
     [assetKind, term, sort, sortDirection, filter]);
-  const version = filter === "all" || filter === "missing" ? undefined : usageVersion;
-  const loadedPages = useRef(1);
-  const load = useCallback(async (after?: string, reset = false) => {
-    const seq = ++requestSeqRef.current;
-    if (reset) {
-      loadedPages.current = 1;
-      setAssets([]);
-      setCursor(undefined);
-      setTotal(undefined);
-      setTruncated(false);
+  const version = filter === "all" || filter === "hidden" || filter === "missing" ? undefined : usageVersion;
+  const key = JSON.stringify({ ...query, usageVersion: version });
+  const cache = useRef(new Map<string, LibraryPage>());
+  const active = useRef<LibraryPage | undefined>(undefined);
+  const setAssets = useCallback((update: Parameters<typeof setVisibleItems>[0]) => {
+    const page = active.current;
+    if (!page) return setVisibleItems(update);
+    // A cursor request can start before React commits the local edit. Keep its
+    // page reference current without putting an invalidated key back in the LRU.
+    page.items = typeof update === "function" ? update(page.items) : update;
+    setVisibleItems(page.items);
+  }, []);
+  const currentKind = useRef(assetKind);
+  const invalidate = useCallback((kind: LibraryPage["kind"]) => {
+    for (const [id, page] of cache.current) {
+      if (page.kind === kind) cache.current.delete(id);
     }
+    if (currentKind.current === kind) {
+      requestSeqRef.current++;
+      setIsLoading(false);
+    }
+  }, []);
+  const load = useCallback(async (after?: string, reset = false) => {
+    currentKind.current = query.assetKind;
+    const seq = ++requestSeqRef.current;
+    const previous = reset ? cache.current.get(key) : active.current;
+    if (reset) {
+      active.current = previous;
+      if (previous) {
+        cache.current.delete(key);
+        cache.current.set(key, previous);
+      }
+      setVisibleItems(previous?.items ?? []);
+      setCursor(previous?.cursor);
+      setTotal(previous?.total);
+      setTruncated(previous?.truncated ?? false);
+      if (previous && Date.now() - previous.fetchedAt < 60_000) {
+        setIsLoading(false);
+        return;
+      }
+    }
+    const depth = previous?.loadedPages ?? 1;
+    const fetchedAt = Date.now();
     setIsLoading(true);
     try {
       // Rebuild the same depth from fresh cursors after a mutation. Commit
@@ -70,21 +113,40 @@ export function useAdminAssetLibrary(input: {
       const firstTotal = page.total;
       const items = [...page.items];
       let pages = 1;
-      while (!after && pages < loadedPages.current && page.nextCursor) {
+      while (!after && pages < depth && page.nextCursor) {
         page = await listAdminAssetLibrary({ ...query, cursor: page.nextCursor });
         if (seq !== requestSeqRef.current) return;
         items.push(...page.items);
         pages++;
       }
-      loadedPages.current = after ? loadedPages.current + 1 : pages;
-      setAssets(previous => {
-        const merged = new Map((after ? previous : []).map(item => [item.id, item]));
-        for (const item of items) merged.set(item.id, item);
-        return [...merged.values()];
-      });
-      if (!after) setTotal(firstTotal);
-      setCursor(page.nextCursor);
-      setTruncated(page.truncated);
+      const old = new Map(previous?.items.map(item => [item.id, item]));
+      const merged = after ? new Map(old) : new Map<string, AdminAssetListItem>();
+      // Revalidation must never renew the lifetime of a reused signature.
+      const previewTimes = new Map(after ? previous?.previewTimes : undefined);
+      for (const item of items) {
+        const prior = old.get(item.id);
+        const received = previous?.previewTimes.get(item.id);
+        if (item.previewUrl && prior?.previewUrl && prior.updatedAt === item.updatedAt &&
+            received !== undefined && Date.now() - received < 480_000) {
+          merged.set(item.id, { ...item, previewUrl: prior.previewUrl });
+          previewTimes.set(item.id, received);
+        } else {
+          merged.set(item.id, item);
+          previewTimes.set(item.id, fetchedAt);
+        }
+      }
+      const next = { kind: query.assetKind, items: [...merged.values()], previewTimes,
+        fetchedAt: after && previous ? previous.fetchedAt : fetchedAt,
+        loadedPages: after ? depth + 1 : pages, total: after ? previous?.total : firstTotal,
+        cursor: page.nextCursor, truncated: page.truncated };
+      active.current = next;
+      cache.current.delete(key);
+      cache.current.set(key, next);
+      if (cache.current.size > 20) cache.current.delete(cache.current.keys().next().value!);
+      setVisibleItems(next.items);
+      setTotal(next.total);
+      setCursor(next.cursor);
+      setTruncated(next.truncated);
     } catch (error) {
       if (seq !== requestSeqRef.current) return;
       console.error(error);
@@ -92,19 +154,33 @@ export function useAdminAssetLibrary(input: {
     } finally {
       if (seq === requestSeqRef.current) setIsLoading(false);
     }
-  }, [query]);
+  }, [query, key]);
 
   // Delayed publication callbacks must refresh the current search, even after a filter change.
   const latest = useRef(load);
-  const seeded = useRef(initialData ? query : null);
+  const seed = useRef(initialData).current;
+  const seeded = useRef(seed ? query : null);
   useEffect(() => {
     const changed = latest.current !== load;
     latest.current = load;
-    if (seeded.current === query) return;
+    if (seeded.current === query && seed) {
+      if (seed.ok && !active.current) {
+        const fetchedAt = Date.now();
+        const page = { ...seed.value, kind: query.assetKind, items: [...seed.value.items],
+          cursor: seed.value.nextCursor, loadedPages: 1, fetchedAt,
+          previewTimes: new Map(seed.value.items.map(item => [item.id, fetchedAt])) };
+        active.current = page;
+        cache.current.set(key, page);
+      }
+      return;
+    }
     seeded.current = null;
     void load(undefined, changed);
-  }, [load, query, version]);
-  const refresh = useCallback(() => latest.current(), []);
+  }, [load, query, key, seed]);
+  const refresh = useCallback(() => {
+    invalidate(currentKind.current);
+    return latest.current();
+  }, [invalidate]);
 
   useEffect(() => {
     if (initialData && !initialData.ok) onErrorRef.current(initialData.error);
@@ -131,6 +207,6 @@ export function useAdminAssetLibrary(input: {
   }, [assetKind, editingId, selected, isLoading]);
   const currentItem = selected ?? (drawerItem?.id === editingId ? drawerItem : undefined);
   const loadMore = cursor ? () => load(cursor) : undefined;
-  return { assets, setAssets, currentItem, visibleAssets: assets, truncated, total: total ?? assets.length, loadMore,
+  return { invalidate, assets, setAssets, currentItem, visibleAssets: assets, truncated, total: total ?? assets.length, loadMore,
     isLoading, search, setSearch, sort, setSort, sortDirection, setSortDirection, refresh };
 }

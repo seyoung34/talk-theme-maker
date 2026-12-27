@@ -22,6 +22,42 @@ const comeBack = () => act(async () => {
 const mount = () => act(async () => renderHook(() => useAdminAssetUsage()));
 
 describe("useAdminAssetUsage", () => {
+  it.each([
+    { complete: true, unknownReferences: 0, requests: 1 },
+    { complete: false, unknownReferences: 0, requests: 2 },
+    { complete: true, unknownReferences: 1, requests: 2 },
+  ])("skips zero only with reliable counts ($complete, $unknownReferences)", async ({ complete, unknownReferences, requests }) => {
+    fetchUsage.mockResolvedValue({ ...usage("summary"), counts: { a: 0 }, complete, unknownReferences });
+    const { result, rerender } = await act(async () => renderHook((id: string) => useAdminAssetUsage(id), { initialProps: "" }));
+    await act(async () => rerender("a"));
+    expect(fetchUsage).toHaveBeenCalledTimes(requests);
+    expect(result.current.detailUsage?.byAssetId).toEqual({});
+    await act(async () => result.current.refreshUsage());
+    expect(fetchUsage).toHaveBeenCalledTimes(requests + 1);
+    expect(fetchUsage).toHaveBeenLastCalledWith(expect.any(AbortSignal), "detail", "a");
+  });
+
+  it("reuses linked detail for five minutes and clears other entries on refresh", async () => {
+    const bundle = { id: "b", title: "Linked", status: "draft", visibility: "private", variants: [] };
+    fetchUsage.mockResolvedValue({ ...usage("linked"), counts: { a: 1 }, byAssetId: { a: [bundle] } });
+    const { result, rerender } = await act(async () => renderHook((id: string) => useAdminAssetUsage(id), { initialProps: "" }));
+    const select = (id: string) => act(async () => rerender(id));
+    await select("a");
+    await select("");
+    now += 299_999;
+    await select("a");
+    expect(result.current.detailUsage?.byAssetId.a).toEqual([bundle]);
+    expect(fetchUsage).toHaveBeenCalledTimes(2);
+    await select("");
+    now++;
+    await select("a");
+    expect(fetchUsage).toHaveBeenCalledTimes(3);
+    await select("");
+    await act(async () => result.current.refreshUsage());
+    await select("a");
+    expect(fetchUsage).toHaveBeenCalledTimes(5);
+  });
+
   it("refetches on return only after the TTL, once per return", async () => {
     await mount();
     now += adminAssetUsageRefreshTtlMs - 1;

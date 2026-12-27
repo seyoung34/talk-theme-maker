@@ -30,7 +30,7 @@ export function parseListOptions(params: URLSearchParams): Options | null {
   const filter = params.get("filter") ?? "all";
   const search = (params.get("search") ?? "").trim();
   if (!isAdminAssetListSortKey(sort) || (direction !== "asc" && direction !== "desc") ||
-    (filter !== "all" && filter !== "linked" && filter !== "unlinked" && filter !== "unknown" && filter !== "missing") ||
+    (filter !== "all" && filter !== "linked" && filter !== "unlinked" && filter !== "unknown" && filter !== "missing" && filter !== "hidden") ||
     search.length > 100 || search.includes("\0")) return null;
   const assetId = params.get("assetId");
   if (assetId !== null && !uuid.test(assetId)) return null;
@@ -110,7 +110,8 @@ async function readListRows(admin: ReturnType<typeof createAdminClient>, kind: s
   const { filter, sort, direction, search } = options;
   const column = columns[sort];
   const ascending = direction === "asc";
-  const summary = filter === "all" || filter === "missing" ? null : await readUsageSummary();
+  const direct = filter === "all" || filter === "hidden";
+  const summary = direct || filter === "missing" ? null : await readUsageSummary();
   const uncertain = summary && (!summary.complete || summary.unknownReferences > 0);
   const matches: ListRow[] = [];
   let position = options.position;
@@ -121,8 +122,9 @@ async function readListRows(admin: ReturnType<typeof createAdminClient>, kind: s
   const fields = summary ? "id,title,created_at,updated_at" : filter === "missing" ? catalogSelect : listSelect;
   for (;;) {
     const base = admin.from("admin_assets").select(fields,
-      filter === "all" && !position ? { count: "exact" } : {});
+      direct && !position ? { count: "exact" } : {});
     const query = kind === legacyAssetKind ? base.is("asset_kind", null) : base.eq("asset_kind", kind);
+    if (filter === "hidden") query.eq("enabled", false);
     if (options.assetId) query.eq("id", options.assetId);
     if (search) {
       // PostgreSQL ***= treats the entire remaining regex as literal, including *, % and _.
@@ -136,7 +138,7 @@ async function readListRows(admin: ReturnType<typeof createAdminClient>, kind: s
     const { data, error, count } = await query.order(column, { ascending }).order("id", { ascending: false }).range(0, size - 1);
     if (error) throw error;
     const batch = (data ?? []) as unknown as ListRow[];
-    if (filter === "all") {
+    if (direct) {
       matches.push(...batch);
       total = count ?? batch.length;
       break;
@@ -163,7 +165,7 @@ async function readListRows(admin: ReturnType<typeof createAdminClient>, kind: s
     ? Buffer.from(JSON.stringify([sort, direction, last[column], last.id])).toString("base64url")
     : undefined;
   let rows: unknown[] = page;
-  if (filter !== "all" && page.length) {
+  if (!direct && page.length) {
     const { data, error } = await admin.from("admin_assets").select(listSelect).in("id", page.map(row => row.id));
     if (error) throw error;
     const byId = new Map(((data ?? []) as unknown as ListRow[]).map(row => [row.id, row]));

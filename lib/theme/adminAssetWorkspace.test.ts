@@ -209,7 +209,7 @@ describe("적용 범위 문구", () => {
 
   it("target이 없으면 부모 컬럼으로 읽는다", () => {
     expect(formatAdminAssetTargets({ platform: "ios", slotRole: "theme_icon", assetKind: "icon", targets: [] }, slots))
-      .toBe("iOS · 테마 대표 아이콘");
+      .toBe("iOS · 테마 아이콘");
   });
 
   /** 슬롯을 못 찾아도 빈칸 대신 role을 보여 준다. */

@@ -74,14 +74,18 @@ describe("GET /api/theme-assets/recommended", () => {
           return query;
         }
         if (table === "admin_assets") {
+          let filtered = source;
           const query = {
             select: vi.fn(() => query),
-            eq: vi.fn(() => query),
+            eq: vi.fn((key: string, value: boolean) => {
+              if (key === "enabled") filtered = source.filter(row => (row as { enabled: boolean }).enabled === value);
+              return query;
+            }),
             order: vi.fn(() => query),
             range: vi.fn(async (start: number, end: number) => {
               rangeStarts.push(start);
               if (sourceFailures-- > 0) return {data:null,error:{message:"fixture source error"}};
-              return { data: source.slice(start, start + Math.min(cap, end - start + 1)), error: null };
+              return { data: filtered.slice(start, start + Math.min(cap, end - start + 1)), error: null };
             }),
           };
           return query;
@@ -173,6 +177,7 @@ describe("GET /api/theme-assets/recommended", () => {
 
   it("호환되지 않는 exact_role target은 그 슬롯에서 제외한다", async () => {
     const GET = await load([[
+      { ...sourceRow("hidden", [{ targetKind: "asset_kind", priority: 1 }]), enabled: false },
       sourceRow("kind-target", [{ targetKind: "asset_kind", priority: 0 }]),
       sourceRow("other-exact", [{ targetKind: "exact_role", slotRole: "passcode_background", priority: 10 }]),
     ]]);
@@ -331,8 +336,9 @@ describe("GET /api/theme-assets/recommended", () => {
     expect(second.items.map((item: { id: string }) => item.id)).toEqual(["22222222-2222-4222-8222-222222222222"]);
   });
 
-  it("slotRole이 없으면 exact_role target은 빼고 kind 전체 후보만 내려준다", async () => {
+  it("비공개 후보를 제외하고 slotRole이 없으면 exact_role target도 빼고 kind 전체 후보만 내려준다", async () => {
     const GET = await load([[
+      { ...sourceRow("hidden", [{ targetKind: "asset_kind", priority: 1 }]), enabled: false },
       sourceRow("kind-target", [{ targetKind: "asset_kind", priority: 0 }]),
       sourceRow(exactAssetId, [{ targetKind: "exact_role", slotRole: "main_background", priority: 10 }]),
     ]]);

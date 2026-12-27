@@ -11,6 +11,12 @@ describe("android raster plan", () => {
     expect(readAndroidDensity("res/drawable/no_density.png")).toBeUndefined();
   });
 
+  it("insets only the derived adaptive layer, leaving precomposed backgrounds alone", () => {
+    const path = "res/mipmap-xxxhdpi/ic_launcher_background.png";
+    expect(getAndroidRasterPlan({ role: "launcher_background" }, path, true)).toEqual({ width: 432, height: 432, mode: "adaptive-icon" });
+    expect(getAndroidRasterPlan({ role: "launcher_background" }, path, false)?.mode).toBe("cover");
+  });
+
   it("sizes adaptive launcher layers by density", () => {
     expect(getAndroidRasterPlan({ role: "launcher_background" }, "res/mipmap-mdpi/bg.png")).toEqual({ width: 108, height: 108, mode: "cover" });
     expect(getAndroidRasterPlan({ role: "launcher_background" }, "res/mipmap-xxxhdpi/bg.png")).toEqual({ width: 432, height: 432, mode: "cover" });
@@ -51,8 +57,8 @@ describe("android raster plan", () => {
 
   it("marks only the launcher-derived roles", () => {
     expect(isAndroidDerivedLauncherRole("launcher_icon")).toBe(true);
-    expect(isAndroidDerivedLauncherRole("theme_icon")).toBe(true);
-    expect(isAndroidDerivedLauncherRole("launcher_background")).toBe(false);
+    expect(isAndroidDerivedLauncherRole("theme_icon")).toBe(false);
+    expect(isAndroidDerivedLauncherRole("launcher_background")).toBe(true);
     expect(isAndroidDerivedLauncherRole("chat_background")).toBe(false);
   });
 });

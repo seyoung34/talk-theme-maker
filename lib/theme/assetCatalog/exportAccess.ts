@@ -8,6 +8,7 @@ import {
   type AdminAssetTargetKind,
 } from "@/lib/theme/adminAssetDomain";
 import { templateLogicalAssetId } from "@/lib/theme/assetCatalog/logicalAssetId";
+import { getDerivedAssetSourceRole } from "@/lib/theme/project/authoringPolicy";
 import { getImageAssetFallbackRole, getUserUploadShareGroup } from "@/lib/theme/project/state";
 import { getThemeSlots } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
@@ -224,14 +225,14 @@ export function isCatalogAssetAllowedForExport(input: {
   platform: ThemePlatform;
   resourceRole: ThemeResourceRole;
 }) {
-  if (input.access.kind === "template") {
-    return isTemplateRoleAllowed(input.access.rolesByPlatform, input.platform, input.resourceRole);
-  }
-  return isAdminAssetAllowedForExport({
-    asset: input.access.asset,
-    platform: input.platform,
-    resourceRole: input.resourceRole,
-  });
+  const { access, platform, resourceRole } = input;
+  const allows = (role: ThemeResourceRole) => access.kind === "template"
+    ? isTemplateRoleAllowed(access.rolesByPlatform, platform, role)
+    : isAdminAssetAllowedForExport({ asset: access.asset, platform, resourceRole: role });
+  if (allows(resourceRole)) return true;
+  // The derived foreground is transparent and never consumes catalog artwork.
+  const source = getDerivedAssetSourceRole(resourceRole, platform);
+  return resourceRole !== "launcher_foreground" && !!source && allows(source);
 }
 
 /**

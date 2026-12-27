@@ -39,7 +39,7 @@ export type SystemTemplateRepository = {
   // 이미지 로드/canvas 렌더 실패는 그 템플릿만의 문제라 기존 카드 썸네일 webp를 보존하고
   // 메타 갱신은 계속한다. 반면 서명 URL 생성·Storage 요청·업로드 같은 인프라 실패는 던진다.
   // 다음 템플릿에서도 똑같이 실패할 것이므로 호출자가 일괄 처리를 즉시 멈춰야 한다.
-  regeneratePreviewMetadata(id: string): Promise<void>;
+  regeneratePreviewMetadata(id: string, options?: { retainPreviousStorage?: boolean }): Promise<void>;
   /** 한 플랫폼 variant와 그 variant가 소유한 Storage 파일을 삭제한다. */
   delete(id: string): Promise<SystemTemplateDeleteResult>;
   /** bundle과 모든 플랫폼 variant, 각 variant가 소유한 Storage 파일을 삭제한다. */

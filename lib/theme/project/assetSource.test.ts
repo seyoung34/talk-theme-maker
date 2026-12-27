@@ -36,10 +36,10 @@ describe("project image source resolution", () => {
 });
 
 describe("explicit launcher compatibility artwork", () => {
-  it.each(["theme_icon", "launcher_icon", "launcher_round", "launcher_foreground"])("preserves explicit %s over an uploaded launcher background", role => {
+  it.each(["launcher_background", "launcher_icon", "launcher_round", "launcher_foreground"])("preserves explicit %s over an uploaded theme icon", role => {
     const template = getThemeTemplate("basic");
     const slots = getThemeSlots("android");
-    const background = slots.find(slot => slot.role === "launcher_background")!;
+    const background = slots.find(slot => slot.role === "theme_icon")!;
     const target = slots.find(slot => slot.role === role)!;
     const own = new File(["own"], "own.png", { type: "image/png" });
     const uploads = { [background.id]: [{ id: "background", file: new File(["bg"], "bg.png") }], [target.id]: [{ id: "own", file: own }] };

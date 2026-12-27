@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "kind": "template",
+  "title": "기본 템플릿 - 다크",
+  "baseTemplateId": "basic",
+  "tags": [],
+  "status": "draft",
+  "visibility": "private",
+  "platforms": {
+    "android": {
+      "deriveLauncherFromThemeIcon": true,
+      "dir": "E:/TalkTheme-자료/basic-v2-assets/dark/android"
+    },
+    "ios": {
+      "dir": "E:/TalkTheme-자료/basic-v2-assets/dark/ios"
+    }
+  },
+  "colors": {
+    "main_header_color": {
+      "android": "#17181B"
+    },
+    "main_title_color": {
+      "android": "#F5F6F7",
+      "ios": "#F5F6F7"
+    },
+    "tab_paragraph_color": {
+      "android": "#A4A9B0",
+      "ios": "#A4A9B0"
+    },
+    "main_background_color": {
+      "android": "#111214",
+      "ios": "#111214"
+    },
+    "main_header_foreground_color": {
+      "android": "#F5F6F7",
+      "ios": "#F5F6F7"
+    },
+    "main_title_pressed_color": {
+      "android": "#FFFFFF",
+      "ios": "#FFFFFF"
+    },
+    "main_description_color": {
+      "android": "#A4A9B0",
+      "ios": "#A4A9B0"
+    },
+    "main_description_pressed_color": {
+      "android": "#C4C8CE"
+    },
+    "tab_paragraph_pressed_color": {
+      "android": "#C4C8CE",
+      "ios": "#C4C8CE"
+    },
+    "main_section_title_color": {
+      "android": "#F5F6F7"
+    },
+    "main_body_cell_color": {
+      "android": "#00111214"
+    },
+    "main_body_cell_pressed_color": {
+      "android": "#992A2D31",
+      "ios": "#992A2D31"
+    },
+    "main_body_cell_border_color": {
+      "android": "#33F5F6F7",
+      "ios": "#33F5F6F7"
+    },
+    "feature_primary_color": {
+      "android": "#E6E8EB",
+      "ios": "#E6E8EB"
+    },
+    "feature_primary_pressed_color": {
+      "android": "#C9CDD3"
+    },
+    "main_feature_browse_tab_color": {
+      "android": "#17181B"
+    },
+    "main_feature_browse_tab_focused_color": {
+      "android": "#F5F6F7"
+    },
+    "main_body_secondary_cell_color": {
+      "android": "#17181B",
+      "ios": "#17181B"
+    },
+    "direct_share_text_color": {
+      "android": "#A4A9B0",
+      "ios": "#A4A9B0"
+    },
+    "direct_share_button_color": {
+      "android": "#3A3E44"
+    },
+    "direct_share_background_color": {
+      "android": "#2A2D31",
+      "ios": "#2A2D31"
+    },
+    "notification_text_color": {
+      "android": "#A4A9B0",
+      "ios": "#A4A9B0"
+    },
+    "notification_background_color": {
+      "android": "#2A2D31",
+      "ios": "#2A2D31"
+    },
+    "notification_background_pressed_color": {
+      "android": "#353941"
+    },
+    "tab_background": {
+      "android": "#17181B",
+      "ios": "#17181B"
+    },
+    "tab_light_banner_badge_background_color": {
+      "android": "#3A3E44"
+    },
+    "tab_banner_badge_background_color": {
+      "android": "#3A3E44"
+    },
+    "chat_background_color": {
+      "android": "#111214",
+      "ios": "#111214"
+    },
+    "chat_bubble_me_color": {
+      "android": "#111111",
+      "ios": "#111111"
+    },
+    "chat_bubble_you_color": {
+      "android": "#F5F6F7",
+      "ios": "#F5F6F7"
+    },
+    "chat_unread_count_color": {
+      "android": "#E6E8EB",
+      "ios": "#E6E8EB"
+    },
+    "chat_input_background_color": {
+      "android": "#17181B",
+      "ios": "#17181B"
+    },
+    "chat_input_text_color": {
+      "android": "#F5F6F7"
+    },
+    "chat_menu_icon_color": {
+      "android": "#A4A9B0"
+    },
+    "chat_menu_button_color": {
+      "android": "#14A4A9B0"
+    },
+    "chat_send_button_color": {
+      "android": "#E6E8EB",
+      "ios": "#E6E8EB"
+    },
+    "chat_send_icon_color": {
+      "android": "#111111",
+      "ios": "#111111"
+    },
+    "passcode_background_color": {
+      "android": "#111214",
+      "ios": "#111214"
+    },
+    "passcode_color": {
+      "android": "#F5F6F7",
+      "ios": "#F5F6F7"
+    },
+    "passcode_keypad_background_color": {
+      "android": "#17181B",
+      "ios": "#17181B"
+    },
+    "passcode_keypad_pressed_background_color": {
+      "android": "#992A2D31"
+    },
+    "passcode_keypad_color": {
+      "android": "#F5F6F7",
+      "ios": "#F5F6F7"
+    },
+    "passcode_keypad_pressed_color": {
+      "android": "#777D85"
+    },
+    "passcode_pattern_line_color": {
+      "android": "#A4A9B0"
+    },
+    "main_selected_background_alpha": {
+      "ios": "0.08"
+    },
+    "main_body_cell_border_alpha": {
+      "ios": "0.18"
+    },
+    "tab_text_color": {
+      "ios": "#A4A9B0"
+    },
+    "chat_bubble_me_selected_color": {
+      "ios": "#111111"
+    },
+    "chat_bubble_you_selected_color": {
+      "ios": "#F5F6F7"
+    },
+    "chat_button_text_color": {
+      "ios": "#F5F6F7"
+    },
+    "chat_button_foreground_color": {
+      "ios": "#A4A9B0"
+    },
+    "chat_button_highlighted_foreground_color": {
+      "ios": "#F5F6F7"
+    },
+    "chat_button_background_color": {
+      "ios": "#0FFFFFFF"
+    },
+    "chat_send_highlighted_button_color": {
+      "ios": "#C9CDD3"
+    },
+    "chat_send_highlighted_icon_color": {
+      "ios": "#111111"
+    },
+    "notification_name_color": {
+      "ios": "#F5F6F7"
+    },
+    "direct_share_name_color": {
+      "ios": "#F5F6F7"
+    },
+    "bottom_banner_background_color": {
+      "ios": "#3A3E44"
+    }
+  }
+}

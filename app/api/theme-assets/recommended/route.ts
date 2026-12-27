@@ -245,6 +245,7 @@ async function readRecommendedSourceRows(
       .from("admin_assets")
       .select(recommendedAssetSelect)
       .eq("asset_kind", assetKind)
+      .eq("enabled", true)
       .order("updated_at", { ascending: false })
       .order("id", { ascending: false })
       .range(offset, offset + sourceBatchSize - 1);
