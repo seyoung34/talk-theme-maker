@@ -39,7 +39,7 @@ describe("AdminConsoleShell navigation guard", () => {
     );
 
     const links = screen.getAllByRole("link", { hidden: true });
-    // 로고·메뉴 7개·계정·사이트 이동. 링크가 새로 생겨도 이 검사에 자동으로 포함된다.
+    // 로고·메뉴 10개·계정·사이트 이동. 링크가 새로 생겨도 이 검사에 자동으로 포함된다.
     expect(links.length).toBeGreaterThanOrEqual(10);
     for (const link of links) {
       expect({ href: link.getAttribute("href"), blocked: clickAndReport(link) }).toEqual({ href: link.getAttribute("href"), blocked: true });
@@ -55,11 +55,11 @@ describe("streamed console badges", () => {
       <AdminConsoleShell badges={{}}><AdminConsoleBadgeSync badges={badges} /><p>content</p></AdminConsoleShell>
     );
     const view = render(shell({ openInquiries: 3, staleExports: 2 }));
-    expect(screen.getByRole("link", { name: /Export 진단/ })).toHaveTextContent("2");
+    expect(screen.getByRole("link", { name: /Export/ })).toHaveTextContent("2");
     expect(screen.getByRole("link", { name: /문의/ })).toHaveTextContent("3");
     view.rerender(shell({ openInquiries: 1 }));
     expect(screen.getByRole("link", { name: /문의/ })).toHaveTextContent("1");
-    expect(screen.getByRole("link", { name: /Export 진단/ })).not.toHaveTextContent("2");
+    expect(screen.getByRole("link", { name: /Export/ })).not.toHaveTextContent("2");
     expect(screen.getByText("content")).toBeInTheDocument();
   });
 });

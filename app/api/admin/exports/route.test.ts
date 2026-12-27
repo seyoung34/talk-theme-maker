@@ -12,7 +12,7 @@ const request = new Request("https://example.org/api/admin/exports?platform=andr
 const context = { params: Promise.resolve({ id }) };
 const row = { id, user_id: "12345678-private", status: "succeeded", platform: "android", file_name: "theme.apk", output_bytes: 20, error_code: null };
 const query = {
-  select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+  select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
   limit: vi.fn().mockResolvedValue({ data: [row] }), maybeSingle: vi.fn().mockResolvedValue({ data: row }),
 };
 beforeEach(() => {
@@ -37,6 +37,17 @@ it("filters before limiting and abbreviates owner IDs", async () => {
   expect(query.order).toHaveBeenCalledWith("created_at", { ascending: false });
   expect(query.limit).toHaveBeenCalledWith(50);
 });
+it("searches job and owner IDs by uuid prefix and returns nothing for other text", async () => {
+  await GET(new Request("https://example.org/api/admin/exports?q=12345678"));
+  expect(query.or).toHaveBeenCalledWith(
+    "and(id.gte.12345678-0000-0000-0000-000000000000,id.lte.12345678-ffff-ffff-ffff-ffffffffffff)," +
+    "and(user_id.gte.12345678-0000-0000-0000-000000000000,user_id.lte.12345678-ffff-ffff-ffff-ffffffffffff)",
+  );
+  query.or.mockClear();
+  expect(await (await GET(new Request("https://example.org/api/admin/exports?q=a),id.neq.0"))).json()).toEqual([]);
+  expect(query.or).not.toHaveBeenCalled();
+});
+
 it("maps failed and expired jobs to unavailable", async () => {
   query.maybeSingle.mockResolvedValueOnce({ data: { ...row, status: "failed" } });
   expect((await preview(request, context)).status).toBe(410);

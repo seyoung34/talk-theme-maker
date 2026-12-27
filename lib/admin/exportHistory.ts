@@ -25,10 +25,24 @@ function expired(job: Job) {
     Date.parse(job.completed_at) + 7 * 86400000 <= Date.now();
 }
 
+/** uuid 열은 ilike를 쓸 수 없어, 앞자리 검색을 uuid 범위 비교로 바꾼다. */
+function uuidRange(prefix: string) {
+  const hex = prefix.trim().replace(/-/g, "").toLowerCase();
+  if (!/^[\da-f]{1,32}$/.test(hex)) return null;
+  return ["0", "f"].map((fill) => hex.padEnd(32, fill).replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-"));
+}
+
 export async function recentExports(params: URLSearchParams) {
   let query = createAdminClient().from("export_jobs").select(fields);
   const platform = params.get("platform");
   const status = params.get("status");
+  const search = params.get("q")?.trim();
+  if (search) {
+    const range = uuidRange(search);
+    if (!range) return [];
+    const [from, to] = range;
+    query = query.or(`and(id.gte.${from},id.lte.${to}),and(user_id.gte.${from},user_id.lte.${to})`);
+  }
   if (platform === "android" || platform === "ios") query = query.eq("platform", platform);
   if (status === "succeeded" || status === "failed" || status === "pending") query = query.eq("status", status);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(50);

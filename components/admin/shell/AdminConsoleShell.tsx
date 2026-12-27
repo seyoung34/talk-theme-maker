@@ -10,7 +10,6 @@ import {
   Activity,
   Sparkles,
   Gauge,
-  History,
   Gift,
   Images,
   LayoutDashboard,
@@ -50,7 +49,6 @@ const icons: Record<AdminConsoleIcon, LucideIcon> = {
   exports: Activity,
   aiTemplates: Sparkles,
   aiUsage: Gauge,
-  history: History,
 };
 
 const collapsedStorageKey = "talktheme:admin-sidebar-collapsed:v1";

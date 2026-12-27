@@ -4,6 +4,11 @@ export type DiagnosticsFailure = { platform: string; backend: string; stage: str
 export type DiagnosticsJob = { id: string; platform: string; backend: string; stage: string; error_code?: string; created_at: string };
 export type ExportDiagnostics = { summary: DiagnosticsSummary[]; failures: DiagnosticsFailure[]; catalog: { catalog: boolean; total: number; failed: number; cancelled: number }[]; recent: DiagnosticsJob[]; stale: DiagnosticsJob[]; stale_count: number };
 
+/** 리다이렉트·로그인 복귀 경로에서 기존 쿼리를 그대로 옮긴다. */
+export function toSearchParams(params: Record<string, string | string[] | undefined>) {
+  return new URLSearchParams(Object.entries(params).flatMap(([key, value]) => [value ?? []].flat().map((item) => [key, item])));
+}
+
 /** Pending remains in the denominator, while user cancellations do not. */
 export function diagnosticOutcomeRate(count: number, total: number, cancelled: number) {
   return diagnosticRate(count, total - cancelled);

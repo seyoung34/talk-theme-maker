@@ -1,8 +1,10 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { ExportHistory } from "@/components/admin/ExportHistory";
 import AdminPageHeader, { adminPageClassName } from "@/components/admin/shell/AdminPageHeader";
 import { catalogAssetLabel } from "@/lib/admin/exportCatalogObservation";
 import { templateUsageLabel, type TemplateUsageRow } from "@/lib/admin/exportTemplateUsage";
-import { diagnosticOutcomeRate, diagnosticRate, diagnosticsFilters, diagnosticsPeriod, type DiagnosticsJob } from "@/lib/admin/exportDiagnostics";
+import { diagnosticOutcomeRate, diagnosticRate, diagnosticsFilters, diagnosticsPeriod, toSearchParams, type DiagnosticsJob } from "@/lib/admin/exportDiagnostics";
 import { loadExportCatalogObservation } from "@/lib/admin/loadExportCatalogObservation";
 import { loadExportDiagnostics } from "@/lib/admin/loadExportDiagnostics";
 import { loadExportTemplateUsage } from "@/lib/admin/loadExportTemplateUsage";
@@ -14,8 +16,20 @@ const duration = (value: number | null) => value === null ? "—" : `${Math.roun
 const selectClassName = "h-9 rounded-lg border border-[var(--color-outline-variant)] bg-white px-3 focus-visible:outline-2 focus-visible:outline-[var(--color-info)]";
 
 export default async function AdminExportsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireAdmin("/admin/exports");
   const params = await searchParams;
+  const query = toSearchParams(params).toString();
+  await requireAdmin(query ? `/admin/exports?${query}` : "/admin/exports");
+  // 내역 탭은 여기서 끝낸다. 아래의 진단 RPC는 진단 탭에서만 실행한다.
+  if (params.tab === "history") {
+    return (
+      <main className={adminPageClassName}>
+        <AdminPageHeader eyebrow="Export history" title="Export" description="전체 사용자 중 조건에 맞는 최근 50건입니다. 항목을 선택하면 보관 중인 파일에서 프리뷰를 만듭니다.">
+          <Tabs active="history" />
+        </AdminPageHeader>
+        <ExportHistory />
+      </main>
+    );
+  }
   const filters = diagnosticsFilters(params);
   // 관리자 계정의 테스트 export가 순위를 부풀리지 않도록 기본은 제외한다.
   const includeAdmins = params.admins === "1";
@@ -28,7 +42,8 @@ export default async function AdminExportsPage({ searchParams }: { searchParams:
   const maxAssetJobs = Math.max(1, ...(observation?.assets.map((item) => item.job_count) ?? []));
   return (
     <main className={adminPageClassName}>
-      <AdminPageHeader eyebrow="Export diagnostics" title="Export 진단" description="접수된 job 기준 · catalog 해석·권한·revision 검증 등 접수 전 실패는 포함하지 않습니다.">
+      <AdminPageHeader eyebrow="Export diagnostics" title="Export" description="접수된 job 기준 · catalog 해석·권한·revision 검증 등 접수 전 실패는 포함하지 않습니다.">
+        <Tabs active="diagnostics" />
         <form action="/admin/exports" className="flex flex-wrap items-end gap-3 text-sm">
           <label className="grid gap-1">기간<select name="days" defaultValue={filters.days} className={selectClassName}>{[1, 7, 30].map((days) => <option key={days} value={days}>최근 {days}일</option>)}</select></label>
           <label className="grid gap-1">플랫폼<select name="platform" defaultValue={filters.platform ?? ""} className={selectClassName}><option value="">전체</option><option value="android">Android</option><option value="ios">iOS</option></select></label>
@@ -90,6 +105,13 @@ export default async function AdminExportsPage({ searchParams }: { searchParams:
   );
 }
 
+function Tabs({ active }: { active: "diagnostics" | "history" }) {
+  const tabs = [["diagnostics", "진단", "/admin/exports"], ["history", "내역", "/admin/exports?tab=history"]] as const;
+  return <nav aria-label="Export 보기" className="flex gap-1 border-b border-[var(--color-outline-variant)]">
+    {tabs.map(([key, label, href]) => <Link key={key} href={href} aria-current={active === key ? "page" : undefined}
+      className="-mb-px border-b-2 border-transparent px-4 py-2 text-sm font-bold text-[var(--color-on-surface-variant)] focus-visible:outline-2 focus-visible:outline-[var(--color-info)] aria-[current=page]:border-[var(--color-info)] aria-[current=page]:text-[var(--color-on-surface)]">{label}</Link>)}
+  </nav>;
+}
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="grid gap-2"><h2 className="text-base font-black">{title}</h2><div className="overflow-hidden rounded-2xl border border-[var(--color-outline-variant)] bg-white">{children}</div></section>;
 }
@@ -109,5 +131,5 @@ function UsageTable({ title, rows, total }: { title: string; rows: TemplateUsage
 }
 function Empty() { return <p className="px-4 py-4 text-sm text-[var(--color-on-surface-variant)]">해당 작업이 없습니다.</p>; }
 function JobTable({ jobs, showError = false }: { jobs: DiagnosticsJob[]; showError?: boolean }) {
-  return <><Table headings={["Job ID", "플랫폼", "Backend", "Stage", ...(showError ? ["오류 코드"] : []), "접수 시각(KST)"]}>{jobs.map((job) => <tr key={job.id}><td className="px-4 py-3 font-mono text-xs">{job.id}</td><td className="px-4 py-3">{job.platform}</td><td className="px-4 py-3">{job.backend}</td><td className="px-4 py-3">{job.stage}</td>{showError && <td className="px-4 py-3 font-mono">{job.error_code}</td>}<td className="whitespace-nowrap px-4 py-3"><time dateTime={job.created_at}>{time.format(new Date(job.created_at))}</time></td></tr>)}</Table>{jobs.length === 0 && <Empty />}</>;
+  return <><Table headings={["Job ID", "플랫폼", "Backend", "Stage", ...(showError ? ["오류 코드"] : []), "접수 시각(KST)"]}>{jobs.map((job) => <tr key={job.id}><td className="px-4 py-3 font-mono text-xs"><Link prefetch={false} href={`/admin/exports?tab=history&job=${job.id}`} className="underline underline-offset-2">{job.id}</Link></td><td className="px-4 py-3">{job.platform}</td><td className="px-4 py-3">{job.backend}</td><td className="px-4 py-3">{job.stage}</td>{showError && <td className="px-4 py-3 font-mono">{job.error_code}</td>}<td className="whitespace-nowrap px-4 py-3"><time dateTime={job.created_at}>{time.format(new Date(job.created_at))}</time></td></tr>)}</Table>{jobs.length === 0 && <Empty />}</>;
 }

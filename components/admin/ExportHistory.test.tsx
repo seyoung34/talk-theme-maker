@@ -1,12 +1,70 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ExportHistory } from "./ExportHistory";
 
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
+// Next는 history.replaceState를 useSearchParams에 반영한다. 테스트에서도 같은 연결만 흉내 낸다.
+const listeners = new Set<() => void>();
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(useSyncExternalStore(
+    (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    () => window.location.search,
+  )),
+}));
+
+beforeEach(() => {
+  window.history.replaceState(null, "", "/admin/exports?tab=history");
+  const replace = window.history.replaceState.bind(window.history);
+  vi.spyOn(window.history, "replaceState").mockImplementation((...args) => {
+    replace(...args);
+    listeners.forEach((listener) => listener());
+  });
+});
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+const stubRows = (answer: (url: URL) => unknown[]) => {
+  const fetchMock = vi.fn(async (input: string) => Response.json(answer(new URL(input, "https://example.org"))));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+};
+const row = (id: string) => ({ id, export_name: id, created_at: "2026-01-01", previewable: true });
+
+it("keeps platform, status and search in the URL", async () => {
+  window.history.replaceState(null, "", "/admin/exports?tab=history&platform=ios&q=abcd");
+  const fetchMock = stubRows(() => []);
+  render(<ExportHistory />);
+  await screen.findByText("해당 내역이 없습니다.");
+  expect(fetchMock).toHaveBeenLastCalledWith("/api/admin/exports?platform=ios&status=&q=abcd", expect.anything());
+  fireEvent.change(screen.getByLabelText("상태"), { target: { value: "failed" } });
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: " 1234 " } });
+  fireEvent.click(screen.getByText("검색"));
+  expect(window.location.search).toBe("?tab=history&platform=ios&q=1234&status=failed");
+  await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith("/api/admin/exports?platform=ios&status=failed&q=1234", expect.anything()));
+});
+
+it("opens a linked job outside the recent list and clears it from the URL on close", async () => {
+  window.history.replaceState(null, "", "/admin/exports?tab=history&job=old-job");
+  const fetchMock = stubRows((url) => url.searchParams.get("q") === "old-job" ? [row("old-job")] : [row("recent")]);
+  render(<ExportHistory />);
+  expect((await screen.findByRole("heading")).textContent).toBe("old-job");
+  expect(fetchMock).toHaveBeenLastCalledWith("/api/admin/exports?q=old-job", expect.anything());
+  fireEvent.click(screen.getByText("닫기"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.search).toBe("?tab=history");
+});
+
+it("says so when the linked job does not exist", async () => {
+  window.history.replaceState(null, "", "/admin/exports?tab=history&job=gone");
+  stubRows(() => []);
+  render(<ExportHistory />);
+  expect((await screen.findByRole("alert")).textContent).toContain("작업을 찾지 못했습니다.");
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("moves between previewable rows with buttons, arrows and swipes", async () => {
