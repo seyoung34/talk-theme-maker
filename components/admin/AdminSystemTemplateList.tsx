@@ -286,18 +286,13 @@ export default function AdminSystemTemplateList() {
         <button
           type="button"
           className={secondaryButtonClassName}
-          disabled={regenerationDisabled || !checkedBundles.length}
-          onClick={() => void regenerateBundles(checkedBundles)}
+          disabled={regenerationDisabled || !bundles.length}
+          onClick={() => {
+            if (checkedBundles.length) void regenerateBundles(checkedBundles);
+            else setIsRegenerateConfirmOpen(true);
+          }}
         >
-          선택 프리뷰 재생성 ({checkedBundles.length}개)
-        </button>
-        <button
-          type="button"
-          className={secondaryButtonClassName}
-          disabled={regenerationDisabled}
-          onClick={() => setIsRegenerateConfirmOpen(true)}
-        >
-          전체 프리뷰 재생성
+          {checkedBundles.length ? `선택 프리뷰 재생성 (${checkedBundles.length}개)` : "전체 프리뷰 재생성"}
         </button>
       </div>
       {orderChanged ? <p className="text-sm text-[var(--color-on-surface-variant)]">프리뷰를 재생성하려면 먼저 순서를 저장하세요.</p> : null}
@@ -359,15 +354,6 @@ export default function AdminSystemTemplateList() {
                 {isDefaultSystemTemplate(bundle.tags) ? <span>기본 템플릿 · 최상단 고정</span> : null}
                 <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 위로 이동`} disabled={isRegenerating || isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === 0 || isDefaultSystemTemplate(bundles[index - 1].tags)} onClick={() => moveBundle(index, -1)}>↑</button>
                 <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 아래로 이동`} disabled={isRegenerating || isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === bundles.length - 1} onClick={() => moveBundle(index, 1)}>↓</button>
-                <button
-                  type="button"
-                  className={`${secondaryButtonClassName} ml-auto`}
-                  aria-label={`${bundle.title} 프리뷰 재생성`}
-                  disabled={regenerationDisabled}
-                  onClick={() => void regenerateBundles([bundle])}
-                >
-                  프리뷰 재생성
-                </button>
               </div>
               <SystemTemplateCard bundle={bundle} onOpen={setSelectedBundleId} />
             </div>

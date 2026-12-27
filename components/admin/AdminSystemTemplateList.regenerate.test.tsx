@@ -26,16 +26,18 @@ describe("system template preview regeneration", () => {
   const checkbox = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
   const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 
-  it("카드에서 선택과 무관하게 해당 번들의 버전만 즉시 재생성하고 중복 실행을 막는다", async () => {
+  it("상단 버튼으로 선택한 번들의 버전만 즉시 재생성하고 중복 실행을 막는다", async () => {
     let finish!: () => void;
     mocks.regenerate.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
     render(<AdminSystemTemplateList />);
     await screen.findByText("a");
-    fireEvent.click(checkbox("b 선택"));
-    fireEvent.click(button("a 프리뷰 재생성"));
+    expect(screen.getAllByRole("button", { name: /프리뷰 재생성/ })).toEqual([button("전체 프리뷰 재생성")]);
+    fireEvent.click(checkbox("a 선택"));
+    expect(screen.getAllByRole("button", { name: /프리뷰 재생성/ })).toEqual([button("선택 프리뷰 재생성 (1개)")]);
+    fireEvent.click(button("선택 프리뷰 재생성 (1개)"));
     expect(await screen.findByText("프리뷰 재생성 1 / 2 · a (Android)")).toBeTruthy();
     expect(unload()).toBe(true);
-    for (const name of ["a 아래로 이동", "b 위로 이동", "순서 저장", "a 프리뷰 재생성", "b 프리뷰 재생성", "선택 프리뷰 재생성 (1개)", "전체 프리뷰 재생성"]) {
+    for (const name of ["a 아래로 이동", "b 위로 이동", "순서 저장", "선택 프리뷰 재생성 (1개)"]) {
       expect(button(name).disabled).toBe(true);
       fireEvent.click(button(name));
     }
@@ -52,10 +54,14 @@ describe("system template preview regeneration", () => {
       .mockRejectedValueOnce(new Error("third"));
     render(<AdminSystemTemplateList />);
     await screen.findByText("a");
-    fireEvent.click(button("b 프리뷰 재생성"));
+    fireEvent.click(checkbox("b 선택"));
+    fireEvent.click(button("선택 프리뷰 재생성 (1개)"));
     await screen.findByText("b (Android): first");
-    fireEvent.click(button("c 프리뷰 재생성"));
+    fireEvent.click(checkbox("b 선택"));
+    fireEvent.click(checkbox("c 선택"));
+    fireEvent.click(button("선택 프리뷰 재생성 (1개)"));
     await screen.findByText("c (Android): second");
+    fireEvent.click(checkbox("c 선택"));
     expect(screen.getByText("b (Android): first")).toBeTruthy();
 
     fireEvent.click(checkbox("a 선택"));
@@ -70,18 +76,21 @@ describe("system template preview regeneration", () => {
     expect(mocks.regenerate.mock.calls).toEqual([["c"], ["a-ios"]]);
   });
 
-  it("순서를 저장할 때까지 단건·선택·전체·실패 재시도를 막는다", async () => {
+  it("순서를 저장할 때까지 선택·전체·실패 재시도를 막는다", async () => {
     mocks.regenerate.mockRejectedValueOnce(new Error("failed"));
     render(<AdminSystemTemplateList />);
     await screen.findByText("a");
     const original = checkbox("a 선택");
-    fireEvent.click(button("b 프리뷰 재생성"));
+    fireEvent.click(checkbox("b 선택"));
+    fireEvent.click(button("선택 프리뷰 재생성 (1개)"));
     await screen.findByText("b (Android): failed");
     expect(checkbox("a 선택")).toBe(original);
-    fireEvent.click(original);
+    fireEvent.click(checkbox("b 선택"));
     fireEvent.click(button("a 아래로 이동"));
     expect(screen.getByText(/먼저 순서를 저장하세요/)).toBeTruthy();
-    const actions = ["a 프리뷰 재생성", "선택 프리뷰 재생성 (1개)", "전체 프리뷰 재생성", "실패분만 다시 시도"];
+    expect(button("전체 프리뷰 재생성").disabled).toBe(true);
+    fireEvent.click(original);
+    const actions = ["선택 프리뷰 재생성 (1개)", "실패분만 다시 시도"];
     for (const name of actions) expect(button(name).disabled).toBe(true);
     fireEvent.click(button("순서 저장"));
     await screen.findByText("템플릿 순서를 저장했습니다.");
@@ -96,7 +105,7 @@ describe("system template preview regeneration", () => {
     fireEvent.click(all);
     expect(button("선택 프리뷰 재생성 (3개)").disabled).toBe(false);
     fireEvent.click(all);
-    expect(button("선택 프리뷰 재생성 (0개)").disabled).toBe(true);
+    expect(button("전체 프리뷰 재생성").disabled).toBe(false);
     fireEvent.click(checkbox("a 선택"));
     fireEvent.click(checkbox("c 선택"));
     expect(all.indeterminate).toBe(true);
