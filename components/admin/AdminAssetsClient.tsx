@@ -1031,7 +1031,7 @@ export default function AdminAssetsClient({ initialData }: {
 
   return (
     <main className="grid h-[100dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-tt-surface-faint text-tt-ink [--color-error-container:#fff1f2]">
-      <header className="flex min-h-12 items-center justify-between gap-4 border-b border-tt-line bg-white px-4 shadow-[0_1px_0_rgba(0,0,0,0.03)]">
+      <header className="flex min-h-12 items-center justify-between gap-4 border-b border-tt-line bg-white px-4 lg:h-14">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/admin" onClick={(event) => {
             if (isSavingAsset || blockBubbleWorkspaceChange()) { event.preventDefault(); return; }
@@ -1043,7 +1043,7 @@ export default function AdminAssetsClient({ initialData }: {
         </div>
         <div className="flex items-center gap-2">
           {isSavingAsset ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-info-container)] px-3 py-1.5 text-xs font-black text-[var(--color-info-strong)]"><LoaderCircle size={13} className="animate-spin" /> 저장 중</span> : null}
-          {notice ? <span role="status" aria-live="polite" className="max-h-24 max-w-[42vw] overflow-auto break-all rounded-xl border border-[var(--color-outline-variant)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-on-surface-variant)]">{notice}<button type="button" aria-label="알림 닫기" className="ml-2" onClick={() => setNotice(null)}>×</button></span> : null}
+          {notice ? <span role="status" aria-live="polite" className="max-h-24 max-w-[42vw] overflow-auto break-all rounded-xl border border-[var(--color-outline-variant)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-on-surface-variant)] lg:max-h-12">{notice}<button type="button" aria-label="알림 닫기" className="ml-2" onClick={() => setNotice(null)}>×</button></span> : null}
         </div>
       </header>
 
