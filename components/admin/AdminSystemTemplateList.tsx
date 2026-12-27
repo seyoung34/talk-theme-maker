@@ -37,6 +37,7 @@ export default function AdminSystemTemplateList() {
   const [isSavingOrder, setIsSavingOrder] = useState(false);
   const savingOrderRef = useRef(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
   const [regenerateProgress, setRegenerateProgress] = useState<RegenerateProgress | null>(null);
@@ -46,9 +47,9 @@ export default function AdminSystemTemplateList() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const loadTemplates = async (): Promise<boolean> => {
+  const loadTemplates = async ({ silent = false } = {}): Promise<boolean> => {
     try {
-      setIsLoading(true);
+      if (!silent) setIsLoading(true);
       setError(null);
       const items = await systemTemplateRepository.list();
       setTemplates(items);
@@ -60,7 +61,7 @@ export default function AdminSystemTemplateList() {
       setError("시스템 템플릿을 불러오지 못했습니다.");
       return false;
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
@@ -75,6 +76,8 @@ export default function AdminSystemTemplateList() {
   }, [notice]);
 
   const bundles = useMemo(() => createBundles(templates, uploadPreviewUrls), [templates, uploadPreviewUrls]);
+  const checkedBundles = bundles.filter((bundle) => checkedIds.has(bundle.id));
+  const allChecked = bundles.length > 0 && checkedBundles.length === bundles.length;
   const selectedBundle = bundles.find((bundle) => bundle.id === selectedBundleId) ?? null;
 
   const moveBundle = (index: number, delta: number) => {
@@ -139,20 +142,26 @@ export default function AdminSystemTemplateList() {
     router.push("/admin/edit");
   };
 
-  /** `retryTargets`가 있으면 그 대상만, 없으면 저장된 모든 variant를 다시 만든다. */
-  const regeneratePreviews = async (retryTargets?: RegenerateTarget[]) => {
-    if (isRegenerating) return;
+  const regenerationDisabled = isLoading || isRegenerating || orderChanged || isSavingOrder;
+
+  const regenerateBundles = (items: SystemTemplateBundle[]) =>
+    regeneratePreviews(items.flatMap((bundle) => Object.values(bundle.variants)).map(previewTarget));
+
+  const regeneratePreviews = async (requestedTargets?: RegenerateTarget[]) => {
+    if (regenerationDisabled) return;
     try {
       setIsRegenerating(true);
       setError(null);
       setNotice(null);
-      const targets = retryTargets ?? (await systemTemplateRepository.list())
-        .map((template) => ({ id: template.id, title: `${template.title} (${platformLabel(template.platform)})` }));
-      setRegenerateFailures([]);
+      const targets = requestedTargets ?? (await systemTemplateRepository.list()).map(previewTarget);
+      const targetIds = new Set(targets.map((target) => target.id));
+      setRegenerateFailures((previous) => requestedTargets
+        ? previous.filter(({ target }) => !targetIds.has(target.id))
+        : []);
       const result = await regenerateSystemTemplatePreviews(targets, (id) => systemTemplateRepository.regeneratePreviewMetadata(id), setRegenerateProgress);
       // loadTemplates가 setError(null)로 시작하므로 안내는 목록을 다시 불러온 뒤에 띄운다.
-      await loadTemplates();
-      setRegenerateFailures(result.failures);
+      await loadTemplates({ silent: true });
+      setRegenerateFailures((remaining) => [...remaining, ...result.failures]);
       if (result.failures.length === 0) setNotice(`프리뷰 메타를 ${result.done}개 재생성했습니다.`);
     } catch (regenerateError) {
       console.error(regenerateError);
@@ -253,24 +262,45 @@ export default function AdminSystemTemplateList() {
         title="시스템 템플릿"
         actions={(
           <>
-            <button type="button" className={secondaryButtonClassName} onClick={() => void loadTemplates()} disabled={isLoading}>
+            <button type="button" className={secondaryButtonClassName} onClick={() => void loadTemplates()} disabled={isLoading || isRegenerating}>
               <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} aria-hidden="true" />
               새로고침
             </button>
-            <button
-              type="button"
-              className={secondaryButtonClassName}
-              onClick={() => setIsRegenerateConfirmOpen(true)}
-              disabled={isRegenerating || isLoading}
-            >
-              <RefreshCw className={`size-4 ${isRegenerating ? "animate-spin" : ""}`} aria-hidden="true" />
-              {isRegenerating ? "재생성 중" : "프리뷰 재생성"}
-            </button>
             <AdminCreateRoleTemplate />
-            <button type="button" className={secondaryButtonClassName} onClick={() => void saveOrder()} disabled={!orderChanged || isSavingOrder}>순서 저장</button>
+            <button type="button" className={secondaryButtonClassName} onClick={() => void saveOrder()} disabled={!orderChanged || isSavingOrder || isRegenerating}>순서 저장</button>
           </>
         )}
       />
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex min-h-6 items-center gap-2 text-sm font-semibold">
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--color-info)]"
+            checked={allChecked}
+            ref={(input) => { if (input) input.indeterminate = checkedBundles.length > 0 && !allChecked; }}
+            disabled={isLoading || isRegenerating || !bundles.length}
+            onChange={() => setCheckedIds(new Set(allChecked ? [] : bundles.map((bundle) => bundle.id)))}
+          />
+          전체 선택
+        </label>
+        <button
+          type="button"
+          className={secondaryButtonClassName}
+          disabled={regenerationDisabled || !checkedBundles.length}
+          onClick={() => void regenerateBundles(checkedBundles)}
+        >
+          선택 프리뷰 재생성 ({checkedBundles.length}개)
+        </button>
+        <button
+          type="button"
+          className={secondaryButtonClassName}
+          disabled={regenerationDisabled}
+          onClick={() => setIsRegenerateConfirmOpen(true)}
+        >
+          전체 프리뷰 재생성
+        </button>
+      </div>
+      {orderChanged ? <p className="text-sm text-[var(--color-on-surface-variant)]">프리뷰를 재생성하려면 먼저 순서를 저장하세요.</p> : null}
       <RegeneratePreviewsConfirmDialog
         open={isRegenerateConfirmOpen}
         onOpenChange={setIsRegenerateConfirmOpen}
@@ -293,7 +323,7 @@ export default function AdminSystemTemplateList() {
           <ul className="grid list-disc gap-1 pl-5 text-xs font-semibold">
             {regenerateFailures.map((failure) => <li key={failure.target.id} className="break-all">{failure.target.title}: {failure.reason}</li>)}
           </ul>
-          <button type="button" className={`${secondaryButtonClassName} w-fit`} onClick={() => void regeneratePreviews(regenerateFailures.map((failure) => failure.target))}>
+          <button type="button" className={`${secondaryButtonClassName} w-fit`} disabled={regenerationDisabled} onClick={() => void regeneratePreviews(regenerateFailures.map((failure) => failure.target))}>
             실패분만 다시 시도
           </button>
         </div>
@@ -309,10 +339,35 @@ export default function AdminSystemTemplateList() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {bundles.map((bundle, index) => (
             <div key={bundle.id} className="grid gap-2">
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <label className="inline-flex min-h-6 min-w-6 items-center gap-1.5 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[var(--color-info)]"
+                    aria-label={`${bundle.title} 선택`}
+                    checked={checkedIds.has(bundle.id)}
+                    disabled={isRegenerating}
+                    onChange={(event) => {
+                      const next = new Set(checkedIds);
+                      if (event.currentTarget.checked) next.add(bundle.id);
+                      else next.delete(bundle.id);
+                      setCheckedIds(next);
+                    }}
+                  />
+                  선택
+                </label>
                 {isDefaultSystemTemplate(bundle.tags) ? <span>기본 템플릿 · 최상단 고정</span> : null}
-                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 위로 이동`} disabled={isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === 0 || isDefaultSystemTemplate(bundles[index - 1].tags)} onClick={() => moveBundle(index, -1)}>↑</button>
-                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 아래로 이동`} disabled={isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === bundles.length - 1} onClick={() => moveBundle(index, 1)}>↓</button>
+                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 위로 이동`} disabled={isRegenerating || isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === 0 || isDefaultSystemTemplate(bundles[index - 1].tags)} onClick={() => moveBundle(index, -1)}>↑</button>
+                <button type="button" className={secondaryButtonClassName} aria-label={`${bundle.title} 아래로 이동`} disabled={isRegenerating || isSavingOrder || isDefaultSystemTemplate(bundle.tags) || index === bundles.length - 1} onClick={() => moveBundle(index, 1)}>↓</button>
+                <button
+                  type="button"
+                  className={`${secondaryButtonClassName} ml-auto`}
+                  aria-label={`${bundle.title} 프리뷰 재생성`}
+                  disabled={regenerationDisabled}
+                  onClick={() => void regenerateBundles([bundle])}
+                >
+                  프리뷰 재생성
+                </button>
               </div>
               <SystemTemplateCard bundle={bundle} onOpen={setSelectedBundleId} />
             </div>
@@ -924,6 +979,10 @@ function createBundles(templates: SystemTemplateSummary[], uploadPreviewUrls: Si
         updatedAt: bundle.updatedAt,
       };
     });
+}
+
+function previewTarget(template: SystemTemplateSummary): RegenerateTarget {
+  return { id: template.id, title: `${template.title} (${platformLabel(template.platform)})` };
 }
 
 function platformLabel(platform: ThemePlatform) {
