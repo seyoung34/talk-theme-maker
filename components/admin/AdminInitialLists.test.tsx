@@ -12,6 +12,16 @@ beforeEach(() => {
 });
 
 describe("server initial lists", () => {
+  it("공지 삭제를 확인한 경우에만 DELETE를 보낸다", async () => {
+    const notice = { id: "one", title: "안내", body: "본문", category: "etc" as const, pinned: false, publishedAt: null, createdAt: "", updatedAt: "" };
+    vi.stubGlobal("confirm", vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
+    render(<AdminNoticesClient initialData={{ ok: true, value: [notice] }} />);
+    fireEvent.click(screen.getByText("삭제"));
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("삭제"));
+    expect(fetch).toHaveBeenCalledWith("/api/admin/notices/one", { method: "DELETE" });
+    await waitFor(() => expect(screen.queryByText("삭제")).toBeNull());
+  });
   it("공지 초깃값 뒤 최초 API를 생략하고 명시적 새로고침은 유지한다", async () => {
     render(<StrictMode><AdminNoticesClient initialData={{ ok: true, value: [] }} /></StrictMode>);
     expect(fetch).not.toHaveBeenCalled();

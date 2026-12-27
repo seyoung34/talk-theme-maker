@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminInquiriesClient from "./AdminInquiriesClient";
 import { StrictMode } from "react";
@@ -50,6 +50,39 @@ describe("AdminInquiriesClient shell badge refresh", () => {
     await screen.findByPlaceholderText("답변 내용");
   }
 
+  it("문의마다 초안을 유지하고 빈 답변은 보내지 않는다", async () => {
+    const other = { ...inquiry, id: "inq-2", title: "다른 문의" };
+    render(<AdminInquiriesClient initialData={{ ok: true, value: [inquiry, other] as Inquiry[] }} />);
+    fireEvent.click(screen.getByText(inquiry.title));
+    fireEvent.change(await screen.findByPlaceholderText("답변 내용"), { target: { value: "첫 초안" } });
+    fireEvent.click(screen.getByText("목록으로"));
+    vi.mocked(fetch).mockResolvedValueOnce(json({ inquiry: other }));
+    fireEvent.click(screen.getByText(other.title));
+    expect(await screen.findByPlaceholderText("답변 내용")).toHaveValue("");
+    expect(screen.getByText("답변 등록")).toBeDisabled();
+    fireEvent.click(screen.getByText("목록으로"));
+    fireEvent.click(screen.getByText(inquiry.title));
+    expect(await screen.findByPlaceholderText("답변 내용")).toHaveValue("첫 초안");
+  });
+
+  it("알림에서 바로 연 대화의 조회 오류를 표시한다", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(json({ error: "대화 조회 실패" }, 500));
+    render(<AdminInquiriesClient initialId="inq-1" initialData={{ ok: true, value: [] }} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("대화 조회 실패");
+    expect(screen.queryByPlaceholderText("답변 내용")).toBeNull();
+  });
+
+  it("이전 필터의 느린 응답을 버린다", async () => {
+    let resolve!: (response: Response) => void;
+    vi.mocked(fetch).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    render(<AdminInquiriesClient initialData={{ ok: true, value: [] }} />);
+    fireEvent.click(screen.getByText("답변 완료"));
+    fireEvent.click(screen.getByText("전체"));
+    await screen.findByText(inquiry.title);
+    await act(async () => resolve(json({ inquiries: [] })));
+    expect(screen.getByText(inquiry.title)).toBeTruthy();
+  });
+
   it("첫 진입에서는 layout을 다시 받지 않는다", async () => {
     render(<AdminInquiriesClient />);
     await screen.findByText("테마가 적용되지 않아요");
@@ -88,7 +121,7 @@ describe("AdminInquiriesClient shell badge refresh", () => {
 
   it("상태를 바꾸면 사이드바 배지를 다시 센다", async () => {
     await openInquiry();
-    fireEvent.click(screen.getByRole("button", { name: /종료으로/ }));
+    fireEvent.click(screen.getByRole("button", { name: /종료로/ }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
@@ -107,7 +140,7 @@ describe("AdminInquiriesClient shell badge refresh", () => {
       return json({ error: "실패" }, 500);
     });
     await openInquiry();
-    fireEvent.click(screen.getByRole("button", { name: /종료으로/ }));
+    fireEvent.click(screen.getByRole("button", { name: /종료로/ }));
     await screen.findByText("실패");
     expect(refresh).not.toHaveBeenCalled();
   });

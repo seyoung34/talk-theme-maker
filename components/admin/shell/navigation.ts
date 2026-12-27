@@ -16,6 +16,9 @@ export type AdminConsoleIcon =
   | "inquiries"
   | "promotions"
   | "analytics"
+  | "aiTemplates"
+  | "aiUsage"
+  | "history"
   | "exports";
 
 export type AdminConsoleNavItem = {
@@ -36,7 +39,7 @@ export const adminConsoleNavGroups: AdminConsoleNavGroup[] = [
     label: "콘텐츠",
     items: [
       { href: "/admin/templates", label: "시스템 템플릿", icon: "templates" },
-      { href: "/admin/ai-templates", label: "AI 템플릿", icon: "templates" },
+      { href: "/admin/ai-templates", label: "AI 템플릿", icon: "aiTemplates" },
       { href: "/admin/assets", label: "에셋", icon: "assets" },
       { href: "/admin/notices", label: "공지", icon: "notices" },
     ],
@@ -52,9 +55,9 @@ export const adminConsoleNavGroups: AdminConsoleNavGroup[] = [
     label: "성과",
     items: [
       { href: "/admin/analytics", label: "분석", icon: "analytics" },
-      { href: "/admin/ai", label: "AI 사용량", icon: "exports" },
+      { href: "/admin/ai", label: "AI 사용량", icon: "aiUsage" },
       { href: "/admin/exports", label: "Export 진단", icon: "exports", badge: "staleExports" },
-      { href: "/admin/export-history", label: "최근 Export", icon: "exports" },
+      { href: "/admin/export-history", label: "최근 Export", icon: "history" },
     ],
   },
 ];

@@ -8,6 +8,9 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   ExternalLink,
   Activity,
+  Sparkles,
+  Gauge,
+  History,
   Gift,
   Images,
   LayoutDashboard,
@@ -43,6 +46,9 @@ const icons: Record<AdminConsoleIcon, LucideIcon> = {
   promotions: Gift,
   analytics: TrendingUp,
   exports: Activity,
+  aiTemplates: Sparkles,
+  aiUsage: Gauge,
+  history: History,
 };
 
 const collapsedStorageKey = "talktheme:admin-sidebar-collapsed:v1";
@@ -107,6 +113,7 @@ function ShellFrame({ badges, children }: AdminConsoleShellProps) {
 
   return (
     <div
+      data-admin-console=""
       className="min-h-[100dvh] bg-[var(--color-background)] text-[var(--color-on-background)] lg:pl-[var(--admin-nav-width)]"
       style={{ "--admin-nav-width": isRail ? "64px" : "232px" } as React.CSSProperties}
     >

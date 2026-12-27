@@ -17,7 +17,8 @@ beforeEach(() => {
 });
 
 it.each([
-  ["/admin/inquiries", InquiriesPage], ["/admin/notices", NoticesPage], ["/admin/analytics", AnalyticsPage],
+  ["/admin/inquiries", () => InquiriesPage({ searchParams: Promise.resolve({}) })],
+  ["/admin/inquiries?id=one", () => InquiriesPage({ searchParams: Promise.resolve({ id: "one" }) })], ["/admin/notices", NoticesPage], ["/admin/analytics", AnalyticsPage],
   ["/admin/promotions", PromotionsPage], ["/admin/assets", AssetsPage],
 ])("%s authorizes before any initial service-role read", async (path, page) => {
   await expect(page()).rejects.toThrow("unauthorized");

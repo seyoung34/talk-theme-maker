@@ -78,7 +78,8 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
     }
   };
 
-  const remove = async (id: string) => {
+  const remove = async (id: string, title: string) => {
+    if (!window.confirm(`‘${title}’ 공지를 삭제할까요? 삭제 후에는 복구할 수 없습니다.`)) return;
     setDeletingId(id);
     try {
       const response = await fetch(`/api/admin/notices/${id}`, { method: "DELETE" });
@@ -246,7 +247,7 @@ export default function AdminNoticesClient({ initialData }: { initialData?: Admi
                     </button>
                     <button
                       type="button"
-                      onClick={() => void remove(notice.id)}
+                      onClick={() => void remove(notice.id, notice.title)}
                       disabled={deletingId === notice.id}
                       className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#f3d3d0] px-3 text-xs font-bold text-[#c0392b] transition hover:bg-[#fff1f0] disabled:opacity-60"
                     >
