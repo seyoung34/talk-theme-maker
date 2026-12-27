@@ -16,7 +16,7 @@ export async function checkAiConsent(ownerRef: string): Promise<boolean> {
 
 export function aiConsentRequiredResponse() {
   return NextResponse.json(
-    { error: "AI 생성 전에 사진·문장 전송과 권리 보유에 대한 동의가 필요합니다.", code: AI_CONSENT_REQUIRED },
+    { error: "AI 생성 전에 사진·문장 전송과 보관에 대한 동의가 필요합니다.", code: AI_CONSENT_REQUIRED },
     { status: 403, headers: { "Cache-Control": "no-store" } },
   );
 }

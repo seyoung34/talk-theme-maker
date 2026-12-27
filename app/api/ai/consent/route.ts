@@ -25,9 +25,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const access = await requireAiPilotAccess();
   if (!access.ok) return access.response;
-  const body = (await request.json().catch(() => null)) as { transfer?: unknown; rights?: unknown; version?: unknown } | null;
-  if (!body || body.transfer !== true || body.rights !== true || body.version !== aiGenerationConsentVersion) {
-    return NextResponse.json({ error: "동의 항목을 모두 확인해 주세요." }, { status: 400, headers: noStore });
+  const body = (await request.json().catch(() => null)) as { transfer?: unknown; version?: unknown } | null;
+  if (!body || body.transfer !== true || body.version !== aiGenerationConsentVersion) {
+    return NextResponse.json({ error: "사진·문장 전송과 보관에 대한 동의를 확인해 주세요." }, { status: 400, headers: noStore });
   }
   if (access.ownerRef === "dev-preview") {
     return NextResponse.json({ consented: true, version: aiGenerationConsentVersion }, { headers: noStore });

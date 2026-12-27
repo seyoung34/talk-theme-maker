@@ -81,6 +81,8 @@ describe("LoginClient email signup consent failure", () => {
     const all = screen.getByRole("checkbox", { name: "모두 동의" });
     const items = screen.getAllByRole("checkbox", { name: /필수/ });
     expect(items).toHaveLength(4);
+    expect(screen.getByLabelText(/외부 AI 제공자.*보관되는 것에 동의합니다/)).toBeInTheDocument();
+    expect(screen.queryByText(/사진 속 인물|자료 사용 권리/)).toBeNull();
     fireEvent.click(all);
     for (const item of items) expect(item).toBeChecked();
     fireEvent.click(all);

@@ -435,7 +435,7 @@ export default function LoginClient() {
       />
       <PolicyConsentCheck
         id="accept-ai" checked={hasAcceptedAi} onChange={setHasAcceptedAi}
-        label="입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의하며, 사진 속 인물의 동의와 자료 사용 권리를 확인합니다."
+        label="입력한 사진과 문장이 TalkTheme 서버와 외부 AI 제공자에게 전송되고 생성·품질 확인·문의 대응에 필요한 기간 보관되는 것에 동의합니다."
       />
       <p className="pl-7 tt-caption leading-5 text-[var(--tt-ink-soft)]">
         동의한 정책 버전{retrying && <>(만 14세 확인 <span className="tt-code">{minimumAgeConfirmationVersion}</span>)</>}과 시각은 계정에 기록됩니다.
