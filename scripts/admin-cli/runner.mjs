@@ -32,7 +32,12 @@ export function config(options) {
   const names = ["TALKTHEME_ADMIN_EMAIL", "TALKTHEME_ADMIN_PASSWORD"];
   const admin = selected(".env.admin.local", names);
   const [email, password] = names.map((k) => process.env[k] ?? admin[k]);
-  if (!email && !password && !options.apply && options.command === "import")
+  if (
+    !email &&
+    !password &&
+    !options.apply &&
+    ["import", "upsert"].includes(options.command)
+  )
     return null;
   check(
     url && key && email && password,
@@ -59,6 +64,7 @@ export async function bundle({ url, key }) {
   return result.outputFiles[0].text;
 }
 export async function run(settings, work) {
+  delete process.env.DEBUG;
   const { chromium } = await import("@playwright/test");
   const { origin, ref, email, password } = settings;
   const script = await bundle(settings);

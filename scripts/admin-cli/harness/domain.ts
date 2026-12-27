@@ -8,3 +8,6 @@ export {
   bubbleAdjustmentToSpec,
   inferAdminAssetKind,
 } from "@/lib/theme/adminAssetDomain";
+export { validateTemplateName } from "@/lib/theme/templateName";
+export { getThemeSlots } from "@/lib/theme/templates";
+export { isRoleDraftFresh, computeVariantSig } from "@/lib/theme/role/systemStore/signature";

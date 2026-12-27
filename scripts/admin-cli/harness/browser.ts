@@ -109,3 +109,4 @@ export async function write({
   if (!publication) throw Error();
   return report(await publication);
 }
+export * from "./templates";

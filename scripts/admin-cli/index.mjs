@@ -18,6 +18,8 @@ import {
 } from "./core.mjs";
 import { config, run } from "./runner.mjs";
 import { resumeJournal } from "./journal.mjs";
+import { templateArgs, prepare, execute } from "./templates.mjs";
+delete process.env.DEBUG;
 
 const argv = process.argv.slice(2);
 function print(value) {
@@ -163,11 +165,28 @@ async function processItems(options, items, ref, call) {
   );
 }
 async function main() {
-  check(
-    !process.env.DEBUG?.includes("pw:"),
-    "disable Playwright DEBUG logging",
-    3,
-  );
+  if (["template", "restore"].includes(argv[0])) {
+    const options = templateArgs(argv);
+    const input = await prepare(options);
+    const settings = config(options);
+    if (!settings) return execute(options, input);
+    return run(settings, async (call, account) => {
+      check(account.admin, "admin role required", 3);
+      if (!options.apply) return execute(options, input, call, account.ref);
+      console.error(account.origin, account.ref, account.email);
+      return withJournal(options, account.ref, [], async (journal) => {
+        try {
+          const report = await execute(options, input, call, account.ref, journal);
+          if (report.results.some(item=>item.error)) process.exitCode=2;
+          return report;
+        } catch(error) {
+          process.exitCode=error?.cliCode??2;
+          return {runId:journal.runId,ref:account.ref,command:options.command,apply:true,
+            error:error?.cliCode?error.message:"template operation failed"};
+        }
+      });
+    });
+  }
   const options = args(argv);
   let items;
   if (options.command === "import")
