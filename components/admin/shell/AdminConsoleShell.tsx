@@ -22,6 +22,7 @@ import {
   PanelLeftOpen,
   TrendingUp,
   UserRound,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -43,6 +44,7 @@ const icons: Record<AdminConsoleIcon, LucideIcon> = {
   assets: Images,
   notices: Megaphone,
   inquiries: MessageSquare,
+  customers: Users,
   promotions: Gift,
   analytics: TrendingUp,
   exports: Activity,
