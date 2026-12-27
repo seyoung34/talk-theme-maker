@@ -400,3 +400,132 @@ it("keeps omitted tags undefined and rejects unknown color or platform keys", as
     load({ platforms: { ...m.platforms, andriod: {} } }),
   ).rejects.toThrow("unknown platform");
 });
+it("uploads shared roles as one file so both variants open without differences", async () => {
+  const m = JSON.parse(
+    readFileSync(path.join(directory, "manifests/basic-dark.json")),
+  );
+  for (const platform of ["android", "ios"])
+    m.platforms[platform].dir = path.resolve(
+      "public/template-assets/basic",
+      platform,
+    );
+  const file = path.join(temp(), "m.json");
+  writeFileSync(file, JSON.stringify(m));
+  const input = await templateManifest(file);
+  const [android, ios] = input.variants;
+  expect(android.files.filter((f) => f.name.endsWith(".9.png"))).toEqual([]);
+  for (const role of ["me_1", "me_2", "you_1", "you_2"]) {
+    const [a, i] = ["android", "ios"].map((p) => p + "-bubble-" + role.replace("_", "-"));
+    const pick = (v, slot) => v.files.find((f) => f.slot === slot);
+    expect(pick(android, a).name).toBe(pick(ios, i).name);
+    expect(pick(android, a).sha).toBe(pick(ios, i).sha);
+    expect(ios.bubbleEdits.geometry[i]).toEqual(android.bubbleEdits.geometry[a]);
+    expect(ios.bubbleEdits.markers[i]).toEqual(android.bubbleEdits.markers[a]);
+  }
+  const report = await execute(templateArgs(["template", "upsert", file]), input);
+  expect(report.results[0].plan.roleMerge).toEqual({
+    different: [],
+    needsResize: [],
+  });
+  // --only로 한쪽만 다시 저장해도 같은 파일명·값이어야 한다.
+  expect((await templateManifest(file, "ios")).variants).toEqual([ios]);
+});
+it("reset also clears slots that reuse a removed upload", () => {
+  const me = "android-bubble-me-1",
+    you = "android-bubble-you-1";
+  const upload = me + ":upload:1";
+  const row = {
+    platform: "android",
+    upload_refs: { [me]: [{ id: upload }] },
+    candidate_selections: { [me]: upload, [you]: upload },
+    bubble_edits: {
+      flipX: { [you]: true },
+      geometry: { [me]: 1, [you]: 1 },
+    },
+  };
+  const cleared = {
+    candidate_selections: {},
+    bubble_edits: { flipX: {}, geometry: {} },
+  };
+  expect(resetDiff(row, [me]).patch).toMatchObject(cleared);
+  // 원본만 이미 지워진 상태에서 다시 실행해도 정리한다.
+  const dangling = {
+    ...row,
+    upload_refs: {},
+    candidate_selections: { [you]: upload },
+  };
+  expect(resetDiff(dangling, [me]).patch).toMatchObject(cleared);
+  expect(resetDiff(row, [you]).patch.upload_refs).toBeUndefined();
+});
+it("keeps each platform's bubble art and coordinates when sizes differ", async () => {
+  const m = JSON.parse(
+    readFileSync(path.join(directory, "manifests/basic-dark.json")),
+  );
+  const { mkdirSync } = await import("node:fs");
+  const draw = (platform, name, size) =>
+    sharp({
+      create: {
+        width: size,
+        height: size,
+        channels: 4,
+        background: "white",
+      },
+    })
+      .png()
+      .toFile(path.join(m.platforms[platform].dir, name));
+  for (const platform of ["android", "ios"]) {
+    m.platforms[platform].dir = path.join(temp(), platform);
+    mkdirSync(m.platforms[platform].dir);
+  }
+  const me = "android-bubble-me-1";
+  const range = { start: 5, end: 10 };
+  m.platforms.android.markers = {
+    [me]: { top: range, bottom: range, left: range, right: range },
+  };
+  await draw("android", "theme_chatroom_bubble_me_01_image.png", 20);
+  await draw("ios", "chatroomBubbleSend01.png", 30);
+  await draw("android", "icon.png", 20);
+  await draw("ios", "commonIcoTheme.png", 30);
+  const file = path.join(temp(), "m.json");
+  writeFileSync(file, JSON.stringify(m));
+  const [android, ios] = (await templateManifest(file)).variants;
+  const pick = (v, part) => v.files.find((f) => f.slot.includes(part));
+  const width = (f) => Buffer.from(f.base64, "base64").readUInt32BE(16);
+  expect(width(pick(android, "bubble"))).toBe(20);
+  expect(width(pick(ios, "bubble"))).toBe(30);
+  expect(android.bubbleEdits.markers[me].top).toEqual(range);
+  expect(ios.bubbleEdits.geometry).toEqual({});
+  expect(ios.bubbleEdits.markers).toEqual({});
+  // 말풍선이 아닌 역할은 여전히 큰 쪽 한 장을 함께 쓴다.
+  expect(width(pick(android, "theme-icon"))).toBe(30);
+  expect(pick(android, "theme-icon").sha).toBe(pick(ios, "theme-icon").sha);
+});
+it("reset keeps another slot's own upload, bubble edits and body style", () => {
+  const me = "android-bubble-me-1",
+    you1 = "android-bubble-you-1",
+    you2 = "android-bubble-you-2";
+  const shared = me + ":upload:1",
+    own = you2 + ":upload:2";
+  const { patch } = resetDiff(
+    {
+      platform: "android",
+      upload_refs: { [me]: [{ id: shared }], [you2]: [{ id: own }] },
+      candidate_selections: { [me]: shared, [you1]: shared, [you2]: own },
+      bubble_edits: {
+        flipX: { [you1]: true, [you2]: true },
+        geometry: { [you1]: 1, [you2]: 2 },
+        bodyStyle: { bubble_you_1: "a", bubble_you_2: "b" },
+      },
+    },
+    [me],
+  );
+  expect(patch).toEqual({
+    upload_refs: { [you2]: [{ id: own }] },
+    candidate_selections: { [you2]: own },
+    bubble_edits: {
+      flipX: { [you2]: true },
+      geometry: { [you2]: 2 },
+      bodyStyle: { bubble_you_2: "b" },
+    },
+  });
+});

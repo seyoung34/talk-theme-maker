@@ -115,14 +115,31 @@ function summary({ bundle: b, variants }, detail = false) {
 export function resetDiff(row, ids) {
   const patch = {},
     removed = {};
+  // "같은 말풍선 적용"은 원본 슬롯의 업로드를 가리키기만 한다. 원본을 지우면 그 슬롯의 선택과
+  // 반전·좌표도 함께 지워야 기본 이미지에 남은 반전이 적용되지 않는다.
+  const gone = ids.flatMap((s) => (row.upload_refs?.[s] ?? []).map((r) => r.id));
+  const dependents = keys(row.candidate_selections).filter((slot) => {
+    const picked = row.candidate_selections[slot];
+    return (
+      !ids.includes(slot) &&
+      !row.upload_refs?.[slot]?.some((r) => r.id === picked) &&
+      (gone.includes(picked) ||
+        ids.some(
+          (s) =>
+            String(picked).startsWith(s + ":") &&
+            String(picked) !== s + ":base",
+        ))
+    );
+  });
+  const targets = [...ids, ...dependents];
   const roles = domain
     .getThemeSlots(row.platform)
-    .filter((s) => ids.includes(s.id))
+    .filter((s) => targets.includes(s.id))
     .map((s) => s.role);
   function omit(map, key) {
     const matches = keys(map).filter(
       (s) =>
-        ids.includes(s) ||
+        (key === "upload_refs" ? ids : targets).includes(s) ||
         (key === "bubble_edits.bodyStyle" && roles.includes(s)),
     );
     if (!matches.length) return map;
@@ -276,6 +293,62 @@ function planVariant(v, current) {
     },
   };
 }
+// 편집 화면이 두 variant를 함께 열 때 안내하는 항목을 미리 보여 준다(dry-run 확인용).
+function roleMerge(variants) {
+  if (variants.length !== 2) return undefined;
+  const [android, ios] = variants.map((v) => {
+    const refs = {},
+      selections = {};
+    for (const f of v.files) {
+      const bytes = Buffer.from(f.base64, "base64");
+      refs[f.slot] = [
+        {
+          id: v.platform + ":" + f.slot,
+          fileName: f.name,
+          mimeType: "image/png",
+          size: bytes.length,
+          catalogMetadata: {
+            width: bytes.readUInt32BE(16),
+            height: bytes.readUInt32BE(20),
+          },
+        },
+      ];
+      selections[f.slot] = refs[f.slot][0].id;
+    }
+    return {
+      platform: v.platform,
+      view: domain.systemVariantToThemeDraft(
+        {
+          platform: v.platform,
+          baseTemplateId: "basic",
+          overrides: {
+            colors: v.colors,
+            candidateSelections: selections,
+            uploadRefs: refs,
+            bubbleEdits: {
+              geometry: {},
+              markers: {},
+              insets: {},
+              stretch: {},
+              ...v.bubbleEdits,
+            },
+          },
+        },
+        {},
+      ),
+    };
+  });
+  const results = [
+    [android, ios],
+    [ios, android],
+  ].map(([active, other]) =>
+    domain.mergeSystemVariantViews({ templateId: "basic", active, other }),
+  );
+  const roles = (key) => [
+    ...new Set(results.flatMap((r) => r[key].map((e) => e.role))),
+  ];
+  return { different: roles("conflicts"), needsResize: roles("needsResize") };
+}
 async function upsert(o, input, current, call, record, result) {
   const { title, tags = current?.bundle.tags ?? [] } = input;
   const plan = {
@@ -286,6 +359,7 @@ async function upsert(o, input, current, call, record, result) {
       : current
         ? "update"
         : "create",
+    roleMerge: roleMerge(input.variants),
     variants: input.variants.map((v) => planVariant(v, current)),
   };
   if (
