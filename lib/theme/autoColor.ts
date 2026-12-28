@@ -1,5 +1,5 @@
 import type { ImageColorPalette } from "@/lib/theme/colorPalette";
-import { adjustThemeColor, ensureThemeColorContrast, ensureThemeHueContrast, mixThemeColors, mutedThemeForeground, parseThemeColor, readableThemeForeground, readableThemeForegroundOn, themeColorRgbHex, withThemeColorAlpha } from "@/lib/theme/color";
+import { adjustThemeColor, ensureThemeColorContrast, ensureThemeHueContrast, mixThemeColors, mutedThemeForeground, parseThemeColor, readableThemeForeground, readableThemeForegroundOn, themeColorContrast, themeColorRgbHex, withThemeColorAlpha } from "@/lib/theme/color";
 import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
 import type { ThemeAssetSlot, ThemeAutoColorRecipe } from "@/lib/theme/templates";
 
@@ -71,7 +71,9 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
   const accent = ensureThemeColorContrast(accentSeed, secondary, 3);
   const text = (surface: string) => seeds?.ink ? readableThemeForegroundOn([surface], seeds.ink) : readableThemeForeground(surface);
   const foreground = text(background);
-  const muted = mutedThemeForeground(background, 3, foreground);
+  // ink로 고른 글자색은 기본 글자색보다 옅어서 같은 비율로 섞으면 설명 글자가 흐려진다. ink가 없을 때의 대비를 목표로 삼는다.
+  const mutedRatio = seeds?.ink ? Math.min(themeColorContrast(mutedThemeForeground(background), background), themeColorContrast(foreground, background)) : 3;
+  const muted = mutedThemeForeground(background, mutedRatio, foreground);
   const headerForeground = text(header);
   const accentSurface = mixThemeColors(secondary, accent, 0.13);
 
@@ -141,8 +143,8 @@ export type BubbleTextPaletteContext = {
 };
 
 export function buildBubbleTextRecommendations(slots: ThemeAssetSlot[], context: BubbleTextPaletteContext) {
-  const meSurface = context.mePalette?.average ?? themeColorRgbHex(context.myBubbleSurface, "#E4E6E9");
-  const youSurface = context.youPalette?.average ?? themeColorRgbHex(context.friendBubbleSurface, "#FFFFFF");
+  const meSurface = context.mePalette?.textSurface ?? context.mePalette?.average ?? themeColorRgbHex(context.myBubbleSurface, "#E4E6E9");
+  const youSurface = context.youPalette?.textSurface ?? context.youPalette?.average ?? themeColorRgbHex(context.friendBubbleSurface, "#FFFFFF");
   const values: Partial<Record<ThemeAutoColorRecipe, string>> = {
     "bubble-me-text": readableThemeForeground(meSurface),
     "bubble-you-text": readableThemeForeground(youSurface),

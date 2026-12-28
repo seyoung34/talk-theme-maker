@@ -1,11 +1,13 @@
-import { findBestFile } from "@/components/preview/previewResourceUtils";
+import { findBestFile, getThemeFileSourceName } from "@/components/preview/previewResourceUtils";
+import { slotEditFromRole } from "@/components/project/projectImporterHelpers";
 import { autoMainPaletteCandidateId, buildBubbleTextRecommendations, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
 import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
-import { extractThemeImagePalette, type ImageColorPalette } from "@/lib/theme/colorPalette";
+import { extractThemeImagePalette, type BubbleTextSource, type ImageColorPalette } from "@/lib/theme/colorPalette";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { normalizeLegacyColorOverrides } from "@/lib/theme/project/legacyOverrides";
 import { getInheritedColorSourceSlot, getResolvedColor, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
+import type { UserTemplateBubbleEdits } from "@/lib/theme/userTemplates";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeMode } from "@/lib/theme/themeMode";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
@@ -110,6 +112,8 @@ type StoredThemeColors = {
   uploads: SlotUploads;
   themeMode?: ThemeMode;
   colorSeeds?: ThemeColorSeeds;
+  /** 저장한 말풍선 조정값. 글자 자리를 편집기와 같게 읽는다. */
+  bubbleEdits?: Partial<UserTemplateBubbleEdits>;
   /** 방금 조립한 AI 결과. 편집기도 옛 저장본 정리를 거치지 않고 그대로 연다. */
   isFreshResult?: boolean;
   /** 상태 메시지 색을 사용자가 정한 저장본. 편집기가 열 때와 같은 값을 넘긴다(`normalizeLegacyColorOverrides`). */
@@ -119,6 +123,13 @@ type StoredThemeColors = {
 /** 다크의 배경색은 자기 결과를 다시 입력으로 받는다. 편집기 effect가 멈추는 지점까지 같은 계산을 되풀이한다. */
 const maxAutoColorPasses = 4;
 
+/** 말풍선 분석에 넘길 글자 자리 재료. 편집기와 갤러리가 같은 값을 만든다. */
+export function bubbleTextSource(file: ThemeProjectFile | undefined, platform: ThemePlatform, role: "bubble_me_1" | "bubble_you_1", slots: ThemeAssetSlot[], edits: Partial<UserTemplateBubbleEdits> = {}): BubbleTextSource | undefined {
+  if (!file) return undefined;
+  const edit = slotEditFromRole(role, slots, edits.geometry ?? {}, edits.markers ?? {}, edits.insets ?? {}, edits.stretch ?? {}, {});
+  return { platform, name: getThemeFileSourceName(file), ...(edit ? { edit } : {}) };
+}
+
 /**
  * 저장된 색을 편집기가 실제로 보여 줄 색으로 바꾼다.
  *
@@ -126,7 +137,7 @@ const maxAutoColorPasses = 4;
  * 밝은 AI 결과는 엔진이 준 색(강조색 등)이 `colors`에 남은 채 선택은 자동이라, 갤러리에서만 제목·설명이 그 색으로 보였다.
  * 옛 슬롯 id도 편집기와 같은 함수로 승격한다. 입력은 바꾸지 않는다.
  */
-export async function resolveEditorColors({ platform, templateId, uploads, themeMode, colorSeeds, isFreshResult, keepsPickedDescription, ...stored }: StoredThemeColors): Promise<{ colors: SlotColors; candidateSelections: SlotCandidateSelections }> {
+export async function resolveEditorColors({ platform, templateId, uploads, themeMode, colorSeeds, isFreshResult, keepsPickedDescription, bubbleEdits, ...stored }: StoredThemeColors): Promise<{ colors: SlotColors; candidateSelections: SlotCandidateSelections }> {
   const slots = getThemeSlots(platform);
   const template = getThemeTemplate(templateId);
   const normalized = isFreshResult ? { colors: stored.colors, candidateSelections: stored.candidateSelections } : normalizeLegacyColorOverrides(platform, stored.colors, stored.candidateSelections, { templateId, template, slots, keepsPickedDescription });
@@ -145,7 +156,10 @@ export async function resolveEditorColors({ platform, templateId, uploads, theme
   try {
     const [main, chat, passcode] = await Promise.all([readPalette(files.main), readPalette(files.chat), readPalette(files.passcode)]);
     const bubbleSurface = chat?.average ?? resolveAutoColorBackgrounds({ ...values, colors: normalized.colors }).chat;
-    const [bubbleMe, bubbleYou] = await Promise.all([readPalette(files.bubbleMe, bubbleSurface), readPalette(files.bubbleYou, bubbleSurface)]);
+    const [bubbleMe, bubbleYou] = await Promise.all([
+      readPalette(files.bubbleMe, bubbleSurface, bubbleTextSource(files.bubbleMe, platform, "bubble_me_1", slots, bubbleEdits)),
+      readPalette(files.bubbleYou, bubbleSurface, bubbleTextSource(files.bubbleYou, platform, "bubble_you_1", slots, bubbleEdits)),
+    ]);
     const palettes: AutoColorPalettes = { mainActive: Boolean(files.main), main, chatActive: Boolean(files.chat), chat, passcodeActive: Boolean(files.passcode), passcode, bubbleMe, bubbleYou };
     let { colors } = normalized;
     for (let pass = 0; pass < maxAutoColorPasses; pass += 1) {
@@ -164,11 +178,11 @@ export async function resolveEditorColors({ platform, templateId, uploads, theme
 /** 카드를 구운 뒤 모달을 열 때 같은 파일을 다시 디코딩하지 않는다. */
 const palettesByFile = new WeakMap<File, Map<string, Promise<ImageColorPalette | null>>>();
 
-async function readPalette(source: ThemeProjectFile | undefined, backgroundColor?: string): Promise<ImageColorPalette | null> {
+async function readPalette(source: ThemeProjectFile | undefined, backgroundColor?: string, bubble?: BubbleTextSource): Promise<ImageColorPalette | null> {
   if (!source) return null;
-  const extract = () => extractThemeImagePalette(source, backgroundColor ? { backgroundColor } : undefined);
+  const extract = () => extractThemeImagePalette(source, { ...(backgroundColor ? { backgroundColor } : {}), ...(bubble ? { bubble } : {}) });
   if (!source.file) return extract();
-  const key = backgroundColor ?? "";
+  const key = `${backgroundColor ?? ""}|${bubble ? JSON.stringify(bubble) : ""}`;
   const cached = palettesByFile.get(source.file) ?? new Map<string, Promise<ImageColorPalette | null>>();
   palettesByFile.set(source.file, cached);
   // 받아 둔 파일을 분석하지 못하는 것은 편집기에서도 같다. 편집기처럼 이미지 없이 계산한다.

@@ -313,3 +313,20 @@ describe("AI 배색 시드", () => {
     expect(lock({ backgroundIsAuto: true, passcodeImageActive: true, passcodePalette: palette("#abcdef") })).toBe("#abcdef");
   });
 });
+
+describe("ink 시드의 보조 글자색", () => {
+  const description = iosSlots.find((slot) => slot.role === "main_description_color")!;
+  const muted = (currentBackground: string, ink?: string) => buildMainPaletteRecommendations(iosSlots, context({ currentBackground, ...(ink ? { seeds: { ink } } : {}) }))[description.id];
+
+  // color-intent 조사 표본의 ink.
+  it.each(["#266BAC", "#507037", "#675B6D", "#68494C", "#78604D", "#756150", "#49476B"])("밝은 테마에서 자동색만큼 읽히고 색조가 남는다 (%s)", (ink) => {
+    const background = "#FFFFFF";
+    const color = muted(background, ink);
+    expect(themeColorContrast(color, background)).toBeGreaterThanOrEqual(Math.min(themeColorContrast(muted(background), background), themeColorContrast(ink, background)));
+    expect(color).not.toBe(muted(background));
+  });
+
+  it("ink가 없으면 예전 값 그대로다", () => {
+    expect(muted("#FFFFFF")).toBe("#6D747D");
+  });
+});
