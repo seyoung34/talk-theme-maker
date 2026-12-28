@@ -60,12 +60,14 @@ function PreviewTabBar({ visual, active }: { visual: TemplatePreviewVisual; acti
 // 친구메인탭
 export function FriendsScreenPreview({ visual }: { visual: TemplatePreviewVisual }) {
   const avatars = [visual.profileImage, visual.profileImage2 ?? visual.profileImage, visual.profileImage3 ?? visual.profileImage];
+  // 편집기 프리뷰와 같다. 맨 위는 메인 배경이 비치고, iOS 친구 탭의 이름·아이콘은 이름 색이다(실기기 확인).
+  const headerTextColor = visual.platform === "ios" ? visual.titleColor : visual.mainHeaderForegroundColor;
   return (
     <div
       className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto] bg-cover bg-center"
       style={{ backgroundColor: visual.mainBackgroundColor, backgroundImage: visual.mainBackgroundImage ? `url(${visual.mainBackgroundImage})` : undefined }}
     >
-      <div className="flex items-center gap-2 px-3 py-2.5" style={{ backgroundColor: visual.mainHeaderColor, color: visual.mainHeaderForegroundColor }}>
+      <div className="flex items-center gap-2 px-3 py-2.5" style={{ color: headerTextColor }}>
         <ScreenAvatar src={avatars[0]} sizeClass="size-6" />
         <strong className="flex-1 text-[12px] font-bold">{previewLabels.myProfile}</strong>
         <div className="flex items-center gap-2">
@@ -128,10 +130,13 @@ export function ChatsScreenPreview({ visual }: { visual: TemplatePreviewVisual }
       className="grid h-full grid-rows-[auto_minmax(0,1fr)_auto] bg-cover bg-center"
       style={{ backgroundColor: visual.mainBackgroundColor, backgroundImage: visual.mainBackgroundImage ? `url(${visual.mainBackgroundImage})` : undefined }}
     >
-      <div className="flex items-center gap-2 px-3 py-2.5" style={{ backgroundColor: visual.mainHeaderColor, color: visual.mainHeaderForegroundColor }}>
+      {/* iOS는 제목만 헤더 글자색이고 아이콘은 이름 색이다(실기기 확인). */}
+      <div className="flex items-center gap-2 px-3 py-2.5" style={{ color: visual.mainHeaderForegroundColor }}>
         <strong className="flex-1 text-[13px] font-bold">{previewLabels.chats}</strong>
-        <Search className="size-3.5" aria-hidden="true" />
-        <Plus className="size-3.5" aria-hidden="true" />
+        <div className="flex items-center gap-2" style={{ color: visual.platform === "ios" ? visual.titleColor : visual.mainHeaderForegroundColor }}>
+          <Search className="size-3.5" aria-hidden="true" />
+          <Plus className="size-3.5" aria-hidden="true" />
+        </div>
       </div>
 
       <div className="grid content-start gap-2 px-3 py-2 overflow-hidden">

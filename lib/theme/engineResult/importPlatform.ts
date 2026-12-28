@@ -8,6 +8,7 @@ import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 
 import { autoMainPaletteCandidateId, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
 import { darkThemeSurface } from "@/lib/theme/themeMode";
+import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
 
 export type EngineImportReport = {
   /** 업로드 항목을 만든 이미지 슬롯 수. */
@@ -56,9 +57,11 @@ export function importEnginePlatform(manifest: EngineResultManifest, platform: T
   const fillDarkDefault = (slotId: string) => {
     const appSlot = slotsById.get(slotId)!;
     if (!isDark) return;
-    if (appSlot.kind === "color" && fallbackColors[slotId]) {
+    // 일반 테마와 같은 흐름이다: 레시피 슬롯은 자동 연동, 파생 슬롯은 저장하지 않고 기준 색을 따라간다.
+    // 둘 다 없는 슬롯만 템플릿의 밝은 기본색 대신 어두운 값을 일반 색으로 담는다.
+    if (appSlot.kind === "color" && !getDerivedColorRule(appSlot.role) && fallbackColors[slotId]) {
       colors[slotId] = fallbackColors[slotId];
-      candidateSelections[slotId] = autoMainPaletteCandidateId;
+      candidateSelections[slotId] = appSlot.autoColorRecipe ? autoMainPaletteCandidateId : baseCandidateId(appSlot);
     } else if (getImageColorFallbackRole(appSlot.role)) candidateSelections[slotId] = disabledImageCandidateId;
   };
   const report: EngineImportReport = { uploads: 0, colors: 0, appDefault: 0, bubbleMaterial: 0, missing: [] };
