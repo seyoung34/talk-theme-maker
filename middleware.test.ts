@@ -17,11 +17,6 @@ it("recognizes the native UA and prevents shared caching", async () => {
   expect(response.headers.get("x-middleware-request-x-talktheme-channel")).toBe("android-play");
   expect(response.headers.get("cache-control")).toBe("private, no-store");
 });
-it("keeps install articles out of Play", async () => {
-  const response = await middleware(new NextRequest("https://talktheme.shop/guide/iphone-ktheme", { headers: { "user-agent": "TalkThemeAndroid/1" } }));
-  expect(response.status).toBe(307);
-  expect(response.headers.get("location")).toBe("https://talktheme.shop/guide");
-});
 it("opens the app at the template tab and keeps the query", async () => {
   const response = await middleware(new NextRequest("https://talktheme.shop/?utm_source=play", { headers: { "user-agent": "TalkThemeAndroid/1" } }));
   expect(response.status).toBe(307);

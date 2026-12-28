@@ -94,8 +94,6 @@ export function createVerificationMetadata(): Metadata["verification"] {
 export const indexablePaths = [
   { path: "/", changeFrequency: "weekly" as const, priority: 1 },
   { path: "/template", changeFrequency: "daily" as const, priority: 0.9 },
-  { path: "/guide/iphone-ktheme", changeFrequency: "monthly" as const, priority: 0.7 },
-  { path: "/guide/galaxy-apk", changeFrequency: "monthly" as const, priority: 0.7 },
   { path: "/guide", changeFrequency: "weekly" as const, priority: 0.8 },
   { path: "/support", changeFrequency: "monthly" as const, priority: 0.4 },
   // 상세는 넣지 않는다. 개별 공지가 늘어날 때마다 sitemap을 다시 계산해야 하고, 목록에서

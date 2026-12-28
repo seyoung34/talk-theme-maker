@@ -1,22 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { AppGuideView } from "@/components/guide/AppGuideView";
 import { EasyStepMediaFrame } from "@/components/guide/EasyStepMedia";
 import { OfficialHelpLink } from "@/components/guide/OfficialHelpLink";
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
-import { editingSteps, guideContent, isGuidePlatform, type EasyStep, type GuidePlatform } from "@/lib/guide/content";
+import { editingSteps, guideContent, isGuidePlatform, type EasyStep, type GuidePlatform, type GuideShot } from "@/lib/guide/content";
 import { PlatformIcon } from "@/components/common/PlatformIcon";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 
 const platforms = ["android", "ios"] as const;
 const deviceName: Record<GuidePlatform, string> = { android: "갤럭시", ios: "아이폰" };
-const articleLink: Record<GuidePlatform, { href: string; label: string }> = {
-  android: { href: "/guide/galaxy-apk", label: "갤럭시 APK 설치와 적용 방법" },
-  ios: { href: "/guide/iphone-ktheme", label: "아이폰 .ktheme 적용 방법" },
-};
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]";
 const sectionTitle = "text-[28px] font-bold leading-9 lg:text-[32px] lg:leading-tight";
@@ -240,6 +235,7 @@ function Step({ platform, step, number, active }: { platform: GuidePlatform; ste
           </p>
         </div>
         {step.media && <Media step={step} label={`${step.title} 화면`} className={portraitOnly ? "lg:col-start-2 lg:row-span-2 lg:row-start-1" : "lg:mt-8"} />}
+        {step.shots && <Shots shots={step.shots} />}
         {!isEditing && step.actions && <div className="mt-6"><Actions items={step.actions} /></div>}
       </div>
       {(isEditing && step.actions) || step.details ? (
@@ -262,6 +258,29 @@ function Media({ step, label, className = "" }: { step: Pick<EasyStep, "media" |
     <div className={`max-lg:mx-auto max-lg:mt-6 max-lg:max-w-[288px] [&>div]:rounded-[12px] [&>div]:border [&>div]:border-tt-line ${className}`}>
       <EasyStepMediaFrame step={step} label={label} />
     </div>
+  );
+}
+
+/** 휴대폰은 한 줄에 한 장, 넓은 화면은 두 장씩. 더 좁히면 화면 속 버튼 글자를 읽을 수 없다. */
+function Shots({ shots }: { shots: GuideShot[] }) {
+  return (
+    <>
+      <p className="mt-6 text-sm leading-6 text-tt-ink-muted">기기에 따라 화면 모양이 다르거나 일부 창은 뜨지 않을 수 있어요.</p>
+      <ol aria-label="설치 화면 순서" className="mt-4 grid max-w-[360px] gap-y-10 max-lg:mx-auto sm:max-w-none sm:grid-cols-2 sm:gap-x-6 lg:gap-x-8">
+        {shots.map(({ src, caption, highlight }, index) => (
+          <li key={src} className="grid grid-rows-[1fr_auto] gap-3">
+            <p className="grid grid-cols-[24px_minmax(0,1fr)] content-start text-[15px] leading-6 text-tt-ink">
+              <span aria-hidden="true" className="tabular-nums text-tt-ink-muted">{index + 1}</span>{caption}
+            </p>
+            <div className="relative overflow-hidden rounded-[12px] border border-tt-line bg-black">
+              <img src={src} alt={`설치 ${index + 1}번째 화면`} width={720} height={760} loading="lazy" className="block h-auto w-full" />
+              <span aria-hidden="true" className="pointer-events-none absolute rounded-[8px] border-2 border-white shadow-[0_0_0_2px_rgba(0,0,0,0.6)]"
+                style={{ left: `${highlight.x * 100}%`, top: `${highlight.y * 100}%`, width: `${highlight.w * 100}%`, height: `${highlight.h * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -290,7 +309,6 @@ function Disclosure({ title, children }: { title: string; children: React.ReactN
 }
 
 function Troubleshooting({ platform }: { platform: GuidePlatform }) {
-  const article = articleLink[platform];
   return guideContent[platform].sections.map((section) => (
     <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="scroll-mt-20 mt-16 lg:mt-24 lg:scroll-mt-28">
       <h2 id={`${section.id}-title`} className={sectionTitle}>{section.title}</h2>
@@ -303,7 +321,6 @@ function Troubleshooting({ platform }: { platform: GuidePlatform }) {
           </Disclosure>
         ))}
       </div>
-      <Link href={article.href} className={`mt-3 inline-flex min-h-11 items-center text-base font-medium ${textLink}`}>{article.label}</Link>
     </section>
   ));
 }

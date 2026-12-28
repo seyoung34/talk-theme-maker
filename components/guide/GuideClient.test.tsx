@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import GuidePage from "@/app/guide/page";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -28,7 +29,10 @@ it("기기 전환과 방문 기록 이동 시 공통 편집을 유지하고 적�
   expect(first).toHaveTextContent("AI 테마 생성");
   expect(screen.getByText("AI 테마 생성으로 시작하려면 화면").closest("details")).toBeInTheDocument();
   expect(container.querySelector("#step-8")).toHaveTextContent("파일 이름과 출처를 확인하고");
-  expect(container).not.toHaveTextContent(/그냥 진행|무시하고 설치/);
+  const shots = Array.from(container.querySelectorAll("#step-8 img"), (image) => image.getAttribute("src")!);
+  expect(shots).toHaveLength(8);
+  for (const src of shots) expect(existsSync(`public${src}`), src).toBe(true);
+  expect(container.querySelector('a[href^="/guide/"]')).toBeNull();
   fireEvent.click(screen.getAllByRole("button", { name: "아이폰" })[1]);
   expect(window.location.search).toBe("?platform=ios");
   expect(container.querySelector("#step-1")).toBe(first);

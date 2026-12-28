@@ -2,7 +2,7 @@
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { savedThemeMessage } from "@/lib/runtime/appChannel";
 
-import { androidInstallNotice, installGuideHref, shareHelp, securityHelp } from "@/lib/guide/install";
+import { androidInstallNotice, androidSecurityNotice, installGuideHref, shareHelp, securityHelp } from "@/lib/guide/install";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ExternalLink } from "lucide-react";
@@ -43,7 +43,7 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
   {
     code: "security_warning",
     label: "보안 경고",
-    help: androidInstallNotice,
+    help: androidSecurityNotice,
     linkHref: () => securityHelp,
     linkLabel: "보안·설치 안내 보기",
     openInNewTab: true,
@@ -185,6 +185,8 @@ function WebExportInstallGuide({
   };
 
   const steps = getInstallSteps(result);
+  // 압축을 풀라는 말은 ZIP을 받은 사람에게만 한다.
+  const androidNotice = result.mode === "apk-zip" ? androidInstallNotice : androidSecurityNotice;
   const isDesktop = deviceType === "desktop";
   const handoffPath = useMemo(
     () => buildExportHandoffPath(result.exportJobId),
@@ -222,7 +224,7 @@ function WebExportInstallGuide({
       </ol>
 
       <div className="mt-3 pl-6 text-[13px] leading-5 text-tt-ink-muted">
-        {result.platform === "android" ? <p>{androidInstallNotice} 설치된 테마는 별도 앱으로 추가돼요.</p> : null}
+        {result.platform === "android" ? <p>{androidNotice} 설치된 테마는 별도 앱으로 추가돼요.</p> : null}
         <Link
           href={installGuideHref(result.platform)}
           target="_blank"
@@ -314,7 +316,7 @@ function WebExportInstallGuide({
                         </button>
                         {active ? (
                           <div className="pb-2 text-[13px] leading-5 text-tt-ink-soft">
-                            <p>{option.help}</p>
+                            <p>{option.code === "security_warning" ? androidNotice : option.help}</p>
                             <Link
                               href={option.linkHref(result.platform)}
                               target={option.openInNewTab ? "_blank" : undefined}

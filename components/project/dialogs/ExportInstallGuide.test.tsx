@@ -80,6 +80,21 @@ describe("ExportInstallGuide", () => {
     expect(trackMock).toHaveBeenCalledWith("install_guide_open", { platform: "android", device_type: "mobile" });
   });
 
+  it.each([["apk", false], ["apk-zip", true]] as const)("ZIP 안내는 ZIP을 받았을 때만 보여 준다 (%s)", (mode, expected) => {
+    const { container } = render(
+      <ExportInstallGuide
+        result={{ platform: "android", mode, fileName: "theme-file", downloadSessionId: `s-${mode}` }}
+        onClose={vi.fn()}
+        deviceTypeOverride="mobile"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "막혔어요" }));
+    fireEvent.click(screen.getByRole("button", { name: "보안 경고" }));
+
+    expect(container.textContent?.includes("ZIP은 먼저 압축을 풀어요.")).toBe(expected);
+    expect(screen.getByRole("link", { name: /보안·설치 안내 보기/ })).toHaveAttribute("href", "/guide?platform=android#step-8");
+  });
+
   it("shows PC re-download guidance with local safe QR code when downloaded on desktop", () => {
     const jobId = "123e4567-e89b-12d3-a456-426614174000";
     render(

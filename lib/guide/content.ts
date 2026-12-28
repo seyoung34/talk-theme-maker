@@ -58,6 +58,13 @@ export type EasyStepMedia = ({ type: "image"; src: string } | { type: "video"; s
   annotations?: EasyAnnotation[];
 };
 
+/** 실기기 스크린샷 한 장. `highlight`는 눌러야 할 곳이며 이미지 기준 0~1 상대값이다. */
+export type GuideShot = {
+  src: string;
+  caption: string;
+  highlight: { x: number; y: number; w: number; h: number };
+};
+
 export type EasyStep = {
   title: string;
   caption: string;
@@ -84,6 +91,8 @@ export type EasyStep = {
    */
   details?: EasyDetail[];
   hardStep?: boolean;
+  /** 화면을 하나씩 대조하며 따라 하는 단계의 스크린샷. 순서가 곧 누르는 순서다. */
+  shots?: GuideShot[];
 };
 
 /** 접힌 심화 항목. 제목만 보이고 펴야 본문이 나온다. */
@@ -286,6 +295,22 @@ export const editingSteps: EasyStep[] = [
   },
 ];
 
+// 원본(외장 드라이브의 guide-source/android-install-20261228)을 누를 곳 중심으로 잘라 720x760으로 구웠다.
+function androidShot(file: string, caption: string, x: number, y: number, w: number, h: number): GuideShot {
+  return { src: `/guide/android-install/${file}.webp`, caption, highlight: { x, y, w, h } };
+}
+
+const androidInstallShots: GuideShot[] = [
+  androidShot("01-select-apk", "‘내 파일’에서 받은 APK 파일을 눌러요.", 0.04, 0.385, 0.91, 0.09),
+  androidShot("02-open-with", "‘패키지 설치 프로그램’을 고르고 ‘한 번만’을 눌러요.", 0.11, 0.645, 0.31, 0.33),
+  androidShot("03-install-prompt", "테마 이름을 확인하고 ‘설치’를 눌러요.", 0.61, 0.55, 0.2, 0.09),
+  androidShot("04-unknown-source", "출처를 알 수 없는 앱 안내가 뜨면 ‘무시하고 설치’를 눌러요.", 0.15, 0.862, 0.31, 0.085),
+  androidShot("05-play-protect-blocked", "Play 프로텍트가 차단하면 ‘확인’ 대신 ‘세부정보 더보기’를 눌러요.", 0.09, 0.645, 0.355, 0.08),
+  androidShot("06-play-protect-anyway", "‘무시하고 설치하기’를 눌러요.", 0.1, 0.715, 0.31, 0.08),
+  androidShot("07-install-complete", "설치가 끝나면 ‘열기’를 눌러요.", 0.61, 0.555, 0.2, 0.085),
+  androidShot("08-apply-theme", "‘테마 적용하기’를 누른 뒤 카카오톡 테마 설정에서 새 테마를 골라 적용해요.", 0.035, 0.825, 0.93, 0.14),
+];
+
 const redownload = "같은 계정의 마이페이지 → 최근 테마 파일에서 완료 후 최대 7일간 다시 받을 수 있어요.";
 
 function makeFileStep(options: string): EasyStep {
@@ -326,18 +351,8 @@ export const guideContent: Record<GuidePlatform, PlatformGuide> = {
         title: "설치하고 카톡에 적용하기",
         caption: androidInstallNotice,
         officialHelp: true,
-        actions: [
-          "확인한 APK 파일을 열어 설치해요.",
-          "설치된 테마 앱을 열고 ‘테마 적용하기’를 눌러요.",
-          "카카오톡 테마 설정에서 새 테마를 골라 적용해요.",
-        ],
+        shots: androidInstallShots,
         hardStep: true,
-        media: {
-          type: "video",
-          src: "/guide/editor/android-install-apply.mp4",
-          poster: "/guide/editor/android-install-apply-poster.webp",
-          aspect: "1080 / 2122",
-        },
         details: [
           {
             title: "만들 때마다 앱이 하나씩 늘어나요",
