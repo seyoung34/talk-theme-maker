@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBubbleTextRecommendations, buildMainPaletteRecommendations, type MainPaletteContext } from "@/lib/theme/autoColor";
-import { themeColorContrast } from "@/lib/theme/color";
+import { mutedThemeForeground, themeColorContrast } from "@/lib/theme/color";
 import { getThemeSlots } from "@/lib/theme/templates";
 import type { ImageColorPalette } from "@/lib/theme/colorPalette";
 
@@ -318,12 +318,26 @@ describe("ink 시드의 보조 글자색", () => {
   const description = iosSlots.find((slot) => slot.role === "main_description_color")!;
   const muted = (currentBackground: string, ink?: string) => buildMainPaletteRecommendations(iosSlots, context({ currentBackground, ...(ink ? { seeds: { ink } } : {}) }))[description.id];
 
-  // color-intent 조사 표본의 ink.
-  it.each(["#266BAC", "#507037", "#675B6D", "#68494C", "#78604D", "#756150", "#49476B"])("밝은 테마에서 자동색만큼 읽히고 색조가 남는다 (%s)", (ink) => {
-    const background = "#FFFFFF";
-    const color = muted(background, ink);
-    expect(themeColorContrast(color, background)).toBeGreaterThanOrEqual(Math.min(themeColorContrast(muted(background), background), themeColorContrast(ink, background)));
-    expect(color).not.toBe(muted(background));
+  const title = iosSlots.find((slot) => slot.role === "main_title_color")!;
+  // color-intent 조사 표본 7개와 교차 리뷰가 고른 4개. 배경은 흰색·옅은 색·어두운 색이다.
+  const inks = ["#266BAC", "#507037", "#675B6D", "#68494C", "#78604D", "#756150", "#49476B", "#2E75B6", "#C2447A", "#1F5F5B", "#FFC0D0"];
+  const combos = ["#FFFFFF", "#FFE9F0", "#FFF4F7", "#30394D", "#181A20", "#000000"].flatMap((background) => inks.map((ink) => [background, ink]));
+
+  it.each(combos)("설명색은 제목색과 구분되고 3:1 이상이며 예전 혼합보다 눈에 띄게 흐리지 않다 (%s, %s)", (background, ink) => {
+    const result = buildMainPaletteRecommendations(iosSlots, context({ currentBackground: background, seeds: { ink } }));
+    const [heading, color] = [result[title.id], result[description.id]];
+    const contrast = (value: string) => themeColorContrast(value, background);
+    expect(color).not.toBe(heading);
+    expect(contrast(color)).toBeGreaterThanOrEqual(3);
+    expect(contrast(heading) / contrast(color)).toBeGreaterThanOrEqual(1.25);
+    // 제목이 4.5 근처면 예전의 거친 단계가 0.1가량 진할 수 있다. 위계를 우선한다. 제목에 여유가 있으면 더 진해야 한다.
+    const previous = contrast(mutedThemeForeground(background, 3, heading));
+    if (contrast(heading) >= 5 && background === "#FFFFFF") expect(contrast(color)).toBeGreaterThan(previous);
+    else expect(contrast(color)).toBeGreaterThanOrEqual(previous - 0.15);
+  });
+
+  it.each(["#266BAC", "#507037", "#675B6D", "#68494C", "#78604D", "#756150", "#49476B"])("흰 배경에서는 예전 혼합보다 확실히 잘 읽힌다 (%s)", (ink) => {
+    expect(themeColorContrast(muted("#FFFFFF", ink), "#FFFFFF")).toBeGreaterThanOrEqual(4);
   });
 
   it("ink가 없으면 예전 값 그대로다", () => {

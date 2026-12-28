@@ -11,7 +11,10 @@ const inContentBox = (x: number, y: number) => x >= 15 && x < 45 && y >= 15 && y
 function picture(body: number[], decoration: number[]) {
   const read = (left: number, top: number, width: number, height: number) => {
     const data = new Uint8ClampedArray(width * height * 4);
-    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) data.set([...(inContentBox(left + x, top + y) ? body : decoration), 255], (y * width + x) * 4);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+      const color = inContentBox(left + x, top + y) ? body : decoration;
+      data.set([color[0], color[1], color[2], color[3] ?? 255], (y * width + x) * 4);
+    }
     return { data };
   };
   return { width: size, height: size, getContext: () => ({ drawImage: () => {}, getImageData: read }) };
@@ -29,12 +32,12 @@ vi.mock("@/lib/theme/android/ninepatch", () => ({
 const slots = getThemeSlots("android");
 const meSlot = slots.find((slot) => slot.role === "chat_bubble_me_color")!;
 
-async function textColorFor(body: number[], decoration: number[], edit?: object) {
+async function textColorFor(body: number[], decoration: number[], edit?: object, backgroundColor?: string) {
   const canvas = picture(body, decoration);
   state.canvas = canvas;
   vi.stubGlobal("createImageBitmap", async () => ({ width: size, height: size, close: () => {} }));
   vi.stubGlobal("document", { createElement: () => canvas });
-  const palette = await extractThemeImagePalette({ path: "bubble.png", name: "bubble.png", size: 1, file: new File(["x"], "bubble.png") }, { bubble: { platform: "android", name: "bubble.png", edit } });
+  const palette = await extractThemeImagePalette({ path: "bubble.png", name: "bubble.png", size: 1, file: new File(["x"], "bubble.png") }, { backgroundColor, bubble: { platform: "android", name: "bubble.png", edit } });
   return { palette, color: buildBubbleTextRecommendations(slots, { mePalette: palette, youPalette: null, myBubbleSurface: "#FFFFFF", friendBubbleSurface: "#FFFFFF" })[meSlot.id] };
 }
 
@@ -55,6 +58,12 @@ describe("말풍선 글자색은 몸통 색을 따른다", () => {
 
   it("밝은 몸통에 큰 어두운 캐릭터가 있으면 어두운 글자를 쓴다", async () => {
     expect((await textColorFor([250, 230, 235], [10, 10, 10])).color).toBe("#1F2937");
+  });
+
+  it("글자 자리가 투명하면 뒤에 비치는 채팅방 배경색을 따른다", async () => {
+    const { palette, color } = await textColorFor([0, 0, 0, 0], white, undefined, "#101418");
+    expect(palette.textSurface).toBe("#101418");
+    expect(color).toBe("#FFFFFF");
   });
 
   it("저장한 글자 영역이 있으면 그 자리를 읽는다", async () => {

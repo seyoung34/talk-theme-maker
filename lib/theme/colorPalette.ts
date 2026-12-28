@@ -116,6 +116,9 @@ async function bubbleTextSurface(blob: Blob, { platform, name, edit }: BubbleTex
     if (!context) return undefined;
     const pixels = context.getImageData(contentInsets.left, contentInsets.top, boxWidth, boxHeight).data;
     if (backgroundColor) compositeOverBackground(pixels, backgroundColor);
+    // 글자 자리가 비어 있으면(테두리만 있는 말풍선) 글자는 뒤의 채팅방 배경 위에 놓인다.
+    const hasBody = pixels.some((alpha, index) => index % 4 === 3 && alpha >= 0.15 * 255);
+    if (!hasBody) return backgroundColor ? themeColorRgbHex(backgroundColor) : undefined;
     return dominantColor(pixels, boxWidth, boxHeight);
   } catch {
     return undefined;

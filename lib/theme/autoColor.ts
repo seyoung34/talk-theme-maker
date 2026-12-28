@@ -57,6 +57,17 @@ function passcodeForegrounds(background: string, area: ImageColorPalette["passco
   };
 }
 
+const inkMutedAmounts = Array.from({ length: 35 }, (_, index) => (65 + index) / 100);
+
+/**
+ * ink 글자색의 보조 글자색. ink 글자색은 기본 글자색보다 옅어서 같은 비율로 섞으면 흐려지므로 ink가 없을 때의 대비를
+ * 목표로 삼되, 이름과 구분되도록 제목 대비의 75%를 넘기지 않는다(3:1 이상).
+ */
+function inkMutedForeground(background: string, foreground: string) {
+  const target = Math.min(themeColorContrast(mutedThemeForeground(background), background), Math.max(3, themeColorContrast(foreground, background) * 0.75));
+  return mutedThemeForeground(background, target, foreground, inkMutedAmounts);
+}
+
 export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context: MainPaletteContext) {
   const imagePalette = context.imageActive ? context.palette : null;
   const currentBackground = themeColorRgbHex(context.currentBackground, context.themeMode === "dark" ? darkThemeSurface : "#F5F6F7");
@@ -71,9 +82,7 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
   const accent = ensureThemeColorContrast(accentSeed, secondary, 3);
   const text = (surface: string) => seeds?.ink ? readableThemeForegroundOn([surface], seeds.ink) : readableThemeForeground(surface);
   const foreground = text(background);
-  // ink로 고른 글자색은 기본 글자색보다 옅어서 같은 비율로 섞으면 설명 글자가 흐려진다. ink가 없을 때의 대비를 목표로 삼는다.
-  const mutedRatio = seeds?.ink ? Math.min(themeColorContrast(mutedThemeForeground(background), background), themeColorContrast(foreground, background)) : 3;
-  const muted = mutedThemeForeground(background, mutedRatio, foreground);
+  const muted = seeds?.ink ? inkMutedForeground(background, foreground) : mutedThemeForeground(background, 3, foreground);
   const headerForeground = text(header);
   const accentSurface = mixThemeColors(secondary, accent, 0.13);
 
