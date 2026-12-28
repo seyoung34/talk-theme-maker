@@ -1,4 +1,5 @@
 import { themeColorContrast } from "@/lib/theme/color";
+import { darkThemeSurface } from "@/lib/theme/themeMode";
 
 /**
  * 다크 테마의 말풍선 채움색. 엔진(`factory-v2/src/harness/colors/dark.ts`)과 같은 목표를 쓴다: 흰 글자가 읽히고(밝기 0.17 이하)
@@ -16,9 +17,13 @@ const whiteStandIns = { me: "#2a3350", you: "#232838" } as const;
 // 순검정과의 대비에서 밝기를 되돌린다. 대비 계산식을 한 곳(`color.ts`)만 쓰기 위해서다.
 const luminance = (hex: string) => themeColorContrast(hex, "#000000") * 0.05 - 0.05;
 
+/** `#rrggbb`만 계산할 수 있다. 다른 표기는 밝기가 NaN이 되어 아래 탐색이 끝나지 않는다. */
+const isHex = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
+
+/** 읽을 수 없는 원색은 흰색처럼 대역 색으로, 읽을 수 없는 배경은 기본 다크 바탕으로 본다. */
 export function darkBubbleFill(source: string, side: "me" | "you", chatSurface: string): string {
-  const hex = source.toLowerCase() === "#ffffff" ? whiteStandIns[side] : source.toLowerCase();
-  const field = luminance(chatSurface) + 0.05;
+  const hex = !isHex(source) || source.toLowerCase() === "#ffffff" ? whiteStandIns[side] : source.toLowerCase();
+  const field = luminance(isHex(chatSurface) ? chatSurface : darkThemeSurface) + 0.05;
   const above = field * separationTarget - 0.05;
   // 배경이 덜 어두우면 위쪽에는 흰 글자가 읽히는 자리가 없다. 그때는 배경보다 어둡게 벌린다.
   const [low, high] = above < maximumLuminance - 0.02 ? [Math.max(minimumLuminance, above), maximumLuminance] : [0, Math.min(maximumLuminance, field / separationTarget - 0.05)];

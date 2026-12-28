@@ -91,7 +91,9 @@ export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, role
     Object.assign(out, { [key]: merge(maps(current)[key], maps(next)[key]) });
   }
   if (next.themeMode) out.themeMode = next.themeMode;
-  if (next.colorSeeds) out.colorSeeds = next.colorSeeds;
+  // 사용자가 바꾼 메인 배경을 남기면 배색 재료도 받지 않는다. 결과의 시드는 AI 배경에 맞춘 색이다.
+  const keepsUserBackground = current.setBy?.main_background === "operator" && !roles.includes("main_background");
+  if (next.colorSeeds && !keepsUserBackground) out.colorSeeds = next.colorSeeds;
   out.setBy = { ...current.setBy };
   for (const role of roles) out.setBy[role] = "auto";
   for (const key of new Set([...Object.keys(current.bubble),...Object.keys(next.bubble)])) if (key !== "bodyStyle") Object.assign(out.bubble, { [key]: merge(maps(current)[`bubble.${key}`],maps(next)[`bubble.${key}`]) });

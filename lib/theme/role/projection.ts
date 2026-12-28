@@ -390,7 +390,8 @@ export function liftMeta(base: RoleDraft | undefined, src: Pick<PersistedThemeDr
   const meta: LiftedMeta = {};
   if (src.themeMode === "light" || src.themeMode === "dark") meta.themeMode = src.themeMode;
   const colorSeeds = sanitizeColorSeeds(src.colorSeeds);
-  if (colorSeeds) meta.colorSeeds = colorSeeds;
+  // 키가 있는데 값이 비었으면 사용자가 배경을 바꿔 비운 것이다(`draftCommands`). seed 값으로 되살리지 않는다.
+  if (colorSeeds || "colorSeeds" in src) meta.colorSeeds = colorSeeds;
   if (base?.setBy || src.setBy) meta.setBy = { ...base?.setBy, ...src.setBy };
   return meta;
 }
@@ -464,6 +465,7 @@ export function assembleLiftedDraft(base: RoleDraft | undefined, parts: LiftedPa
   };
   if (parts.meta.themeMode) draft.themeMode = parts.meta.themeMode;
   if (parts.meta.colorSeeds) draft.colorSeeds = parts.meta.colorSeeds;
+  else if ("colorSeeds" in parts.meta) delete draft.colorSeeds;
   if (parts.meta.setBy) draft.setBy = parts.meta.setBy;
   // iOS has no launcher slots to reset in applyDraftCommand. Release a lone
   // legacy background in the Android seed when the shared icon changes there.

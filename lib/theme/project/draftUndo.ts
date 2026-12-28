@@ -23,7 +23,7 @@ const buckets = Object.keys(bucketKinds) as MapBucket[];
 const optionalBuckets: ReadonlySet<MapBucket> = new Set(["setBy", "bubbleBodyStyle"]);
 
 type UndoEntry = { bucket: MapBucket; key: string; previous: unknown };
-export type DraftUndo = { entries: UndoEntry[]; /** 이 명령이 바꾼 슬롯. 이 슬롯을 다시 편집하면 실행 취소가 만료된다. */ slotIds: string[] };
+export type DraftUndo = { entries: UndoEntry[]; /** 배경을 바꿔 비워진 AI 배색 재료. 비워졌을 때만 있다. */ colorSeeds?: ThemeDraft["colorSeeds"]; /** 이 명령이 바꾼 슬롯. 이 슬롯을 다시 편집하면 실행 취소가 만료된다. */ slotIds: string[] };
 
 function readBucket(draft: ThemeDraft, bucket: MapBucket): Record<string, unknown> {
   return (draft[bucket] ?? {}) as Record<string, unknown>;
@@ -43,7 +43,8 @@ export function createDraftUndo(before: ThemeDraft, after: ThemeDraft): DraftUnd
       if (bucketKinds[bucket] === "slot") slotIds.add(key);
     }
   }
-  return entries.length ? { entries, slotIds: [...slotIds] } : null;
+  if (!entries.length) return null;
+  return { entries, slotIds: [...slotIds], ...(before.colorSeeds && !after.colorSeeds ? { colorSeeds: before.colorSeeds } : {}) };
 }
 
 export function applyDraftUndo(draft: ThemeDraft, undo: DraftUndo): ThemeDraft {
@@ -52,7 +53,7 @@ export function applyDraftUndo(draft: ThemeDraft, undo: DraftUndo): ThemeDraft {
     const values = (restored[bucket] ??= { ...readBucket(draft, bucket) });
     if (previous === undefined) delete values[key]; else values[key] = previous;
   }
-  const next = { ...draft, ...restored } as ThemeDraft;
+  const next = { ...draft, ...restored, ...(undo.colorSeeds ? { colorSeeds: undo.colorSeeds } : {}) } as ThemeDraft;
   for (const bucket of optionalBuckets) {
     if (restored[bucket] && !Object.keys(restored[bucket]).length) delete next[bucket as "setBy" | "bubbleBodyStyle"];
   }

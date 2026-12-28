@@ -146,9 +146,12 @@ export function ensureThemeColorContrast(color: string, background: string, mini
  *
  * `ink`가 있으면 그 색조를 먼저 쓰고, 안 읽히면 가장 적게 어둡거나 밝게 한 값을 쓴다. 검정과 흰색 중 하나는
  * 어떤 단색 위에서도 4.5:1을 넘으므로 대표색 위에서는 항상 읽힌다. 명암이 큰 그림이라 모두 만족하는 색이 없으면
- * 대표색 기준을 지키는 색 중 가장 나쁜 자리가 가장 나은 것을 고른다.
+ * 대표색 기준을 지키는 색 중 가장 나쁜 자리가 가장 나은 것을 고른다. 읽을 수 없는 바탕색은 빼고 보며, 남는 것이 없으면
+ * 기본 글자색을 돌려준다.
  */
-export function readableThemeForegroundOn(surfaces: readonly string[], ink?: string, minimumRatio = 4.5) {
+export function readableThemeForegroundOn(backgrounds: readonly string[], ink?: string, minimumRatio = 4.5) {
+  const surfaces = backgrounds.filter((background) => parseThemeColor(background));
+  if (!surfaces.length) return "#1F2937";
   const tones = ink ? [themeColorRgbHex(ink), ...inkShiftAmounts.flatMap((amount) => [mixThemeColors(ink, "#000000", amount), mixThemeColors(ink, "#FFFFFF", amount)])] : [];
   const candidates = [...tones, "#1F2937", "#FFFFFF", "#000000"];
   const worst = (color: string) => Math.min(...surfaces.map((surface) => themeColorContrast(color, surface)));
@@ -156,7 +159,7 @@ export function readableThemeForegroundOn(surfaces: readonly string[], ink?: str
   if (readable) return readable;
   return candidates
     .filter((color) => themeColorContrast(color, surfaces[0]) >= minimumRatio)
-    .reduce((best, color) => (worst(color) > worst(best) ? color : best));
+    .reduce((best, color) => (worst(color) > worst(best) ? color : best), readableThemeForeground(surfaces[0], minimumRatio));
 }
 
 const inkShiftAmounts = Array.from({ length: 18 }, (_, index) => (index + 1) * 0.05);

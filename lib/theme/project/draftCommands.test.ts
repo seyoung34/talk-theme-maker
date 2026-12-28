@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { themeDraftReducer, type ThemeDraftAction } from "@/components/project/hooks/useThemeDraft";
+import { buildAutoColorRecommendations } from "@/components/project/autoColorRecommendations";
+import { liftDraftIncremental } from "@/lib/theme/role/incrementalLift";
+import { liftDraftFromPlatform, projectDraftToPlatform } from "@/lib/theme/role/projection";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { createBubbleFamilyDesignSpec, type GeneratedBubbleDesign } from "@/lib/theme/bubbleBuilder";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
@@ -648,5 +651,74 @@ describe("legacy Android launcher selection", () => {
       expect(resolve(draft, foreground).upload).toBe(layer.file);
     }
     expect(resolve(reset(paired), icon).sourceUrl).toBe(icon.defaultAssetUrls?.basic);
+  });
+});
+
+describe("메인 배경 이미지를 바꾸면 AI 배색 재료를 비운다", () => {
+  const colorSeeds = { accent: "#ff6f91", ink: "#5a1f38", lockSurface: "#ffeef2" };
+  const chatBackground = slotByRole("chat_background");
+  const aiUpload = userEntry(`${mainBackground.id}:upload:ai`);
+  const aiDraft = (): ThemeDraft => {
+    const base = createInitialThemeDraft(platform, templateId);
+    return { ...base, uploads: { [mainBackground.id]: [aiUpload] }, candidateSelections: { ...base.candidateSelections, [mainBackground.id]: aiUpload.id }, colorSeeds };
+  };
+  const run = (draft: ThemeDraft, command: DraftCommand) => applyDraftCommand(draft, command, ctx).draft;
+  const mine = userEntry(`${mainBackground.id}:upload:mine`);
+
+  it.each<[string, DraftCommand]>([
+    ["새로 올리기", { type: "add-upload", slotId: mainBackground.id, entry: mine, clearStaleBubbleEdits: false }],
+    ["다른 후보 고르기", { type: "select-candidate", slotId: mainBackground.id, candidateId: `${mainBackground.id}:base` }],
+    ["추천 이미지 쓰기", { type: "apply-admin-asset", slotId: mainBackground.id, entry: mine }],
+    ["지우기", { type: "remove-upload", slotId: mainBackground.id, ownerSlotId: mainBackground.id, uploadId: aiUpload.id }],
+  ])("%s", (_name, command) => {
+    const before = aiDraft();
+    expect(run(before, command).colorSeeds).toBeUndefined();
+    expect(before.colorSeeds).toEqual(colorSeeds);
+  });
+
+  it.each<[string, DraftCommand]>([
+    ["같은 배경 다시 고르기", { type: "select-candidate", slotId: mainBackground.id, candidateId: aiUpload.id }],
+    ["채팅방 배경 올리기", { type: "add-upload", slotId: chatBackground.id, entry: userEntry("chat"), clearStaleBubbleEdits: false }],
+    ["색 고르기", { type: "set-color", slotId: autoColorSlot.id, value: "#123456" }],
+    ["쓰지 않는 업로드 지우기", { type: "remove-upload", slotId: mainBackground.id, ownerSlotId: mainBackground.id, uploadId: "other" }],
+  ])("%s는 시드를 남긴다", (_name, command) => {
+    expect(run(aiDraft(), command).colorSeeds).toEqual(colorSeeds);
+  });
+
+  it("시드가 없는 테마에는 새 키를 만들지 않는다", () => {
+    const { colorSeeds: _seeds, ...manual } = aiDraft();
+    void _seeds;
+    expect(run(manual, { type: "add-upload", slotId: mainBackground.id, entry: mine, clearStaleBubbleEdits: false })).not.toHaveProperty("colorSeeds");
+  });
+
+  it("비운 시드가 정본이나 플랫폼 전환에서 되살아나지 않는다", () => {
+    const seed = liftDraftFromPlatform(aiDraft(), platform).draft;
+    expect(seed.colorSeeds).toEqual(colorSeeds);
+    const view = projectDraftToPlatform(seed, platform).draft;
+    const opened = liftDraftIncremental(undefined, view, platform, seed);
+    const edited = run(view, { type: "add-upload", slotId: mainBackground.id, entry: mine, clearStaleBubbleEdits: false });
+    expect(liftDraftIncremental(opened, edited, platform, seed).output).not.toHaveProperty("colorSeeds");
+    const full = liftDraftFromPlatform(edited, platform, seed).draft;
+    expect(full).not.toHaveProperty("colorSeeds");
+    expect(projectDraftToPlatform(full, "ios").draft).not.toHaveProperty("colorSeeds");
+    // 필드를 모르는 옛 저장본은 정본의 값을 지킨다.
+    const { colorSeeds: _seeds, ...unaware } = view;
+    void _seeds;
+    expect(liftDraftFromPlatform(unaware, platform, seed).draft.colorSeeds).toEqual(colorSeeds);
+  });
+
+  it("새 배경에서 강조색·글자색·잠금 바탕을 다시 계산한다", () => {
+    const image = { representative: "#202030", average: "#202030", top: "#202030", bottom: "#202030", accent: "#40c0a0" };
+    const recommend = ({ colors, candidateSelections, colorSeeds: seeds }: ThemeDraft) => {
+      const values = buildAutoColorRecommendations({ slots, template, templateId, colors, candidateSelections, colorSeeds: seeds }, { mainActive: true, main: image, chatActive: false, chat: null, passcodeActive: false, passcode: null, bubbleMe: null, bubbleYou: null });
+      return (role: string) => values[slotByRole(role).id].toLowerCase();
+    };
+    const auto = { ...aiDraft(), candidateSelections: { ...aiDraft().candidateSelections, ...Object.fromEntries(slots.filter((slot) => slot.autoColorRecipe).map((slot) => [slot.id, autoMainPaletteCandidateId])) } };
+    expect(recommend(auto)("passcode_background_color")).toBe("#ffeef2");
+    const color = recommend(run(auto, { type: "add-upload", slotId: mainBackground.id, entry: mine, clearStaleBubbleEdits: false }));
+    expect(color("passcode_background_color")).toBe("#202030");
+    expect(color("feature_primary_color")).toBe("#40c0a0");
+    expect(color("main_title_color")).toBe("#ffffff");
+    expect(color("passcode_color")).toBe("#ffffff");
   });
 });

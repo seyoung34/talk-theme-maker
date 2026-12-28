@@ -200,6 +200,10 @@ describe("사용자 수정 판별", () => {
     const next = { ...draft, colorSeeds: { accent: "#ff0000" } };
     expect(mergeRevisionIntoDraft(draft, next, []).colorSeeds).toEqual({ accent: "#ff0000" });
     expect(mergeRevisionIntoDraft(next, draft, []).colorSeeds).toEqual({ accent: "#ff0000" });
+    // 사용자가 바꾼 메인 배경을 남기면 시드가 돌아오지 않고, 배경까지 받으면 새 시드도 받는다.
+    const replaced = { ...draft, setBy: { main_background: "operator" as const } };
+    expect(mergeRevisionIntoDraft(replaced, next, ["feature_primary_color"])).not.toHaveProperty("colorSeeds");
+    expect(mergeRevisionIntoDraft(replaced, next, ["main_background"]).colorSeeds).toEqual({ accent: "#ff0000" });
     expect(createRoleDraftSignature(next)).not.toBe(createRoleDraftSignature(draft));
     const view = projectDraftToPlatform(draft, "ios").draft;
     expect(createThemeDraftSignature({ ...view, colorSeeds: { accent: "#ff0000" } })).not.toBe(createThemeDraftSignature(view));

@@ -141,8 +141,8 @@ export function useAiResultApply({
         const roles = Object.keys(captureBaseline(assembled.roleDraft)).filter(isCanonicalRole).filter(role => !kept.includes(role));
         const next = mergeRevisionIntoDraft(latest, assembled.roleDraft, roles);
         next.themeMode = assembled.roleDraft.themeMode;
-        // 새 결과로 통째로 바꾸므로 이전 결과의 배색 재료는 남기지 않는다.
-        next.colorSeeds = assembled.roleDraft.colorSeeds;
+        // 새 결과로 통째로 바꾸므로 이전 결과의 배색 재료는 남기지 않는다. 사용자의 메인 배경을 남기면 새 재료도 쓰지 않는다.
+        next.colorSeeds = kept.includes("main_background") ? undefined : assembled.roleDraft.colorSeeds;
         for (const role of kept) next.setBy![role] = "operator";
         setOriginal(assembled.roleDraft);
 

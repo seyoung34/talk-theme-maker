@@ -45,7 +45,7 @@ export type MainPaletteContext = {
 
 /**
  * 안내 문구는 잠금화면 이미지(없으면 배경색) 위에서, 숫자는 단색 키패드 위에서 읽히게 한다.
- * 문구 색을 직접 고르면 숫자도 예전처럼 그 색을 따라가되, 키패드에서 읽히지 않으면 따라가지 않는다.
+ * 문구 색을 직접 고르면 숫자도 그 색을 따라간다. 키패드에서 읽히지 않으면 읽힐 때까지 그 색을 어둡거나 밝게 한 값을 쓴다.
  */
 function passcodeForegrounds(background: string, area: ImageColorPalette["passcodeText"], { passcodeFixed: fixed = {}, seeds }: MainPaletteContext) {
   const surface = fixed.background ?? background;
@@ -82,7 +82,7 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
   // 메인 배경과 달리 "현재 값 유지"가 아니라 **메인 배경을 계속 따라간다** — 잠금화면 이미지를
   // 준비하지 않은 사용자가 배경을 나중에 바꿔도 잠금화면이 함께 갱신되게 하기 위해서다.
   const passcodeImagePalette = context.passcodeImageActive ? context.passcodePalette : null;
-  // AI가 정한 잠금 바탕은 메인 배경도 자동일 때만 쓴다. 사용자가 메인 배경을 바꾸면 그쪽을 따라간다.
+  // AI가 정한 잠금 바탕은 메인 배경도 자동일 때만 쓴다. 배경색을 직접 고르면 그 색을 따라가고, 배경 이미지를 바꾸면 시드가 비워진다(`draftCommands`).
   const passcodeBackground = passcodeImagePalette?.average ?? (context.backgroundIsAuto ? seeds?.lockSurface : undefined) ?? background;
 
   if (context.themeMode === "dark") {

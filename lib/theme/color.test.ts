@@ -164,3 +164,19 @@ describe("ensureThemeHueContrast", () => {
     expect(ensureThemeHueContrast("#c02040", "#ffffff").toLowerCase()).toBe("#c02040");
   });
 });
+
+describe("readableThemeForegroundOn - 읽을 수 없는 색", () => {
+  it.each([[[]], [["#fff"]], [["pink", ""]]])("바탕 %j에서는 예외 없이 기본 글자색을 준다", (surfaces) => {
+    expect(readableThemeForegroundOn(surfaces)).toBe("#1F2937");
+    expect(readableThemeForegroundOn(surfaces, "#ff8fb0")).toBe("#1F2937");
+  });
+
+  it("읽을 수 있는 바탕이 하나라도 있으면 그것을 기준으로 하고, 잘못된 ink는 무시한다", () => {
+    expect(readableThemeForegroundOn(["#fff", "#101010"])).toBe("#FFFFFF");
+    expect(themeColorContrast(readableThemeForegroundOn(["#101010"], "pink"), "#101010")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("어떤 색도 못 넘는 기준에서도 예외가 나지 않는다", () => {
+    expect(readableThemeForegroundOn(["#808080"], undefined, 22)).toMatch(/^#[0-9A-F]{6}$/);
+  });
+});

@@ -57,3 +57,12 @@ describe("다크 말풍선 채움색", () => {
     expect(read("dark", { schema: 1, seeds: { chatSurface: "#101020", bubbleMe: "#334466", outline: "#8899aa" } })).toMatchObject({ darkChatSurface: "#101020", fills: { me: "#334466" }, outline: "#8899aa" });
   });
 });
+
+describe("6자리 hex가 아닌 입력", () => {
+  it.each(["#fff", "pink", "", "#80ff0000", "#gggggg"])("%j을 원색이나 배경으로 넣어도 끝나고 읽히는 색을 준다", (value) => {
+    for (const side of ["me", "you"] as const) {
+      expect(darkBubbleFill(value, side, "#181a20")).toBe(darkBubbleFill("#ffffff", side, "#181a20"));
+      expect(darkBubbleFill("#4a2f6b", side, value)).toBe(darkBubbleFill("#4a2f6b", side, "#181a20"));
+    }
+  });
+});
