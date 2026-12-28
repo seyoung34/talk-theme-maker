@@ -173,8 +173,11 @@ describe("파생 규칙 그래프", () => {
       return current;
     };
 
-    expect(terminal("passcode_keypad_pressed_color")).toBe("passcode_background_color");
-    expect(terminal("passcode_keypad_color")).toBe("passcode_background_color");
+    // 안내 문구와 숫자는 이미지·키패드 밝기를 보는 recipe가 직접 정한다.
+    expect(terminal("passcode_keypad_pressed_color")).toBe("passcode_keypad_color");
+    expect(bySlotRole("passcode_keypad_color").autoColorRecipe).toBe("passcode-keypad-foreground");
+    expect(bySlotRole("passcode_color").autoColorRecipe).toBe("passcode-foreground");
+    expect(terminal("passcode_keypad_background_color")).toBe("passcode_background_color");
     expect(terminal("main_title_pressed_color")).toBe("main_title_color");
     // 종착 슬롯은 배경 자동 맞춤 recipe를 갖고 있어야 배경 변경이 체인 전체로 전파된다.
     expect(bySlotRole("passcode_background_color").autoColorRecipe).toBe("passcode-background-average");
@@ -306,30 +309,25 @@ describe("입력바 — 채팅방 배경 하단에서 체이닝된다", () => {
 
 describe("잠금화면 — 배경 하나로 나머지 슬롯이 체이닝된다", () => {
   const passcodeBackground = bySlotRole("passcode_background_color");
-  const passcodeText = bySlotRole("passcode_color");
   const patternLine = bySlotRole("passcode_pattern_line_color");
   const keypadColor = bySlotRole("passcode_keypad_color");
   const keypadPressedColor = bySlotRole("passcode_keypad_pressed_color");
   const keypadBackground = bySlotRole("passcode_keypad_background_color");
   const keypadPressedBackground = bySlotRole("passcode_keypad_pressed_background_color");
 
-  it("텍스트·패턴 라인은 배경 위에서 읽히는 순수 대비색이다", () => {
-    expect(getDerivedColorRule("passcode_color")).toEqual({ baseRole: "passcode_background_color", transform: "readable-foreground" });
+  it("패턴 라인은 배경 위에서 읽히는 순수 대비색이다", () => {
+    // 문구·숫자는 파생 규칙이 아니라 recipe가 정한다. 둘을 함께 두면 다시 열 때 사용자가 고른 색이 연동으로 오인된다.
+    expect(getDerivedColorRule("passcode_color")).toBeUndefined();
+    expect(getDerivedColorRule("passcode_keypad_color")).toBeUndefined();
     expect(getDerivedColorRule("passcode_pattern_line_color")).toEqual({ baseRole: "passcode_background_color", transform: "readable-foreground" });
     expect(applyDerivedColorTransform("#FCC5C5", "readable-foreground")).toBe("#1F2937");
     expect(applyDerivedColorTransform("#101010", "readable-foreground")).toBe("#FFFFFF");
   });
 
-  it("배경을 바꾸면 텍스트·패턴 라인이 함께 갱신된다", () => {
-    const onLight = resolve(passcodeText, { [passcodeBackground.id]: "#FCC5C5" });
-    const onDark = resolve(passcodeText, { [passcodeBackground.id]: "#101010" });
+  it("배경을 바꾸면 패턴 라인이 함께 갱신된다", () => {
+    const onLight = resolve(patternLine, { [passcodeBackground.id]: "#FCC5C5" });
+    const onDark = resolve(patternLine, { [passcodeBackground.id]: "#101010" });
     expect(onLight).not.toBe(onDark);
-    expect(resolve(patternLine, { [passcodeBackground.id]: "#101010" })).toBe(onDark);
-  });
-
-  it("키패드 숫자는 잠금화면 텍스트와 같은 잉크색을 쓴다", () => {
-    expect(getDerivedColorRule("passcode_keypad_color")).toEqual({ baseRole: "passcode_color", transform: "same" });
-    expect(resolve(keypadColor, { [passcodeBackground.id]: "#101010" })).toBe(resolve(passcodeText, { [passcodeBackground.id]: "#101010" }));
   });
 
   it("키패드 눌림 숫자색은 원래 색과 구분된다", () => {

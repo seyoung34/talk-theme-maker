@@ -7,6 +7,7 @@ import { applyAutoColorRecommendations, buildAutoColorRecommendations, resolveAu
 import type { SlotCandidateSelections, SlotColors } from "@/components/project/projectModel";
 import { findBestFile, themeFileRemoteIdentity } from "@/components/preview/previewResourceUtils";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
 import { extractThemeImagePalette, type ImageColorPalette } from "@/lib/theme/colorPalette";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
@@ -25,6 +26,8 @@ type UseProjectAutoColorsOptions = {
   templateId: ThemeTemplateId;
   /** 다크 테마(`ThemeDraft.themeMode`)면 자동 배색이 어두운 표면 기준 폴백을 쓴다. */
   themeMode?: ThemeMode;
+  /** AI 결과가 준 배색 재료(`ThemeDraft.colorSeeds`). */
+  colorSeeds?: ThemeColorSeeds;
 };
 
 /**
@@ -55,6 +58,7 @@ export function useProjectAutoColors({
   slots,
   templateId,
   themeMode,
+  colorSeeds,
 }: UseProjectAutoColorsOptions) {
   const mainBackgroundFile = useMemo(() => findBestFile(analysis, "main_background"), [analysis]);
   // 배경 이미지가 있었는지. 아래 연동 해제가 "지웠다"와 "처음부터 없었다"를 구분하는 데 쓴다.
@@ -63,8 +67,8 @@ export function useProjectAutoColors({
   const passcodeBackgroundFile = useMemo(() => findBestFile(analysis, "passcode_background"), [analysis]);
   const mainBackgroundColorSlot = useMemo(() => slots.find((slot) => slot.role === "main_background_color"), [slots]);
   const autoColorValues = useMemo(
-    () => ({ slots, template: activeTemplate, templateId, colors, candidateSelections, themeMode }),
-    [activeTemplate, candidateSelections, colors, slots, templateId, themeMode],
+    () => ({ slots, template: activeTemplate, templateId, colors, candidateSelections, themeMode, colorSeeds }),
+    [activeTemplate, candidateSelections, colorSeeds, colors, slots, templateId, themeMode],
   );
   const { main: resolvedMainBackground, chat: resolvedChatBackground } = useMemo(() => resolveAutoColorBackgrounds(autoColorValues), [autoColorValues]);
   const { palette: activeImageColorPalette, error: imageColorPaletteError, pending: mainPalettePending } = useThemeImagePalette(mainBackgroundFile);

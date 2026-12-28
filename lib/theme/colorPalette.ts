@@ -7,7 +7,12 @@ export type ImageColorPalette = {
   top: string;
   bottom: string;
   accent: string;
+  /** 잠금화면 안내 문구가 놓이는 영역의 색. 다른 이미지에서는 쓰지 않는다. 투명해서 읽을 수 없으면 없다. */
+  passcodeText?: PasscodeTextArea;
 };
+
+/** 영역의 평균색과, 그 안에서 어두운 쪽·밝은 쪽을 대표하는 색(밝기 10%·90% 자리). */
+export type PasscodeTextArea = { average: string; dark: string; light: string };
 
 /**
  * 반투명한 부분만 배경색과 섞고, **알파는 그대로 남긴다.**
@@ -71,10 +76,39 @@ export async function extractThemeImagePalette(file: ThemeProjectFile, options: 
       top: dominantColor(pixels, width, topRows),
       bottom: dominantColor(pixels, width, topRows, bottomStart),
       accent: accentColor(pixels, width, height, average),
+      passcodeText: passcodeTextArea(pixels, width, height),
     };
   } finally {
     bitmap.close();
   }
+}
+
+/**
+ * 잠금화면 이미지에서 "암호" 제목·안내 문구·입력 표시가 덮는 자리.
+ *
+ * 이미지는 키패드 위쪽 영역(대략 3:4)에 가운데를 맞춰 채워지므로 먼저 보이는 부분을 구하고, 그 안의 가운데 띠를 읽는다.
+ * 띠의 비율은 미리보기(`PasscodePreview`)와 엔진의 `measureLockPreviewOverlap`이 쓰는 자리와 같다.
+ */
+export function passcodeTextArea(pixels: Uint8ClampedArray, width: number, height: number): PasscodeTextArea | undefined {
+  const visibleWidth = Math.min(width, height * 0.75);
+  const visibleHeight = Math.min(height, width / 0.75);
+  const left = (width - visibleWidth) / 2;
+  const top = (height - visibleHeight) / 2;
+  const colors: { red: number; green: number; blue: number; luminance: number }[] = [];
+  for (let y = Math.floor(top + visibleHeight * 0.38); y < Math.min(height, Math.ceil(top + visibleHeight * 0.62)); y += 1) {
+    for (let x = Math.floor(left + visibleWidth * 0.2); x < Math.min(width, Math.ceil(left + visibleWidth * 0.8)); x += 1) {
+      const index = (y * width + x) * 4;
+      if (pixels[index + 3] < 0.15 * 255) continue;
+      const [red, green, blue] = [pixels[index], pixels[index + 1], pixels[index + 2]];
+      const linear = [red, green, blue].map((value) => (value / 255 <= 0.03928 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+      colors.push({ red, green, blue, luminance: linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722 });
+    }
+  }
+  if (!colors.length) return undefined;
+  colors.sort((a, b) => a.luminance - b.luminance);
+  const at = (ratio: number) => { const { red, green, blue } = colors[Math.round((colors.length - 1) * ratio)]; return toHex(red, green, blue); };
+  const mean = (channel: "red" | "green" | "blue") => colors.reduce((sum, color) => sum + color[channel], 0) / colors.length;
+  return { average: toHex(mean("red"), mean("green"), mean("blue")), dark: at(0.1), light: at(0.9) };
 }
 
 function dominantColor(pixels: Uint8ClampedArray, width: number, rows: number, startRow = 0) {

@@ -42,7 +42,7 @@ const mainPaletteRecipes = new Set([
 const chatPaletteRecipes = new Set(["chat-background-average", "chat-background-bottom"]);
 // The passcode screen prefers its own background image but falls back to the main background when
 // there isn't one — still a distinct seed from the main palette recipes above, so it gets its own set.
-const passcodePaletteRecipes = new Set(["passcode-background-average"]);
+const passcodePaletteRecipes = new Set(["passcode-background-average", "passcode-foreground", "passcode-keypad-foreground"]);
 const bubblePaletteRecipes = new Set(["bubble-me-text", "bubble-you-text"]);
 const allowedAutoRecipes = new Set([...mainPaletteRecipes, ...chatPaletteRecipes, ...passcodePaletteRecipes, ...bubblePaletteRecipes]);
 const autoSlots = colorSlots.filter((slot) => slot.autoColorRecipe);

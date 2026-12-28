@@ -30,3 +30,19 @@ describe("명령 실행 취소", () => {
     expect(createDraftUndo(draft, { ...draft, colors: { ...draft.colors } })).toBeNull();
   });
 });
+
+describe("AI 배색 재료 실행 취소", () => {
+  const colorSeeds = { accent: "#ff6f91" };
+
+  it("명령이 비운 시드를 되돌린다", () => {
+    const before = draftOf({ candidateSelections: { bg: "ai" }, colorSeeds });
+    const after = { ...before, candidateSelections: { bg: "mine" }, colorSeeds: undefined };
+    expect(applyDraftUndo(after, createDraftUndo(before, after)!)).toStrictEqual(before);
+  });
+
+  it("시드를 건드리지 않은 명령은 그 뒤에 비워진 시드를 되살리지 않는다", () => {
+    const before = draftOf({ colors: { one: "#123456" }, colorSeeds });
+    const undo = createDraftUndo(before, { ...before, colors: { one: "#abcdef" } })!;
+    expect(applyDraftUndo({ ...before, colors: { one: "#abcdef" }, colorSeeds: undefined }, undo).colorSeeds).toBeUndefined();
+  });
+});

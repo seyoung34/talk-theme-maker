@@ -81,9 +81,9 @@ describe("role registry: 108 role 왕복", () => {
 });
 
 describe("파생 색 규칙의 baseRole", () => {
-  it("규칙 26개 각각의 baseRole이 규칙 role이 있는 같은 플랫폼에 존재한다", () => {
+  it("규칙 24개 각각의 baseRole이 규칙 role이 있는 같은 플랫폼에 존재한다", () => {
     const ruleRoles = allCanonicalRoles().filter((role) => getDerivedColorRule(role));
-    expect(ruleRoles.length).toBe(26);
+    expect(ruleRoles.length).toBe(24);
     for (const platform of platforms) {
       for (const role of rolesVisibleOn(platform)) {
         const rule = getDerivedColorRule(role);

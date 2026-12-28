@@ -1,5 +1,6 @@
 import { readArchetypeId, type ArchetypeId, type BubbleSide, type ContinuationStyle, type PartnerStyle, type PoseKind } from "./types";
 import { getBubbleTextColorForFill } from "@/lib/theme/bubbleBuilder";
+import { darkBubbleFill, darkTonalOutline } from "./darkFill";
 import { createArchetypeConfigs } from "./archetypes";
 import { restrictArchetypeForGenerated } from "./generatedArtwork";
 import { placementForPoseContact, poseContact as readPoseContact, type PoseContact } from "./poses";
@@ -24,6 +25,12 @@ export type ComposePlan = {
   /** 없으면 "other-pose". */
   partner?: PartnerStyle;
   palette: readonly string[];
+  /** 다크 테마의 채팅방 배경색. 있으면 말풍선 채움색을 여기서 1.8:1 이상 벌어지게 보정한다. */
+  darkChatSurface?: string;
+  /** 엔진이 보정까지 끝낸 채움색(`colorIntent.seeds.bubbleMe/bubbleYou`). 그대로 칠한다. */
+  fills?: Partial<Record<BubbleSide, string>>;
+  /** 엔진이 정한 외곽선 색. `palette[2]`보다 우선한다. */
+  outline?: string;
   bubbleBorder?: "tonal" | "none" | "palette";
   poseKind?: PoseKind;
   /** 영어 자세 문장. 있으면 접촉을 문장에서 읽는다(factory 화면과 같다). 계약에는 없다. */
@@ -169,15 +176,22 @@ export function createPlannedConfigs(
       if (wantsProp) config.accentFile = artwork.propFile ?? character;
     }
   }
-  const sideFills = [colors[0], colors[1] ?? colors[0]] as const;
+  const { darkChatSurface, fills = {} } = plan;
+  const paletteFill = (side: BubbleSide) => {
+    const source = side === "me" ? colors[0] : colors[1] ?? colors[0];
+    return source && darkChatSurface ? darkBubbleFill(source, side, darkChatSurface) : source;
+  };
+  const sideFills = [fills.me ?? paletteFill("me"), fills.you ?? paletteFill("you")] as const;
   for (const [index, side] of (["me", "you"] as const).entries()) {
     const planned = sideFills[index];
     if (!planned) continue;
     const otherFill = sideFills[1 - index] ?? planned;
     // Without an outline a near-white bubble would vanish on a white chat background: give it a faint tint.
-    const fill = validated.bubbleBorder === "none" ? visibleFill(planned, otherFill) : planned;
+    const fill = validated.bubbleBorder === "none" && !fills[side] ? visibleFill(planned, otherFill) : planned;
     configs[side].fill = fill;
-    const outline = bubbleOutline(validated.bubbleBorder, fill, otherFill, colors[2]);
+    const outline = darkChatSurface && validated.bubbleBorder === "tonal"
+      ? { borderColor: darkTonalOutline(fill), borderWidth: undefined }
+      : bubbleOutline(validated.bubbleBorder, fill, otherFill, plan.outline ?? colors[2]);
     configs[side].borderColor = outline.borderColor;
     if (outline.borderWidth !== undefined) configs[side].borderWidth = outline.borderWidth;
   }

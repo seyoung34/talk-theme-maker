@@ -1,4 +1,6 @@
 import { getBubbleDecorationLayers } from "@/lib/theme/bubbleBuilder";
+import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
 import type { RoleDraft } from "@/lib/theme/role/projection";
 import { isCanonicalRole, rolesVisibleOn, type CanonicalRole } from "@/lib/theme/role/registry";
 import { resolveRoleAlias } from "@/lib/theme/role/aliases";
@@ -50,8 +52,8 @@ function stable(value: unknown): unknown {
   return value;
 }
 function maps(draft: RoleDraft): Record<string, Record<string, unknown> | undefined> {
-  const { schema: _schema, setBy: _setBy, themeMode: _themeMode, bubble, ...rest } = draft;
-  void _schema; void _setBy; void _themeMode;
+  const { schema: _schema, setBy: _setBy, themeMode: _themeMode, colorSeeds: _colorSeeds, bubble, ...rest } = draft;
+  void _schema; void _setBy; void _themeMode; void _colorSeeds;
   return { ...rest, ...Object.fromEntries(Object.entries(bubble).map(([k,v]) => [`bubble.${k}`, v])) };
 }
 export function roleFingerprint(draft: RoleDraft, role: CanonicalRole): string {
@@ -65,8 +67,16 @@ export function captureBaseline(draft: RoleDraft): Record<string,string> {
   const roles = new Set([...rolesVisibleOn("android"), ...rolesVisibleOn("ios")]);
   return Object.fromEntries([...roles].filter(isCanonicalRole).map(r => [r, roleFingerprint(draft,r)]));
 }
+/**
+ * 앱이 계산해 따라가는 색인가. 이런 색은 배경 분석·레시피 개선·저장본 정리로 값이 달라져도 사용자가 고친 것이 아니다.
+ * 사용자의 모든 색 조작은 `setBy`에 "operator"로 남으므로(`draftCommands`) 호출하는 쪽에서 그것부터 본다.
+ */
+function followsAppColor(draft: RoleDraft, role: CanonicalRole): boolean {
+  if (draft.selections[role] === autoMainPaletteCandidateId) return true;
+  return draft.colors[role] === undefined && Boolean(getDerivedColorRule(role));
+}
 export function userModifiedRoles(draft: RoleDraft, ai: AiProjectState): CanonicalRole[] {
-  return [...new Set([...Object.keys(captureBaseline(draft)), ...Object.keys(ai.baseline)])].filter(isCanonicalRole).filter(r => draft.setBy?.[r] === "operator" || roleFingerprint(draft,r) !== ai.baseline[r]);
+  return [...new Set([...Object.keys(captureBaseline(draft)), ...Object.keys(ai.baseline)])].filter(isCanonicalRole).filter(r => draft.setBy?.[r] === "operator" || (!followsAppColor(draft,r) && roleFingerprint(draft,r) !== ai.baseline[r]));
 }
 export function changedRolesFromSlots(manifest: EngineResultManifest, ids: readonly string[]): CanonicalRole[] {
   return [...new Set([...manifest.slots.android,...manifest.slots.ios].filter(s => ids.includes(s.slotId)).map(s => s.role).filter(isCanonicalRole).map(r => resolveRoleAlias(r).canonical))];
@@ -77,10 +87,13 @@ export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, role
   };
   const out = { ...current, bubble: { ...current.bubble } };
   for (const key of new Set([...Object.keys(current),...Object.keys(next)])) {
-    if (key === "schema" || key === "bubble" || key === "setBy" || key === "themeMode") continue;
+    if (key === "schema" || key === "bubble" || key === "setBy" || key === "themeMode" || key === "colorSeeds") continue;
     Object.assign(out, { [key]: merge(maps(current)[key], maps(next)[key]) });
   }
   if (next.themeMode) out.themeMode = next.themeMode;
+  // 사용자가 바꾼 메인 배경을 남기면 배색 재료도 받지 않는다. 결과의 시드는 AI 배경에 맞춘 색이다.
+  const keepsUserBackground = current.setBy?.main_background === "operator" && !roles.includes("main_background");
+  if (next.colorSeeds && !keepsUserBackground) out.colorSeeds = next.colorSeeds;
   out.setBy = { ...current.setBy };
   for (const role of roles) out.setBy[role] = "auto";
   for (const key of new Set([...Object.keys(current.bubble),...Object.keys(next.bubble)])) if (key !== "bodyStyle") Object.assign(out.bubble, { [key]: merge(maps(current)[`bubble.${key}`],maps(next)[`bubble.${key}`]) });

@@ -28,6 +28,8 @@ export function getSlotPaletteError(
     case "bubble-you-text":
       return errors.bubble;
     case "passcode-background-average":
+    case "passcode-foreground":
+    case "passcode-keypad-foreground":
       // 잠금화면은 자체 이미지가 없으면 메인 배경을 따라가지만, 자체 이미지를 넣었는데 분석이
       // 실패한 경우가 있다. 그때 메인 오류를 보여 주면 멀쩡한 이미지를 의심하게 된다.
       return errors.passcode ?? errors.main;

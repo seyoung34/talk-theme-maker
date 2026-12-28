@@ -1,9 +1,10 @@
 import { findBestFile } from "@/components/preview/previewResourceUtils";
 import { autoMainPaletteCandidateId, buildBubbleTextRecommendations, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
+import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
 import { extractThemeImagePalette, type ImageColorPalette } from "@/lib/theme/colorPalette";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { normalizeLegacyColorOverrides } from "@/lib/theme/project/legacyOverrides";
-import { getResolvedColor, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
+import { getInheritedColorSourceSlot, getResolvedColor, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeMode } from "@/lib/theme/themeMode";
@@ -20,6 +21,8 @@ type AutoColorValues = {
   candidateSelections: SlotCandidateSelections;
   /** 다크 테마(`ThemeDraft.themeMode`)면 자동 배색이 어두운 표면 기준 폴백을 쓴다. */
   themeMode?: ThemeMode;
+  /** AI 결과가 준 배색 재료(`ThemeDraft.colorSeeds`). */
+  colorSeeds?: ThemeColorSeeds;
 };
 
 export type AutoColorPalettes = {
@@ -41,7 +44,7 @@ export function resolveAutoColorBackgrounds({ slots, template, templateId, color
 
 /** 자동 연동 슬롯이 가질 색. 편집기(`useProjectAutoColors`)와 갤러리 미리보기가 함께 쓴다. */
 export function buildAutoColorRecommendations(values: AutoColorValues, palettes: AutoColorPalettes): Record<string, string> {
-  const { slots, template, templateId, colors, candidateSelections, themeMode } = values;
+  const { slots, template, templateId, colors, candidateSelections, themeMode, colorSeeds } = values;
   const backgrounds = resolveAutoColorBackgrounds(values);
   const mainBackgroundSlot = slots.find((slot) => slot.role === "main_background_color");
   const isAuto = (slot: ThemeAssetSlot | undefined) => Boolean(slot && candidateSelections[slot.id] === autoMainPaletteCandidateId);
@@ -55,6 +58,13 @@ export function buildAutoColorRecommendations(values: AutoColorValues, palettes:
       if (value) fixedColors[slot.role] = value;
     }
   }
+
+  /** 자동도 연동도 아닌, 사용자(또는 AI의 override)가 정한 색. */
+  const pinned = (role: ThemeResourceRole) => {
+    const slot = slots.find((candidate) => candidate.role === role);
+    if (!slot || isAuto(slot) || getInheritedColorSourceSlot(slot, colors, candidateSelections, templateId, template, slots)) return undefined;
+    return getResolvedColor(slot, colors, candidateSelections, templateId, template, slots);
+  };
 
   return {
     ...buildMainPaletteRecommendations(slots, {
@@ -70,6 +80,8 @@ export function buildAutoColorRecommendations(values: AutoColorValues, palettes:
       currentChatBackground: backgrounds.chat,
       passcodeImageActive: palettes.passcodeActive,
       passcodePalette: palettes.passcode,
+      passcodeFixed: { background: pinned("passcode_background_color"), keypadBackground: pinned("passcode_keypad_background_color"), text: pinned("passcode_color") },
+      seeds: colorSeeds,
     }),
     ...buildBubbleTextRecommendations(slots, {
       mePalette: palettes.bubbleMe,
@@ -97,6 +109,7 @@ type StoredThemeColors = {
   candidateSelections: SlotCandidateSelections;
   uploads: SlotUploads;
   themeMode?: ThemeMode;
+  colorSeeds?: ThemeColorSeeds;
   /** 방금 조립한 AI 결과. 편집기도 옛 저장본 정리를 거치지 않고 그대로 연다. */
   isFreshResult?: boolean;
   /** 상태 메시지 색을 사용자가 정한 저장본. 편집기가 열 때와 같은 값을 넘긴다(`normalizeLegacyColorOverrides`). */
@@ -113,7 +126,7 @@ const maxAutoColorPasses = 4;
  * 밝은 AI 결과는 엔진이 준 색(강조색 등)이 `colors`에 남은 채 선택은 자동이라, 갤러리에서만 제목·설명이 그 색으로 보였다.
  * 옛 슬롯 id도 편집기와 같은 함수로 승격한다. 입력은 바꾸지 않는다.
  */
-export async function resolveEditorColors({ platform, templateId, uploads, themeMode, isFreshResult, keepsPickedDescription, ...stored }: StoredThemeColors): Promise<{ colors: SlotColors; candidateSelections: SlotCandidateSelections }> {
+export async function resolveEditorColors({ platform, templateId, uploads, themeMode, colorSeeds, isFreshResult, keepsPickedDescription, ...stored }: StoredThemeColors): Promise<{ colors: SlotColors; candidateSelections: SlotCandidateSelections }> {
   const slots = getThemeSlots(platform);
   const template = getThemeTemplate(templateId);
   const normalized = isFreshResult ? { colors: stored.colors, candidateSelections: stored.candidateSelections } : normalizeLegacyColorOverrides(platform, stored.colors, stored.candidateSelections, { templateId, template, slots, keepsPickedDescription });
@@ -121,7 +134,7 @@ export async function resolveEditorColors({ platform, templateId, uploads, theme
   if (!slots.some((slot) => slot.autoColorRecipe && candidateSelections[slot.id] === autoMainPaletteCandidateId)) return normalized;
 
   const analysis = createThemeProjectAnalysis(template, platform, slots, uploads, normalized.colors, candidateSelections);
-  const values = { slots, template, templateId, candidateSelections, themeMode };
+  const values = { slots, template, templateId, candidateSelections, themeMode, colorSeeds };
   const files = {
     main: findBestFile(analysis, "main_background"),
     chat: findBestFile(analysis, "chat_background"),

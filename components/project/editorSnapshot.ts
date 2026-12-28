@@ -98,10 +98,10 @@ export function toAutosaveInput(snapshot: EditorSnapshot): EditorAutosaveInput {
   };
 }
 
-/** 복구 초안 입력. 복구 레코드에는 편집 값 11개만 싣는다(저장 포맷 불변). themeMode·setBy는 role 쪽 정본이 따로 싣는다. */
+/** 복구 초안 입력. 복구 레코드에는 편집 값 11개만 싣는다(저장 포맷 불변). themeMode·colorSeeds·setBy는 role 쪽 정본이 따로 싣는다. */
 export function toRecoveryInput(snapshot: EditorSnapshot, reason: "login_required" | "insufficient_credits", exportOptions: RecoveryExportOptions) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { themeMode: _themeMode, setBy: _setBy, ...recoveryDraft } = snapshot.draft;
+  const { themeMode: _themeMode, colorSeeds: _colorSeeds, setBy: _setBy, ...recoveryDraft } = snapshot.draft;
   return {
     aiProject: snapshot.aiProject,
     resume: { reason },

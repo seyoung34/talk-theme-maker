@@ -84,9 +84,24 @@ describe("parseEngineResultManifest", () => {
       expect(issuesOf(color).join("\n")).toContain("종류는 color이어야");
     });
 
-    it("rejects a missing slot", () => {
+    it("fills a missing colour slot with the app default on both platforms", () => {
       const value = sample();
-      const index = value.slots.ios.findIndex((slot: { status: string }) => slot.status === "app-default");
+      for (const platform of ["ios", "android"]) value.slots[platform] = value.slots[platform].filter((slot: { status: string }) => slot.status !== "color");
+      const result = parseEngineResultManifest(value);
+      if (!result.ok) throw new Error(result.issues.join("\n"));
+      for (const platform of ["ios", "android"] as const) {
+        expect(result.manifest.slots[platform]).toHaveLength(fixture.slots[platform].length);
+        const filled = result.manifest.slots[platform].find((slot) => slot.role === "chat_background_color");
+        expect(filled).toMatchObject({ slotId: `${platform}-chat-background-color`, platform, kind: "color", status: "app-default" });
+      }
+      // 서버가 정리한 매니페스트를 브라우저가 다시 읽어도 같다.
+      expect(parseEngineResultManifest(structuredClone(result.manifest))).toEqual(result);
+    });
+
+    it("rejects a missing image slot", () => {
+      const value = sample();
+      const index = value.slots.ios.findIndex((slot: { kind: string }) => slot.kind === "image");
+      expect(index).toBeGreaterThanOrEqual(0);
       value.slots.ios.splice(index, 1);
       expect(issuesOf(value).join("\n")).toContain("빠진 ios 슬롯 1개");
     });
@@ -101,13 +116,10 @@ describe("parseEngineResultManifest", () => {
       expect(result.ok && result.manifest.slots.ios).toHaveLength(80);
     });
 
-    it("still rejects an unknown id and any other missing slot in an older result", () => {
+    it("still rejects an unknown id in an older result", () => {
       const unknown = sample();
       unknown.slots.ios.push({ ...withIosSectionTitle(sample()).slots.ios.at(-1), slotId: "ios-main-section-title-colour" });
       expect(issuesOf(unknown).join("\n")).toContain("ios에 없는 슬롯 id: ios-main-section-title-colour");
-      const android = sample();
-      android.slots.android = android.slots.android.filter((slot: { role: string }) => slot.role !== "main_section_title_color");
-      expect(issuesOf(android).join("\n")).toContain("빠진 android 슬롯 1개: android-main-section-title-color");
     });
 
     it("rejects a slot listed under the other platform", () => {

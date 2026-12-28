@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { applyDraftCommand } from "@/lib/theme/project/draftCommands";
 import * as bubbleRecolor from "@/lib/theme/engineResult/compose/dom/recolorBubbles";
 import type { AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { useCallback, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { listSlotAssetPaths, parseEngineResultManifest, type EngineResultManifes
 import { createEmptyThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { projectDraftToPlatform } from "@/lib/theme/role/projection";
-import { getThemeSlots, type ThemeTemplateId } from "@/lib/theme/templates";
+import { getThemeSlots, getThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { BubbleGeometry, ThemePlatform } from "@/lib/theme/types";
 import { useRoleEditorState } from "./useRoleEditorState";
 import { useAiResultApply } from "./useAiResultApply";
@@ -454,4 +455,26 @@ it.each([-1, 0, 1])("clears dismissed history only when the applied revision rea
  await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
  expect(result.current.aiProject?.dismissedRevision).toEqual(offset > 0 ? dismissedRevision : undefined);
  unmount();
+});
+
+it("keeps AI colour seeds only while the AI main background is used, and returns them when it is restored", async () => {
+  const base = loadFixtureManifest();
+  const manifest = { ...base, colorIntent: { schema: 1 as const, seeds: { accent: "#ff6f91" }, overrides: [] } };
+  const files = filesOf(manifest);
+  const backgroundSlot = getThemeSlots("ios").find((slot) => slot.role === "main_background")!;
+  const { result } = renderApplyHarness({ composeBubbles: async draft => ({ ok: true, draft }) });
+  await act(async () => { expect((await result.current.aiApply.applyEngineResult(manifest, files)).ok).toBe(true); });
+  expect(result.current.roleDraft?.colorSeeds?.accent).toBe("#ff6f91");
+
+  const entry = { id: `${backgroundSlot.id}:upload:mine`, file: new File(["mine"], "mine.png"), source: "user" as const };
+  const ctx = { slots: getThemeSlots("ios"), templateId: "basic" as const, template: getThemeTemplate("basic"), platform: "ios" as const, now: 1 };
+  act(() => { result.current.replaceDraft(applyDraftCommand(result.current.draft, { type: "add-upload", slotId: backgroundSlot.id, entry, clearStaleBubbleEdits: false }, ctx).draft); });
+  expect(result.current.roleDraft).not.toHaveProperty("colorSeeds");
+
+  await act(async () => { expect((await result.current.aiApply.applyEngineResult(manifest, files, { overwriteRoles: [] })).ok).toBe(true); });
+  expect(result.current.roleDraft?.uploads.main_background?.some((upload) => upload.file === entry.file)).toBe(true);
+  expect(result.current.roleDraft?.colorSeeds).toBeUndefined();
+
+  await act(async () => { await result.current.aiApply.resetAiRole("main_background"); });
+  expect(result.current.roleDraft?.colorSeeds?.accent).toBe("#ff6f91");
 });
