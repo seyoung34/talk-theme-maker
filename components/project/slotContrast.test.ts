@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { applyAutoColorRecommendations, buildAutoColorRecommendations } from "@/components/project/autoColorRecommendations";
 import { buildSlotContrastWarnings, getSlotContrastWarning } from "@/components/project/slotContrast";
-import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
+import { ensureThemeColorContrast, themeColorContrast } from "@/lib/theme/color";
+import { getInitialSlotCandidateSelections, getResolvedColor } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
+import { darkRoleColor } from "@/lib/theme/themeMode";
 
 /**
  * 읽지 않음 숫자는 채팅방 배경 위에 직접 그려진다. 배경과 거의 같은 색을 직접 지정하면
@@ -184,5 +187,100 @@ describe("getSlotContrastWarning - 고정 칩 배경", () => {
   it("Android 헤더 글자색에는 고정 칩 배경 규칙을 적용하지 않는다", () => {
     const warning = warningFor("android", "main_header_foreground_color", "#F5F6F7", "#111214");
     expect(warning?.background).not.toBe("#F5F5F5");
+  });
+});
+
+/** 손대지 않은(또는 몇 색만 직접 고른) 상태를 편집기의 자동색 계산으로 만든다. 배경 이미지는 없다. */
+function autoState(platform: "android" | "ios", manual: Record<string, string> = {}, themeMode?: "dark") {
+  const slots = getThemeSlots(platform);
+  const template = getThemeTemplate("basic");
+  const selections = getInitialSlotCandidateSelections(slots, "basic", template);
+  for (const id of Object.keys(manual)) selections[id] = `${id}:base`;
+  const palettes = { mainActive: false, main: null, chatActive: false, chat: null, passcodeActive: false, passcode: null, bubbleMe: null, bubbleYou: null };
+  let colors: Record<string, string | undefined> = manual;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const values = { slots, template, templateId: "basic" as const, colors, candidateSelections: selections, themeMode };
+    colors = applyAutoColorRecommendations(slots, colors, selections, buildAutoColorRecommendations(values, palettes));
+  }
+  const context = { platform, slots, colors, selections, templateId: "basic" as const, template, imageColorPalette: null };
+  const slot = (role: string) => slots.find((candidate) => candidate.role === role)!;
+  const color = (role: string) => getResolvedColor(slot(role), colors, selections, "basic", template, slots)!;
+  return { context, slot, color };
+}
+
+describe("자동 상태의 대비 경고", () => {
+  it.each(["android", "ios"] as const)("%s 기본 라이트 상태에는 경고가 없다", (platform) => {
+    const { context } = autoState(platform);
+    expect(buildSlotContrastWarnings(context)).toEqual({});
+  });
+
+  it.each(["notification_name_color", "direct_share_name_color"])("iOS %s은 어두운 배경에서 읽히는 색을 따른다", (role) => {
+    const background = getThemeSlots("ios").find((slot) => slot.role === "main_background_color")!.id;
+    const { context, slot, color } = autoState("ios", { [background]: "#111214" });
+    expect(color(role).toUpperCase()).toBe("#FFFFFF");
+    expect(getSlotContrastWarning(slot(role), context)).toBeNull();
+  });
+
+  it.each([
+    ["notification_name_color", "알림 배경"],
+    ["direct_share_name_color", "바로 공유 배경"],
+  ])("직접 고른 iOS %s은 유지하고 안 보이면 경고한다", (role, backgroundLabel) => {
+    const slots = getThemeSlots("ios");
+    const id = slots.find((slot) => slot.role === role)!.id;
+    const background = slots.find((slot) => slot.role === "main_background_color")!.id;
+    const { context, slot, color } = autoState("ios", { [background]: "#111214", [id]: "#111111" });
+    expect(color(role)).toBe("#111111");
+    expect(getSlotContrastWarning(slot(role), context)).toMatchObject({ backgroundLabel, minimumRatio: 3 });
+  });
+
+  it.each(["#111214", "#16261E", "#121A2B", "#5C6066"])("다크 %s의 강조색은 더보기 배경에서 3:1을 넘는다", (main) => {
+    for (const platform of ["android", "ios"] as const) {
+      const background = getThemeSlots(platform).find((slot) => slot.role === "main_background_color")!.id;
+      const { context, slot, color } = autoState(platform, { [background]: main }, "dark");
+      expect(themeColorContrast(color("feature_primary_color"), color("main_body_secondary_cell_color"))).toBeGreaterThanOrEqual(3);
+      expect(getSlotContrastWarning(slot("feature_primary_color"), context)).toBeNull();
+    }
+  });
+
+  it("다크의 배지·버튼 색은 더보기 배경 보정을 받지 않는다", () => {
+    const surfaces = { main: "#111214", header: "#111214", tab: "#111214", chat: "#111214", input: "#111214", passcode: "#111214", accent: "#333A55" };
+    const badge = ensureThemeColorContrast(surfaces.accent, surfaces.main, 3);
+    for (const role of ["direct_share_button_color", "tab_light_banner_badge_background_color", "tab_banner_badge_background_color"]) {
+      expect(darkRoleColor(role, surfaces)).toBe(badge);
+    }
+    expect(darkRoleColor("feature_primary_color", surfaces)).not.toBe(badge);
+  });
+});
+
+describe("대비 맞춤 버튼 가드", () => {
+  const slots = getThemeSlots("android");
+  const template = getThemeTemplate("basic");
+  const find = (role: string) => slots.find((slot) => slot.role === role)!;
+
+  function warningFor(role: string, colors: Record<string, string>) {
+    return getSlotContrastWarning(find(role), {
+      platform: "android",
+      slots,
+      colors: Object.fromEntries(Object.entries(colors).map(([key, value]) => [find(key).id, value])),
+      selections: getInitialSlotCandidateSelections(slots, "basic", template),
+      templateId: "basic",
+      template,
+      imageColorPalette: null,
+    });
+  }
+
+  it.each(["#FFFFFF", "#ffffff"])("추천색이 현재 색 %s과 같으면 버튼을 숨긴다", (current) => {
+    const warning = warningFor("passcode_color", { passcode_background_color: "#7A8088", passcode_color: current });
+    expect(warning).toMatchObject({ suggestedColor: null });
+  });
+
+  it("표시된 배경의 대비를 낮추는 색은 권하지 않는다", () => {
+    const warning = warningFor("main_title_color", { main_background_color: "#7A8088", main_title_color: "#FFFFFF" });
+    expect(warning).toMatchObject({ backgroundLabel: "메인 배경", suggestedColor: null });
+  });
+
+  it("대비가 올라가는 색은 계속 권한다", () => {
+    const warning = warningFor("passcode_color", { passcode_background_color: "#111214", passcode_color: "#222222" });
+    expect(warning!.suggestedColor).not.toBeNull();
   });
 });

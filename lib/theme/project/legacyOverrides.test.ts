@@ -208,3 +208,17 @@ describe("normalizeLegacyColorOverrides - 레시피가 나중에 붙은 슬롯",
     expect(normalize({}, {}).candidateSelections[inputBackground]).toBe(autoMainPaletteCandidateId);
   });
 });
+
+describe("normalizeLegacyColorOverrides - 선택값 없이 색만 저장된 이름 색", () => {
+  it.each(["notification_name_color", "direct_share_name_color"] as const)("iOS %s의 지정색을 유지한다", (role) => {
+    const id = slotId("ios", role);
+    const { colors, candidateSelections } = normalizeLegacyColorOverrides("ios", { [id]: "#F5F6F7" }, {}, context("ios"));
+    expect(colors[id]).toBe("#F5F6F7");
+    expect(candidateSelections[id]).toBe(`${id}:base`);
+  });
+
+  it.each(["notification_name_color", "direct_share_name_color"] as const)("색이 없으면 iOS %s은 자동으로 연결한다", (role) => {
+    const id = slotId("ios", role);
+    expect(normalizeLegacyColorOverrides("ios", {}, {}, context("ios")).candidateSelections[id]).toBe(autoMainPaletteCandidateId);
+  });
+});

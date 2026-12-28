@@ -12,6 +12,7 @@ export type DarkColorSurfaces = {
 export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
   const accent = ensureThemeColorContrast(s.accent, s.main, 3);
   const send = ensureThemeColorContrast(s.accent, s.input, 3);
+  const secondary = mixThemeColors(s.main, readableThemeForeground(s.main), 0.06);
   switch (role) {
     case "main_background_color": return s.main;
     case "main_header_color": return s.header;
@@ -28,8 +29,9 @@ export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
     case "main_body_cell_pressed_color": return readableThemeForeground(s.main);
     case "main_selected_background_alpha": return "0.05";
     case "main_body_cell_border_alpha": return "0.18";
-    case "main_body_secondary_cell_color": return mixThemeColors(s.main, readableThemeForeground(s.main), 0.06);
-    case "feature_primary_color": case "feature_primary_pressed_color":
+    case "main_body_secondary_cell_color": return secondary;
+    // 강조색 글자는 메인보다 6% 띄운 더보기 배경에 놓인다. 흰 글자를 얹는 배지·버튼은 더 밝히지 않는다.
+    case "feature_primary_color": case "feature_primary_pressed_color": return ensureThemeColorContrast(accent, secondary, 3);
     case "direct_share_button_color": case "tab_light_banner_badge_background_color":
     case "tab_banner_badge_background_color": return accent;
     case "main_feature_browse_tab_color": case "direct_share_background_color":

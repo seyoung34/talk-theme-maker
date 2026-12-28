@@ -53,6 +53,8 @@ export function normalizeLegacyColorOverrides(
   };
 }
 
+const rolesKeepingUnselectedColor = new Set<ThemeAssetSlot["role"]>(["notification_name_color", "direct_share_name_color"]);
+
 /**
  * 자동 색상 슬롯의 연동 표시를 복원한다. 두 가지 저장본이 대상이다.
  *
@@ -74,6 +76,11 @@ function restoreMissingAutoSelections(colors: SlotColors, selections: SlotCandid
     if (!slot.autoColorRecipe) continue;
     const selected = selections[slot.id];
     if (selected === undefined) {
+      // 레시피가 없던 때 선택값 없이 저장한 색(admin-cli 템플릿 등)은 직접 고른 색이다.
+      if (colors[slot.id] && rolesKeepingUnselectedColor.has(slot.role)) {
+        selections[slot.id] = getDefaultSelectedCandidate(slot, templateId, template)?.id;
+        continue;
+      }
       selections[slot.id] = autoMainPaletteCandidateId;
       continue;
     }

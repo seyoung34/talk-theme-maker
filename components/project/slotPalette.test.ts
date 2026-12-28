@@ -121,3 +121,18 @@ describe("테마 전체 톤", () => {
     expect(sky.values[title.id]).not.toBe(pink.colors[title.id]);
   });
 });
+
+it.each(modes.flatMap((mode) => families.map((family) => ["android", mode, family] as const)))(
+  "%s %s %s: 배경 톤을 골라도 탐색 탭 색이 메인 배경에 묻히지 않는다",
+  (platform, mode, family) => {
+    const context = contextOf(platform, mode);
+    const slot = slotOf(context, "main_background_color");
+    const { primary } = recommendSlotColors(slot, family, "#336699", context);
+    for (const { color, step } of [primary[0], primary[primary.length - 1]]) {
+      const plan = planThemeTone(slot, { color, family, seedColor: "#336699", step }, context);
+      const next = applyPlan(context, slot.id, plan);
+      expect(plan.values).toHaveProperty(slotOf(context, "main_feature_browse_tab_color").id);
+      expect(themeColorContrast(colorOf(next, "main_feature_browse_tab_color"), colorOf(next, "main_background_color"))).toBeGreaterThanOrEqual(3);
+    }
+  },
+);

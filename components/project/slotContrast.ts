@@ -48,6 +48,20 @@ export function getSlotContrastWarning(slot: ThemeAssetSlot, context: ContrastCo
   const foreground = getResolvedColor(slot, context.colors, context.selections, context.templateId, context.template, context.slots);
   if (!foreground || !foreground.startsWith("#")) return null;
 
+  const warning = findContrastWarning(slot, foreground, context);
+  return warning && hideUselessSuggestion(warning, foreground);
+}
+
+/** "대비 맞춤"이 같은 색을 다시 넣거나, 화면에 적힌 배경과의 대비를 올리지 못하면 버튼을 숨긴다. */
+function hideUselessSuggestion(warning: SlotContrastWarning, current: string): SlotContrastWarning {
+  if (warning.suggestedColor === null) return warning;
+  const suggested = warning.suggestedColor ?? readableThemeForeground(warning.background, warning.minimumRatio);
+  const improves = suggested.toLowerCase() !== current.toLowerCase()
+    && themeColorContrast(suggested, warning.background) > themeColorContrast(current, warning.background);
+  return improves ? warning : { ...warning, suggestedColor: null };
+}
+
+function findContrastWarning(slot: ThemeAssetSlot, foreground: string, context: ContrastContext): SlotContrastWarning | null {
   const warning = getSurfaceWarning(slot.role, foreground, context);
 
   // 카카오톡이 상단 칩·선물하기 배경을 고정하므로 테마 색끼리의 대비와 따로 확인한다.
@@ -145,11 +159,12 @@ export function getMinimumContrastRatio(role: ThemeResourceRole) {
       "main_description_pressed_color",
       "tab_paragraph_color",
       "tab_paragraph_pressed_color",
-      "main_feature_browse_tab_color",
       "main_feature_browse_tab_focused_color",
       "feature_primary_color",
       "tab_text_color",
+      "direct_share_name_color",
       "direct_share_text_color",
+      "notification_name_color",
       "notification_text_color",
       "chat_button_text_color",
       "chat_button_foreground_color",
@@ -203,8 +218,8 @@ export function getContrastBackground(role: ThemeResourceRole, context: Contrast
   if (role === "chat_unread_count_color") return { color: getColor("chat_background_color", context.template.defaults.chatBackground, context), label: "채팅방 배경" };
   if (role === "chat_bubble_me_color") return { color: context.effectiveBackgrounds?.[role] ?? context.template.defaults.myBubble, label: "내 말풍선 표면" };
   if (role === "chat_bubble_you_color") return { color: context.effectiveBackgrounds?.[role] ?? context.template.defaults.friendBubble, label: "상대 말풍선 표면" };
-  if (role === "direct_share_text_color") return { color: getColor("direct_share_background_color", context.template.defaults.friendBubble, context), label: "바로 공유 배경" };
-  if (role === "notification_text_color") return { color: getColor("notification_background_color", context.template.defaults.friendBubble, context), label: "알림 배경" };
+  if (role === "direct_share_name_color" || role === "direct_share_text_color") return { color: getColor("direct_share_background_color", context.template.defaults.friendBubble, context), label: "바로 공유 배경" };
+  if (role === "notification_name_color" || role === "notification_text_color") return { color: getColor("notification_background_color", context.template.defaults.friendBubble, context), label: "알림 배경" };
   if (role === "feature_primary_color") return { color: getColor("main_body_secondary_cell_color", context.template.defaults.mainBackground, context), label: "더보기 배경" };
 
   return { color: getColor("main_background_color", context.template.defaults.mainBackground, context), label: "메인 배경" };

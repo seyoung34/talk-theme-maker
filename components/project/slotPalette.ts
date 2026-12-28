@@ -30,6 +30,8 @@ const contrastPartners: Partial<Record<ThemeResourceRole, { role: ThemeResourceR
   direct_share_name_color: { role: "direct_share_text_color", minimumRatio: minimumTextContrast },
   feature_primary_pressed_color: { role: "feature_primary_color", minimumRatio: minimumIconContrast },
   main_body_cell_border_color: { role: "main_title_color", minimumRatio: minimumIconContrast },
+  // 경고는 내지 않지만(자동값이 옅은 틴트다), 톤을 바꿀 때 바탕색으로 보고 메인 배경에 묻히게 하지 않는다.
+  main_feature_browse_tab_color: { role: "main_title_color", minimumRatio: minimumIconContrast },
 };
 const buttonRoles = new Set<ThemeResourceRole>(["tab_light_banner_badge_background_color", "tab_banner_badge_background_color", "direct_share_button_color", "chat_send_button_color", "chat_send_highlighted_button_color"]);
 
