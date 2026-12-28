@@ -304,6 +304,9 @@ export default function TemplateAiPromptBar({
                   </button>
                 </div>
               ))}
+              {selectedCard && attachments.length > 0 ? (
+                <p className="w-full text-[11px] leading-4 text-[var(--tt-ink-muted)]">첨부한 사진도 이 스타일로 새로 그려요</p>
+              ) : null}
             </div>
           ) : null}
 
@@ -314,7 +317,7 @@ export default function TemplateAiPromptBar({
               value={concept}
               disabled={busy}
               aria-label="테마 컨셉"
-              placeholder={selectedCard ? "원하는 테마 설명이나 사진을 추가하세요" : "어떤 테마를 만들까요?"}
+              placeholder={selectedCard ? "원하는 테마 설명이나 사진을 추가하세요" : "분위기나 스타일을 적거나 사진 1장을 넣어 보세요"}
               onChange={handleConceptChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}

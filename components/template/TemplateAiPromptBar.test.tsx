@@ -65,7 +65,7 @@ describe("TemplateAiPromptBar", () => {
 
   it("uses one fixed placeholder and keeps errors in the page flow", () => {
     render(<TemplateAiPromptBar platform="ios" busy={false} error="생성 실패" suggestions={[]} onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()} />);
-    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "어떤 테마를 만들까요?");
+    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "분위기나 스타일을 적거나 사진 1장을 넣어 보세요");
     // 떠 있는 알림은 좁은 화면에서 입력창을 가린다.
     expect(screen.getByRole("alert").className).not.toContain("fixed");
   });
@@ -100,7 +100,9 @@ describe("TemplateAiPromptBar", () => {
     expect(submit).toBeDisabled();
     fireEvent.change(input, { target: { value: "토끼" } });
     const file = new File(["test"], "rabbit.png", { type: "image/png" });
+    expect(screen.queryByText("첨부한 사진도 이 스타일로 새로 그려요")).not.toBeInTheDocument();
     fireEvent.change(container.querySelector("input")!, { target: { files: [file] } });
+    expect(screen.getByText("첨부한 사진도 이 스타일로 새로 그려요")).toBeVisible();
     rerender(bar(1));
     expect(input).toHaveValue("토끼");
     expect(screen.getByAltText(file.name)).toBeVisible();
@@ -108,6 +110,7 @@ describe("TemplateAiPromptBar", () => {
     fireEvent.click(submit);
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ files: [file], card: expect.objectContaining({ styleTemplateId: "pixel-art" }), styleTemplateId: "pixel-art", concept: "첨부한 사진의 캐릭터로 테마 만들어줘" }));
     fireEvent.click(screen.getByLabelText("스타일 제거"));
+    expect(screen.queryByText("첨부한 사진도 이 스타일로 새로 그려요")).not.toBeInTheDocument();
     expect(screen.getByAltText(file.name)).toBeVisible();
     expect(submit).toBeEnabled();
   });
