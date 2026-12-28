@@ -480,6 +480,8 @@ export function useEditorBootstrap({
           keepsPickedDescription: true,
         });
         const restoredViewDraft: ThemeDraft = {
+          ...(restoredDraft.themeMode ? { themeMode: restoredDraft.themeMode } : {}),
+          ...(restoredDraft.colorSeeds ? { colorSeeds: restoredDraft.colorSeeds } : {}),
           uploads: restoredDraft.uploads,
           remoteUploadRefs: {},
           colors: normalizedOverrides.colors,

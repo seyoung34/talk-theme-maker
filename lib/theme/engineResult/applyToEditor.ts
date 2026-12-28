@@ -89,6 +89,8 @@ export async function assembleEngineResultForEditor(
     return { ok: false, stage: "import", issues: imported.issues };
   }
 
+  if (imported.report.colorNotes.length) console.warn("AI 결과의 colorIntent에서 확인할 항목이 있습니다.", imported.report.colorNotes);
+
   const baseRoleDraft = fillDefaultSelections(imported.draft, options.templateId, options.activePlatform);
   let nextRoleDraft = baseRoleDraft;
   let bubbleFallback: BubbleComposeFallback | null = null;

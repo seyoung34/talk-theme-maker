@@ -2,6 +2,7 @@ import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { liftDraftFromPlatform, mergePlatformRoleDrafts, type MergeConflict, type RoleDraft, type UnmappedEntry } from "@/lib/theme/role/projection";
 import { inheritAndroidSectionTitle } from "@/lib/theme/project/iosSectionTitle";
 import type { ThemePlatform } from "@/lib/theme/types";
+import { draftColorSeeds } from "@/lib/theme/engineResult/colorIntent";
 import type { EngineBubbleMaterials, EngineImageSlot, EngineResultAsset, EngineResultManifest, EngineResultPlan, EngineResultSlot } from "@/lib/theme/engineResult/manifest";
 import { importEnginePlatform, pickTemplateName, type EngineImportReport, type EnginePlatformImport } from "@/lib/theme/engineResult/importPlatform";
 
@@ -47,6 +48,8 @@ export type EngineRoleDraftReport = {
   mergeConflicts: MergeConflict[];
   /** 색이 서로 달라 `shadow`에 반대 값이 보관된 role 수. */
   shadowedColors: number;
+  /** `colorIntent`에서 무시한 항목과 대비가 낮은 override. 결과는 그대로 적용된다. */
+  colorNotes: string[];
 };
 
 export type EngineRoleDraftResult =
@@ -162,10 +165,12 @@ export function engineResultToRoleDraft(manifest: EngineResultManifest, files: R
     ...merging,
     mergeConflicts: merged.conflicts,
     shadowedColors: Object.keys(merged.draft.shadow ?? {}).length,
+    colorNotes: [...new Set([...(manifest.colorIntentNotes ?? []), ...allPlatforms.flatMap((platform) => imports[platform].report.lowContrastOverrides)])],
   };
+  const colorSeeds = draftColorSeeds(manifest);
   return {
     ok: true,
-    draft: { ...merged.draft, ...(manifest.plan.mode ? { themeMode: manifest.plan.mode } : {}) },
+    draft: { ...merged.draft, ...(manifest.plan.mode ? { themeMode: manifest.plan.mode } : {}), ...(colorSeeds ? { colorSeeds } : {}) },
     name: pickTemplateName(options.name, manifest.plan.titleKo),
     plan: manifest.plan,
     bubbles: manifest.bubbles,

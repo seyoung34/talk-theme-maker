@@ -1,4 +1,6 @@
 import type { EngineBubbleCompose, EngineResultManifest } from "../manifest";
+import { darkThemeSurface } from "@/lib/theme/themeMode";
+import { engineSlotColor } from "../colorIntent";
 import type { ComposePlan, PlannedArtwork } from "./planned";
 import { closestArchetype } from "./types";
 
@@ -26,6 +28,7 @@ export type ComposeInput = {
 /** 분리형 매니페스트만 받는다. 일체형은 합성하지 않으므로 `undefined`. */
 export function composeInputFromManifest(manifest: EngineResultManifest): ComposeInput | undefined {
   const { bubbles, plan } = manifest;
+  const seeds = manifest.colorIntent?.seeds ?? {};
   if (bubbles.mode !== "separated") return undefined;
   const compose: EngineBubbleCompose = bubbles.compose ?? {};
   const fallbacks: (keyof EngineBubbleCompose)[] = [];
@@ -37,6 +40,9 @@ export function composeInputFromManifest(manifest: EngineResultManifest): Compos
       continuation: bubbles.continuation,
       partner: bubbles.partner,
       palette: plan.palette,
+      ...(plan.mode === "dark" ? { darkChatSurface: seeds.chatSurface ?? engineSlotColor(manifest, "chat_background_color") ?? seeds.mainSurface ?? darkThemeSurface } : {}),
+      ...(seeds.bubbleMe || seeds.bubbleYou ? { fills: { me: seeds.bubbleMe, you: seeds.bubbleYou } } : {}),
+      ...(seeds.outline ? { outline: seeds.outline } : {}),
       ...(plan.bubbleBorder !== undefined ? { bubbleBorder: plan.bubbleBorder } : {}),
       ...(compose.poseKind !== undefined ? { poseKind: compose.poseKind } : {}),
       ...(compose.poseContact !== undefined ? { poseContact: compose.poseContact } : {}),

@@ -1,4 +1,4 @@
-import { ensureThemeColorContrast, mixThemeColors, mutedThemeForeground, readableThemeForeground, withThemeColorAlpha } from "./color";
+import { ensureThemeColorContrast, readableThemeForegroundOn, mixThemeColors, mutedThemeForeground, readableThemeForeground, withThemeColorAlpha } from "./color";
 
 export type ThemeMode = "light" | "dark";
 export const darkThemeSurface = "#181A20";
@@ -11,12 +11,15 @@ export type DarkColorSurfaces = {
   top: string;
   tab: string; chat: string; input: string; passcode: string; accent: string;
   meBubble?: string; youBubble?: string;
+  /** AI가 고른 글자 색조. 바탕에서 읽히는 만큼만 반영한다. */
+  ink?: string;
 };
 
 /** Shared fallback policy. Values are materialized in the same draft used by preview and export. */
 export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
   const accent = ensureThemeColorContrast(s.accent, s.main, 3);
   const send = ensureThemeColorContrast(s.accent, s.input, 3);
+  const text = (surface: string) => s.ink ? readableThemeForegroundOn([surface], s.ink) : readableThemeForeground(surface);
   const secondary = mixThemeColors(s.main, readableThemeForeground(s.main), 0.06);
   switch (role) {
     case "main_background_color": return s.main;
@@ -25,10 +28,10 @@ export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
     case "chat_background_color": return s.chat;
     case "chat_input_background_color": return s.input;
     case "passcode_background_color": return s.passcode;
-    case "main_header_foreground_color": return readableThemeForeground(s.top);
-    case "tab_text_color": return readableThemeForeground(s.tab);
+    case "main_header_foreground_color": return text(s.top);
+    case "tab_text_color": return text(s.tab);
     case "main_description_color": case "main_description_pressed_color":
-    case "tab_paragraph_color": case "tab_paragraph_pressed_color": return mutedThemeForeground(s.main);
+    case "tab_paragraph_color": case "tab_paragraph_pressed_color": return mutedThemeForeground(s.main, 3, text(s.main));
     case "main_body_cell_color": return withThemeColorAlpha(s.main, 0);
     case "main_body_cell_border_color": return withThemeColorAlpha(readableThemeForeground(s.main), 0.18);
     case "main_body_cell_pressed_color": return readableThemeForeground(s.main);
@@ -44,7 +47,7 @@ export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
     case "bottom_banner_background_color": return mixThemeColors(s.main, accent, 0.13);
     case "chat_input_text_color": case "chat_button_text_color":
     case "chat_button_foreground_color": case "chat_button_highlighted_foreground_color":
-    case "chat_menu_icon_color": return readableThemeForeground(s.input);
+    case "chat_menu_icon_color": return text(s.input);
     case "chat_menu_button_color": case "chat_button_background_color": return withThemeColorAlpha(readableThemeForeground(s.input), 0.08);
     case "chat_send_button_color": case "chat_send_highlighted_button_color": return send;
     case "chat_send_icon_color": case "chat_send_highlighted_icon_color": return readableThemeForeground(send);
@@ -55,7 +58,7 @@ export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
     case "passcode_keypad_background_color": return mixThemeColors(s.passcode, readableThemeForeground(s.passcode), 0.06);
     case "passcode_keypad_pressed_background_color": return mixThemeColors(s.passcode, readableThemeForeground(s.passcode), 0.15);
     case "passcode_color": case "passcode_keypad_color": case "passcode_keypad_pressed_color":
-    case "passcode_pattern_line_color": return readableThemeForeground(s.passcode);
-    default: return readableThemeForeground(s.main);
+    case "passcode_pattern_line_color": return text(s.passcode);
+    default: return text(s.main);
   }
 }

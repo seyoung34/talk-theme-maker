@@ -222,3 +222,15 @@ describe("normalizeLegacyColorOverrides - 선택값 없이 색만 저장된 이�
     expect(normalizeLegacyColorOverrides("ios", {}, {}, context("ios")).candidateSelections[id]).toBe(autoMainPaletteCandidateId);
   });
 });
+
+describe("normalizeLegacyColorOverrides - 잠금화면 글자색", () => {
+  it.each(["ios", "android"] as const)("%s: 선택값 없이 저장된 색은 지키고, 없으면 자동으로 연결한다", (platform) => {
+    for (const role of ["passcode_color", "passcode_keypad_color"] as const) {
+      const id = slotId(platform, role);
+      const kept = normalizeLegacyColorOverrides(platform, { [id]: "#123456" }, {}, context(platform));
+      expect(kept.colors[id]).toBe("#123456");
+      expect(kept.candidateSelections[id]).toBe(`${id}:base`);
+      expect(normalizeLegacyColorOverrides(platform, {}, {}, context(platform)).candidateSelections[id]).toBe(autoMainPaletteCandidateId);
+    }
+  });
+});

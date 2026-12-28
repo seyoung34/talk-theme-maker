@@ -285,11 +285,32 @@ function withTouched(draft: ThemeDraft, roles: ThemeResourceRole[], effects: Dra
 }
 
 /**
+ * 메인 배경 이미지가 바뀌면 AI 배색 재료(`colorSeeds`)를 버린다. 그 색들은 이전 배경에 맞춘 것이라, 남기면 새 배경에서
+ * 강조색·글자색·잠금 바탕이 이전 테마를 계속 따른다. 버리면 자동 색은 수동 테마처럼 새 이미지에서 다시 계산된다.
+ *
+ * 키는 지우지 않고 `undefined`로 남긴다. 정본으로 올릴 때(`liftMeta`) "비웠다"와 "원래 없던 필드"를 구분하기 위해서다.
+ */
+function dropSeedsOfReplacedBackground(before: ThemeDraft, after: ThemeDraft, slots: ThemeAssetSlot[]): ThemeDraft {
+  const background = slots.find((slot) => slot.role === "main_background");
+  if (!after.colorSeeds || !background || before.candidateSelections[background.id] === after.candidateSelections[background.id]) return after;
+  return { ...after, colorSeeds: undefined };
+}
+
+/** 초안에 명령 하나를 적용한다(`applyCommand`). 메인 배경이 바뀌면 AI 배색 재료도 함께 비운다. */
+export function applyDraftCommand(draft: ThemeDraft, command: DraftCommand, ctx: DraftCommandContext): DraftCommandResult {
+  const result = applyCommand(draft, command, ctx);
+  // 기본 선택을 채우는 명령은 사용자가 배경을 바꾼 것이 아니다.
+  if (command.type === "reset-selections-for-template") return result;
+  const next = dropSeedsOfReplacedBackground(draft, result.draft, ctx.slots);
+  return next === result.draft ? result : { ...result, draft: next };
+}
+
+/**
  * 초안에 명령 하나를 적용한다. 입력 `draft`는 바꾸지 않는다.
  *
  * 대상 슬롯이나 role을 `ctx.slots`에서 찾지 못하면 초안을 그대로 돌려준다(예전 핸들러도 슬롯 객체가 없으면 호출되지 않았다).
  */
-export function applyDraftCommand(draft: ThemeDraft, command: DraftCommand, ctx: DraftCommandContext): DraftCommandResult {
+function applyCommand(draft: ThemeDraft, command: DraftCommand, ctx: DraftCommandContext): DraftCommandResult {
   const findSlot = (slotId: string) => ctx.slots.find((slot) => slot.id === slotId);
 
   // A base selection is also the initial value, so release the old selection at

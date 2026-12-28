@@ -1,4 +1,5 @@
 import { iosSectionTitleSlotId } from "@/lib/theme/project/iosSectionTitle";
+import { readColorIntent, readColorIntentNotes, type EngineColorIntent } from "@/lib/theme/engineResult/colorIntent";
 import { getThemeSlots } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeSlotKind } from "@/lib/theme/types";
 
@@ -164,6 +165,10 @@ export type EngineResultManifest = {
   bubbles: EngineBubbleMaterials;
   assets: EngineResultAsset[];
   backgroundCandidates?: EngineBackgroundCandidate[];
+  /** 색 재료와 예외(schema 1). 없으면 슬롯에 적힌 색을 예전 규칙으로 읽는다. */
+  colorIntent?: EngineColorIntent;
+  /** `colorIntent`를 읽다가 버린 항목과 이유. 있을 때만 담는다. */
+  colorIntentNotes?: string[];
 };
 
 export type EngineBackgroundCandidate = {
@@ -177,7 +182,7 @@ export type EngineBackgroundCandidate = {
 };
 
 /** 원본 매니페스트(`lib/theme/manifest/*.slots.json`)에서 온 슬롯 목록. 검증이 이 목록과 대조한다. */
-export type ExpectedEngineSlot = { slotId: string; role: string; kind: ThemeSlotKind };
+export type ExpectedEngineSlot = { slotId: string; role: string; kind: ThemeSlotKind; section?: string; group?: string; label?: string };
 export type ExpectedEngineSlots = Readonly<Record<ThemePlatform, readonly ExpectedEngineSlot[]>>;
 
 export type EngineManifestParseResult =
@@ -208,7 +213,7 @@ export const engineManifestLimits = {
 
 /** 앱이 실제로 쓰는 슬롯 목록. 엔진 매니페스트는 이 목록의 id·역할·종류와 정확히 맞아야 한다. */
 export function themeExpectedEngineSlots(): ExpectedEngineSlots {
-  const of = (platform: ThemePlatform) => getThemeSlots(platform).map((slot) => ({ slotId: slot.id, role: slot.role, kind: slot.kind }));
+  const of = (platform: ThemePlatform) => getThemeSlots(platform).map((slot) => ({ slotId: slot.id, role: slot.role, kind: slot.kind, section: slot.section, group: slot.group, label: slot.label }));
   return { ios: of("ios"), android: of("android") };
 }
 
@@ -222,6 +227,8 @@ export function parseEngineResultManifest(input: unknown, expected: ExpectedEngi
   const issues = new IssueList();
   const manifest = readManifest(input, issues);
   if (!manifest || issues.count) return { ok: false, issues: issues.list };
+  fillMissingColorSlots(manifest, expected);
+  attachColorIntent(manifest, input as Raw, expected);
   checkReferences(manifest, issues);
   checkSlotList(manifest, expected, issues);
   if (issues.count) return { ok: false, issues: issues.list };
@@ -680,7 +687,30 @@ function checkReferences(manifest: EngineResultManifest, issues: IssueList) {
  */
 const slotsMissingInOlderResults: ReadonlySet<string> = new Set([iosSectionTitleSlotId]);
 
-/** 임의 슬롯 id, 다른 플랫폼 id, 역할·종류가 다른 슬롯, 빠진 슬롯을 거절한다. */
+/**
+ * 빠진 색 슬롯은 "앱 기본값"으로 채운다. 색은 앱 레시피가 계산할 수 있어 엔진이 모든 색 슬롯을 나열하지 않아도 된다.
+ * 이미지·말풍선 슬롯이 빠지면 그림이 없는 것이므로 지금처럼 거절한다.
+ */
+function fillMissingColorSlots(manifest: EngineResultManifest, expected: ExpectedEngineSlots) {
+  for (const platform of platforms) {
+    const seen = new Set(manifest.slots[platform].map((slot) => slot.slotId));
+    for (const { slotId, role, kind, section = "", group = "", label = role } of expected[platform]) {
+      if (kind !== "color" || seen.has(slotId) || slotsMissingInOlderResults.has(slotId)) continue;
+      manifest.slots[platform].push({ slotId, role, section, group, platform, label, status: "app-default", kind });
+    }
+  }
+}
+
+function attachColorIntent(manifest: EngineResultManifest, raw: Raw, expected: ExpectedEngineSlots) {
+  // 투명도 슬롯은 kind가 color지만 값이 색이 아니라 숫자다.
+  const colorRoles = new Set(platforms.flatMap((platform) => expected[platform]).filter((slot) => slot.kind === "color" && !slot.role.endsWith("_alpha")).map((slot) => slot.role));
+  const { intent, notes } = readColorIntent(raw.colorIntent, colorRoles);
+  if (intent) manifest.colorIntent = intent;
+  const allNotes = [...new Set([...readColorIntentNotes(raw.colorIntentNotes), ...notes])];
+  if (allNotes.length) manifest.colorIntentNotes = allNotes;
+}
+
+/** 임의 슬롯 id, 다른 플랫폼 id, 역할·종류가 다른 슬롯, 빠진 이미지 슬롯을 거절한다. */
 function checkSlotList(manifest: EngineResultManifest, expected: ExpectedEngineSlots, issues: IssueList) {
   for (const platform of platforms) {
     const byId = new Map(expected[platform].map((slot) => [slot.slotId, slot]));

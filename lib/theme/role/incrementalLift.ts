@@ -41,6 +41,7 @@ export type LiftCache = {
 function bucketKeysOf(draft: ThemeDraft): Record<keyof ThemeDraft, unknown> {
   return {
     themeMode: draft.themeMode,
+    colorSeeds: draft.colorSeeds,
     setBy: draft.setBy,
     uploads: draft.uploads,
     remoteUploadRefs: draft.remoteUploadRefs,
@@ -81,7 +82,7 @@ export function liftDraftIncremental(
 
   const src = normalizeThemeDraft(draft);
   const parts: LiftedParts = { ...prev.parts };
-  if (changed("themeMode", "setBy")) parts.meta = liftMeta(seed, src);
+  if (changed("themeMode", "colorSeeds", "setBy")) parts.meta = liftMeta(seed, src);
   if (changed("colors")) parts.colors = liftColorsBucket(seed?.colors, src.colors, platform).value;
   if (changed("candidateSelections")) parts.selections = liftSelectionsBucket(seed?.selections, src.candidateSelections, platform).value;
   if (changed("uploads")) parts.uploads = liftUploadsBucket(seed?.uploads, src.uploads, platform).value;

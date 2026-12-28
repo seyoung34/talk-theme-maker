@@ -201,12 +201,8 @@ async function loadBubbles(visual: TemplatePreviewVisual) {
 
 // ---------------------------------------------------------------- 공용 조각
 
-function drawHeader(context: CanvasRenderingContext2D, height: number, background: string, foreground: string, title: string, titleSize: number, leading?: () => void, icons: GlyphKind[] = []) {
-  context.save();
-  context.fillStyle = background;
-  context.fillRect(0, 0, W, height);
-  context.restore();
-
+/** 헤더 배경은 칠하지 않는다. 편집기 프리뷰처럼 메인 배경(이미지)이 맨 위까지 비친다. */
+function drawHeader(context: CanvasRenderingContext2D, height: number, foreground: string, iconColor: string, title: string, titleSize: number, leading?: () => void, icons: GlyphKind[] = []) {
   leading?.();
 
   const iconsWidth = icons.length * 18;
@@ -218,7 +214,7 @@ function drawHeader(context: CanvasRenderingContext2D, height: number, backgroun
   });
 
   icons.forEach((kind, index) => {
-    drawGlyph(context, kind, W - headerPadX - (icons.length - index) * 18 + 4, height / 2, 14, foreground);
+    drawGlyph(context, kind, W - headerPadX - (icons.length - index) * 18 + 4, height / 2, 14, iconColor);
   });
 }
 
@@ -328,11 +324,13 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
   drawBackground(context, { x: 0, y: 0, width: W, height: H }, 0, visual.mainBackgroundColor, images.mainBackground);
 
   const headerHeight = 44;
+  // iOS 친구 탭의 이름·아이콘은 이름 색이다(실기기 확인). 모달 DOM과 같은 규칙이다.
+  const headerTextColor = visual.platform === "ios" ? visual.titleColor : visual.mainHeaderForegroundColor;
   drawHeader(
     context,
     headerHeight,
-    visual.mainHeaderColor,
-    visual.mainHeaderForegroundColor,
+    headerTextColor,
+    headerTextColor,
     previewLabels.myProfile,
     12,
     () => drawAvatar(context, headerPadX, headerHeight / 2 - 12, 24, images.profiles[0]),
@@ -400,7 +398,7 @@ function drawChatsScreen(context: CanvasRenderingContext2D, visual: TemplatePrev
   drawBackground(context, { x: 0, y: 0, width: W, height: H }, 0, visual.mainBackgroundColor, images.mainBackground);
 
   const headerHeight = 38;
-  drawHeader(context, headerHeight, visual.mainHeaderColor, visual.mainHeaderForegroundColor, previewLabels.chats, 13, undefined, ["search", "plus"]);
+  drawHeader(context, headerHeight, visual.mainHeaderForegroundColor, visual.platform === "ios" ? visual.titleColor : visual.mainHeaderForegroundColor, previewLabels.chats, 13, undefined, ["search", "plus"]);
 
   let y = headerHeight + 10;
   drawAdBanner(context, y);

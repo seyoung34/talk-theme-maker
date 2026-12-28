@@ -17,6 +17,8 @@ export type EditorMode = "user" | "admin";
  */
 export type ThemeDraft = {
   themeMode?: import("@/lib/theme/themeMode").ThemeMode;
+  /** AI 결과가 준 배색 재료. 자동 색을 다시 계산할 때마다 쓰므로 함께 저장한다. */
+  colorSeeds?: import("@/lib/theme/colorSeeds").ThemeColorSeeds;
   setBy?: import("@/lib/theme/role/projection").RoleDraft["setBy"];
   uploads: SlotUploads;
   remoteUploadRefs: RemoteSlotUploads;

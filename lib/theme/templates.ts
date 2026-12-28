@@ -39,6 +39,9 @@ export type ThemeAutoColorRecipe =
   | "chat-background-average"
   // 잠금화면 배경은 자체 이미지가 있으면 그 평균색을, 없으면 메인 배경(이미지 or 수동 색)을 그대로 따라간다.
   | "passcode-background-average"
+  // 안내 문구는 잠금화면 이미지 위에, 숫자는 단색 키패드 위에 놓인다. 각자 실제 바탕의 밝기로 맞춘다.
+  | "passcode-foreground"
+  | "passcode-keypad-foreground"
   // 말풍선 이미지 표면의 밝기를 분석해 안쪽 메시지 글자색을 맞춘다.
   | "bubble-me-text"
   | "bubble-you-text";

@@ -120,6 +120,22 @@ describe("useEditorBootstrap: 정본(RoleDraft) 불러오기 (읽기 플래그 �
     expect(Object.keys(replacedDraft(options).colors)).not.toContain(iosSlot.id);
   });
 
+  it("다크 내 템플릿은 themeMode를 뷰에도 넣는다(자동 배색이 다크 규칙을 유지한다)", async () => {
+    takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1", editMode: "user" });
+    const draft = { ...createInitialThemeDraft("android", "basic"), themeMode: "dark" as const };
+    const fields = { draft, ...buildRoleDraftFields(draft, "android") };
+    getUserTemplate.mockResolvedValue({
+      id: "user-template:1", name: "다크", templateId: "basic", platform: "android", createdAt: 1, updatedAt: 2,
+      colors: draft.colors, uploads: draft.uploads, candidateSelections: draft.candidateSelections,
+      bubbleEdits: { geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} }, bubbleDesigns: {}, bubbleDecorationSources: {},
+      schema: fields.schema, roleDraft: fields.roleDraft, mirrorSig: fields.mirrorSig,
+    });
+    const options = createOptions();
+    renderHook(() => useEditorBootstrap(options as never));
+    await waitFor(() => expect(options.onRestored).toHaveBeenCalledWith(expect.objectContaining({ activeUserTemplate: expect.anything() })));
+    expect(replacedDraft(options).themeMode).toBe("dark");
+  });
+
   it("자동 저장을 이어하면 정본을 심는다", async () => {
     takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", autosaveAction: "resume", editMode: "user" });
     const fields = androidRecordFields();

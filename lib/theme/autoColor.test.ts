@@ -258,3 +258,58 @@ describe("말풍선 텍스트 자동 맞춤", () => {
     expect(themeColorContrast(result[bubbleYouSlot.id], "#F7F7F7")).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe.each(["android", "ios"] as const)("%s 잠금화면 글자색", (platform) => {
+  const platformSlots = getThemeSlots(platform);
+  const id = (role: string) => platformSlots.find((slot) => slot.role === role)!.id;
+  const run = (overrides: Partial<MainPaletteContext>) => {
+    const result = buildMainPaletteRecommendations(platformSlots, context(overrides)) as Record<string, string>;
+    return { background: result[id("passcode_background_color")], text: result[id("passcode_color")], digits: result[id("passcode_keypad_color")] };
+  };
+
+  it.each(["light", "dark"] as const)("%s: 중간 밝기 배경에서도 문구와 숫자가 4.5:1을 넘는다", (themeMode) => {
+    for (const average of ["#6f7378", "#7d7d7d", "#8a8f98", "#c98b9b", "#101010", "#fff4f7"]) {
+      const { background, text, digits } = run({ themeMode, passcodeImageActive: true, passcodePalette: palette(average) });
+      expect(background).toBe(average);
+      expect(themeColorContrast(text, average)).toBeGreaterThanOrEqual(4.5);
+      expect(themeColorContrast(digits, average)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("문구는 이미지의 글자 자리, 숫자는 키패드 색을 기준으로 한다", () => {
+    const { text, digits } = run({ passcodeImageActive: true, passcodePalette: { ...palette("#f0f0f0"), passcodeText: { average: "#202020", dark: "#101010", light: "#303030" } } });
+    expect(text).toBe("#FFFFFF");
+    expect(digits).toBe("#1F2937");
+  });
+
+  it("사용자가 고른 배경·키패드·문구 색을 따른다", () => {
+    expect(run({ passcodeFixed: { background: "#101010" } })).toMatchObject({ text: "#FFFFFF", digits: "#FFFFFF" });
+    expect(run({ passcodeFixed: { keypadBackground: "#101010" } })).toMatchObject({ text: "#1F2937", digits: "#FFFFFF" });
+    expect(run({ passcodeFixed: { text: "#7a1030" } }).digits.toLowerCase()).toBe("#7a1030");
+    const unreadable = run({ passcodeFixed: { text: "#fff0f0" } }).digits;
+    expect(themeColorContrast(unreadable, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("AI 배색 시드", () => {
+  const accentSlot = slots.find((slot) => slot.role === "feature_primary_color")!;
+  const image = { imageActive: true, backgroundIsAuto: true, palette: { ...palette("#fff4f7"), accent: "#7a7a7a" } };
+
+  it("시드가 없으면 예전처럼 이미지의 강조색을 쓴다", () => {
+    expect(buildMainPaletteRecommendations(slots, context(image))[accentSlot.id].toLowerCase()).toBe("#7a7a7a");
+  });
+
+  it("강조색 시드는 색조를 지켜 3:1까지만 보정한다", () => {
+    const accent = buildMainPaletteRecommendations(slots, context({ ...image, seeds: { accent: "#ffb3c7" } }))[accentSlot.id];
+    expect(themeColorContrast(accent, "#fff4f7")).toBeGreaterThanOrEqual(3);
+    const [red, green] = [1, 3].map((offset) => parseInt(accent.slice(offset, offset + 2), 16));
+    expect(red - green).toBeGreaterThan(40);
+  });
+
+  it("잠금 바탕 시드는 메인 배경이 자동이고 잠금 이미지가 없을 때만 쓴다", () => {
+    const lock = (overrides: Partial<MainPaletteContext>) => buildMainPaletteRecommendations(slots, context({ seeds: { lockSurface: "#334455" }, ...overrides }))[passcodeBackgroundSlot.id];
+    expect(lock({ backgroundIsAuto: true })).toBe("#334455");
+    expect(lock({ backgroundIsAuto: false })).toBe("#FFFFFF");
+    expect(lock({ backgroundIsAuto: true, passcodeImageActive: true, passcodePalette: palette("#abcdef") })).toBe("#abcdef");
+  });
+});

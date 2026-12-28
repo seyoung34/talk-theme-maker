@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { afterEach, vi } from "vitest";
-import { compositeOverBackground, extractThemeImagePalette } from "@/lib/theme/colorPalette";
+import { compositeOverBackground, extractThemeImagePalette, passcodeTextArea } from "@/lib/theme/colorPalette";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
 
 function pixel(red: number, green: number, blue: number, alpha: number) {
@@ -107,5 +107,29 @@ describe("extractThemeImagePalette 소스 선택", () => {
 
   it("셋 다 없으면 분석할 이미지가 없다고 알린다", async () => {
     await expect(extractThemeImagePalette(projectFile({}))).rejects.toThrow("분석할 배경 이미지가 없습니다.");
+  });
+});
+
+describe("passcodeTextArea", () => {
+  /** 정사각형 그림에서 칸마다 밝기를 정한다. */
+  const picture = (size: number, level: (x: number, y: number) => number, alpha = 255) => {
+    const pixels = new Uint8ClampedArray(size * size * 4);
+    for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) pixels.set([level(x, y), level(x, y), level(x, y), alpha], (y * size + x) * 4);
+    return pixels;
+  };
+
+  it("글자가 덮는 가운데 띠만 읽는다", () => {
+    const area = passcodeTextArea(picture(100, (_x, y) => (y >= 38 && y < 62 ? 20 : 240)), 100, 100)!;
+    expect(area).toEqual({ average: "#141414", dark: "#141414", light: "#141414" });
+  });
+
+  it("띠 안의 어두운 쪽과 밝은 쪽을 나눠 준다", () => {
+    const area = passcodeTextArea(picture(100, (x) => (x < 50 ? 30 : 220)), 100, 100)!;
+    expect(area.dark).toBe("#1E1E1E");
+    expect(area.light).toBe("#DCDCDC");
+  });
+
+  it("투명한 그림에서는 값을 만들지 않는다", () => {
+    expect(passcodeTextArea(picture(20, () => 0, 0), 20, 20)).toBeUndefined();
   });
 });
