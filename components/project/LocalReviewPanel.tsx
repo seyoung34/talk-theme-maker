@@ -1,13 +1,21 @@
 "use client";
 
 import { AlertOctagon, AlertTriangle, Info } from "lucide-react";
+import dynamic from "next/dynamic";
+import type { ApplyResultFolderFn } from "@/components/project/DevResultFolderLoader";
 import { LocalEngineReviewSection } from "@/components/project/LocalEngineReviewSection";
 import type { LocalReviewReport, ReviewItem, ReviewSeverity } from "@/components/project/localReview";
 import { sectionLabels, sectionOrder } from "@/components/project/projectModel";
 import type { EngineApplySummary } from "@/lib/theme/engineResult/applyToEditor";
 import type { ThemeSection } from "@/lib/theme/types";
 
+// 운영 빌드에서는 조건이 상수로 접혀 로더 청크 자체가 만들어지지 않는다.
+const DevResultFolderLoader = process.env.NODE_ENV === "production"
+  ? null
+  : dynamic(() => import("@/components/project/DevResultFolderLoader").then((module) => module.DevResultFolderLoader), { ssr: false });
+
 export type LocalReviewPanelProps = {
+  onApplyResultFolder?: ApplyResultFolderFn;
   report: LocalReviewReport;
   aiSummary?: EngineApplySummary | null;
   lastAiJobId?: string | null;
@@ -78,6 +86,7 @@ export function LocalReviewPanel({
   previewSection,
   onPreviewSection,
   onGoToSlot,
+  onApplyResultFolder,
 }: LocalReviewPanelProps) {
   const totalIssues = report.counts.blocker + report.counts.warn + report.counts.info;
   const summaryText =
@@ -215,6 +224,8 @@ export function LocalReviewPanel({
           ) : null}
         </section>
       ) : null}
+
+      {DevResultFolderLoader && onApplyResultFolder ? <DevResultFolderLoader onApply={onApplyResultFolder} /> : null}
 
       {/* 로컬 엔진 검토 (읽기 전용) */}
       <LocalEngineReviewSection lastJobId={lastAiJobId} />

@@ -129,6 +129,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
               previewSection={previewSection}
               onPreviewSection={setPreviewSection}
               onGoToSlot={selectPreviewSlot}
+              onApplyResultFolder={isAdminMode ? undefined : aiSidePanelProps.onApplyEngineResult}
             />
           </section>
         ) : (
