@@ -272,18 +272,15 @@ export default function TemplateAiPromptBar({
           {selectedCard || attachments.length > 0 ? (
             <div className="mb-1 flex flex-wrap items-center gap-2 px-1">
               {selectedCard && (
-                <div className="flex max-w-full items-center gap-2">
-                  <div ref={chipRef} key={templateSelection?.revision}
-                    className="relative size-16 shrink-0 sm:size-[72px] rounded-tt-control border border-tt-line">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={selectedCard.thumbnail} alt={selectedCard.title} className="size-full origin-top-left rounded-[inherit] object-cover" />
-                    <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[10px] font-bold text-white">스타일</span>
-                    <button type="button" aria-label="스타일 제거" disabled={busy} onClick={() => setRemovedRevision(templateSelection?.revision)}
-                      className="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-full bg-black/70 text-white after:absolute after:right-0 after:top-0 after:size-11">
-                      <X size={14} />
-                    </button>
-                  </div>
-                  <span className="min-w-0 truncate text-xs font-bold text-tt-ink">{selectedCard.title}</span>
+                <div ref={chipRef} key={templateSelection?.revision}
+                  className="relative size-16 shrink-0 sm:size-[72px] rounded-tt-control border border-tt-line">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={selectedCard.thumbnail} alt={selectedCard.title} className="size-full origin-top-left rounded-[inherit] object-cover" />
+                  <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[10px] font-bold text-white">스타일</span>
+                  <button type="button" aria-label="스타일 제거" disabled={busy} onClick={() => setRemovedRevision(templateSelection?.revision)}
+                    className="absolute right-0.5 top-0.5 z-10 grid size-6 after:absolute after:right-0 after:top-0 after:size-11 after:content-[''] place-items-center rounded-full bg-black/70 text-white shadow-sm ring-2 ring-white transition hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring disabled:opacity-50">
+                    <X className="size-3" aria-hidden="true" />
+                  </button>
                 </div>
               )}
               {attachments.map((item) => (
@@ -304,6 +301,9 @@ export default function TemplateAiPromptBar({
                   </button>
                 </div>
               ))}
+              {selectedCard && attachments.length > 0 ? (
+                <p className="w-full text-[11px] leading-4 text-[var(--tt-ink-muted)]">첨부한 사진도 이 스타일로 새로 그려요</p>
+              ) : null}
             </div>
           ) : null}
 
@@ -314,7 +314,7 @@ export default function TemplateAiPromptBar({
               value={concept}
               disabled={busy}
               aria-label="테마 컨셉"
-              placeholder={selectedCard ? "원하는 테마 설명이나 사진을 추가하세요" : "어떤 테마를 만들까요?"}
+              placeholder={selectedCard ? "원하는 테마 설명이나 사진을 추가하세요" : "분위기나 스타일을 적거나 사진 1장을 넣어 보세요"}
               onChange={handleConceptChange}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}

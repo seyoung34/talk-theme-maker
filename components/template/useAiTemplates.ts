@@ -25,7 +25,7 @@ export function useAiTemplates(enabled: boolean, initialTemplates?: readonly unk
   });
   const [cards, setCards] = useState<readonly AiPromptTemplate[] | null>(initial);
   useEffect(() => {
-    if (!enabled || initial) return;
+    if (!enabled || cards) return;
     const controller = new AbortController();
     let active = true;
     const timeout = setTimeout(() => controller.abort(), 5000);
@@ -35,6 +35,6 @@ export function useAiTemplates(enabled: boolean, initialTemplates?: readonly unk
       if (active) setCards(items);
     }).catch(() => { if (active) setCards(DEFAULT_AI_PROMPT_TEMPLATES); }).finally(() => clearTimeout(timeout));
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
-  }, [enabled, initial]);
+  }, [enabled, cards]);
   return { cards: cards ?? [], loading: cards === null };
 }

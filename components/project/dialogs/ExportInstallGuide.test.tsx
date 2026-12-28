@@ -75,9 +75,24 @@ describe("ExportInstallGuide", () => {
     expect(screen.getAllByText(/cream-cat\.apk/).length).toBeGreaterThan(0);
     expect(screen.getByText(/카카오톡 설정 > 테마/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /상세 가이드 새 탭으로 보기/ })).toHaveAttribute("href", "/guide?platform=android#step-8");
-    expect(screen.getByText(/보안 경고로 차단되면 설치를 멈추고 공식 안내를 확인해요/)).toBeTruthy();
+    expect(screen.getByText(/파일 이름과 출처를 확인하고 TalkTheme에서 방금 만든 테마가 맞으면 설치를 진행해요/)).toBeTruthy();
     expect(screen.queryByText(/무시하고 설치/)).toBeNull();
     expect(trackMock).toHaveBeenCalledWith("install_guide_open", { platform: "android", device_type: "mobile" });
+  });
+
+  it.each([["apk", false], ["apk-zip", true]] as const)("ZIP 안내는 ZIP을 받았을 때만 보여 준다 (%s)", (mode, expected) => {
+    const { container } = render(
+      <ExportInstallGuide
+        result={{ platform: "android", mode, fileName: "theme-file", downloadSessionId: `s-${mode}` }}
+        onClose={vi.fn()}
+        deviceTypeOverride="mobile"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "막혔어요" }));
+    fireEvent.click(screen.getByRole("button", { name: "보안 경고" }));
+
+    expect(container.textContent?.includes("ZIP은 먼저 압축을 풀어요.")).toBe(expected);
+    expect(screen.getByRole("link", { name: /보안·설치 안내 보기/ })).toHaveAttribute("href", "/guide?platform=android#step-8");
   });
 
   it("shows PC re-download guidance with local safe QR code when downloaded on desktop", () => {

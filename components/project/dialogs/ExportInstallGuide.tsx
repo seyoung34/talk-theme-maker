@@ -2,14 +2,15 @@
 import { useAppChannel } from "@/components/runtime/AppChannelProvider";
 import { savedThemeMessage } from "@/lib/runtime/appChannel";
 
-import { androidInstallNotice, installGuideHref } from "@/lib/guide/install";
+import { androidInstallNotice, androidSecurityNotice, installGuideHref, shareHelp, securityHelp } from "@/lib/guide/install";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ExternalLink, FileDown, ShieldAlert, Smartphone } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 import { trackAnalyticsEvent, type AnalyticsEventMap } from "@/lib/analytics/ga4";
 import { detectDeviceType, type DeviceType } from "@/lib/browser/inAppBrowser";
 import { buildExportHandoffPath, buildExportHandoffUrl } from "@/lib/shared/exportHandoff";
 import { QrCodeSvg } from "@/components/shared/QrCodeSvg";
+import { focusRing, primaryButton, quietButton, secondaryButton, textLink } from "@/components/project/dialogs/exportDialogStyles";
 import type { ExportDownloadResult } from "@/components/project/exportModel";
 
 type InstallBlockedReason = NonNullable<AnalyticsEventMap["install_answer"]["reason"]>;
@@ -35,15 +36,15 @@ const BLOCKED_REASON_OPTIONS: readonly BlockedReasonOption[] = [
     code: "share_target",
     label: "공유 대상 없음",
     help: "파일 화면의 공유 시트에서 ‘카카오톡’을 찾아 주세요. 목록에 없다면 기기 ‘파일’ 앱에 먼저 저장한 뒤 카카오톡으로 열어보세요.",
-    linkHref: installGuideHref,
+    linkHref: () => shareHelp,
     linkLabel: "상세 적용 가이드 열기",
     openInNewTab: true,
   },
   {
     code: "security_warning",
     label: "보안 경고",
-    help: androidInstallNotice,
-    linkHref: installGuideHref,
+    help: androidSecurityNotice,
+    linkHref: () => securityHelp,
     linkLabel: "보안·설치 안내 보기",
     openInNewTab: true,
   },
@@ -184,9 +185,8 @@ function WebExportInstallGuide({
   };
 
   const steps = getInstallSteps(result);
-  const selectedReasonOption = selectedReason
-    ? BLOCKED_REASON_OPTIONS.find((option) => option.code === selectedReason) ?? null
-    : null;
+  // 압축을 풀라는 말은 ZIP을 받은 사람에게만 한다.
+  const androidNotice = result.mode === "apk-zip" ? androidInstallNotice : androidSecurityNotice;
   const isDesktop = deviceType === "desktop";
   const handoffPath = useMemo(
     () => buildExportHandoffPath(result.exportJobId),
@@ -204,67 +204,57 @@ function WebExportInstallGuide({
   );
 
   return (
-    <div className="grid gap-4 text-left" role="status" aria-live="polite">
-      <div className="flex items-center gap-3 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-[var(--tt-line)] bg-tt-surface text-[var(--tt-ink)]">
-          <FileDown size={16} aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--tt-ink-muted)]">
-            {result.platform === "ios" ? "iPhone · .ktheme" : result.mode === "apk-zip" ? "Android · .zip (APK)" : "Android · .apk"}
-          </p>
-          <p className="truncate text-sm font-semibold text-[var(--tt-ink)]" title={result.fileName}>
-            {result.fileName}
-          </p>
-        </div>
+    <div className="text-left" role="status" aria-live="polite">
+      <div className="flex items-baseline justify-between gap-4">
+        <p className="min-w-0 truncate text-sm font-semibold leading-5 text-tt-ink" title={result.fileName}>
+          {result.fileName}
+        </p>
+        <p className="shrink-0 text-[13px] leading-5 text-tt-ink-muted">
+          {result.platform === "ios" ? "iPhone · .ktheme" : result.mode === "apk-zip" ? "Android · .zip (APK)" : "Android · .apk"}
+        </p>
       </div>
 
-      <ol className="grid gap-2.5 rounded-xl border border-[var(--tt-line)] bg-tt-surface p-3.5 text-sm leading-5 text-[var(--tt-ink-soft)]">
+      <ol role="list" className="mt-4 grid gap-2.5 text-[15px] leading-6 text-tt-ink">
         {steps.map((step, index) => (
-          <li key={step} className="flex items-start gap-2.5">
-            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[var(--tt-ink)] text-[11px] font-bold text-tt-on-ink">
-              {index + 1}
-            </span>
-            <span className="min-w-0 break-words font-medium text-[var(--tt-ink)]">{step}</span>
+          <li key={step} className="grid grid-cols-[24px_minmax(0,1fr)]">
+            <span aria-hidden="true" className="tabular-nums text-tt-ink-muted">{index + 1}</span>
+            <span className="tt-wrap font-medium">{step}</span>
           </li>
         ))}
       </ol>
 
-      {result.platform === "android" ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[var(--tt-line-strong)] bg-[var(--tt-surface-faint)] px-3.5 py-3 text-xs leading-5 text-[var(--tt-ink-soft)]">
-          <ShieldAlert size={15} className="mt-0.5 shrink-0 text-[var(--tt-ink)]" aria-hidden="true" />
-          <p className="min-w-0 break-words">
-            {androidInstallNotice} 설치된 테마는 별도 앱으로 추가돼요.
-          </p>
-        </div>
-      ) : null}
+      <div className="mt-3 pl-6 text-[13px] leading-5 text-tt-ink-muted">
+        {result.platform === "android" ? <p>{androidNotice} 설치된 테마는 별도 앱으로 추가돼요.</p> : null}
+        <Link
+          href={installGuideHref(result.platform)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => trackAnalyticsEvent("install_help_requested", { platform: result.platform })}
+          className={`inline-flex min-h-11 items-center gap-1.5 ${textLink}`}
+        >
+          <span>상세 가이드 새 탭으로 보기</span>
+          <ExternalLink size={13} aria-hidden="true" />
+        </Link>
+      </div>
 
       {isDesktop ? (
-        <div
-          data-testid="desktop-qr-handoff-card"
-          className="flex flex-col gap-3 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3.5 text-xs leading-5 text-[var(--tt-ink-soft)] sm:flex-row sm:items-center sm:gap-4"
-        >
-          <div className="shrink-0 self-center rounded-lg border border-[var(--tt-line)] bg-white p-2 sm:self-auto">
-            <QrCodeSvg
-              value={handoffUrl}
-              size={104}
-              quietZone={2}
-              label="휴대폰으로 이어받기 QR 코드 (마이페이지 내보내기 이력)"
-              className="block size-[104px]"
-            />
-          </div>
-          <div className="min-w-0 flex-1 break-words">
-            <p className="flex items-center gap-1.5 font-semibold text-[var(--tt-ink)]">
-              <Smartphone size={14} className="shrink-0 text-[var(--tt-ink)]" aria-hidden="true" />
-              <span>PC에서 다운로드했어요</span>
-            </p>
-            <p className="mt-1.5">
+        <div data-testid="desktop-qr-handoff-card" className="mt-2 flex items-center gap-4 border-t border-tt-line py-4">
+          <QrCodeSvg
+            value={handoffUrl}
+            size={104}
+            quietZone={4}
+            label="휴대폰으로 이어받기 QR 코드 (마이페이지 내보내기 이력)"
+            className="block size-26 shrink-0 bg-white"
+          />
+          <div className="min-w-0 flex-1 text-[13px] leading-5 text-tt-ink-soft">
+            <p className="text-sm font-semibold text-tt-ink">PC에서 다운로드했어요</p>
+            <p className="mt-1">
               휴대폰 카메라로 스캔해 같은 계정으로 로그인하면{" "}
-              <strong className="font-semibold text-[var(--tt-ink)]">7일 내 다시 받을 수 있어요.</strong>
+              <strong className="font-semibold text-tt-ink">7일 내 다시 받을 수 있어요.</strong>
             </p>
-            <p className="mt-1 text-[11px] leading-4 text-[var(--tt-ink-muted)]">
+            <p className="mt-1 text-tt-ink-muted">
               PC에서 바로 보려면{" "}
-              <Link href={handoffPath} className="font-semibold text-[var(--tt-ink)] underline underline-offset-2">
+              <Link href={handoffPath} className={textLink}>
                 마이페이지 내보내기 이력
               </Link>
               을 열어 주세요.
@@ -272,122 +262,95 @@ function WebExportInstallGuide({
           </div>
         </div>
       ) : (
-        <p className="text-xs font-medium leading-5 text-[var(--tt-ink-muted)]">
+        <p className="mt-2 border-t border-tt-line py-4 text-[13px] leading-5 text-tt-ink-muted">
           파일을 놓쳐도{" "}
-          <Link href={handoffPath} className="font-semibold text-[var(--tt-ink)] underline underline-offset-2">
+          <Link href={handoffPath} className={textLink}>
             마이페이지 내보내기 이력
           </Link>
-          에서 <strong className="font-semibold text-[var(--tt-ink-soft)]">완료 후 최대 7일 내 무료 재다운로드</strong>가 가능해요.
+          에서 <strong className="font-semibold text-tt-ink-soft">완료 후 최대 7일 내 무료 재다운로드</strong>가 가능해요.
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={installGuideHref(result.platform)}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => trackAnalyticsEvent("install_help_requested", { platform: result.platform })}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--tt-line)] bg-tt-surface px-3 text-xs font-semibold text-[var(--tt-ink)] transition hover:bg-[var(--tt-surface-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]"
-        >
-          <span>상세 가이드 새 탭으로 보기</span>
-          <ExternalLink size={13} aria-hidden="true" />
-        </Link>
-      </div>
-
-      <section aria-label="적용 확인" className="grid gap-3 border-t border-[var(--tt-line)] pt-3.5">
+      <section aria-label="적용 확인" className="border-t border-tt-line pt-4">
         {answerState === "ok" ? (
-          <div className="flex items-center gap-2 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-3.5 py-2.5 text-sm font-semibold text-[var(--tt-ink)]">
+          <p className="flex min-h-11 items-center gap-2 text-sm font-semibold text-tt-ink">
             <Check size={16} className="shrink-0" aria-hidden="true" />
             <span>알려 주셔서 고마워요.</span>
-          </div>
+          </p>
         ) : (
           <>
-            <p className="text-sm font-semibold text-[var(--tt-ink)]">휴대폰 카카오톡에 잘 적용됐나요?</p>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={handleOk}
-                className="min-h-11 rounded-xl border border-[var(--tt-ink)] bg-[var(--tt-ink)] px-2.5 text-xs font-semibold text-tt-on-ink transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
-              >
+            <p className="text-[15px] font-semibold leading-6 text-tt-ink">휴대폰 카카오톡에 잘 적용됐나요?</p>
+            <div className="mt-3 flex items-center gap-2">
+              <button type="button" onClick={handleOk} className={`flex-1 ${primaryButton}`}>
                 적용했어요
               </button>
               <button
                 type="button"
                 onClick={handleBlocked}
                 aria-expanded={answerState === "blocked"}
-                className={`min-h-11 rounded-xl border px-2.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm ${
-                  answerState === "blocked"
-                    ? "border-[var(--tt-ink)] bg-[var(--tt-surface-quiet)] text-[var(--tt-ink)]"
-                    : "border-[var(--tt-line-strong)] bg-tt-surface text-[var(--tt-ink)] hover:bg-[var(--tt-surface-faint)]"
-                }`}
+                className={`flex-1 ${secondaryButton} ${answerState === "blocked" ? "border-tt-ink! text-tt-ink!" : ""}`}
               >
                 막혔어요
               </button>
-              <button
-                type="button"
-                onClick={handleLater}
-                className="min-h-11 rounded-xl border border-[var(--tt-line)] bg-tt-surface px-2.5 text-xs font-semibold text-[var(--tt-ink-muted)] transition hover:bg-[var(--tt-surface-faint)] hover:text-[var(--tt-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] sm:text-sm"
-              >
+              <button type="button" onClick={handleLater} className={quietButton}>
                 나중에
               </button>
             </div>
 
             {answerState === "blocked" ? (
-              <div ref={blockedSectionRef} className="grid gap-2.5 rounded-xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] p-3">
-                <p className="text-xs font-semibold text-[var(--tt-ink-soft)]">어느 단계에서 막혔는지 선택해 주세요</p>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="막힘 사유 선택">
+              <div ref={blockedSectionRef} className="mt-5">
+                <p className="text-sm font-semibold leading-5 text-tt-ink">어느 단계에서 막혔는지 선택해 주세요</p>
+                <div className="mt-1 divide-y divide-tt-line" role="group" aria-label="막힘 사유 선택">
                   {BLOCKED_REASON_OPTIONS.map((option) => {
                     const active = selectedReason === option.code;
                     return (
-                      <button
-                        key={option.code}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => handleSelectReason(option.code)}
-                        className={`min-h-11 rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] ${
-                          active
-                            ? "border-[var(--tt-ink)] bg-[var(--tt-ink)] text-tt-on-ink"
-                            : "border-[var(--tt-line-strong)] bg-tt-surface text-[var(--tt-ink-soft)] hover:text-[var(--tt-ink)]"
-                        }`}
-                      >
-                        {option.label}
-                      </button>
+                      <div key={option.code}>
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handleSelectReason(option.code)}
+                          className={`flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm! ${active ? "font-semibold! text-tt-ink" : "text-tt-ink-soft hover:text-tt-ink"} ${focusRing}`}
+                        >
+                          {option.label}
+                          {active ? <Check size={16} className="shrink-0" aria-hidden="true" /> : null}
+                        </button>
+                        {active ? (
+                          <div className="pb-2 text-[13px] leading-5 text-tt-ink-soft">
+                            <p>{option.code === "security_warning" ? androidNotice : option.help}</p>
+                            <Link
+                              href={option.linkHref(result.platform)}
+                              target={option.openInNewTab ? "_blank" : undefined}
+                              rel={option.openInNewTab ? "noopener noreferrer" : undefined}
+                              onClick={
+                                option.openInNewTab
+                                  ? () => trackAnalyticsEvent("install_help_requested", { platform: result.platform })
+                                  : undefined
+                              }
+                              className={`inline-flex min-h-11 items-center gap-1 ${textLink}`}
+                            >
+                              <span>{option.linkLabel}</span>
+                              {option.openInNewTab ? <ExternalLink size={12} aria-hidden="true" /> : null}
+                            </Link>
+                          </div>
+                        ) : null}
+                      </div>
                     );
                   })}
                 </div>
-
-                {selectedReasonOption ? (
-                  <div className="grid gap-1.5 rounded-lg border border-[var(--tt-line)] bg-tt-surface px-3 py-2.5 text-xs leading-5 text-[var(--tt-ink-soft)]">
-                    <p>{selectedReasonOption.help}</p>
-                    <div>
-                      <Link
-                        href={selectedReasonOption.linkHref(result.platform)}
-                        target={selectedReasonOption.openInNewTab ? "_blank" : undefined}
-                        rel={selectedReasonOption.openInNewTab ? "noopener noreferrer" : undefined}
-                        onClick={
-                          selectedReasonOption.openInNewTab
-                            ? () => trackAnalyticsEvent("install_help_requested", { platform: result.platform })
-                            : undefined
-                        }
-                        className="inline-flex items-center gap-1 font-semibold text-[var(--tt-ink)] underline underline-offset-2"
-                      >
-                        <span>{selectedReasonOption.linkLabel}</span>
-                        {selectedReasonOption.openInNewTab ? <ExternalLink size={12} aria-hidden="true" /> : null}
-                      </Link>
-                    </div>
-                  </div>
-                ) : null}
               </div>
             ) : null}
           </>
         )}
       </section>
-      {onGiftSwitch && <div className="grid gap-2 text-center">
-        <button type="button" onClick={onGiftSwitch} className="min-h-11 rounded-xl border border-[var(--tt-line-strong)] text-sm font-bold">
-          {result.platform === "android" ? "iPhone" : "Android"}용으로도 받기
-        </button>
-        <p className="tt-caption">같은 테마를 다른 기기 친구에게 바로 선물할 수 있어요.</p>
-      </div>}
+
+      {onGiftSwitch && (
+        <div className="-mb-2 mt-3 flex items-center justify-between gap-4 text-[13px] leading-5 text-tt-ink-muted">
+          <p className="text-balance">같은 테마를 다른 기기 친구에게 바로 선물할 수 있어요.</p>
+          <button type="button" onClick={onGiftSwitch} className={`min-h-11 shrink-0 text-[13px]! ${textLink}`}>
+            {result.platform === "android" ? "iPhone" : "Android"}용으로도 받기
+          </button>
+        </div>
+      )}
     </div>
   );
 }

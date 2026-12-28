@@ -117,3 +117,72 @@ describe("getSlotContrastWarning - send button pair", () => {
     expect(warning).toBeNull();
   });
 });
+
+describe("getSlotContrastWarning - 고정 칩 배경", () => {
+  const templateId = "basic";
+  const template = getThemeTemplate(templateId);
+
+  function warningFor(platform: "android" | "ios", role: "main_title_color" | "main_background_color" | "main_header_foreground_color", title: string, background: string) {
+    const slots = getThemeSlots(platform);
+    const find = (target: string) => slots.find((slot) => slot.role === target)!;
+    return getSlotContrastWarning(find(role), {
+      platform,
+      slots,
+      colors: { [find("main_title_color").id]: title, [find("main_header_foreground_color").id]: title, [find("main_background_color").id]: background },
+      selections: getInitialSlotCandidateSelections(slots, templateId, template),
+      templateId,
+      template,
+      imageColorPalette: null,
+    });
+  }
+
+  it("어두운 테마의 밝은 이름 색은 #F5F5F5 위에서 안 보인다고 알리고 절충 회색을 권한다", () => {
+    const warning = warningFor("android", "main_title_color", "#F5F6F7", "#111214");
+    expect(warning).toMatchObject({ background: "#F5F5F5", minimumRatio: 3, suggestedColor: "#72777C" });
+    expect(warning!.message).toContain("#F5F5F5");
+  });
+
+  it("절충 회색은 메인 배경 4.5:1 경고만 남고 더 바꿀 색을 권하지 않는다", () => {
+    const warning = warningFor("android", "main_title_color", "#72777C", "#111214");
+    expect(warning).toMatchObject({ backgroundLabel: "메인 배경", suggestedColor: null });
+  });
+
+  it("밝은 테마의 어두운 이름 색은 경고하지 않는다", () => {
+    expect(warningFor("android", "main_title_color", "#1F2937", "#FFFFFF")).toBeNull();
+    expect(warningFor("android", "main_background_color", "#1F2937", "#FFFFFF")).toBeNull();
+  });
+
+  it("어두운 배경색은 #191919 선택 칩 주의를 띄우되 자동 변경은 권하지 않는다", () => {
+    expect(warningFor("android", "main_background_color", "#F5F6F7", "#111214")).toMatchObject({ background: "#191919", suggestedColor: null, severity: "info" });
+  });
+
+  it.each([
+    ["#3A3E44", "#FFFFFF", null],
+    ["#5C6066", "#FFFFFF", null],
+    ["#5C6066", "#5C6066", "#FFFFFF"],
+    ["#111214", "#FFFFFF", "#72777C"],
+  ])("배경 %s 위 이름색 %s의 추천색은 %s", (background, title, suggestedColor) => {
+    expect(warningFor("android", "main_title_color", title, background)).toMatchObject({ suggestedColor });
+  });
+
+  it.each([
+    ["main_title_color", "iOS 선물하기 배경"],
+    ["main_header_foreground_color", "iOS 비선택 칩 배경"],
+  ] as const)("iOS의 밝은 %s은 #F5F5F5 위에서 안 보인다고 알리고 절충 회색을 권한다", (role, backgroundLabel) => {
+    expect(warningFor("ios", role, "#F5F6F7", "#111214")).toMatchObject({ background: "#F5F5F5", backgroundLabel, minimumRatio: 3, suggestedColor: "#72777C" });
+  });
+
+  it("iOS의 어두운 배경색은 선택 칩 참고 안내만 띄운다", () => {
+    expect(warningFor("ios", "main_background_color", "#F5F6F7", "#111214")).toMatchObject({ background: "#191919", suggestedColor: null, severity: "info" });
+  });
+
+  it.each(["main_title_color", "main_header_foreground_color"] as const)("iOS %s 추천색은 중간 밝기 배경에서 배경 대비를 3:1 아래로 깎지 않는다", (role) => {
+    expect(warningFor("ios", role, "#FFFFFF", "#5C6066")).toMatchObject({ suggestedColor: null });
+    expect(warningFor("ios", role, "#5C6066", "#5C6066")).toMatchObject({ suggestedColor: "#FFFFFF" });
+  });
+
+  it("Android 헤더 글자색에는 고정 칩 배경 규칙을 적용하지 않는다", () => {
+    const warning = warningFor("android", "main_header_foreground_color", "#F5F6F7", "#111214");
+    expect(warning?.background).not.toBe("#F5F5F5");
+  });
+});

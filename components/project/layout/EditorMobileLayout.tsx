@@ -161,6 +161,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
                 previewSection={previewSection}
                 onPreviewSection={setPreviewSection}
                 onGoToSlot={selectPreviewSlot}
+                onApplyResultFolder={isAdminMode ? undefined : aiSidePanelProps.onApplyEngineResult}
               />
             ) : (
             <div className="grid gap-3 pb-2">

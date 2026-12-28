@@ -1,5 +1,6 @@
 "use client";
 
+import { consumeKakaoCompletion } from "@/lib/auth/loginHistory";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -38,6 +39,7 @@ export default function AnalyticsProvider() {
   const editorPosition = "fixed inset-x-3 top-[calc(env(safe-area-inset-top)+72px)] z-30 mx-auto max-w-sm rounded-xl border border-neutral-200 bg-white p-3 shadow-sm md:inset-x-auto md:left-36 md:top-auto md:bottom-4";
 
   useEffect(() => {
+    consumeKakaoCompletion();
     setIsAnalyticsEnabled(isAnalyticsEnabledForOrigin(window.location.origin));
     const initialConsent = getAnalyticsConsent();
     setConsent(initialConsent);

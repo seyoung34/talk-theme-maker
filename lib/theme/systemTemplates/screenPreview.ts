@@ -1,3 +1,4 @@
+import { fixedLightSurface, selectedChipBackground, unselectedChipTextColor } from "@/lib/theme/fixedSurfaces";
 import { loadNinePatchBlob } from "@/lib/theme/android/ninepatch";
 import { drawBubble, getAutoBubbleSize, wrapTextLines } from "@/lib/theme/preview/bubbleCanvas";
 import type { BubbleEditState } from "@/lib/theme/project/state";
@@ -343,17 +344,17 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
   // 친구 / 추천 칩
   const chipHeight = 20;
   const friendChipWidth = 40;
-  fillRoundRect(context, contentPadX, y, friendChipWidth, chipHeight, chipHeight / 2, visual.titleColor);
+  // 칩 배경은 카카오톡 고정색이다. Android는 줄 뒤에 헤더 배경색 띠가 이어진다.
+  if (visual.platform === "android") {
+    context.fillStyle = visual.mainHeaderColor;
+    context.fillRect(0, headerHeight, W, y - headerHeight + chipHeight + 8);
+  }
+  fillRoundRect(context, contentPadX, y, friendChipWidth, chipHeight, chipHeight / 2, selectedChipBackground);
   drawText(context, previewLabels.friends, contentPadX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: visual.mainBackgroundColor, align: "center" });
 
   const recommendX = contentPadX + friendChipWidth + 6;
-  context.save();
-  context.strokeStyle = visual.titleColor;
-  context.lineWidth = 1;
-  roundRect(context, recommendX, y, friendChipWidth, chipHeight, chipHeight / 2);
-  context.stroke();
-  context.restore();
-  drawText(context, previewLabels.recommend, recommendX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: visual.titleColor, align: "center" });
+  fillRoundRect(context, recommendX, y, friendChipWidth, chipHeight, chipHeight / 2, fixedLightSurface);
+  drawText(context, previewLabels.recommend, recommendX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: unselectedChipTextColor(visual.platform, visual.titleColor, visual.mainHeaderForegroundColor), align: "center" });
 
   y += chipHeight + 8;
   drawAdBanner(context, y);
@@ -483,7 +484,7 @@ function drawChatroomInputBar(context: CanvasRenderingContext2D, visual: Templat
   const gap = clampByWidth(3, 1.8, 8);
   const pad = clampByWidth(4, 1.8, 8);
 
-  drawCapsule(context, x, y, width, height, withAlpha(inputBackground, 0.78), "rgba(255,255,255,.66)");
+  drawCapsule(context, x, y, width, height, withAlpha(inputBackground, 0.78));
 
   const drawControl = (kind: GlyphKind, centerX: number) => {
     fillRoundRect(context, centerX - control / 2, centerY - control / 2, control, control, control / 2, menuButtonColor);
@@ -498,7 +499,7 @@ function drawChatroomInputBar(context: CanvasRenderingContext2D, visual: Templat
   drawText(context, chatroomPreviewPlaceholder, x + pad + control + gap + fontSize * 0.2, centerY, { font: previewFont(500, fontSize), color: inputTextColor });
 }
 
-function drawCapsule(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, fill: string, stroke: string) {
+function drawCapsule(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, fill: string, stroke?: string) {
   context.save();
   // 그림자는 바깥에만 둔다. 반투명 면에 바로 걸면 안쪽까지 비쳐 탁해진다.
   context.beginPath();
@@ -512,6 +513,7 @@ function drawCapsule(context: CanvasRenderingContext2D, x: number, y: number, wi
   context.restore();
 
   fillRoundRect(context, x, y, width, height, height / 2, fill);
+  if (!stroke) return;
   context.save();
   context.strokeStyle = stroke;
   context.lineWidth = 1;

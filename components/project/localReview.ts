@@ -73,7 +73,7 @@ export function buildLocalReviewReport(input: LocalReviewInput): LocalReviewRepo
       const slot = slotById.get(slotId);
       return {
         id: `contrast-${slotId}`,
-        severity: "warn",
+        severity: warning.severity ?? "warn",
         title: `대비 낮음 · ${slot?.label ?? slotId}`,
         detail: `${warning.backgroundLabel}과 ${warning.ratio.toFixed(1)}:1 (최소 ${warning.minimumRatio}:1)`,
         slotId,

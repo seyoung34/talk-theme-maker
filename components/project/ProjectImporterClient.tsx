@@ -23,6 +23,7 @@ import { detectInAppBrowser, type InAppBrowser } from "@/lib/browser/inAppBrowse
 import { InitialTemplateErrorPanel, InitialTemplateLoadingPanel } from "@/components/project/dialogs/InitialTemplatePanels";
 import { createEditorSignature, createRoleEditorSignature } from "@/components/project/draftSignature";
 import { persistEditorSession } from "@/components/project/editorSession";
+import { clearTemplateStart, templateStartAnalytics } from "@/components/project/templateStartUrl";
 import { isSameStartScene } from "@/components/project/startScreenNavigation";
 import { arrivePhoneTransition, cancelPhoneTransition, handlePhoneTransitionUnsettled } from "@/components/template/phoneTransition";
 import type { ActiveSystemTemplate, ActiveUserTemplate, EditorRestoredState, InitialLoadState } from "@/components/project/editorTypes";
@@ -82,7 +83,7 @@ import { clearRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/proj
 import type { DraftCommandContext } from "@/lib/theme/project/draftCommands";
 import { createRoleDraftFromView } from "@/lib/theme/role/editorState";
 import { isSystemTemplateSwitchEnabled } from "@/lib/theme/role/persistence";
-import { getThemeSlots, getThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
+import { getThemeSlots, getThemeTemplate, type ThemeStartPayload, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
 
 const AiSettingsModal = dynamic(() => import("@/components/project/AiSettingsModal").then((module) => module.AiSettingsModal), { ssr: false, loading: () => null });
@@ -417,7 +418,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   };
 
   const { resumeExportDialog } = exportFlow;
-  const handleRecoveryRestored = useCallback((exportOptions: RecoveryExportOptions) => {
+  const handleRecoveryRestored = useLatestCallback((exportOptions: RecoveryExportOptions) => {
     if (searchParams.get("entry") === "ai") {
       setNotice({ tone: "success", message: "이전 편집 내용을 복원했어요." });
       setMobileSheetMode("ai");
@@ -426,7 +427,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       return;
     }
     void resumeExportDialog(exportOptions);
-  }, [resumeExportDialog, searchParams, setNotice]);
+  });
   const handleAutosaveRestored = useCallback(() => {
     trackAnalyticsEvent("autosave_recovered", { mode });
   }, [mode]);
@@ -454,7 +455,21 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (state.aiProject !== undefined) changeAiProject(state.aiProject ?? undefined);
   });
 
+  const [downloadRequested, setDownloadRequested] = useState(false);
+  const handleUrlStart = useLatestCallback((start: ThemeStartPayload) => {
+    if (start.focus) setMobileSheetSnap("half");
+    setDownloadRequested(start.intent === "download");
+    if (start.urlTemplate) trackAnalyticsEvent("template_started", templateStartAnalytics(start.urlTemplate, start.platform));
+  });
+  const requestUrlExport = useLatestCallback(requestExport);
+  useEffect(() => {
+    if (!loadReady || !downloadRequested || hasPendingMaterialization) return;
+    setDownloadRequested(false);
+    requestUrlExport();
+  }, [loadReady, downloadRequested, hasPendingMaterialization, requestUrlExport]);
+
   useEditorBootstrap({
+    onUrlStart: handleUrlStart,
     onTemplateAiRestored: bridge.onTemplateAiRestored,
     beginAiRestore: bridge.beginAiRestore,
     isActiveUserTemplate,
@@ -480,6 +495,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   useEditorReadyAnalytics({ loadReady, activeSystemTemplate, activeUserTemplate, templateId, platform });
 
   const startDefaultTemplate = () => {
+    if (mode === "user") clearTemplateStart();
     nav.resetSelectionMemory();
     clearAutoColorUndo();
     aiResultApply.clearAiApplyState();

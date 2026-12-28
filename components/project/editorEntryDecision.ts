@@ -12,11 +12,12 @@ export function entryPolicy(mode: Mode) {
 
 type StartDecision =
   | { source: "session"; consumeRequest: boolean }
-  | { source: "request" | "ai"; consumeRequest: true; payload: ThemeStartPayload; session: ThemeStartPayload };
+  | { source: "request" | "ai" | "url"; consumeRequest: true; payload: ThemeStartPayload; session: ThemeStartPayload };
 
 // URL의 AI 작업과 다른 템플릿을 섞으면 직전 내 템플릿을 덮어쓸 수 있다.
-export function decideStart({ mode, aiJobId, oneShotRequest, lastPlatform }: {
+export function decideStart({ mode, aiJobId, urlStart, oneShotRequest, lastPlatform }: {
   mode: Mode;
+  urlStart?: ThemeStartPayload | null;
   aiJobId: string | null;
   oneShotRequest: ThemeStartPayload | null;
   lastPlatform: ThemePlatform;
@@ -25,14 +26,20 @@ export function decideStart({ mode, aiJobId, oneShotRequest, lastPlatform }: {
   const request = oneShotRequest && (!oneShotRequest.editMode || oneShotRequest.editMode === mode) ? oneShotRequest : null;
   const matching = request && (request.aiJobId ?? null) === aiJobId ? request : null;
   let payload: ThemeStartPayload;
-  if (matching) payload = matching;
+  // Recovery tokens are resolved before this payload is applied in useEditorBootstrap.
+  const url = mode === "user" && !aiJobId ? urlStart : null;
+  if (url) payload = url;
+  else if (matching) payload = matching;
   else if (aiJobId) payload = { templateId: "basic", platform: lastPlatform, editMode: mode, aiJobId };
   else return { source: "session", consumeRequest: Boolean(request) };
   const session = { ...payload, editMode: mode };
   delete session.autosaveAction;
   delete session.handoffId;
   delete session.aiJobId;
-  return { source: matching ? "request" : "ai", consumeRequest: true, payload, session };
+  delete session.urlTemplate;
+  delete session.intent;
+  delete session.focus;
+  return { source: url ? "url" : matching ? "request" : "ai", consumeRequest: true, payload, session };
 }
 
 export function sessionStart(session: ThemeStartPayload | null): TakenTemplateStart | null {

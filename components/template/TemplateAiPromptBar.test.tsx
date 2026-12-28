@@ -55,7 +55,7 @@ describe("TemplateAiPromptBar", () => {
     const file = new File(["cat"], "cat.png", { type: "image/png" });
     fireEvent.change(view.container.querySelector("input")!, { target: { files: [file] } });
     view.rerender(bar(template, 2));
-    await waitFor(() => expect(screen.getByText(slug)).toBeVisible());
+    await waitFor(() => expect(screen.getByAltText(slug)).toBeVisible());
     fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
     const [url, { body }] = fetcher.mock.calls[0];
     expect(url).toBe("/api/ai/jobs");
@@ -65,7 +65,7 @@ describe("TemplateAiPromptBar", () => {
 
   it("uses one fixed placeholder and keeps errors in the page flow", () => {
     render(<TemplateAiPromptBar platform="ios" busy={false} error="생성 실패" suggestions={[]} onConceptChange={vi.fn()} onSubmit={vi.fn()} onOpenSuggestion={vi.fn()} />);
-    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "어떤 테마를 만들까요?");
+    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", "분위기나 스타일을 적거나 사진 1장을 넣어 보세요");
     // 떠 있는 알림은 좁은 화면에서 입력창을 가린다.
     expect(screen.getByRole("alert").className).not.toContain("fixed");
   });
@@ -100,7 +100,9 @@ describe("TemplateAiPromptBar", () => {
     expect(submit).toBeDisabled();
     fireEvent.change(input, { target: { value: "토끼" } });
     const file = new File(["test"], "rabbit.png", { type: "image/png" });
+    expect(screen.queryByText("첨부한 사진도 이 스타일로 새로 그려요")).not.toBeInTheDocument();
     fireEvent.change(container.querySelector("input")!, { target: { files: [file] } });
+    expect(screen.getByText("첨부한 사진도 이 스타일로 새로 그려요")).toBeVisible();
     rerender(bar(1));
     expect(input).toHaveValue("토끼");
     expect(screen.getByAltText(file.name)).toBeVisible();
@@ -108,6 +110,7 @@ describe("TemplateAiPromptBar", () => {
     fireEvent.click(submit);
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ files: [file], card: expect.objectContaining({ styleTemplateId: "pixel-art" }), styleTemplateId: "pixel-art", concept: "첨부한 사진의 캐릭터로 테마 만들어줘" }));
     fireEvent.click(screen.getByLabelText("스타일 제거"));
+    expect(screen.queryByText("첨부한 사진도 이 스타일로 새로 그려요")).not.toBeInTheDocument();
     expect(screen.getByAltText(file.name)).toBeVisible();
     expect(submit).toBeEnabled();
   });
@@ -146,7 +149,9 @@ describe("TemplateAiPromptBar", () => {
     expect(card).toHaveClass("size-16", "sm:size-[72px]", "shrink-0");
     expect(card).not.toHaveClass("overflow-hidden");
     expect(card.parentElement).not.toHaveClass("overflow-hidden");
-    expect(screen.getByText(aiPromptTemplates[0].title)).toHaveClass("min-w-0", "truncate");
+    expect(screen.getByAltText(aiPromptTemplates[0].title)).toBeInTheDocument();
+    // 칩은 썸네일만 보여 주고 스타일 이름은 alt로만 남긴다.
+    expect(screen.queryByText(aiPromptTemplates[0].title)).not.toBeInTheDocument();
     expect(animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
     if (!reduced) {
       expect(animate).toHaveBeenCalledWith([

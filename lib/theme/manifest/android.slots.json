@@ -278,7 +278,7 @@
     "kind": "color",
     "label": "서비스 강조 색상",
     "required": false,
-    "note": "멜론·선물하기 등 서비스 버튼과 강조 텍스트의 기본 색상",
+    "note": "음악 등 일부 서비스 버튼과 강조 텍스트의 기본 색상",
     "optionLevel": "advanced",
     "colorKey": "theme_feature_primary_color"
   },

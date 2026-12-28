@@ -1,4 +1,6 @@
 // Deterministic browser-only responses; no remote database, export or paid API.
+import { fileURLToPath } from "node:url";
+
 export async function installMockRoutes(context, baseURL) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
@@ -20,8 +22,11 @@ export async function installMockRoutes(context, baseURL) {
     }
     if (url.pathname === "/api/theme-assets/signed-urls") {
       const { paths } = route.request().postDataJSON();
-      return json({ signedUrls: Object.fromEntries(paths.map(path => [path, `${baseURL}/template-assets/basic/android/${path}`])) });
+      return json({ signedUrls: Object.fromEntries(paths.map(path => [path,
+        path.startsWith("capture-dark/") ? `${baseURL}/${path}` : `${baseURL}/template-assets/basic/android/${path}`])) });
     }
+    const dark = url.pathname.match(/^\/capture-dark\/([a-z0-9_]+\.png)$/);
+    if (dark) return route.fulfill({ path: fileURLToPath(new URL(`./dark/${dark[1]}`, import.meta.url)) });
     if (url.pathname === "/api/ai/config") return json({ engineConfigured: true, canRevise: true, billing: null });
     if (url.pathname === "/api/ai/consent") return json({ consented: true, version: "capture" });
     if (url.pathname === "/api/ai/jobs") return json(route.request().method() === "POST"

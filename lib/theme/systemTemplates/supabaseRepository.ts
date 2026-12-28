@@ -1112,7 +1112,7 @@ function normalizeBubbleEdits(value: Partial<ThemeEditOverrides["bubbleEdits"]> 
   };
 }
 
-function buildPreviewMetadata({
+export function buildPreviewMetadata({
   baseTemplateId,
   platform,
   colors,

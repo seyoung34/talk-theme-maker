@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { check, uuid, domain } from "./core.mjs";
 import { templateManifest } from "./templateManifest.mjs";
+import { preparePatch, executePatch } from "./patch.mjs";
 
 const idPattern = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 export function templateArgs(argv) {
@@ -14,6 +15,8 @@ export function templateArgs(argv) {
     Object.entries({
       list: {},
       show: {},
+      preview: { file: value, out: value },
+      patch: { file: value, role: value, image: value, color: value, platform: value, preview: value, plan: value },
       upsert: { bundle: value, only: value },
       reset: { slots: value },
       publish: { status: value, visibility: value },
@@ -22,7 +25,7 @@ export function templateArgs(argv) {
     }),
   );
   check(commands.has(command), "unknown template command");
-  const write = !["list", "show"].includes(command);
+  const write = !["list", "show", "preview"].includes(command);
   const {
     values: v,
     positionals: targets,
@@ -68,9 +71,15 @@ export function templateArgs(argv) {
   }
   check(v.only === undefined || ["android", "ios"].includes(v.only));
   check(v.bundle === undefined || idPattern.test(v.bundle));
+  if (command === "preview") check(v.out?.trim(), "--out required");
+  if (command === "patch") {
+    check(!v.apply || /^[a-f0-9]{64}$/.test(v.plan), "--plan required");
+    check(!v.file || !["role","image","color","platform"].some(k => k in v), "mixed patch arguments");
+  }
   return { ...v, command, targets, apply: !!v.apply };
 }
 export async function prepare(o) {
+  if (["patch", "preview"].includes(o.command)) return preparePatch(o);
   if (o.command === "upsert") return templateManifest(o.targets[0], o.only);
   if (o.command === "restore")
     return JSON.parse(readFileSync(o.targets[0], "utf8"));
@@ -266,10 +275,10 @@ function planVariant(v, current) {
     row &&
     equal(row.colors, v.colors) &&
     equal(row.bubble_edits, v.bubbleEdits) &&
-    equal(
-      row.candidate_selections,
-      Object.fromEntries(files.map((f) => [f.slot, f.id])),
-    ) &&
+    equal(row.candidate_selections, {
+      ...domain.colorCandidateSelections(v.platform, v.colors),
+      ...Object.fromEntries(files.map((f) => [f.slot, f.id])),
+    }) &&
     keys(row.upload_refs).length === files.length &&
     files.every(
       (f) =>
@@ -490,7 +499,9 @@ export async function execute(o, input, call, ref = "offline", journal = {}) {
       if (current) result.backup = backup(ref, current);
       journal.record({ id, backup: result.backup, stage: "before-write" });
     };
-    if (command === "upsert") {
+    if (command === "patch" || command === "preview") {
+      Object.assign(result, await executePatch(o, input, current, call, ref, start));
+    } else if (command === "upsert") {
       start();
       result.plan = await upsert(o, input, current, call, journal.record,result);
     } else if (command === "restore") {

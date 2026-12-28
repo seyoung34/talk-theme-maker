@@ -1,3 +1,4 @@
+import { parseTemplateStart } from "./templateStartUrl";
 import { readLastPlatform } from "@/components/project/lastPlatform";
 import { readTemplateStartPayload } from "@/lib/theme/project/state";
 import { templateStartStorageKey, type ThemeStartPayload } from "@/lib/theme/templates";
@@ -8,13 +9,15 @@ export type { TakenTemplateStart } from "./editorEntryDecision";
 export const editorSessionStorageKey = (mode: "user" | "admin") => `kakaotalk-theme-maker:editor-session:${mode}:v1`;
 
 export function takeTemplateStartPayload(mode: "user" | "admin", aiJobId: string | null = null): TakenTemplateStart | null {
+  const lastPlatform = readLastPlatform();
   const decision = decideStart({
+    urlStart: mode === "user" ? parseTemplateStart(new URLSearchParams(window.location.search), lastPlatform) : null,
     mode,
     aiJobId,
     oneShotRequest: readTemplateStartPayload(templateStartStorageKey),
-    lastPlatform: readLastPlatform(),
+    lastPlatform,
   });
-  if (decision.source !== "session") persistEditorSession(mode, decision.session);
+  if (decision.source !== "session" && decision.source !== "url") persistEditorSession(mode, decision.session);
   if (decision.consumeRequest) localStorage.removeItem(templateStartStorageKey);
   return decision.source === "session" ? sessionStart(readTemplateStartPayload(editorSessionStorageKey(mode))) : decision.payload;
 }

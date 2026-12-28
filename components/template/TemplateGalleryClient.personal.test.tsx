@@ -352,6 +352,7 @@ it.each(["", "tab=ai", "tab=basic", "tab=theme", "tab=mine", "tab=personal"])("s
   search.value = query;
   render(<TemplateGalleryClient />);
   const input = screen.getByLabelText("테마 컨셉");
-  if (!query || query === "tab=ai") expect(input).toBeVisible();
+  if (!query) expect(screen.getByRole("tab", { name: "테마 템플릿" })).toHaveAttribute("aria-selected", "true");
+  if (query === "tab=ai") expect(input).toBeVisible();
   else expect(input).not.toBeVisible();
 });

@@ -149,6 +149,7 @@ export function readTemplateStartPayload(storageKey: string): ThemeStartPayload 
         platform: parsed.platform,
         userTemplateId: typeof parsed.userTemplateId === "string" ? parsed.userTemplateId : undefined,
         ...(parsed.useRoleStartPlatform === true ? { useRoleStartPlatform: true } : {}),
+        ...(parsed.publicOnly === true ? { publicOnly: true } : {}),
         systemTemplateId: typeof parsed.systemTemplateId === "string" ? parsed.systemTemplateId : undefined,
         systemTemplateBundleId: typeof parsed.systemTemplateBundleId === "string" ? parsed.systemTemplateBundleId : undefined,
         sourceSystemTemplateId: typeof parsed.sourceSystemTemplateId === "string" ? parsed.sourceSystemTemplateId : undefined,

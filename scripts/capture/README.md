@@ -7,8 +7,8 @@
 사용하며 외부 요청과 실제 내보내기/AI 요청은 브라우저 라우트에서 차단한다.
 일반 빌드는 이 저장소를 사용하지 않는다. mock 빌드는 통합 편집과 AI UI 플래그를 켜고
 브라우저 라우트가 생성 작업을 고정된 대기 상태로 응답한다. AI 씬은 mock에서만 동작한다.
-두 프로필 모두 `--env=mock --scenes=template-gallery,ai-create,choose-screen,change-color,pick-background,pick-icons,edit-bubble,export-dialog`를 사용한다.
-데스크톱은 위 목록에 `ios-make-file`을 추가한다. `--profile=guide-mobile --env=mock --scenes=ios-make-file`은 Safari 영상과 비율을 맞추기 위해 별도 실행한다.
+두 프로필 모두 `--env=mock --scenes=choose-screen,change-color,pick-background,pick-icons,edit-bubble,export-dialog,template-gallery,ai-create`를 사용한다.
+AI 생성 대기 패널이 다음 편집을 가리므로 `ai-create`를 마지막에 찍는다. 데스크톱은 `ai-create` 앞에 `ios-make-file`을 추가한다. `--profile=guide-mobile --env=mock --scenes=ios-make-file`은 Safari 영상과 비율을 맞추기 위해 별도 실행한다.
 `CAPTURE_PORT=3224` 등 격리 포트를 사용하고 두 번째 프로필은 같은 오프라인 빌드에만
 `--no-build`를 사용한다.
 
@@ -127,6 +127,16 @@ screencast는 1280×720이 상한이기 때문이다. 커서를 자막과 같은
 그 맞바꿈이 없어졌다 — 지금은 양쪽 프로필 모두 `screenshot`을 쓴다.
 
 `meetsSpec`이 규격 도달 여부를 manifest에 남긴다. `--backend=screencast`로 되돌릴 수 있다.
+
+## 색 범위 (가이드 영상이 하얗게 날아가던 원인)
+
+스크린샷(JPEG)은 full-range BT.601이다. 그대로 인코딩하면 `yuvj420p`·`pc` 스트림이 되는데,
+Windows Chrome·Edge에서 재생하면 235 이상이 흰색으로 잘린다(`#eceff3`·`#f7f8fa` → `#ffffff`,
+`#222222` → `#151515`). ICC 첨부를 빼도 같고, limited range로 바꾸면 원래 값이 나온다.
+그래서 가이드 프로필은 샘플을 limited BT.709로 변환하고 태그를 적는다(`encode.mjs`).
+`publishGuide.mjs`는 `yuv420p`·`tv`·BT.709가 아니면 반영하지 않는다. 포스터는 첫 프레임이다.
+
+다크 카드의 말풍선(`scripts/capture/dark/`)은 운영 다크 시스템 템플릿용 basic-v2 에셋의 사본이다.
 
 ## 커서 (가이드의 핵심)
 

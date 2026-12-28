@@ -81,7 +81,7 @@ test.describe("AI 이력에서 시작", () => {
       if (route.request().method() === "POST") submissions++;
       return route.fulfill({ json: { items: [] } });
     });
-    await page.goto("/template");
+    await page.goto("/template?tab=ai");
     await page.getByRole("textbox", { name: "테마 컨셉" }).fill("봄날 고양이");
     const submit = page.getByRole("button", { name: "AI로 테마 만들기" });
     await submit.click();

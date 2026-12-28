@@ -111,7 +111,8 @@ export type AnalyticsEventMap = {
   page_view: { page_path: string } & AcquisitionContext;
   landing_primary_cta_clicked: { viewport_group: "mobile" | "desktop"; destination: "template" };
   landing_signup_cta_clicked: { destination: "login" };
-  auth_prompt_viewed: { reason: "export" | "general"; mode: "signin" | "signup" };
+  growth_cta_clicked: { page_type: "guide" | "make" | "theme"; page_key: string; cta: string; platform: "ios" | "android" };
+  auth_prompt_viewed: { reason: "export" | "theme" | "general"; mode: "signin" | "signup" };
   signup_started: { provider: "email" | "kakao" };
   signup_completed: { provider: "email" | "kakao" };
   signup_failed: { provider: "email" | "kakao"; reason: "auth_error" | "consent_error" | "session_changed" };

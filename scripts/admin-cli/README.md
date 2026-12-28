@@ -21,6 +21,42 @@ Runs and pre-write backups (including original bytes) stay in `%LOCALAPPDATA%/ta
 
 ## System templates
 
+### Preview and patch
+
+Use an existing bundle ID or unique title with Android and iOS basic variants. Both commands read the authenticated admin snapshot. Preview and dry-run never write DB rows or Storage objects.
+
+```sh
+node scripts/admin-cli/index.mjs template preview <bundle> --out ./out
+node scripts/admin-cli/index.mjs template preview <bundle> --file patch.json --out ./out
+node scripts/admin-cli/index.mjs template patch <bundle> --role main_background --image bg.png
+node scripts/admin-cli/index.mjs template patch <bundle> --role main_title_color --color "#2B2B2B"
+node scripts/admin-cli/index.mjs template patch <bundle> --role main_title_color --platform ios --color auto
+node scripts/admin-cli/index.mjs template patch <bundle> --file patch.json --preview ./out
+node scripts/admin-cli/index.mjs template patch <bundle> --file patch.json --apply --plan <planHash> --confirm-prod <ref>
+```
+
+Paths in JSON are relative to the JSON file. Use PNG and canonical roles. A manual color accepts #RRGGBB or #AARRGGBB. Use auto for slots with a palette recipe.
+
+```json
+{
+  "version": 1,
+  "changes": [
+    { "role": "main_background", "image": "./bg.png" },
+    { "role": "main_title_color", "color": "#2B2B2B" },
+    { "role": "bubble_me_1", "platform": "android", "image": "./me.9.png",
+      "geometry": { "contentInsets": { "top": 4, "left": 8, "right": 8, "bottom": 4 }, "stretch": { "x": 15, "y": 10 } } }
+  ]
+}
+```
+
+Default changes target both platforms. Specify android or ios for a split value or platform-specific slot. Shared values reject single-platform changes. Bubbles require a platform and JSON geometry in artwork pixels (exclude the .9.png border), or all three markers, insets and stretch. Avoid duplicate targets and unchanged requests. A missing requested change in the materialized patch aborts the operation.
+
+Review results[0].plan including automatic color changes, then repeat the command with results[0].planHash. The hash covers the project, snapshot, input file digests and resolved plan. Changed inputs require another dry-run. Published writes require --allow-published. The project ref protects against targeting mistakes. Obtain operator approval separately. Avoid concurrent web edits. Patch retains earlier Storage objects for the existing restore command and reports the backup path on apply. Check partial failures before retrying.
+
+The output directory receives four PNGs per platform and side, plus a comparison with before on the left and after on the right. Rows show friends, chats, chatroom and profile. A 화면에서 확인 불가(unrendered_in_4screen) warning identifies changes outside these screens. The comparison appends those input images in plan order and saves their original PNGs separately.
+
+### Other template commands
+
 ```sh
 node scripts/admin-cli/index.mjs template list --json
 node scripts/admin-cli/index.mjs template show "기본 템플릿"

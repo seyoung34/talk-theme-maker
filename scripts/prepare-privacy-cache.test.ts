@@ -11,7 +11,7 @@ function fixture(revalidate: false | number = false, rsc: string | undefined = "
   const root = mkdtempSync(path.join(tmpdir(), "privacy-cache-test-"));
   roots.push(root);
   mkdirSync(path.join(root, ".next"));
-  mkdirSync(path.join(root, ".open-next/cache/build-test"), { recursive: true });
+  mkdirSync(path.join(root, ".open-next/cache/build-test/guide"), { recursive: true });
   writeFileSync(path.join(root, ".next/BUILD_ID"), "build-test");
   writeFileSync(path.join(root, ".next/prerender-manifest.json"), JSON.stringify({ routes:
     Object.fromEntries(policyCachePaths.map(route => [route, { initialRevalidateSeconds: revalidate }]))

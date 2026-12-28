@@ -2,6 +2,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { mobileCookie } from "@/lib/auth/mobileOAuth";
+import { addPolicyConsentToCallbackUrl } from "@/lib/policies/consent";
 import { POST } from "@/app/api/auth/mobile-oauth/start/route";
 import { GET as fallback } from "@/app/mobile/auth/return/route";
 import { GET as web } from "../callback/route";
@@ -10,20 +11,28 @@ import { GET } from "./route";
 const getUser = vi.hoisted(() => vi.fn());
 const bonus = vi.hoisted(() => vi.fn());
 const exchange = vi.hoisted(() => vi.fn());
+const upsert = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: () => ({ auth: { getUser, exchangeCodeForSession: exchange } }),
+  createClient: () => ({
+    auth: { getUser, exchangeCodeForSession: exchange },
+    from: () => ({ upsert }),
+  }),
 }));
 vi.mock("@/lib/billing/credits", () => ({ claimSignupBonusWithClient: bonus, isSignupBonusUnavailableError: () => false }));
 beforeEach(() => {
+  upsert.mockReset().mockResolvedValue({ error: null });
   getUser.mockReset().mockResolvedValue({ data: { user: null } });
   exchange.mockReset().mockResolvedValue({ error: null });
 });
 
 const origin = "https://talktheme.shop";
-async function start(next = "/edit") {
+async function start(next = "/edit", signup = false) {
+  const callback = new URL("/auth/callback", origin);
+  callback.searchParams.set("next", next);
+  const params = signup ? new URL(addPolicyConsentToCallbackUrl(callback.href, "kakao_signup")).searchParams : callback.searchParams;
   const response = await POST(new Request(origin + "/api/auth/mobile-oauth/start", {
     method: "POST", headers: { origin, "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ next }).toString(),
+    body: params.toString(),
   }));
   expect(response.headers.get("set-cookie")).toMatch(/Secure.*HttpOnly.*SameSite=lax/i);
   const { nonce } = await response.json();
@@ -31,6 +40,13 @@ async function start(next = "/edit") {
   request.cookies.set(mobileCookie, response.cookies.get(mobileCookie)!.value);
   return request;
 }
+
+it("preserves signup AI consent through the WebView cookie", async () => {
+  await GET(await start("/edit", true));
+  expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+    policy_type: "ai_generation", policy_version: "2026-12-07",
+  }), expect.anything());
+});
 
 it("exchanges once and clears the WebView cookie", async () => {
   const request = await start();
@@ -99,4 +115,33 @@ it("only logs safe bonus failure diagnostics", async () => {
   } finally {
     log.mockRestore();
   }
+});
+
+it.each([
+  ["signup", 60, "signup"],
+  ["signup", 61, "signin"],
+  ["signin", 1, "signup"],
+  ["signin", 86400, "signin"],
+] as const)("Kakao %s tab with account age %i seconds records %s", async (tab, age, expected) => {
+  const callback = origin + "/auth/callback?code=web";
+  const url = tab === "signup" ? addPolicyConsentToCallbackUrl(callback, "kakao_signup") : callback;
+  const created = Date.UTC(2026, 0, 1);
+  exchange.mockResolvedValue({ error: null, data: { user: {
+    app_metadata: { provider: "kakao" },
+    created_at: new Date(created).toISOString(),
+    last_sign_in_at: new Date(created + age * 1000).toISOString(),
+  } } });
+  const response = await web(new NextRequest(url));
+  expect(response.cookies.get("tt_kakao_done")?.value).toBe(expected);
+});
+
+it("marks only successful Kakao returns and preserves the complete edit URL", async () => {
+  const next = "/edit?template=basic&platform=ios&intent=download";
+  const url = origin + "/auth/callback?code=web&next=" + encodeURIComponent(next);
+  exchange.mockResolvedValue({ data: { user: { app_metadata: { provider: "kakao" } } }, error: null });
+  const response = await web(new NextRequest(url));
+  expect(response.cookies.get("tt_kakao_done")?.value).toBe("signin");
+  expect(response.headers.get("location")).toContain(next);
+  exchange.mockResolvedValue({ error: new Error() });
+  expect((await web(new NextRequest(url))).cookies.has("tt_kakao_done")).toBe(false);
 });

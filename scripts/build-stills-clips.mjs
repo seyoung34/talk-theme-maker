@@ -6,20 +6,19 @@
 //
 // 사용:
 //   node scripts/build-stills-clips.mjs                  전부 굽는다
-//   node scripts/build-stills-clips.mjs --only=android-install-apply
+//   node scripts/build-stills-clips.mjs --only=ios-apply-theme
 //   node scripts/build-stills-clips.mjs --preview        합성한 장면만 PNG로 남긴다(좌표 맞출 때)
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildStillsClip, previewStills } from "./capture/stills.mjs";
-import { androidInstallApply } from "./capture/scenes/androidStills.mjs";
 import { iosApplyTheme, iosDownloadFile, iosMakeFile } from "./capture/scenes/iosStills.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(repoRoot, "public", "guide", "editor");
 
 /** 가이드가 참조하는 순서대로 둔다. `--only`가 없으면 이 순서로 전부 굽는다. */
-const groups = [iosMakeFile, iosDownloadFile, iosApplyTheme, androidInstallApply];
+const groups = [iosMakeFile, iosDownloadFile, iosApplyTheme];
 
 function parseArgs(argv) {
   const only = argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length);

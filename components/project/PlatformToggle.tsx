@@ -1,3 +1,4 @@
+import { PlatformIcon } from "@/components/common/PlatformIcon";
 import { useId } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
@@ -9,10 +10,6 @@ export const platformToggleHints: Partial<Record<PlatformSwitchBlock, string>> =
   "system-template": "내 템플릿 저장 후 전환",
   "materialization-pending": "이미지 준비 중",
 };
-
-function PlatformIcon({ platform }: { platform: ThemePlatform }) {
-  return platform === "ios" ? <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px] fill-current"><path d="M16.4 1.4c-.9.1-2 .6-2.7 1.4-.6.7-1.1 1.3-1.1 2.3 1.1.1 2.1-.5 2.8-1.3.6-.7 1.1-1.8 1-2.4ZM20.4 17.1c-.5 1.1-.7 1.6-1.4 2.6-.9 1.4-2.1 3.1-3.7 3.1-1.4 0-1.8-.9-3.6-.9-1.9 0-2.3.9-3.7.9-1.6 0-2.8-1.5-3.7-2.9-2.5-3.8-2.7-8.2-1.2-10.6 1.1-1.7 2.8-2.7 4.4-2.7 1.7 0 2.7.9 4.1.9 1.3 0 2.1-.9 4-.9 1.4 0 3 .8 4.1 2.1-3.6 2-3 7.1.7 8.4Z" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px] fill-current"><path d="m7.2 5.8-1.4-2.3M16.8 5.8l1.4-2.3" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" /><rect x="5" y="6" width="14" height="10" rx="5" /><rect x="2.5" y="9" width="2.2" height="6" rx="1.1" /><rect x="19.3" y="9" width="2.2" height="6" rx="1.1" /><rect x="7.5" y="15" width="2.7" height="5.5" rx="1.3" /><rect x="13.8" y="15" width="2.7" height="5.5" rx="1.3" /><circle cx="9" cy="9.8" r=".7" fill="var(--tt-surface)" /><circle cx="15" cy="9.8" r=".7" fill="var(--tt-surface)" /></svg>;
-}
 
 /**
  * 편집 플랫폼 토글. 값은 `useRoleEditorState().switchPlatform`이 투영 재선택으로 바꾼다 — 이 컴포넌트는 선택을 들고 있지 않다.

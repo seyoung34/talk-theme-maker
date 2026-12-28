@@ -19,15 +19,13 @@ async function loadInitialAiTemplates() {
   } catch { return null; } finally { clearTimeout(timer); }
 }
 export const metadata: Metadata = createPublicPageMetadata({
-  title: "테마 템플릿 고르기",
-  description: "연인·캐릭터·반려동물 등 원하는 분위기의 카카오톡 테마 템플릿을 고르고 Android 또는 iOS로 바로 편집을 시작하세요.",
+  title: "아이폰·갤럭시 카톡 테마 템플릿 고르기",
+  description: "카카오톡 테마 템플릿을 골라 내 사진과 색상으로 무료로 꾸며 보세요. 한 번 꾸민 테마를 아이폰용이나 갤럭시용 파일로 받을 수 있어요.",
   path: "/template",
 });
 
 export default async function TemplatePage({ searchParams }: { searchParams?: Promise<{ tab?: string | string[] }> }) {
   const tab = (await searchParams)?.tab;
-  // Only the AI tab (default or ?tab=ai) needs the list; every other tab skips the DB read entirely.
-  const needsAiTemplates = tab === undefined || tab === "ai";
-  const initialAiTemplates = needsAiTemplates ? await loadInitialAiTemplates() : undefined;
+  const initialAiTemplates = (Array.isArray(tab) ? tab[0] : tab) === "ai" ? await loadInitialAiTemplates() : undefined;
   return <Suspense fallback={null}><TemplateGalleryClient initialAiTemplates={initialAiTemplates} /></Suspense>;
 }

@@ -133,7 +133,7 @@ export default function TemplateGalleryClient({ initialAiTemplates }: { initialA
   const openGalleryTab = (tab: GalleryTab) => { const url = new URL(window.location.href); url.searchParams.set("tab", tab); window.history.pushState(null, "", url); };
   // 앱에는 갤러리 안의 탭이 없어 탭 패널 역할도 붙이지 않는다.
   const tabPanel = (tab: GalleryTab) => ({ id: `template-panel-${tab}`, ...(isAndroidPlayApp ? {} : { role: "tabpanel", "aria-labelledby": `template-tab-${tab}` }) });
-  const { cards: aiPromptTemplates, loading: aiTemplatesLoading } = useAiTemplates(showAiPromptBar, initialAiTemplates);
+  const { cards: aiPromptTemplates, loading: aiTemplatesLoading } = useAiTemplates(showAiPromptBar && galleryTab === "ai", initialAiTemplates);
   const activeGalleryTab = !showAiPromptBar && galleryTab === "ai" ? "theme" : galleryTab;
   const selectedAiCards = useRef(new Set<string>());
   const galleryAvailability = useRef<boolean | undefined>(undefined);

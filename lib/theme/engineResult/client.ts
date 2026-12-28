@@ -214,7 +214,7 @@ export async function saveAiConsent(version: string): Promise<void> {
   const response = await fetch("/api/ai/consent", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ transfer: true, rights: true, version }),
+    body: JSON.stringify({ transfer: true, version }),
   });
   if (!response.ok) throw await readErrorPayload(response, "동의를 저장하지 못했습니다.");
 }

@@ -19,6 +19,8 @@ import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
 import InAppBrowserNotice from "@/components/common/InAppBrowserNotice";
 
+import { hasLoginHistory, rememberLogin } from "@/lib/auth/loginHistory";
+
 type AuthMode = "signin" | "signup";
 type Message = { tone: "error" | "success"; text: string } | null;
 type AuthStage = "form" | "check-email" | "consent-retry";
@@ -72,7 +74,13 @@ export default function LoginClient() {
   const authError = searchParams.get("authError");
   const accountDeleted = searchParams.get("accountDeleted") === "1";
   const passwordUpdated = searchParams.get("passwordUpdated") === "1";
+  const downloadEntry = reason === "export" || reason === "theme";
   const [mode, setMode] = useState<AuthMode>("signin");
+  const [modeReady, setModeReady] = useState(false);
+  useEffect(() => {
+    setMode(downloadEntry && !hasLoginHistory() ? "signup" : "signin");
+    setModeReady(true);
+  }, [downloadEntry]);
   const [stage, setStage] = useState<AuthStage>("form");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -115,10 +123,12 @@ export default function LoginClient() {
   }, []);
 
   useEffect(() => {
-    trackAnalyticsEvent("auth_prompt_viewed", { reason: reason === "export" ? "export" : "general", mode });
-  }, [mode, reason]);
+    if (modeReady) trackAnalyticsEvent("auth_prompt_viewed", { reason: downloadEntry ? reason : "general", mode });
+  }, [downloadEntry, mode, modeReady, reason]);
 
-  const context = reason === "export"
+  const context = reason === "theme" && !isAndroidPlayApp
+    ? { title: mode === "signup" ? "회원가입" : "로그인", description: "로그인하면 고른 테마를 바로 받을 수 있어요. 마치면 받기 화면으로 돌아가요." }
+    : downloadEntry
     ? { title: mode === "signup" ? "회원가입" : "로그인", description: isAndroidPlayApp ? "로그인하면 테마를 매일 1회 무료로 저장할 수 있어요. 마치면 편집 화면으로 돌아가요." : "로그인하면 테마 파일을 매일 1회 무료로 받을 수 있어요. 마치면 편집 화면으로 돌아가요." }
     : { title: mode === "signup" ? "회원가입" : "로그인", description: getPersistenceNotice(channel).accountSplit };
 
@@ -183,6 +193,7 @@ export default function LoginClient() {
         resumePendingSignupConsent(signedInUserId);
         return;
       }
+      rememberLogin();
       trackAnalyticsEvent("login_completed", { provider: "email" });
       router.replace(returnTo);
       router.refresh();
@@ -271,6 +282,7 @@ export default function LoginClient() {
     }
     signupUserIdRef.current = null;
     clearPendingSignupConsent(expectedUserId);
+    rememberLogin();
     trackAnalyticsEvent("signup_completed", { provider: "email" });
     router.replace(returnTo);
     router.refresh();

@@ -6,7 +6,7 @@ for (const width of [320, 390, 1280]) {
     test.skip(process.env.NEXT_PUBLIC_AI_SETTINGS_ENABLED !== "1" || process.env.NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED !== "1", "AI UI requires both feature flags");
     await page.route("**/api/session", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { id: "admin-e2e", email: "admin@example.test" }, isAdmin: true }) }));
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/template");
+    await page.goto("/template?tab=ai");
     const trigger = page.getByRole("button", { name: "생성 품질" });
     await trigger.click();
     const popup = page.getByRole("group", { name: "작업수준" });

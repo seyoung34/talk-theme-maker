@@ -9,6 +9,13 @@ import { readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
+// Chromium 스크린샷(JPEG)은 full-range BT.601이다. 그대로 두면 yuvj420p/pc 스트림이 되고, Chrome·Edge
+// 재생에서 235 이상이 흰색으로 잘려 밝은 회색 면과 테두리가 사라진다. 샘플을 limited BT.709로 바꾼다.
+export const guideRangeConversion = "in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709" +
+  ":flags=accurate_rnd+full_chroma_int+full_chroma_inp";
+// JPEG에 딸려 온 ICC 첨부는 버리고 H.264 색 정보를 적는다.
+export const guideColorFilter = "sidedata=delete:type=ICC_PROFILE,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709";
+
 const execFileAsync = promisify(execFile);
 
 /** Playwright 번들 ffmpeg는 축소 빌드다 — libx264도 webp도 palettegen도 없다(§2.5). */
@@ -127,7 +134,7 @@ export async function toMp4(source, target) {
  *
  * 첫 프레임은 아직 아무것도 안 그려진 흰 화면인 경우가 많다. 기본값을 1초 뒤로 두는 이유다.
  */
-export async function posterWebp(source, target, { atSec = 1 } = {}) {
+export async function posterWebp(source, target, { atSec = 1, quality = 82 } = {}) {
   const { ffmpeg } = await resolveFfmpeg();
   await execFileAsync(ffmpeg, [
     "-y", "-v", "error",
@@ -135,7 +142,7 @@ export async function posterWebp(source, target, { atSec = 1 } = {}) {
     "-i", source,
     "-frames:v", "1",
     "-c:v", "libwebp",
-    "-quality", "82",
+    "-quality", String(quality),
     target,
   ]);
   return target;
@@ -148,7 +155,7 @@ export async function posterWebp(source, target, { atSec = 1 } = {}) {
  * 이어 붙이면 움직임이 미세하게 밀린다. concat 디먹서에 **프레임마다 실제 표시 시간**을 적어
  * 넘기고, `fps` 필터가 목표 레이트로 다시 샘플링하게 한다.
  */
-export async function framesToVideo(frames, target, { fps, slowdown, framesDir, repeatLast = true }) {
+export async function framesToVideo(frames, target, { fps, slowdown, framesDir, guide = false, repeatLast = true }) {
   const { ffmpeg } = await resolveFfmpeg();
   if (frames.length < 2) throw new Error(`프레임이 ${frames.length}장뿐이라 영상을 만들 수 없습니다.`);
 
@@ -180,7 +187,10 @@ export async function framesToVideo(frames, target, { fps, slowdown, framesDir, 
     "-y", "-v", "error",
     "-f", "concat", "-safe", "0",
     "-i", listPath,
-    "-vf", `fps=${fps},scale=trunc(iw/2)*2:trunc(ih/2)*2`,
+    // 태그만 바꾸면 안 되고 샘플 값까지 변환해야 한다(위 guideRangeConversion).
+    "-vf", `fps=${fps},scale=trunc(iw/2)*2:trunc(ih/2)*2` +
+      (guide ? `:${guideRangeConversion},${guideColorFilter}` : ""),
+    ...(guide ? ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"] : []),
     "-c:v", "libx264",
     "-preset", "slow",
     "-crf", "20",

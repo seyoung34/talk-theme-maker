@@ -40,11 +40,10 @@ describe("홍보 링크 대장", () => {
     }
   });
 
-  it("단축 코드는 짧게 유지한다", () => {
-    // 인스타 바이오·카카오톡·문자·QR 에서 길이가 곧 불리함이다.
+  it("단축 코드는 하이픈을 포함해 13자 이내의 영문 소문자와 숫자로 구성한다", () => {
     for (const code of Object.keys(marketingLinks)) {
-      expect(code.length, `${code} 가 길다`).toBeLessThanOrEqual(4);
-      expect(code).toMatch(/^[a-z0-9]+$/);
+      expect(code.length, `${code} 가 길다`).toBeLessThanOrEqual(13);
+      expect(code).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     }
   });
 });
@@ -60,6 +59,16 @@ describe("getMarketingLink", () => {
 });
 
 describe("buildMarketingDestination", () => {
+  it.each([
+    ["tiktok", "/template"], ["x", "/template"], ["postype", "/template"],
+    ["nblog", "/template"], ["theme-file", "/template"],
+    ["nblog-ios", "/guide"], ["nblog-android", "/guide"], ["shorts-guide", "/guide"],
+  ])("%s 코드는 %s로 연결한다", (code, path) => {
+    const url = new URL(buildMarketingDestination("https://talktheme.shop", getMarketingLink(code)));
+    expect(url.pathname).toBe(path);
+    expect(url.searchParams.getAll("platform")).toEqual(code === "nblog-ios" ? ["ios"] : []);
+  });
+
   it("대장의 값만 붙인다", () => {
     const url = new URL(buildMarketingDestination("https://talktheme.shop", marketingLinks.ig));
     expect(Object.fromEntries(url.searchParams)).toEqual({

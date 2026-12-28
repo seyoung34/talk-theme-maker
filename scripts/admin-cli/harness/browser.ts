@@ -121,3 +121,4 @@ export async function write({
   return report(await publication);
 }
 export * from "./templates";
+export { planPatch, commitPatch } from "./patch";

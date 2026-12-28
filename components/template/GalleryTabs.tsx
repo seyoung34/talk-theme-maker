@@ -1,7 +1,7 @@
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 export type GalleryTab = "ai" | "theme" | "personal";
 export function parseGalleryTab(value: string | null): GalleryTab {
-  if (value === null || value === "ai") return "ai";
+  if (value === "ai") return "ai";
   return value === "personal" || value === "mine" ? "personal" : "theme";
 }
 export function GalleryTabs({ active, ai, onChange }: { active: GalleryTab; ai: boolean; onChange: (tab: GalleryTab, method: "click" | "keyboard") => void }) {

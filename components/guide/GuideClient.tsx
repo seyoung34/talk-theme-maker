@@ -1,14 +1,23 @@
 "use client";
-import { useAppChannel } from "@/components/runtime/AppChannelProvider";
-import { AppGuideView } from "@/components/guide/AppGuideView";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import * as Tabs from "@radix-ui/react-tabs";
-import { AlertTriangle, Apple, Check, ChevronRight, Smartphone } from "lucide-react";
-import { editingSteps, guideContent, type EasyStep, type GuidePlatform, type GuideSection } from "@/lib/guide/content";
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { AppGuideView } from "@/components/guide/AppGuideView";
 import { EasyStepMediaFrame } from "@/components/guide/EasyStepMedia";
+import { OfficialHelpLink } from "@/components/guide/OfficialHelpLink";
+import { useAppChannel } from "@/components/runtime/AppChannelProvider";
+import { editingSteps, guideContent, isGuidePlatform, type EasyStep, type GuidePlatform, type GuideShot } from "@/lib/guide/content";
+import { PlatformIcon } from "@/components/common/PlatformIcon";
 import { trackAnalyticsEvent } from "@/lib/analytics/ga4";
+
+const platforms = ["android", "ios"] as const;
+const deviceName: Record<GuidePlatform, string> = { android: "갤럭시", ios: "아이폰" };
+
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)]";
+const sectionTitle = "text-[28px] font-bold leading-9 lg:text-[32px] lg:leading-tight";
+const textLink = `underline decoration-tt-line-strong underline-offset-4 hover:decoration-current ${focusRing}`;
+
+type SelectPlatform = (platform: GuidePlatform) => void;
 
 type GuideClientProps = {
   initialPlatform: GuidePlatform;
@@ -16,220 +25,227 @@ type GuideClientProps = {
 
 export default function GuideClient({ initialPlatform }: GuideClientProps) {
   const { isAndroidPlayApp } = useAppChannel();
-  return isAndroidPlayApp ? <AppGuideView /> : <WebGuideClient initialPlatform={initialPlatform} />;
+  return isAndroidPlayApp ? <div className="min-h-screen bg-[var(--tt-canvas)] px-5 py-8"><AppGuideView /></div> : <WebGuideClient initialPlatform={initialPlatform} />;
 }
 function WebGuideClient({ initialPlatform }: GuideClientProps) {
-  const router = useRouter();
   const [platform, setPlatform] = useState<GuidePlatform>(initialPlatform);
 
-  useEffect(() => setPlatform(initialPlatform), [initialPlatform]);
   useEffect(() => {
+    function syncLocation() {
+      const hash = window.location.hash;
+      const target = hash === "#ios-troubleshooting" ? "ios" : hash === "#android-troubleshooting" ? "android" : null;
+      const url = new URL(window.location.href);
+      const query = url.searchParams.get("platform") ?? undefined;
+      if (target && target !== query) {
+        url.searchParams.set("platform", target);
+        window.history.replaceState(window.history.state, "", url);
+      }
+      setPlatform(target ?? (isGuidePlatform(query) ? query : initialPlatform));
+      if (target) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView());
+    }
+    syncLocation();
+    window.addEventListener("hashchange", syncLocation);
+    window.addEventListener("popstate", syncLocation);
+    return () => {
+      window.removeEventListener("hashchange", syncLocation);
+      window.removeEventListener("popstate", syncLocation);
+    };
+  }, [initialPlatform]);
+  useEffect(() => {
+    // 딥링크가 초기 기기를 바꾸는 동안에는 실제로 보여 줄 기기만 기록한다.
+    if (window.location.hash === "#ios-troubleshooting" && platform !== "ios") return;
+    if (window.location.hash === "#android-troubleshooting" && platform !== "android") return;
     trackAnalyticsEvent("install_guide_viewed", { platform });
   }, [platform]);
 
-  const selectPlatform = (value: string) => {
-    if (value !== "android" && value !== "ios") return;
+  const selectPlatform = (value: GuidePlatform) => {
+    if (value === platform) return;
     setPlatform(value);
-    router.push(`/guide?platform=${value}`, { scroll: false });
+    const url = new URL(window.location.href);
+    url.searchParams.set("platform", value);
+    url.hash = "";
+    window.history.replaceState(window.history.state, "", url);
   };
 
   return (
-    <>
-      <header className="grid gap-3 border-b border-tt-line pb-6">
-        <h1 className="tt-h1 text-tt-ink">테마 만들기와 적용</h1>
-        <p>테마는 한 번만 꾸며요. 다운로드 전에 편집기에서 사용할 기기를 골라요.</p>
+    <div className="mx-auto w-full max-w-7xl px-5 pb-20 [word-break:keep-all] md:px-8 lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-x-20 lg:pb-28">
+      <header className="pt-9 lg:col-start-2 lg:pt-20">
+        <h1 className="text-[30px] font-bold leading-[1.25] lg:text-[44px]">카카오톡 테마 만드는 방법</h1>
+        <p className="mt-2.5 text-[15px] leading-6 text-tt-ink-soft lg:mt-4 lg:text-lg lg:leading-7">사진 한 장이면 돼요. 로그인하면 하루 1회 무료예요.</p>
+        <StartLinks source="hero" platform={platform} />
       </header>
-      <div className="xl:grid xl:grid-cols-[210px_minmax(0,1fr)] xl:gap-10">
-        <GuideToc platform={platform} />
-        <div className="min-w-0">
-          <EasyGuide steps={editingSteps} />
-          <Tabs.Root value={platform} onValueChange={selectPlatform} className="mt-10">
-            <h2 className="mb-3 text-xl font-bold">기기별 파일 만들기와 적용</h2>
-            <Tabs.List className="grid max-w-sm grid-cols-2 rounded-full border border-tt-line bg-tt-surface-quiet p-1" aria-label="가이드 플랫폼 선택">
-              <PlatformTab value="android" label="Android" icon={<Smartphone size={17} aria-hidden="true" />} />
-              <PlatformTab value="ios" label="iOS" icon={<Apple size={17} aria-hidden="true" />} />
-            </Tabs.List>
-            {(["android", "ios"] as const).map((value) => (
-              <Tabs.Content key={value} value={value}>
-                <EasyGuide steps={guideContent[value].fileSteps} offset={editingSteps.length} platformLabel={guideContent[value].label} />
-                <PlatformManual platform={value} />
-              </Tabs.Content>
-            ))}
-          </Tabs.Root>
+
+      <GuideIndex platform={platform} onSelect={selectPlatform} />
+
+      <div className="min-w-0 lg:col-start-2">
+        <section aria-labelledby="edit-title" className="pt-16 lg:pt-24">
+          <h2 id="edit-title" className={sectionTitle}>테마 꾸미기</h2>
+          <StepList steps={editingSteps} platform={platform} />
+          <a href="/template" className={`mt-6 inline-flex min-h-11 items-center font-medium ${textLink}`}
+            onClick={() => trackGuideAction("step_6", "template", platform)}>내 테마 만들기</a>
+        </section>
+
+        <section aria-labelledby="apply-title" className="pt-16 lg:pt-24">
+          <h2 id="apply-title" className={sectionTitle}>내 폰에 적용하기</h2>
+          <DeviceSwitch platform={platform} onSelect={selectPlatform} className="mt-5" />
+          {/* 두 기기 본문을 모두 서버에서 그리고 고르지 않은 쪽만 숨긴다. */}
+          {platforms.map((value) => (
+            <div key={value} hidden={platform !== value}>
+              <StepList platform={value} steps={guideContent[value].fileSteps} offset={editingSteps.length} active={platform === value} />
+              <Troubleshooting platform={value} />
+            </div>
+          ))}
+        </section>
+
+        <div className="mt-14 lg:mt-20">
+          <StartLinks source="footer" platform={platform} />
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
-function PlatformTab({ value, label, icon }: { value: GuidePlatform; label: string; icon: React.ReactNode }) {
+type GuideActionSource = "hero" | "step_1" | "step_6" | "footer";
+
+function trackGuideAction(source: GuideActionSource, destination: "template" | "edit", platform: GuidePlatform) {
+  trackAnalyticsEvent("growth_cta_clicked", {
+    page_type: "guide", page_key: "guide", cta: `${source}_${destination}`, platform,
+  });
+}
+
+function StartLinks({ source, platform }: { source: "hero" | "footer"; platform: GuidePlatform }) {
   return (
-    <Tabs.Trigger
-      value={value}
-      className="flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[var(--tt-ink-soft)] transition data-[state=active]:bg-[var(--tt-link)] data-[state=active]:text-tt-on-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--tt-focus-ring)]"
-    >
-      {icon}{label}
-    </Tabs.Trigger>
+    <div className="mt-6 flex items-center gap-6 text-base font-semibold">
+      <a href="/template" onClick={() => trackGuideAction(source, "template", platform)} className={`inline-flex min-h-12 flex-1 items-center justify-center rounded-[8px] bg-tt-ink px-7 text-tt-on-ink sm:flex-none ${focusRing}`}>테마 만들기</a>
+      <a href="/edit" onClick={() => trackGuideAction(source, "edit", platform)} className={`inline-flex min-h-12 items-center ${textLink}`}>편집기 열기</a>
+    </div>
   );
 }
 
-function GuideToc({ platform }: { platform: GuidePlatform }) {
-  const guide = guideContent[platform];
-  const steps = [...editingSteps, ...guide.fileSteps];
-  const listRef = useRef<HTMLOListElement>(null);
-  const activeId = useActiveSection([...steps.map((_, index) => `step-${index + 1}`), ...guide.sections.map((section) => section.id)]);
+function DeviceSwitch({ platform, onSelect, className = "" }: { platform: GuidePlatform; onSelect: SelectPlatform; className?: string }) {
+  return (
+    <div role="group" aria-label="적용할 기기" className={`relative flex gap-6 border-b border-tt-line ${className}`}>
+      <span aria-hidden="true" className={`absolute -bottom-px h-0.5 w-20 bg-tt-ink motion-safe:transition-transform motion-safe:duration-150 ${platform === "ios" ? "translate-x-26" : ""}`} />
+      {platforms.map((value) => (
+        <button key={value} type="button" aria-pressed={platform === value} onClick={() => onSelect(value)}
+          className={`inline-flex min-h-12 w-20 items-center justify-center gap-1.5 text-base text-tt-ink-muted hover:text-tt-ink aria-pressed:font-semibold! aria-pressed:text-tt-ink ${focusRing}`}>
+          <PlatformIcon platform={value} />{deviceName[value]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
-  // 가로로 눕힌 목차에서는 지금 읽는 항목이 화면 밖으로 밀린다. 페이지는 건드리지 않고 목차만 옆으로 민다.
-  useEffect(() => {
-    const list = listRef.current;
-    const link = activeId ? list?.querySelector<HTMLElement>(`a[href="#${activeId}"]`) : null;
-    if (!list || !link || list.scrollWidth <= list.clientWidth) return;
-    const listRect = list.getBoundingClientRect();
-    const linkRect = link.getBoundingClientRect();
-    const left = list.scrollLeft + linkRect.left - listRect.left - (listRect.width - linkRect.width) / 2;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    list.scrollTo?.({ left, behavior: reduced ? "auto" : "smooth" });
-  }, [activeId]);
+/** 좁은 화면에서는 첫 화면의 한눈 요약, 넓은 화면에서는 따라오는 목차로 쓴다. */
+function GuideIndex({ platform, onSelect }: { platform: GuidePlatform; onSelect: SelectPlatform }) {
+  const { fileSteps, sections } = guideContent[platform];
+  const groups = [
+    { label: "꾸미기", items: editingSteps.map((step, index) => ({ id: `step-${index + 1}`, mark: index + 1, title: step.title })) },
+    {
+      label: `${deviceName[platform]}에 적용`,
+      items: fileSteps.map((step, index) => ({ id: `step-${editingSteps.length + index + 1}`, mark: editingSteps.length + index + 1, title: step.title })),
+    },
+  ];
+  const activeId = useActiveSection([...groups.flatMap((group) => group.items), ...sections].map((item) => item.id).join(","));
 
   return (
-    <nav className="sticky top-[60px] z-20 -mx-5 mb-2 bg-[var(--tt-canvas)] px-5 py-2 md:-mx-8 md:px-8 xl:static xl:mx-0 xl:p-0 xl:mb-0" aria-label={`${guide.label} 가이드 목차`}>
-      {/*
-        넓은 화면에서는 스크롤을 따라오게 붙이고, 좁은 화면에서는 가로로 눕혀 옆으로 넘긴다.
-        좁은 화면에서 세로로 세우면 목차만 한 화면을 채워 정작 내용이 아래로 밀린다.
-      */}
-      <div className="xl:sticky xl:top-[88px]">
-        <ol ref={listRef} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:grid xl:gap-0.5 xl:overflow-visible xl:pb-0">
-          {steps.map((step, index) => (
-            <li key={step.title} className="shrink-0 xl:shrink">
-              <TocLink href={`#step-${index + 1}`} index={`${index + 1}`} label={step.title} active={activeId === `step-${index + 1}`} />
-            </li>
-          ))}
-          {guide.sections.map((section) => (
-            <li key={section.id} className="shrink-0 xl:shrink">
-              {/* 문서 항목은 번호 대신 점을 둔다. 스텝처럼 순서대로 따라 하는 것이 아니기 때문이다. */}
-              <TocLink href={`#${section.id}`} index="·" label={section.title} active={activeId === section.id} />
-            </li>
-          ))}
-        </ol>
+    <nav aria-label="가이드 목차" className="mt-7 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:pt-20">
+      <div className="lg:sticky lg:top-24">
+        <DeviceSwitch platform={platform} onSelect={onSelect} />
+        {groups.map((group) => (
+          <div key={group.label} className="mt-4 lg:mt-6">
+            <p className="text-[13px] font-semibold leading-6">{group.label}</p>
+            <ul>
+              {group.items.map((item) => (
+                <li key={item.id}>
+                  <a href={`#${item.id}`} aria-current={activeId === item.id ? "location" : undefined}
+                    className={`grid min-h-11 grid-cols-[24px_1fr] items-center text-[15px] text-tt-ink-soft hover:text-tt-ink lg:min-h-9 lg:text-sm lg:aria-[current]:font-semibold lg:aria-[current]:text-tt-ink ${focusRing}`}>
+                    <span className="tabular-nums text-tt-ink-muted">{item.mark}</span>{item.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {sections.map((section) => (
+          <a key={section.id} href={`#${section.id}`} aria-current={activeId === section.id ? "location" : undefined}
+            className={`mt-2 flex min-h-11 items-center text-[13px] font-semibold lg:mt-4 lg:min-h-9 ${focusRing}`}>{section.title}</a>
+        ))}
       </div>
     </nav>
   );
 }
 
-/** 화면 위쪽을 지난 마지막 구역. 목차에서 지금 위치를 표시하는 데만 쓴다. */
-function useActiveSection(ids: string[]) {
+/** 화면 위쪽 20%를 지난 마지막 구역. 문서 끝에서는 마지막 구역이다. 넓은 화면 목차에서 지금 위치를 표시하는 데만 쓴다. */
+function useActiveSection(ids: string) {
   const [activeId, setActiveId] = useState<string | null>(null);
-  const key = ids.join(",");
   useEffect(() => {
-    let frame = 0;
+    if (typeof IntersectionObserver === "undefined") return;
+    const order = ids.split(",");
+    const passed = new Set<string>();
     const update = () => {
-      frame = 0;
-      const passed = key.split(",").filter((id) => {
-        const element = document.getElementById(id);
-        return element ? element.getBoundingClientRect().top <= 160 : false;
-      });
-      setActiveId(passed.at(-1) ?? key.split(",")[0] ?? null);
+      // 큰 화면에서는 문서 끝까지 내려도 마지막 구역이 위쪽 20%에 닿지 않는다.
+      const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      setActiveId((atEnd ? order.at(-1) : order.findLast((id) => passed.has(id))) ?? null);
     };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
+    // 판정 영역을 위로 길게 늘려, 이미 지나간 구역도 모두 들어와 있게 한다. 맨 위로 건너뛰면 저절로 비워진다.
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) passed.add(entry.target.id);
+        else passed.delete(entry.target.id);
+      }
+      update();
+    }, { rootMargin: "100000px 0px -80% 0px" });
+    for (const id of order) {
+      const element = document.getElementById(id);
+      if (element) observer.observe(element);
+    }
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
     };
-  }, [key]);
+  }, [ids]);
   return activeId;
 }
 
-function TocLink({ href, index, label, active }: { href: string; index: string; label: string; active: boolean }) {
+function StepList({ platform, steps, offset = 0, active = true }: { platform: GuidePlatform; steps: EasyStep[]; offset?: number; active?: boolean }) {
   return (
-    <a
-      href={href}
-      aria-current={active ? "location" : undefined}
-      className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-tt-control px-2.5 py-2 text-[13px] transition-colors hover:bg-tt-surface-quiet hover:text-tt-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--tt-focus-ring)] xl:min-h-10 xl:whitespace-normal ${active ? "bg-tt-surface-quiet font-semibold text-tt-ink" : "font-medium text-tt-ink-soft"}`}
-    >
-      <span className="w-3 shrink-0 text-center tt-numeric tt-caption text-tt-ink-muted">{index}</span>
-      {label}
-    </a>
+    <ol start={offset + 1} className="mt-8 grid gap-16 lg:mt-10 lg:gap-24">
+      {steps.map((step, index) => <Step platform={platform} key={step.title} step={step} number={offset + index + 1} active={active} />)}
+    </ol>
   );
 }
 
-function EasyGuide({ steps, offset = 0, platformLabel = "공통" }: { steps: EasyStep[]; offset?: number; platformLabel?: string }) {
+function Step({ platform, step, number, active }: { platform: GuidePlatform; step: EasyStep; number: number; active: boolean }) {
+  const isEditing = number <= editingSteps.length;
+  // 휴대폰 화면만 있는 단계는 넓은 화면에서 글과 나란히 둔다. 세로 자료가 폭을 비워 두지 않는다.
+  const portraitOnly = Boolean(step.media && !step.mobileMedia);
   return (
-    <div className="pt-8">
-      <ol start={offset + 1} className="grid gap-5">
-        {steps.map((step, index) => (
-          <EasyStepCard key={step.title} step={step} index={index + offset} platformLabel={platformLabel} />
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: number; platformLabel: string }) {
-  // `scroll-mt`가 필요하다. 사이트 헤더가 상단에 붙어 있어 그냥 이동하면 제목이 그 아래로 숨는다.
-  return (
-    <li id={`step-${index + 1}`} className={`${index === editingSteps.length ? "scroll-mt-72 xl:scroll-mt-60" : "scroll-mt-36 xl:scroll-mt-24"} overflow-hidden rounded-[18px] border border-[var(--tt-line)] bg-tt-surface`}>
-      {/*
-        가로 2단이 아니라 세로로 쌓는다. 편집기 화면을 절반 폭 칸에 넣으면 1920으로 찍은 자료가
-        698px로 줄어(2.75배 버림) 슬롯 이름 같은 작은 글자를 읽을 수 없다. 세로로 쌓으면 같은
-        자료가 카드 폭을 그대로 쓴다.
-
-        곁들여 좁은 화면 문제도 사라진다. 예전 구조는 카드가 768px에서 2단이 되는데 자료는
-        1024px까지 세로(9:16)라, 그 사이 구간에서 세로 영상이 좁은 칸에 들어가 카드 높이가
-        800px을 넘었다. 단이 하나면 두 기준이 어긋날 자리가 없다.
-      */}
-      <div className="flex flex-col gap-2 p-5 sm:p-7">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-full bg-[var(--tt-link)] text-sm font-black text-tt-on-ink">{index + 1}</span>
-          <h3 className="text-lg font-black tracking-[-0.01em] text-[var(--color-on-background)] sm:text-xl">{step.title}</h3>
+    <li id={active ? `step-${number}` : undefined} className="scroll-mt-20 lg:scroll-mt-28">
+      <div className={portraitOnly ? "lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[auto_1fr] lg:gap-x-16" : undefined}>
+        <div>
+          <span aria-hidden="true" className="block text-[32px] font-light leading-none tabular-nums text-tt-ink-muted lg:text-[40px]">{number}</span>
+          <h3 className="mt-3 text-xl font-semibold leading-7 lg:mt-4 lg:text-2xl lg:leading-8">{step.title}</h3>
+          <p className="mt-2 max-w-[640px] text-base leading-[1.65] text-tt-ink-soft">
+            {number === 1 && <><a href="/template" onClick={() => trackGuideAction("step_1", "template", platform)} className={textLink}>테마 만들기</a>를 열어 </>}
+            {step.caption}{step.officialHelp && <> <OfficialHelpLink /></>}
+          </p>
         </div>
-        {step.hardStep ? (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--tt-surface-quiet)] px-3 py-1 tt-caption font-black text-[var(--tt-ink-soft)]"><AlertTriangle size={12} aria-hidden="true" />가장 헷갈리는 곳</span>
-        ) : null}
-        <p className="text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">{step.caption}</p>
+        {step.media && <Media step={step} label={`${step.title} 화면`} className={portraitOnly ? "lg:col-start-2 lg:row-span-2 lg:row-start-1" : "lg:mt-8"} />}
+        {step.shots && <Shots shots={step.shots} />}
+        {!isEditing && step.actions && <div className="mt-6"><Actions items={step.actions} /></div>}
       </div>
-
-      {/* 자료는 화면 높이에 맞춰 줄어들 수 있어 카드보다 좁아진다. 남는 자리를 띠로 채워 가운데 정렬이 의도로 보이게 한다. */}
-      {step.media ? (
-        <div className="border-y border-[var(--tt-line)] bg-[var(--tt-surface-quiet)] px-5 py-5 sm:px-7 sm:py-6">
-          <EasyStepMediaFrame step={step} label={`${platformLabel} ${step.title} 화면`} />
-        </div>
-      ) : null}
-
-      {step.actions?.length ? (
-        <ol className="grid max-w-3xl gap-2 p-5 sm:p-7">
-          {step.actions.map((action, actionIndex) => (
-            <li key={action} className="grid grid-cols-[20px_minmax(0,1fr)] items-start gap-2.5">
-              <span className="mt-0.5 grid size-5 place-items-center rounded-full bg-[var(--tt-surface-quiet)] tt-numeric tt-caption font-bold text-[var(--tt-link)]">{actionIndex + 1}</span>
-              <span className="text-sm font-medium leading-6 text-[var(--color-on-surface-variant)]">{action}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-
-      {/*
-        심화 내용은 접어서 그 스텝 안에 둔다.
-
-        펼쳐 두면 8스텝 전체가 무거워져 "그대로 따라 하면 된다"는 인상이 깨지고, 아래 상세 문서로만
-        보내면 문맥에서 멀어져 못 찾는다. 막힌 사람은 지금 보고 있는 스텝에서 찾기 때문이다.
-
-        `<details>`를 쓰는 이유는 상태를 직접 들지 않기 위해서다. 브라우저가 여닫기를 맡고,
-        스크린리더도 접힌 채로 제목을 읽어 준다.
-      */}
-      {step.details?.length ? (
-        <div className="grid gap-2 px-5 pb-5 sm:px-7 sm:pb-7">
-          {step.details.map((detail) => (
-            <details key={detail.title} className="group max-w-3xl rounded-2xl border border-[var(--tt-line)] bg-[var(--tt-surface-faint)] px-4 py-3">
-              <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-black text-[var(--tt-link)] marker:content-['']">
-                <ChevronRight size={15} aria-hidden="true" className="shrink-0 transition group-open:rotate-90" />
-                {detail.title}
-              </summary>
-              <p className="mt-2 pl-[23px] text-sm font-medium leading-6 text-[var(--color-on-surface-variant)]">{detail.body}</p>
-              {detail.media ? <div className="mt-3"><EasyStepMediaFrame step={detail} label={`${detail.title} 화면`} /></div> : null}
-            </details>
+      {(isEditing && step.actions) || step.details ? (
+        <div className="mt-6 divide-y divide-tt-line border-y border-tt-line lg:mt-8">
+          {isEditing && step.actions && <Disclosure title="순서대로 따라 하기"><Actions items={step.actions} /></Disclosure>}
+          {step.details?.map((detail) => (
+            <Disclosure key={detail.title} title={detail.title}>
+              <p className="max-w-[640px]">{detail.body}</p>
+              {detail.media && <Media step={detail} label={`${detail.title} 화면`} className="lg:mt-6" />}
+            </Disclosure>
           ))}
         </div>
       ) : null}
@@ -237,45 +253,74 @@ function EasyStepCard({ step, index, platformLabel }: { step: EasyStep; index: n
   );
 }
 
-function PlatformManual({ platform }: { platform: GuidePlatform }) {
-  const guide = guideContent[platform];
-
+function Media({ step, label, className = "" }: { step: Pick<EasyStep, "media" | "mobileMedia">; label: string; className?: string }) {
   return (
-    <div className="pt-7">
-      <div id="guide-document" className="scroll-mt-36 border-t border-tt-line pt-7 xl:scroll-mt-24">
-        <div className="min-w-0 divide-y divide-[var(--tt-line)]">
-          {guide.sections.map((section) => <GuideSectionBlock key={section.id} section={section} />)}
-        </div>
-      </div>
+    <div className={`max-lg:mx-auto max-lg:mt-6 max-lg:max-w-[288px] [&>div]:rounded-[12px] [&>div]:border [&>div]:border-tt-line ${className}`}>
+      <EasyStepMediaFrame step={step} label={label} />
     </div>
   );
 }
 
-function GuideSectionBlock({ section }: { section: GuideSection }) {
+/** 휴대폰은 한 줄에 한 장, 넓은 화면은 두 장씩. 더 좁히면 화면 속 버튼 글자를 읽을 수 없다. */
+function Shots({ shots }: { shots: GuideShot[] }) {
   return (
-    <section id={section.id} className="scroll-mt-36 xl:scroll-mt-24 py-9 first:pt-2 sm:py-12" aria-labelledby={`${section.id}-title`}>
-      <div>
-        <div className="min-w-0">
-          <h3 id={`${section.id}-title`} className="text-2xl font-black tracking-[-0.02em] text-[var(--color-on-background)] sm:text-[28px]">{section.title}</h3>
-          <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-[var(--color-on-surface-variant)]">{section.summary}</p>
+    <>
+      <p className="mt-6 text-sm leading-6 text-tt-ink-muted">기기에 따라 화면 모양이 다르거나 일부 창은 뜨지 않을 수 있어요.</p>
+      <ol aria-label="설치 화면 순서" className="mt-4 grid max-w-[360px] gap-y-10 max-lg:mx-auto sm:max-w-none sm:grid-cols-2 sm:gap-x-6 lg:gap-x-8">
+        {shots.map(({ src, caption, highlight }, index) => (
+          <li key={src} className="grid grid-rows-[1fr_auto] gap-3">
+            <p className="grid grid-cols-[24px_minmax(0,1fr)] content-start text-[15px] leading-6 text-tt-ink">
+              <span aria-hidden="true" className="tabular-nums text-tt-ink-muted">{index + 1}</span>{caption}
+            </p>
+            <div className="relative overflow-hidden rounded-[12px] border border-tt-line bg-black">
+              <img src={src} alt={`설치 ${index + 1}번째 화면`} width={720} height={760} loading="lazy" className="block h-auto w-full" />
+              <span aria-hidden="true" className="pointer-events-none absolute rounded-[8px] border-2 border-white shadow-[0_0_0_2px_rgba(0,0,0,0.6)]"
+                style={{ left: `${highlight.x * 100}%`, top: `${highlight.y * 100}%`, width: `${highlight.w * 100}%`, height: `${highlight.h * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
 
-          {section.steps ? (
-            <ol className="mt-7 grid gap-0 border-y border-[var(--tt-line)]">
-              {section.steps.map((step, index) => (
-                <li key={step.title} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 border-b border-[var(--tt-line)] py-4 last:border-b-0 sm:grid-cols-[40px_150px_minmax(0,1fr)] sm:gap-4">
-                  <span className="grid size-7 place-items-center rounded-full bg-[var(--tt-link)] tt-numeric tt-caption font-bold text-tt-on-ink">{String(index + 1).padStart(2, "0")}</span>
-                  <strong className="pt-1 text-sm font-extrabold text-[var(--color-on-background)]">{step.title}</strong>
-                  <div className="col-start-2 text-sm font-medium leading-6 text-[var(--color-on-surface-variant)] sm:col-start-3">
-                    <p>{step.body}</p>
-                    {step.note ? <p className="mt-1.5 flex items-start gap-1.5 tt-caption font-bold text-[var(--tt-link)]"><Check className="mt-0.5 shrink-0" size={14} aria-hidden="true" />{step.note}</p> : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : null}
+function Actions({ items }: { items: string[] }) {
+  return (
+    <ol className="grid max-w-[640px] gap-3">
+      {items.map((item, index) => (
+        <li key={item} className="grid grid-cols-[24px_minmax(0,1fr)] text-base leading-[1.65] text-tt-ink-soft">
+          <span aria-hidden="true" className="tabular-nums text-tt-ink-muted">{index + 1}</span>{item}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-        </div>
+function Disclosure({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group">
+      <summary className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-base font-medium [&::-webkit-details-marker]:hidden ${focusRing}`}>
+        {title}
+        <Plus size={18} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-tt-ink-muted group-open:rotate-45" />
+      </summary>
+      <div className="pb-6 text-base leading-[1.65] text-tt-ink-soft">{children}</div>
+    </details>
+  );
+}
+
+function Troubleshooting({ platform }: { platform: GuidePlatform }) {
+  return guideContent[platform].sections.map((section) => (
+    <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="scroll-mt-20 mt-16 lg:mt-24 lg:scroll-mt-28">
+      <h2 id={`${section.id}-title`} className={sectionTitle}>{section.title}</h2>
+      <p className="mt-2 text-base leading-[1.65] text-tt-ink-soft">{section.summary}</p>
+      <div className="mt-6 divide-y divide-tt-line border-y border-tt-line">
+        {section.steps?.map((step) => (
+          <Disclosure key={step.title} title={step.title}>
+            <p>{step.body}{step.officialHelp && <> <OfficialHelpLink /></>}</p>
+            {step.note && <p className="mt-2">{step.note}</p>}
+          </Disclosure>
+        ))}
       </div>
     </section>
-  );
+  ));
 }
