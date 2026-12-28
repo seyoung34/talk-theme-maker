@@ -7,7 +7,7 @@ import {
 } from "@/lib/theme/bubbleGeometry";
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import { createEmptyThemeDraft, normalizeThemeDraft, type PersistedThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
-import { getPreviewColorRole, getSplitAlphaSourceRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
+import { getPreviewColorRole, getSplitAlphaSourceRole, getUnsetColorFallbackRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
 import type { SlotUploadEntry } from "@/lib/theme/project/state";
 import { aliasKeyToPlatformRole, findProposedAlias, resolveAliasConflict, resolveRoleAlias, type AliasConflictInput } from "@/lib/theme/role/aliases";
 import { ownedId, ownerTokenOf } from "@/lib/theme/role/ownedId";
@@ -88,7 +88,7 @@ export type PlatformTranslationRule = {
 };
 
 export const platformTranslationRules: readonly PlatformTranslationRule[] = [
-  ...(["main_description_pressed_color", "main_section_title_color"] as const).map((role): PlatformTranslationRule => ({
+  ...(["main_description_pressed_color"] as const).map((role): PlatformTranslationRule => ({
     id: `ios-read-substitute:${role}`,
     platform: "ios",
     role,
@@ -596,5 +596,9 @@ export function mergePlatformRoleDrafts(
  * 대체 읽기(β)와 알파 처리가 한 곳에서만 정의된다.
  */
 export function resolveProjectedColor(draft: RoleDraft, role: ThemeResourceRole, fallback: string, platform: ThemePlatform) {
-  return resolvePlatformPreviewColor((candidate) => draft.colors[keyOf(candidate as CanonicalRole)], role, fallback, platform);
+  const read = (candidate: ThemeResourceRole) => draft.colors[keyOf(candidate as CanonicalRole)];
+  return resolvePlatformPreviewColor((candidate) => {
+    const fallbackRole = getUnsetColorFallbackRole(candidate, platform);
+    return read(candidate) ?? (fallbackRole && read(fallbackRole));
+  }, role, fallback, platform);
 }

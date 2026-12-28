@@ -18,7 +18,7 @@ const darkBubbles = {
 };
 
 function darkColors(platform: "android" | "ios") {
-  const surfaces = { main: surface, header: surface, tab: surface, chat: surface,
+  const surfaces = { main: surface, header: surface, top: surface, tab: surface, chat: surface,
     input: surface, passcode: surface, accent: getThemeTemplate("basic").accent };
   return Object.fromEntries(getThemeSlots(platform).filter(slot => slot.kind === "color")
     .map(slot => [slot.id, darkTokens[slot.role] ?? darkRoleColor(slot.role, surfaces)]));

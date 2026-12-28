@@ -1,5 +1,6 @@
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { applyDerivedColorTransform, getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
+import { getUnsetColorFallbackRole } from "@/lib/theme/project/platformColor";
 import { type ThemeAssetSlot, type ThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import { getDefaultSelectedCandidate, getSelectedCandidate } from "./candidates";
 import { getDefaultColor } from "./defaultColor";
@@ -83,6 +84,15 @@ export function getResolvedColor(
     // 자기 기본값을 함께 넘긴다. 대비 보정형(읽지 않음 숫자)은 기준 색을 배경으로 삼고
     // 자기 색을 그 위에서 읽히게 미는 방식이라 seed가 자기 쪽이다.
     if (baseColor && rule) return applyDerivedColorTransform(baseColor, rule.transform, getDefaultColor(slot, templateId, template));
+  }
+
+  // 아직 값이 없는(또는 자동이지만 계산 전인) 새 슬롯은 예전에 함께 쓰던 색을 읽는다. 기본값을 직접 고른 선택은 존중한다.
+  const fallbackRole = getUnsetColorFallbackRole(slot.role, slot.platform);
+  const selectedId = selections[slot.id];
+  if (fallbackRole && (selectedId === undefined || selectedId === autoMainPaletteCandidateId)) {
+    const source = allSlots.find((candidate) => candidate.role === fallbackRole && candidate.platform === slot.platform);
+    const color = getResolvedColor(source, colors, selections, templateId, template, allSlots);
+    if (color) return color;
   }
 
   return getSelectedCandidate(slot, selections, templateId, template)?.colorValue ?? getDefaultColor(slot, templateId, template);

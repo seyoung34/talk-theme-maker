@@ -67,6 +67,7 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
     const surfaces = {
       main: imagePalette?.average ?? currentBackground,
       header: fixed.main_header_color ?? imagePalette?.top ?? background,
+      top: imagePalette?.top ?? currentBackground,
       tab: fixed.tab_background ?? imagePalette?.bottom ?? background,
       chat: chatBackground,
       input: fixed.chat_input_background_color ?? chatInputBackground,

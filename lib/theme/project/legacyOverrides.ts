@@ -3,6 +3,7 @@ import { disabledImageCandidateId, getDefaultSelectedCandidate, getResolvedColor
 import { normalizeThemeDraft, type PersistedThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import type { ThemePlatform } from "@/lib/theme/types";
 import { autoMainPaletteCandidateId, legacyAutoMainSurfaceCandidateId } from "@/lib/theme/autoColor";
+import { copyPickedDescriptionToSectionTitle } from "@/lib/theme/project/iosSectionTitle";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 
@@ -20,6 +21,11 @@ export type LegacyOverrideContext = {
   templateId: ThemeTemplateId;
   template: ThemeTemplate;
   slots: ThemeAssetSlot[];
+  /**
+   * 상태 메시지 색을 사용자가 정한 저장본인가. 켜면 섹션 제목 슬롯이 없던 iOS 저장본에서 직접 고른 상태 메시지 색을 섹션 제목에도 남긴다.
+   * 시스템 템플릿의 색은 사용자의 선택이 아니므로 켜지 않는다.
+   */
+  keepsPickedDescription?: boolean;
 };
 
 export function normalizeLegacyColorOverrides(
@@ -29,8 +35,10 @@ export function normalizeLegacyColorOverrides(
   context: LegacyOverrideContext,
 ) {
   const mapping = platform === "android" ? androidLegacySlotIds : iosLegacySlotIds;
-  const remappedColors = remapKeys(colors, mapping);
-  const candidateSelections = remapSelections(selections, mapping);
+  const remapped = { colors: remapKeys(colors, mapping), candidateSelections: remapSelections(selections, mapping) };
+  const { colors: remappedColors, candidateSelections } = platform === "ios" && context.keepsPickedDescription
+    ? copyPickedDescriptionToSectionTitle(remapped)
+    : remapped;
   // 자동 표시를 지우기 **전에** 판단해야 한다. 아래 루프가 예전 파생 슬롯의 자동 표시를
   // 제거하므로, 순서를 바꾸면 옛 값이 그대로 굳는다.
   const nextColors = restoreDerivedColorLinks(remappedColors, candidateSelections, context);
@@ -53,6 +61,8 @@ export function normalizeLegacyColorOverrides(
   };
 }
 
+const rolesKeepingUnselectedColor = new Set<ThemeAssetSlot["role"]>(["notification_name_color", "direct_share_name_color"]);
+
 /**
  * 자동 색상 슬롯의 연동 표시를 복원한다. 두 가지 저장본이 대상이다.
  *
@@ -74,6 +84,11 @@ function restoreMissingAutoSelections(colors: SlotColors, selections: SlotCandid
     if (!slot.autoColorRecipe) continue;
     const selected = selections[slot.id];
     if (selected === undefined) {
+      // 레시피가 없던 때 선택값 없이 저장한 색(admin-cli 템플릿 등)은 직접 고른 색이다.
+      if (colors[slot.id] && rolesKeepingUnselectedColor.has(slot.role)) {
+        selections[slot.id] = getDefaultSelectedCandidate(slot, templateId, template)?.id;
+        continue;
+      }
       selections[slot.id] = autoMainPaletteCandidateId;
       continue;
     }
@@ -91,6 +106,7 @@ export function normalizeLegacyThemeDraft(
   platform: ThemePlatform,
   templateId: ThemeTemplateId,
   draft: PersistedThemeDraft,
+  options: Pick<LegacyOverrideContext, "keepsPickedDescription"> = {},
 ): ThemeDraft {
   const normalizedDraft = normalizeThemeDraft(draft);
   const normalizedOverrides = normalizeLegacyColorOverrides(
@@ -101,6 +117,7 @@ export function normalizeLegacyThemeDraft(
       templateId,
       template: getThemeTemplate(templateId),
       slots: getThemeSlots(platform),
+      ...options,
     },
   );
   return {
@@ -108,6 +125,14 @@ export function normalizeLegacyThemeDraft(
     colors: normalizedOverrides.colors,
     candidateSelections: normalizedOverrides.candidateSelections,
   };
+}
+
+/**
+ * 편집 중이던 작업의 상태 메시지 색이 사용자가 정한 것인가(`keepsPickedDescription`).
+ * 시스템 템플릿을 고치던 작업은 템플릿 색과 섞여 있으므로 직접 바꿨다는 표시(`setBy`)가 있을 때만 그렇다.
+ */
+export function isDescriptionPickedByUser(work: { mode?: "user" | "admin"; fromSystemTemplate: boolean; setBy?: ThemeDraft["setBy"] }) {
+  return work.mode !== "admin" && (!work.fromSystemTemplate || work.setBy?.main_description_color === "operator");
 }
 
 /**

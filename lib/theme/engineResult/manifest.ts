@@ -1,3 +1,4 @@
+import { iosSectionTitleSlotId } from "@/lib/theme/project/iosSectionTitle";
 import { getThemeSlots } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeSlotKind } from "@/lib/theme/types";
 
@@ -673,6 +674,12 @@ function checkReferences(manifest: EngineResultManifest, issues: IssueList) {
   }
 }
 
+/**
+ * 없어도 받아들이는 슬롯. 이 슬롯이 생기기 전에 만든 엔진 결과를 계속 열기 위한 것이다.
+ * 빠진 값은 채우지 않고 비워 둔다(iOS는 Android 값을 이어받는다). 계약을 느슨하게 만들므로 같은 사정이 있는 id만 하나씩 더한다.
+ */
+const slotsMissingInOlderResults: ReadonlySet<string> = new Set([iosSectionTitleSlotId]);
+
 /** 임의 슬롯 id, 다른 플랫폼 id, 역할·종류가 다른 슬롯, 빠진 슬롯을 거절한다. */
 function checkSlotList(manifest: EngineResultManifest, expected: ExpectedEngineSlots, issues: IssueList) {
   for (const platform of platforms) {
@@ -688,7 +695,7 @@ function checkSlotList(manifest: EngineResultManifest, expected: ExpectedEngineS
       }
       seen.add(slot.slotId);
     });
-    const missing = [...byId.keys()].filter((id) => !seen.has(id));
+    const missing = [...byId.keys()].filter((id) => !seen.has(id) && !slotsMissingInOlderResults.has(id));
     if (missing.length) issues.add(`slots.${platform}`, `빠진 ${platform} 슬롯 ${missing.length}개: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? " 외" : ""}`);
   }
 }

@@ -7,7 +7,7 @@
 - **iOS** — 색상은 CSS 블록 › 프로퍼티, 이미지는 패키지 안의 경로와 이를 참조하는 프로퍼티다.
 - `—` 는 그 플랫폼에 해당 슬롯이 없다는 뜻이다. 한쪽에만 있는 슬롯이 적지 않다.
 
-슬롯 108개 (Android 89 · iOS 79)
+슬롯 108개 (Android 89 · iOS 80)
 
 ## 친구/메인
 
@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | 메인 배경 이미지 | 이미지 | `main_background` | `src/main/theme/drawable-xxhdpi/theme_background_image.png` | `Images/mainBgImage.png`<br>`MainViewStyle-Primary` › `-ios-background-image` |
 | 메인 배경색 | 색상 | `main_background_color` | `theme_background_color` | `MainViewStyle-Primary` › `background-color` |
-| 섹션 구분선 투명도 | 색상 | `main_body_cell_border_alpha` | — | `SectionTitleStyle-Main` › `border-alpha` |
+| 목록 구분선 투명도 | 색상 | `main_body_cell_border_alpha` | — | `SectionTitleStyle-Main` › `border-alpha` |
 | 목록 구분선 색상 | 색상 | `main_body_cell_border_color` | `theme_body_cell_border_color` | `SectionTitleStyle-Main` › `border-color` |
 | 친구·채팅 리스트 셀 기본 배경 | 색상 | `main_body_cell_color` | `theme_body_cell_color` | — |
 | 리스트 눌림 배경 | 색상 | `main_body_cell_pressed_color` | `theme_body_cell_pressed_color` | `MainViewStyle-Primary` › `-ios-selected-background-color` |
@@ -23,7 +23,7 @@
 | 상태 메시지 눌림 색상 | 색상 | `main_description_pressed_color` | `theme_description_pressed_color` | — |
 | 헤더·칩 영역 배경 색상 | 색상 | `main_header_color` | `theme_header_cell_color` | — |
 | 헤더 제목·아이콘 색상 | 색상 | `main_header_foreground_color` | `theme_header_color` | `HeaderStyle-Main` › `-ios-text-color` |
-| 섹션 제목 색상 | 색상 | `main_section_title_color` | `theme_section_title_color` | — |
+| 섹션 제목 색상 | 색상 | `main_section_title_color` | `theme_section_title_color` | `SectionTitleStyle-Main` › `-ios-text-color` |
 | 리스트 눌림 배경 투명도 | 색상 | `main_selected_background_alpha` | — | `MainViewStyle-Primary` › `-ios-selected-background-alpha` |
 | 이름 색상 | 색상 | `main_title_color` | `theme_title_color` | `MainViewStyle-Primary` › `-ios-text-color` |
 | 이름 눌림 색상 | 색상 | `main_title_pressed_color` | `theme_title_pressed_color` | `MainViewStyle-Primary` › `-ios-highlighted-text-color` |
@@ -78,7 +78,7 @@
 | 입력 텍스트 색상 | 색상 | `chat_button_text_color` | — | `InputBarStyle-Chat` › `-ios-button-text-color` |
 | 입력바 배경 | 색상 | `chat_input_background_color` | `theme_chatroom_input_bar_background_color` | `InputBarStyle-Chat` › `background-color` |
 | 입력 텍스트 색상 | 색상 | `chat_input_text_color` | `theme_chatroom_input_bar_color` | — |
-| 메뉴·입력창 배경 색상 | 색상 | `chat_menu_button_color` | `theme_chatroom_input_bar_menu_button_color` | — |
+| 메뉴 버튼 배경 색상 | 색상 | `chat_menu_button_color` | `theme_chatroom_input_bar_menu_button_color` | — |
 | 메뉴 버튼 아이콘 색상 | 색상 | `chat_menu_icon_color` | `theme_chatroom_input_bar_menu_icon_color` | — |
 | 전송 버튼 배경 색상 | 색상 | `chat_send_button_color` | `theme_chatroom_input_bar_send_button_color` | `InputBarStyle-Chat` › `-ios-send-normal-background-color` |
 | 전송 버튼 배경 눌림 색상 | 색상 | `chat_send_highlighted_button_color` | — | `InputBarStyle-Chat` › `-ios-send-highlighted-background-color` |
@@ -91,8 +91,8 @@
 | 슬롯 이름 | 종류 | role | Android | iOS |
 |---|---|---|---|---|
 | 전달 완료 배너 배경 색상 | 색상 | `direct_share_background_color` | `theme_direct_share_background_color` | `BackgroundStyle-DirectShareBar` › `background-color` |
-| 바로 공유 버튼 | 색상 | `direct_share_button_color` | `theme_direct_share_button_color` | — |
-| 전달완료 이름 | 색상 | `direct_share_name_color` | — | `LabelStyle-DirectShareBarName` › `-ios-text-color` |
+| 전달 완료 버튼 색상 | 색상 | `direct_share_button_color` | `theme_direct_share_button_color` | — |
+| 전달 완료 이름 색상 | 색상 | `direct_share_name_color` | — | `LabelStyle-DirectShareBarName` › `-ios-text-color` |
 | 전달 완료 안내 텍스트 색상 | 색상 | `direct_share_text_color` | `theme_direct_share_color` | `LabelStyle-DirectShareBarMessage` › `-ios-text-color` |
 | 서비스 강조 색상 | 색상 | `feature_primary_color` | `theme_feature_primary_color` | `FeatureStyle-Primary` › `-ios-text-color` |
 | 서비스 주요 눌림 색상 | 색상 | `feature_primary_pressed_color` | `theme_feature_primary_pressed_color` | — |
@@ -101,7 +101,7 @@
 | 탐색 탭 선택 색상 | 색상 | `main_feature_browse_tab_focused_color` | `theme_feature_browse_tab_focused_color` | — |
 | 메시지 알림 배경 색상 | 색상 | `notification_background_color` | `theme_notification_background_color` | `BackgroundStyle-MessageNotificationBar` › `background-color` |
 | 알림 눌림 배경 | 색상 | `notification_background_pressed_color` | `theme_notification_background_pressed_color` | — |
-| 메시지 알림 이름 | 색상 | `notification_name_color` | — | `LabelStyle-MessageNotificationBarName` › `-ios-text-color` |
+| 메시지 알림 이름 색상 | 색상 | `notification_name_color` | — | `LabelStyle-MessageNotificationBarName` › `-ios-text-color` |
 | 메시지 알림 텍스트 색상 | 색상 | `notification_text_color` | `theme_notification_color` | `LabelStyle-MessageNotificationBarMessage` › `-ios-text-color` |
 | 상단 탭 텍스트 색상 | 색상 | `tab_text_color` | — | `HeaderStyle-Main` › `-ios-tab-text-color` |
 
@@ -122,10 +122,10 @@
 | 암호 표시 4 입력 이미지 | 이미지 | `passcode_indicator_4_checked` | `src/main/theme/drawable-xxhdpi/theme_passcode_04_checked_image.png` | `Images/passcodeImgCode04Selected.png`<br>`PasscodeStyle` › `-ios-bullet-selected-fourth-image` |
 | 키패드 배경 색상 | 색상 | `passcode_keypad_background_color` | `theme_passcode_keypad_background_color` | `PasscodeStyle` › `-ios-keypad-background-color` |
 | 키패드 숫자 색상 | 색상 | `passcode_keypad_color` | `theme_passcode_keypad_color` | `PasscodeStyle` › `-ios-keypad-text-normal-color` |
-| 키패드 pressed 배경 | 색상 | `passcode_keypad_pressed_background_color` | `theme_passcode_keypad_pressed_background_color` | — |
-| 키패드 숫자 pressed | 색상 | `passcode_keypad_pressed_color` | `theme_passcode_keypad_pressed_color` | — |
+| 키패드 눌림 배경 | 색상 | `passcode_keypad_pressed_background_color` | `theme_passcode_keypad_pressed_background_color` | — |
+| 키패드 숫자 눌림 색상 | 색상 | `passcode_keypad_pressed_color` | `theme_passcode_keypad_pressed_color` | — |
 | 키패드 눌림 이미지 | 이미지 | `passcode_keypad_pressed_image` | — | `Images/passcodeKeypadPressed.png`<br>`PasscodeStyle` › `-ios-keypad-number-highlighted-image` |
-| 패턴 라인 | 색상 | `passcode_pattern_line_color` | `theme_passcode_pattern_line_color` | — |
+| 패턴 선 색상 | 색상 | `passcode_pattern_line_color` | `theme_passcode_pattern_line_color` | — |
 
 ## 공통 리소스
 
@@ -149,7 +149,7 @@
 
 ## 플랫폼 편차
 
-- Android 에만 있는 슬롯: 29개
+- Android 에만 있는 슬롯: 28개
 - iOS 에만 있는 슬롯: 19개
 
 한쪽에만 있는 슬롯은 편집기에서도 그 플랫폼에서만 보인다. 내보내기 폴백으로만 채워지는

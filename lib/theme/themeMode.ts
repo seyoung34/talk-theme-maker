@@ -4,7 +4,12 @@ export type ThemeMode = "light" | "dark";
 export const darkThemeSurface = "#181A20";
 
 export type DarkColorSurfaces = {
-  main: string; header: string; tab: string; chat: string; input: string; passcode: string; accent: string;
+  main: string;
+  /** 칩 줄 색(`main_header_color`). 맨 위 제목 글자는 여기가 아니라 `top`에 놓인다. */
+  header: string;
+  /** 맨 위 제목 영역에 실제로 보이는 색. 배경 이미지 상단이고, 이미지가 없으면 메인 배경이다. */
+  top: string;
+  tab: string; chat: string; input: string; passcode: string; accent: string;
   meBubble?: string; youBubble?: string;
 };
 
@@ -12,6 +17,7 @@ export type DarkColorSurfaces = {
 export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
   const accent = ensureThemeColorContrast(s.accent, s.main, 3);
   const send = ensureThemeColorContrast(s.accent, s.input, 3);
+  const secondary = mixThemeColors(s.main, readableThemeForeground(s.main), 0.06);
   switch (role) {
     case "main_background_color": return s.main;
     case "main_header_color": return s.header;
@@ -19,7 +25,7 @@ export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
     case "chat_background_color": return s.chat;
     case "chat_input_background_color": return s.input;
     case "passcode_background_color": return s.passcode;
-    case "main_header_foreground_color": return readableThemeForeground(s.header);
+    case "main_header_foreground_color": return readableThemeForeground(s.top);
     case "tab_text_color": return readableThemeForeground(s.tab);
     case "main_description_color": case "main_description_pressed_color":
     case "tab_paragraph_color": case "tab_paragraph_pressed_color": return mutedThemeForeground(s.main);
@@ -28,8 +34,9 @@ export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
     case "main_body_cell_pressed_color": return readableThemeForeground(s.main);
     case "main_selected_background_alpha": return "0.05";
     case "main_body_cell_border_alpha": return "0.18";
-    case "main_body_secondary_cell_color": return mixThemeColors(s.main, readableThemeForeground(s.main), 0.06);
-    case "feature_primary_color": case "feature_primary_pressed_color":
+    case "main_body_secondary_cell_color": return secondary;
+    // 강조색 글자는 메인보다 6% 띄운 더보기 배경에 놓인다. 흰 글자를 얹는 배지·버튼은 더 밝히지 않는다.
+    case "feature_primary_color": case "feature_primary_pressed_color": return ensureThemeColorContrast(accent, secondary, 3);
     case "direct_share_button_color": case "tab_light_banner_badge_background_color":
     case "tab_banner_badge_background_color": return accent;
     case "main_feature_browse_tab_color": case "direct_share_background_color":

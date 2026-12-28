@@ -16,6 +16,7 @@ import { assembleEngineResultForEditor } from "@/lib/theme/engineResult/applyToE
 import { loadFixtureEngineResult } from "@/lib/theme/engineResult/client";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { getResolvedColor, type SlotCandidateSelections, type SlotColors } from "@/lib/theme/project/state";
+import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -85,6 +86,33 @@ describe.each(["android", "ios"] as const)("갤러리 미리보기 색 (%s)", (p
     const id = slotId(platform, "main_title_color");
     const record = { ...emptyPreviewRecord(platform), colors: { [id]: "#D6336C" }, candidateSelections: { [id]: `${id}:base` } };
     expect(createRecordPreviewVisual(await withEditorColors(record)).titleColor.toUpperCase()).toBe("#D6336C");
+  });
+});
+
+describe("iOS 섹션 제목 슬롯이 없던 저장본", () => {
+  const description = slotId("ios", "main_description_color");
+  const shown = async (record: PreviewRecord) => createRecordPreviewVisual(await withEditorColors(record));
+
+  it("직접 고른 상태 메시지 색은 갤러리에서도 섹션 제목에 남는다", async () => {
+    const visual = await shown({ ...emptyPreviewRecord("ios"), colors: { [description]: "#D6336C" }, candidateSelections: { [description]: `${description}:base` } });
+    expect(visual.sectionTitleColor.toUpperCase()).toBe("#D6336C");
+  });
+
+  it("시스템 템플릿을 고치던 작업의 상태 메시지 색은 복사본으로 굳히지 않는다", async () => {
+    const record = { ...emptyPreviewRecord("ios"), colors: { [description]: "#D6336C" }, candidateSelections: { [description]: `${description}:base` }, keepsPickedDescription: false };
+    const resolved = await withEditorColors(record);
+    expect(resolved.candidateSelections[slotId("ios", "main_section_title_color")]).toBe(autoMainPaletteCandidateId);
+    expect(resolved.colors[slotId("ios", "main_section_title_color")]).not.toBe("#D6336C");
+  });
+
+  it("같은 저장본에 Android 색이 있으면 그 색을 쓴다", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ROLE_DRAFT_READ_ENABLED", "1");
+    const roleDraft = createEmptyRoleDraft();
+    roleDraft.colors.main_section_title_color = "#FFCC00";
+    roleDraft.selections.main_section_title_color = "main_section_title_color:base";
+    const visual = await shown({ ...emptyPreviewRecord("ios"), colors: { [description]: "#D6336C" }, candidateSelections: { [description]: `${description}:base` }, roleDraft });
+    vi.unstubAllEnvs();
+    expect(visual.sectionTitleColor.toUpperCase()).toBe("#FFCC00");
   });
 });
 

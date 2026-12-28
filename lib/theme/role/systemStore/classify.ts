@@ -11,7 +11,7 @@ import {
   type RoleDraft,
 } from "@/lib/theme/role/projection";
 import { isBubbleRole, roleToSlot, rolesVisibleOn, slotToRole, type CanonicalRole } from "@/lib/theme/role/registry";
-import { judgeRemoteImagePair, mergeSystemVariantViews, remoteImageSize, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
+import { judgeRemoteImagePair, mergeSystemVariantViews, remoteImageSize, shareSectionTitleColor, systemVariantToThemeDraft } from "@/lib/theme/role/systemVariantMerge";
 import type { RemoteSlotUploads, RemoteUploadEntry, SystemTemplateMetadataRecord, ThemeEditOverrides } from "@/lib/theme/systemTemplates/types";
 import type { BaseTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
@@ -382,6 +382,13 @@ export function classifyBundleVariants(input: BundleVariantsInput): BundleClassi
     }
     const view = toView(row, row.platform, issues);
     if (view) views[row.platform] = view;
+  }
+
+  // iOS 행에 섹션 제목 색이 없으면 Android 값을 두 플랫폼 공용(`base`)으로 둔다. 그대로 두면 Android 전용 값이 되어
+  // 저장·재구성한 뒤 iOS에서 사라진다. 원본 행은 바꾸지 않는다.
+  if (views.android && views.ios) {
+    const shared = shareSectionTitleColor({ android: views.android.view, ios: views.ios.view });
+    views.ios = { ...views.ios, view: shared.ios };
   }
 
   const lifts: Partial<Record<ThemePlatform, ReturnType<typeof liftDraftFromPlatform>>> = {};

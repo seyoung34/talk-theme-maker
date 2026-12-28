@@ -165,25 +165,29 @@ function FriendsScreen({
   profileUrls: string[];
   onSelectSlot?: (slotId: string) => void;
 }) {
-  const sectionTitleSlot = platform === "ios" ? slotByRole.main_description_color : slotByRole.main_section_title_color;
+  const sectionTitleSlot = slotByRole.main_section_title_color;
   const chipTextColor = unselectedChipTextColor(platform, preview.titleColor, preview.headerForegroundColor);
+  // iOS 친구 탭의 맨 위 이름과 아이콘은 헤더 글자색이 아니라 이름 색을 쓴다(실기기 확인).
+  const headerTextColor = platform === "ios" ? preview.titleColor : preview.headerForegroundColor;
+  const headerTextSlot = platform === "ios" ? slotByRole.main_title_color : slotByRole.main_header_foreground_color;
+  const headerSlot = platform === "ios" ? headerTextSlot : slotByRole.main_background_color;
 
   return (
     <MainScreenFrame>
       <button
         type="button"
-        className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-t-[31px] px-6 pb-4 pt-4 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
-        style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }}
+        className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-t-[31px] px-6 pb-4 pt-4 text-left ${selectedSlotId && (selectedSlotId === headerSlot?.id || selectedSlotId === headerTextSlot?.id) ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+        style={{ backgroundColor: urls.main_background ? undefined : headerSurfaceBackground(platform, preview.mainBackgroundColor) }}
         onClick={(event) => {
           event.stopPropagation();
-          onSelectSlot?.(slotByRole.main_header_color?.id ?? slotByRole.main_header_foreground_color?.id ?? "");
+          if (headerSlot) onSelectSlot?.(headerSlot.id);
         }}
       >
         <AvatarCircle src={profileUrls[0]} size="h-6 w-8" />
-        <strong className="block text-[13px] font-semibold" style={{ color: preview.headerForegroundColor }}>
+        <strong className="block text-[13px] font-semibold" style={{ color: headerTextColor }}>
           {previewLabels.myProfile}
         </strong>
-        <div className="flex items-center gap-3" style={{ color: preview.headerForegroundColor }}>
+        <div className="flex items-center gap-3" style={{ color: headerTextColor }}>
           <Search className="w-4 h-4" />
           <UserPlus className="w-4 h-4" />
           <Gift className="w-4 h-4" />
@@ -193,7 +197,7 @@ function FriendsScreen({
 
       <div className={`px-4 pb-3 overflow-hidden ${platform === "android" ? "" : "mt-2"}`}>
         <div className="grid h-full content-start gap-3 overflow-hidden px-0.5 pb-2">
-          {/* Android는 칩 줄 뒤에도 헤더 배경색 띠가 이어진다. */}
+          {/* Android의 헤더 배경색은 맨 위가 아니라 이 칩 줄 뒤에만 깔린다. */}
           <div
             className={`flex gap-2 ${platform === "android" ? `-mx-[18px] px-[18px] py-2 ${selectedSlotId === slotByRole.main_header_color?.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}` : ""}`}
             style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }}
@@ -331,22 +335,32 @@ function ChatsScreen({
   onSelectSlot?: (slotId: string) => void;
 }) {
   const chipTextColor = unselectedChipTextColor(platform, preview.titleColor, preview.headerForegroundColor);
+  const headerSlot = platform === "ios" ? slotByRole.main_header_foreground_color : slotByRole.main_background_color;
+  // iOS는 제목만 헤더 글자색이고 오른쪽 아이콘은 이름 색을 쓴다(실기기 확인).
+  const iconSlot = platform === "ios" ? slotByRole.main_title_color : undefined;
 
   return (
     <MainScreenFrame>
       <button
         type="button"
-        className={`flex items-end justify-between rounded-t-[31px] px-5 pb-2 pt-3 text-left ${selectedSlotId === slotByRole.main_header_color?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
-        style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }}
+        className={`flex items-end justify-between rounded-t-[31px] px-5 pb-2 pt-3 text-left ${selectedSlotId && (selectedSlotId === headerSlot?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id) ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
+        style={{ backgroundColor: urls.main_background ? undefined : headerSurfaceBackground(platform, preview.mainBackgroundColor) }}
         onClick={(event) => {
           event.stopPropagation();
-          onSelectSlot?.(slotByRole.main_header_color?.id ?? slotByRole.main_header_foreground_color?.id ?? "");
+          if (headerSlot) onSelectSlot?.(headerSlot.id);
         }}
       >
         <strong className="text-xl font-semibold tracking-[-0.03em]" style={{ color: preview.headerForegroundColor }}>
           {previewLabels.chats}
         </strong>
-        <div className="flex items-center gap-4" style={{ color: preview.headerForegroundColor }}>
+        <div
+          className={`flex items-center gap-4 ${iconSlot && selectedSlotId === iconSlot.id ? "rounded-md ring-1 ring-[#60a5fa]" : ""}`}
+          style={{ color: iconSlot ? preview.titleColor : preview.headerForegroundColor }}
+          onClick={iconSlot ? (event) => {
+            event.stopPropagation();
+            onSelectSlot?.(iconSlot.id);
+          } : undefined}
+        >
           <Search className="w-5 h-5" />
           <MessageCirclePlus className="w-5 h-5" />
           <Settings className="w-5 h-5" />
@@ -455,7 +469,7 @@ function ChatsScreen({
 //더보기 (Android/iOS 공통 프리뷰)
 function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSelectSlot }: { platform: ThemePlatform; selectedSlotId?: string; preview: MainPreviewPalette; slotByRole: Partial<Record<ThemeResourceRole, ThemeAssetSlot>>; urls: RoleUrls; onSelectSlot?: (slotId: string) => void }) {
   const headerColorSlot = platform === "android" ? slotByRole.main_background_color : slotByRole.main_header_color;
-  const sectionTitleSlot = platform === "ios" ? slotByRole.main_description_color : slotByRole.main_section_title_color;
+  const sectionTitleSlot = slotByRole.main_section_title_color;
   const headerSelected = selectedSlotId === headerColorSlot?.id || selectedSlotId === slotByRole.main_header_foreground_color?.id;
   const chipSelected = selectedSlotId === slotByRole.main_header_color?.id;
   const hasMainBackgroundImage = Boolean(urls.main_background);
@@ -469,7 +483,12 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
         <button
           type="button"
           className={`flex w-full min-w-0 items-center justify-between gap-4 px-4 pb-3 pt-4 text-left ${headerSelected ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`}
-          style={{ backgroundColor: headerColor, color: preview.headerForegroundColor }}
+          style={{
+            backgroundColor: headerColor,
+            color: preview.headerForegroundColor,
+            // 더보기 화면은 폰 바탕에 이미지를 깔지 않으므로, 다른 탭처럼 맨 위에 비치는 부분만 여기서 그린다.
+            ...(platform === "android" && urls.main_background ? { backgroundImage: `url(${urls.main_background})`, backgroundPosition: "top", backgroundSize: "100% auto" } : {}),
+          }}
           onClick={(event) => { event.stopPropagation(); onSelectSlot?.(headerColorSlot?.id ?? slotByRole.main_header_foreground_color?.id ?? ""); }}
         >
           <strong className="shrink-0 text-xl font-semibold tracking-[-0.03em]">더보기</strong>
@@ -486,9 +505,9 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
         <div className={`flex min-w-0 items-center gap-2 px-4 pb-3 ${chipSelected ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`} style={{ backgroundColor: chipColor }} onClick={(event) => { event.stopPropagation(); if (slotByRole.main_header_color) onSelectSlot?.(slotByRole.main_header_color.id); }}>
           <button
             type="button"
-            className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === slotByRole.main_title_color?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+            className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === slotByRole.main_background_color?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
             style={{ backgroundColor: selectedChipBackground, color: preview.mainBackgroundColor }}
-            onClick={(event) => { event.stopPropagation(); if (slotByRole.main_title_color) onSelectSlot?.(slotByRole.main_title_color.id); }}
+            onClick={(event) => { event.stopPropagation(); if (slotByRole.main_background_color) onSelectSlot?.(slotByRole.main_background_color.id); }}
           >
             홈
           </button>
@@ -540,7 +559,7 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
         <div className="grid min-w-0 gap-2 rounded-xl bg-[#f1f3f5] px-3 py-2.5 shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label={previewAdBanner.ariaLabel}>
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e2e5e9] text-[#868e96]"><Share2 className="size-4" aria-hidden="true" /></span>
-            <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[#343a40]">바로 공유 · 자주 쓰는 대상을 빠르게 선택하세요</span>
+            <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[#343a40]">전달 완료 · 자주 쓰는 대상을 빠르게 선택하세요</span>
           </div>
           <div className="flex min-w-0 items-center gap-2.5 border-t border-black/5 pt-2">
             <Bell className="size-4 shrink-0 text-[#868e96]" aria-hidden="true" />
@@ -792,7 +811,7 @@ function UnreadBadge({ value }: { value: string }) {
 
 function SectionLabel({ label, color, selected, onClick }: { label: string; color: string; selected: boolean; onClick: () => void }) {
   return (
-    <button type="button" className={`text-left ${selected ? "rounded-lg ring-1 ring-[#60a5fa]" : ""}`} onClick={onClick}>
+    <button type="button" className={`text-left ${selected ? "rounded-lg ring-1 ring-[#60a5fa]" : ""}`} onClick={(event) => { event.stopPropagation(); onClick(); }}>
       <span className="text-[14px] font-semibold" style={{ color }}>
         {label}
       </span>
@@ -860,7 +879,7 @@ function hexToRgba(hex: string, alpha: number) {
  * 프리뷰는 메인 배경색을 32%로 덧칠하고 있었다. 밝은 배경색 + 어두운 배경 이미지 조합에서
  * 헤더에만 회백색 막이 씌워져 보인 원인이다.
  *
- * Android는 실제 슬롯이 있으므로 그 색을 **그대로** 칠한다. 반투명으로 낮추면 결과물에는
+ * Android 칩 줄은 실제 슬롯이 있으므로 그 색을 **그대로** 칠한다. 반투명으로 낮추면 결과물에는
  * 없는 색이 화면에 나온다.
  */
 function headerSurfaceBackground(platform: ThemePlatform, headerBackgroundColor: string) {

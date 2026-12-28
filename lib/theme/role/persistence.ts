@@ -1,4 +1,5 @@
 import { normalizeLegacyThemeDraft } from "@/lib/theme/project/legacyOverrides";
+import { predatesIosSectionTitle } from "@/lib/theme/project/iosSectionTitle";
 import { normalizeThemeDraft, type PersistedThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { liftDraftFromPlatform, projectDraftToPlatform, type RoleDraft } from "@/lib/theme/role/projection";
 import type { SlotUploads } from "@/lib/theme/project/state";
@@ -187,6 +188,8 @@ export type RoleDraftSource = RoleDraftRecordFields & {
    * 저장되는 값이 아니다(읽기 함수가 레코드에 덧붙여 돌려준다).
    */
   sideRoleDraft?: RoleDraft;
+  /** 상태 메시지 색을 사용자가 정한 저장본인가(`LegacyOverrideContext`). 기본은 켜짐이고, 시스템 템플릿을 고치던 작업만 호출부가 판단해 넘긴다. */
+  keepsPickedDescription?: boolean;
 };
 
 /**
@@ -219,8 +222,13 @@ export function readRoleDraftFromRecord(source: RoleDraftSource): RoleDraftReadR
   if (typeof schema === "number" && schema > roleDraftRecordSchema) return { ok: false, reason: "unsupported-schema", schema };
 
   // 최상위가 슬롯 키 정본이라, 올릴 때는 옛 슬롯 ID 개명을 먼저 읽기 시점에 처리한다.
-  const liftFromTopLevel = (base?: RoleDraft) =>
-    liftDraftFromPlatform(normalizeLegacyThemeDraft(source.platform, source.templateId, source.draft), source.platform, base).draft;
+  const normalizeTopLevel = () => normalizeLegacyThemeDraft(source.platform, source.templateId, source.draft, { keepsPickedDescription: source.keepsPickedDescription ?? true });
+  // 최상위가 iOS 섹션 제목 슬롯을 모르던 앱의 것이면, 그 자리가 빈 것은 "지움"이 아니다. 정본에 있던 색을 지킨다.
+  const predatesSectionTitle = source.platform === "ios" && predatesIosSectionTitle(normalizeThemeDraft(source.draft));
+  const liftFromTopLevel = (base?: RoleDraft) => {
+    const lifted = liftDraftFromPlatform(normalizeTopLevel(), source.platform, base).draft;
+    return predatesSectionTitle && base?.colors.main_section_title_color ? withSectionTitleFrom(lifted, base) : lifted;
+  };
 
   if (schema !== roleDraftRecordSchema || !isRoleDraftShape(source.roleDraft)) {
     // 본 레코드에 쓸 수 있는 roleDraft가 없다. 구버전이 덮어썼을 수 있으니 보조 레코드가 있으면 그 값을 숨겨진 role의 base로 쓴다.
@@ -228,9 +236,23 @@ export function readRoleDraftFromRecord(source: RoleDraftSource): RoleDraftReadR
     return { ok: true, via: "lifted", roleDraft: liftFromTopLevel() };
   }
   if (source.mirrorSig === createMirrorSignature(source.draft)) {
-    return { ok: true, via: "roleDraft", roleDraft: source.roleDraft };
+    // 최상위에서 이어 올 섹션 제목 색(직접 고른 상태 메시지 색)이 있을 때만 정본을 고친다.
+    const lifted = predatesSectionTitle && !source.roleDraft.colors.main_section_title_color ? liftFromTopLevel() : undefined;
+    return { ok: true, via: "roleDraft", roleDraft: lifted?.colors.main_section_title_color ? withSectionTitleFrom(source.roleDraft, lifted) : source.roleDraft };
   }
   return { ok: true, via: "merged", roleDraft: liftFromTopLevel(source.roleDraft) };
+}
+
+/** 섹션 제목의 색과 선택만 `from`에서 가져온 사본. */
+function withSectionTitleFrom(draft: RoleDraft, from: RoleDraft): RoleDraft {
+  const { main_section_title_color: color } = from.colors;
+  const { main_section_title_color: selection } = from.selections;
+  const next = { ...draft, colors: { ...draft.colors }, selections: { ...draft.selections } };
+  if (color === undefined) delete next.colors.main_section_title_color;
+  else next.colors.main_section_title_color = color;
+  if (selection === undefined) delete next.selections.main_section_title_color;
+  else next.selections.main_section_title_color = selection;
+  return next;
 }
 
 export type ResolvedRecordDraft =

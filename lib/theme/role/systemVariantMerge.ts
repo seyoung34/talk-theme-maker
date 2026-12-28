@@ -1,6 +1,7 @@
 import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { SystemTemplateMergeConflict, SystemTemplateMergeResize } from "@/lib/theme/project/draft";
 import { normalizeLegacyColorOverrides } from "@/lib/theme/project/legacyOverrides";
+import { inheritAndroidSectionTitle } from "@/lib/theme/project/iosSectionTitle";
 import type { SlotUploads } from "@/lib/theme/project/state";
 import { fillDefaultSelections } from "@/lib/theme/role/editorState";
 import { liftDraftFromPlatform, mergePlatformRoleDrafts, projectDraftToPlatform, type RoleDraft } from "@/lib/theme/role/projection";
@@ -65,6 +66,11 @@ export type SystemVariantMergeResult = {
   /** 색이 달라 `shadow`에 반대 값을 보관한 role 수. */
   shadowedColors: number;
 };
+
+/** 두 variant 뷰에서 iOS에만 비어 있는 섹션 제목 색을 Android 값으로 채운다. 합치기와 저장용 분류가 같은 결과를 내도록 함께 쓴다. */
+export function shareSectionTitleColor(views: Record<ThemePlatform, ThemeDraft>): Record<ThemePlatform, ThemeDraft> {
+  return { android: views.android, ios: inheritAndroidSectionTitle(views.ios, views.android) };
+}
 
 export type ImageSize = { width: number; height: number };
 type RoleMap<T> = Partial<Record<CanonicalRole, T>>;
@@ -178,8 +184,9 @@ function dropBubbleValues(draft: RoleDraft, role: CanonicalRole) {
 export function mergeSystemVariantViews(input: { templateId: ThemeTemplateId; active: SystemVariantView; other: SystemVariantView }): SystemVariantMergeResult {
   const { templateId, active, other } = input;
   if (active.platform === other.platform) throw new Error("mergeSystemVariantViews needs two different platforms");
-  const activeLift = liftDraftFromPlatform(active.view, active.platform).draft;
-  const otherLift = liftDraftFromPlatform(other.view, other.platform).draft;
+  const views = shareSectionTitleColor(active.platform === "ios" ? { ios: active.view, android: other.view } : { ios: other.view, android: active.view });
+  const activeLift = liftDraftFromPlatform(views[active.platform], active.platform).draft;
+  const otherLift = liftDraftFromPlatform(views[other.platform], other.platform).draft;
   const conflicts: SystemTemplateMergeConflict[] = [];
   const needsResize: SystemTemplateMergeResize[] = [];
   const note = (role: CanonicalRole, bucket: SystemTemplateMergeConflict["bucket"], reason: SystemTemplateMergeConflict["reason"]) =>

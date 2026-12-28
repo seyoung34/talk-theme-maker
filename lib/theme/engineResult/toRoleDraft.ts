@@ -1,5 +1,6 @@
 import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { liftDraftFromPlatform, mergePlatformRoleDrafts, type MergeConflict, type RoleDraft, type UnmappedEntry } from "@/lib/theme/role/projection";
+import { inheritAndroidSectionTitle } from "@/lib/theme/project/iosSectionTitle";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { EngineBubbleMaterials, EngineImageSlot, EngineResultAsset, EngineResultManifest, EngineResultPlan, EngineResultSlot } from "@/lib/theme/engineResult/manifest";
 import { importEnginePlatform, pickTemplateName, type EngineImportReport, type EnginePlatformImport } from "@/lib/theme/engineResult/importPlatform";
@@ -140,6 +141,9 @@ export function engineResultToRoleDraft(manifest: EngineResultManifest, files: R
     issues.push(...imports[platform].issues);
   }
   if (issues.length) return { ok: false, issues };
+
+  // 섹션 제목 슬롯이 없던 결과는 iOS 값이 비어 있다. 빈 자동 선택이 Android 값을 덮지 않게 합치기 전에 이어받는다.
+  imports.ios = inheritAndroidSectionTitle(imports.ios, imports.android);
 
   const merging = { needsResize: [], shared: [], conflicts: [] } as Pick<EngineRoleDraftReport, "needsResize" | "shared" | "conflicts">;
   unifyImageRoles(manifest, imports, activePlatform, merging);

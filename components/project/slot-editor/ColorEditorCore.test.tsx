@@ -51,3 +51,8 @@ it("rejects alpha-bearing and malformed hex values", () => {
  expect(normalizeRgbHex(" abcdef ")).toBe("#ABCDEF");
  for (const input of ["#123", "#80123456", "invalid"]) expect(normalizeRgbHex(input)).toBeNull();
 });
+it.each([["notification_name_color", /새로운 알림/], ["direct_share_name_color", "전달 완료"]] as const)("%s의 미리보기에 고른 색을 보여 준다", (role, text) => {
+  const nameSlot = getThemeSlots("ios").find((item) => item.role === role)!;
+  render(<ColorEditorCore slot={nameSlot} platform="ios" value="#AB12CD" onChange={vi.fn()} isAutoColor={false} canApplyAutoColor={false} canApplyAutoColorToAll={false} autoColorSummary={{ linked: 0, total: 0 }} onApplyAutoColor={vi.fn()} onApplyAutoColorToAll={vi.fn()} onRestoreDerivedLink={vi.fn()} palette={null} density="desktop" />);
+  expect(screen.getByText(text).closest<HTMLElement>("[style]")!.style.color).toBe("#AB12CD");
+});

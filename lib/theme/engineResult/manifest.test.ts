@@ -9,6 +9,13 @@ import { engineManifestLimits, listBubbleMaterialPaths, listSlotAssetPaths, pars
 type Loose = Record<string, any>;
 const sample = () => structuredClone(fixture) as unknown as Loose;
 
+/** 지금 앱의 슬롯 목록으로 만든 결과. 픽스처는 섹션 제목 슬롯이 생기기 전 형태로 둔다. */
+function withIosSectionTitle(value: Loose) {
+  const android = value.slots.android.find((slot: { role: string }) => slot.role === "main_section_title_color");
+  value.slots.ios.push({ ...android, slotId: "ios-main-section-title-color", platform: "ios" });
+  return value;
+}
+
 function issuesOf(value: unknown, expected = themeExpectedEngineSlots()) {
   const result = parseEngineResultManifest(value, expected);
   return result.ok ? [] : result.issues;
@@ -82,6 +89,25 @@ describe("parseEngineResultManifest", () => {
       const index = value.slots.ios.findIndex((slot: { status: string }) => slot.status === "app-default");
       value.slots.ios.splice(index, 1);
       expect(issuesOf(value).join("\n")).toContain("빠진 ios 슬롯 1개");
+    });
+
+    it("accepts results made before the iOS section title slot existed, and results that have it", () => {
+      const older = sample();
+      expect(older.slots.ios.some((slot: { slotId: string }) => slot.slotId === "ios-main-section-title-color")).toBe(false);
+      expect(issuesOf(older)).toEqual([]);
+
+      const newer = withIosSectionTitle(sample());
+      const result = parseEngineResultManifest(newer);
+      expect(result.ok && result.manifest.slots.ios).toHaveLength(80);
+    });
+
+    it("still rejects an unknown id and any other missing slot in an older result", () => {
+      const unknown = sample();
+      unknown.slots.ios.push({ ...withIosSectionTitle(sample()).slots.ios.at(-1), slotId: "ios-main-section-title-colour" });
+      expect(issuesOf(unknown).join("\n")).toContain("ios에 없는 슬롯 id: ios-main-section-title-colour");
+      const android = sample();
+      android.slots.android = android.slots.android.filter((slot: { role: string }) => slot.role !== "main_section_title_color");
+      expect(issuesOf(android).join("\n")).toContain("빠진 android 슬롯 1개: android-main-section-title-color");
     });
 
     it("rejects a slot listed under the other platform", () => {

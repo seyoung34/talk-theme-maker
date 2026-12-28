@@ -48,9 +48,12 @@ describe("모달 채팅방", () => {
     expect(container.querySelector(".content-end")).toBeNull();
   });
 
-  it("입력바는 슬롯 색을 쓴다", () => {
-    const visual = createRecordPreviewVisual(emptyPreviewRecord("ios"));
+  it.each([
+    ["android", "rgba(136, 170, 204, 0.78)"],
+    ["ios", "rgba(255, 255, 255, 0.16)"],
+  ] as const)("%s 입력바는 편집기와 같은 바탕을 쓴다(iOS는 슬롯 색 대신 유리)", (platform, backgroundColor) => {
+    const visual = createRecordPreviewVisual(emptyPreviewRecord(platform));
     const { container } = render(<ChatroomScreenPreview visual={{ ...visual, chatInput: { ...visual.chatInput, inputBackground: "#88aacc" } }} />);
-    expect(container.querySelector(".chatroom-inputbar__pill")).toHaveStyle({ backgroundColor: "rgba(136, 170, 204, 0.78)" });
+    expect(container.querySelector(".chatroom-inputbar__pill")).toHaveStyle({ backgroundColor });
   });
 });

@@ -33,7 +33,7 @@ export const ROLE_ALIASES: readonly RoleAliasEntry[] = [
     canonical: "chat_input_text_color",
   },
   {
-    // P3: Android 라벨이 "메뉴·입력창 배경"으로 범위가 더 넓을 수 있고, iOS는 알파 지원 role이다.
+    // P3: 실기기에서 같은 요소로 확인했지만 두 플랫폼 값이 다른 저장본은 한쪽이 shadow로 밀리고, iOS는 알파 지원 role이다.
     group: "chat-menu-button-background",
     members: { android: "chat_menu_button_color", ios: "chat_button_background_color" },
     status: "proposed",

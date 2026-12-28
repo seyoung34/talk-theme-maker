@@ -44,7 +44,7 @@
     "kind": "color",
     "label": "헤더·칩 영역 배경 색상",
     "required": true,
-    "note": "친구 헤더와 채팅·더보기 상단 칩 영역의 공통 배경색",
+    "note": "상단 칩 줄 뒤에 깔리는 배경색입니다. 화면 맨 위 제목 영역은 메인 배경색을 따릅니다.",
     "visibleInSections": [
       "tabs",
       "more"
@@ -64,7 +64,7 @@
     "kind": "color",
     "label": "이름 색상",
     "required": true,
-    "note": "친구와 채팅 목록의 이름 색상",
+    "note": "친구와 채팅 목록의 이름 색상입니다. 선택되지 않은 상단 칩, 선물하기 글자, 더보기 메뉴 이름에도 함께 쓰입니다.",
     "visibleInSections": [
       "tabs"
     ],
@@ -99,7 +99,7 @@
     "kind": "color",
     "label": "메인 배경색",
     "required": false,
-    "note": "배경 이미지 사용 안 함을 고르셔야 색상 적용이 됩니다.",
+    "note": "배경 이미지가 없을 때 보이는 메인 배경색입니다. 화면 맨 위 제목 영역과 선택된 상단 칩의 글자에도 쓰입니다.",
     "visibleInSections": [
       "tabs"
     ],
@@ -138,7 +138,7 @@
     "kind": "color",
     "label": "이름 눌림 색상",
     "required": false,
-    "note": "제목 영역의 pressed 상태 색상",
+    "note": "친구나 채팅 항목을 누르는 동안 표시되는 이름 색상",
     "optionLevel": "advanced",
     "visibleInSections": [
       "tabs"
@@ -238,7 +238,7 @@
     "kind": "color",
     "label": "리스트 눌림 배경",
     "required": false,
-    "note": "리스트 셀 pressed 배경 색상",
+    "note": "친구나 채팅 항목을 누르는 동안 표시되는 셀 배경 색상",
     "optionLevel": "advanced",
     "visibleInSections": [
       "tabs"
@@ -353,7 +353,7 @@
     "kind": "color",
     "label": "전달 완료 안내 텍스트 색상",
     "required": false,
-    "note": "바로 공유 영역의 이름과 안내 텍스트 색상",
+    "note": "전달 완료 배너의 이름과 안내 텍스트 색상",
     "optionLevel": "advanced",
     "colorKey": "theme_direct_share_color"
   },
@@ -365,9 +365,9 @@
     "group": "elements",
     "screen": "more",
     "kind": "color",
-    "label": "바로 공유 버튼",
+    "label": "전달 완료 버튼 색상",
     "required": false,
-    "note": "바로 공유 실행 버튼의 강조 색상",
+    "note": "전달 완료 배너에 있는 버튼의 강조 색상",
     "optionLevel": "advanced",
     "colorKey": "theme_direct_share_button_color"
   },
@@ -381,7 +381,7 @@
     "kind": "color",
     "label": "전달 완료 배너 배경 색상",
     "required": false,
-    "note": "바로 공유 패널의 배경색",
+    "note": "전달 완료 배너의 배경색",
     "optionLevel": "advanced",
     "colorKey": "theme_direct_share_background_color"
   },
@@ -1003,7 +1003,7 @@
     "path": "src/main/theme/drawable-xxhdpi/theme_chatroom_bubble_you_01_image.9.png",
     "required": true,
     "editableInBubbleEditor": true,
-    "note": "첫번째 상대 내 말풍선",
+    "note": "첫번째 상대 말풍선",
     "defaultAssetUrls": {
       "basic": "/template-assets/basic/android/theme_chatroom_bubble_you_01_image.9.png"
     },
@@ -1068,7 +1068,7 @@
     "kind": "color",
     "label": "안 읽음 숫자 색상",
     "required": false,
-    "note": "theme_chatroom_unread_count_color 값",
+    "note": "말풍선 옆에 표시되는 읽지 않은 메시지 수의 색상",
     "colorKey": "theme_chatroom_unread_count_color"
   },
   {
@@ -1113,7 +1113,7 @@
     "kind": "color",
     "label": "메뉴 버튼 아이콘 색상",
     "required": false,
-    "note": "채팅 입력 바 왼쪽 메뉴 아이콘 색상",
+    "note": "채팅 입력 바의 +, 이모티콘, # 아이콘 색상",
     "colorKey": "theme_chatroom_input_bar_menu_icon_color"
   },
   {
@@ -1124,9 +1124,9 @@
     "group": "input",
     "screen": "chatroom",
     "kind": "color",
-    "label": "메뉴·입력창 배경 색상",
+    "label": "메뉴 버튼 배경 색상",
     "required": false,
-    "note": "메뉴 버튼과 입력창의 배경 색상",
+    "note": "채팅 입력 바의 +, # 버튼 뒤에 표시되는 배경 색상",
     "colorKey": "theme_chatroom_input_bar_menu_button_color"
   },
   {
@@ -1201,7 +1201,7 @@
     "kind": "color",
     "label": "잠금화면 배경색",
     "required": true,
-    "note": "theme_passcode_background_color 값",
+    "note": "암호 입력 화면에서 이미지가 없을 때 보이는 배경색",
     "colorKey": "theme_passcode_background_color",
     "defaultColor": {
       "basic": "#ECEDEF"
@@ -1220,7 +1220,7 @@
     "kind": "color",
     "label": "잠금화면 안내 텍스트 색상",
     "required": true,
-    "note": "theme_passcode_color 값",
+    "note": "암호 입력 화면의 제목과 안내 문구 색상",
     "colorKey": "theme_passcode_color",
     "defaultColor": {
       "basic": "#111111"
@@ -1351,7 +1351,7 @@
     "kind": "color",
     "label": "키패드 배경 색상",
     "required": true,
-    "note": "theme_passcode_keypad_background_color 값",
+    "note": "숫자 키패드 영역의 배경색",
     "colorKey": "theme_passcode_keypad_background_color",
     "defaultColor": {
       "basic": "#FFFFFF"
@@ -1365,9 +1365,9 @@
     "group": "keypad",
     "screen": "passcode",
     "kind": "color",
-    "label": "키패드 pressed 배경",
+    "label": "키패드 눌림 배경",
     "required": true,
-    "note": "theme_passcode_keypad_pressed_background_color 값",
+    "note": "숫자 키를 누르는 동안 표시되는 배경색",
     "optionLevel": "advanced",
     "colorKey": "theme_passcode_keypad_pressed_background_color",
     "defaultColor": {
@@ -1384,7 +1384,7 @@
     "kind": "color",
     "label": "키패드 숫자 색상",
     "required": true,
-    "note": "theme_passcode_keypad_color 값",
+    "note": "키패드 숫자와 삭제 아이콘의 색상",
     "colorKey": "theme_passcode_keypad_color",
     "defaultColor": {
       "basic": "#111111"
@@ -1398,9 +1398,9 @@
     "group": "keypad",
     "screen": "passcode",
     "kind": "color",
-    "label": "키패드 숫자 pressed",
+    "label": "키패드 숫자 눌림 색상",
     "required": true,
-    "note": "theme_passcode_keypad_pressed_color 값",
+    "note": "숫자 키를 누르는 동안 표시되는 숫자 색상",
     "optionLevel": "advanced",
     "colorKey": "theme_passcode_keypad_pressed_color",
     "defaultColor": {
@@ -1415,9 +1415,9 @@
     "group": "pattern",
     "screen": "passcode",
     "kind": "color",
-    "label": "패턴 라인",
+    "label": "패턴 선 색상",
     "required": true,
-    "note": "theme_passcode_pattern_line_color 값",
+    "note": "패턴 잠금에서 점을 잇는 선의 색상",
     "colorKey": "theme_passcode_pattern_line_color",
     "defaultColor": {
       "basic": "#5C6066"

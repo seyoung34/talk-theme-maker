@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPlatformColorAlpha, applySplitAlpha, getPreviewColorRole, getSplitAlphaSourceRole, iosAlphaCapableRoles, resolvePlatformPreviewColor, supportsColorAlpha } from "@/lib/theme/project/platformColor";
+import { applyPlatformColorAlpha, applySplitAlpha, getPreviewColorRole, getSplitAlphaSourceRole, getUnsetColorFallbackRole, iosAlphaCapableRoles, resolvePlatformPreviewColor, supportsColorAlpha } from "@/lib/theme/project/platformColor";
 import { getThemeSlots } from "@/lib/theme/templates";
 import type { ThemeResourceRole } from "@/lib/theme/types";
 
@@ -32,22 +32,21 @@ describe("supportsColorAlpha", () => {
     expect(supportsColorAlpha("chat_background_color", "ios")).toBe(false);
   });
 
-  it("alpha 지원 role 중 넷은 iOS 편집 가능한 슬롯이 있다", () => {
-    // 나머지 둘은 iOS 매니페스트에 슬롯이 없어 내보내기 폴백으로만 채워진다.
-    // `-ios-normal-background-*`는 참조 테마와 같은 투명 셀(알파 0.0)로,
-    // `-ios-text-*`(SectionTitleStyle)는 이름 색상으로 이어진다.
+  it("alpha 지원 role 중 다섯은 iOS 편집 가능한 슬롯이 있다", () => {
+    // 나머지 하나는 iOS 매니페스트에 슬롯이 없어 내보내기 폴백으로만 채워진다.
+    // `-ios-normal-background-*`는 참조 테마와 같은 투명 셀(알파 0.0)이다.
     // 목록에는 남겨 둔다 — CSS가 알파를 받을 수 있는 자리를 기록하는 것이 이 상수의 역할이고,
     // 나중에 슬롯이 추가되면 편집기·프리뷰가 곧바로 알파를 허용해야 한다.
     const iosRoles = new Set(getThemeSlots("ios").map((slot) => slot.role));
     expect(iosAlphaCapableRoles.filter((role) => iosRoles.has(role))).toEqual([
       "main_body_cell_pressed_color",
       "main_body_cell_border_color",
+      "main_section_title_color",
       "chat_button_background_color",
       "tab_background",
     ]);
     expect(iosAlphaCapableRoles.filter((role) => !iosRoles.has(role))).toEqual([
       "main_body_cell_color",
-      "main_section_title_color",
     ]);
   });
 });
@@ -143,9 +142,10 @@ describe("resolvePlatformPreviewColor", () => {
     expect(result).toBe("rgb(17 17 17 / 0.400)");
   });
 
-  it("iOS 섹션 제목은 description 값을 읽되 SectionTitle의 알파는 유지한다", () => {
+  it("iOS 섹션 제목은 자기 값을 읽고 SectionTitle의 알파를 유지한다", () => {
     const values: Partial<Record<ThemeResourceRole, string>> = {
-      main_description_color: "#80112233",
+      main_description_color: "#445566",
+      main_section_title_color: "#80112233",
     };
     const resolve = (role: ThemeResourceRole) => values[role];
     expect(resolvePlatformPreviewColor(resolve, "main_section_title_color", "#000000", "ios")).toBe("rgb(17 34 51 / 0.502)");
@@ -177,10 +177,12 @@ describe("getPreviewColorRole", () => {
     expect(getPreviewColorRole("main_description_pressed_color", "ios")).toBe("main_title_pressed_color");
   });
 
-  it("iOS 섹션 제목은 상태 메시지 색상 role을 읽는다", () => {
+  it("iOS 섹션 제목은 자기 슬롯을 읽고, 값이 없을 때만 상태 메시지 색을 대신 읽는다", () => {
     const iosRoles = new Set(getThemeSlots("ios").map((slot) => slot.role));
-    expect(iosRoles.has("main_section_title_color")).toBe(false);
-    expect(getPreviewColorRole("main_section_title_color", "ios")).toBe("main_description_color");
+    expect(iosRoles.has("main_section_title_color")).toBe(true);
+    expect(getPreviewColorRole("main_section_title_color", "ios")).toBe("main_section_title_color");
+    expect(getUnsetColorFallbackRole("main_section_title_color", "ios")).toBe("main_description_color");
+    expect(getUnsetColorFallbackRole("main_section_title_color", "android")).toBeUndefined();
   });
 
   it("Android는 자기 슬롯이 있으므로 그대로 읽는다", () => {

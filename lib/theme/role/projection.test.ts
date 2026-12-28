@@ -131,9 +131,9 @@ describe("불변식", () => {
   it("제안 별칭 구성원이 슬롯 없는 플랫폼에서는 needs-human으로 보고한다", () => {
     // P2/P3은 양쪽 슬롯이 있으므로, 슬롯이 없는 경우는 Android 전용 role로만 확인한다.
     const d = createEmptyRoleDraft();
-    d.colors.main_section_title_color = "#FF000000";
+    d.colors.main_description_pressed_color = "#FF000000";
     const { omitted } = projectDraftToPlatform(d, "ios");
-    expect(omitted).toEqual([{ role: "main_section_title_color", reason: "no-slot", rule: "ios-read-substitute:main_section_title_color" }]);
+    expect(omitted).toEqual([{ role: "main_description_pressed_color", reason: "no-slot", rule: "ios-read-substitute:main_description_pressed_color" }]);
   });
 
   it("제안 쌍은 키를 합치지 않아 서로 다른 값이 각자 자리로 간다", () => {
@@ -158,7 +158,7 @@ describe("불변식", () => {
 
 describe("β 번역 규칙 표", () => {
   it("platformColor.ts의 함수에서 얻은 값이며 대상 role이 해당 플랫폼에 있다", () => {
-    expect(platformTranslationRules.length).toBe(8);
+    expect(platformTranslationRules.length).toBe(7);
     for (const rule of platformTranslationRules) {
       expect(rolesVisibleOn(rule.platform).has(rule.via), rule.id).toBe(true);
       if (rule.kind === "read-substitute") {
@@ -170,12 +170,14 @@ describe("β 번역 규칙 표", () => {
     }
   });
 
-  it("iOS 섹션 제목 색은 description 색을 대신 읽는다", () => {
+  it("iOS 섹션 제목 색은 자기 값을 읽고, 없으면 description 색을 대신 읽는다", () => {
     const d = createEmptyRoleDraft();
     d.colors.main_description_color = "#FF336699";
     d.colors.main_section_title_color = "#FF000000";
-    expect(resolveProjectedColor(d, "main_section_title_color", "#FFFFFFFF", "ios")).toBe(resolveProjectedColor({ ...createEmptyRoleDraft(), colors: { main_description_color: "#FF336699", main_section_title_color: "#FF336699" } }, "main_description_color", "#FFFFFFFF", "ios"));
-    expect(resolveProjectedColor(d, "main_section_title_color", "#FFFFFFFF", "android")).not.toBe(resolveProjectedColor(d, "main_section_title_color", "#FFFFFFFF", "ios"));
+    expect(resolveProjectedColor(d, "main_section_title_color", "#FFFFFFFF", "ios")).toBe("#000000");
+    delete d.colors.main_section_title_color;
+    expect(resolveProjectedColor(d, "main_section_title_color", "#FFFFFFFF", "ios")).toBe("#336699");
+    expect(resolveProjectedColor(d, "main_section_title_color", "#FFFFFFFF", "android").toUpperCase()).toBe("#FFFFFF");
   });
 
   it("iOS 눌린 셀 색은 알파를 전용 슬롯 값으로 합성한다", () => {
