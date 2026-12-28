@@ -1,5 +1,8 @@
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
+import { loadNinePatchBlob } from "@/lib/theme/android/ninepatch";
+import { androidMarkersToBubbleGeometry, resolveBubbleGeometry } from "@/lib/theme/bubbleGeometry";
 import { themeColorRgbHex } from "@/lib/theme/color";
+import type { BubbleGeometry, Insets, Markers, StretchPoint, ThemePlatform } from "@/lib/theme/types";
 
 export type ImageColorPalette = {
   representative: string;
@@ -9,6 +12,17 @@ export type ImageColorPalette = {
   accent: string;
   /** 잠금화면 안내 문구가 놓이는 영역의 색. 다른 이미지에서는 쓰지 않는다. 투명해서 읽을 수 없으면 없다. */
   passcodeText?: PasscodeTextArea;
+  /** 말풍선 글자가 놓이는 자리의 색. 말풍선 분석을 요청했을 때만 있다. */
+  textSurface?: string;
+};
+
+/** 분석할 이미지가 말풍선일 때, 글자 자리를 찾는 재료. */
+export type BubbleTextSource = {
+  platform: ThemePlatform;
+  /** 나인패치 판정에 쓰는 원본 이름. 미리보기와 같은 값이어야 한다. */
+  name: string;
+  /** 저장한 말풍선 조정값. 없으면 이미지의 marker를 쓴다. */
+  edit?: { geometry?: BubbleGeometry; markers?: Markers; insets?: Insets; stretch?: StretchPoint };
 };
 
 /** 영역의 평균색과, 그 안에서 어두운 쪽·밝은 쪽을 대표하는 색(밝기 10%·90% 자리). */
@@ -37,7 +51,7 @@ export function compositeOverBackground(pixels: Uint8ClampedArray, backgroundCol
   }
 }
 
-export async function extractThemeImagePalette(file: ThemeProjectFile, options: { backgroundColor?: string } = {}): Promise<ImageColorPalette> {
+export async function extractThemeImagePalette(file: ThemeProjectFile, options: { backgroundColor?: string; bubble?: BubbleTextSource } = {}): Promise<ImageColorPalette> {
   /**
    * 바이트 → 원본 URL → 미리보기 URL 순으로 찾는다.
    *
@@ -77,9 +91,37 @@ export async function extractThemeImagePalette(file: ThemeProjectFile, options: 
       bottom: dominantColor(pixels, width, topRows, bottomStart),
       accent: accentColor(pixels, width, height, average),
       passcodeText: passcodeTextArea(pixels, width, height),
+      ...(options.bubble ? { textSurface: await bubbleTextSurface(blob, options.bubble, options.backgroundColor) } : {}),
     };
   } finally {
     bitmap.close();
+  }
+}
+
+/**
+ * 말풍선 글자 상자(content inset) 안에서 가장 넓은 색. 그림 전체를 평균하면 몸통 밖의 캐릭터 장식이 섞여,
+ * 어두운 말풍선에 큰 흰 캐릭터가 있으면 밝은 말풍선으로 보인다. 읽지 못하면 `undefined`이고 호출부가 평균색을 쓴다.
+ */
+async function bubbleTextSurface(blob: Blob, { platform, name, edit }: BubbleTextSource, backgroundColor?: string): Promise<string | undefined> {
+  try {
+    const asset = await loadNinePatchBlob(blob, name, "me");
+    const { width, height } = asset.innerCanvas;
+    const own = androidMarkersToBubbleGeometry(asset.markers, width, height);
+    const { contentInsets } = edit
+      ? resolveBubbleGeometry({ platform, ...edit, fallbackMarkers: asset.markers, fallbackInsets: own.contentInsets, fallbackStretch: own.stretch, width, height })
+      : own;
+    const boxWidth = Math.max(1, width - contentInsets.left - contentInsets.right);
+    const boxHeight = Math.max(1, height - contentInsets.top - contentInsets.bottom);
+    const context = asset.innerCanvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return undefined;
+    const pixels = context.getImageData(contentInsets.left, contentInsets.top, boxWidth, boxHeight).data;
+    if (backgroundColor) compositeOverBackground(pixels, backgroundColor);
+    // 글자 자리가 비어 있으면(테두리만 있는 말풍선) 글자는 뒤의 채팅방 배경 위에 놓인다.
+    const hasBody = pixels.some((alpha, index) => index % 4 === 3 && alpha >= 0.15 * 255);
+    if (!hasBody) return backgroundColor ? themeColorRgbHex(backgroundColor) : undefined;
+    return dominantColor(pixels, boxWidth, boxHeight);
+  } catch {
+    return undefined;
   }
 }
 

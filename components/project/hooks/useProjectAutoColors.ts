@@ -3,16 +3,17 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { buildSlotContrastWarnings } from "@/components/project/slotContrast";
 import type { PaletteContext } from "@/components/project/slotPalette";
-import { applyAutoColorRecommendations, buildAutoColorRecommendations, resolveAutoColorBackgrounds } from "@/components/project/autoColorRecommendations";
+import { applyAutoColorRecommendations, bubbleTextSource, buildAutoColorRecommendations, resolveAutoColorBackgrounds } from "@/components/project/autoColorRecommendations";
 import type { SlotCandidateSelections, SlotColors } from "@/components/project/projectModel";
 import { findBestFile, themeFileRemoteIdentity } from "@/components/preview/previewResourceUtils";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
-import { extractThemeImagePalette, type ImageColorPalette } from "@/lib/theme/colorPalette";
+import { extractThemeImagePalette, type BubbleTextSource, type ImageColorPalette } from "@/lib/theme/colorPalette";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeMode } from "@/lib/theme/themeMode";
 import type { ThemePlatform } from "@/lib/theme/types";
+import type { UserTemplateBubbleEdits } from "@/lib/theme/userTemplates";
 
 type UseProjectAutoColorsOptions = {
   activeTemplate: ThemeTemplate;
@@ -28,6 +29,8 @@ type UseProjectAutoColorsOptions = {
   themeMode?: ThemeMode;
   /** AI 결과가 준 배색 재료(`ThemeDraft.colorSeeds`). */
   colorSeeds?: ThemeColorSeeds;
+  /** 말풍선 조정값. 글자색을 고를 때 글자 자리를 읽는다. */
+  bubbleEdits?: Partial<UserTemplateBubbleEdits>;
 };
 
 /**
@@ -59,6 +62,7 @@ export function useProjectAutoColors({
   templateId,
   themeMode,
   colorSeeds,
+  bubbleEdits,
 }: UseProjectAutoColorsOptions) {
   const mainBackgroundFile = useMemo(() => findBestFile(analysis, "main_background"), [analysis]);
   // 배경 이미지가 있었는지. 아래 연동 해제가 "지웠다"와 "처음부터 없었다"를 구분하는 데 쓴다.
@@ -77,8 +81,8 @@ export function useProjectAutoColors({
   const bubbleMeFile = useMemo(() => findBestFile(analysis, "bubble_me_1"), [analysis]);
   const bubbleYouFile = useMemo(() => findBestFile(analysis, "bubble_you_1"), [analysis]);
   const bubbleSurfaceBackground = activeChatImagePalette?.average ?? resolvedChatBackground;
-  const { palette: activeBubbleMePalette, error: bubbleMePaletteError, pending: bubbleMePalettePending } = useThemeImagePalette(bubbleMeFile, bubbleSurfaceBackground);
-  const { palette: activeBubbleYouPalette, error: bubbleYouPaletteError, pending: bubbleYouPalettePending } = useThemeImagePalette(bubbleYouFile, bubbleSurfaceBackground);
+  const { palette: activeBubbleMePalette, error: bubbleMePaletteError, pending: bubbleMePalettePending } = useThemeImagePalette(bubbleMeFile, bubbleSurfaceBackground, bubbleTextSource(bubbleMeFile, platform, "bubble_me_1", slots, bubbleEdits));
+  const { palette: activeBubbleYouPalette, error: bubbleYouPaletteError, pending: bubbleYouPalettePending } = useThemeImagePalette(bubbleYouFile, bubbleSurfaceBackground, bubbleTextSource(bubbleYouFile, platform, "bubble_you_1", slots, bubbleEdits));
   const bubblePalettePending = bubbleMePalettePending || bubbleYouPalettePending;
   const bubbleImageColorPaletteError = bubbleMePaletteError ?? bubbleYouPaletteError;
 
@@ -107,8 +111,8 @@ export function useProjectAutoColors({
       template: activeTemplate,
       imageColorPalette: activeImageColorPalette,
       effectiveBackgrounds: {
-        chat_bubble_me_color: activeBubbleMePalette?.average ?? activeTemplate.defaults.myBubble,
-        chat_bubble_you_color: activeBubbleYouPalette?.average ?? activeTemplate.defaults.friendBubble,
+        chat_bubble_me_color: activeBubbleMePalette?.textSurface ?? activeBubbleMePalette?.average ?? activeTemplate.defaults.myBubble,
+        chat_bubble_you_color: activeBubbleYouPalette?.textSurface ?? activeBubbleYouPalette?.average ?? activeTemplate.defaults.friendBubble,
       },
       themeMode,
       imageBackedRoles: [
@@ -185,16 +189,18 @@ function getThemeFilePaletteKey(file: ThemeProjectFile) {
  * 파일이 바뀌면 이전 팔레트를 즉시 버린다. 남겨 두면 새 이미지가 준비되는 동안 옛 이미지의
  * 색으로 한 번 계산돼 화면이 튄다. 어느 파일에서 나온 값인지는 key로 확인한다.
  */
-function useThemeImagePalette(file: ThemeProjectFile | undefined, backgroundColor?: string) {
+function useThemeImagePalette(file: ThemeProjectFile | undefined, backgroundColor?: string, bubble?: BubbleTextSource) {
   const [palette, setPalette] = useState<ImageColorPalette | null>(null);
   const [sourceKey, setSourceKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const paletteKey = file ? `${getThemeFilePaletteKey(file)}|background:${backgroundColor ?? "transparent"}` : null;
+  const paletteKey = file ? `${getThemeFilePaletteKey(file)}|background:${backgroundColor ?? "transparent"}|bubble:${bubble ? JSON.stringify(bubble) : ""}` : null;
   // `file`은 매 렌더에 새 래퍼로 다시 만들어질 수 있어도, 실제 이미지가 그대로면
   // `paletteKey`는 그대로다. 이 ref로 최신 래퍼를 들고 있고, effect 의존성은 key에만
   // 걸어서 같은 이미지에 대해 추출을 다시 돌리지 않는다.
   const fileRef = useRef(file);
   fileRef.current = file;
+  const bubbleRef = useRef(bubble);
+  bubbleRef.current = bubble;
 
   useEffect(() => {
     let active = true;
@@ -204,7 +210,7 @@ function useThemeImagePalette(file: ThemeProjectFile | undefined, backgroundColo
     const current = fileRef.current;
     if (!current) return () => { active = false; };
 
-    extractThemeImagePalette(current, backgroundColor ? { backgroundColor } : undefined)
+    extractThemeImagePalette(current, { ...(backgroundColor ? { backgroundColor } : {}), ...(bubbleRef.current ? { bubble: bubbleRef.current } : {}) })
       .then((next) => {
         if (!active) return;
         setPalette(next);

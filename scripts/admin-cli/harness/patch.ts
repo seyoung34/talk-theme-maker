@@ -162,6 +162,7 @@ async function resolveColors(platform: ThemePlatform, draft: RoleDraft) {
     uploads: view.uploads,
     colors: view.colors,
     candidateSelections: view.candidateSelections,
+    bubbleEdits: { geometry: view.bubbleGeometry, markers: view.bubbleMarkers, insets: view.bubbleInsets, stretch: view.bubbleStretch },
     isFreshResult: true,
   });
   for (const slot of slots) {
