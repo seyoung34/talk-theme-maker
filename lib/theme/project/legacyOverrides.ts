@@ -26,8 +26,6 @@ export type LegacyOverrideContext = {
    * 시스템 템플릿의 색은 사용자의 선택이 아니므로 켜지 않는다.
    */
   keepsPickedDescription?: boolean;
-  /** 저장본의 `ThemeDraft.themeMode`. 다크는 AI 결과에서만 생겨서, 저장된 파생 색은 옛 잔재가 아니라 AI가 정한 색이다. */
-  themeMode?: ThemeDraft["themeMode"];
 };
 
 export function normalizeLegacyColorOverrides(
@@ -119,7 +117,6 @@ export function normalizeLegacyThemeDraft(
       templateId,
       template: getThemeTemplate(templateId),
       slots: getThemeSlots(platform),
-      themeMode: normalizedDraft.themeMode,
       ...options,
     },
   );
@@ -151,8 +148,6 @@ export function isDescriptionPickedByUser(work: { mode?: "user" | "admin"; fromS
  * - 레시피가 없어진 슬롯에 **자동 맞춤 선택 표시**가 남아 있다 — 이제 아무 일도 하지 않는 잔재다.
  * - 값이 **연동이 만들 값과 같다** — 표시가 지워졌더라도 계산 결과와 일치하면 스냅샷이다.
  *
- * 다크 테마는 첫 근거를 쓰지 않는다. 예전 AI 다크 적용이 이 슬롯들에도 자동 표시를 남겨 저장했다.
- *
  * 둘 다 아니면 작성자가 의도적으로 고른 색이므로 손대지 않는다. 사용자는 편집창의 연동 카드로
  * 언제든 직접 되돌릴 수 있다.
  *
@@ -161,7 +156,7 @@ export function isDescriptionPickedByUser(work: { mode?: "user" | "admin"; fromS
  * `pinned === derived`라서, 지운 뒤 해석해도 **같은 문자열**이 나오기 때문이다. 즉 앞에서 무엇을
  * 지웠든 뒤에 오는 슬롯의 계산 결과가 달라지지 않는다.
  */
-function restoreDerivedColorLinks(colors: SlotColors, selections: SlotCandidateSelections, { templateId, template, slots, themeMode }: LegacyOverrideContext) {
+function restoreDerivedColorLinks(colors: SlotColors, selections: SlotCandidateSelections, { templateId, template, slots }: LegacyOverrideContext) {
   const next = { ...colors };
   for (const slot of slots) {
     if (!getDerivedColorRule(slot.role)) continue;
@@ -169,7 +164,7 @@ function restoreDerivedColorLinks(colors: SlotColors, selections: SlotCandidateS
     if (!pinned) continue;
 
     const selected = selections[slot.id];
-    const staleAuto = themeMode !== "dark" && !slot.autoColorRecipe && (selected === autoMainPaletteCandidateId || selected === legacyAutoMainSurfaceCandidateId);
+    const staleAuto = !slot.autoColorRecipe && (selected === autoMainPaletteCandidateId || selected === legacyAutoMainSurfaceCandidateId);
     // 자기 값을 뺀 상태로 해석하면 연동이 만들 값이 나온다.
     const derived = getResolvedColor(slot, { ...next, [slot.id]: undefined }, { ...selections, [slot.id]: undefined }, templateId, template, slots);
     if (staleAuto || pinned.toUpperCase() === derived?.toUpperCase()) delete next[slot.id];

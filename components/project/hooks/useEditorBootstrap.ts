@@ -478,7 +478,6 @@ export function useEditorBootstrap({
           template: getThemeTemplate(savedTemplate.templateId),
           slots: getThemeSlots(startPlatform),
           keepsPickedDescription: true,
-          themeMode: restoredDraft.themeMode,
         });
         const restoredViewDraft: ThemeDraft = {
           ...(restoredDraft.themeMode ? { themeMode: restoredDraft.themeMode } : {}),
