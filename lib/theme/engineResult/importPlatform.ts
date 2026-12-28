@@ -58,7 +58,8 @@ export function importEnginePlatform(manifest: EngineResultManifest, platform: T
     if (!isDark) return;
     if (appSlot.kind === "color" && fallbackColors[slotId]) {
       colors[slotId] = fallbackColors[slotId];
-      candidateSelections[slotId] = autoMainPaletteCandidateId;
+      // 자동 배색은 레시피가 있는 슬롯만 다시 쓴다. 나머지에 자동 표시를 남기면 재열기 때 옛 잔재로 보고 색을 지운다.
+      candidateSelections[slotId] = appSlot.autoColorRecipe ? autoMainPaletteCandidateId : baseCandidateId(appSlot);
     } else if (getImageColorFallbackRole(appSlot.role)) candidateSelections[slotId] = disabledImageCandidateId;
   };
   const report: EngineImportReport = { uploads: 0, colors: 0, appDefault: 0, bubbleMaterial: 0, missing: [] };
