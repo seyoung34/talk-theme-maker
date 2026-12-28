@@ -55,19 +55,23 @@ describe("구운 화면의 고정 요소", () => {
   function record(messageWidth = 5) {
     const texts: Array<{ text: string; color: string; x: number; y: number }> = [];
     const fills: string[] = [];
+    const strokes: string[] = [];
+    const rects: Array<{ color: string; y: number }> = [];
     const context = new Proxy({} as Record<string, unknown>, {
       get(target, key: string) {
         if (key in target) return target[key];
         if (key === "measureText") return (text: string) => ({ width: text.length * (text.startsWith("오늘") ? messageWidth : 5) });
         if (key === "fillText") return (text: string, x: number, y: number) => texts.push({ text, color: String(target.fillStyle), x, y });
         if (key === "fill") return () => fills.push(String(target.fillStyle));
+        if (key === "stroke") return () => strokes.push(String(target.strokeStyle));
+        if (key === "fillRect") return (_x: number, y: number) => rects.push({ color: String(target.fillStyle), y });
         return () => undefined;
       },
     });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
     vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(new Blob(["x"])));
     vi.stubGlobal("Path2D", class {});
-    return { texts, fills };
+    return { texts, fills, strokes, rects };
   }
 
   it("너비를 넘는 일반 말풍선은 줄을 나누고 시각을 화면 안에 둔다", async () => {
@@ -115,5 +119,29 @@ describe("구운 화면의 고정 요소", () => {
     expect(first.y).toBeGreaterThan(60);
     expect(first.y).toBeLessThan(90);
     expect(last.y).toBeGreaterThan(first.y);
+  });
+
+  it.each(["ios", "android"] as const)("상단 헤더는 편집기 프리뷰처럼 메인 배경 위에 이름 색·헤더 글자색을 쓴다 (%s)", async (platform) => {
+    const { texts, strokes, rects } = record();
+    const visual: TemplatePreviewVisual = {
+      ...createRecordPreviewVisual(emptyPreviewRecord(platform)),
+      mainBackgroundImage: undefined, chatBackgroundImage: undefined, tabBackgroundImage: undefined, tabIcons: {},
+      profileImage: undefined, profileImage2: undefined, profileImage3: undefined,
+      myBubbleImage: undefined, myBubbleImage2: undefined, friendBubbleImage: undefined, friendBubbleImage2: undefined,
+      titleColor: "#a00001", mainHeaderForegroundColor: "#a00002", mainBackgroundColor: "#a00003",
+      mainHeaderColor: platform === "ios" ? "transparent" : "#a00004",
+    };
+    await generatePreviewScreens(visual);
+
+    // 맨 위(y=0)에 헤더 배경색을 덮지 않는다. Android의 헤더 배경색은 칩 줄 뒤에만 깔린다.
+    expect(rects.filter(({ color, y }) => color === "#a00004" && y === 0)).toEqual([]);
+    expect(rects.filter(({ color }) => color === "#a00004")).toHaveLength(platform === "android" ? 1 : 0);
+    const colorOf = (text: string) => texts.find((entry) => entry.text === text)?.color;
+    expect(colorOf("내 프로필")).toBe(platform === "ios" ? "#a00001" : "#a00002");
+    // 하단 탭에도 "채팅"이 있어 헤더 높이(38)의 가운데로 고른다.
+    expect(texts.find((entry) => entry.text === "채팅" && entry.y === 19)?.color).toBe("#a00002");
+    // 친구 탭 아이콘 4개와 채팅 탭 아이콘 2개.
+    expect(strokes.filter((color) => color === "#a00001").length > 0).toBe(platform === "ios");
+    expect(strokes.filter((color) => color === "#a00002").length > 0).toBe(platform === "android");
   });
 });
