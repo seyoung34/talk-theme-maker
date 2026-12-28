@@ -32,8 +32,8 @@
       "ios": "#111214"
     },
     "main_header_foreground_color": {
-      "android": "#F5F6F7",
-      "ios": "#F5F6F7"
+      "android": "#72777C",
+      "ios": "#72777C"
     },
     "main_title_pressed_color": {
       "android": "#FFFFFF",

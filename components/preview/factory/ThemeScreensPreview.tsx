@@ -9,8 +9,8 @@ import { findBestFile, usePreviewRoleUrlState } from "@/components/preview/previ
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole, ThemeSection } from "@/lib/theme/types";
-import { readableThemeForeground, themeColorToCss } from "@/lib/theme/color";
-import { androidFixedLightSurface, androidSelectedChipBackground } from "@/lib/theme/android/fixedSurfaces";
+import { themeColorToCss } from "@/lib/theme/color";
+import { fixedLightSurface, selectedChipBackground, unselectedChipTextColor } from "@/lib/theme/fixedSurfaces";
 
 type RoleFiles = Partial<Record<ThemeResourceRole, ThemeProjectFile>>;
 type RoleUrls = Partial<Record<ThemeResourceRole, string>>;
@@ -166,6 +166,7 @@ function FriendsScreen({
   onSelectSlot?: (slotId: string) => void;
 }) {
   const sectionTitleSlot = platform === "ios" ? slotByRole.main_description_color : slotByRole.main_section_title_color;
+  const chipTextColor = unselectedChipTextColor(platform, preview.titleColor, preview.headerForegroundColor);
 
   return (
     <MainScreenFrame>
@@ -201,8 +202,8 @@ function FriendsScreen({
               if (slotByRole.main_header_color) onSelectSlot?.(slotByRole.main_header_color.id);
             } : undefined}
           >
-            <Chip platform={platform} active backgroundColor={preview.titleColor} textColor={preview.mainBackgroundColor}>{previewLabels.friends}</Chip>
-            <Chip platform={platform} textColor={preview.titleColor}>{previewLabels.recommend}</Chip>
+            <Chip active textColor={preview.mainBackgroundColor}>{previewLabels.friends}</Chip>
+            <Chip textColor={chipTextColor}>{previewLabels.recommend}</Chip>
           </div>
 
           <div className="grid min-h-[60px] grid-cols-[64px_minmax(0,1fr)] items-center gap-3 overflow-hidden rounded-[12px] bg-[#f1f3f5] px-3 py-2 text-left shadow-[0_10px_24px_rgba(15,23,42,0.06)]" aria-label={previewAdBanner.ariaLabel}>
@@ -287,10 +288,7 @@ function FriendsScreen({
                       {row.sub}
                     </span>
                   </div>
-                  <span
-                    className={`rounded-full px-2 py-2 text-[10px] font-semibold ${platform === "android" ? "" : "border border-[#7aa8af]/35"}`}
-                    style={platform === "android" ? { backgroundColor: androidFixedLightSurface, color: preview.titleColor } : { color: preview.descriptionPressedColor }}
-                  >
+                  <span className="rounded-full px-2 py-2 text-[10px] font-semibold" style={{ backgroundColor: fixedLightSurface, color: preview.titleColor }}>
                     선물하기
                   </span>
                 </button>
@@ -332,6 +330,8 @@ function ChatsScreen({
   profileUrls: string[];
   onSelectSlot?: (slotId: string) => void;
 }) {
+  const chipTextColor = unselectedChipTextColor(platform, preview.titleColor, preview.headerForegroundColor);
+
   return (
     <MainScreenFrame>
       <button
@@ -356,16 +356,16 @@ function ChatsScreen({
       <div className="grid min-w-0 content-start min-h-0 gap-3 pb-1 overflow-hidden">
         <div className={`min-w-0 px-4 pt-2 ${(platform === "ios" ? selectedSlotId === slotByRole.main_background_color?.id || selectedSlotId === slotByRole.main_background?.id : selectedSlotId === slotByRole.main_header_color?.id) ? "ring-2 ring-inset ring-[#60a5fa]" : ""}`} style={{ backgroundColor: headerSurfaceBackground(platform, preview.headerBackgroundColor) }} onClick={(event) => { event.stopPropagation(); const target = platform === "ios" ? slotByRole.main_background_color : slotByRole.main_header_color; if (target) onSelectSlot?.(target.id); }}>
           <div className="flex items-center gap-2 overflow-hidden">
-            <FilterPill platform={platform} compact active color={preview.titleColor} backgroundColor={preview.mainBackgroundColor}>전체</FilterPill>
-            <FilterPill platform={platform} compact color={preview.titleColor}>
+            <FilterPill compact active color={preview.mainBackgroundColor}>전체</FilterPill>
+            <FilterPill compact color={chipTextColor}>
               <span className="text-sm">안읽음</span>
               <BadgeSmall value="40" />
             </FilterPill>
-            <FilterPill platform={platform} compact color={preview.titleColor}>
+            <FilterPill compact color={chipTextColor}>
               <strong className="text-[13px] font-semibold">{previewLabels.friends}</strong>
               <BadgeSmall value={friendsBadge} />
             </FilterPill>
-            <FilterPill platform={platform} compact color={preview.titleColor}>
+            <FilterPill compact color={chipTextColor}>
               <ListPlus className="w-4 h-4" />
             </FilterPill>
           </div>
@@ -461,6 +461,7 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
   const hasMainBackgroundImage = Boolean(urls.main_background);
   const headerColor = platform === "android" ? preview.mainBackgroundColor : hasMainBackgroundImage ? preview.headerBackgroundColor : preview.mainBackgroundColor;
   const chipColor = preview.headerBackgroundColor;
+  const chipTextColor = unselectedChipTextColor(platform, preview.titleColor, preview.headerForegroundColor);
 
   return (
     <MainScreenFrame>
@@ -486,18 +487,16 @@ function MoreScreen({ platform, selectedSlotId, preview, slotByRole, urls, onSel
           <button
             type="button"
             className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === slotByRole.main_title_color?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
-            style={{ backgroundColor: platform === "android" ? androidSelectedChipBackground : preview.titleColor, color: preview.mainBackgroundColor }}
+            style={{ backgroundColor: selectedChipBackground, color: preview.mainBackgroundColor }}
             onClick={(event) => { event.stopPropagation(); if (slotByRole.main_title_color) onSelectSlot?.(slotByRole.main_title_color.id); }}
           >
             홈
           </button>
           <button
             type="button"
-            className={`flex shrink-0 items-center gap-1 rounded-full ${platform === "android" ? "" : "border"} px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === slotByRole.main_title_color?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
-            style={platform === "android"
-              ? { backgroundColor: androidFixedLightSurface, color: preview.titleColor }
-              : { borderColor: hexToRgba(readableThemeForeground(chipColor), 0.22), color: preview.titleColor }}
-            onClick={(event) => { event.stopPropagation(); if (slotByRole.main_title_color) onSelectSlot?.(slotByRole.main_title_color.id); }}
+            className={`flex shrink-0 items-center gap-1 rounded-full px-4 py-1.5 text-[12px] font-bold ${selectedSlotId === (platform === "ios" ? slotByRole.main_header_foreground_color : slotByRole.main_title_color)?.id ? "ring-2 ring-[#60a5fa]" : ""}`}
+            style={{ backgroundColor: fixedLightSurface, color: chipTextColor }}
+            onClick={(event) => { event.stopPropagation(); const target = platform === "ios" ? slotByRole.main_header_foreground_color : slotByRole.main_title_color; if (target) onSelectSlot?.(target.id); }}
           >
             지갑<span className="rounded-full px-1 text-[9px] font-bold text-white" style={{ backgroundColor: previewBadgeColor }}>N</span>
           </button>
@@ -746,68 +745,37 @@ function AvatarCircle({ src, size }: { src?: string; size: string }) {
   return <span className={`${size} block rounded-full bg-[#dceff2] bg-cover bg-center shadow-[0_8px_18px_rgba(15,23,42,0.08)]`} style={{ backgroundImage: src ? `url(${src})` : undefined }} />;
 }
 
-function Chip({ platform, active, backgroundColor, textColor, children }: { platform: ThemePlatform; active?: boolean; backgroundColor?: string; textColor?: string; children: ReactNode }) {
-  const android = platform === "android";
+/** 상단 칩. 채움은 앱 고정색이라 테마가 바꾸는 것은 글자색뿐이다(`lib/theme/fixedSurfaces.ts`). */
+function Chip({ active, textColor, children }: { active?: boolean; textColor: string; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-8 items-center rounded-full px-6 text-[14px] font-semibold ${active ? "text-white" : android ? "" : "border"}`}
-      style={android
-        // 선택 칩의 글자는 배경색(`textColor`), 나머지는 이름 색상이다. 채움은 앱 고정색이다.
-        ? { backgroundColor: active ? androidSelectedChipBackground : androidFixedLightSurface, color: textColor }
-        : active
-          ? { backgroundColor: backgroundColor ?? "#0d5b66", color: textColor ?? "#ffffff" }
-          : { borderColor: textColor ?? "#0d5b66", color: textColor ?? "#ffffff" }}
+      className="inline-flex h-8 items-center rounded-full px-6 text-[14px] font-semibold"
+      style={{ backgroundColor: active ? selectedChipBackground : fixedLightSurface, color: textColor }}
     >
       {children}
     </span>
   );
 }
 
-/**
- * 채팅 탭 상단 필터 칩. 친구 탭의 `Chip`과 같은 규칙을 쓴다.
- *
- * - 선택됨: 이름 색상으로 채우고 글자는 **배경색** — 글자 자리가 배경에서 오려낸 것처럼 보인다.
- * - 선택 안 됨: 테두리·글자가 이름 색상이고 채움은 없다. 뒤에 깔린 배경색이나 이미지가 그대로 비친다.
- *
- * 위 규칙은 iOS 기준이다. Android는 카카오톡이 채움을 `#191919`/`#F5F5F5`로 고정하고
- * 테두리가 없으며, 글자색 규칙만 같다(`lib/theme/android/fixedSurfaces.ts`).
- *
- * 예전에는 선택 칩의 글자가 `#ffffff` 고정이라 밝은 테마에서 흰 글자만 남았고, 나머지 칩에는
- * 흰색 8% 채움이 깔려 어두운 배경 위에 옅은 막처럼 보였다.
- */
+/** 채팅 목록의 필터 알약. 색 규칙은 `Chip`과 같고, 선택 알약의 글자색은 배경색이다. */
 function FilterPill({
-  platform,
   children,
   active,
   wide,
   compact,
   color,
-  backgroundColor,
 }: {
-  platform: ThemePlatform;
   children: ReactNode;
   active?: boolean;
   wide?: boolean;
   compact?: boolean;
-  /** 이름 색상. */
-  color?: string;
-  /** 배경색. 선택 칩의 글자색으로 쓴다. */
-  backgroundColor?: string;
+  color: string;
 }) {
-  const foreground = color ?? "#0d5b66";
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold ${compact ? "h-8" : "h-10"} ${wide ? "min-w-[116px] justify-center" : ""}`}
-      style={
-        platform === "android"
-          // 테두리는 크기를 유지하려고 투명하게만 둔다.
-          ? active
-            ? { borderColor: "transparent", backgroundColor: androidSelectedChipBackground, color: backgroundColor ?? "#ffffff" }
-            : { borderColor: "transparent", backgroundColor: androidFixedLightSurface, color: foreground }
-          : active
-            ? { borderColor: foreground, backgroundColor: foreground, color: backgroundColor ?? "#ffffff" }
-            : { borderColor: foreground, color: foreground }
-      }
+      // 테두리는 크기를 유지하려고 투명하게만 둔다.
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-transparent px-3 text-xs font-semibold ${compact ? "h-8" : "h-10"} ${wide ? "min-w-[116px] justify-center" : ""}`}
+      style={{ backgroundColor: active ? selectedChipBackground : fixedLightSurface, color }}
     >
       {children}
     </span>

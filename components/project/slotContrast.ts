@@ -2,8 +2,8 @@
 
 import { getResolvedColor, type SlotCandidateSelections, type SlotColors } from "@/components/project/projectModel";
 import type { ImageColorPalette } from "@/lib/theme/colorPalette";
-import { androidFixedLightSurface, androidSelectedChipBackground } from "@/lib/theme/android/fixedSurfaces";
 import { readableThemeForeground, themeColorContrast } from "@/lib/theme/color";
+import { fixedLightSurface, selectedChipBackground } from "@/lib/theme/fixedSurfaces";
 import { minimumIconContrast, minimumTextContrast } from "@/lib/theme/paletteRecommendation";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
@@ -49,29 +49,38 @@ export function getSlotContrastWarning(slot: ThemeAssetSlot, context: ContrastCo
   if (!foreground || !foreground.startsWith("#")) return null;
 
   const warning = getSurfaceWarning(slot.role, foreground, context);
-  if (context.platform !== "android") return warning;
 
-  // Android는 상단 칩·선물하기 배경을 고정하므로 테마 색끼리의 대비와 따로 확인한다.
-  if (slot.role === "main_title_color") {
+  // 카카오톡이 상단 칩·선물하기 배경을 고정하므로 테마 색끼리의 대비와 따로 확인한다.
+  const lightSurfaceUse = getLightSurfaceUse(slot.role, context.platform);
+  if (lightSurfaceUse) {
     const result = warning ?? getFixedSurfaceWarning(
       foreground,
-      androidFixedLightSurface,
-      "Android 비선택 칩·선물하기 배경",
-      "카카오톡 Android가 비선택 칩·선물하기 배경을 #F5F5F5로 고정해 글자가 안 보일 수 있어요.",
+      fixedLightSurface,
+      `${platformLabels[context.platform]} ${lightSurfaceUse} 배경`,
+      `카카오톡 ${platformLabels[context.platform]}가 ${lightSurfaceUse} 배경을 #F5F5F5로 고정해 글자가 안 보일 수 있어요.`,
     );
-    return result && { ...result, suggestedColor: suggestAndroidTitleColor(foreground, context) };
+    return result && { ...result, suggestedColor: suggestFixedSurfaceTextColor(slot.role, foreground, context) };
   }
   if (slot.role === "main_background_color") {
     const result = getFixedSurfaceWarning(
       foreground,
-      androidSelectedChipBackground,
-      "Android 선택 칩 배경",
-      "참고: 카카오톡 Android가 선택 칩 배경을 #191919로 고정해, 배경색으로 그리는 칩 글자가 안 보일 수 있어요.",
+      selectedChipBackground,
+      `${platformLabels[context.platform]} 선택 칩 배경`,
+      `참고: 카카오톡 ${platformLabels[context.platform]}가 선택 칩 배경을 #191919로 고정해, 배경색으로 그리는 칩 글자가 안 보일 수 있어요.`,
     );
     // 칩 글자 하나 때문에 테마 배경색 전체를 뒤집는 버튼은 두지 않는다.
     return result && { ...result, suggestedColor: null, severity: "info" };
   }
   return warning;
+}
+
+const platformLabels: Record<ThemePlatform, string> = { android: "Android", ios: "iOS" };
+
+/** 이 색의 글자가 #F5F5F5 고정 배경에 놓이는 자리. 비선택 칩 글자색이 플랫폼마다 다르다. */
+function getLightSurfaceUse(role: ThemeResourceRole, platform: ThemePlatform) {
+  if (role === "main_title_color") return platform === "ios" ? "선물하기" : "비선택 칩·선물하기";
+  if (role === "main_header_foreground_color" && platform === "ios") return "비선택 칩";
+  return null;
 }
 
 function getFixedSurfaceWarning(foreground: string, background: string, backgroundLabel: string, message: string): SlotContrastWarning | null {
@@ -82,9 +91,9 @@ function getFixedSurfaceWarning(foreground: string, background: string, backgrou
 }
 
 /** 메인 배경과 고정 칩 배경 양쪽을 만족하는 색. 지금보다 나아지지 않으면 `null`. */
-function suggestAndroidTitleColor(current: string, context: ContrastContext) {
-  const mainBackground = getContrastBackground("main_title_color", context).color;
-  const score = (color: string) => Math.min(themeColorContrast(color, mainBackground), themeColorContrast(color, androidFixedLightSurface));
+function suggestFixedSurfaceTextColor(role: ThemeResourceRole, current: string, context: ContrastContext) {
+  const mainBackground = getContrastBackground(role, context).color;
+  const score = (color: string) => Math.min(themeColorContrast(color, mainBackground), themeColorContrast(color, fixedLightSurface));
   const readable = readableThemeForeground(mainBackground, minimumTextContrast);
   const best = score(readable) >= minimumIconContrast
     ? readable
