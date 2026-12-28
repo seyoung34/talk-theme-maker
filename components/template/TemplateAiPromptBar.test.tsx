@@ -55,7 +55,7 @@ describe("TemplateAiPromptBar", () => {
     const file = new File(["cat"], "cat.png", { type: "image/png" });
     fireEvent.change(view.container.querySelector("input")!, { target: { files: [file] } });
     view.rerender(bar(template, 2));
-    await waitFor(() => expect(screen.getByText(slug)).toBeVisible());
+    await waitFor(() => expect(screen.getByAltText(slug)).toBeVisible());
     fireEvent.click(screen.getByRole("button", { name: "AI로 테마 만들기" }));
     const [url, { body }] = fetcher.mock.calls[0];
     expect(url).toBe("/api/ai/jobs");
@@ -149,7 +149,9 @@ describe("TemplateAiPromptBar", () => {
     expect(card).toHaveClass("size-16", "sm:size-[72px]", "shrink-0");
     expect(card).not.toHaveClass("overflow-hidden");
     expect(card.parentElement).not.toHaveClass("overflow-hidden");
-    expect(screen.getByText(aiPromptTemplates[0].title)).toHaveClass("min-w-0", "truncate");
+    expect(screen.getByAltText(aiPromptTemplates[0].title)).toBeInTheDocument();
+    // 칩은 썸네일만 보여 주고 스타일 이름은 alt로만 남긴다.
+    expect(screen.queryByText(aiPromptTemplates[0].title)).not.toBeInTheDocument();
     expect(animate).toHaveBeenCalledTimes(reduced ? 0 : 1);
     if (!reduced) {
       expect(animate).toHaveBeenCalledWith([
