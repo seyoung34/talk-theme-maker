@@ -99,6 +99,10 @@ export type VariantStorageSession = {
 };
 
 export type RoleAuthoritySaveDeps = {
+  /** Batch clients can prepare separate platform edits against the checked baseline. */
+  prepareBatch?: (baseline: RoleSaveBaseline) => ReturnType<typeof applyEditToStored>;
+  validatePatches?: (patches: ReturnType<typeof materializeVariants>["patches"]) => void;
+  expectedBundleUpdatedAt?: string;
   /** variant 하나의 Storage 세션. 접두는 그 variant의 `revisions/<revisionId>/`다. */
   openStorageSession(variantId: string, revisionId: string): VariantStorageSession;
   /** 테스트용. 기본은 `crypto.randomUUID()`. */
@@ -134,7 +138,7 @@ export async function runRoleAuthoritySave(input: RoleAuthoritySaveInput, deps: 
   const activeBaseline = baseline.rows.find((row) => row.id === input.variantId && row.platform === platform);
   if (!activeBaseline) throw new RoleAuthorityUnavailableError("활성 variant가 bundle에 없습니다.");
 
-  const { after, changes } = applyEditToStored({ before: baseline.before, editorRoleDraft: input.editorRoleDraft, editorBaseline: input.editorBaseline, active: platform, propagateRoles: input.propagateRoles });
+  const { after, changes } = deps.prepareBatch?.(baseline) ?? applyEditToStored({ before: baseline.before, editorRoleDraft: input.editorRoleDraft, editorBaseline: input.editorBaseline, active: platform, propagateRoles: input.propagateRoles });
   if (input.confirmRoleChanges && changes.length && (baseline.publishedPublic || (input.bundlePayload.status === "published" && input.bundlePayload.visibility === "public")) && !await input.confirmRoleChanges(changes)) throw new RoleAuthorityCancelledError();
   const { patches, skipped } = materializeVariants({ before: baseline.before, after, rows: baseline.rows, ids: baseline.ids });
   const unsupported = skipped.filter(item => item.key === "bubble.decorationSources" || item.reason === "unsupported-legacy-edit");
@@ -165,6 +169,7 @@ export async function runRoleAuthoritySave(input: RoleAuthoritySaveInput, deps: 
       patch.upload_refs = refs;
       patch.candidate_selections = selections;
     }
+    deps.validatePatches?.(patches);
     for (const target of platforms) {
       const patch = patches[target];
       const row = baseline.rows.find(item => item.platform === target);
@@ -187,7 +192,9 @@ export async function runRoleAuthoritySave(input: RoleAuthoritySaveInput, deps: 
   if (!unchanged) { await discard(); throw new RoleAuthorityConflictError(); }
 
   // 이 아래부터 DB를 쓴다. role 컬럼은 건드리지 않는다(마지막 단계에서 재계산).
-  const bundleResult = await supabase.from("system_template_bundles").update(input.bundlePayload).eq("id", bundleId).select(bundleResultColumns).single();
+  const updateBundle = supabase.from("system_template_bundles").update(input.bundlePayload).eq("id", bundleId);
+  if (deps.expectedBundleUpdatedAt) updateBundle.eq("updated_at", deps.expectedBundleUpdatedAt);
+  const bundleResult = await updateBundle.select(bundleResultColumns).single();
   if (bundleResult.error) { await discard(); throw bundleResult.error; }
   if (!bundleResult.data) { await discard(); throw new Error("System template bundle was not saved."); }
   const bundle = bundleResult.data as unknown as RoleAuthoritySaveOutput["bundle"];

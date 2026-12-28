@@ -45,7 +45,9 @@ export function applyEditToStored({ before, editorRoleDraft, editorBaseline, act
         if (Array.isArray(value) && value.length === 0) value = undefined;
       }
       if (equal(previous, value)) continue;
-      const inBase = baseMaps.some(map => Object.hasOwn(map, role));
+      // A shared candidate selection can coexist with two different colors.
+      const splitColor = platforms.some(p => Object.hasOwn(before.overrides[p].colors, role));
+      const inBase = !(splitColor && i <= 1) && baseMaps.some(map => Object.hasOwn(map, role));
       const inOverrides = platforms.some(p => maps(after.overrides[p]).some(map => Object.hasOwn(map, role)));
       const sharedRole = platforms.every(p => rolesVisibleOn(p).has(aliasKeyToPlatformRole(role as CanonicalRole, p)));
       const propagate = propagateRoles.includes(role) && !isKindMismatchRole(role);

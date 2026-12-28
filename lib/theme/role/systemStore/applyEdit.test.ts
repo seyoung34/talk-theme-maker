@@ -6,6 +6,23 @@ import { materializeVariants } from "./materialize";
 import { bundleOf, makeRow, squareGeometry } from "./testFixtures";
 
 describe("applyEditToStored", () => {
+  it.each(["android", "ios"] as const)("materializes split colors on %s despite a shared selection", active => {
+    const rows = (["android", "ios"] as const).map(platform => makeRow(platform, {
+      colors: { main_title_color: platform === "android" ? "#FF112233" : "#FF445566" },
+      selections: { main_title_color: "base" },
+    }));
+    const before = buildSystemRoleDraft(bundleOf(), rows).draft;
+    const editorBaseline = composeRoleDraft(before.base, before.overrides[active]);
+    const editorRoleDraft = structuredClone(editorBaseline);
+    editorRoleDraft.colors.main_title_color = "#FFABCDEF";
+    editorRoleDraft.selections.main_title_color = "auto-color:main-palette-v2";
+    for (const propagateRoles of [[], ["main_title_color"]]) {
+      const { after } = applyEditToStored({ before, editorBaseline, editorRoleDraft, active, propagateRoles });
+      const { patches } = materializeVariants({ before, after, rows, ids: before.ids });
+      expect(Object.keys(patches)).toEqual(propagateRoles.length ? ["android", "ios"] : [active]);
+      for (const patch of Object.values(patches)) expect(Object.values(patch.colors!)).toContain("#FFABCDEF");
+    }
+  });
   const rows = [makeRow("android", { colors: { main_title_color: "#FF010203" }, geometry: { bubble_me_1: squareGeometry }, images: { main_background: [{ n: "a", catalog: { assetId: "asset" }, size: 10 }] } }), makeRow("ios", { colors: { main_title_color: "#FF010203" }, geometry: { bubble_me_1: squareGeometry } })];
   const before = buildSystemRoleDraft(bundleOf(), rows).draft;
   const baseline = composeRoleDraft(before.base, before.overrides.android);
@@ -26,6 +43,8 @@ describe("applyEditToStored", () => {
     const result = apply(edit);
     expect(result.changes).toEqual(expect.arrayContaining([{ platform: "android", role: "main_title_color" }, { platform: "ios", role: "main_title_color" }]));
     expect(result.after.overrides).toEqual(before.overrides);
+    const { patches } = materializeVariants({ before, after: result.after, rows, ids: before.ids });
+    expect(Object.keys(patches)).toEqual(["android", "ios"]);
     expect(applyEditToStored({ before: result.after, editorBaseline: baseline, editorRoleDraft: edit, active: "android" }).after).toEqual(result.after);
   });
   it("keeps kind-mismatched edits on the active platform", () => {
@@ -34,6 +53,8 @@ describe("applyEditToStored", () => {
     const result = applyEditToStored({ before, editorBaseline: baseline, editorRoleDraft: edit, active: "android", propagateRoles: ["bubble_me_1"] });
     expect(result.changes).toEqual([{ platform: "android", role: "bubble_me_1" }]);
     expect(result.after.overrides.ios).toEqual(before.overrides.ios);
+    const { patches } = materializeVariants({ before, after: result.after, rows, ids: before.ids });
+    expect(Object.keys(patches)).toEqual(["android"]);
   });
   it("ignores files hydrated from unchanged remote refs", () => {
     const edit = structuredClone(baseline);
