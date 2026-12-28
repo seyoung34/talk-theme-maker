@@ -8,6 +8,7 @@ import type {
 import { buildSystemRoleDraft } from "@/lib/theme/role/systemStore/draft";
 import type { SystemVariantRow } from "@/lib/theme/role/systemStore/classify";
 import { computeVariantSig } from "@/lib/theme/role/systemStore/signature";
+import { colorCandidateSelections } from "./colorSelections";
 
 const bundles = "system_template_bundles",
   variants = "system_template_variants";
@@ -114,7 +115,7 @@ export async function saveTemplate({
   ...input
 }: Save) {
   const uploads: ThemeEditOverrides["uploads"] = {},
-    candidateSelections: ThemeEditOverrides["candidateSelections"] = {};
+    candidateSelections: ThemeEditOverrides["candidateSelections"] = colorCandidateSelections(input.platform, colors);
   for (const { slot, name, base64, id } of files) {
     const file = new File(
       [Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))],

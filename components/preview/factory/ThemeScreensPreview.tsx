@@ -729,7 +729,7 @@ function TabAsset({
 }
 
 function AvatarCircle({ src, size }: { src?: string; size: string }) {
-  return <span className={`${size} block rounded-full border border-white/70 bg-[#dceff2] bg-cover bg-center shadow-[0_8px_18px_rgba(15,23,42,0.08)]`} style={{ backgroundImage: src ? `url(${src})` : undefined }} />;
+  return <span className={`${size} block rounded-full bg-[#dceff2] bg-cover bg-center shadow-[0_8px_18px_rgba(15,23,42,0.08)]`} style={{ backgroundImage: src ? `url(${src})` : undefined }} />;
 }
 
 function Chip({ active, backgroundColor, textColor, children }: { active?: boolean; backgroundColor?: string; textColor?: string; children: ReactNode }) {

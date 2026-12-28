@@ -114,9 +114,9 @@ export function ChatroomInputBarV2({
           align-items: center;
           gap: clamp(3px, 1.8cqw, 8px);
           padding: 0 clamp(4px, 1.8cqw, 8px);
-          border: 1px solid rgba(255, 255, 255, 0.66);
+          border: 0;
           border-radius: 999px;
-          box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14), inset 0 1px rgba(255, 255, 255, 0.36);
+          box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
           backdrop-filter: blur(16px);
           pointer-events: auto;
         }

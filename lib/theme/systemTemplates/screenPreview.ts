@@ -483,7 +483,7 @@ function drawChatroomInputBar(context: CanvasRenderingContext2D, visual: Templat
   const gap = clampByWidth(3, 1.8, 8);
   const pad = clampByWidth(4, 1.8, 8);
 
-  drawCapsule(context, x, y, width, height, withAlpha(inputBackground, 0.78), "rgba(255,255,255,.66)");
+  drawCapsule(context, x, y, width, height, withAlpha(inputBackground, 0.78));
 
   const drawControl = (kind: GlyphKind, centerX: number) => {
     fillRoundRect(context, centerX - control / 2, centerY - control / 2, control, control, control / 2, menuButtonColor);
@@ -498,7 +498,7 @@ function drawChatroomInputBar(context: CanvasRenderingContext2D, visual: Templat
   drawText(context, chatroomPreviewPlaceholder, x + pad + control + gap + fontSize * 0.2, centerY, { font: previewFont(500, fontSize), color: inputTextColor });
 }
 
-function drawCapsule(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, fill: string, stroke: string) {
+function drawCapsule(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, fill: string, stroke?: string) {
   context.save();
   // 그림자는 바깥에만 둔다. 반투명 면에 바로 걸면 안쪽까지 비쳐 탁해진다.
   context.beginPath();
@@ -512,6 +512,7 @@ function drawCapsule(context: CanvasRenderingContext2D, x: number, y: number, wi
   context.restore();
 
   fillRoundRect(context, x, y, width, height, height / 2, fill);
+  if (!stroke) return;
   context.save();
   context.strokeStyle = stroke;
   context.lineWidth = 1;

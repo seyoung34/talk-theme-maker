@@ -275,10 +275,10 @@ function planVariant(v, current) {
     row &&
     equal(row.colors, v.colors) &&
     equal(row.bubble_edits, v.bubbleEdits) &&
-    equal(
-      row.candidate_selections,
-      Object.fromEntries(files.map((f) => [f.slot, f.id])),
-    ) &&
+    equal(row.candidate_selections, {
+      ...domain.colorCandidateSelections(v.platform, v.colors),
+      ...Object.fromEntries(files.map((f) => [f.slot, f.id])),
+    }) &&
     keys(row.upload_refs).length === files.length &&
     files.every(
       (f) =>
