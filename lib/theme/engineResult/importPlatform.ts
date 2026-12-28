@@ -1,9 +1,10 @@
 import { baseCandidateId, ownedId } from "@/lib/theme/role/ownedId";
-import { withThemeColorAlpha } from "@/lib/theme/color";
-import { disabledImageCandidateId, getImageColorFallbackRole, getInitialSlotCandidateSelections, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
+import { themeColorContrast, withThemeColorAlpha } from "@/lib/theme/color";
+import { disabledImageCandidateId, getImageColorFallbackRole, getInitialSlotCandidateSelections, getResolvedColor, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import { templateNameMaxLength, validateTemplateName } from "@/lib/theme/templateName";
 import type { ThemePlatform } from "@/lib/theme/types";
+import { draftColorSeeds, resolveEngineColorSeeds } from "@/lib/theme/engineResult/colorIntent";
 import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 
 import { autoMainPaletteCandidateId, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
@@ -21,6 +22,8 @@ export type EngineImportReport = {
   bubbleMaterial: number;
   /** 엔진이 만들지 못한 슬롯. */
   missing: { slotId: string; role: string; reason: string }[];
+  /** `colorIntent.overrides` 중 바탕(`against`)에서 4.5:1에 못 미치는 색. 값은 그대로 지킨다. */
+  lowContrastOverrides: string[];
 };
 
 export const defaultEngineTemplateName = "AI 테마";
@@ -46,25 +49,35 @@ export function importEnginePlatform(manifest: EngineResultManifest, platform: T
   // 새 프로젝트와 같은 시작 선택에서 출발한다. 엔진이 건드린 슬롯만 아래에서 바꾼다.
   const candidateSelections = getInitialSlotCandidateSelections(slots, "basic", template);
   const isDark = manifest.plan.mode === "dark";
-  const fixedColors = Object.fromEntries(manifest.slots[platform].flatMap(slot => slot.status === "color" ? [[slot.role, slot.hex]] : []));
-  const fallbackColors = isDark ? buildMainPaletteRecommendations(slots, {
-    themeMode: "dark", fixedColors, imageActive: false, palette: null,
-    currentBackground: fixedColors.main_background_color ?? darkThemeSurface, backgroundIsAuto: false,
-    currentChatBackground: fixedColors.chat_background_color ?? darkThemeSurface,
+  // `colorIntent`가 있으면 슬롯 색은 고정값이 아니다. 고정하는 것은 override뿐이고 나머지는 시드로 다시 계산한다.
+  const intent = manifest.colorIntent;
+  const overrides = new Map((intent?.overrides ?? []).map((override) => [override.role as string, override]));
+  const fixedColors: Partial<Record<string, string>> = intent
+    ? Object.fromEntries([...overrides].map(([role, { hex }]) => [role, hex]))
+    : Object.fromEntries(manifest.slots[platform].flatMap(slot => slot.status === "color" ? [[slot.role, slot.hex]] : []));
+  const surfaces = intent ? resolveEngineColorSeeds(manifest) : {};
+  const fallbackSurface = isDark ? darkThemeSurface : template.defaults.mainBackground;
+  const mainSurface = fixedColors.main_background_color ?? surfaces.mainSurface ?? fallbackSurface;
+  const fallbackColors: Partial<Record<string, string>> = isDark || intent ? buildMainPaletteRecommendations(slots, {
+    themeMode: isDark ? "dark" : "light", fixedColors, imageActive: false, palette: null,
+    currentBackground: mainSurface, backgroundIsAuto: Boolean(intent) && !fixedColors.main_background_color,
+    currentChatBackground: fixedColors.chat_background_color ?? surfaces.chatSurface ?? (intent ? mainSurface : fallbackSurface),
+    seeds: draftColorSeeds(manifest),
+    passcodeFixed: { background: fixedColors.passcode_background_color, keypadBackground: fixedColors.passcode_keypad_background_color, text: fixedColors.passcode_color },
     templateAccent: manifest.plan.palette.find(color => /^#[0-9a-f]{6}$/i.test(color)) ?? "#9CA8FF",
     chatImageActive: false, chatPalette: null, passcodeImageActive: false, passcodePalette: null,
   }) : {};
-  const fillDarkDefault = (slotId: string) => {
+  const fillDefault = (slotId: string) => {
     const appSlot = slotsById.get(slotId)!;
-    if (!isDark) return;
+    if (!isDark && !intent) return;
     // 일반 테마와 같은 흐름이다: 레시피 슬롯은 자동 연동, 파생 슬롯은 저장하지 않고 기준 색을 따라간다.
     // 둘 다 없는 슬롯만 템플릿의 밝은 기본색 대신 어두운 값을 일반 색으로 담는다.
     if (appSlot.kind === "color" && !getDerivedColorRule(appSlot.role) && fallbackColors[slotId]) {
       colors[slotId] = fallbackColors[slotId];
       candidateSelections[slotId] = appSlot.autoColorRecipe ? autoMainPaletteCandidateId : baseCandidateId(appSlot);
-    } else if (getImageColorFallbackRole(appSlot.role)) candidateSelections[slotId] = disabledImageCandidateId;
+    } else if (isDark && getImageColorFallbackRole(appSlot.role)) candidateSelections[slotId] = disabledImageCandidateId;
   };
-  const report: EngineImportReport = { uploads: 0, colors: 0, appDefault: 0, bubbleMaterial: 0, missing: [] };
+  const report: EngineImportReport = { uploads: 0, colors: 0, appDefault: 0, bubbleMaterial: 0, missing: [], lowContrastOverrides: [] };
 
   for (const slot of manifest.slots[platform]) {
     const appSlot = slotsById.get(slot.slotId);
@@ -91,23 +104,41 @@ export function importEnginePlatform(manifest: EngineResultManifest, platform: T
       }
       case "color": {
         if (appSlot.kind !== "color") { issues.push(`${slot.slotId}: 이미지 슬롯에 색이 지정되었습니다`); break; }
+        if (intent) {
+          fillDefault(slot.slotId);
+          // 이미지가 있어야 정해지는 색(말풍선 글자)은 편집기가 계산할 때까지 엔진 색을 보여 준다.
+          if (appSlot.autoColorRecipe) colors[slot.slotId] ??= slot.hex;
+          report.appDefault += 1;
+          break;
+        }
         colors[slot.slotId] = slot.alpha !== undefined && slot.alpha < 1 ? withThemeColorAlpha(slot.hex, slot.alpha) : slot.hex;
         if (isDark) candidateSelections[slot.slotId] = baseCandidateId(appSlot);
         report.colors += 1;
         break;
       }
       case "app-default":
-        fillDarkDefault(slot.slotId);
+        fillDefault(slot.slotId);
         report.appDefault += 1;
         break;
       case "bubble-material":
         report.bubbleMaterial += 1;
         break;
       case "missing":
-        fillDarkDefault(slot.slotId);
+        fillDefault(slot.slotId);
         report.missing.push({ slotId: slot.slotId, role: slot.role, reason: slot.reason });
         break;
     }
+  }
+  for (const appSlot of slots) {
+    const override = appSlot.kind === "color" ? overrides.get(appSlot.role) : undefined;
+    if (!override) continue;
+    colors[appSlot.id] = override.hex;
+    candidateSelections[appSlot.id] = baseCandidateId(appSlot);
+    report.colors += 1;
+  }
+  for (const { role, hex, against } of overrides.values()) {
+    const surface = against && getResolvedColor(slots.find((slot) => slot.role === against), colors, candidateSelections, "basic", template, slots);
+    if (surface && themeColorContrast(hex, surface) < 4.5) report.lowContrastOverrides.push(`${role}: ${against} 위에서 대비가 ${themeColorContrast(hex, surface).toFixed(2)}입니다`);
   }
   return { uploads, colors, candidateSelections, report, issues };
 }

@@ -121,8 +121,7 @@ export function readableThemeForeground(background: string, minimumRatio = 4.5) 
   return light;
 }
 
-export function mutedThemeForeground(background: string, minimumRatio = 3) {
-  const foreground = readableThemeForeground(background, 4.5);
+export function mutedThemeForeground(background: string, minimumRatio = 3, foreground = readableThemeForeground(background, 4.5)) {
   // 보조 텍스트라도 작은 글씨로 표시되므로, 첫 후보를 너무 배경에 가깝게 두지 않는다.
   // 특히 어두운 배경에서 기존 0.55 혼합값은 대비는 통과해도 회색이 지나치게 어둡게 보였다.
   for (const amount of [0.65, 0.75, 0.85, 0.95]) {
@@ -140,6 +139,38 @@ export function ensureThemeColorContrast(color: string, background: string, mini
     if (themeColorContrast(candidate, background) >= minimumRatio) return candidate;
   }
   return foreground;
+}
+
+/**
+ * 여러 바탕 위에서 모두 읽히는 글자색. 그림 위 글자처럼 바탕이 한 색이 아닌 자리에 쓴다. 첫 바탕이 대표색이다.
+ *
+ * `ink`가 있으면 그 색조를 먼저 쓰고, 안 읽히면 가장 적게 어둡거나 밝게 한 값을 쓴다. 검정과 흰색 중 하나는
+ * 어떤 단색 위에서도 4.5:1을 넘으므로 대표색 위에서는 항상 읽힌다. 명암이 큰 그림이라 모두 만족하는 색이 없으면
+ * 대표색 기준을 지키는 색 중 가장 나쁜 자리가 가장 나은 것을 고른다.
+ */
+export function readableThemeForegroundOn(surfaces: readonly string[], ink?: string, minimumRatio = 4.5) {
+  const tones = ink ? [themeColorRgbHex(ink), ...inkShiftAmounts.flatMap((amount) => [mixThemeColors(ink, "#000000", amount), mixThemeColors(ink, "#FFFFFF", amount)])] : [];
+  const candidates = [...tones, "#1F2937", "#FFFFFF", "#000000"];
+  const worst = (color: string) => Math.min(...surfaces.map((surface) => themeColorContrast(color, surface)));
+  const readable = candidates.find((color) => worst(color) >= minimumRatio);
+  if (readable) return readable;
+  return candidates
+    .filter((color) => themeColorContrast(color, surfaces[0]) >= minimumRatio)
+    .reduce((best, color) => (worst(color) > worst(best) ? color : best));
+}
+
+const inkShiftAmounts = Array.from({ length: 18 }, (_, index) => (index + 1) * 0.05);
+
+/**
+ * 색조를 지키면서 최소 대비까지만 어둡거나 밝게 한다. `ensureThemeColorContrast`는 남색빛 글자색과 섞어 노랑·분홍이
+ * 회색으로 탁해지므로, AI가 고른 강조색처럼 색조가 중요한 값에 쓴다. 순검정·순흰색과 섞으면 색조가 그대로 남는다.
+ */
+export function ensureThemeHueContrast(color: string, background: string, minimumRatio = 3) {
+  for (const amount of [0, ...inkShiftAmounts]) {
+    const readable = ["#000000", "#FFFFFF"].map((pole) => mixThemeColors(color, pole, amount)).find((candidate) => themeColorContrast(candidate, background) >= minimumRatio);
+    if (readable) return readable;
+  }
+  return ensureThemeColorContrast(color, background, minimumRatio);
 }
 
 function compositeOver(foreground: string, background: string) {

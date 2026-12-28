@@ -87,10 +87,10 @@ const derivedColorRules: Partial<Record<ThemeResourceRole, DerivedColorRule>> = 
   // 잠금화면 계열. `passcode_background_color`가 자체 이미지 또는 메인 배경을 따라가는 recipe를
   // 가지므로(`autoColorRecipe: "passcode-background-average"`), 나머지 잠금화면 슬롯은 그 배경
   // 하나를 기준으로 체이닝한다 — 잠금화면 이미지를 따로 준비하지 않아도 전체가 완성돼 보인다.
-  passcode_color: { baseRole: "passcode_background_color", transform: "readable-foreground" },
+  //
+  // 안내 문구(`passcode_color`)와 숫자(`passcode_keypad_color`)는 여기 없다. 이미지에서 글자가 놓이는 영역의
+  // 밝기가 필요해서 `autoColorRecipe`가 정한다.
   passcode_pattern_line_color: { baseRole: "passcode_background_color", transform: "readable-foreground" },
-  // 키패드 숫자는 화면 제목과 같은 잉크 색을 쓴다(기본값도 원래 같은 값이었다).
-  passcode_keypad_color: { baseRole: "passcode_color", transform: "same" },
   passcode_keypad_pressed_color: { baseRole: "passcode_keypad_color", transform: "pressed-foreground" },
   // 키패드 배경은 잠금화면 배경과 같은 값을 쓰고, 눌림 상태만 그 위에 반투명 오버레이를 얹는다.
   // 둘 다 `passcode_background_color`를 기준으로 삼는다 — `pressed-foreground`(`mixThemeColors`

@@ -37,6 +37,7 @@ export async function loadAiHistoryRecord(item: AiHistoryDto, platform: ThemePla
     bubbleDesigns: view.bubbleDesigns,
     bubbleDecorationSources: view.bubbleDecorationSources,
     themeMode: assembled.roleDraft.themeMode,
+    colorSeeds: assembled.roleDraft.colorSeeds,
     isFreshResult: true,
   };
 }

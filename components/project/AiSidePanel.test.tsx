@@ -82,6 +82,7 @@ function emptyReport(): EngineApplySummary["report"] {
     appDefault: 0,
     bubbleMaterial: 0,
     missing: [],
+    lowContrastOverrides: [],
   };
   return {
     byPlatform: { ios: emptyImport, android: emptyImport },
@@ -90,7 +91,7 @@ function emptyReport(): EngineApplySummary["report"] {
     conflicts: [],
     missing: [],
     mergeConflicts: [],
-    shadowedColors: 0,
+    shadowedColors: 0, colorNotes: [],
   };
 }
 

@@ -61,7 +61,7 @@ export function normalizeLegacyColorOverrides(
   };
 }
 
-const rolesKeepingUnselectedColor = new Set<ThemeAssetSlot["role"]>(["notification_name_color", "direct_share_name_color"]);
+const rolesKeepingUnselectedColor = new Set<ThemeAssetSlot["role"]>(["notification_name_color", "direct_share_name_color", "passcode_color", "passcode_keypad_color"]);
 
 /**
  * 자동 색상 슬롯의 연동 표시를 복원한다. 두 가지 저장본이 대상이다.

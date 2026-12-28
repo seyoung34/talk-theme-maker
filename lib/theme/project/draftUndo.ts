@@ -13,7 +13,7 @@ type MapBucket =
   | "bubbleBodyStyle" | "bubbleDesigns" | "bubbleDecorationSources";
 
 /** 초안에 필드가 늘면 여기에도 분류를 추가해야 타입이 통과한다. 빠뜨리면 그 값만 되돌아가지 않는다. */
-const bucketKinds: Record<Exclude<keyof ThemeDraft, "themeMode">, "slot" | "other"> = {
+const bucketKinds: Record<Exclude<keyof ThemeDraft, "themeMode" | "colorSeeds">, "slot" | "other"> = {
   uploads: "slot", remoteUploadRefs: "slot", colors: "slot", candidateSelections: "slot",
   bubbleGeometry: "slot", bubbleMarkers: "slot", bubbleInsets: "slot", bubbleStretch: "slot", bubbleFlipX: "slot",
   setBy: "other", bubbleBodyStyle: "other", bubbleDesigns: "other", bubbleDecorationSources: "other",

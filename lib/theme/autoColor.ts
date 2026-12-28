@@ -1,5 +1,6 @@
 import type { ImageColorPalette } from "@/lib/theme/colorPalette";
-import { adjustThemeColor, ensureThemeColorContrast, mixThemeColors, mutedThemeForeground, readableThemeForeground, themeColorRgbHex, withThemeColorAlpha } from "@/lib/theme/color";
+import { adjustThemeColor, ensureThemeColorContrast, ensureThemeHueContrast, mixThemeColors, mutedThemeForeground, parseThemeColor, readableThemeForeground, readableThemeForegroundOn, themeColorRgbHex, withThemeColorAlpha } from "@/lib/theme/color";
+import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
 import type { ThemeAssetSlot, ThemeAutoColorRecipe } from "@/lib/theme/templates";
 
 import { darkRoleColor, darkThemeSurface, type ThemeMode } from "./themeMode";
@@ -36,7 +37,25 @@ export type MainPaletteContext = {
    */
   passcodeImageActive: boolean;
   passcodePalette: ImageColorPalette | null;
+  /** 사용자가 정해 자동이 아닌 잠금화면 색. 안내 문구와 숫자는 이 바탕에서 읽혀야 한다. 자동·연동이면 없다. */
+  passcodeFixed?: { background?: string; keypadBackground?: string; text?: string };
+  /** AI 결과가 준 배색 재료. 없으면 이미지와 템플릿만 본다. */
+  seeds?: ThemeColorSeeds;
 };
+
+/**
+ * 안내 문구는 잠금화면 이미지(없으면 배경색) 위에서, 숫자는 단색 키패드 위에서 읽히게 한다.
+ * 문구 색을 직접 고르면 숫자도 예전처럼 그 색을 따라가되, 키패드에서 읽히지 않으면 따라가지 않는다.
+ */
+function passcodeForegrounds(background: string, area: ImageColorPalette["passcodeText"], { passcodeFixed: fixed = {}, seeds }: MainPaletteContext) {
+  const surface = fixed.background ?? background;
+  const keypad = fixed.keypadBackground ?? surface;
+  const keypadSurface = mixThemeColors(surface, keypad, parseThemeColor(keypad)?.alpha ?? 1);
+  return {
+    text: readableThemeForegroundOn(area ? [area.average, area.dark, area.light] : [surface], seeds?.ink),
+    keypad: readableThemeForegroundOn([keypadSurface], fixed.text ?? seeds?.ink),
+  };
+}
 
 export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context: MainPaletteContext) {
   const imagePalette = context.imageActive ? context.palette : null;
@@ -46,11 +65,14 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
   const header = imagePalette?.top ?? background;
   const secondary = background;
   const tab = imagePalette?.bottom ?? background;
-  const accentSeed = imagePalette?.accent ?? context.templateAccent;
+  const { seeds } = context;
+  // AI가 고른 강조색이 있으면 이미지에서 다시 뽑지 않는다. 다시 뽑으면 배경과 비슷한 회색이 된다.
+  const accentSeed = seeds?.accent ? ensureThemeHueContrast(seeds.accent, secondary, 3) : imagePalette?.accent ?? context.templateAccent;
   const accent = ensureThemeColorContrast(accentSeed, secondary, 3);
-  const foreground = readableThemeForeground(background);
-  const muted = mutedThemeForeground(background);
-  const headerForeground = readableThemeForeground(header);
+  const text = (surface: string) => seeds?.ink ? readableThemeForegroundOn([surface], seeds.ink) : readableThemeForeground(surface);
+  const foreground = text(background);
+  const muted = mutedThemeForeground(background, 3, foreground);
+  const headerForeground = text(header);
   const accentSurface = mixThemeColors(secondary, accent, 0.13);
 
   const chatImagePalette = context.chatImageActive ? context.chatPalette : null;
@@ -60,7 +82,8 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
   // 메인 배경과 달리 "현재 값 유지"가 아니라 **메인 배경을 계속 따라간다** — 잠금화면 이미지를
   // 준비하지 않은 사용자가 배경을 나중에 바꿔도 잠금화면이 함께 갱신되게 하기 위해서다.
   const passcodeImagePalette = context.passcodeImageActive ? context.passcodePalette : null;
-  const passcodeBackground = passcodeImagePalette?.average ?? background;
+  // AI가 정한 잠금 바탕은 메인 배경도 자동일 때만 쓴다. 사용자가 메인 배경을 바꾸면 그쪽을 따라간다.
+  const passcodeBackground = passcodeImagePalette?.average ?? (context.backgroundIsAuto ? seeds?.lockSurface : undefined) ?? background;
 
   if (context.themeMode === "dark") {
     const fixed = context.fixedColors ?? {};
@@ -71,12 +94,16 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
       tab: fixed.tab_background ?? imagePalette?.bottom ?? background,
       chat: chatBackground,
       input: fixed.chat_input_background_color ?? chatInputBackground,
-      passcode: passcodeImagePalette?.average ?? fixed.passcode_background_color ?? background,
+      passcode: passcodeImagePalette?.average ?? fixed.passcode_background_color ?? passcodeBackground,
       accent: fixed.feature_primary_color ?? accentSeed,
+      ink: seeds?.ink,
     };
-    return Object.fromEntries(slots.filter(slot => slot.kind === "color").map(slot => [slot.id, darkRoleColor(slot.role, surfaces)]));
+    const passcode = passcodeForegrounds(surfaces.passcode, passcodeImagePalette?.passcodeText, context);
+    return Object.fromEntries(slots.filter(slot => slot.kind === "color").map(slot => [slot.id,
+      slot.role === "passcode_color" ? passcode.text : slot.role === "passcode_keypad_color" ? passcode.keypad : darkRoleColor(slot.role, surfaces)]));
   }
 
+  const passcode = passcodeForegrounds(passcodeBackground, passcodeImagePalette?.passcodeText, context);
   const values: Partial<Record<ThemeAutoColorRecipe, string>> = {
     "background-average": backgroundRecommendation,
     "header-top": header,
@@ -97,6 +124,8 @@ export function buildMainPaletteRecommendations(slots: ThemeAssetSlot[], context
     // 배경과 어긋난다. 이미지가 없으면 채팅방 배경색으로 떨어진다.
     "chat-background-bottom": chatInputBackground,
     "passcode-background-average": passcodeBackground,
+    "passcode-foreground": passcode.text,
+    "passcode-keypad-foreground": passcode.keypad,
   };
 
   return Object.fromEntries(

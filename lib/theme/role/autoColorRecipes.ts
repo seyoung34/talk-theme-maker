@@ -31,5 +31,7 @@ export const roleAutoColorRecipes = {
   chat_bubble_you_color: "bubble-you-text",
   chat_input_background_color: "chat-background-bottom",
   passcode_background_color: "passcode-background-average",
+  passcode_color: "passcode-foreground",
+  passcode_keypad_color: "passcode-keypad-foreground",
   tab_text_color: "foreground-header",
 } as const satisfies Partial<Record<CanonicalRole, ThemeAutoColorRecipe>>;

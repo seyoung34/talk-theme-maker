@@ -10,6 +10,7 @@ function emptyAiReport(): EngineApplySummary["report"] {
     appDefault: 0,
     bubbleMaterial: 0,
     missing: [],
+    lowContrastOverrides: [],
   };
   return {
     byPlatform: {
@@ -21,7 +22,7 @@ function emptyAiReport(): EngineApplySummary["report"] {
     shared: [],
     conflicts: [],
     mergeConflicts: [],
-    shadowedColors: 0,
+    shadowedColors: 0, colorNotes: [],
   };
 }
 

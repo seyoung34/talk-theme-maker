@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  ensureThemeHueContrast,
   formatThemeColor,
+  readableThemeForegroundOn,
   mixThemeColors,
   parseThemeColor,
   readableThemeForeground,
@@ -127,5 +129,38 @@ describe("themeColorContrast / readableThemeForeground", () => {
   it("밝은 배경에는 어두운 전경, 어두운 배경에는 밝은 전경을 고른다", () => {
     expect(readableThemeForeground("#FFFFFF")).toBe("#1F2937");
     expect(readableThemeForeground("#000000")).toBe("#FFFFFF");
+  });
+});
+
+describe("readableThemeForegroundOn", () => {
+  it("중간 회색에서도 대표색 위에서 4.5:1을 지킨다", () => {
+    for (let level = 0; level < 256; level += 1) {
+      const gray = `#${level.toString(16).padStart(2, "0").repeat(3)}`;
+      expect(themeColorContrast(readableThemeForegroundOn([gray]), gray), gray).toBeGreaterThanOrEqual(4.5);
+      expect(themeColorContrast(readableThemeForegroundOn([gray], "#c04a70"), gray), gray).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("평균이 아니라 가장 나쁜 자리까지 본다", () => {
+    // 평균만 보면 흰색도 통과하지만 밝은 부분에서는 읽히지 않는다.
+    expect(readableThemeForegroundOn(["#757575"])).toBe("#FFFFFF");
+    expect(readableThemeForegroundOn(["#757575", "#9a9a9a"])).toBe("#000000");
+  });
+
+  it("읽히는 ink는 그대로, 안 읽히는 ink는 색조를 남겨 보정한다", () => {
+    expect(readableThemeForegroundOn(["#ffffff"], "#5a1f38").toLowerCase()).toBe("#5a1f38");
+    const fixed = parseThemeColor(readableThemeForegroundOn(["#ffffff"], "#ff8fb0"))!;
+    expect(fixed.red).toBeGreaterThan(fixed.green + 30);
+  });
+});
+
+describe("ensureThemeHueContrast", () => {
+  it("3:1을 맞추면서 색조를 지킨다", () => {
+    for (const [seed, background] of [["#ffd84a", "#ffffff"], ["#ffb3c7", "#fff4f7"], ["#203060", "#181a20"]]) {
+      expect(themeColorContrast(ensureThemeHueContrast(seed, background), background)).toBeGreaterThanOrEqual(3);
+    }
+    const yellow = parseThemeColor(ensureThemeHueContrast("#ffd84a", "#ffffff"))!;
+    expect(yellow.red - yellow.blue).toBeGreaterThan(80);
+    expect(ensureThemeHueContrast("#c02040", "#ffffff").toLowerCase()).toBe("#c02040");
   });
 });

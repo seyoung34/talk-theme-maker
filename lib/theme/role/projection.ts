@@ -5,6 +5,7 @@ import {
   centeredBubbleGeometry,
   resolveBubbleGeometry,
 } from "@/lib/theme/bubbleGeometry";
+import { sanitizeColorSeeds, type ThemeColorSeeds } from "@/lib/theme/colorSeeds";
 import type { BubbleDecorationSources, BubbleDesigns } from "@/lib/theme/bubbleBuilder";
 import { createEmptyThemeDraft, normalizeThemeDraft, type PersistedThemeDraft, type ThemeDraft } from "@/lib/theme/project/draft";
 import { getPreviewColorRole, getSplitAlphaSourceRole, getUnsetColorFallbackRole, resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
@@ -36,6 +37,8 @@ export type LegacyBubbleEdit = {
 export type RoleDraft = {
   schema: 2;
   themeMode?: import("@/lib/theme/themeMode").ThemeMode;
+  /** AI 결과가 준 배색 재료(`ThemeDraft.colorSeeds`). 두 플랫폼이 함께 쓴다. */
+  colorSeeds?: ThemeColorSeeds;
   /** Absent in legacy records; explicit operator ownership survives equal-value edits. */
   setBy?: Partial<Record<CanonicalRole, "auto" | "operator">>;
   colors: Partial<Record<CanonicalRole, string>>;
@@ -188,6 +191,8 @@ export function projectDraftToPlatform(
 ): { draft: ThemeDraft; omitted: OmittedRole[] } {
   const out = createEmptyThemeDraft();
   if (draft.themeMode === "light" || draft.themeMode === "dark") out.themeMode = draft.themeMode;
+  const colorSeeds = sanitizeColorSeeds(draft.colorSeeds);
+  if (colorSeeds) out.colorSeeds = colorSeeds;
   if (draft.setBy) out.setBy = { ...draft.setBy };
   const omittedByRole = new Map<CanonicalRole, OmittedRole>();
 
@@ -378,12 +383,14 @@ export function liftLegacyBucket(
   return { value, unmapped };
 }
 
-/** 스칼라 메타(themeMode·setBy). 슬롯 초안에 값이 있으면 그것이, 없으면 seed 값이 남는다(`assembleLiftedDraft`가 seed를 깐다). */
-export type LiftedMeta = { themeMode?: "light" | "dark"; setBy?: RoleDraft["setBy"] };
+/** 스칼라 메타(themeMode·colorSeeds·setBy). 슬롯 초안에 값이 있으면 그것이, 없으면 seed 값이 남는다(`assembleLiftedDraft`가 seed를 깐다). */
+export type LiftedMeta = { themeMode?: "light" | "dark"; colorSeeds?: ThemeColorSeeds; setBy?: RoleDraft["setBy"] };
 
-export function liftMeta(base: RoleDraft | undefined, src: Pick<PersistedThemeDraft, "themeMode" | "setBy">): LiftedMeta {
+export function liftMeta(base: RoleDraft | undefined, src: Pick<PersistedThemeDraft, "themeMode" | "colorSeeds" | "setBy">): LiftedMeta {
   const meta: LiftedMeta = {};
   if (src.themeMode === "light" || src.themeMode === "dark") meta.themeMode = src.themeMode;
+  const colorSeeds = sanitizeColorSeeds(src.colorSeeds);
+  if (colorSeeds) meta.colorSeeds = colorSeeds;
   if (base?.setBy || src.setBy) meta.setBy = { ...base?.setBy, ...src.setBy };
   return meta;
 }
@@ -456,6 +463,7 @@ export function assembleLiftedDraft(base: RoleDraft | undefined, parts: LiftedPa
     bubble: { ...(parts.bodyStyle ? { bodyStyle: parts.bodyStyle } : {}), geometry: parts.geometry, flipX: parts.flipX, designs: parts.designs, decorationSources: parts.decorationSources },
   };
   if (parts.meta.themeMode) draft.themeMode = parts.meta.themeMode;
+  if (parts.meta.colorSeeds) draft.colorSeeds = parts.meta.colorSeeds;
   if (parts.meta.setBy) draft.setBy = parts.meta.setBy;
   // iOS has no launcher slots to reset in applyDraftCommand. Release a lone
   // legacy background in the Android seed when the shared icon changes there.
