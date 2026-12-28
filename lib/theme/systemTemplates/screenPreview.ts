@@ -1,3 +1,4 @@
+import { androidFixedLightSurface, androidSelectedChipBackground } from "@/lib/theme/android/fixedSurfaces";
 import { loadNinePatchBlob } from "@/lib/theme/android/ninepatch";
 import { drawBubble, getAutoBubbleSize, wrapTextLines } from "@/lib/theme/preview/bubbleCanvas";
 import type { BubbleEditState } from "@/lib/theme/project/state";
@@ -343,16 +344,26 @@ function drawFriendsScreen(context: CanvasRenderingContext2D, visual: TemplatePr
   // 친구 / 추천 칩
   const chipHeight = 20;
   const friendChipWidth = 40;
-  fillRoundRect(context, contentPadX, y, friendChipWidth, chipHeight, chipHeight / 2, visual.titleColor);
+  // Android는 칩 배경이 카카오톡 고정색이고, 줄 뒤에 헤더 배경색 띠가 이어진다.
+  const android = visual.platform === "android";
+  if (android) {
+    context.fillStyle = visual.mainHeaderColor;
+    context.fillRect(0, headerHeight, W, y - headerHeight + chipHeight + 8);
+  }
+  fillRoundRect(context, contentPadX, y, friendChipWidth, chipHeight, chipHeight / 2, android ? androidSelectedChipBackground : visual.titleColor);
   drawText(context, previewLabels.friends, contentPadX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: visual.mainBackgroundColor, align: "center" });
 
   const recommendX = contentPadX + friendChipWidth + 6;
-  context.save();
-  context.strokeStyle = visual.titleColor;
-  context.lineWidth = 1;
-  roundRect(context, recommendX, y, friendChipWidth, chipHeight, chipHeight / 2);
-  context.stroke();
-  context.restore();
+  if (android) {
+    fillRoundRect(context, recommendX, y, friendChipWidth, chipHeight, chipHeight / 2, androidFixedLightSurface);
+  } else {
+    context.save();
+    context.strokeStyle = visual.titleColor;
+    context.lineWidth = 1;
+    roundRect(context, recommendX, y, friendChipWidth, chipHeight, chipHeight / 2);
+    context.stroke();
+    context.restore();
+  }
   drawText(context, previewLabels.recommend, recommendX + friendChipWidth / 2, y + chipHeight / 2, { font: previewFont(700, 10), color: visual.titleColor, align: "center" });
 
   y += chipHeight + 8;

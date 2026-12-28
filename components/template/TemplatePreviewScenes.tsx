@@ -1,5 +1,6 @@
 "use client";
 
+import { androidFixedLightSurface, androidSelectedChipBackground } from "@/lib/theme/android/fixedSurfaces";
 import { Gift, Plus, Search, Settings, UserPlus, UserRound } from "lucide-react";
 import { type TemplatePreviewVisual } from "@/lib/theme/systemTemplates/preview";
 import { chatListPreviewRows, previewAdBanner, previewLabels, previewTabs, updateProfileNames, friendBirthdayRows, previewBadgeColor, type PreviewTabKey } from "@/lib/theme/systemTemplates/previewScreenData";
@@ -75,11 +76,19 @@ export function FriendsScreenPreview({ visual }: { visual: TemplatePreviewVisual
         </div>
       </div>
 
-      <div className="grid content-start gap-2 px-3 py-2 overflow-hidden">
-        <div className="flex gap-1.5">
-          <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ backgroundColor: visual.titleColor, color: visual.mainBackgroundColor }}>{previewLabels.friends}</span>
-          <span className="rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: visual.titleColor, color: visual.titleColor }}>{previewLabels.recommend}</span>
-        </div>
+      <div className={`grid content-start gap-2 px-3 overflow-hidden ${visual.platform === "android" ? "pb-2" : "py-2"}`}>
+        {visual.platform === "android" ? (
+          // 칩 배경은 카카오톡 Android 고정색이고, 줄 뒤에는 헤더 배경색 띠가 이어진다.
+          <div className="-mx-3 flex gap-1.5 px-3 py-2" style={{ backgroundColor: visual.mainHeaderColor }}>
+            <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ backgroundColor: androidSelectedChipBackground, color: visual.mainBackgroundColor }}>{previewLabels.friends}</span>
+            <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ backgroundColor: androidFixedLightSurface, color: visual.titleColor }}>{previewLabels.recommend}</span>
+          </div>
+        ) : (
+          <div className="flex gap-1.5">
+            <span className="rounded-full px-2.5 py-1 text-[10px] font-bold" style={{ backgroundColor: visual.titleColor, color: visual.mainBackgroundColor }}>{previewLabels.friends}</span>
+            <span className="rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: visual.titleColor, color: visual.titleColor }}>{previewLabels.recommend}</span>
+          </div>
+        )}
 
         <PreviewAdBanner />
 

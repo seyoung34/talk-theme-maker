@@ -147,3 +147,21 @@ describe("buildLocalReviewReport", () => {
     expect(report.counts).toEqual({ blocker: 1, warn: 2, info: 2 });
   });
 });
+
+describe("buildLocalReviewReport - 대비 등급", () => {
+  it("참고 등급의 대비 안내는 info로 센다", () => {
+    const report = buildLocalReviewReport({
+      platform: "android",
+      slots: [],
+      uploads: {},
+      colors: {},
+      selections: {},
+      contrastWarnings: {
+        background: { ratio: 1.1, minimumRatio: 3, background: "#191919", backgroundLabel: "Android 선택 칩 배경", message: "참고", severity: "info" },
+      },
+      aiSummary: null,
+    });
+
+    expect(report.counts).toEqual({ blocker: 0, warn: 0, info: 1 });
+  });
+});

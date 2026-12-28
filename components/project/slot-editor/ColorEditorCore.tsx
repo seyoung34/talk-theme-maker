@@ -193,7 +193,7 @@ function DesktopColorEditor({
         {contrastWarning ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
             <p className="text-[11px] font-semibold text-amber-900">{contrastWarning.message} 현재 {contrastWarning.ratio.toFixed(1)}:1 / 권장 {contrastWarning.minimumRatio}:1 이상</p>
-            <button type="button" className="tt-editor-button-secondary tt-press" onClick={() => onChange(slot, readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button>
+            {contrastWarning.suggestedColor !== null ? <button type="button" className="tt-editor-button-secondary tt-press" onClick={() => onChange(slot, contrastWarning.suggestedColor ?? readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button> : null}
           </div>
         ) : null}
         {countUnlinked(autoColorSummary) > 0 ? <button type="button" disabled={!canApplyAutoColorToAll} onClick={onApplyAutoColorToAll} className="justify-self-start text-xs font-semibold text-tt-ink-muted hover:text-tt-ink disabled:opacity-50">자동 해제된 {countUnlinked(autoColorSummary)}곳 모두 맞추기 →</button> : null}
@@ -382,7 +382,7 @@ function ColorControls({
       {contrastWarning ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
           <p className="text-[11px] font-semibold leading-5 text-amber-900">{contrastWarning.message} 현재 {contrastWarning.ratio.toFixed(1)}:1 / 권장 {contrastWarning.minimumRatio}:1 이상</p>
-          <button type="button" className="rounded-lg bg-tt-surface px-2.5 py-1.5 text-[11px] font-bold text-amber-900 shadow-sm" onClick={() => onColorChange(slot, readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button>
+          {contrastWarning.suggestedColor !== null ? <button type="button" className="rounded-lg bg-tt-surface px-2.5 py-1.5 text-[11px] font-bold text-amber-900 shadow-sm" onClick={() => onColorChange(slot, contrastWarning.suggestedColor ?? readableThemeForeground(contrastWarning.background, contrastWarning.minimumRatio))}>대비 맞춤</button> : null}
         </div>
       ) : null}
     </div>
