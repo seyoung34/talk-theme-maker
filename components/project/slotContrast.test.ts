@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { applyAutoColorRecommendations, buildAutoColorRecommendations } from "@/components/project/autoColorRecommendations";
-import { buildSlotContrastWarnings, getSlotContrastWarning } from "@/components/project/slotContrast";
+import { buildSlotContrastWarnings, getContrastBackground, getMinimumContrastRatio, getSlotContrastWarning } from "@/components/project/slotContrast";
 import { ensureThemeColorContrast, themeColorContrast } from "@/lib/theme/color";
 import { getInitialSlotCandidateSelections, getResolvedColor } from "@/lib/theme/project/state";
+import type { ImageColorPalette } from "@/lib/theme/colorPalette";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import { darkRoleColor } from "@/lib/theme/themeMode";
 
@@ -190,19 +191,42 @@ describe("getSlotContrastWarning - 고정 칩 배경", () => {
   });
 });
 
-/** 손대지 않은(또는 몇 색만 직접 고른) 상태를 편집기의 자동색 계산으로 만든다. 배경 이미지는 없다. */
-function autoState(platform: "android" | "ios", manual: Record<string, string> = {}, themeMode?: "dark") {
+describe("실기기에서 확인한 배경과 비교한다", () => {
+  const template = getThemeTemplate("basic");
+  const contextOf = (platform: "android" | "ios", colorsByRole: Record<string, string>) => {
+    const slots = getThemeSlots(platform);
+    const find = (role: string) => slots.find((slot) => slot.role === role)!;
+    const colors = Object.fromEntries(Object.entries(colorsByRole).map(([role, color]) => [find(role).id, color]));
+    return { find, context: { platform, slots, colors, selections: getInitialSlotCandidateSelections(slots, "basic", template), templateId: "basic" as const, template, imageColorPalette: null } };
+  };
+
+  it("Android 헤더 글자는 칩 줄 색이 아니라 메인 배경색과 비교한다", () => {
+    const hidden = contextOf("android", { main_header_foreground_color: "#FFFFFF", main_header_color: "#000000", main_background_color: "#FFFFFF" });
+    expect(getSlotContrastWarning(hidden.find("main_header_foreground_color"), hidden.context)).toMatchObject({ background: "#FFFFFF", backgroundLabel: "메인 배경" });
+    const readable = contextOf("android", { main_header_foreground_color: "#FFFFFF", main_header_color: "#FFFFFF", main_background_color: "#000000" });
+    expect(getSlotContrastWarning(readable.find("main_header_foreground_color"), readable.context)).toBeNull();
+  });
+
+  it("iOS 상단 탭 텍스트는 경고하지 않지만 추천 색에서는 글자색으로 남는다", () => {
+    const { find, context } = contextOf("ios", { tab_text_color: "#FFFFFF", tab_background: "#FFFFFF" });
+    expect(getSlotContrastWarning(find("tab_text_color"), context)).toBeNull();
+    expect(getMinimumContrastRatio("tab_text_color")).toBe(3);
+  });
+});
+
+/** 손대지 않은(또는 몇 색만 직접 고른) 상태를 편집기의 자동색 계산으로 만든다. `image`는 올린 메인 배경 이미지의 색이다. */
+function autoState(platform: "android" | "ios", manual: Record<string, string> = {}, themeMode?: "dark", image: ImageColorPalette | null = null) {
   const slots = getThemeSlots(platform);
   const template = getThemeTemplate("basic");
   const selections = getInitialSlotCandidateSelections(slots, "basic", template);
   for (const id of Object.keys(manual)) selections[id] = `${id}:base`;
-  const palettes = { mainActive: false, main: null, chatActive: false, chat: null, passcodeActive: false, passcode: null, bubbleMe: null, bubbleYou: null };
+  const palettes = { mainActive: Boolean(image), main: image, chatActive: false, chat: null, passcodeActive: false, passcode: null, bubbleMe: null, bubbleYou: null };
   let colors: Record<string, string | undefined> = manual;
   for (let pass = 0; pass < 4; pass += 1) {
     const values = { slots, template, templateId: "basic" as const, colors, candidateSelections: selections, themeMode };
     colors = applyAutoColorRecommendations(slots, colors, selections, buildAutoColorRecommendations(values, palettes));
   }
-  const context = { platform, slots, colors, selections, templateId: "basic" as const, template, imageColorPalette: null };
+  const context = { platform, slots, colors, selections, templateId: "basic" as const, template, imageColorPalette: image };
   const slot = (role: string) => slots.find((candidate) => candidate.role === role)!;
   const color = (role: string) => getResolvedColor(slot(role), colors, selections, "basic", template, slots)!;
   return { context, slot, color };
@@ -214,6 +238,22 @@ describe("자동 상태의 대비 경고", () => {
     expect(buildSlotContrastWarnings(context)).toEqual({});
   });
 
+  it("다크 Android에서 칩 줄 색만 밝게 바꿔도 헤더 글자는 메인 배경에 맞춘다", () => {
+    const chipRow = getThemeSlots("android").find((slot) => slot.role === "main_header_color")!.id;
+    const background = getThemeSlots("android").find((slot) => slot.role === "main_background_color")!.id;
+    const { context, slot, color } = autoState("android", { [chipRow]: "#FFFFFF", [background]: "#181A20" }, "dark");
+    expect(color("main_header_foreground_color").toUpperCase()).toBe("#FFFFFF");
+    expect(getSlotContrastWarning(slot("main_header_foreground_color"), context)).toBeNull();
+  });
+
+  it.each([undefined, "dark"] as const)("Android 이미지 테마(%s)의 헤더 글자는 평균색이 아니라 이미지 상단에 맞춘다", (themeMode) => {
+    const image = { representative: "#E8E8E8", average: "#E8E8E8", top: "#101820", bottom: "#E8E8E8", accent: "#336699" };
+    const { context, slot, color } = autoState("android", {}, themeMode, image);
+    expect(color("main_header_foreground_color").toUpperCase()).toBe("#FFFFFF");
+    expect(getContrastBackground("main_header_foreground_color", context).color).toBe("#101820");
+    expect(getSlotContrastWarning(slot("main_header_foreground_color"), context)).toBeNull();
+  });
+
   it.each(["notification_name_color", "direct_share_name_color"])("iOS %s은 어두운 배경에서 읽히는 색을 따른다", (role) => {
     const background = getThemeSlots("ios").find((slot) => slot.role === "main_background_color")!.id;
     const { context, slot, color } = autoState("ios", { [background]: "#111214" });
@@ -223,7 +263,7 @@ describe("자동 상태의 대비 경고", () => {
 
   it.each([
     ["notification_name_color", "알림 배경"],
-    ["direct_share_name_color", "바로 공유 배경"],
+    ["direct_share_name_color", "전달 완료 배경"],
   ])("직접 고른 iOS %s은 유지하고 안 보이면 경고한다", (role, backgroundLabel) => {
     const slots = getThemeSlots("ios");
     const id = slots.find((slot) => slot.role === role)!.id;
@@ -243,7 +283,7 @@ describe("자동 상태의 대비 경고", () => {
   });
 
   it("다크의 배지·버튼 색은 더보기 배경 보정을 받지 않는다", () => {
-    const surfaces = { main: "#111214", header: "#111214", tab: "#111214", chat: "#111214", input: "#111214", passcode: "#111214", accent: "#333A55" };
+    const surfaces = { main: "#111214", header: "#111214", tab: "#111214", chat: "#111214", input: "#111214", passcode: "#111214", accent: "#333A55", top: "#111214" };
     const badge = ensureThemeColorContrast(surfaces.accent, surfaces.main, 3);
     for (const role of ["direct_share_button_color", "tab_light_banner_badge_background_color", "tab_banner_badge_background_color"]) {
       expect(darkRoleColor(role, surfaces)).toBe(badge);

@@ -11,7 +11,7 @@
 - `lib/theme/project/state.ts`: 이미지→색상 fallback, 프로필 fallback, 선택 상태
 - `lib/theme/preview/bubbleCanvas.ts`: Android 9-slice와 iOS cap-inset 말풍선 렌더링
 
-현재 manifest 기준으로 Android는 89개 slot(이미지 40, nine-patch 5, 색상 44), iOS는 79개 slot(이미지 38, 색상 41)을 가진다. 개수나 ID가 바뀌면 이 문서도 함께 검토한다.
+현재 manifest 기준으로 Android는 89개 slot(이미지 40, nine-patch 5, 색상 44), iOS는 80개 slot(이미지 38, 색상 42)을 가진다. 개수나 ID가 바뀌면 이 문서도 함께 검토한다.
 
 공식 적용 기준은 카카오톡 사용자 테마 제작가이드 26.3.0 Android/iOS PDF를 2026-07-22에 대조했다. 아래에서 `지원`은 현재 manifest·project state·export가 처리하는 항목, `부분 지원`은 fallback 또는 preview QA가 남은 항목을 뜻한다. 공식 규격과 현재 구현의 차이는 [개선 계획](../../docs/plans/in-progress/asset-role-slot-guide-improvement-plan.md)에 기록한다.
 
@@ -366,7 +366,7 @@ Android `android-common-theme-icon`과 iOS `ios-common-theme-icon`의 필수 slo
 - cell surface: `main_body_cell_color`, `main_body_cell_pressed_color`
 - cell border: `main_body_cell_border_color`, `main_body_cell_border_alpha`(iOS)
 - 선택 overlay: `main_selected_background_alpha`(iOS)
-- section label: `main_section_title_color`(Android)
+- section label: `main_section_title_color`
 
 규칙:
 
@@ -379,7 +379,7 @@ Android `android-common-theme-icon`과 iOS `ios-common-theme-icon`의 필수 slo
 
 - 기본 bar: `tab_background`
 - optional image: `tab_background_image`
-- tab label: `tab_text_color`(iOS 일부 화면)
+- `tab_text_color`(iOS)는 하단 탭 글자가 아니라 상단 탭형 텍스트다. 실기기의 친구·채팅 상단 칩에는 적용되지 않아 고급 설정에 둔다.
 - badge surface: `tab_light_banner_badge_background_color`, `tab_banner_badge_background_color`(Android)
 
 규칙:
@@ -527,7 +527,7 @@ Output clean artwork; Android markers and iOS cap insets are added after generat
 | `main_feature_browse_tab_focused_color` | `android-main-feature-browse-tab-focused-color` | - |
 | `main_header_color` | `android-main-header-color` | - |
 | `main_header_foreground_color` | `android-main-header-foreground-color` | `ios-main-header-foreground-color` |
-| `main_section_title_color` | `android-main-section-title-color` | - |
+| `main_section_title_color` | `android-main-section-title-color` | `ios-main-section-title-color` |
 | `main_selected_background_alpha` | - | `ios-main-selected-background-alpha` |
 | `main_title_color` | `android-main-title-color` | `ios-main-text-color` |
 | `main_title_pressed_color` | `android-main-title-pressed-color` | `ios-main-highlighted-text-color` |

@@ -20,7 +20,7 @@ import type { SlotUploads } from "@/components/project/projectModel";
 import type { RemoteSlotUploads } from "@/lib/theme/systemTemplates";
 import { systemTemplateRepository } from "@/lib/theme/systemTemplates";
 import { convertSystemTemplateOverridesByRole } from "@/lib/theme/systemTemplates/roleOverrides";
-import { normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/theme/project/legacyOverrides";
+import { isDescriptionPickedByUser, normalizeLegacyColorOverrides, normalizeLegacyThemeDraft } from "@/lib/theme/project/legacyOverrides";
 import { clearRecoveryDraft, readRecoveryDraft, type RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 import { getUserTemplate } from "@/lib/theme/userTemplates";
 import { restoreTemplateAiProject } from "@/lib/theme/engineResult/restoreTemplateAiProject";
@@ -119,7 +119,8 @@ export function useEditorBootstrap({
     const unsupportedSchemaNotice = { tone: "error", message: "더 새로운 버전에서 저장된 편집 내용이라 열 수 없어요. 저장된 내용은 그대로 남아 있어요." } as const;
 
     const applyAutosave = async (record: WithSideRoleDraft<EditorAutosaveDraft>): Promise<boolean> => {
-      const restored = resolveRecordDraft({ platform: record.source.platform, templateId: record.source.templateId, draft: record.draft, schema: record.schema, roleDraft: record.roleDraft, mirrorSig: record.mirrorSig, sideRoleDraft: record.sideRoleDraft });
+      const keepsPickedDescription = isDescriptionPickedByUser({ mode, fromSystemTemplate: Boolean(record.source.activeSystemTemplate && !record.source.activeUserTemplate), setBy: record.draft.setBy });
+      const restored = resolveRecordDraft({ keepsPickedDescription, platform: record.source.platform, templateId: record.source.templateId, draft: record.draft, schema: record.schema, roleDraft: record.roleDraft, mirrorSig: record.mirrorSig, sideRoleDraft: record.sideRoleDraft });
       if (!restored.ok) {
         // autosaveExpectedUpdatedAt을 갱신하지 않으므로 이후 자동 저장은 stale로 거절되어 이 레코드를 덮어쓰지 않는다.
         setInitialLoadState({ status: "ready" });
@@ -136,7 +137,7 @@ export function useEditorBootstrap({
       onRestored({
         templateId: record.source.templateId,
         platform: record.source.platform,
-        draft: normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, prepared.draft),
+        draft: normalizeLegacyThemeDraft(record.source.platform, record.source.templateId, prepared.draft, { keepsPickedDescription }),
         ...(roleDraftEnabled ? { roleDraft: prepared.roleDraft } : {}),
         navigation: { activeSection: record.editor.activeSection, activeGroup: record.editor.activeGroup, selectedSlotId: record.editor.selectedSlotId },
         projectName: record.source.templateName,
@@ -172,7 +173,8 @@ export function useEditorBootstrap({
           if (recovery) {
             // 복구 초안도 저장할 때 만료되는 preview URL을 떼어 낸다. 로그인·크레딧 처리를 거쳐
             // 내보내기를 재개하는 경로라 여기서 채우지 않으면 타일과 미리보기가 빈 채로 열린다.
-            const restored = resolveRecordDraft({ platform: recovery.editor.platform, templateId: recovery.editor.templateId, draft: recovery.draft, schema: recovery.schema, roleDraft: recovery.roleDraft, mirrorSig: recovery.mirrorSig, sideRoleDraft: recovery.sideRoleDraft });
+            const keepsPickedDescription = isDescriptionPickedByUser({ mode, fromSystemTemplate: Boolean(recovery.editor.activeSystemTemplate && !recovery.editor.activeUserTemplate), setBy: recovery.roleDraft?.setBy });
+            const restored = resolveRecordDraft({ keepsPickedDescription, platform: recovery.editor.platform, templateId: recovery.editor.templateId, draft: recovery.draft, schema: recovery.schema, roleDraft: recovery.roleDraft, mirrorSig: recovery.mirrorSig, sideRoleDraft: recovery.sideRoleDraft });
             // 읽지 못하면 아래 catch의 "복원하지 못했습니다" 안내로 이어진다. 레코드는 그대로 둔다.
             if (!restored.ok) throw new Error(`unsupported recovery schema ${restored.schema}`);
             const prepared = await prepareRestoredEditorState(restored, recovery.editor.platform, recovery.editor.templateId, hydrateCatalogPreviewUrls);
@@ -180,7 +182,7 @@ export function useEditorBootstrap({
             onRestored({
               templateId: recovery.editor.templateId,
               platform: recovery.editor.platform,
-              draft: normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, prepared.draft),
+              draft: normalizeLegacyThemeDraft(recovery.editor.platform, recovery.editor.templateId, prepared.draft, { keepsPickedDescription }),
               ...(roleDraftEnabled ? { roleDraft: prepared.roleDraft } : {}),
               navigation: { activeSection: recovery.editor.activeSection, activeGroup: recovery.editor.activeGroup, selectedSlotId: recovery.editor.selectedSlotId },
               projectName: null,
@@ -475,6 +477,7 @@ export function useEditorBootstrap({
           templateId: savedTemplate.templateId,
           template: getThemeTemplate(savedTemplate.templateId),
           slots: getThemeSlots(startPlatform),
+          keepsPickedDescription: true,
         });
         const restoredViewDraft: ThemeDraft = {
           uploads: restoredDraft.uploads,

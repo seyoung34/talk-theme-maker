@@ -77,10 +77,22 @@ export function getSplitAlphaSourceRole(role: ThemeResourceRole, platform: Theme
  */
 const iosPreviewRoleAliases: Partial<Record<ThemeResourceRole, ThemeResourceRole>> = {
   main_description_pressed_color: "main_title_pressed_color",
-  // iOS에는 Android의 `main_section_title_color` 슬롯이 없다. SectionTitleStyle-Main의
-  // 텍스트는 MainViewStyle-Primary의 description 색상과 같은 역할로 내보낸다.
+};
+
+/**
+ * 색이 저장돼 있지 않을 때만 대신 읽는 iOS role.
+ *
+ * `main_section_title_color`는 나중에 생긴 슬롯이라 값이 없는 저장본과 시스템 템플릿이 있다. 그 결과물은 지금까지
+ * 상태 메시지 색으로 나갔으므로, 슬롯 기본값(어두운 배경에서 보이지 않는다) 대신 같은 색을 유지한다.
+ * 색을 읽는 공용 함수 `getResolvedColor`가 적용하므로 프리뷰·갤러리·내보내기가 같은 값을 쓴다.
+ */
+const iosUnsetColorFallbackRoles: Partial<Record<ThemeResourceRole, ThemeResourceRole>> = {
   main_section_title_color: "main_description_color",
 };
+
+export function getUnsetColorFallbackRole(role: ThemeResourceRole, platform: ThemePlatform) {
+  return platform === "ios" ? iosUnsetColorFallbackRoles[role] : undefined;
+}
 
 /** 이 플랫폼에서 프리뷰가 대신 읽어야 할 role. 없으면 원래 role. */
 export function getPreviewColorRole(role: ThemeResourceRole, platform: ThemePlatform) {
@@ -135,8 +147,7 @@ export function resolvePlatformPreviewColor(
 ) {
   const readRole = getPreviewColorRole(role, platform);
   // `readRole`는 실제 값을 가져올 슬롯이고, `role`은 결과물이 그려지는 CSS 자리다.
-  // iOS SectionTitleStyle-Main은 슬롯은 description을 읽지만 자체 text-alpha를 지원하므로
-  // 출력 role의 투명도 계약은 원래 role을 유지해야 한다.
+  // 투명도 계약은 값을 어디서 읽었든 출력 role을 따른다.
   const value = applyPlatformColorAlpha(resolve(readRole) ?? fallback, role, platform);
   const alphaRole = getSplitAlphaSourceRole(role, platform);
   const normalized = alphaRole ? applySplitAlpha(value, resolve(alphaRole)) : value;

@@ -170,6 +170,7 @@ describe("toSideRoleDraft: 줄여도 읽기 결과가 같다", () => {
   it("두 플랫폼에서 모두 보이는 role은 빼고 한쪽 전용 role과 shadow만 남긴다", () => {
     const reduced = toSideRoleDraft(everythingDraft());
     expect(reduced.colors.main_title_color).toBeUndefined(); // 공통
+    expect(reduced.colors.main_section_title_color).toBeDefined(); // 공통이지만 구버전 iOS 최상위에는 남지 않는다
     expect(reduced.colors[androidOnly]).toBe("#FF123456");
     expect(reduced.colors[iosOnly]).toBe("#FF123456");
     expect(reduced.uploads[androidOnlyUpload]).toBeDefined();

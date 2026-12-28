@@ -16,9 +16,9 @@ describe("role registry: 108 role 왕복", () => {
     const ios = rolesVisibleOn("ios");
     const common = [...android].filter((role) => ios.has(role));
     expect(android.size).toBe(89);
-    expect(ios.size).toBe(79);
-    expect(common.length).toBe(60);
-    expect([...android].filter((role) => !ios.has(role)).length).toBe(29);
+    expect(ios.size).toBe(80);
+    expect(common.length).toBe(61);
+    expect([...android].filter((role) => !ios.has(role)).length).toBe(28);
     expect([...ios].filter((role) => !android.has(role)).length).toBe(19);
     expect(allCanonicalRoles().length).toBe(108);
   });

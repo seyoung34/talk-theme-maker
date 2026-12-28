@@ -42,6 +42,16 @@ function platformImport(manifest: EngineResultManifest, platform: ThemePlatform)
   return { report: result.report, draft: { ...result, bubbleDesigns: {} } };
 }
 
+/**
+ * 픽스처는 iOS 섹션 제목 슬롯이 생기기 전의 결과라 iOS에 그 값이 없다.
+ * 정본으로 합칠 때는 Android 색을 이어받으므로, 단일 플랫폼 어댑터의 색에 그 하나를 더한 것이 기대값이다.
+ */
+function expectedColors(manifest: EngineResultManifest, platform: ThemePlatform) {
+  const colors = platformImport(manifest, platform).draft.colors;
+  if (platform === "android") return colors;
+  return { ...colors, "ios-main-section-title-color": platformImport(manifest, "android").draft.colors["android-main-section-title-color"] };
+}
+
 /** File은 구조 비교가 안 되므로 id·이름·크기·종류·출처로 요약한다. */
 const summarize = (uploads: ThemeDraft["uploads"]) =>
   Object.fromEntries(
@@ -104,7 +114,7 @@ describe("engineResultToRoleDraft: 두 플랫폼을 role 정본 하나로 (같�
           const uploadSlotIds = Object.keys(legacy.uploads);
 
           it("색·remote 참조·말풍선 편집·designs는 동일", () => {
-            expect(projected.colors).toEqual(legacy.colors);
+            expect(projected.colors).toEqual(expectedColors(manifest, platform));
             expect(projected.remoteUploadRefs).toEqual({});
             expect({ geometry: projected.bubbleGeometry, markers: projected.bubbleMarkers, insets: projected.bubbleInsets, stretch: projected.bubbleStretch, flipX: projected.bubbleFlipX }).toEqual({ geometry: {}, markers: {}, insets: {}, stretch: {}, flipX: {} });
             expect(projected.bubbleDesigns).toEqual(legacy.bubbleDesigns);
@@ -284,7 +294,7 @@ describe("규칙: 같은 에셋 판정 · 크기 · 충돌 · 한쪽 에셋 · �
     const { draft } = roleDraftOk(same, "android");
     expect(draft.colors.chat_menu_icon_color).toBe("#80112233");
     expect(draft.shadow).toBeUndefined();
-    for (const platform of platforms) expect(projectDraftToPlatform(draft, platform).draft.colors).toEqual(platformImport(same, platform).draft.colors);
+    for (const platform of platforms) expect(projectDraftToPlatform(draft, platform).draft.colors).toEqual(expectedColors(same, platform));
   });
 
   it("제안(proposed) 별칭 P2는 합치지 않는다(항등)", () => {

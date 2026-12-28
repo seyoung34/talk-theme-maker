@@ -6,6 +6,9 @@ import type { ThemePlatform } from "@/lib/theme/types";
 import { inputBarHeightRatio } from "./layout";
 import { hexToRgba } from "./previewUtils";
 
+/** iOS 입력바는 테마의 입력바 배경색을 칠하지 않고 채팅방 배경이 비치는 유리로 그린다(실기기 확인). */
+export const iosGlassInputBarColor = "rgba(255, 255, 255, 0.16)";
+
 // v2-ext: platform-aware pill input modeled after iOS capsules and Android chat controls.
 export function ChatroomInputBarV2({
   platform,
@@ -63,10 +66,10 @@ export function ChatroomInputBarV2({
       />
 
       <div
-        className={`chatroom-inputbar__pill chatroom-inputbar__pill--${isIos ? "ios" : "android"} ${isSelected(inputSlot) ? "chatroom-inputbar__pill--selected" : ""}`}
+        className={`chatroom-inputbar__pill chatroom-inputbar__pill--${isIos ? "ios" : "android"} ${platform === "ios" ? "chatroom-inputbar__pill--glass" : ""} ${isSelected(inputSlot) ? "chatroom-inputbar__pill--selected" : ""}`}
         style={{
           // v2-ext: preserve enough transparency for the timeline to pass visibly under the pill.
-          backgroundColor: hexToRgba(inputBackground, isIos ? 0.78 : 0.86),
+          backgroundColor: platform === "ios" ? iosGlassInputBarColor : hexToRgba(inputBackground, isIos ? 0.78 : 0.86),
           color: inputTextColor,
         }}
       >
@@ -119,6 +122,10 @@ export function ChatroomInputBarV2({
           box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
           backdrop-filter: blur(16px);
           pointer-events: auto;
+        }
+
+        .chatroom-inputbar__pill--glass {
+          box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 4px 12px rgba(15, 23, 42, 0.14);
         }
 
         .chatroom-inputbar__pill--selected {

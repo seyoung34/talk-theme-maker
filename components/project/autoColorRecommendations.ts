@@ -99,6 +99,8 @@ type StoredThemeColors = {
   themeMode?: ThemeMode;
   /** 방금 조립한 AI 결과. 편집기도 옛 저장본 정리를 거치지 않고 그대로 연다. */
   isFreshResult?: boolean;
+  /** 상태 메시지 색을 사용자가 정한 저장본. 편집기가 열 때와 같은 값을 넘긴다(`normalizeLegacyColorOverrides`). */
+  keepsPickedDescription?: boolean;
 };
 
 /** 다크의 배경색은 자기 결과를 다시 입력으로 받는다. 편집기 effect가 멈추는 지점까지 같은 계산을 되풀이한다. */
@@ -111,10 +113,10 @@ const maxAutoColorPasses = 4;
  * 밝은 AI 결과는 엔진이 준 색(강조색 등)이 `colors`에 남은 채 선택은 자동이라, 갤러리에서만 제목·설명이 그 색으로 보였다.
  * 옛 슬롯 id도 편집기와 같은 함수로 승격한다. 입력은 바꾸지 않는다.
  */
-export async function resolveEditorColors({ platform, templateId, uploads, themeMode, isFreshResult, ...stored }: StoredThemeColors): Promise<{ colors: SlotColors; candidateSelections: SlotCandidateSelections }> {
+export async function resolveEditorColors({ platform, templateId, uploads, themeMode, isFreshResult, keepsPickedDescription, ...stored }: StoredThemeColors): Promise<{ colors: SlotColors; candidateSelections: SlotCandidateSelections }> {
   const slots = getThemeSlots(platform);
   const template = getThemeTemplate(templateId);
-  const normalized = isFreshResult ? { colors: stored.colors, candidateSelections: stored.candidateSelections } : normalizeLegacyColorOverrides(platform, stored.colors, stored.candidateSelections, { templateId, template, slots });
+  const normalized = isFreshResult ? { colors: stored.colors, candidateSelections: stored.candidateSelections } : normalizeLegacyColorOverrides(platform, stored.colors, stored.candidateSelections, { templateId, template, slots, keepsPickedDescription });
   const { candidateSelections } = normalized;
   if (!slots.some((slot) => slot.autoColorRecipe && candidateSelections[slot.id] === autoMainPaletteCandidateId)) return normalized;
 

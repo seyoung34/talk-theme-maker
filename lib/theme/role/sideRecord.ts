@@ -106,7 +106,8 @@ function getKeySets(): KeySets {
  */
 export function toSideRoleDraft(draft: RoleDraft): RoleDraft {
   const { android, ios, androidKeys, iosKeys } = getKeySets();
-  const keyOnlyOnePlatform = (key: string) => !(androidKeys.has(key) && iosKeys.has(key));
+  // 섹션 제목 색은 두 플랫폼 role이지만, iOS 슬롯을 모르는 구버전이 iOS로 덮어쓰면 최상위에 남지 않으므로 함께 보관한다.
+  const keyOnlyOnePlatform = (key: string) => key === "main_section_title_color" || !(androidKeys.has(key) && iosKeys.has(key));
   const roleOnlyOnePlatform = (role: string) => !(android.has(role as CanonicalRole) && ios.has(role as CanonicalRole));
   const pick = <T,>(source: Partial<Record<string, T>> | undefined, keep: (key: string) => boolean) => {
     const out: Partial<Record<string, T>> = {};

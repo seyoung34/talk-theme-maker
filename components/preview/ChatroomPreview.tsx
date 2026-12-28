@@ -2,6 +2,7 @@
 
 import { type ComponentProps, type CSSProperties } from "react";
 import { ChatroomPreview as FactoryChatroomPreview } from "@/components/preview/factory/ChatroomPreview";
+import { iosGlassInputBarColor } from "@/components/preview/factory/chatroom/ChatroomInputBar";
 import { getResolvedColor } from "@/components/project/projectModel";
 import { themeColorToCss } from "@/lib/theme/color";
 import { applyPlatformColorAlpha } from "@/lib/theme/project/platformColor";
@@ -15,7 +16,7 @@ export function ChatroomPreview({ analysis, onBack, ...props }: Props) {
     getResolvedColor(inputSlot, props.colors, props.selections, props.templateId, props.template, props.slots) ?? props.template.defaults.chatInputBackground,
     "chat_input_background_color", props.platform,
   ));
-  const style = { "--chat-input-color": inputBarColor(color) } as CSSProperties;
+  const style = { "--chat-input-color": props.platform === "ios" ? iosGlassInputBarColor : inputBarColor(color) } as CSSProperties;
 
   return <div className="app-chatroom-adapter h-full w-full" style={style} onClickCapture={(event) => {
     const target = event.target as HTMLElement;

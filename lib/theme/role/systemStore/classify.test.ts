@@ -41,6 +41,22 @@ describe("classifyBundleVariants: 색", () => {
     expect(result.roundTrip.ios?.ok).toBe(true);
   });
 
+  it("iOS 행에 섹션 제목 색이 없으면 Android 값을 base에 두고, 저장본에서 다시 만들어도 iOS가 그 색을 쓴다", () => {
+    const android = { colors: { main_section_title_color: "#FFFFCC00" }, selections: { main_section_title_color: "base" } };
+    const result = classify(android, { colors: { main_description_color: "#FF6D7072" }, selections: { main_description_color: "base" } });
+    expect(result.base.colors.main_section_title_color).toBe("#FFFFCC00");
+    expect(result.overrides.android.colors.main_section_title_color).toBeUndefined();
+    expect(result.overrides.ios.colors.main_section_title_color).toBeUndefined();
+    expect(result.roundTrip.android?.ok).toBe(true);
+    expect(result.roundTrip.ios?.ok).toBe(true);
+    const ios = projectSystemStoreDraft(composeRoleDraft(result.base, result.overrides.ios), "ios", result.ids.ios!);
+    expect(ios.colors[slotIdOf("main_section_title_color", "ios")]).toBe("#FFFFCC00");
+
+    // iOS 행이 자기 색을 갖고 있으면 그대로 플랫폼별 값이다.
+    const own = classify(android, { colors: { main_section_title_color: "#FF123456" }, selections: { main_section_title_color: "base" } });
+    expect(classOf(own, "main_section_title_color", "colors")).toBe("differs");
+  });
+
   it("확정 별칭(P1)은 한 키로 합쳐 같은 값이면 same, 다르면 differs", () => {
     const same = classify({ colors: { chat_menu_icon_color: "#FF010203" } }, { colors: { chat_button_foreground_color: "#FF010203" } });
     expect(classOf(same, "chat_menu_icon_color", "colors")).toBe("same");

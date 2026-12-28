@@ -1,6 +1,10 @@
 import { resolveEditorColors } from "@/components/project/autoColorRecommendations";
 import { withThemeColorAlpha } from "@/lib/theme/color";
 import { resolvePlatformPreviewColor } from "@/lib/theme/project/platformColor";
+import { inheritAndroidSectionTitle, predatesIosSectionTitle } from "@/lib/theme/project/iosSectionTitle";
+import { isDescriptionPickedByUser } from "@/lib/theme/project/legacyOverrides";
+import { isRoleDraftReadEnabled } from "@/lib/theme/role/persistence";
+import { projectDraftToPlatform } from "@/lib/theme/role/projection";
 import type { EditorAutosaveDraft } from "@/lib/theme/project/autosaveDraft";
 import { getResolvedAssetUrl, getResolvedColor, getSelectedCandidate, getSelectedUpload } from "@/lib/theme/project/state";
 import { acquireSharedImageUrl, releaseSharedImageUrl } from "@/lib/theme/preview/sharedImageCache";
@@ -13,11 +17,15 @@ import type { UserTemplateRecord } from "@/lib/theme/userTemplates";
 /** 내 템플릿·최근 작업·AI 이력을 갤러리 모달이 그리는 값으로 바꾼다. */
 
 /** 저장하지 않는 미리보기용 레코드. 최상위에 `themeMode`가 없는 내 템플릿은 `roleDraft`에서 읽는다. */
-export type PreviewRecord = UserTemplateRecord & { themeMode?: ThemeMode; /** 저장본이 아니라 방금 조립한 AI 결과다. */ isFreshResult?: boolean };
+export type PreviewRecord = UserTemplateRecord & { themeMode?: ThemeMode; /** 저장본이 아니라 방금 조립한 AI 결과다. */ isFreshResult?: boolean; /** 상태 메시지 색을 사용자가 정했는가. 없으면 그렇다. */ keepsPickedDescription?: boolean };
 
 /** 저장된 색 대신 편집기가 보여 줄 색을 담은 사본. 이미지를 복원한 뒤에 부른다(자동 색상이 이미지에서 나온다). */
 export async function withEditorColors(record: PreviewRecord): Promise<PreviewRecord> {
-  return { ...record, ...await resolveEditorColors({ ...record, themeMode: record.themeMode ?? record.roleDraft?.themeMode }) };
+  // 섹션 제목 슬롯이 없던 iOS 저장본이라도 정본에 Android 색이 있으면 편집기는 그 색으로 연다(`readRoleDraftFromRecord`).
+  const stored = record.platform === "ios" && record.roleDraft && isRoleDraftReadEnabled() && predatesIosSectionTitle(record)
+    ? inheritAndroidSectionTitle(record, projectDraftToPlatform(record.roleDraft, "android").draft)
+    : record;
+  return { ...record, ...await resolveEditorColors({ ...stored, keepsPickedDescription: record.keepsPickedDescription ?? true, themeMode: record.themeMode ?? record.roleDraft?.themeMode }) };
 }
 
 export function createUserTemplatePreviewUrls(record: UserTemplateRecord) {
@@ -62,6 +70,8 @@ export function autosaveToUserTemplateRecord(record: EditorAutosaveDraft): Previ
     bubbleDesigns: record.draft.bubbleDesigns,
     bubbleDecorationSources: record.draft.bubbleDecorationSources,
     themeMode: record.draft.themeMode ?? record.roleDraft?.themeMode,
+    ...(record.roleDraft ? { roleDraft: record.roleDraft } : {}),
+    keepsPickedDescription: isDescriptionPickedByUser({ mode: record.mode, fromSystemTemplate: Boolean(record.source.activeSystemTemplate && !record.source.activeUserTemplate), setBy: record.draft.setBy }),
   };
 }
 

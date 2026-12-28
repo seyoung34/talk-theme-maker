@@ -4,7 +4,12 @@ export type ThemeMode = "light" | "dark";
 export const darkThemeSurface = "#181A20";
 
 export type DarkColorSurfaces = {
-  main: string; header: string; tab: string; chat: string; input: string; passcode: string; accent: string;
+  main: string;
+  /** 칩 줄 색(`main_header_color`). 맨 위 제목 글자는 여기가 아니라 `top`에 놓인다. */
+  header: string;
+  /** 맨 위 제목 영역에 실제로 보이는 색. 배경 이미지 상단이고, 이미지가 없으면 메인 배경이다. */
+  top: string;
+  tab: string; chat: string; input: string; passcode: string; accent: string;
   meBubble?: string; youBubble?: string;
 };
 
@@ -20,7 +25,7 @@ export function darkRoleColor(role: string, s: DarkColorSurfaces): string {
     case "chat_background_color": return s.chat;
     case "chat_input_background_color": return s.input;
     case "passcode_background_color": return s.passcode;
-    case "main_header_foreground_color": return readableThemeForeground(s.header);
+    case "main_header_foreground_color": return readableThemeForeground(s.top);
     case "tab_text_color": return readableThemeForeground(s.tab);
     case "main_description_color": case "main_description_pressed_color":
     case "tab_paragraph_color": case "tab_paragraph_pressed_color": return mutedThemeForeground(s.main);

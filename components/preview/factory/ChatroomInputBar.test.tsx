@@ -13,7 +13,7 @@ describe.each(["ios", "android"] as const)("input bar on %s", (platform) => {
     } as unknown as ComponentProps<typeof ChatroomInputBarV2>;
     const { container } = render(<ChatroomInputBarV2 {...props} />);
     const { getByLabelText } = within(container);
-    expect(container.querySelector(".chatroom-inputbar__pill")).toHaveStyle({ backgroundColor: "rgba(136, 170, 204, 0.78)" });
+    expect(container.querySelector(".chatroom-inputbar__pill")).toHaveStyle({ backgroundColor: platform === "ios" ? "rgba(255, 255, 255, 0.16)" : "rgba(136, 170, 204, 0.78)" });
     expect(container.querySelector(".lucide-plus")).toHaveAttribute("stroke-width", "2.2");
     expect(container.querySelector(".lucide-smile")).toHaveAttribute("stroke-width", "2.1");
     const hash = container.querySelector(".lucide-hash")!;

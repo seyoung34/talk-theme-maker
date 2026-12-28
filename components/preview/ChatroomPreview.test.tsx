@@ -26,7 +26,7 @@ describe("ChatroomPreview adapter", () => {
     render(<ChatroomPreview {...props} />);
     expect(factory.mock.lastCall?.[0].analysis.resources).toEqual(props.analysis.resources);
     expect(factory.mock.lastCall?.[0].iosInputBarAppearance).toBe(true);
-    expect(screen.getByTestId("pill").parentElement?.style.getPropertyValue("--chat-input-color")).toBe("rgba(255, 255, 255, 0.78)");
+    expect(screen.getByTestId("pill").parentElement?.style.getPropertyValue("--chat-input-color")).toBe(platform === "ios" ? "rgba(255, 255, 255, 0.16)" : "rgba(255, 255, 255, 0.78)");
     fireEvent.click(screen.getByLabelText("이전 화면"));
     expect(onBack).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByTestId("pill"));

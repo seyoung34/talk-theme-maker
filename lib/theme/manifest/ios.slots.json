@@ -47,7 +47,7 @@
     "kind": "color",
     "label": "헤더 제목·아이콘 색상",
     "required": true,
-    "note": "친구·채팅·더보기 화면 상단의 제목과 아이콘 색상입니다. 배경과 충분히 구분되는 색을 선택하세요.",
+    "note": "채팅 탭 제목과 선택되지 않은 상단 칩의 글자색입니다. 칩 배경은 밝은 회색으로 고정됩니다.",
     "visibleInSections": [
       "tabs"
     ],
@@ -67,7 +67,7 @@
     "kind": "color",
     "label": "이름 색상",
     "required": true,
-    "note": "친구와 채팅 목록의 이름에 적용되는 색상입니다. 배경 위에서 또렷하게 보이는지 확인하세요.",
+    "note": "이름과 상단 아이콘, 선물하기 글자에 함께 쓰입니다. 배경 위에서 또렷하게 보이는지 확인하세요.",
     "defaultColor": {
       "basic": "#111111"
     },
@@ -108,6 +108,23 @@
     },
     "cssSelector": "MainViewStyle-Primary",
     "cssProperty": "-ios-description-text-color"
+  },
+  {
+    "id": "ios-main-section-title-color",
+    "platform": "ios",
+    "role": "main_section_title_color",
+    "section": "main",
+    "group": "list",
+    "screen": "friends",
+    "kind": "color",
+    "label": "섹션 제목 색상",
+    "required": false,
+    "note": "친구 목록의 섹션 제목과 그룹 이름에 적용되는 색상입니다. 배경 위에서 또렷하게 읽혀야 합니다.",
+    "defaultColor": {
+      "basic": "#111111"
+    },
+    "cssSelector": "SectionTitleStyle-Main",
+    "cssProperty": "-ios-text-color"
   },
   {
     "id": "ios-tab-paragraph-color",
@@ -206,9 +223,9 @@
     "group": "list",
     "screen": "friends",
     "kind": "color",
-    "label": "섹션 구분선 투명도",
+    "label": "목록 구분선 투명도",
     "required": false,
-    "note": "섹션 구분선의 투명도입니다. 0은 투명하고 1은 불투명하므로 화면이 답답해 보이지 않게 조절하세요.",
+    "note": "목록 구분선의 투명도입니다. 0은 투명하고 1은 불투명하므로 화면이 답답해 보이지 않게 조절하세요.",
     "optionLevel": "advanced",
     "defaultColor": {
       "basic": "0.18"
@@ -299,7 +316,8 @@
     "kind": "color",
     "label": "상단 탭 텍스트 색상",
     "required": false,
-    "note": "상단의 탭형 텍스트에 적용되는 기본 색상입니다. 선택된 텍스트보다 한 단계 약하게 보이도록 설정하세요.",
+    "note": "상단의 탭형 텍스트에 적용되는 기본 색상입니다. 현재 확인한 친구·채팅 화면의 상단 칩에는 적용되지 않습니다.",
+    "optionLevel": "advanced",
     "defaultColor": {
       "basic": "#5c6066"
     },
@@ -875,7 +893,7 @@
     "kind": "color",
     "label": "입력바 배경",
     "required": true,
-    "note": "채팅방 하단 입력 영역의 배경색입니다. 입력 버튼과 전송 버튼이 또렷하게 보여야 합니다.",
+    "note": "입력바는 반투명으로 표시되어 이 색이 직접 보이지 않을 수 있습니다. 입력 글자와 버튼 자동색의 기준입니다.",
     "defaultColor": {
       "basic": "#ffffff"
     },
@@ -892,7 +910,7 @@
     "kind": "color",
     "label": "입력 텍스트 색상",
     "required": false,
-    "note": "채팅 입력 영역의 버튼 텍스트에 적용되는 색상입니다. 입력 영역 배경과 충분히 구분되어야 합니다.",
+    "note": "입력창 안내 글자색입니다. 입력바 뒤로 비치는 채팅방 배경 위에서 읽을 수 있어야 합니다.",
     "defaultColor": {
       "basic": "#111111"
     },
@@ -909,7 +927,7 @@
     "kind": "color",
     "label": "메뉴 버튼 아이콘 색상",
     "required": false,
-    "note": "첨부와 메뉴 버튼의 기본 아이콘 색상입니다. 입력 영역 배경 위에서 선명하게 보이는지 확인하세요.",
+    "note": "입력바의 +, 이모티콘, # 아이콘 색상입니다. 입력바 뒤로 비치는 채팅방 배경 위에서 선명하게 보이는지 확인하세요.",
     "defaultColor": {
       "basic": "#5c6066"
     },
@@ -1047,7 +1065,7 @@
     "group": "elements",
     "screen": "more",
     "kind": "color",
-    "label": "메시지 알림 이름",
+    "label": "메시지 알림 이름 색상",
     "required": false,
     "note": "메시지 알림 배너의 발신자 이름 색상입니다.",
     "optionLevel": "advanced",
@@ -1085,7 +1103,7 @@
     "kind": "color",
     "label": "전달 완료 배너 배경 색상",
     "required": false,
-    "note": "전달완료 배너의 배경색입니다.",
+    "note": "전달 완료 배너의 배경색입니다.",
     "optionLevel": "advanced",
     "defaultColor": {
       "basic": "#FFFFFF"
@@ -1101,9 +1119,9 @@
     "group": "elements",
     "screen": "more",
     "kind": "color",
-    "label": "전달완료 이름",
+    "label": "전달 완료 이름 색상",
     "required": false,
-    "note": "전달완료 배너의 대상 이름 색상입니다.",
+    "note": "전달 완료 배너의 대상 이름 색상입니다.",
     "optionLevel": "advanced",
     "defaultColor": {
       "basic": "#111111"
@@ -1121,7 +1139,7 @@
     "kind": "color",
     "label": "전달 완료 안내 텍스트 색상",
     "required": false,
-    "note": "전달완료 배너의 안내 메시지 색상입니다.",
+    "note": "전달 완료 배너의 안내 메시지 색상입니다.",
     "optionLevel": "advanced",
     "defaultColor": {
       "basic": "#5C6066"

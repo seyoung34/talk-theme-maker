@@ -21,7 +21,7 @@ type PlatformIndex = {
 };
 
 /**
- * 슬롯 ID를 규칙(`플랫폼-kebab(role)`)으로 추정하지 않는다. 168개 중 59개가 규칙과 다르다.
+ * 슬롯 ID를 규칙(`플랫폼-kebab(role)`)으로 추정하지 않는다. 169개 중 59개가 규칙과 다르다.
  * 매니페스트에서 읽은 슬롯 목록으로만 표를 만든다. 한 플랫폼 안에서 role은 슬롯과 1:1이다.
  */
 function buildIndex(platform: ThemePlatform): PlatformIndex {
