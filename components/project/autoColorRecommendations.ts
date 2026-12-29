@@ -2,15 +2,17 @@ import { findBestFile, getThemeFileSourceName } from "@/components/preview/previ
 import { slotEditFromRole } from "@/components/project/projectImporterHelpers";
 import { autoMainPaletteCandidateId, buildBubbleTextRecommendations, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
 import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
-import { extractThemeImagePalette, type BubbleTextSource, type ImageColorPalette } from "@/lib/theme/colorPalette";
+import type { BubbleTextSource, ImageColorPalette } from "@/lib/theme/colorPalette";
+import { readThemeImagePalette } from "@/components/project/themeImagePalette";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { normalizeLegacyColorOverrides } from "@/lib/theme/project/legacyOverrides";
-import { getInheritedColorSourceSlot, getResolvedColor, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
+import { getInheritedColorSourceSlot, getResolvedColor, getSelectedUpload, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
 import type { ThemeProjectFile } from "@/lib/theme/project/types";
 import type { UserTemplateBubbleEdits } from "@/lib/theme/userTemplates";
 import { getThemeSlots, getThemeTemplate, type ThemeAssetSlot, type ThemeTemplate, type ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeMode } from "@/lib/theme/themeMode";
 import type { ThemePlatform, ThemeResourceRole } from "@/lib/theme/types";
+import type { CanonicalRole } from "@/lib/theme/role/registry";
 
 /** 다크에서 사용자가 직접 정했으면 파생 슬롯의 입력이 되는 표면색. */
 const darkFixedColorRoles = ["main_header_color", "tab_background", "chat_input_background_color", "passcode_background_color", "feature_primary_color"];
@@ -25,6 +27,7 @@ type AutoColorValues = {
   themeMode?: ThemeMode;
   /** AI 결과가 준 배색 재료(`ThemeDraft.colorSeeds`). */
   colorSeeds?: ThemeColorSeeds;
+  setBy?: Partial<Record<CanonicalRole, "auto" | "operator">>;
 };
 
 export type AutoColorPalettes = {
@@ -114,10 +117,13 @@ type StoredThemeColors = {
   colorSeeds?: ThemeColorSeeds;
   /** 저장한 말풍선 조정값. 글자 자리를 편집기와 같게 읽는다. */
   bubbleEdits?: Partial<UserTemplateBubbleEdits>;
+  setBy?: Partial<Record<CanonicalRole, "auto" | "operator">>;
   /** 방금 조립한 AI 결과. 편집기도 옛 저장본 정리를 거치지 않고 그대로 연다. */
   isFreshResult?: boolean;
   /** 상태 메시지 색을 사용자가 정한 저장본. 편집기가 열 때와 같은 값을 넘긴다(`normalizeLegacyColorOverrides`). */
   keepsPickedDescription?: boolean;
+  /** 내보내기에서 분석 실패 시 마지막 확정 색을 보존한다. */
+  keepColorsOnPaletteError?: boolean;
 };
 
 /** 다크의 배경색은 자기 결과를 다시 입력으로 받는다. 편집기 effect가 멈추는 지점까지 같은 계산을 되풀이한다. */
@@ -137,7 +143,7 @@ export function bubbleTextSource(file: ThemeProjectFile | undefined, platform: T
  * 밝은 AI 결과는 엔진이 준 색(강조색 등)이 `colors`에 남은 채 선택은 자동이라, 갤러리에서만 제목·설명이 그 색으로 보였다.
  * 옛 슬롯 id도 편집기와 같은 함수로 승격한다. 입력은 바꾸지 않는다.
  */
-export async function resolveEditorColors({ platform, templateId, uploads, themeMode, colorSeeds, isFreshResult, keepsPickedDescription, bubbleEdits, ...stored }: StoredThemeColors): Promise<{ colors: SlotColors; candidateSelections: SlotCandidateSelections }> {
+export async function resolveEditorColors({ platform, templateId, uploads, themeMode, colorSeeds, isFreshResult, keepsPickedDescription, bubbleEdits, setBy, keepColorsOnPaletteError, ...stored }: StoredThemeColors): Promise<{ colors: SlotColors; candidateSelections: SlotCandidateSelections }> {
   const slots = getThemeSlots(platform);
   const template = getThemeTemplate(templateId);
   const normalized = isFreshResult ? { colors: stored.colors, candidateSelections: stored.candidateSelections } : normalizeLegacyColorOverrides(platform, stored.colors, stored.candidateSelections, { templateId, template, slots, keepsPickedDescription });
@@ -145,7 +151,7 @@ export async function resolveEditorColors({ platform, templateId, uploads, theme
   if (!slots.some((slot) => slot.autoColorRecipe && candidateSelections[slot.id] === autoMainPaletteCandidateId)) return normalized;
 
   const analysis = createThemeProjectAnalysis(template, platform, slots, uploads, normalized.colors, candidateSelections);
-  const values = { slots, template, templateId, candidateSelections, themeMode, colorSeeds };
+  const values = { slots, template, templateId, candidateSelections, themeMode, colorSeeds, setBy };
   const files = {
     main: findBestFile(analysis, "main_background"),
     chat: findBestFile(analysis, "chat_background"),
@@ -153,16 +159,24 @@ export async function resolveEditorColors({ platform, templateId, uploads, theme
     bubbleMe: findBestFile(analysis, "bubble_me_1"),
     bubbleYou: findBestFile(analysis, "bubble_you_1"),
   };
+  if (keepColorsOnPaletteError) {
+    const roles = ["main_background", "chat_background", "passcode_background", "bubble_me_1", "bubble_you_1"] as const;
+    if (roles.some(role => {
+      const selected = getSelectedUpload(slots.find(slot => slot.role === role), uploads, candidateSelections, slots);
+      return selected?.catalog && !selected.file && !selected.catalog.previewUrl;
+    })) return normalized;
+  }
   try {
-    const [main, chat, passcode] = await Promise.all([readPalette(files.main), readPalette(files.chat), readPalette(files.passcode)]);
-    const bubbleSurface = chat?.average ?? resolveAutoColorBackgrounds({ ...values, colors: normalized.colors }).chat;
-    const [bubbleMe, bubbleYou] = await Promise.all([
-      readPalette(files.bubbleMe, bubbleSurface, bubbleTextSource(files.bubbleMe, platform, "bubble_me_1", slots, bubbleEdits)),
-      readPalette(files.bubbleYou, bubbleSurface, bubbleTextSource(files.bubbleYou, platform, "bubble_you_1", slots, bubbleEdits)),
-    ]);
-    const palettes: AutoColorPalettes = { mainActive: Boolean(files.main), main, chatActive: Boolean(files.chat), chat, passcodeActive: Boolean(files.passcode), passcode, bubbleMe, bubbleYou };
+    const read = (source: ThemeProjectFile | undefined, backgroundColor?: string, bubble?: BubbleTextSource) => readPalette(source, backgroundColor, bubble, keepColorsOnPaletteError);
+    const [main, chat, passcode] = await Promise.all([read(files.main), read(files.chat), read(files.passcode)]);
     let { colors } = normalized;
     for (let pass = 0; pass < maxAutoColorPasses; pass += 1) {
+      const bubbleSurface = chat?.average ?? resolveAutoColorBackgrounds({ ...values, colors }).chat;
+      const [bubbleMe, bubbleYou] = await Promise.all([
+        read(files.bubbleMe, bubbleSurface, bubbleTextSource(files.bubbleMe, platform, "bubble_me_1", slots, bubbleEdits)),
+        read(files.bubbleYou, bubbleSurface, bubbleTextSource(files.bubbleYou, platform, "bubble_you_1", slots, bubbleEdits)),
+      ]);
+      const palettes: AutoColorPalettes = { mainActive: Boolean(files.main), main, chatActive: Boolean(files.chat), chat, passcodeActive: Boolean(files.passcode), passcode, bubbleMe, bubbleYou };
       const next = applyAutoColorRecommendations(slots, colors, candidateSelections, buildAutoColorRecommendations({ ...values, colors }, palettes));
       if (next === colors) break;
       colors = next;
@@ -175,18 +189,8 @@ export async function resolveEditorColors({ platform, templateId, uploads, theme
   }
 }
 
-/** 카드를 구운 뒤 모달을 열 때 같은 파일을 다시 디코딩하지 않는다. */
-const palettesByFile = new WeakMap<File, Map<string, Promise<ImageColorPalette | null>>>();
-
-async function readPalette(source: ThemeProjectFile | undefined, backgroundColor?: string, bubble?: BubbleTextSource): Promise<ImageColorPalette | null> {
+async function readPalette(source: ThemeProjectFile | undefined, backgroundColor?: string, bubble?: BubbleTextSource, keepColorsOnError?: boolean): Promise<ImageColorPalette | null> {
   if (!source) return null;
-  const extract = () => extractThemeImagePalette(source, { ...(backgroundColor ? { backgroundColor } : {}), ...(bubble ? { bubble } : {}) });
-  if (!source.file) return extract();
-  const key = `${backgroundColor ?? ""}|${bubble ? JSON.stringify(bubble) : ""}`;
-  const cached = palettesByFile.get(source.file) ?? new Map<string, Promise<ImageColorPalette | null>>();
-  palettesByFile.set(source.file, cached);
-  // 받아 둔 파일을 분석하지 못하는 것은 편집기에서도 같다. 편집기처럼 이미지 없이 계산한다.
-  const palette = cached.get(key) ?? extract().catch(() => null);
-  cached.set(key, palette);
-  return palette;
+  const palette = readThemeImagePalette(source, backgroundColor, bubble);
+  return keepColorsOnError ? palette : palette.catch(() => null);
 }

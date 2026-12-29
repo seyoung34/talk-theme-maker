@@ -8,10 +8,12 @@ const palettes: Record<string, string> = { main_background: "#DBEAF2", chat_back
 const extractThemeImagePalette = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/theme/colorPalette", () => ({ extractThemeImagePalette }));
 
-import { resolveEditorColors } from "@/components/project/autoColorRecommendations";
+import { applyAutoColorRecommendations, resolveEditorColors } from "@/components/project/autoColorRecommendations";
 import { useProjectAutoColors } from "@/components/project/hooks/useProjectAutoColors";
 import { createRecordPreviewVisual, emptyPreviewRecord, withEditorColors, type PreviewRecord } from "@/components/template/userTemplateVisual";
-import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { autoMainPaletteCandidateId, autoToneCandidateId } from "@/lib/theme/autoColor";
+import { applyDraftCommand } from "@/lib/theme/project/draftCommands";
+import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { assembleEngineResultForEditor } from "@/lib/theme/engineResult/applyToEditor";
 import { loadFixtureEngineResult } from "@/lib/theme/engineResult/client";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
@@ -87,6 +89,28 @@ describe.each(["android", "ios"] as const)("갤러리 미리보기 색 (%s)", (p
     const record = { ...emptyPreviewRecord(platform), colors: { [id]: "#D6336C" }, candidateSelections: { [id]: `${id}:base` } };
     expect(createRecordPreviewVisual(await withEditorColors(record)).titleColor.toUpperCase()).toBe("#D6336C");
   });
+  it("자동 선택한 색은 operator 이력과 관계없이 계속 갱신하며 직접 고른 색은 유지한다", () => {
+    const id = slotId(platform, "main_title_color");
+    const slots = getThemeSlots(platform);
+    const ctx = { slots, templateId: "basic" as const, template, platform, now: 1 };
+    const base = createEmptyThemeDraft();
+    const linked = applyDraftCommand(base, { type: "apply-auto-colors", values: { [id]: "#111111" } }, ctx).draft;
+    const selected = applyDraftCommand(base, { type: "select-candidate", slotId: id, candidateId: autoMainPaletteCandidateId }, ctx).draft;
+    for (const draft of [linked, selected]) {
+      expect(draft.setBy?.main_title_color).toBe("operator");
+      expect(applyAutoColorRecommendations(slots, draft.colors, draft.candidateSelections, { [id]: "#EEEEEE" })[id]).toBe("#EEEEEE");
+    }
+    const pinned = applyDraftCommand(linked, { type: "set-color", slotId: id, value: "#D6336C" }, ctx).draft;
+    expect(applyAutoColorRecommendations(slots, pinned.colors, pinned.candidateSelections, { [id]: "#EEEEEE" })[id]).toBe("#D6336C");
+    expect(applyAutoColorRecommendations(slots, { [id]: "#123456" }, { [id]: autoToneCandidateId }, { [id]: "#EEEEEE" })[id]).toBe("#123456");
+  });
+  it("다크 배경 자동 색 계산은 operator 이력과 무관하다", async () => {
+    const background = slotId(platform, "main_background_color");
+    const record = { ...emptyPreviewRecord(platform), themeMode: "dark" as const, colors: { [background]: "#123456" }, candidateSelections: { [background]: autoMainPaletteCandidateId }, isFreshResult: true };
+    const normal = await resolveEditorColors(record);
+    const touched = await resolveEditorColors({ ...record, setBy: { main_background_color: "operator" } });
+    expect(touched).toEqual(normal);
+  });
 });
 
 describe("iOS 섹션 제목 슬롯이 없던 저장본", () => {
@@ -116,14 +140,16 @@ describe("iOS 섹션 제목 슬롯이 없던 저장본", () => {
   });
 });
 
-it("받지 못한 원격 이미지가 있으면 저장된 색을 바꾸지 않는다", async () => {
+it("받지 못한 원격 이미지는 편집기와 같은 폴백 색을 쓴다", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   extractThemeImagePalette.mockRejectedValue(new Error("offline"));
   const image = slotId("android", "main_background");
   const title = slotId("android", "main_title_color");
   const uploads = { [image]: [{ id: "bg", catalog: { assetId: "a", previewUrl: "https://signed/bg.png" }, source: "catalog" }] } as never;
-  const { colors } = await resolveEditorColors({ ...emptyPreviewRecord("android"), uploads, colors: { [title]: "#123456" }, candidateSelections: { [image]: "bg" } });
-  expect(colors[title]).toBe("#123456");
+  const stored = { ...emptyPreviewRecord("android"), uploads, colors: { [title]: "#123456" }, candidateSelections: { [image]: "bg" } };
+  const resolved = await resolveEditorColors(stored);
+  const editor = await editorColors({ ...stored, colors: resolved.colors, candidateSelections: resolved.candidateSelections });
+  expect(resolved.colors).toEqual(editor);
 });
 
 it("iOS 헤더에는 배경을 칠하지 않는다", () => {

@@ -65,6 +65,7 @@ import { useLatestCallback } from "@/components/project/hooks/useLatestCallback"
 import { useMaterializationTracker } from "@/components/project/hooks/useMaterializationTracker";
 import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAssetUploads";
 import { useProjectAutoColors } from "@/components/project/hooks/useProjectAutoColors";
+import { useRevisionColorNotice } from "@/components/project/hooks/useRevisionColorNotice";
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
 import { useSelectedSlotHydration } from "@/components/project/hooks/useSelectedSlotHydration";
@@ -144,6 +145,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [mobileSheetDragging, setMobileSheetDragging] = useState(false);
   const mobilePreviewAreaRef = useRef<HTMLDivElement | null>(null);
   const [liveBubblePreview, setLiveBubblePreview] = useState<{ role: ThemeResourceRole; edit: BubbleEditState } | null>(null);
+  const runWithUndo = useDraftUndo({ getDraft, replaceDraft, setNotice, undoRef, clearAutoColorUndo, announce, onRestored: () => setLiveBubblePreview(null) });
   const loadReady = initialLoadState.status === "ready";
   const revalidateCatalogSelections = useCatalogSelectionValidation({ enabled: !isAdminMode && loadReady, platform, uploads, getDraft, apply: applyDeniedCatalogSelections, onDenied: noticeDeniedCatalogSelections });
   const viewportMode = useViewportMode();
@@ -264,7 +266,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     blockWhileMaterializationPending,
   });
   const { analysis, previewProps } = useEditorPreviewModel({ activeTemplate, templateId, platform, slots, authoringSlots, adminCompatibilitySlots, draft, liveBubblePreview, aiPreview, nav, showPlatformToggle, passcodeMode, setPasscodeMode, showSelectionOutline: previewOutline });
-  const autoColors = useProjectAutoColors({ activeTemplate, analysis, candidateSelections, colors, platform, setCandidateSelections, setColors, slots, templateId, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch } });
+  const autoColors = useProjectAutoColors({ activeTemplate, analysis, candidateSelections, colors, platform, setCandidateSelections, setColors, slots, templateId, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, draftSnapshot: draft, getDraft, bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch } });
   // 잠금화면도 함께 센다. 훅 안의 기록 effect는 이미 넷을 다 기다리는데 여기만 셋이면, 분석이
   // 끝나기 전에 벌크 버튼이 눌려 옛 값이 저장되고 곧바로 effect가 덮어쓴다.
   const autoColorPending = autoColors.mainPalettePending || autoColors.chatPalettePending || autoColors.bubblePalettePending || autoColors.passcodePalettePending;
@@ -288,6 +290,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const { adminAssetsWithPreview } = adminAssets;
   const persistence = useTemplatePersistence({
     getAiJobId: () => aiProjectRef.current?.jobId ?? activeUserTemplate?.aiJobId,
+    getAiProject: () => aiProjectRef.current,
     activeSystemTemplate,
     activeUserTemplate,
     getDraft,
@@ -342,10 +345,12 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
   // AI 적용은 초안을 통째로 바꾼다. 그 전에 띄운 실행 취소가 새 초안에 옛 값을 섞지 않게 만료시킨다.
   const replaceDraftFromAi = useCallback((next: ThemeDraft) => { clearAutoColorUndo(); replaceDraft(next); }, [clearAutoColorUndo, replaceDraft]);
+  const onRevisionApplied = useRevisionColorNotice({ platform, templateId, template: activeTemplate, slots, draft, getDraft, replaceDraft, runWithUndo, setNotice, scope: `${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}` });
   const aiResultApply = useAiResultApply({
     staged,
     aiProject,
     onAiProjectChange: changeAiProject,
+    onRevisionApplied,
     roleDraftEnabled,
     platform,
     templateId,
@@ -523,7 +528,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
   // 초안 변경 규칙은 `lib/theme/project/draftCommands`가 가진다. 여기서는 명령 하나를 부르고, 결과의 사실(`effects`)에 UI가 반응한다.
   const commandContext = (): DraftCommandContext => ({ slots, templateId, template: activeTemplate, platform, now: Date.now() });
-  const runWithUndo = useDraftUndo({ getDraft, replaceDraft, setNotice, undoRef, clearAutoColorUndo, announce, onRestored: () => setLiveBubblePreview(null) });
   const autoColorActions = useAutoColorActions({
     slots,
     templateId,

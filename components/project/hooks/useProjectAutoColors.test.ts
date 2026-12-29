@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { shouldReleaseAutoBackgroundLink, useProjectAutoColors } from "@/components/project/hooks/useProjectAutoColors";
 import { autoMainPaletteCandidateId, getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemePlatform } from "@/lib/theme/types";
+import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 
 const extractThemeImagePalette = vi.fn(async () => ({
   average: "#111111",
@@ -32,6 +33,14 @@ vi.mock("@/lib/theme/colorPalette", async () => {
  * 이유가 없다. 그 반대로 실제 소스가 바뀌면 다시 돌아야 한다.
  */
 describe("useProjectAutoColors - 배경 이미지 팔레트 추출", () => {
+  it("does not apply render-time recommendations after the draft has already changed", () => {
+    const previous = createEmptyThemeDraft();
+    const current = { ...previous, themeMode: "dark" as const };
+    const setColors = vi.fn();
+    const template = getThemeTemplate("basic");
+    renderHook(() => useProjectAutoColors({ activeTemplate: template, analysis: { files: [], resources: [], diagnostics: [], summary: {} as ThemeProjectAnalysis["summary"] }, candidateSelections: previous.candidateSelections, colors: previous.colors, platform: "android", setCandidateSelections: vi.fn(), setColors, slots: getThemeSlots("android"), templateId: "basic", draftSnapshot: previous, getDraft: () => current }));
+    expect(setColors).not.toHaveBeenCalled();
+  });
   function buildAnalysis(file: ThemeProjectFile): ThemeProjectAnalysis {
     return {
       summary: {} as ThemeProjectAnalysis["summary"],
@@ -121,6 +130,19 @@ describe("useProjectAutoColors - 배경 이미지 팔레트 추출", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(extractThemeImagePalette).toHaveBeenCalledTimes(1);
+  });
+
+  it("같은 메타데이터의 다른 파일로 교체하면 늦게 완료된 이전 분석을 버린다", async () => {
+    let finishOld!: (value: { average: string; top: string; bottom: string; accent: string }) => void;
+    const oldResult = new Promise<{ average: string; top: string; bottom: string; accent: string }>(resolve => { finishOld = resolve; });
+    extractThemeImagePalette.mockReset().mockImplementationOnce(() => oldResult).mockResolvedValueOnce({ average: "#EEEEEE", top: "#EEEEEE", bottom: "#EEEEEE", accent: "#EEEEEE" });
+    const makeFile = (contents: string) => ({ path: "main_background/img.png", name: "img.png", size: 1, file: new File([contents], "img.png", { lastModified: 1 }) });
+    const { result, rerender } = renderWithAnalysis(buildAnalysis(makeFile("a")));
+    await vi.waitFor(() => expect(extractThemeImagePalette).toHaveBeenCalledTimes(1));
+    rerender({ analysis: buildAnalysis(makeFile("b")) });
+    await vi.waitFor(() => expect(result.current.activeImageColorPalette?.average).toBe("#EEEEEE"));
+    await act(async () => { finishOld({ average: "#111111", top: "#111111", bottom: "#111111", accent: "#111111" }); await oldResult; });
+    expect(result.current.activeImageColorPalette?.average).toBe("#EEEEEE");
   });
 });
 

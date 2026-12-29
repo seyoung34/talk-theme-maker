@@ -99,13 +99,16 @@ describe("useEditorBootstrap 시스템 템플릿 출처 복원", () => {
   it("restores linked AI panel separately and never replaces saved edits after hydration", async () => {
     const panel = { schema: 1, jobId: "engine", baseline: {}, appliedRevision: 1, appliedAt: new Date().toISOString() };
     takeTemplateStartPayload.mockReturnValue({ templateId: "basic", platform: "android", userTemplateId: "user-template:1" });
-    const record = { ...userTemplateRecord(), aiJobId: "engine", colors: { "android-main-background": "#123456" } };
+    const aiOrigin = { jobId: "engine", appliedManifestRevision: 2, baselineVersion: 1, baseline: { main_background: "saved" } };
+    const record = { ...userTemplateRecord(), aiJobId: "engine", aiOrigin, colors: { "android-main-background": "#123456" } };
     getUserTemplate.mockResolvedValue(record);
     restoreTemplateAiProject.mockResolvedValue({ project: panel, manifest: {}, files: new Map() });
     const onTemplateAiRestored = vi.fn();
     const options = { ...createOptions(), onTemplateAiRestored };
     renderHook(() => useEditorBootstrap(options as never));
     await waitFor(() => expect(onTemplateAiRestored).toHaveBeenCalledWith(record.id, panel));
+    expect(restoreTemplateAiProject).toHaveBeenCalledWith("engine", "android", "basic", expect.objectContaining({ aiOrigin }));
+    expect(options.onRestored.mock.calls.at(-1)?.[0].activeUserTemplate.aiOrigin).toEqual(aiOrigin);
     expect(options.onRestored).toHaveBeenCalledTimes(2);
     expect(options.onRestored.mock.calls.at(-1)?.[0].draft.colors).toEqual(expect.objectContaining(record.colors));
     expect(options.requestAutosaveDecision).not.toHaveBeenCalled();

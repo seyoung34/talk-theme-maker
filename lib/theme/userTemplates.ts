@@ -11,6 +11,7 @@ import { assertValidTemplateName } from "@/lib/theme/templateName";
 import { normalizeSourceSystemTemplateBundleId } from "@/lib/theme/templateOrigin";
 import { buildRoleDraftFields, buildRoleDraftFieldsFromState, needsSideRoleDraft, readRoleDraftFromRecord, userTemplateRecordToThemeDraft, type RoleDraftRecordFields, type WithSideRoleDraft } from "@/lib/theme/role/persistence";
 import { deleteRoleDraftSideRecords, readRoleDraftSideRecord, sideBinding, writeRoleDraftSideRecord } from "@/lib/theme/role/sideRecord";
+import { readAiOrigin, type AiOrigin } from "@/lib/theme/engineResult/aiOrigin";
 
 const storeName = themeDatabaseStores.userTemplates;
 
@@ -27,6 +28,7 @@ export type UserTemplateRecord = RoleDraftRecordFields & {
   id: string;
   /** Optional engine job link; legacy IndexedDB records omit this field. */
   aiJobId?: string;
+  aiOrigin?: AiOrigin;
   name: string;
   templateId: ThemeTemplateId;
   platform: ThemePlatform;
@@ -63,9 +65,12 @@ export async function saveUserTemplate(record: Omit<UserTemplateRecord, "id" | "
   // 같은 레코드를 열어 출처를 복원했다는 연결이 확인되지 않은 것이므로, 같은 id의 기존 레코드가 있어도
   // 이어받지 않고 null(출처 미기록)로 둔다. 잘못 승계하는 것보다 비워 두는 쪽이 안전하다.
   const sourceSystemTemplateBundleId = normalizeSourceSystemTemplateBundleId(record.sourceSystemTemplateBundleId);
+  const aiJobId = record.aiJobId ?? existing?.aiJobId;
+  const candidateOrigin = readAiOrigin(record.aiOrigin ?? existing?.aiOrigin);
   const next: UserTemplateRecord = {
     ...record,
-    aiJobId: record.aiJobId ?? existing?.aiJobId,
+    aiJobId,
+    aiOrigin: candidateOrigin?.jobId === aiJobId ? candidateOrigin : undefined,
     sourceSystemTemplateBundleId,
     name,
     id: record.id ?? `user-template:${now}`,
@@ -159,6 +164,7 @@ export function normalizeUserTemplateRecord(record: UserTemplateRecord): UserTem
     bubbleDecorationSources: normalizeDecorationSources(record.bubbleDecorationSources),
     // 필드가 없는 기존 레코드는 null(출처 미기록)로 읽는다. 다른 값으로 추정해 채우지 않는다.
     sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(record.sourceSystemTemplateBundleId),
+    aiOrigin: readAiOrigin(record.aiOrigin)?.jobId === record.aiJobId ? readAiOrigin(record.aiOrigin) : undefined,
   };
 }
 

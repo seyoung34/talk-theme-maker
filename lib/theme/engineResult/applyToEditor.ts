@@ -1,5 +1,5 @@
 import { fillDefaultSelections } from "@/lib/theme/role/editorState";
-import { changedRolesFromSlots, mergeRevisionIntoDraft, userModifiedRoles, type AiProjectState } from "./aiProject";
+import { changedRolesFromSlots, isProtectedColor, mergeRevisionIntoDraft, revisionGlobals, userModifiedRoles, type AiProjectState } from "./aiProject";
 import { isBubbleRole, type CanonicalRole } from "@/lib/theme/role/registry";
 import { projectDraftToPlatform, type RoleDraft, type UnmappedEntry } from "@/lib/theme/role/projection";
 import type { ThemeDraft } from "@/lib/theme/project/draft";
@@ -15,7 +15,7 @@ export type BubbleComposeFallback = {
 };
 
 export async function assembleEngineRevisionForEditor(rawManifest: unknown, files: ReadonlyMap<string, Blob>, options: AssembleEngineResultOptions & {
-  current: RoleDraft; ai: AiProjectState; changedSlotIds: readonly string[]; overwriteRoles: readonly CanonicalRole[];
+  current: RoleDraft; ai: AiProjectState; changedSlotIds: readonly string[]; overwriteRoles: readonly CanonicalRole[]; applyThemeMode?: boolean;
 }) {
   const assembled = await assembleEngineResultForEditor(rawManifest, files, options);
   if (!assembled.ok) return assembled;
@@ -27,9 +27,9 @@ export async function assembleEngineRevisionForEditor(rawManifest: unknown, file
     }
   }
   const modified = userModifiedRoles(options.current, options.ai);
-  const keptUserRoles = changedRoles.filter(r => modified.includes(r) && !options.overwriteRoles.includes(r));
+  const keptUserRoles = changedRoles.filter(r => !options.overwriteRoles.includes(r) && (isProtectedColor(options.current, r) || modified.includes(r)));
   const appliedRoles = changedRoles.filter(r => !keptUserRoles.includes(r) && !(assembled.summary.bubbleFallback && isBubbleRole(r)));
-  const roleDraft = mergeRevisionIntoDraft(options.current, assembled.roleDraft, appliedRoles);
+  const roleDraft = mergeRevisionIntoDraft(options.current, assembled.roleDraft, appliedRoles, { overwriteRoles: options.overwriteRoles, globals: revisionGlobals(assembled.roleDraft, appliedRoles, { applyThemeMode: options.applyThemeMode ?? true }) });
   return { ...assembled, incomingRoleDraft: assembled.roleDraft, roleDraft, platformView: projectDraftToPlatform(roleDraft, options.activePlatform).draft, changedRoles, keptUserRoles, appliedRoles };
 }
 

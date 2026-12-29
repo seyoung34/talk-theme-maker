@@ -66,6 +66,18 @@ beforeEach(() => {
 });
 
 describe("내 템플릿 저장은 getDraft의 최신 초안을 싣는다", () => {
+  it("saves the applied AI baseline rather than the edited draft", async () => {
+    const project = { schema: 1, jobId: "engine", appliedRevision: 3, appliedAt: "2026-01-01T00:00:00Z", baseline: { main_background: "original" }, applied: { background: "bg" } };
+    await save(createOptions({ getAiJobId: () => "engine", getAiProject: () => project }));
+    expect(saveUserTemplate).toHaveBeenCalledWith(expect.objectContaining({ aiOrigin: { jobId: "engine", appliedManifestRevision: 3, baselineVersion: 1, baseline: { main_background: "original" }, acceptedBackgroundId: "bg" } }));
+  });
+  it("keeps the saved origin when restoring is pending and never promotes an unverified legacy baseline", async () => {
+    const aiOrigin = { jobId: "engine", appliedManifestRevision: 2, baselineVersion: 1, baseline: { main_background: "original" } };
+    await save(createOptions({ getAiJobId: () => "engine", activeUserTemplate: { id: "one", name: "내 템플릿", createdAt: 1, aiOrigin } }));
+    expect(saveUserTemplate.mock.calls.at(-1)?.[0].aiOrigin).toEqual(aiOrigin);
+    await save(createOptions({ getAiJobId: () => "engine", getAiProject: () => ({ jobId: "engine", revisionDisabled: true, baseline: {} }) }));
+    expect(saveUserTemplate.mock.calls.at(-1)?.[0].aiOrigin).toBeUndefined();
+  });
   it("색·선택·말풍선·장식·디자인을 모두 getDraft에서 읽는다", async () => {
     const geometry = { stretch: { x: 1, y: 2 }, contentInsets: { top: 1, right: 2, bottom: 3, left: 4 } };
     const draft = {
