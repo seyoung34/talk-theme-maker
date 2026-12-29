@@ -1,5 +1,6 @@
 import { parseArgs, isDeepStrictEqual as equal } from "node:util";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { check, uuid, domain } from "./core.mjs";
@@ -176,7 +177,10 @@ export function backup(
   const dir = path.join(root, "talktheme-admin", "backups");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   check(idPattern.test(current.bundle.id));
-  const dest = path.join(dir, Date.now() + "-" + current.bundle.id + ".json");
+  const dest = path.join(
+    dir,
+    Date.now() + "-" + randomUUID() + "-" + current.bundle.id + ".json",
+  );
   writeFileSync(dest, JSON.stringify({ version: 1, ref, ...current }), {
     flag: "wx",
     mode: 0o600,
