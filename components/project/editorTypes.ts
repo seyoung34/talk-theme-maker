@@ -6,6 +6,7 @@ import type { ThemePlatform, ThemeSection, ThemeSlotGroup } from "@/lib/theme/ty
 import type { SystemTemplatePricingType, SystemTemplateStatus, SystemTemplateVisibility } from "@/lib/theme/systemTemplates";
 
 export type ProjectNotice = {
+  dismissLabel?: string;
   tone: "info" | "success" | "warning" | "error";
   message: string;
   /**

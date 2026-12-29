@@ -1,0 +1,97 @@
+// @vitest-environment happy-dom
+import { useState } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { HeaderNotice } from "@/components/project/HeaderNotice";
+import type { ProjectNotice } from "@/components/project/editorTypes";
+import { useRevisionColorNotice } from "./useRevisionColorNotice";
+import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { createEmptyRoleDraft, projectDraftToPlatform } from "@/lib/theme/role/projection";
+import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
+
+vi.mock("@/components/project/autoColorRecommendations", () => ({ resolveEditorColors: async (input: { colors: unknown; candidateSelections: unknown }) => ({ colors: input.colors, candidateSelections: input.candidateSelections }) }));
+
+it("offers to pin only the changed surrounding automatic colors", async () => {
+  const before = createEmptyRoleDraft();
+  before.colors.main_title_color = "#111111";
+  before.selections.main_title_color = autoMainPaletteCandidateId;
+  before.setBy = { main_title_color: "auto" };
+  const after = { ...before, colors: { ...before.colors, main_title_color: "#eeeeee", chat_background_color: "#abcdef" } };
+  let current = projectDraftToPlatform(after, "android").draft;
+  const slots = getThemeSlots("android");
+  const title = slots.find(slot => slot.role === "main_title_color")!;
+  const replaceDraft = vi.fn((next) => { current = next; });
+  function Harness() {
+    const [notice, setNotice] = useState<ProjectNotice | null>(null);
+    const onApplied = useRevisionColorNotice({ platform: "android", templateId: "basic", template: getThemeTemplate("basic"), slots, getDraft: () => current, replaceDraft, setNotice, scope: "test" });
+    return <><button onClick={() => onApplied(before, after, ["chat_background_color"])}>apply</button>{notice && <HeaderNotice notice={notice} onDismiss={() => setNotice(null)} />}</>;
+  }
+  render(<Harness />);
+  fireEvent.click(screen.getByText("apply"));
+  await screen.findByText("어울리는 주변 색도 함께 맞췄어요.");
+  expect(screen.getByRole("button", { name: "확인" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "선택한 곳만 변경" }));
+  await waitFor(() => expect(replaceDraft).toHaveBeenCalledOnce());
+  expect(current.colors[title.id]).toBe("#111111");
+  expect(current.candidateSelections[title.id]).not.toBe(autoMainPaletteCandidateId);
+  expect(current.setBy?.main_title_color).toBe("operator");
+  expect(screen.queryByText("어울리는 주변 색도 함께 맞췄어요.")).toBeNull();
+});
+
+it("does not announce unchanged surrounding colors", async () => {
+  const before = createEmptyRoleDraft();
+  let current = projectDraftToPlatform(before, "android").draft;
+  const slots = getThemeSlots("android");
+  const replaceDraft = vi.fn((next) => { current = next; });
+  function Harness() {
+    const [notice, setNotice] = useState<ProjectNotice | null>(null);
+    const onApplied = useRevisionColorNotice({ platform: "android", templateId: "basic", template: getThemeTemplate("basic"), slots, getDraft: () => current, replaceDraft, setNotice, scope: "test" });
+    return <><button onClick={() => onApplied(before, before, ["chat_background"])}>apply</button>{notice && <HeaderNotice notice={notice} onDismiss={() => setNotice(null)} />}</>;
+  }
+  render(<Harness />);
+  await act(async () => { fireEvent.click(screen.getByText("apply")); });
+  expect(screen.queryByText("어울리는 주변 색도 함께 맞췄어요.")).toBeNull();
+  expect(replaceDraft).not.toHaveBeenCalled();
+});
+
+it("confirmation keeps the automatically adjusted colors", async () => {
+  const before = createEmptyRoleDraft();
+  before.colors.main_title_color = "#111111";
+  before.selections.main_title_color = autoMainPaletteCandidateId;
+  const after = { ...before, colors: { ...before.colors, main_title_color: "#eeeeee" } };
+  const current = projectDraftToPlatform(after, "android").draft;
+  const slots = getThemeSlots("android");
+  const replaceDraft = vi.fn();
+  function Harness() {
+    const [notice, setNotice] = useState<ProjectNotice | null>(null);
+    const onApplied = useRevisionColorNotice({ platform: "android", templateId: "basic", template: getThemeTemplate("basic"), slots, getDraft: () => current, replaceDraft, setNotice, scope: "test" });
+    return <><button onClick={() => onApplied(before, after, ["chat_background"])}>apply</button>{notice && <HeaderNotice notice={notice} onDismiss={() => setNotice(null)} />}</>;
+  }
+  render(<Harness />);
+  fireEvent.click(screen.getByText("apply"));
+  await screen.findByText("어울리는 주변 색도 함께 맞췄어요.");
+  fireEvent.click(screen.getByRole("button", { name: "확인" }));
+  expect(replaceDraft).not.toHaveBeenCalled();
+  expect(screen.queryByText("어울리는 주변 색도 함께 맞췄어요.")).toBeNull();
+});
+
+it("does not restore over a later user edit", async () => {
+  const before = createEmptyRoleDraft();
+  before.colors.main_title_color = "#111111";
+  before.selections.main_title_color = autoMainPaletteCandidateId;
+  const after = { ...before, colors: { ...before.colors, main_title_color: "#eeeeee" } };
+  let current = projectDraftToPlatform(after, "android").draft;
+  const slots = getThemeSlots("android");
+  const replaceDraft = vi.fn();
+  function Harness() {
+    const [notice, setNotice] = useState<ProjectNotice | null>(null);
+    const onApplied = useRevisionColorNotice({ platform: "android", templateId: "basic", template: getThemeTemplate("basic"), slots, getDraft: () => current, replaceDraft, setNotice, scope: "test" });
+    return <><button onClick={() => onApplied(before, after, ["chat_background"])}>apply</button>{notice && <HeaderNotice notice={notice} onDismiss={() => setNotice(null)} />}</>;
+  }
+  render(<Harness />);
+  fireEvent.click(screen.getByText("apply"));
+  await screen.findByText("어울리는 주변 색도 함께 맞췄어요.");
+  current = { ...current, themeMode: "dark" };
+  fireEvent.click(screen.getByRole("button", { name: "선택한 곳만 변경" }));
+  expect(replaceDraft).not.toHaveBeenCalled();
+});

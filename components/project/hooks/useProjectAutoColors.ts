@@ -79,8 +79,8 @@ export function useProjectAutoColors({
   const passcodeBackgroundFile = useMemo(() => findBestFile(analysis, "passcode_background"), [analysis]);
   const mainBackgroundColorSlot = useMemo(() => slots.find((slot) => slot.role === "main_background_color"), [slots]);
   const autoColorValues = useMemo(
-    () => ({ slots, template: activeTemplate, templateId, colors, candidateSelections, themeMode, colorSeeds }),
-    [activeTemplate, candidateSelections, colorSeeds, colors, slots, templateId, themeMode],
+    () => ({ slots, template: activeTemplate, templateId, colors, candidateSelections, themeMode, colorSeeds, setBy: draftSnapshot?.setBy }),
+    [activeTemplate, candidateSelections, colorSeeds, colors, draftSnapshot?.setBy, slots, templateId, themeMode],
   );
   const { main: resolvedMainBackground, chat: resolvedChatBackground } = useMemo(() => resolveAutoColorBackgrounds(autoColorValues), [autoColorValues]);
   const { palette: activeImageColorPalette, error: imageColorPaletteError, pending: mainPalettePending } = useThemeImagePalette(mainBackgroundFile);
@@ -142,7 +142,7 @@ export function useProjectAutoColors({
     // 끊겼다. 실패는 대기가 아니므로 그대로 진행하고, 레시피가 현재 배경색으로 폴백한다.
     if (mainPalettePending || chatPalettePending || passcodePalettePending || bubblePalettePending) return;
     if (getDraft && renderedDraft.current && draftColorInputKey(getDraft()) !== draftColorInputKey(renderedDraft.current)) return;
-    setColors((current) => applyAutoColorRecommendations(slots, current, candidateSelections, mainColorRecommendations));
+    setColors((current) => applyAutoColorRecommendations(slots, current, candidateSelections, mainColorRecommendations, renderedDraft.current?.setBy));
   }, [bubblePalettePending, candidateSelections, chatPalettePending, getDraft, mainColorRecommendations, mainPalettePending, passcodePalettePending, setColors, slots]);
 
   useEffect(() => {
@@ -189,7 +189,7 @@ function fileIdentity(file: File) {
   return identity;
 }
 function draftColorInputKey(draft: ThemeDraft) {
-  return JSON.stringify({ uploads: draft.uploads, colors: draft.colors, selections: draft.candidateSelections, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch }, (_key, value: unknown) => value instanceof File ? { fileIdentity: fileIdentity(value) } : value);
+  return JSON.stringify({ uploads: draft.uploads, colors: draft.colors, selections: draft.candidateSelections, setBy: draft.setBy, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch }, (_key, value: unknown) => value instanceof File ? { fileIdentity: fileIdentity(value) } : value);
 }
 function getThemeFilePaletteKey(file: ThemeProjectFile) {
   if (file.file) {

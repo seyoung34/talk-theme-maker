@@ -87,6 +87,11 @@ describe.each(["android", "ios"] as const)("갤러리 미리보기 색 (%s)", (p
     const record = { ...emptyPreviewRecord(platform), colors: { [id]: "#D6336C" }, candidateSelections: { [id]: `${id}:base` } };
     expect(createRecordPreviewVisual(await withEditorColors(record)).titleColor.toUpperCase()).toBe("#D6336C");
   });
+  it("operator 색은 자동 선택이 남아 있어도 유지한다", async () => {
+    const id = slotId(platform, "main_title_color");
+    const record = { ...emptyPreviewRecord(platform), colors: { [id]: "#D6336C" }, candidateSelections: { [id]: autoMainPaletteCandidateId }, setBy: { main_title_color: "operator" as const }, isFreshResult: true };
+    expect((await withEditorColors(record)).colors[id]).toBe("#D6336C");
+  });
 });
 
 describe("iOS 섹션 제목 슬롯이 없던 저장본", () => {

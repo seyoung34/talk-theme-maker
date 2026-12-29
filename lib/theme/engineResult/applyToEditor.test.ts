@@ -21,3 +21,17 @@ it("preserves user edits by default and overwrites only explicitly selected chan
   expect(overwritten.ok && overwritten.appliedRoles).not.toContain("bubble_me_1");
   expect(overwritten.ok && overwritten.summary.bubbleFallback).toBeTruthy();
 });
+
+it("preserves an operator color even if revision overwrite is requested", async () => {
+  const fixture = await loadFixtureEngineResult();
+  const options = { activePlatform: "android" as const, templateId: "basic" as const, composeBubbles: async () => ({ ok: false as const, issues: ["test"] }) };
+  const initial = await assembleEngineResultForEditor(fixture.manifest, fixture.files, options);
+  if (!initial.ok) throw new Error(initial.issues.join());
+  const role = fixture.manifest.slots.android.find(slot => slot.role === "main_title_color")?.role;
+  if (role !== "main_title_color") throw new Error("missing test color");
+  const current = { ...initial.roleDraft, colors: { ...initial.roleDraft.colors, [role]: "#123456" }, setBy: { ...initial.roleDraft.setBy, [role]: "operator" as const } };
+  const ai = { schema: 1 as const, jobId: fixture.manifest.jobId, appliedRevision: 1, baseline: captureBaseline(initial.roleDraft), appliedAt: new Date().toISOString() };
+  const result = await assembleEngineRevisionForEditor(fixture.manifest, fixture.files, { ...options, current, ai, changedSlotIds: [roleToSlot(role, "android")!.id], overwriteRoles: [role] });
+  expect(result.ok && result.keptUserRoles).toContain(role);
+  expect(result.ok && result.roleDraft.colors[role]).toBe("#123456");
+});

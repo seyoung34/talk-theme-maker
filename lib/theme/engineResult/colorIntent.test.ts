@@ -4,7 +4,7 @@ import { resolveEditorColors } from "@/components/project/autoColorRecommendatio
 import { createThemeDraftSignature, createRoleDraftSignature } from "@/components/project/draftSignature";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import { themeColorContrast } from "@/lib/theme/color";
-import { captureBaseline, mergeRevisionIntoDraft, userModifiedRoles, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
+import { captureBaseline, mergeRevisionIntoDraft, revisionGlobals, userModifiedRoles, type AiProjectState } from "@/lib/theme/engineResult/aiProject";
 import { draftColorSeeds, readColorIntent } from "@/lib/theme/engineResult/colorIntent";
 import { listSlotAssetPaths, parseEngineResultManifest, type EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import { engineResultToRoleDraft } from "@/lib/theme/engineResult/toRoleDraft";
@@ -198,12 +198,13 @@ describe("사용자 수정 판별", () => {
   it("수정본을 합치면 새 시드를 따르고, 서명은 시드가 있을 때만 달라진다", () => {
     const draft = toDraft(parse("light"), "ios").draft;
     const next = { ...draft, colorSeeds: { accent: "#ff0000" } };
-    expect(mergeRevisionIntoDraft(draft, next, []).colorSeeds).toEqual({ accent: "#ff0000" });
+    expect(mergeRevisionIntoDraft(draft, next, []).colorSeeds).toEqual(draft.colorSeeds);
     expect(mergeRevisionIntoDraft(next, draft, []).colorSeeds).toEqual({ accent: "#ff0000" });
     // 사용자가 바꾼 메인 배경을 남기면 시드가 돌아오지 않고, 배경까지 받으면 새 시드도 받는다.
     const replaced = { ...draft, setBy: { main_background: "operator" as const } };
     expect(mergeRevisionIntoDraft(replaced, next, ["feature_primary_color"])).not.toHaveProperty("colorSeeds");
-    expect(mergeRevisionIntoDraft(replaced, next, ["main_background"]).colorSeeds).toEqual({ accent: "#ff0000" });
+    expect(mergeRevisionIntoDraft(replaced, next, ["main_background"], { globals: revisionGlobals(next, ["main_background"]) }).colorSeeds).toEqual({ accent: "#ff0000" });
+    expect(mergeRevisionIntoDraft(next, draft, ["main_background"], { globals: revisionGlobals({ ...draft, colorSeeds: undefined }, ["main_background"]) }).colorSeeds).toBeUndefined();
     expect(createRoleDraftSignature(next)).not.toBe(createRoleDraftSignature(draft));
     const view = projectDraftToPlatform(draft, "ios").draft;
     expect(createThemeDraftSignature({ ...view, colorSeeds: { accent: "#ff0000" } })).not.toBe(createThemeDraftSignature(view));

@@ -65,6 +65,7 @@ import { useLatestCallback } from "@/components/project/hooks/useLatestCallback"
 import { useMaterializationTracker } from "@/components/project/hooks/useMaterializationTracker";
 import { useProjectAssetUploads } from "@/components/project/hooks/useProjectAssetUploads";
 import { useProjectAutoColors } from "@/components/project/hooks/useProjectAutoColors";
+import { useRevisionColorNotice } from "@/components/project/hooks/useRevisionColorNotice";
 import { useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { useRoleEditorState } from "@/components/project/hooks/useRoleEditorState";
 import { useSelectedSlotHydration } from "@/components/project/hooks/useSelectedSlotHydration";
@@ -343,10 +344,12 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
   // AI 적용은 초안을 통째로 바꾼다. 그 전에 띄운 실행 취소가 새 초안에 옛 값을 섞지 않게 만료시킨다.
   const replaceDraftFromAi = useCallback((next: ThemeDraft) => { clearAutoColorUndo(); replaceDraft(next); }, [clearAutoColorUndo, replaceDraft]);
+  const onRevisionApplied = useRevisionColorNotice({ platform, templateId, template: activeTemplate, slots, getDraft, replaceDraft, setNotice, scope: `${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}` });
   const aiResultApply = useAiResultApply({
     staged,
     aiProject,
     onAiProjectChange: changeAiProject,
+    onRevisionApplied,
     roleDraftEnabled,
     platform,
     templateId,

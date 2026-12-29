@@ -185,7 +185,7 @@ export function useProjectExport({
         const draft = getDraft();
         if (beforeHydration.uploads !== draft.uploads || beforeHydration.remoteUploadRefs !== draft.remoteUploadRefs) continue;
         const { candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX } = draft;
-        const { colors } = await resolveEditorColors({ platform, templateId, uploads: draft.uploads, colors: draft.colors, candidateSelections, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, bubbleEdits: { geometry: bubbleGeometry, markers: bubbleMarkers, insets: bubbleInsets, stretch: bubbleStretch }, isFreshResult: true });
+        const { colors } = await resolveEditorColors({ platform, templateId, uploads: draft.uploads, colors: draft.colors, candidateSelections, setBy: draft.setBy, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, bubbleEdits: { geometry: bubbleGeometry, markers: bubbleMarkers, insets: bubbleInsets, stretch: bubbleStretch }, isFreshResult: true });
         if (getDraft() !== draft) continue;
         setExportProgressStep(platform === "ios" ? 1 : 0);
         const hydratedAnalysis = createThemeProjectAnalysis(activeTemplate, platform, slots, hydratedUploads, colors, candidateSelections);

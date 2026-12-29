@@ -81,6 +81,7 @@ function renderApplyHarness(options?: {
   initialAiProject?: AiProjectState;
   staged?: Parameters<typeof useAiResultApply>[0]["staged"];
   composeBubbles?: ComposeRoleBubblesFn;
+  onRevisionApplied?: Parameters<typeof useAiResultApply>[0]["onRevisionApplied"];
 }) {
   const roleDraftEnabled = options?.roleDraftEnabled ?? true;
   const flushAutosave = vi.fn(async (): Promise<unknown> => ({ ok: true }));
@@ -138,6 +139,7 @@ function renderApplyHarness(options?: {
         replaceDraft,
         flushAutosave,
         composeBubbles: options?.composeBubbles,
+        onRevisionApplied: options?.onRevisionApplied,
       });
 
       return {
@@ -324,7 +326,8 @@ it("first apply records provenance", async () => {
 });
 
 it("revision apply keeps locally modified baseline protected across revisions", async () => {
-  const { result } = renderApplyHarness();
+  const onRevisionApplied = vi.fn();
+  const { result } = renderApplyHarness({ onRevisionApplied });
   const manifest = loadFixtureManifest();
   const files = filesOf(manifest);
   await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files, { prompt: "최초 생성 요청" }); });
@@ -333,6 +336,8 @@ it("revision apply keeps locally modified baseline protected across revisions", 
   await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
   expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
   expect(result.current.aiProject?.prompt).toBe("최초 생성 요청");
+  expect(onRevisionApplied).toHaveBeenCalledOnce();
+  expect(onRevisionApplied.mock.calls[0][2]).toContain("chat_background");
 });
 
 it("protects operator edits on first apply, supports keep/overwrite and auto reset", async () => {
