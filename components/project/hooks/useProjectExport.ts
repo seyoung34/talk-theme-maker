@@ -23,6 +23,17 @@ import type { RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 
 import { trackAiExportStarted } from "@/lib/analytics/aiFunnel";
 import { resolveEditorColors } from "@/components/project/autoColorRecommendations";
+
+const uploadFileIds = new WeakMap<File, number>();
+let nextUploadFileId = 0;
+function uploadInputsKey(draft: ThemeDraft): string {
+  return JSON.stringify({ uploads: draft.uploads, refs: draft.remoteUploadRefs }, (_key, value: unknown) => {
+    if (!(value instanceof File)) return value;
+    let id = uploadFileIds.get(value);
+    if (id === undefined) { id = ++nextUploadFileId; uploadFileIds.set(value, id); }
+    return { fileId: id };
+  });
+}
 type UseProjectExportOptions = {
   aiProvenance?: { appliedRevision: number } | null;
   activeTemplate: ThemeTemplate;
@@ -180,12 +191,12 @@ export function useProjectExport({
       let formData: FormData | undefined;
       // 수화와 이미지 분석 중에 초안이 바뀌면 이전 결과를 내보내지 않는다.
       for (let attempt = 0; attempt < 10; attempt += 1) {
-        const beforeHydration = getDraft();
+        const beforeHydration = uploadInputsKey(getDraft());
         const hydratedUploads = await ensureSystemTemplateUploadsHydrated();
         const draft = getDraft();
-        if (beforeHydration.uploads !== draft.uploads || beforeHydration.remoteUploadRefs !== draft.remoteUploadRefs) continue;
+        if (beforeHydration !== uploadInputsKey(draft)) continue;
         const { candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX } = draft;
-        const { colors } = await resolveEditorColors({ platform, templateId, uploads: draft.uploads, colors: draft.colors, candidateSelections, setBy: draft.setBy, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, bubbleEdits: { geometry: bubbleGeometry, markers: bubbleMarkers, insets: bubbleInsets, stretch: bubbleStretch }, isFreshResult: true });
+        const { colors } = await resolveEditorColors({ platform, templateId, uploads: draft.uploads, colors: draft.colors, candidateSelections, setBy: draft.setBy, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, bubbleEdits: { geometry: bubbleGeometry, markers: bubbleMarkers, insets: bubbleInsets, stretch: bubbleStretch }, isFreshResult: true, keepColorsOnPaletteError: true });
         if (getDraft() !== draft) continue;
         setExportProgressStep(platform === "ios" ? 1 : 0);
         const hydratedAnalysis = createThemeProjectAnalysis(activeTemplate, platform, slots, hydratedUploads, colors, candidateSelections);

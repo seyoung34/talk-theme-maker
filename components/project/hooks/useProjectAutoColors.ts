@@ -142,7 +142,7 @@ export function useProjectAutoColors({
     // 끊겼다. 실패는 대기가 아니므로 그대로 진행하고, 레시피가 현재 배경색으로 폴백한다.
     if (mainPalettePending || chatPalettePending || passcodePalettePending || bubblePalettePending) return;
     if (getDraft && renderedDraft.current && draftColorInputKey(getDraft()) !== draftColorInputKey(renderedDraft.current)) return;
-    setColors((current) => applyAutoColorRecommendations(slots, current, candidateSelections, mainColorRecommendations, renderedDraft.current?.setBy));
+    setColors((current) => applyAutoColorRecommendations(slots, current, candidateSelections, mainColorRecommendations));
   }, [bubblePalettePending, candidateSelections, chatPalettePending, getDraft, mainColorRecommendations, mainPalettePending, passcodePalettePending, setColors, slots]);
 
   useEffect(() => {
