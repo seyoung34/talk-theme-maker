@@ -145,6 +145,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [mobileSheetDragging, setMobileSheetDragging] = useState(false);
   const mobilePreviewAreaRef = useRef<HTMLDivElement | null>(null);
   const [liveBubblePreview, setLiveBubblePreview] = useState<{ role: ThemeResourceRole; edit: BubbleEditState } | null>(null);
+  const runWithUndo = useDraftUndo({ getDraft, replaceDraft, setNotice, undoRef, clearAutoColorUndo, announce, onRestored: () => setLiveBubblePreview(null) });
   const loadReady = initialLoadState.status === "ready";
   const revalidateCatalogSelections = useCatalogSelectionValidation({ enabled: !isAdminMode && loadReady, platform, uploads, getDraft, apply: applyDeniedCatalogSelections, onDenied: noticeDeniedCatalogSelections });
   const viewportMode = useViewportMode();
@@ -344,7 +345,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   });
   // AI 적용은 초안을 통째로 바꾼다. 그 전에 띄운 실행 취소가 새 초안에 옛 값을 섞지 않게 만료시킨다.
   const replaceDraftFromAi = useCallback((next: ThemeDraft) => { clearAutoColorUndo(); replaceDraft(next); }, [clearAutoColorUndo, replaceDraft]);
-  const onRevisionApplied = useRevisionColorNotice({ platform, templateId, template: activeTemplate, slots, getDraft, replaceDraft, setNotice, scope: `${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}` });
+  const onRevisionApplied = useRevisionColorNotice({ platform, templateId, template: activeTemplate, slots, draft, getDraft, replaceDraft, runWithUndo, setNotice, scope: `${activeUserTemplate?.id ?? ""}|${activeSystemTemplate?.id ?? ""}` });
   const aiResultApply = useAiResultApply({
     staged,
     aiProject,
@@ -527,7 +528,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
 
   // 초안 변경 규칙은 `lib/theme/project/draftCommands`가 가진다. 여기서는 명령 하나를 부르고, 결과의 사실(`effects`)에 UI가 반응한다.
   const commandContext = (): DraftCommandContext => ({ slots, templateId, template: activeTemplate, platform, now: Date.now() });
-  const runWithUndo = useDraftUndo({ getDraft, replaceDraft, setNotice, undoRef, clearAutoColorUndo, announce, onRestored: () => setLiveBubblePreview(null) });
   const autoColorActions = useAutoColorActions({
     slots,
     templateId,

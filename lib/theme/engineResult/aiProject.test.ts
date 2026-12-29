@@ -72,6 +72,7 @@ it("keeps global metadata unless explicitly set or cleared and protects pinned c
   expect(unchanged.themeMode).toBe("light");
   expect(unchanged.colorSeeds).toEqual(current.colorSeeds);
   expect(unchanged.colors.main_title_color).toBe("#123456");
+  expect(mergeRevisionIntoDraft(current, incoming, ["main_title_color"], { overwriteRoles: ["main_title_color"] }).colors.main_title_color).toBe("#ffffff");
   const tone = { ...current, setBy: { main_title_color: "auto" as const }, selections: { ...current.selections, main_title_color: autoToneCandidateId } };
   expect(mergeRevisionIntoDraft(tone, incoming, ["main_title_color"]).colors.main_title_color).toBe("#123456");
   const cleared = mergeRevisionIntoDraft(current, incoming, [], { globals: { themeMode: { kind: "clear" }, colorSeeds: { kind: "clear" } } });

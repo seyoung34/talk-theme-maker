@@ -190,16 +190,19 @@ export function useAiResultApply({
     try {
       const initial = getRoleDraft();
       if (!initial) return { ok: false, reason: "disabled" };
-      const options = { activePlatform: platform, templateId, composeBubbles, current: initial, ai: aiProject, changedSlotIds: staged.changedSlotIds, overwriteRoles };
+      // A full manifest can repeat its old mode on an unrelated revision. Compare with the prior AI original when available.
+      const previousMode = originalRef.current ? originalRef.current.themeMode : initial.themeMode;
+      const applyThemeMode = staged.manifest.plan.mode !== undefined && staged.manifest.plan.mode !== previousMode;
+      const options = { activePlatform: platform, templateId, composeBubbles, current: initial, ai: aiProject, changedSlotIds: staged.changedSlotIds, overwriteRoles, applyThemeMode };
       const assembled = await assembleEngineRevisionForEditor(staged.manifest, staged.files, options);
       if (!assembled.ok) return { ok: false, reason: assembled.stage, issues: assembled.issues };
       // 조립 중에도 편집을 허용하므로 적용 직전 정본으로 보호 판단을 다시 한다.
       const latest = getRoleDraft();
       if (latest && latest !== initial) {
         const modified = userModifiedRoles(latest, aiProject);
-        assembled.keptUserRoles = assembled.changedRoles.filter(r => isProtectedColor(latest, r) || (modified.includes(r) && !overwriteRoles.includes(r)));
+        assembled.keptUserRoles = assembled.changedRoles.filter(r => !overwriteRoles.includes(r) && (isProtectedColor(latest, r) || modified.includes(r)));
         assembled.appliedRoles = assembled.changedRoles.filter(r => !assembled.keptUserRoles.includes(r) && !(assembled.summary.bubbleFallback && isBubbleRole(r)));
-        assembled.roleDraft = mergeRevisionIntoDraft(latest, assembled.incomingRoleDraft, assembled.appliedRoles, { globals: revisionGlobals(assembled.incomingRoleDraft, assembled.appliedRoles) });
+        assembled.roleDraft = mergeRevisionIntoDraft(latest, assembled.incomingRoleDraft, assembled.appliedRoles, { overwriteRoles, globals: revisionGlobals(assembled.incomingRoleDraft, assembled.appliedRoles, { applyThemeMode }) });
         assembled.platformView = projectDraftToPlatform(assembled.roleDraft, platform).draft;
       }
       const recolorRoles = assembled.appliedRoles.filter(isBubbleRole).filter(role => !assembled.keptUserRoles.includes(role));
@@ -214,9 +217,9 @@ export function useAiResultApply({
       }
       const beforeCommit = getRoleDraft() ?? latest ?? initial;
       const modifiedBeforeCommit = userModifiedRoles(beforeCommit, aiProject);
-      assembled.keptUserRoles = assembled.changedRoles.filter(r => isProtectedColor(beforeCommit, r) || (modifiedBeforeCommit.includes(r) && !overwriteRoles.includes(r)));
+      assembled.keptUserRoles = assembled.changedRoles.filter(r => !overwriteRoles.includes(r) && (isProtectedColor(beforeCommit, r) || modifiedBeforeCommit.includes(r)));
       assembled.appliedRoles = assembled.changedRoles.filter(r => !assembled.keptUserRoles.includes(r) && !(assembled.summary.bubbleFallback && isBubbleRole(r)));
-      assembled.roleDraft = mergeRevisionIntoDraft(beforeCommit, assembled.roleDraft, assembled.appliedRoles, { globals: revisionGlobals(assembled.incomingRoleDraft, assembled.appliedRoles) });
+      assembled.roleDraft = mergeRevisionIntoDraft(beforeCommit, assembled.roleDraft, assembled.appliedRoles, { overwriteRoles, globals: revisionGlobals(assembled.incomingRoleDraft, assembled.appliedRoles, { applyThemeMode }) });
       assembled.platformView = projectDraftToPlatform(assembled.roleDraft, platform).draft;
       seedRoleDraft(assembled.roleDraft); replaceDraft(assembled.platformView);
       onRevisionApplied?.(beforeCommit, assembled.roleDraft, assembled.appliedRoles);
@@ -225,7 +228,7 @@ export function useAiResultApply({
       const chatSlot = assembled.manifest.slots[platform].find(slot => slot.role === "chat_background");
       const appliedBackground = chatSlot && "assetPath" in chatSlot ? assembled.manifest.backgroundCandidates?.find(candidate => candidate.assetPath === chatSlot.assetPath)?.id : undefined;
       onAiProjectChange?.({ ...aiProject, versions: aiProject.versions?.map(v => v.revisionId === staged.revision.id ? { ...v, decision: "applied" } : v), dismissedRevision: aiProject.dismissedRevision && assembled.manifest.revision < aiProject.dismissedRevision.revision ? aiProject.dismissedRevision : undefined, pendingRevisionId: undefined, stagedRevisionId: undefined, stagedSince: undefined, schema: 1, jobId: aiProject.jobId, appliedRevision: assembled.manifest.revision, baseline, appliedAt: new Date().toISOString(), ...(assembled.appliedRoles.includes("chat_background") && appliedBackground ? { applied: { background: appliedBackground } } : {}) });
-      setOriginal(mergeRevisionIntoDraft(originalRef.current ?? assembled.incomingRoleDraft, assembled.incomingRoleDraft, assembled.changedRoles));
+      setOriginal(mergeRevisionIntoDraft(originalRef.current ?? assembled.incomingRoleDraft, assembled.incomingRoleDraft, assembled.changedRoles, { protectColors: false, globals: revisionGlobals(assembled.incomingRoleDraft, assembled.appliedRoles, { applyThemeMode }) }));
       retryContextRef.current = assembled.summary.bubbleFallback ? { manifest: assembled.manifest, files: staged.files, roles: assembled.changedRoles.filter(r => isBubbleRole(r) && !assembled.keptUserRoles.includes(r)) } : null;
       setBubbleFallback(assembled.summary.bubbleFallback); setLastSummary(assembled.summary);
       const issues = await flushIssue(flushAutosave, saveFailed);
@@ -278,7 +281,7 @@ export function useAiResultApply({
       const modified = aiProject ? userModifiedRoles(latest, aiProject) : [];
       const roles = (ctx.roles ?? (["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const)).filter(r => !modified.includes(r));
       const next = mergeRevisionIntoDraft(latest, composed.draft, roles);
-      setOriginal(mergeRevisionIntoDraft(originalRef.current ?? composed.draft, composed.draft, roles));
+      setOriginal(mergeRevisionIntoDraft(originalRef.current ?? composed.draft, composed.draft, roles, { protectColors: false }));
       const projected = projectDraftToPlatform(next, platform);
       if (aiProject) {
         const baseline = { ...aiProject.baseline };

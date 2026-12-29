@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useProjectExport } from "@/components/project/hooks/useProjectExport";
+import { exportColorAnalysisTimeoutMs, useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
 import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
@@ -206,6 +206,25 @@ describe("useProjectExport - 용량 초과 표시", () => {
     await act(async () => { await view.result.current.submitExport(); });
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("https://assets.test/"))).toBe(true);
     expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({ colors }));
+  });
+  it("falls back to stored colors after a stalled image decode", async () => {
+    vi.useFakeTimers();
+    try {
+      const image = slots.find(slot => slot.role === "main_background")!;
+      const title = slots.find(slot => slot.role === "main_title_color")!;
+      const colors = { [title.id]: "#123456" };
+      const draft = { ...createEmptyThemeDraft(), colors, uploads: { [image.id]: [{ id: "u1", file: new File(["stalled"], "bg.png") }] }, candidateSelections: { ...getInitialSlotCandidateSelections(slots, "basic", template), [image.id]: "u1" } };
+      const extract = vi.spyOn(colorPalette, "extractThemeImagePalette").mockImplementation(() => new Promise(() => {}));
+      createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("stop"));
+      mockExportResponse(200, {});
+      const view = renderHook(() => useProjectExport({ activeTemplate: template, getDraft: () => draft, displayTemplateName: "기본", ensureSystemTemplateUploadsHydrated: async () => draft.uploads, platform, setNotice: vi.fn(), slots, templateId: "basic" }));
+      let submission!: Promise<void>;
+      await act(async () => { submission = view.result.current.submitExport(); await Promise.resolve(); });
+      expect(extract).toHaveBeenCalled();
+      expect(createExportFormData).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(exportColorAnalysisTimeoutMs); await submission; });
+      expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({ colors }));
+    } finally { vi.useRealTimers(); }
   });
   it("does not report AI export without provenance", async () => {
     createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("too large"));

@@ -83,15 +83,15 @@ export function changedRolesFromSlots(manifest: EngineResultManifest, ids: reado
 }
 type GlobalChange<T> = { kind: "keep" } | { kind: "set"; value: T } | { kind: "clear" };
 export type RevisionGlobals = { themeMode: GlobalChange<NonNullable<RoleDraft["themeMode"]>>; colorSeeds: GlobalChange<NonNullable<RoleDraft["colorSeeds"]>> };
-export function revisionGlobals(next: RoleDraft, roles: readonly CanonicalRole[]): RevisionGlobals {
-  return { themeMode: { kind: "keep" }, colorSeeds: roles.includes("main_background") ? (next.colorSeeds ? { kind: "set", value: next.colorSeeds } : { kind: "clear" }) : { kind: "keep" } };
+export function revisionGlobals(next: RoleDraft, roles: readonly CanonicalRole[], options?: { applyThemeMode?: boolean }): RevisionGlobals {
+  return { themeMode: options?.applyThemeMode && roles.length && next.themeMode ? { kind: "set", value: next.themeMode } : { kind: "keep" }, colorSeeds: roles.includes("main_background") ? (next.colorSeeds ? { kind: "set", value: next.colorSeeds } : { kind: "clear" }) : { kind: "keep" } };
 }
 export function isProtectedColor(draft: RoleDraft, role: CanonicalRole): boolean {
   const isColor = (["android", "ios"] as const).some(platform => roleToSlot(role, platform)?.kind === "color");
   return isColor && (draft.setBy?.[role] === "operator" || draft.selections[role] === autoToneCandidateId || (draft.colors[role] !== undefined && draft.selections[role] !== autoMainPaletteCandidateId && draft.setBy?.[role] !== "auto"));
 }
-export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, requestedRoles: readonly CanonicalRole[], options?: { globals?: RevisionGlobals; protectColors?: boolean }): RoleDraft {
-  const roles = options?.protectColors === false ? requestedRoles : requestedRoles.filter(role => !isProtectedColor(current, role));
+export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, requestedRoles: readonly CanonicalRole[], options?: { globals?: RevisionGlobals; protectColors?: boolean; overwriteRoles?: readonly CanonicalRole[] }): RoleDraft {
+  const roles = options?.protectColors === false ? requestedRoles : requestedRoles.filter(role => !isProtectedColor(current, role) || options?.overwriteRoles?.includes(role));
   const merge = (a: Record<string, unknown> = {}, b: Record<string,unknown> = {}) => {
     const out = { ...a }; for (const r of roles) { if (Object.hasOwn(b,r)) out[r] = b[r]; else delete out[r]; } return out;
   };

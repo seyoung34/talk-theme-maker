@@ -340,6 +340,41 @@ it("revision apply keeps locally modified baseline protected across revisions", 
   expect(onRevisionApplied.mock.calls[0][2]).toContain("chat_background");
 });
 
+it("resets an edited color to the latest revision original", async () => {
+  const { result } = renderApplyHarness();
+  const manifest = loadFixtureManifest();
+  const files = filesOf(manifest);
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files); });
+  const role = "chat_bubble_me_selected_color" as const;
+  const revised = structuredClone(manifest);
+  revised.revision += 1;
+  for (const platform of ["android", "ios"] as const) revised.slots[platform] = revised.slots[platform].map(slot => slot.role === role && slot.kind === "color" && slot.status === "color" ? { ...slot, hex: "#456789" } : slot);
+  const slot = getThemeSlots("ios").find(slot => slot.role === role)!;
+  const revision = { instruction: "색 수정", id: "rev-color", state: "succeeded" as const, targets: ["character" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+  await act(async () => { await result.current.aiApply.applyEngineRevision({ jobId: manifest.jobId, manifest: revised, files, changedSlotIds: [slot.id], since: manifest.revision, revision }, { overwriteRoles: [role] }); });
+  const ctx = { slots: getThemeSlots("ios"), templateId: "basic" as const, template: getThemeTemplate("basic"), platform: "ios" as const, now: 1 };
+  act(() => result.current.replaceDraft(applyDraftCommand(result.current.draft, { type: "set-color", slotId: slot.id, value: "#abcdef" }, ctx).draft));
+  await act(async () => { await result.current.aiApply.resetAiRole(role); });
+  expect(result.current.roleDraft?.colors[role]?.toLowerCase()).toBe("#456789");
+});
+
+it("keeps a user mode when the revision repeats the original mode, and applies a changed AI mode", async () => {
+  const { result } = renderApplyHarness();
+  const manifest = loadFixtureManifest();
+  manifest.plan.mode = "light";
+  const files = filesOf(manifest);
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files); });
+  act(() => result.current.replaceDraft({ ...result.current.draft, themeMode: "dark" }));
+  const revision = { instruction: "배경 수정", id: "rev-mode", state: "succeeded" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+  const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: manifest.revision + 1 }, files, changedSlotIds: manifest.slots.ios.filter(s => s.role === "chat_background").map(s => s.slotId), since: manifest.revision, revision };
+  await act(async () => { await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] }); });
+  expect(result.current.draft.themeMode).toBe("dark");
+  act(() => result.current.replaceDraft({ ...result.current.draft, themeMode: "light" }));
+  const changed = { ...staged, manifest: { ...staged.manifest, revision: manifest.revision + 2, plan: { ...manifest.plan, mode: "dark" as const } } };
+  await act(async () => { await result.current.aiApply.applyEngineRevision(changed, { overwriteRoles: [] }); });
+  expect(result.current.draft.themeMode).toBe("dark");
+});
+
 it("protects operator edits on first apply, supports keep/overwrite and auto reset", async () => {
   const manifest = loadFixtureManifest();
   const files = filesOf(manifest);
