@@ -28,6 +28,7 @@ export type ProjectNotice = {
 };
 
 export type ActiveUserTemplate = {
+  aiOrigin?: import("@/lib/theme/engineResult/aiOrigin").AiOrigin;
   aiJobId?: string;
   id: string;
   name: string;

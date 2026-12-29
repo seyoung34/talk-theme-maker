@@ -288,6 +288,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const { adminAssetsWithPreview } = adminAssets;
   const persistence = useTemplatePersistence({
     getAiJobId: () => aiProjectRef.current?.jobId ?? activeUserTemplate?.aiJobId,
+    getAiProject: () => aiProjectRef.current,
     activeSystemTemplate,
     activeUserTemplate,
     getDraft,

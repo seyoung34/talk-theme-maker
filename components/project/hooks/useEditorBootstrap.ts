@@ -501,7 +501,7 @@ export function useEditorBootstrap({
           draft: restoredViewDraft,
           ...(roleDraftEnabled ? { roleDraft: prepared.roleDraft } : {}),
           projectName: null,
-          activeUserTemplate: { id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt, aiJobId: savedTemplate.aiJobId },
+          activeUserTemplate: { id: savedTemplate.id, name: savedTemplate.name, createdAt: savedTemplate.createdAt, aiJobId: savedTemplate.aiJobId, aiOrigin: savedTemplate.aiOrigin },
           sourceSystemTemplateBundleId: normalizeSourceSystemTemplateBundleId(savedTemplate.sourceSystemTemplateBundleId),
         });
         setInitialLoadState({ status: "ready" });
@@ -515,7 +515,7 @@ export function useEditorBootstrap({
             }
             const session = beginAiRestore?.(aiJobId, () => restoreAi(true));
             restoreSession = session;
-            void restoreTemplateAiProject(aiJobId, startPlatform, savedTemplate.templateId, session ? { signal: session.signal, onFile: session.onFile } : undefined).then(restored => {
+            void restoreTemplateAiProject(aiJobId, startPlatform, savedTemplate.templateId, { ...(session ? { signal: session.signal, onFile: session.onFile } : {}), aiOrigin: savedTemplate.aiOrigin }).then(restored => {
               // 그사이 다른 작업으로 넘어갔으면 결과를 버린다.
               if (isStale() || onTemplateAiRestored?.(savedTemplate.id, restored.project) === false) session?.cancel();
               else session?.done(restored);
