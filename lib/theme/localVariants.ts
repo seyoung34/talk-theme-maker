@@ -196,7 +196,7 @@ function buildVariant(input: LocalVariantInput, intent: LocalIntent, index: 0 | 
   const swatches = [resolved("main_background_color"), accent ?? resolved("tab_background"), bubbleSwatch ?? input.bubbles[0]?.fill ?? resolved("main_title_color")]
     .map((value) => themeColorRgbHex(value));
 
-  const shapeLabel = intent.shape === "round" ? ["둥글게", "알약"] : intent.shape === "sharp" ? ["살짝 각", "네모"] : intent.border === "soft" ? ["연한 테두리", "얇은 테두리"] : ["테두리 없음", "옅은 테두리"];
+  const shapeLabel = intent.shape === "round" ? ["둥글게", "알약"] : intent.shape === "sharp" ? ["살짝 각", "네모"] : intent.border === "soft" ? ["연한 테두리", "얇은 테두리"] : ["테두리 없음", "톤 채움"];
   const themeMode = night ? "dark" : intent.mood === "light" && input.themeMode === "dark" ? "light" : undefined;
   const accentSeed = tone || night ? accent && themeColorRgbHex(accent) : undefined;
   return {
@@ -208,6 +208,12 @@ function buildVariant(input: LocalVariantInput, intent: LocalIntent, index: 0 | 
     ...(accentSeed ? { colorSeeds: { ...input.colorSeeds, accent: accentSeed, ...(themeMode ? { ink: undefined, lockSurface: undefined } : {}) } } : {}),
     ...(bubbles ? { bubbles } : {}),
   };
+}
+
+/** 없앤 테두리의 색을 면에 옅게 옮긴다. 테두리가 면과 같은 색이면 밝기를 살짝 바꾸며, 글자는 계속 읽혀야 한다. */
+function tonedFill(fill: string, borderColor: string) {
+  const candidates = [mixThemeColors(fill, borderColor, 0.18), mixThemeColors(fill, readableThemeForeground(fill), 0.1), mixThemeColors(fill, "#FFFFFF", 0.25), mixThemeColors(fill, "#000000", 0.25)];
+  return candidates.find((color) => color.toUpperCase() !== fill.toUpperCase() && themeColorContrast(getBubbleTextColorForFill(color), color) >= 4.5) ?? candidates[1];
 }
 
 function buildBubbles(input: LocalVariantInput, intent: LocalIntent, index: 0 | 1, hue?: string, nightHue?: string): LocalVariant["bubbles"] {
@@ -230,8 +236,9 @@ function buildBubbles(input: LocalVariantInput, intent: LocalIntent, index: 0 | 
       next.borderColor = mixThemeColors(bubble.borderColor, fill, index === 0 ? 0.65 : 0.35).toUpperCase();
       next.borderWidth = index === 0 ? bubble.borderWidth : Math.max(0, Math.min(1, bubble.borderWidth / 2));
     } else if (intent.border === "none") {
-      if (index === 0) next.borderWidth = 0;
-      else { next.borderColor = mixThemeColors(bubble.borderColor, fill, 0.8).toUpperCase(); next.borderWidth = Math.min(1, bubble.borderWidth); }
+      // 두 안 모두 테두리를 없애고, B는 면 색으로 구분한다. A도 면 색을 적어야 B를 적용한 뒤 A로 돌아온다.
+      next.borderWidth = 0;
+      next.fill = (index === 0 ? fill : tonedFill(fill, bubble.borderColor)).toUpperCase();
     }
     if (intent.shape === "round") shape[bubble.role] = index === 0 ? { preset: "rounded", radius: Math.max(44, bubble.radius + 16) } : { preset: "capsule", radius: Math.max(44, bubble.radius) };
     else if (intent.shape === "sharp") shape[bubble.role] = index === 0 ? { preset: "rounded", radius: Math.min(16, bubble.radius) } : { preset: "square", radius: 0 };

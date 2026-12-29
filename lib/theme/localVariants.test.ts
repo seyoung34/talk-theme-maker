@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getBubbleTextColorForFill } from "@/lib/theme/bubbleBuilder/geometry";
 import { themeColorContrast } from "@/lib/theme/color";
 import { buildLocalVariants, parseLocalIntent, type LocalVariantInput } from "@/lib/theme/localVariants";
 import { getResolvedColor } from "@/lib/theme/project/state";
@@ -112,6 +113,22 @@ describe("buildLocalVariants", () => {
     expect(b.bubbles!.shape.bubble_me_1!.preset).toBe("capsule");
     const [soft, thin] = buildLocalVariants(input({ bubbles }), { border: "soft" })!;
     expect(soft.bubbles!.style).not.toEqual(thin.bubbles!.style);
+  });
+
+  it.each([
+    [2, "#FFE08A", "#333333"],
+    [3, "#FFFFFF", "#FFFFFF"],
+    [3, "#1F2937", "#1F2937"],
+  ])("테두리 없애기는 두 안 모두 두께 %i를 0으로 만들고 면 색으로 구분된다 (%s)", (borderWidth, fill, borderColor) => {
+    const { input } = fixture();
+    const bubbles = [{ role: "bubble_me_1" as const, fill, borderColor, borderWidth, preset: "rounded" as const, radius: 20 }];
+    const variants = buildLocalVariants(input({ bubbles }), parseLocalIntent("테두리 없애줘")!)!;
+    const [a, b] = variants.map((variant) => variant.bubbles!.style.bubble_me_1!);
+    expect([a.borderWidth, b.borderWidth]).toEqual([0, 0]);
+    expect(a.fill).toBe(fill);
+    expect(b.fill).not.toBe(a.fill);
+    expect(themeColorContrast(getBubbleTextColorForFill(b.fill!), b.fill!)).toBeGreaterThanOrEqual(4.5);
+    expect(variants[0].swatches).not.toEqual(variants[1].swatches);
   });
 
   it("적용한 시안은 실행 취소 한 번으로 원래 초안이 되고, 다시 적용할 수 있다", () => {
