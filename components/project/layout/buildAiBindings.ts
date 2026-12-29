@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LocalVariantsControl } from "@/components/project/hooks/useLocalVariants";
 import type { useAiEditorBridge } from "@/components/project/hooks/useAiEditorBridge";
 import type { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import type { EditorAiBindings } from "@/components/project/layout/editorLayoutTypes";
@@ -19,10 +20,11 @@ type Context = {
   loginRequired: ReactNode;
   openSettings: () => void;
   onBubbleEdit?: (role?: BubbleBodyRole) => void;
+  localVariants?: LocalVariantsControl;
 };
 
 /** AI 패널(데스크톱 drawer·모바일 시트)이 함께 읽는 값. 상태는 `useAiEditorBridge`·`useAiResultApply`가 가진다. */
-export function buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot, platform, templateId, flags, loginRequired, openSettings, onBubbleEdit }: Context): EditorAiBindings {
+export function buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot, platform, templateId, flags, loginRequired, openSettings, onBubbleEdit, localVariants }: Context): EditorAiBindings {
   return {
     ...flags,
     aiJob: bridge.aiJob,
@@ -31,6 +33,7 @@ export function buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot
     aiSummary: aiResultApply.lastSummary,
     sidePanelProps: {
       onBubbleEdit,
+      localVariants,
       analyticsVisible: bridge.aiPanelVisible,
       canResetAiRole: aiResultApply.canResetAiRole,
       onResetAiRole: aiResultApply.resetAiRole,

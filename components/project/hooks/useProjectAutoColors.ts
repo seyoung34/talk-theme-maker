@@ -35,6 +35,8 @@ type UseProjectAutoColorsOptions = {
   bubbleEdits?: Partial<UserTemplateBubbleEdits>;
   draftSnapshot?: ThemeDraft;
   getDraft?: () => ThemeDraft;
+  /** 이전/다음으로 초안을 되돌릴 때마다 오른다. 되돌리기로 배경 이미지가 사라진 것은 "지운 것"이 아니다. */
+  historyRevision?: number;
 };
 
 /**
@@ -69,12 +71,14 @@ export function useProjectAutoColors({
   bubbleEdits,
   draftSnapshot,
   getDraft,
+  historyRevision = 0,
 }: UseProjectAutoColorsOptions) {
   const renderedDraft = useRef(draftSnapshot);
   renderedDraft.current = draftSnapshot;
   const mainBackgroundFile = useMemo(() => findBestFile(analysis, "main_background"), [analysis]);
   // 배경 이미지가 있었는지. 아래 연동 해제가 "지웠다"와 "처음부터 없었다"를 구분하는 데 쓴다.
   const hadMainBackgroundRef = useRef(false);
+  const seenHistoryRevisionRef = useRef(historyRevision);
   const chatBackgroundFile = useMemo(() => findBestFile(analysis, "chat_background"), [analysis]);
   const passcodeBackgroundFile = useMemo(() => findBestFile(analysis, "passcode_background"), [analysis]);
   const mainBackgroundColorSlot = useMemo(() => slots.find((slot) => slot.role === "main_background_color"), [slots]);
@@ -149,6 +153,9 @@ export function useProjectAutoColors({
     if (getDraft && renderedDraft.current && draftColorInputKey(getDraft()) !== draftColorInputKey(renderedDraft.current)) return;
     const hadMainBackground = hadMainBackgroundRef.current;
     hadMainBackgroundRef.current = Boolean(mainBackgroundFile);
+    const restored = seenHistoryRevisionRef.current !== historyRevision;
+    seenHistoryRevisionRef.current = historyRevision;
+    if (restored) return;
     if (!mainBackgroundColorSlot) return;
     if (!shouldReleaseAutoBackgroundLink({
       hasImage: Boolean(mainBackgroundFile),
@@ -161,12 +168,15 @@ export function useProjectAutoColors({
       delete next[mainBackgroundColorSlot.id];
       return next;
     });
-  }, [candidateSelections, getDraft, mainBackgroundColorSlot, mainBackgroundFile, resolvedMainBackground, setCandidateSelections, setColors]);
+  }, [candidateSelections, getDraft, historyRevision, mainBackgroundColorSlot, mainBackgroundFile, resolvedMainBackground, setCandidateSelections, setColors]);
 
   return {
+    activeChatImagePalette,
     activeImageColorPalette,
+    activePasscodeImagePalette,
     bubbleImageColorPaletteError,
     bubblePalettePending,
+    chatBackgroundFile,
     chatImageColorPaletteError,
     chatPalettePending,
     contrastWarnings,

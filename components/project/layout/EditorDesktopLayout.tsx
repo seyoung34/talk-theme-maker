@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { AnimatePresence } from "motion/react";
 import { AutosaveStatusBadge } from "@/components/project/AutosaveStatusBadge";
+import { HistoryButtons } from "@/components/project/HistoryButtons";
 import { HeaderNotice } from "@/components/project/HeaderNotice";
 import { InlineProjectName } from "@/components/project/InlineProjectName";
 import { PasscodeModeControls } from "@/components/project/PasscodeModeControls";
@@ -45,7 +46,7 @@ export type EditorDesktopLayoutProps = {
 export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, review, notice, dismissNotice, previewProps, onPreviewReady, onPreviewUnsettled, passcodeMode, setPasscodeMode, setSidePanelOpen, drawerOpenRequest, drawerContent, quickEditPanel }: EditorDesktopLayoutProps) {
   const { isAndroidPlayApp } = useAppChannel();
   const { activeSection, activeGroup, previewSection, setPreviewSection, groups, visibleSlots, visibleCompatibilitySlots, localReviewOpen, setLocalReviewOpen, selectedSlot, selectSection, selectGroup, selectPreviewSlot, selectRailSlot } = nav;
-  const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport } = headerBindings;
+  const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport, history } = headerBindings;
   const { aiJob, readyResultKey, lastAiJobId, aiSummary, showAiEntry, showAiSettings, isSignedIn, sidePanelProps: aiSidePanelProps, loginRequired: aiLoginRequired, openSettings } = ai;
   const { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings } = list;
   const { showLocalReview, localReviewReport } = review;
@@ -86,6 +87,9 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
 
         <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
           <div className="absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2"><PasscodeModeControls visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} platformControl={showPlatformToggle ? platformToggle("default") : undefined} /></div>
+          <div className="flex shrink-0 items-center">
+            <HistoryButtons history={history} className="tt-press grid size-11 shrink-0 place-items-center rounded-tt-control text-tt-ink-soft transition enabled:hover:bg-tt-surface-quiet enabled:hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" />
+          </div>
           <Tooltip.Provider delayDuration={260}>
             {isAdminMode ? (
               <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />

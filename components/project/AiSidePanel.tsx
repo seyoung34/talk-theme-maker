@@ -38,6 +38,9 @@ import type { ThemePlatform } from "@/lib/theme/types";
 import { AiThread } from "./AiThread";
 import type { AiRevisionStaged } from "./hooks/useAiJob";
 
+import type { LocalVariantsControl } from "./hooks/useLocalVariants";
+import type { LocalVariant } from "@/lib/theme/localVariants";
+import { AiLocalVariants } from "./ai/AiLocalVariants";
 import { AiFollowupSection } from "./ai/AiFollowupSection";
 import { AiGenerationProgress } from "./ai/AiGenerationProgress";
 import { AiPromptComposer, AiPromptError } from "./ai/AiPromptComposer";
@@ -74,6 +77,8 @@ export type AiSidePanelProps = {
     options?: { name?: string; prompt?: string; quality?: number; overwriteRoles?: readonly CanonicalRole[] },
   ) => Promise<ApplyEngineResultOutcome>;
   onRetryBubbleCompose: () => Promise<RetryBubbleComposeOutcome>;
+  /** 그림을 새로 그리지 않는 무료 A/B. 없으면 모든 요청이 엔진으로 간다. */
+  localVariants?: LocalVariantsControl;
 };
 
 export function AiSidePanel({
@@ -84,6 +89,7 @@ export function AiSidePanel({
   bubbleFallback,
   onApplyEngineResult,
   onRetryBubbleCompose,
+  localVariants,
 }: AiSidePanelProps) {
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const conceptId = useId();
@@ -152,9 +158,39 @@ export function AiSidePanel({
   const partial = aiJob.partial;
   const showComposer = !aiProject || showFollowup;
 
-  const submitConcept = async () => {
-    const pendingConcept = concept.trim();
+  const [local, setLocal] = useState<{ scope: string; text: string; variants: [LocalVariant, LocalVariant] | null; appliedId?: LocalVariant["id"] } | null>(null);
+  const [localBusy, setLocalBusy] = useState(false);
+  // 다른 플랫폼·템플릿·AI 작업의 시안은 버린다.
+  const localScope = `${platform}|${templateId}|${aiProject?.jobId ?? ""}`;
+  const activeLocal = local?.scope === localScope ? local : null;
+
+  const applyLocal = async (variant: LocalVariant) => {
+    if (!localVariants) return;
+    setLocalBusy(true);
+    setError(null);
+    try {
+      if (await localVariants.apply(variant)) setLocal((current) => current && { ...current, appliedId: variant.id });
+      else setError("다른 작업이 끝난 뒤 다시 적용해 주세요.");
+    } catch {
+      setError("적용하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setLocalBusy(false);
+    }
+  };
+
+  const submitConcept = async (engineText?: string) => {
+    const pendingConcept = engineText ?? concept.trim();
     if (!pendingConcept || isGenerating || aiJob.restoring || applying || submitting.current || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)) return;
+    // 참고 사진이 있으면 그림을 새로 그려 달라는 요청이다.
+    const proposal = engineText === undefined && !files.length ? localVariants?.propose(pendingConcept) : null;
+    if (proposal) {
+      onPromptSubmit?.();
+      setError(null);
+      setLocal({ scope: localScope, text: pendingConcept, variants: proposal.variants });
+      setConcept("");
+      return;
+    }
+    setLocal(null);
     submitting.current = true;
     onPromptSubmit?.();
     setRouting(true);
@@ -283,6 +319,7 @@ export function AiSidePanel({
       {chip && aiProject && !newGeneration && <p className="text-xs"><span className="rounded-full bg-tt-surface-quiet px-2.5 py-1 font-semibold">{chip.labelKo}</span> <button type="button" className="min-h-9 px-2 text-tt-ink-soft underline" onClick={() => setRemovedChip(selectedSlot?.id)}>선택 해제</button>{chip.kind !== "editable" && <span className="mt-1 block text-tt-ink-muted">{chip.guideKo}</span>}</p>}
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
       {showFollowup && aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupSection analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} onBubbleEdit={onBubbleEdit} onEditRequest={text => setConcept(text)} />}
+      {showComposer && activeLocal && <AiLocalVariants variants={activeLocal.variants} appliedId={activeLocal.appliedId} busy={localBusy || applying || isGenerating} onApply={variant => void applyLocal(variant)} onGenerate={() => void submitConcept(activeLocal.text)} />}
       {showComposer && <AiPromptComposer conceptId={conceptId} concept={concept} setConcept={setConcept} files={files} setFiles={setFiles} previews={previews} handleSubmit={handleSubmit} handlePickFiles={handlePickFiles} handleTextareaKeyDown={handleTextareaKeyDown} aiJob={aiJob} aiProject={aiProject} newGeneration={newGeneration} applying={applying} routing={routing} />}
 
       {showComposer && <hr className="tt-ai-divider" />}
