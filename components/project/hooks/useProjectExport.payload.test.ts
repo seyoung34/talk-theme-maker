@@ -6,6 +6,9 @@ import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
 import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
+import * as colorPalette from "@/lib/theme/colorPalette";
+import { resolveEditorColors } from "@/components/project/autoColorRecommendations";
+import { emptyPreviewRecord, withEditorColors } from "@/components/template/userTemplateVisual";
 
 /**
  * 용량 초과 오류의 표시 방식.
@@ -32,12 +35,13 @@ const slots = getThemeSlots(platform);
 
 function renderExport(aiProvenance?: { appliedRevision: number }, onCatalogAccessDenied?: () => Promise<void>) {
   const setNotice = vi.fn();
+  const draft = { ...createEmptyThemeDraft(), candidateSelections: getInitialSlotCandidateSelections(slots, "basic", template) };
   const view = renderHook(() =>
     useProjectExport({
       aiProvenance,
       onCatalogAccessDenied,
       activeTemplate: template,
-      getDraft: () => ({ ...createEmptyThemeDraft(), candidateSelections: getInitialSlotCandidateSelections(slots, "basic", template) }),
+      getDraft: () => draft,
       displayTemplateName: "기본 템플릿",
       ensureSystemTemplateUploadsHydrated: async () => ({}),
       platform,
@@ -128,6 +132,30 @@ describe("useProjectExport - 용량 초과 표시", () => {
       colors: draft.colors, selections: draft.candidateSelections, bubbleGeometry: draft.bubbleGeometry,
       bubbleMarkers: draft.bubbleMarkers, bubbleInsets: draft.bubbleInsets, bubbleStretch: draft.bubbleStretch, bubbleFlipX: draft.bubbleFlipX,
     }));
+  });
+  it.each(["android", "ios"] as const)("waits for current image analysis and exports the same colors as the thumbnail (%s)", async (currentPlatform) => {
+    const currentSlots = getThemeSlots(currentPlatform);
+    const image = currentSlots.find(slot => slot.role === "main_background")!;
+    const selections = getInitialSlotCandidateSelections(currentSlots, "basic", template);
+    const palette = (color: string) => ({ representative: color, average: color, top: color, bottom: color, accent: color });
+    let finishOld!: (value: ReturnType<typeof palette>) => void;
+    const oldResult = new Promise<ReturnType<typeof palette>>(resolve => { finishOld = resolve; });
+    const extract = vi.spyOn(colorPalette, "extractThemeImagePalette").mockImplementation(async source => source.file?.name === "old.png" ? oldResult : palette("#F0E0D0"));
+    const makeDraft = (name: string) => ({ ...createEmptyThemeDraft(), uploads: { [image.id]: [{ id: "upload", file: new File([name], name) }] }, candidateSelections: { ...selections, [image.id]: "upload" } });
+    let draft = makeDraft("old.png");
+    createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("stop"));
+    mockExportResponse(200, {});
+    const view = renderHook(() => useProjectExport({ activeTemplate: template, getDraft: () => draft, displayTemplateName: "기본", ensureSystemTemplateUploadsHydrated: async () => draft.uploads, platform: currentPlatform, setNotice: vi.fn(), slots: currentSlots, templateId: "basic" }));
+    let submission!: Promise<void>;
+    act(() => { submission = view.result.current.submitExport(); });
+    await vi.waitFor(() => expect(extract).toHaveBeenCalled());
+    expect(createExportFormData).not.toHaveBeenCalled();
+    draft = makeDraft("new.png");
+    await act(async () => { finishOld(palette("#101010")); await submission; });
+    const expected = await resolveEditorColors({ platform: currentPlatform, templateId: "basic", ...draft, isFreshResult: true });
+    const thumbnail = await withEditorColors({ ...emptyPreviewRecord(currentPlatform), ...draft, isFreshResult: true });
+    expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({ colors: expected.colors, uploads: draft.uploads }));
+    expect(thumbnail.colors).toEqual(expected.colors);
   });
   it("does not report AI export without provenance", async () => {
     createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("too large"));

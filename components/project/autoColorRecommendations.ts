@@ -2,7 +2,8 @@ import { findBestFile, getThemeFileSourceName } from "@/components/preview/previ
 import { slotEditFromRole } from "@/components/project/projectImporterHelpers";
 import { autoMainPaletteCandidateId, buildBubbleTextRecommendations, buildMainPaletteRecommendations } from "@/lib/theme/autoColor";
 import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
-import { extractThemeImagePalette, type BubbleTextSource, type ImageColorPalette } from "@/lib/theme/colorPalette";
+import type { BubbleTextSource, ImageColorPalette } from "@/lib/theme/colorPalette";
+import { readThemeImagePalette } from "@/components/project/themeImagePalette";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { normalizeLegacyColorOverrides } from "@/lib/theme/project/legacyOverrides";
 import { getInheritedColorSourceSlot, getResolvedColor, type SlotCandidateSelections, type SlotColors, type SlotUploads } from "@/lib/theme/project/state";
@@ -155,14 +156,14 @@ export async function resolveEditorColors({ platform, templateId, uploads, theme
   };
   try {
     const [main, chat, passcode] = await Promise.all([readPalette(files.main), readPalette(files.chat), readPalette(files.passcode)]);
-    const bubbleSurface = chat?.average ?? resolveAutoColorBackgrounds({ ...values, colors: normalized.colors }).chat;
-    const [bubbleMe, bubbleYou] = await Promise.all([
-      readPalette(files.bubbleMe, bubbleSurface, bubbleTextSource(files.bubbleMe, platform, "bubble_me_1", slots, bubbleEdits)),
-      readPalette(files.bubbleYou, bubbleSurface, bubbleTextSource(files.bubbleYou, platform, "bubble_you_1", slots, bubbleEdits)),
-    ]);
-    const palettes: AutoColorPalettes = { mainActive: Boolean(files.main), main, chatActive: Boolean(files.chat), chat, passcodeActive: Boolean(files.passcode), passcode, bubbleMe, bubbleYou };
     let { colors } = normalized;
     for (let pass = 0; pass < maxAutoColorPasses; pass += 1) {
+      const bubbleSurface = chat?.average ?? resolveAutoColorBackgrounds({ ...values, colors }).chat;
+      const [bubbleMe, bubbleYou] = await Promise.all([
+        readPalette(files.bubbleMe, bubbleSurface, bubbleTextSource(files.bubbleMe, platform, "bubble_me_1", slots, bubbleEdits)),
+        readPalette(files.bubbleYou, bubbleSurface, bubbleTextSource(files.bubbleYou, platform, "bubble_you_1", slots, bubbleEdits)),
+      ]);
+      const palettes: AutoColorPalettes = { mainActive: Boolean(files.main), main, chatActive: Boolean(files.chat), chat, passcodeActive: Boolean(files.passcode), passcode, bubbleMe, bubbleYou };
       const next = applyAutoColorRecommendations(slots, colors, candidateSelections, buildAutoColorRecommendations({ ...values, colors }, palettes));
       if (next === colors) break;
       colors = next;
@@ -175,18 +176,7 @@ export async function resolveEditorColors({ platform, templateId, uploads, theme
   }
 }
 
-/** 카드를 구운 뒤 모달을 열 때 같은 파일을 다시 디코딩하지 않는다. */
-const palettesByFile = new WeakMap<File, Map<string, Promise<ImageColorPalette | null>>>();
-
 async function readPalette(source: ThemeProjectFile | undefined, backgroundColor?: string, bubble?: BubbleTextSource): Promise<ImageColorPalette | null> {
   if (!source) return null;
-  const extract = () => extractThemeImagePalette(source, { ...(backgroundColor ? { backgroundColor } : {}), ...(bubble ? { bubble } : {}) });
-  if (!source.file) return extract();
-  const key = `${backgroundColor ?? ""}|${bubble ? JSON.stringify(bubble) : ""}`;
-  const cached = palettesByFile.get(source.file) ?? new Map<string, Promise<ImageColorPalette | null>>();
-  palettesByFile.set(source.file, cached);
-  // 받아 둔 파일을 분석하지 못하는 것은 편집기에서도 같다. 편집기처럼 이미지 없이 계산한다.
-  const palette = cached.get(key) ?? extract().catch(() => null);
-  cached.set(key, palette);
-  return palette;
+  return readThemeImagePalette(source, backgroundColor, bubble).catch(() => null);
 }

@@ -8,12 +8,14 @@ import type { SlotCandidateSelections, SlotColors } from "@/components/project/p
 import { findBestFile, themeFileRemoteIdentity } from "@/components/preview/previewResourceUtils";
 import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
 import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
-import { extractThemeImagePalette, type BubbleTextSource, type ImageColorPalette } from "@/lib/theme/colorPalette";
+import type { BubbleTextSource, ImageColorPalette } from "@/lib/theme/colorPalette";
+import { readThemeImagePalette } from "@/components/project/themeImagePalette";
 import type { ThemeProjectAnalysis, ThemeProjectFile } from "@/lib/theme/project/types";
 import type { ThemeAssetSlot, ThemeTemplate, ThemeTemplateId } from "@/lib/theme/templates";
 import type { ThemeMode } from "@/lib/theme/themeMode";
 import type { ThemePlatform } from "@/lib/theme/types";
 import type { UserTemplateBubbleEdits } from "@/lib/theme/userTemplates";
+import type { ThemeDraft } from "@/lib/theme/project/draft";
 
 type UseProjectAutoColorsOptions = {
   activeTemplate: ThemeTemplate;
@@ -31,6 +33,8 @@ type UseProjectAutoColorsOptions = {
   colorSeeds?: ThemeColorSeeds;
   /** 말풍선 조정값. 글자색을 고를 때 글자 자리를 읽는다. */
   bubbleEdits?: Partial<UserTemplateBubbleEdits>;
+  draftSnapshot?: ThemeDraft;
+  getDraft?: () => ThemeDraft;
 };
 
 /**
@@ -63,7 +67,11 @@ export function useProjectAutoColors({
   themeMode,
   colorSeeds,
   bubbleEdits,
+  draftSnapshot,
+  getDraft,
 }: UseProjectAutoColorsOptions) {
+  const renderedDraft = useRef(draftSnapshot);
+  renderedDraft.current = draftSnapshot;
   const mainBackgroundFile = useMemo(() => findBestFile(analysis, "main_background"), [analysis]);
   // 배경 이미지가 있었는지. 아래 연동 해제가 "지웠다"와 "처음부터 없었다"를 구분하는 데 쓴다.
   const hadMainBackgroundRef = useRef(false);
@@ -133,10 +141,12 @@ export function useProjectAutoColors({
     // 자동 맞춤 전체가 멈춰 버린다 — 채팅방 이미지 하나가 깨지면 메인 색상까지 갱신이
     // 끊겼다. 실패는 대기가 아니므로 그대로 진행하고, 레시피가 현재 배경색으로 폴백한다.
     if (mainPalettePending || chatPalettePending || passcodePalettePending || bubblePalettePending) return;
+    if (getDraft && renderedDraft.current && draftColorInputKey(getDraft()) !== draftColorInputKey(renderedDraft.current)) return;
     setColors((current) => applyAutoColorRecommendations(slots, current, candidateSelections, mainColorRecommendations));
-  }, [bubblePalettePending, candidateSelections, chatPalettePending, mainColorRecommendations, mainPalettePending, passcodePalettePending, setColors, slots]);
+  }, [bubblePalettePending, candidateSelections, chatPalettePending, getDraft, mainColorRecommendations, mainPalettePending, passcodePalettePending, setColors, slots]);
 
   useEffect(() => {
+    if (getDraft && renderedDraft.current && draftColorInputKey(getDraft()) !== draftColorInputKey(renderedDraft.current)) return;
     const hadMainBackground = hadMainBackgroundRef.current;
     hadMainBackgroundRef.current = Boolean(mainBackgroundFile);
     if (!mainBackgroundColorSlot) return;
@@ -151,7 +161,7 @@ export function useProjectAutoColors({
       delete next[mainBackgroundColorSlot.id];
       return next;
     });
-  }, [candidateSelections, mainBackgroundColorSlot, mainBackgroundFile, resolvedMainBackground, setCandidateSelections, setColors]);
+  }, [candidateSelections, getDraft, mainBackgroundColorSlot, mainBackgroundFile, resolvedMainBackground, setCandidateSelections, setColors]);
 
   return {
     activeImageColorPalette,
@@ -171,8 +181,20 @@ export function useProjectAutoColors({
   };
 }
 
+const fileIdentities = new WeakMap<File, number>();
+let nextFileIdentity = 0;
+function fileIdentity(file: File) {
+  let identity = fileIdentities.get(file);
+  if (identity === undefined) { identity = ++nextFileIdentity; fileIdentities.set(file, identity); }
+  return identity;
+}
+function draftColorInputKey(draft: ThemeDraft) {
+  return JSON.stringify({ uploads: draft.uploads, colors: draft.colors, selections: draft.candidateSelections, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch }, (_key, value: unknown) => value instanceof File ? { fileIdentity: fileIdentity(value) } : value);
+}
 function getThemeFilePaletteKey(file: ThemeProjectFile) {
-  if (file.file) return `${file.path}:${file.file.name}:${file.file.size}:${file.file.lastModified}`;
+  if (file.file) {
+    return `${file.path}:file:${fileIdentity(file.file)}`;
+  }
   // 어느 이미지인지는 `themeFileRemoteIdentity` 하나로 판정한다. 여기서만 `sourceUrl`을 보면
   // catalog 참조로만 저장된 항목끼리는 `path`도 `size`(0)도 같아서 키가 구분되지 않고,
   // 이미지를 바꿔도 추출이 다시 돌지 않아 이전 이미지의 색이 남는다.
@@ -194,6 +216,8 @@ function useThemeImagePalette(file: ThemeProjectFile | undefined, backgroundColo
   const [sourceKey, setSourceKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const paletteKey = file ? `${getThemeFilePaletteKey(file)}|background:${backgroundColor ?? "transparent"}|bubble:${bubble ? JSON.stringify(bubble) : ""}` : null;
+  const latestKey = useRef(paletteKey);
+  latestKey.current = paletteKey;
   // `file`은 매 렌더에 새 래퍼로 다시 만들어질 수 있어도, 실제 이미지가 그대로면
   // `paletteKey`는 그대로다. 이 ref로 최신 래퍼를 들고 있고, effect 의존성은 key에만
   // 걸어서 같은 이미지에 대해 추출을 다시 돌리지 않는다.
@@ -210,16 +234,17 @@ function useThemeImagePalette(file: ThemeProjectFile | undefined, backgroundColo
     const current = fileRef.current;
     if (!current) return () => { active = false; };
 
-    extractThemeImagePalette(current, { ...(backgroundColor ? { backgroundColor } : {}), ...(bubbleRef.current ? { bubble: bubbleRef.current } : {}) })
+    readThemeImagePalette(current, backgroundColor, bubbleRef.current)
       .then((next) => {
-        if (!active) return;
+        if (!active || latestKey.current !== paletteKey) return;
         setPalette(next);
         setSourceKey(paletteKey);
         setError(null);
       })
       .catch((cause) => {
-        if (!active) return;
+        if (!active || latestKey.current !== paletteKey) return;
         setPalette(null);
+        setSourceKey(paletteKey);
         setError(cause instanceof Error ? cause.message : "배경 이미지 색상을 분석하지 못했습니다.");
       });
     return () => { active = false; };
@@ -229,7 +254,7 @@ function useThemeImagePalette(file: ThemeProjectFile | undefined, backgroundColo
   // 대기로 세면 호출부가 영원히 기다린다.
   return {
     palette: paletteKey && sourceKey === paletteKey ? palette : null,
-    error,
-    pending: Boolean(paletteKey) && sourceKey !== paletteKey && !error,
+    error: sourceKey === paletteKey ? error : null,
+    pending: Boolean(paletteKey) && sourceKey !== paletteKey,
   };
 }

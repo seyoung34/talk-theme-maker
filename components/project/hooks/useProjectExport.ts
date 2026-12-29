@@ -22,6 +22,7 @@ import type { ThemeDraft } from "@/lib/theme/project/draft";
 import type { RecoveryExportOptions } from "@/lib/theme/project/recoveryDraft";
 
 import { trackAiExportStarted } from "@/lib/analytics/aiFunnel";
+import { resolveEditorColors } from "@/components/project/autoColorRecommendations";
 type UseProjectExportOptions = {
   aiProvenance?: { appliedRevision: number } | null;
   activeTemplate: ThemeTemplate;
@@ -176,31 +177,43 @@ export function useProjectExport({
         setExportElapsedSeconds((current) => current + 1);
       }, 1000);
 
-      const hydratedUploads = await ensureSystemTemplateUploadsHydrated();
-      // 수화가 끝난 직후의 초안을 한 번 읽어 한 요청 안에서 값이 섞이지 않게 한다.
-      const { colors, candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX } = getDraft();
-      setExportProgressStep(platform === "ios" ? 1 : 0);
-      const hydratedAnalysis = createThemeProjectAnalysis(activeTemplate, platform, slots, hydratedUploads, colors, candidateSelections);
-      const formData = await createExportFormData({
-        analysis: hydratedAnalysis,
-        template: activeTemplate,
-        templateId,
-        exportName,
-        mode: exportMode,
-        slots,
-        uploads: hydratedUploads,
-        colors,
-        selections: candidateSelections,
-        bubbleGeometry,
-        bubbleMarkers,
-        bubbleInsets,
-        bubbleStretch,
-        bubbleFlipX,
-        catalogExportUserId: accountState?.user?.id,
-        systemTemplateBundleId,
-        systemTemplateVariantId,
-        sourceSystemTemplateBundleId,
-      });
+      let formData: FormData | undefined;
+      // 수화와 이미지 분석 중에 초안이 바뀌면 이전 결과를 내보내지 않는다.
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const beforeHydration = getDraft();
+        const hydratedUploads = await ensureSystemTemplateUploadsHydrated();
+        const draft = getDraft();
+        if (beforeHydration.uploads !== draft.uploads || beforeHydration.remoteUploadRefs !== draft.remoteUploadRefs) continue;
+        const { candidateSelections, bubbleGeometry, bubbleMarkers, bubbleInsets, bubbleStretch, bubbleFlipX } = draft;
+        const { colors } = await resolveEditorColors({ platform, templateId, uploads: draft.uploads, colors: draft.colors, candidateSelections, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, bubbleEdits: { geometry: bubbleGeometry, markers: bubbleMarkers, insets: bubbleInsets, stretch: bubbleStretch }, isFreshResult: true });
+        if (getDraft() !== draft) continue;
+        setExportProgressStep(platform === "ios" ? 1 : 0);
+        const hydratedAnalysis = createThemeProjectAnalysis(activeTemplate, platform, slots, hydratedUploads, colors, candidateSelections);
+        const prepared = await createExportFormData({
+          analysis: hydratedAnalysis,
+          template: activeTemplate,
+          templateId,
+          exportName,
+          mode: exportMode,
+          slots,
+          uploads: hydratedUploads,
+          colors,
+          selections: candidateSelections,
+          bubbleGeometry,
+          bubbleMarkers,
+          bubbleInsets,
+          bubbleStretch,
+          bubbleFlipX,
+          catalogExportUserId: accountState?.user?.id,
+          systemTemplateBundleId,
+          systemTemplateVariantId,
+          sourceSystemTemplateBundleId,
+        });
+        if (getDraft() !== draft) continue;
+        formData = prepared;
+        break;
+      }
+      if (!formData) throw new Error("편집 내용이 계속 바뀌고 있어요. 잠시 후 다시 시도해 주세요.");
       setExportProgressStep(platform === "ios" ? 2 : 1);
 
       const response = await fetch(platform === "android" ? "/api/export/android" : "/api/export/ios", {

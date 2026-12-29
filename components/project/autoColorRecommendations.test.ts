@@ -116,14 +116,16 @@ describe("iOS 섹션 제목 슬롯이 없던 저장본", () => {
   });
 });
 
-it("받지 못한 원격 이미지가 있으면 저장된 색을 바꾸지 않는다", async () => {
+it("받지 못한 원격 이미지는 편집기와 같은 폴백 색을 쓴다", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   extractThemeImagePalette.mockRejectedValue(new Error("offline"));
   const image = slotId("android", "main_background");
   const title = slotId("android", "main_title_color");
   const uploads = { [image]: [{ id: "bg", catalog: { assetId: "a", previewUrl: "https://signed/bg.png" }, source: "catalog" }] } as never;
-  const { colors } = await resolveEditorColors({ ...emptyPreviewRecord("android"), uploads, colors: { [title]: "#123456" }, candidateSelections: { [image]: "bg" } });
-  expect(colors[title]).toBe("#123456");
+  const stored = { ...emptyPreviewRecord("android"), uploads, colors: { [title]: "#123456" }, candidateSelections: { [image]: "bg" } };
+  const resolved = await resolveEditorColors(stored);
+  const editor = await editorColors({ ...stored, colors: resolved.colors, candidateSelections: resolved.candidateSelections });
+  expect(resolved.colors).toEqual(editor);
 });
 
 it("iOS 헤더에는 배경을 칠하지 않는다", () => {
