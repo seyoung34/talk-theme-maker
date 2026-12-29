@@ -60,6 +60,8 @@ export type UseAiResultApplyOptions = {
   flushAutosave: () => Promise<unknown>;
   composeBubbles?: ComposeRoleBubblesFn;
   onRevisionApplied?: (before: RoleDraft, after: RoleDraft, roles: readonly CanonicalRole[]) => void;
+  /** 초안을 바꾸기 직전에 부르고, 바꾼 직후 돌려받은 함수를 부르면 이전/다음 한 단계가 된다. */
+  beginHistory?: () => () => unknown;
 };
 
 /**
@@ -80,6 +82,7 @@ export function useAiResultApply({
   flushAutosave,
   composeBubbles,
   onRevisionApplied,
+  beginHistory,
 }: UseAiResultApplyOptions) {
   const { channel } = useAppChannel();
   const saveFailed = getPersistenceNotice(channel).aiApplySaveFailed;
@@ -148,10 +151,12 @@ export function useAiResultApply({
         for (const role of kept) next.setBy![role] = "operator";
         setOriginal(assembled.roleDraft);
 
+        const commit = beginHistory?.();
         seedRoleDraft(next);
         replaceDraft(projectDraftToPlatform(next, platform).draft);
         const defaultBackground = assembled.manifest.plan.backgroundDefault ?? assembled.manifest.backgroundCandidates?.find(candidate => candidate.source === "code" && candidate.status === "ready")?.id;
         onAiProjectChange?.({ schema: 1, thread: options?.thread, prompt: options?.prompt, quality: options?.quality, jobId: assembled.manifest.jobId, appliedRevision: assembled.manifest.revision, baseline: captureBaseline(assembled.roleDraft), appliedAt: new Date().toISOString(), ...(assembled.manifest.backgroundCandidates && defaultBackground ? { applied: { background: defaultBackground } } : {}) });
+        commit?.();
 
         setBubbleFallback(assembled.summary.bubbleFallback);
         setLastSummary(assembled.summary);
@@ -180,6 +185,7 @@ export function useAiResultApply({
       roleDraftEnabled,
       seedRoleDraft,
       templateId,
+      beginHistory,
     ],
   );
 
@@ -221,6 +227,7 @@ export function useAiResultApply({
       assembled.appliedRoles = assembled.changedRoles.filter(r => !assembled.keptUserRoles.includes(r) && !(assembled.summary.bubbleFallback && isBubbleRole(r)));
       assembled.roleDraft = mergeRevisionIntoDraft(beforeCommit, assembled.roleDraft, assembled.appliedRoles, { overwriteRoles, globals: revisionGlobals(assembled.incomingRoleDraft, assembled.appliedRoles, { applyThemeMode }) });
       assembled.platformView = projectDraftToPlatform(assembled.roleDraft, platform).draft;
+      const commit = beginHistory?.();
       seedRoleDraft(assembled.roleDraft); replaceDraft(assembled.platformView);
       onRevisionApplied?.(beforeCommit, assembled.roleDraft, assembled.appliedRoles);
       const baseline = { ...aiProject.baseline };
@@ -228,6 +235,7 @@ export function useAiResultApply({
       const chatSlot = assembled.manifest.slots[platform].find(slot => slot.role === "chat_background");
       const appliedBackground = chatSlot && "assetPath" in chatSlot ? assembled.manifest.backgroundCandidates?.find(candidate => candidate.assetPath === chatSlot.assetPath)?.id : undefined;
       onAiProjectChange?.({ ...aiProject, versions: aiProject.versions?.map(v => v.revisionId === staged.revision.id ? { ...v, decision: "applied" } : v), dismissedRevision: aiProject.dismissedRevision && assembled.manifest.revision < aiProject.dismissedRevision.revision ? aiProject.dismissedRevision : undefined, pendingRevisionId: undefined, stagedRevisionId: undefined, stagedSince: undefined, schema: 1, jobId: aiProject.jobId, appliedRevision: assembled.manifest.revision, baseline, appliedAt: new Date().toISOString(), ...(assembled.appliedRoles.includes("chat_background") && appliedBackground ? { applied: { background: appliedBackground } } : {}) });
+      commit?.();
       setOriginal(mergeRevisionIntoDraft(originalRef.current ?? assembled.incomingRoleDraft, assembled.incomingRoleDraft, assembled.changedRoles, { protectColors: false, globals: revisionGlobals(assembled.incomingRoleDraft, assembled.appliedRoles, { applyThemeMode }) }));
       retryContextRef.current = assembled.summary.bubbleFallback ? { manifest: assembled.manifest, files: staged.files, roles: assembled.changedRoles.filter(r => isBubbleRole(r) && !assembled.keptUserRoles.includes(r)) } : null;
       setBubbleFallback(assembled.summary.bubbleFallback); setLastSummary(assembled.summary);
@@ -235,7 +243,7 @@ export function useAiResultApply({
       if (issues) return { ok: false, reason: "autosave", applied: true, issues };
       return { ok: true, summary: assembled.summary };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, onRevisionApplied, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, templateId, saveFailed]);
+  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, onRevisionApplied, platform, replaceDraft, roleDraftEnabled, seedRoleDraft, setOriginal, templateId, saveFailed, beginHistory]);
 
   const selectBackground = useCallback(async (candidateId: string): Promise<UndoAiApplyOutcome> => {
     if (!roleDraftEnabled || !staged || !aiProject || staged.jobId !== aiProject.jobId) return { ok: false, reason: "disabled" };
@@ -250,13 +258,15 @@ export function useAiResultApply({
       const id = ownedId("chat_background", "upload", `engine-${staged.jobId}-${candidate.id}`);
       const file = new File([blob], `${candidate.id}.png`, { type: "image/png" });
       const next: RoleDraft = { ...current, uploads: { ...current.uploads, chat_background: [{ id, file, source: "user" }] }, selections: { ...current.selections, chat_background: id }, remoteUploadRefs: { ...current.remoteUploadRefs, chat_background: [] }, setBy: { ...current.setBy, chat_background: "auto" } };
+      const commit = beginHistory?.();
       seedRoleDraft(next);
       replaceDraft(projectDraftToPlatform(next, platform).draft);
       onAiProjectChange?.({ ...aiProject, applied: { background: candidate.id }, baseline: { ...aiProject.baseline, chat_background: roleFingerprint(next, "chat_background") } });
+      commit?.();
       const issues = await flushIssue(flushAutosave, saveFailed);
       return issues ? { ok: false, reason: "autosave", applied: true, issues } : { ok: true };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, staged, roleDraftEnabled, isBusy, getRoleDraft, seedRoleDraft, replaceDraft, platform, onAiProjectChange, flushAutosave, saveFailed]);
+  }, [aiProject, staged, roleDraftEnabled, isBusy, getRoleDraft, seedRoleDraft, replaceDraft, platform, onAiProjectChange, flushAutosave, saveFailed, beginHistory]);
 
   const retryBubbleCompose = useCallback(async (): Promise<RetryBubbleComposeOutcome> => {
     if (!roleDraftEnabled) return { ok: false, reason: "disabled" };
@@ -283,6 +293,7 @@ export function useAiResultApply({
       const next = mergeRevisionIntoDraft(latest, composed.draft, roles);
       setOriginal(mergeRevisionIntoDraft(originalRef.current ?? composed.draft, composed.draft, roles, { protectColors: false }));
       const projected = projectDraftToPlatform(next, platform);
+      const commit = beginHistory?.();
       if (aiProject) {
         const baseline = { ...aiProject.baseline };
         for (const role of roles ?? (["bubble_me_1", "bubble_me_2", "bubble_you_1", "bubble_you_2"] as const)) baseline[role] = roleFingerprint(next, role);
@@ -290,6 +301,7 @@ export function useAiResultApply({
       }
       seedRoleDraft(next);
       replaceDraft(projected.draft);
+      commit?.();
       retryContextRef.current = null;
       setBubbleFallback(null);
       setLastSummary((prev) => (prev ? { ...prev, bubbleFallback: null } : prev));
@@ -313,6 +325,7 @@ export function useAiResultApply({
     replaceDraft,
     roleDraftEnabled,
     seedRoleDraft,
+    beginHistory,
   ]);
 
   const restorableStaged = staged && staged.jobId === aiProject?.jobId && staged.manifest.revision === aiProject.appliedRevision ? staged : null;
@@ -333,12 +346,14 @@ export function useAiResultApply({
       }
       if (!original) return { ok: false, reason: "disabled" };
       const next = mergeRevisionIntoDraft(getRoleDraft() ?? current, original, [role], { protectColors: false, globals: revisionGlobals(original, [role]) });
+      const commit = beginHistory?.();
       seedRoleDraft(next); replaceDraft(projectDraftToPlatform(next, platform).draft);
       onAiProjectChange?.({ ...aiProject, baseline: { ...aiProject.baseline, [role]: roleFingerprint(next, role) } });
+      commit?.();
       const issues = await flushIssue(flushAutosave, saveFailed);
       return issues ? { ok: false, reason: "autosave", applied: true, issues } : { ok: true };
     } finally { applyingRef.current = false; setApplying(false); }
-  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, setOriginal, templateId, saveFailed]);
+  }, [aiProject, composeBubbles, flushAutosave, getRoleDraft, isBusy, onAiProjectChange, platform, replaceDraft, restorableStaged, roleDraftEnabled, seedRoleDraft, setOriginal, templateId, saveFailed, beginHistory]);
 
   return {
     canResetAiRole,

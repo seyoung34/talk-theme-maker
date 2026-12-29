@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import type { HistoryControl } from "@/components/project/HistoryButtons";
 import type { AutosaveStatus } from "@/components/project/autosaveStatus";
 import type { AiSidePanel } from "@/components/project/AiSidePanel";
 import type { useAiJob } from "@/components/project/hooks/useAiJob";
@@ -28,6 +29,7 @@ export type EditorHeaderBindings = {
   openSystemSaveDialog: () => void;
   openSaveDialog: () => void;
   requestExport: () => void;
+  history: HistoryControl;
 };
 
 export type EditorAiBindings = {

@@ -48,7 +48,10 @@ import { useAiHistoryResume } from "@/components/project/hooks/useAiHistoryResum
 import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { useAutoColorActions } from "@/components/project/hooks/useAutoColorActions";
 import { removeDeniedSelections, useCatalogSelectionValidation, type DeniedSelection } from "@/components/project/hooks/useCatalogSelectionValidation";
+import { getResolvedColor } from "@/lib/theme/project/state";
 import { useDraftUndo } from "@/components/project/hooks/useDraftUndo";
+import { useEditorHistory, useEditorHistoryShortcuts } from "@/components/project/hooks/useEditorHistory";
+import { useLocalVariants } from "@/components/project/hooks/useLocalVariants";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useEditorExitGuard } from "@/components/project/hooks/useEditorExitGuard";
@@ -145,7 +148,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [mobileSheetDragging, setMobileSheetDragging] = useState(false);
   const mobilePreviewAreaRef = useRef<HTMLDivElement | null>(null);
   const [liveBubblePreview, setLiveBubblePreview] = useState<{ role: ThemeResourceRole; edit: BubbleEditState } | null>(null);
-  const runWithUndo = useDraftUndo({ getDraft, replaceDraft, setNotice, undoRef, clearAutoColorUndo, announce, onRestored: () => setLiveBubblePreview(null) });
   const loadReady = initialLoadState.status === "ready";
   const revalidateCatalogSelections = useCatalogSelectionValidation({ enabled: !isAdminMode && loadReady, platform, uploads, getDraft, apply: applyDeniedCatalogSelections, onDenied: noticeDeniedCatalogSelections });
   const viewportMode = useViewportMode();
@@ -206,7 +208,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const { setSelectedSlotId } = nav;
   const carriedNoticeRef = useRef<string | undefined>(undefined);
+  const clearHistoryRef = useRef<() => void>(() => {});
   const handlePlatformSwitched = useCallback((next: ThemePlatform) => {
+    // 슬롯 ID가 플랫폼마다 달라 이전 단계를 그대로 되돌릴 수 없다.
+    clearHistoryRef.current();
     if (showPlatformToggle) saveLastPlatform(next);
     // 슬롯 ID·그룹이 플랫폼마다 다르므로 이전 플랫폼 기준 화면 상태를 정리한다.
     setSelectedSlotId(undefined);
@@ -233,6 +238,29 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     onSwitchBlocked: handlePlatformSwitchBlocked,
     onPlatformSwitched: handlePlatformSwitched,
   });
+  // 저장·내보내기·AI 적용·말풍선 창이 열려 있으면 초안을 되돌리지 않는다. 판정 값은 아래에서 채워진다.
+  const historyBlockedRef = useRef(false);
+  const history = useEditorHistory({
+    getDraft,
+    replaceDraft,
+    getRoleDraft,
+    seedRoleDraft,
+    getAiProject: () => aiProjectRef.current,
+    changeAiProject,
+    isBlocked: () => historyBlockedRef.current || isPlatformSwitchBusy() || isMaterializationPending(),
+    onRestored: (direction) => {
+      setLiveBubblePreview(null);
+      clearAutoColorUndo();
+      announce(direction === "undo" ? "되돌렸어요" : "다시 적용했어요");
+    },
+  });
+  useEditorHistoryShortcuts(history.undo, history.redo);
+  clearHistoryRef.current = history.clear;
+  const runRecordedCommand: typeof runCommand = (command, ctx) => history.record(
+    () => runCommand(command, ctx),
+    command.type === "set-color" || command.type === "apply-theme-tone" ? `${command.type}:${command.slotId}` : undefined,
+  );
+  const runWithUndo = useDraftUndo({ getDraft, replaceDraft, setNotice, undoRef, clearAutoColorUndo, announce, onRestored: () => setLiveBubblePreview(null), history });
   useEditorDebugHandle({ platform, roleDraft, getRoleDraft, getSwitchBlock, switchPlatform, setColors });
   const { scheduleInteractionEvent, trackFirstValueReached } = useInteractionAnalytics();
 
@@ -266,7 +294,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     blockWhileMaterializationPending,
   });
   const { analysis, previewProps } = useEditorPreviewModel({ activeTemplate, templateId, platform, slots, authoringSlots, adminCompatibilitySlots, draft, liveBubblePreview, aiPreview, nav, showPlatformToggle, passcodeMode, setPasscodeMode, showSelectionOutline: previewOutline });
-  const autoColors = useProjectAutoColors({ activeTemplate, analysis, candidateSelections, colors, platform, setCandidateSelections, setColors, slots, templateId, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, draftSnapshot: draft, getDraft, bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch } });
+  const autoColors = useProjectAutoColors({ historyRevision: history.revision, activeTemplate, analysis, candidateSelections, colors, platform, setCandidateSelections, setColors, slots, templateId, themeMode: draft.themeMode, colorSeeds: draft.colorSeeds, draftSnapshot: draft, getDraft, bubbleEdits: { geometry: draft.bubbleGeometry, markers: draft.bubbleMarkers, insets: draft.bubbleInsets, stretch: draft.bubbleStretch } });
   // 잠금화면도 함께 센다. 훅 안의 기록 effect는 이미 넷을 다 기다리는데 여기만 셋이면, 분석이
   // 끝나기 전에 벌크 버튼이 눌려 옛 값이 저장되고 곧바로 effect가 덮어쓴다.
   const autoColorPending = autoColors.mainPalettePending || autoColors.chatPalettePending || autoColors.bubblePalettePending || autoColors.passcodePalettePending;
@@ -351,6 +379,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     aiProject,
     onAiProjectChange: changeAiProject,
     onRevisionApplied,
+    beginHistory: history.begin,
     roleDraftEnabled,
     platform,
     templateId,
@@ -378,6 +407,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       setSourceSystemTemplateBundleId(null);
       if (aiHistoryStart?.replacesRecentWork) session.rebaseToLoadedDraft();
       setAiHistoryStart(null);
+      history.clear();
       setInitialLoadState({ status: "ready" });
     },
     onFailed: () => setInitialLoadState({ status: "error", source: "ai", message: "AI 테마를 불러오지 못했어요", detail: "연결이 불안정하거나 삭제된 테마일 수 있어요. 이전 작업과 내 템플릿은 그대로 남아 있어요." }),
@@ -405,6 +435,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   // 저장·내보내기 중이거나 그 대화상자가 열려 있으면 플랫폼 전환을 막는다(저장하는 값이 중간에 바뀌지 않게).
   // 말풍선 빌더가 열려 있는 동안도 막는다: 적용(`generateBubbleAsset` → `applyBubbleDesign`)은 await 뒤에 클릭 시점 렌더의 슬롯·초안으로 쓴다.
   exportOpenRef.current = exportFlow.exportDialogOpen;
+  historyBlockedRef.current = bodyStyleOpen;
   platformSwitchBusyRef.current = persistence.isSavingTemplate || persistence.isSavingSystemTemplate || exportFlow.isExporting || exportFlow.isPreparingExport || saveDialogOpen || adminForm.systemSaveDialogOpen || exitGuard.exitConfirmOpen || bubbleBuilderOpen || aiResultApply.applying;
 
   /**
@@ -443,6 +474,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
   userTemplateIdRef.current = activeUserTemplate?.id;
   const isActiveUserTemplate = useLatestCallback((id: string) => userTemplateIdRef.current === id);
   const handleRestored = useLatestCallback((state: EditorRestoredState) => {
+    history.clear();
     setTemplateId(state.templateId);
     setPlatform(state.platform);
     if (state.navigation) nav.restoreNavigation(state.navigation);
@@ -503,6 +535,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     if (mode === "user") clearTemplateStart();
     nav.resetSelectionMemory();
     clearAutoColorUndo();
+    history.clear();
     aiResultApply.clearAiApplyState();
     cancelRestore();
     changeAiProject(undefined);
@@ -543,7 +576,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
       paletteContext: autoColors.paletteContext,
       paletteErrors: { main: autoColors.imageColorPaletteError, chat: autoColors.chatImageColorPaletteError, bubble: autoColors.bubbleImageColorPaletteError, passcode: autoColors.passcodeImageColorPaletteError },
     },
-    runCommand,
+    runCommand: runRecordedCommand,
     commandContext,
     setNotice,
     runWithUndo,
@@ -564,7 +597,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     selectedBubbleSlot,
     adminAssets: adminAssetsWithPreview,
     getDraft,
-    runCommand,
+    runCommand: runRecordedCommand,
     commandContext,
     setNotice,
     clearAutoColorUndo,
@@ -574,6 +607,26 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     analytics: { scheduleInteractionEvent, trackFirstValueReached },
     effects: { onBackgroundSourceChanged: autoColorActions.notifyBackgroundSourceChanged, onLiveBubblePreviewReset: () => setLiveBubblePreview(null), showManualColorNotice: autoColorActions.showManualColorNotice },
   });
+
+  const localVariants = useLocalVariants({
+    getDraft,
+    getRoleDraft,
+    seedRoleDraft,
+    replaceDraft,
+    runCommand: runRecordedCommand,
+    commandContext,
+    history,
+    isBlocked: () => historyBlockedRef.current || isPlatformSwitchBusy() || isMaterializationPending(),
+    imageSurfaces: () => ({
+      ...(autoColors.mainBackgroundFile ? {
+        main_background_color: autoColors.activeImageColorPalette?.average ?? colorOf("main_background_color"),
+        main_header_color: autoColors.activeImageColorPalette?.top ?? colorOf("main_header_color"),
+      } : {}),
+      ...(autoColors.chatBackgroundFile ? { chat_background_color: autoColors.activeChatImagePalette?.average ?? colorOf("chat_background_color") } : {}),
+      ...(autoColors.passcodeBackgroundFile ? { passcode_background_color: autoColors.activePasscodeImagePalette?.average ?? colorOf("passcode_background_color") } : {}),
+    }),
+  });
+  const colorOf = (role: ThemeResourceRole) => getResolvedColor(slots.find((slot) => slot.role === role), colors, candidateSelections, templateId, activeTemplate, slots);
 
   const openSaveDialog = () => {
     if (blockWhileMaterializationPending()) return;
@@ -656,9 +709,10 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     isExporting: exportFlow.isExporting,
     requestExit: exitGuard.requestExit,
     openSystemSaveDialog, openSaveDialog, requestExport,
+    history,
   };
   const onBubbleEdit = (role?: BubbleBodyRole) => { if (canRecolor) { openBodyStyle(role); return; } openAiBubbleEditor({ slots, preferredRole: role, selectSlot: nav.selectRailSlot, clearPreview: () => bridge.setAiPreview(null), setMode: setMobileSheetMode, setSnap: setMobileSheetSnap }); };
-  const ai = buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot: selectedSlotId ? selectedSlot : undefined, platform, templateId, flags: { showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn }, loginRequired: aiLoginRequired, openSettings: () => setAiSettingsOpen(true), onBubbleEdit });
+  const ai = buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot: selectedSlotId ? selectedSlot : undefined, platform, templateId, flags: { showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn }, loginRequired: aiLoginRequired, openSettings: () => setAiSettingsOpen(true), onBubbleEdit, localVariants });
   const list: EditorListBindings = { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings: autoColors.contrastWarnings, adminAssetsWithPreview };
   const review = { showLocalReview, localReviewReport };
   const mobilePreviewClearance = `var(${mobileSheetLiveVar}, ${mobileSheetSnap === "collapsed" ? mobileSheetHeight.collapsed : mobileSheetHeight.half})`;

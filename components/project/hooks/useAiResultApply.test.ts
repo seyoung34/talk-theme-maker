@@ -18,6 +18,7 @@ import { getThemeSlots, getThemeTemplate, type ThemeTemplateId } from "@/lib/the
 import type { BubbleGeometry, ThemePlatform } from "@/lib/theme/types";
 import { useRoleEditorState } from "./useRoleEditorState";
 import { useAiResultApply } from "./useAiResultApply";
+import { useEditorHistory } from "./useEditorHistory";
 
 function loadFixtureManifest(): EngineResultManifest {
   const parsed = parseEngineResultManifest(structuredClone(fixture));
@@ -126,6 +127,7 @@ function renderApplyHarness(options?: {
         roleEditor.seedRoleDraft(initialRole);
       }
 
+      const beginHistoryRef = useRef<() => () => unknown>(undefined);
       const [aiProject, setAiProject] = useState<AiProjectState | undefined>(options?.initialAiProject);
       const aiApply = useAiResultApply({
         staged: options?.staged,
@@ -138,9 +140,15 @@ function renderApplyHarness(options?: {
         seedRoleDraft: roleEditor.seedRoleDraft,
         replaceDraft,
         flushAutosave,
+        beginHistory: () => beginHistoryRef.current!(),
         composeBubbles: options?.composeBubbles,
         onRevisionApplied: options?.onRevisionApplied,
       });
+      const history = useEditorHistory({
+        getDraft, replaceDraft, getRoleDraft: roleEditor.getRoleDraft, seedRoleDraft: roleEditor.seedRoleDraft,
+        getAiProject: () => aiProject, changeAiProject: setAiProject, isBlocked: () => false, onRestored: () => {},
+      });
+      beginHistoryRef.current = history.begin;
 
       return {
         platform,
@@ -150,6 +158,7 @@ function renderApplyHarness(options?: {
         switchPlatform: roleEditor.switchPlatform,
         aiApply,
         aiProject,
+        history,
       };
     },
     {
@@ -164,6 +173,28 @@ function renderApplyHarness(options?: {
 }
 
 describe("useAiResultApply (S2 + S3)", () => {
+  it("AI 결과 적용은 히스토리 한 단계다. 이전으로 초안·AI 연결이 돌아가고 다음으로 다시 적용된다", async () => {
+    const manifest = loadFixtureManifest();
+    const composedSet = fakeComposedBubbleSet();
+    const composeBubbles: ComposeRoleBubblesFn = vi.fn<ComposeRoleBubblesFn>(async (draft) => ({ ok: true as const, draft: composedBubblesToRoleDraft(draft, composedSet) }));
+    const { result } = renderApplyHarness({ composeBubbles });
+    const before = result.current.draft;
+    await act(async () => { await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest)); });
+    const applied = result.current.draft;
+    expect(result.current.history.canUndo).toBe(true);
+
+    act(() => { result.current.history.undo(); });
+    expect(result.current.draft.uploads).toEqual(before.uploads);
+    expect(result.current.draft.colors).toEqual(before.colors);
+    expect(result.current.aiProject).toBeUndefined();
+    expect(result.current.history.canUndo).toBe(false);
+
+    act(() => { result.current.history.redo(); });
+    expect(result.current.draft.uploads).toEqual(applied.uploads);
+    expect(result.current.draft.colors).toEqual(applied.colors);
+    expect(result.current.aiProject?.jobId).toBe(manifest.jobId);
+  });
+
   it("restores server history with the applied manifest revision and a fresh baseline", async () => {
     const manifest = loadFixtureManifest();
     manifest.revision = 3;

@@ -85,6 +85,8 @@ export type DraftCommand =
   | { type: "apply-auto-colors"; values: Record<string, string> }
   /** 고른 슬롯은 직접 색으로, 함께 맞춘 슬롯(`values`)은 톤 표시로 한 번에 쓴다. 어떤 슬롯을 넣을지는 호출부가 정한다. */
   | { type: "apply-theme-tone"; slotId: string; value: string; values: Record<string, string> }
+  /** AI 패널의 로컬 A/B 시안. 직접 고른 색은 남기고, 바꾼 슬롯은 "추천 색"과 같은 톤 표시로 고정한다. */
+  | { type: "apply-local-variant"; values: Record<string, string>; themeMode?: ThemeDraft["themeMode"]; colorSeeds?: ThemeDraft["colorSeeds"] }
   | { type: "set-bubble-edit"; slotId: string; edit: BubbleEditPatch }
   | { type: "clear-bubble-edits"; slotId: string }
   | { type: "apply-bubble-design"; slotId: string; result: GeneratedBubbleDesign; decorationFiles: Partial<Record<string, File>> }
@@ -465,6 +467,20 @@ function applyCommand(draft: ThemeDraft, command: DraftCommand, ctx: DraftComman
         candidateSelections[slot.id] = autoToneCandidateId;
       }
       return withTouched({ ...withPicked, colors, candidateSelections }, [picked, ...slots].map((slot) => slot.role));
+    }
+
+    case "apply-local-variant": {
+      const changed = Object.keys(command.values).map(findSlot).filter((slot): slot is ThemeAssetSlot => Boolean(slot))
+        .filter((slot) => !(isCanonicalRole(slot.role) && draft.setBy?.[resolveRoleAlias(slot.role).canonical] === "operator"));
+      const colors = { ...draft.colors };
+      const candidateSelections = { ...draft.candidateSelections };
+      for (const slot of changed) {
+        colors[slot.id] = command.values[slot.id];
+        candidateSelections[slot.id] = autoToneCandidateId;
+      }
+      // 앱이 고른 색이므로 `setBy`를 "operator"로 올리지 않는다. 다음 시안이 다시 바꿀 수 있어야 한다.
+      const next = { ...draft, colors, candidateSelections, ...(command.themeMode ? { themeMode: command.themeMode } : {}), ...(command.colorSeeds ? { colorSeeds: command.colorSeeds } : {}) };
+      return { draft: next, touchedRoles: [], effects: [] };
     }
 
     case "set-bubble-edit": {

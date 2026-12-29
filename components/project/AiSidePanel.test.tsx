@@ -616,3 +616,45 @@ describe("revision capability gate", () => {
     expect(onBubbleEdit).toHaveBeenCalledOnce();
   });
 });
+
+describe("AiSidePanel 로컬 A/B", () => {
+  const variant = (id: "A" | "B", label: string) => ({ id, label, swatches: ["#FFFFFF", "#000000", "#FF0000"], colors: {} });
+  const setup = (propose: (text: string) => { variants: [ReturnType<typeof variant>, ReturnType<typeof variant>] | null } | null) => {
+    const { result } = renderHook(() => useAiJob({ enabled: false }));
+    const submit = vi.spyOn(result.current, "submit").mockResolvedValue(true);
+    const localVariants = { propose: vi.fn(propose), apply: vi.fn(async () => true) };
+    render(<AiSidePanel {...createProps({ localVariants, platform: "android", templateId: "basic" })} aiJob={{ ...result.current, submit }} />);
+    const send = (text: string) => {
+      fireEvent.change(screen.getByRole("textbox", { name: "테마 컨셉" }), { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "생성 요청" }));
+    };
+    return { submit, localVariants, send };
+  };
+
+  it("로컬 요청은 생성 API 없이 A/B를 보이고 고른 안을 적용한다", async () => {
+    const { submit, localVariants, send } = setup(() => ({ variants: [variant("A", "살구"), variant("B", "허니")] }));
+    send("따뜻하게");
+    const card = screen.getByRole("button", { name: "B안 허니 적용" });
+    fireEvent.click(card);
+    await waitFor(() => expect(card.getAttribute("aria-pressed")).toBe("true"));
+    expect(localVariants.apply).toHaveBeenCalledWith(variant("B", "허니"));
+    expect(submit).not.toHaveBeenCalled();
+    cleanup();
+  });
+
+  it("로컬이 아닌 요청은 카드를 만들지 않는다", () => {
+    const { localVariants, send } = setup(() => null);
+    send("고양이 테마");
+    expect(localVariants.propose).toHaveBeenCalledWith("고양이 테마");
+    expect(screen.queryByRole("region", { name: "바로 바꾸기" })).toBeNull();
+    cleanup();
+  });
+
+  it("바꿀 곳이 없으면 그림까지 새로 만드는 길만 남긴다", () => {
+    const { send } = setup(() => ({ variants: null }));
+    send("말풍선 둥글게");
+    expect(screen.getByText("바로 바꿀 수 있는 곳이 없어요.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "그림까지 새로 만들기" })).toBeTruthy();
+    cleanup();
+  });
+});
