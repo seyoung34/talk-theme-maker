@@ -32,7 +32,6 @@ export function useRevisionColorNotice({ platform, templateId, template, slots, 
     const active = activeNotice.current;
     if (!active || createThemeDraftSignature(draft) === active.signature) return;
     activeNotice.current = null;
-    generation.current += 1;
     setNotice(current => current === active.notice ? null : current);
   }, [draft, setNotice]);
   return useCallback((before: RoleDraft, after: RoleDraft, appliedRoles: readonly CanonicalRole[]) => {

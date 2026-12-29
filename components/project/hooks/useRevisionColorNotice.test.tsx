@@ -136,3 +136,31 @@ it("can undo the pin and dismisses the banner on later edits and scope changes",
   next.rerender(<Harness scope="two" />);
   expect(screen.queryByText("어울리는 주변 색도 함께 맞췄어요.")).toBeNull();
 });
+
+it.each([false, true])("shows the second revision notice after the first is %s", async (confirmFirst) => {
+  const initial = createEmptyRoleDraft();
+  initial.selections.main_title_color = autoMainPaletteCandidateId;
+  initial.colors.main_title_color = "#444444";
+  initial.colors.chat_background_color = "#010101";
+  const first = { ...initial, colors: { ...initial.colors, main_title_color: "#777777", chat_background_color: "#020202" } };
+  const second = { ...first, colors: { ...first.colors, main_title_color: "#eeeeee", chat_background_color: "#030303" } };
+  const slots = getThemeSlots("android");
+  const title = slots.find(slot => slot.role === "main_title_color")!;
+  function Harness() {
+    const [draft, setDraft] = useState(projectDraftToPlatform(initial, "android").draft);
+    const draftRef = useRef(draft);
+    const getDraft = useCallback(() => draftRef.current, []);
+    const replaceDraft = useCallback((next: typeof draft) => { draftRef.current = next; setDraft(next); }, []);
+    const { notice, setNotice, dismissNotice } = useEditorNotice("test");
+    const onApplied = useRevisionColorNotice({ platform: "android", templateId: "basic", template: getThemeTemplate("basic"), slots, draft, getDraft, replaceDraft, runWithUndo: immediateUndo, setNotice, scope: "test" });
+    return <><button onClick={() => { replaceDraft(projectDraftToPlatform(first, "android").draft); onApplied(initial, first, ["chat_background_color"]); }}>first</button><button onClick={() => { replaceDraft(projectDraftToPlatform(second, "android").draft); onApplied(first, second, ["chat_background_color"]); }}>second</button><output>{draft.colors[title.id]}</output>{notice && <HeaderNotice notice={notice} onDismiss={dismissNotice} />}</>;
+  }
+  render(<Harness />);
+  fireEvent.click(screen.getByText("first"));
+  await screen.findByText("어울리는 주변 색도 함께 맞췄어요.");
+  if (confirmFirst) fireEvent.click(screen.getByRole("button", { name: "확인" }));
+  fireEvent.click(screen.getByText("second"));
+  await screen.findByText("어울리는 주변 색도 함께 맞췄어요.");
+  fireEvent.click(screen.getByRole("button", { name: "선택한 곳만 변경" }));
+  expect(screen.getByText("#777777")).toBeTruthy();
+});
