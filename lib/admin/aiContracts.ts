@@ -58,4 +58,7 @@ export type AiJobRow = {
   cost_usd: number | null;
   created_at: string;
   cleanup_state: string | null;
+  has_references?: boolean;
+  /** 생성 이후 같은 사용자의 성공 export가 없다(추정). 확인하지 못했으면 값이 없다. */
+  no_export_after?: boolean;
 };

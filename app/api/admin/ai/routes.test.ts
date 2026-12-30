@@ -69,6 +69,8 @@ beforeEach(() => {
         m.filters(...args);
         return query;
       },
+      in: () => query,
+      gte: () => query,
       order: () => query,
       limit: () => query,
       single: () => Promise.resolve(m.results.shift()),
@@ -309,4 +311,19 @@ it("retries an already completed deletion without engine calls", async () => {
   });
   expect((await remove()).status).toBe(200);
   expect(m.fetch).not.toHaveBeenCalled();
+});
+const generated = { id, user_id: owner, kind: "generate", status: "settled", created_at: "2026-12-02T00:00:00Z" };
+it.each([
+  ["no later export", [], true],
+  ["only an earlier export", [{ user_id: owner, created_at: "2026-12-01T00:00:00Z" }], true],
+  ["a later export", [{ user_id: owner, created_at: "2026-12-03T00:00:00Z" }], false],
+])("estimates the download badge with %s", async (_, exports, expected) => {
+  m.results.push({ data: [generated], error: null }, { data: exports, error: null });
+  const body = await (await jobsGet(new Request("https://app.invalid/api/admin/ai/jobs"))).json();
+  expect(body.jobs[0].no_export_after).toBe(expected);
+});
+it("omits the download badge when exports cannot be read", async () => {
+  m.results.push({ data: [generated], error: null }, { data: null, error: {} });
+  const body = await (await jobsGet(new Request("https://app.invalid/api/admin/ai/jobs"))).json();
+  expect(body.jobs[0]).not.toHaveProperty("no_export_after");
 });
