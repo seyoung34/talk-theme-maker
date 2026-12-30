@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { deleteUserTemplate, getUserTemplate, listUserTemplateRecords, saveUserTemplate } from "@/lib/theme/userTemplates";
 import type { SlotUploads } from "@/lib/theme/project/state";
+import { createEmptyRoleDraft, projectDraftToPlatform } from "@/lib/theme/role/projection";
 
 /**
  * 사용자 템플릿은 IndexedDB에 저장할 때 업로드 항목을 allowlist로 다시 만든다. 구조적 복제가
@@ -45,6 +46,28 @@ beforeEach(async () => {
 });
 
 describe("saveUserTemplate 업로드 정규화", () => {
+  it("round trips the AI origin and preserves it on an older overwrite", async () => {
+    const aiOrigin = { jobId: "engine", appliedManifestRevision: 2, baselineVersion: 1 as const, baseline: { bubble_me_1: "saved" }, acceptedBackgroundId: "bg" };
+    const saved = await saveUserTemplate({ ...baseRecord({}), aiJobId: "engine", aiOrigin });
+    expect((await getUserTemplate(saved.id))?.aiOrigin).toEqual(aiOrigin);
+    await saveUserTemplate({ ...baseRecord({}), id: saved.id, createdAt: saved.createdAt });
+    expect((await getUserTemplate(saved.id))?.aiOrigin).toEqual(aiOrigin);
+    await saveUserTemplate({ ...baseRecord({}), id: saved.id, aiJobId: "other" });
+    expect((await getUserTemplate(saved.id))?.aiOrigin).toBeUndefined();
+  });
+  it("keeps the origin and role data when reopening and projecting both platforms", async () => {
+    const aiOrigin = { jobId: "engine", appliedManifestRevision: 2, baselineVersion: 1 as const, baseline: { main_background: "saved" } };
+    const roleDraft = createEmptyRoleDraft();
+    roleDraft.colors.main_title_color = "#123456";
+    const saved = await saveUserTemplate({ ...baseRecord({}), aiJobId: "engine", aiOrigin, roleDraft });
+    const loaded = await getUserTemplate(saved.id);
+    expect(loaded?.aiOrigin).toEqual(aiOrigin);
+    expect(loaded?.roleDraft).toBeDefined();
+    for (const platform of ["ios", "android"] as const) {
+      expect(Object.values(projectDraftToPlatform(loaded!.roleDraft!, platform).draft.colors)).toContain("#123456");
+    }
+    expect((await getUserTemplate(saved.id))?.aiOrigin).toEqual(aiOrigin);
+  });
   it("preserves the existing AI link when an older snapshot overwrites without aiJobId", async () => {
     const saved = await saveUserTemplate({ ...baseRecord({}), id: "user-template:ai-overwrite", aiJobId: "engine-original" });
     const colors = { "custom-slot": "#abcdef" };

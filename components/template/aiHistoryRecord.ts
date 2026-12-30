@@ -2,6 +2,7 @@ import type { CardThumbnailSource } from "@/components/template/useCardThumbnail
 import { renderRecordThumbnail } from "@/components/template/userTemplateCardThumbnail";
 import type { PreviewRecord } from "@/components/template/userTemplateVisual";
 import { getThumbnailScopeVersion, openThumbnail } from "@/lib/theme/preview/thumbnailStore";
+import type { EngineResultManifest } from "@/lib/theme/engineResult/manifest";
 import type { AiHistoryDto } from "@/lib/theme/server/aiGenerationHistory";
 import type { ThemePlatform } from "@/lib/theme/types";
 
@@ -12,18 +13,25 @@ import type { ThemePlatform } from "@/lib/theme/types";
 export async function loadAiHistoryRecord(item: AiHistoryDto, platform: ThemePlatform, signal?: AbortSignal): Promise<PreviewRecord> {
   if (!item.engineJobId) throw new Error("AI history item has no engine job");
   // 합성 코드는 무겁다. AI 이력을 볼 때만 받는다.
-  const [{ downloadAiJobResult }, { assembleEngineResultForEditor }] = await Promise.all([
-    import("@/lib/theme/engineResult/client"),
-    import("@/lib/theme/engineResult/applyToEditor"),
-  ]);
+  const { downloadAiJobResult } = await import("@/lib/theme/engineResult/client");
   const result = await downloadAiJobResult(item.engineJobId, { priorityPlatform: platform, proxyOnly: true, ...(signal ? { signal } : {}) });
   signal?.throwIfAborted();
+  return buildAiResultRecord(result, item, platform);
+}
+
+/** 내려받은 결과를 프리뷰용 레코드로 조립한다. 아무것도 저장하지 않는다. */
+export async function buildAiResultRecord(
+  result: { manifest: EngineResultManifest; files: ReadonlyMap<string, Blob> },
+  item: Pick<AiHistoryDto, "engineJobId" | "titleKo" | "createdAt" | "updatedAt">,
+  platform: ThemePlatform,
+): Promise<PreviewRecord> {
+  const { assembleEngineResultForEditor } = await import("@/lib/theme/engineResult/applyToEditor");
   const assembled = await assembleEngineResultForEditor(result.manifest, result.files, { activePlatform: platform, templateId: "basic" });
   if (!assembled.ok) throw new Error(`AI result could not be assembled: ${assembled.issues[0] ?? assembled.stage}`);
   const view = assembled.platformView;
   return {
     id: `ai-history:${item.engineJobId}`,
-    aiJobId: item.engineJobId,
+    aiJobId: item.engineJobId ?? undefined,
     name: item.titleKo?.trim() || "AI 테마",
     templateId: "basic",
     platform,

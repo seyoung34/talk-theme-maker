@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyRoleDraft } from "@/lib/theme/role/projection";
+import { autoToneCandidateId } from "@/lib/theme/autoColor";
 import { revisionReasonKo, revisionComparisonSince, captureBaseline, mergeRevisionIntoDraft, readAiProject, roleFingerprint, userModifiedRoles } from "./aiProject";
 
 describe("AI role provenance", () => {
@@ -51,9 +52,38 @@ it("protects explicit operator intent even when the value equals its baseline", 
   const ai = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: captureBaseline(draft), appliedAt: new Date().toISOString() };
   draft.setBy = { chat_background_color: "operator" };
   expect(userModifiedRoles(draft, ai)).toEqual(["chat_background_color"]);
-  const restored = mergeRevisionIntoDraft(draft, createEmptyRoleDraft(), ["chat_background_color"]);
+  expect(mergeRevisionIntoDraft(draft, createEmptyRoleDraft(), ["chat_background_color"]).setBy?.chat_background_color).toBe("operator");
+  const restored = mergeRevisionIntoDraft(draft, createEmptyRoleDraft(), ["chat_background_color"], { protectColors: false });
   expect(restored.setBy?.chat_background_color).toBe("auto");
   expect(userModifiedRoles(restored, ai)).toEqual([]);
+});
+
+it("keeps global metadata unless explicitly set or cleared and protects pinned colors", () => {
+  const current = createEmptyRoleDraft();
+  current.themeMode = "light";
+  current.colorSeeds = { accent: "#111111" };
+  current.colors.main_title_color = "#123456";
+  current.setBy = { main_title_color: "operator" };
+  const incoming = createEmptyRoleDraft();
+  incoming.themeMode = "dark";
+  incoming.colorSeeds = { accent: "#abcdef" };
+  incoming.colors.main_title_color = "#ffffff";
+  const unchanged = mergeRevisionIntoDraft(current, incoming, ["main_title_color"]);
+  expect(unchanged.themeMode).toBe("light");
+  expect(unchanged.colorSeeds).toEqual(current.colorSeeds);
+  expect(unchanged.colors.main_title_color).toBe("#123456");
+  expect(mergeRevisionIntoDraft(current, incoming, ["main_title_color"], { overwriteRoles: ["main_title_color"] }).colors.main_title_color).toBe("#ffffff");
+  const tone = { ...current, setBy: { main_title_color: "auto" as const }, selections: { ...current.selections, main_title_color: autoToneCandidateId } };
+  expect(mergeRevisionIntoDraft(tone, incoming, ["main_title_color"]).colors.main_title_color).toBe("#ffffff");
+  const ai = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: captureBaseline(current), appliedAt: "" };
+  expect(userModifiedRoles(tone, ai)).not.toContain("main_title_color");
+  expect(userModifiedRoles({ ...tone, setBy: { main_title_color: "operator" } }, ai)).toContain("main_title_color");
+  const cleared = mergeRevisionIntoDraft(current, incoming, [], { globals: { themeMode: { kind: "clear" }, colorSeeds: { kind: "clear" } } });
+  expect(cleared.themeMode).toBeUndefined();
+  expect(cleared.colorSeeds).toBeUndefined();
+  const set = mergeRevisionIntoDraft(current, incoming, [], { globals: { themeMode: { kind: "set", value: "dark" }, colorSeeds: { kind: "set", value: { accent: "#abcdef" } } } });
+  expect(set.themeMode).toBe("dark");
+  expect(set.colorSeeds).toEqual({ accent: "#abcdef" });
 });
 
 it("reads old projects and bounds sanitized additive thread", () => {

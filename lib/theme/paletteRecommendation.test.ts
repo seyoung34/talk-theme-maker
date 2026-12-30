@@ -24,20 +24,29 @@ describe("OKLCH 변환", () => {
 
 describe("바탕 추천", () => {
   it("계열별 여섯 단계가 기획 값과 같다", () => {
-    expect(surface("pink", false).primary.map(({ color }) => color)).toEqual(["#FFF3F6", "#FFEAEF", "#FFDEE6", "#FFD2DD", "#FDC4D2", "#F3B8C7"]);
-    expect(surface("sky", true).primary.map(({ color }) => color)).toEqual(["#0D151A", "#131D24", "#18262E", "#20303A", "#293C47", "#334855"]);
-    expect(surface("mono", false).primary.map(({ color }) => color)).toEqual(["#F7F7F7", "#F0F0F0", "#E8E8E8", "#DFDFDF", "#D6D6D6", "#CACACA"]);
+    expect(surface("pink", false).primary.slice(0, 6).map(({ color }) => color)).toEqual(["#FFF3F6", "#FFEAEF", "#FFDEE6", "#FFD2DD", "#FDC4D2", "#F3B8C7"]);
+    expect(surface("sky", true).primary.slice(0, 6).map(({ color }) => color)).toEqual(["#0D151A", "#131D24", "#18262E", "#20303A", "#293C47", "#334855"]);
+    expect(surface("mono", false).primary.slice(0, 6).map(({ color }) => color)).toEqual(["#F7F7F7", "#F0F0F0", "#E8E8E8", "#DFDFDF", "#D6D6D6", "#CACACA"]);
   });
 
   it.each(paletteFamilies.map(({ id }) => id))("%s는 밝을 때도 어두울 때도 겹치지 않는 후보를 낸다", (family) => {
     for (const dark of [false, true]) {
       const colors = colorsOf(surface(family, dark));
       expect(new Set(colors).size).toBe(colors.length);
-      expect(surface(family, dark).primary).toHaveLength(6);
+      expect(surface(family, dark).primary.length).toBeGreaterThanOrEqual(7);
       const text = dark ? "#FFFFFF" : "#1F2937";
-      for (const color of colors) expect(themeColorContrast(text, color)).toBeGreaterThanOrEqual(4.5);
+      for (const { color, step } of surface(family, dark).primary) if (step < 6) expect(themeColorContrast(text, color)).toBeGreaterThanOrEqual(4.5);
+      for (const { color } of surface(family, dark).companion) expect(themeColorContrast(text, color)).toBeGreaterThanOrEqual(4.5);
     }
   });
+});
+
+it("밝은 테마 바탕에 채도 높은 색과 깊은 색을 제공한다", () => {
+  const swatches = surface("pink", false).primary;
+  const vivid = themeColorToOklch(swatches.find(({ step }) => step === 6)!.color)!;
+  const deep = themeColorToOklch(swatches.find(({ step }) => step === 7)!.color)!;
+  expect(vivid.chroma).toBeGreaterThan(0.1);
+  expect(deep.lightness).toBeLessThan(0.4);
 });
 
 describe("바탕 위 색 추천", () => {

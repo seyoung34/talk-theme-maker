@@ -1,5 +1,6 @@
 "use client";
 
+import { HistoryButtons, type HistoryControl } from "./HistoryButtons";
 import { AiControlButton, type AiControl } from "./AiControlButton";
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,6 +29,7 @@ export function MobileEditActionRail({
   autosaveSavedAt,
   aiControl,
   platformControl,
+  history,
   onBack,
   onSave,
   onExport,
@@ -41,6 +43,7 @@ export function MobileEditActionRail({
   readonly autosaveSavedAt: number | null;
   readonly platformControl?: ReactNode;
   readonly aiControl?: AiControl;
+  readonly history?: HistoryControl;
   readonly onBack: () => void;
   readonly onSave: () => void;
   readonly onExport: () => void;
@@ -61,6 +64,8 @@ export function MobileEditActionRail({
         >
           <ArrowLeft size={18} strokeWidth={2.2} aria-hidden="true" />
         </button>
+
+        {history ? <HistoryButtons history={history} className={`${buttonClassName} border-tt-line bg-tt-surface/95 text-tt-ink disabled:!cursor-default disabled:!opacity-40`} /> : null}
 
         {/*
           시트가 올라온 동안에는 저장 배지를 보여 주지 않는다. 프리뷰를 넓히려고 헤더 밴드를 접은

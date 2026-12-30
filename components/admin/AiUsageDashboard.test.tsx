@@ -95,3 +95,16 @@ it("renders usage, changes period and switches intake without saving draft limit
     settings: { ...settings, enabled: false },
   });
 });
+it("offers the result view only for readable generate jobs and marks the download estimate", async () => {
+  const job = { id: "a", engine_job_id: "e", user_id: "u", kind: "generate", status: "settled", error_code: null, cost_usd: 0, created_at: "2026-12-01T00:00:00Z", cleanup_state: null };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+    String(url).startsWith("/api/admin/ai/jobs")
+      ? Response.json({ jobs: [{ ...job, no_export_after: true }, { ...job, id: "b", kind: "revision" }, { ...job, id: "c", cleanup_state: "deleted" }] })
+      : Response.json({ error: "unused" }, { status: 503 })));
+  render(<AiOperationsConsole />);
+  fireEvent.click(await screen.findByText("문제 작업 조회"));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: "결과 보기", hidden: true })).toHaveLength(3));
+  const buttons = screen.getAllByRole("button", { name: "결과 보기", hidden: true }) as HTMLButtonElement[];
+  expect(buttons.map((button) => button.disabled)).toEqual([false, true, true]);
+  expect(screen.getAllByText("이후 다운로드 없음(추정)")).toHaveLength(1);
+});

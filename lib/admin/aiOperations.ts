@@ -88,7 +88,7 @@ export async function listJobs(url: URL) {
   let query = createAdminClient()
     .from("generation_jobs")
     .select(
-      "id,engine_job_id,user_id,kind,status,error_code,cost_usd,created_at,cleanup_state",
+      "id,engine_job_id,user_id,kind,status,error_code,cost_usd,created_at,cleanup_state,has_references",
     )
     .order("created_at", { ascending: false })
     .limit(100);
@@ -107,7 +107,44 @@ export async function listJobs(url: URL) {
       : query.eq("engine_job_id", q);
   const { data, error } = await query;
   if (error) throw error;
-  return reply({ jobs: data, limit: 100 });
+  return reply({ jobs: await markNoExportAfter(data ?? []), limit: 100 });
+}
+const exportLookupLimit = 1000;
+/**
+ * export와 AI 작업을 잇는 값이 없어, 생성 이후 그 사용자의 성공 export가 하나도 없는 경우만 표시하는 추정치다.
+ * 목록 한 번에 조회 한 번만 한다. 조회가 실패하거나 잘려서 알 수 없으면 표시하지 않는다.
+ */
+async function markNoExportAfter<
+  T extends { user_id: string; kind: string; status: string; created_at: string },
+>(jobs: T[]): Promise<(T & { no_export_after?: boolean })[]> {
+  const generated = jobs.filter(
+    (job) => job.kind === "generate" && job.status === "settled" && job.user_id,
+  );
+  if (!generated.length) return jobs;
+  const oldest = generated.map((job) => job.created_at).sort()[0];
+  const { data, error } = await createAdminClient()
+    .from("export_jobs")
+    .select("user_id,created_at")
+    .in("user_id", [...new Set(generated.map((job) => job.user_id))])
+    .eq("status", "succeeded")
+    .gte("created_at", oldest)
+    .order("created_at", { ascending: false })
+    .limit(exportLookupLimit);
+  if (error || !data) return jobs;
+  const latest = new Map<string, number>();
+  for (const row of data as { user_id: string; created_at: string }[])
+    if (!latest.has(row.user_id))
+      latest.set(row.user_id, Date.parse(row.created_at));
+  const truncated = data.length >= exportLookupLimit;
+  return jobs.map((job) => {
+    if (!generated.includes(job)) return job;
+    const last = latest.get(job.user_id);
+    if (last === undefined && truncated) return job;
+    return {
+      ...job,
+      no_export_after: last === undefined || last <= Date.parse(job.created_at),
+    };
+  });
 }
 export async function deleteJob(actor: string, id: string, body: unknown) {
   const b = body as {

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as assetCache from "@/lib/theme/engineResult/assetCache";
 import fixture from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import {
   getAiJobStatus,
@@ -237,4 +238,21 @@ it("sends a selected engine style in create form data", async () => {
   await createAiJob({ concept: "cat", styleTemplateId: "pixel-art" });
   expect((fetcher.mock.calls[0][1].body as FormData).get("styleTemplateId")).toBe("pixel-art");
   vi.unstubAllGlobals();
+});
+
+describe("downloadAiJobResult for another user's result", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it("reads through the given base URL only, without any browser cache", async () => {
+    const open = vi.spyOn(assetCache, "openAiAssetCache");
+    const fetcher = vi.fn<typeof fetch>(async (input) => String(input).endsWith("/manifest") ? Response.json(fixture) : new Response("asset"));
+    vi.stubGlobal("fetch", fetcher);
+    await downloadAiJobResult("row", { baseUrl: "/api/admin/ai/jobs", cache: false, proxyOnly: true });
+    expect(open).not.toHaveBeenCalled();
+    expect(fetcher.mock.calls.length).toBeGreaterThan(1);
+    for (const [url, init] of fetcher.mock.calls) {
+      expect(String(url)).toMatch(/^\/api\/admin\/ai\/jobs\/row\//);
+      expect(init?.cache).toBe("no-store");
+    }
+  });
 });

@@ -2,6 +2,7 @@ import { openAiAssetCache } from "./assetCache";
 import fixtureManifestJson from "@/lib/theme/engineResult/fixtures/fake-provider-result.json";
 import {
   listBubbleMaterialPaths,
+  listResultAssetPaths,
   listSlotAssetPaths,
   parseEngineResultManifest,
   readManifestChanges,
@@ -269,20 +270,22 @@ export async function getAiJobStatus(jobId: string, options?: { progress?: boole
 }
 
 /** `sha256` versions the URL so the browser's private cache never serves replaced content. */
-function jobFileUrl(jobId: string, assetPath: string, sha256?: string): string {
+const USER_JOBS_URL = "/api/ai/jobs";
+
+function jobFileUrl(jobId: string, assetPath: string, sha256?: string, baseUrl = USER_JOBS_URL): string {
   const encodedPath = assetPath
     .split("/")
     .filter(Boolean)
     .map((segment) => encodeURIComponent(segment))
     .join("/");
   const version = sha256 ? `?v=${encodeURIComponent(sha256)}` : "";
-  return `/api/ai/jobs/${encodeURIComponent(jobId)}/files/${encodedPath}${version}`;
+  return `${baseUrl}/${encodeURIComponent(jobId)}/files/${encodedPath}${version}`;
 }
 
 /** Without a content hash the URL cannot be versioned, so the HTTP cache is bypassed. */
-function fetchJobFile(jobId: string, assetPath: string, sha256: string | undefined, signal?: AbortSignal) {
-  return fetch(jobFileUrl(jobId, assetPath, sha256), {
-    ...(sha256 ? {} : { cache: "no-store" as const }),
+function fetchJobFile(jobId: string, assetPath: string, sha256: string | undefined, signal?: AbortSignal, source?: { baseUrl?: string; cache?: boolean }) {
+  return fetch(jobFileUrl(jobId, assetPath, sha256, source?.baseUrl), {
+    ...(sha256 && source?.cache !== false ? {} : { cache: "no-store" as const }),
     ...(signal ? { signal } : {}),
   });
 }
@@ -388,13 +391,17 @@ export async function downloadAiJobResult(
     onFile?: (arrival: AiJobFileArrival) => void;
     /** Background gallery previews must work on origins outside the bucket CORS policy. */
     proxyOnly?: boolean;
+    /** 매니페스트·파일을 읽는 API 경로. 기본은 로그인한 본인의 작업 경로다. */
+    baseUrl?: string;
+    /** `false`면 받은 파일을 브라우저에 남기지 않는다(다른 사람의 결과를 볼 때). */
+    cache?: boolean;
     priorityPlatform?: "ios" | "android";
     /** 매니페스트를 받은 뒤 파일을 받기 전에 기다린다. 거절되면 파일을 받지 않는다. */
     beforeFiles?: () => Promise<unknown>;
   },
 ): Promise<{ manifest: EngineResultManifest; files: Map<string, Blob>; changes: { since: number; slotIds: string[] } | null }> {
   const query = options?.since === undefined ? "" : `?since=${options.since}`;
-  const manifestRes = await fetch(`/api/ai/jobs/${encodeURIComponent(jobId)}/manifest${query}`, { cache: "no-store", ...(options?.signal ? { signal: options.signal } : {}) });
+  const manifestRes = await fetch(`${options?.baseUrl ?? USER_JOBS_URL}/${encodeURIComponent(jobId)}/manifest${query}`, { cache: "no-store", ...(options?.signal ? { signal: options.signal } : {}) });
   if (!manifestRes.ok) {
     throw await readErrorPayload(manifestRes, "결과 매니페스트를 가져오지 못했습니다.");
   }
@@ -404,12 +411,7 @@ export async function downloadAiJobResult(
     throw new AiEngineClientError(`결과 매니페스트 형식이 올바르지 않습니다: ${parsed.issues[0] ?? ""}`, 502);
   }
 
-  const assetPaths = new Set<string>([
-    ...listSlotAssetPaths(parsed.manifest, "ios"),
-    ...listSlotAssetPaths(parsed.manifest, "android"),
-    ...listBubbleMaterialPaths(parsed.manifest),
-    ...(parsed.manifest.backgroundCandidates ?? []).flatMap(candidate => candidate.status === "ready" && candidate.assetPath ? [candidate.assetPath] : []),
-  ]);
+  const assetPaths = listResultAssetPaths(parsed.manifest);
 
   const manifest = parsed.manifest;
   const files = new Map<string, Blob>();
@@ -436,7 +438,7 @@ export async function downloadAiJobResult(
   }
   await options?.beforeFiles?.();
   options?.signal?.throwIfAborted();
-  const assetCache = await openAiAssetCache();
+  const assetCache = options?.cache === false ? undefined : await openAiAssetCache();
   const deliver = (group: string[], blob: Blob) => {
     group.forEach((path) => files.set(path, blob));
     // 화면 갱신 실패가 다운로드를 중단시키면 안 된다.
@@ -460,7 +462,7 @@ export async function downloadAiJobResult(
           let blob = attempt === 0 && !options?.proxyOnly ? await directAssetBlob(assetByPath.get(assetPath), options?.signal) : undefined;
           options?.signal?.throwIfAborted();
           if (!blob) {
-            const fileRes = await fetchJobFile(jobId, assetPath, assetByPath.get(assetPath)?.sha256, options?.signal);
+            const fileRes = await fetchJobFile(jobId, assetPath, assetByPath.get(assetPath)?.sha256, options?.signal, options);
             if (!fileRes.ok) throw await readErrorPayload(fileRes, `에셋 파일을 가져오지 못했습니다: ${assetPath}`);
             blob = await fileRes.blob();
           }

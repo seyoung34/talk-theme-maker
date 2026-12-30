@@ -36,16 +36,18 @@ it("does not allow applying while the result is assembling", () => {
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "결과 준비 중" }).disabled).toBe(true);
 });
 
-it.each([false, true])("keeps direct edits unless the user opts to replace them: %s", async overwrite => {
-  mocks.assemble.mockResolvedValue(assembledWith(["main_header_color"]));
+it.each([false, true])("colors default to replace and images default to keep: %s", async change => {
+  mocks.assemble.mockResolvedValue(assembledWith(["main_header_color", "chat_background"]));
   const props = baseProps();
-  const view = render(<AiRevisionResult {...props} />);
-  const checkbox = await screen.findByRole("checkbox", { name: "직접 고친 부분도 새 결과로 바꾸기" });
-  expect(checkbox).not.toBeChecked();
-  expect(view.container.textContent).not.toContain("main_header_color");
-  if (overwrite) fireEvent.click(checkbox);
-  fireEvent.click(await screen.findByRole("button", { name: "적용" }));
-  expect(props.onApply).toHaveBeenCalledWith(overwrite ? ["main_header_color"] : []);
+  render(<AiRevisionResult {...props} />);
+  const color = await screen.findByRole("checkbox", { name: /직접 고친 색 1곳/ });
+  const image = screen.getByRole("checkbox", { name: /직접 고친 이미지·요소 1곳/ });
+  expect(color).toBeChecked();
+  expect(image).not.toBeChecked();
+  if (change) { fireEvent.click(color); fireEvent.click(image); }
+  await waitFor(() => expect(screen.getByRole("button", { name: "적용" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "적용" }));
+  expect(props.onApply).toHaveBeenCalledWith(change ? ["chat_background"] : ["main_header_color"]);
 });
 
 it.each([0, 1])("shows actual revision charge and keeps a recoverable dismissal: %s", chargedCredits => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { InlineProjectName } from "./InlineProjectName";
+import { HistoryButtons, type HistoryControl } from "./HistoryButtons";
 import { AiControlButton, type AiControl } from "./AiControlButton";
 import { useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -26,6 +27,7 @@ export function MobileEditActionBar({
   autosaveSavedAt,
   platformControl,
   aiControl,
+  history,
   onBack,
   onSave,
   onExport,
@@ -42,6 +44,7 @@ export function MobileEditActionBar({
   /** 플랫폼 토글처럼 헤더 밴드 아래 줄에 얹는 컨트롤. 없으면 아무것도 그리지 않는다(기존 마크업 그대로). */
   readonly platformControl?: ReactNode;
   readonly aiControl?: AiControl;
+  readonly history?: HistoryControl;
   readonly onBack: () => void;
   readonly onSave: () => void;
   readonly onExport: () => void;
@@ -74,7 +77,9 @@ export function MobileEditActionBar({
             <AutosaveStatusBadge status={autosaveStatus} savedAt={autosaveSavedAt} className="sr-only" />
           </div>
 
-          <div className="flex min-w-0 shrink-0 justify-end gap-1.5">
+          {history ? <div className="flex shrink-0"><HistoryButtons history={history} tabIndex={hiddenTabIndex} className="grid h-11 w-9 shrink-0 place-items-center rounded-xl text-tt-ink transition enabled:hover:bg-tt-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" /></div> : null}
+
+          <div className="flex min-w-0 shrink-0 justify-end gap-1">
             <MobileFullscreenButton tabIndex={hiddenTabIndex} className="grid size-11 shrink-0 place-items-center rounded-xl text-tt-ink transition hover:bg-tt-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" />
             {aiControl ? <AiControlButton control={aiControl} placement="below" calloutVisible={visible} onCalloutVisibilityChange={setCalloutVisible} tabIndex={hiddenTabIndex} /> : null}
             <MobileEditorMenu platformControl={platformControl} isAdminMode={isAdminMode} isSaving={isSaving} isExporting={isPreparingExport || isExporting} onSave={onSave} onExport={onExport} tabIndex={hiddenTabIndex} />

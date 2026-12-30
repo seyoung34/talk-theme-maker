@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useProjectExport } from "@/components/project/hooks/useProjectExport";
+import { exportColorAnalysisTimeoutMs, useProjectExport } from "@/components/project/hooks/useProjectExport";
 import { ExportPayloadTooLargeError } from "@/lib/theme/export/payloadUsage";
 import { createEmptyThemeDraft } from "@/lib/theme/project/draft";
 import { getInitialSlotCandidateSelections } from "@/lib/theme/project/state";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
+import * as colorPalette from "@/lib/theme/colorPalette";
+import { resolveEditorColors } from "@/components/project/autoColorRecommendations";
+import { emptyPreviewRecord, withEditorColors } from "@/components/template/userTemplateVisual";
+import { mergeSlotUploads } from "@/components/project/projectImporterHelpers";
 
 /**
  * 용량 초과 오류의 표시 방식.
@@ -32,12 +36,13 @@ const slots = getThemeSlots(platform);
 
 function renderExport(aiProvenance?: { appliedRevision: number }, onCatalogAccessDenied?: () => Promise<void>) {
   const setNotice = vi.fn();
+  const draft = { ...createEmptyThemeDraft(), candidateSelections: getInitialSlotCandidateSelections(slots, "basic", template) };
   const view = renderHook(() =>
     useProjectExport({
       aiProvenance,
       onCatalogAccessDenied,
       activeTemplate: template,
-      getDraft: () => ({ ...createEmptyThemeDraft(), candidateSelections: getInitialSlotCandidateSelections(slots, "basic", template) }),
+      getDraft: () => draft,
       displayTemplateName: "기본 템플릿",
       ensureSystemTemplateUploadsHydrated: async () => ({}),
       platform,
@@ -128,6 +133,98 @@ describe("useProjectExport - 용량 초과 표시", () => {
       colors: draft.colors, selections: draft.candidateSelections, bubbleGeometry: draft.bubbleGeometry,
       bubbleMarkers: draft.bubbleMarkers, bubbleInsets: draft.bubbleInsets, bubbleStretch: draft.bubbleStretch, bubbleFlipX: draft.bubbleFlipX,
     }));
+  });
+  it.each(["android", "ios"] as const)("waits for current image analysis and exports the same colors as the thumbnail (%s)", async (currentPlatform) => {
+    const currentSlots = getThemeSlots(currentPlatform);
+    const image = currentSlots.find(slot => slot.role === "main_background")!;
+    const selections = getInitialSlotCandidateSelections(currentSlots, "basic", template);
+    const palette = (color: string) => ({ representative: color, average: color, top: color, bottom: color, accent: color });
+    let finishOld!: (value: ReturnType<typeof palette>) => void;
+    const oldResult = new Promise<ReturnType<typeof palette>>(resolve => { finishOld = resolve; });
+    const extract = vi.spyOn(colorPalette, "extractThemeImagePalette").mockImplementation(async source => source.file?.name === "old.png" ? oldResult : palette("#F0E0D0"));
+    const makeDraft = (name: string) => ({ ...createEmptyThemeDraft(), uploads: { [image.id]: [{ id: "upload", file: new File([name], name) }] }, candidateSelections: { ...selections, [image.id]: "upload" } });
+    let draft = makeDraft("old.png");
+    createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("stop"));
+    mockExportResponse(200, {});
+    const view = renderHook(() => useProjectExport({ activeTemplate: template, getDraft: () => draft, displayTemplateName: "기본", ensureSystemTemplateUploadsHydrated: async () => draft.uploads, platform: currentPlatform, setNotice: vi.fn(), slots: currentSlots, templateId: "basic" }));
+    let submission!: Promise<void>;
+    act(() => { submission = view.result.current.submitExport(); });
+    await vi.waitFor(() => expect(extract).toHaveBeenCalled());
+    expect(createExportFormData).not.toHaveBeenCalled();
+    draft = makeDraft("new.png");
+    await act(async () => { finishOld(palette("#101010")); await submission; });
+    const expected = await resolveEditorColors({ platform: currentPlatform, templateId: "basic", ...draft, isFreshResult: true });
+    const thumbnail = await withEditorColors({ ...emptyPreviewRecord(currentPlatform), ...draft, isFreshResult: true });
+    expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({ colors: expected.colors, uploads: draft.uploads }));
+    expect(thumbnail.colors).toEqual(expected.colors);
+  });
+  it("exports a catalog upload without a preview when hydration only recreates equivalent objects", async () => {
+    const image = slots.find(slot => slot.role === "main_background")!;
+    const catalog = { selection: { kind: "catalog" as const, assetId: "admin:a", revision: 1, variantKey: "canonical" }, fileName: "bg.png", mimeType: "image/png", size: 10, sourceScale: 3 as const, width: 9, height: 9, pngSignatureVerified: true as const };
+    const entry = { id: "u1", catalog };
+    let draft = { ...createEmptyThemeDraft(), uploads: { [image.id]: [entry] }, remoteUploadRefs: { [image.id]: [{ id: "u1", fileName: "bg.png", mimeType: "image/png", size: 10 }] }, candidateSelections: { ...getInitialSlotCandidateSelections(slots, "basic", template), [image.id]: "u1" } };
+    const hydrate = vi.fn(async () => {
+      const uploads = mergeSlotUploads(draft.uploads, { [image.id]: [{ ...entry, catalog: { ...catalog } }] });
+      draft = { ...draft, uploads: uploads as typeof draft.uploads };
+      return uploads;
+    });
+    createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("stop"));
+    mockExportResponse(200, {});
+    const view = renderHook(() => useProjectExport({ activeTemplate: template, getDraft: () => draft, displayTemplateName: "기본", ensureSystemTemplateUploadsHydrated: hydrate, platform, setNotice: vi.fn(), slots, templateId: "basic" }));
+    await act(async () => { await view.result.current.submitExport(); });
+    expect(hydrate).toHaveBeenCalledTimes(1);
+    expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({ uploads: draft.uploads }));
+  });
+  it("retries when a file changes during hydration even if its metadata is identical", async () => {
+    const image = slots.find(slot => slot.role === "main_background")!;
+    const makeFile = (data: string) => new File([data], "bg.png", { lastModified: 1 });
+    let draft = { ...createEmptyThemeDraft(), uploads: { [image.id]: [{ id: "u1", file: makeFile("a") }] }, candidateSelections: { [image.id]: "u1" } };
+    const replacement = makeFile("b");
+    const hydrate = vi.fn(async () => {
+      if (draft.uploads[image.id][0].file !== replacement) draft = { ...draft, uploads: { [image.id]: [{ id: "u1", file: replacement }] } };
+      return draft.uploads;
+    });
+    createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("stop"));
+    mockExportResponse(200, {});
+    const view = renderHook(() => useProjectExport({ activeTemplate: template, getDraft: () => draft, displayTemplateName: "기본", ensureSystemTemplateUploadsHydrated: hydrate, platform, setNotice: vi.fn(), slots, templateId: "basic" }));
+    await act(async () => { await view.result.current.submitExport(); });
+    expect(hydrate).toHaveBeenCalledTimes(2);
+    expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({ uploads: draft.uploads }));
+  });
+  it.each(["android", "ios"] as const)("keeps stored auto colors when image analysis fails (%s)", async (currentPlatform) => {
+    const currentSlots = getThemeSlots(currentPlatform);
+    const image = currentSlots.find(slot => slot.role === "main_background")!;
+    const title = currentSlots.find(slot => slot.role === "main_title_color")!;
+    const colors = { [title.id]: "#123456" };
+    const catalog = { selection: { kind: "catalog" as const, assetId: "admin:a", revision: 1, variantKey: "canonical" }, fileName: "bg.png", mimeType: "image/png", size: 10, sourceScale: 3 as const, width: 9, height: 9, pngSignatureVerified: true as const, previewUrl: "https://assets.test/expired.png" };
+    const draft = { ...createEmptyThemeDraft(), colors, uploads: { [image.id]: [{ id: "u1", catalog }] }, candidateSelections: { ...getInitialSlotCandidateSelections(currentSlots, "basic", template), [image.id]: "u1" } };
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("stop"));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => String(input).startsWith("https://assets.test/") ? new Response(null, { status: 403 }) : Response.json({ user: null, credits: 0, isAdmin: false }));
+    vi.stubGlobal("fetch", fetchMock);
+    const view = renderHook(() => useProjectExport({ activeTemplate: template, getDraft: () => draft, displayTemplateName: "기본", ensureSystemTemplateUploadsHydrated: async () => draft.uploads, platform: currentPlatform, setNotice: vi.fn(), slots: currentSlots, templateId: "basic" }));
+    await act(async () => { await view.result.current.submitExport(); });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("https://assets.test/"))).toBe(true);
+    expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({ colors }));
+  });
+  it("falls back to stored colors after a stalled image decode", async () => {
+    vi.useFakeTimers();
+    try {
+      const image = slots.find(slot => slot.role === "main_background")!;
+      const title = slots.find(slot => slot.role === "main_title_color")!;
+      const colors = { [title.id]: "#123456" };
+      const draft = { ...createEmptyThemeDraft(), colors, uploads: { [image.id]: [{ id: "u1", file: new File(["stalled"], "bg.png") }] }, candidateSelections: { ...getInitialSlotCandidateSelections(slots, "basic", template), [image.id]: "u1" } };
+      const extract = vi.spyOn(colorPalette, "extractThemeImagePalette").mockImplementation(() => new Promise(() => {}));
+      createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("stop"));
+      mockExportResponse(200, {});
+      const view = renderHook(() => useProjectExport({ activeTemplate: template, getDraft: () => draft, displayTemplateName: "기본", ensureSystemTemplateUploadsHydrated: async () => draft.uploads, platform, setNotice: vi.fn(), slots, templateId: "basic" }));
+      let submission!: Promise<void>;
+      await act(async () => { submission = view.result.current.submitExport(); await Promise.resolve(); });
+      expect(extract).toHaveBeenCalled();
+      expect(createExportFormData).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(exportColorAnalysisTimeoutMs); await submission; });
+      expect(createExportFormData).toHaveBeenCalledWith(expect.objectContaining({ colors }));
+    } finally { vi.useRealTimers(); }
   });
   it("does not report AI export without provenance", async () => {
     createExportFormData.mockRejectedValue(new ExportPayloadTooLargeError("too large"));

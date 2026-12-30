@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import AiUsageDashboard from "./AiUsageDashboard";
 import {
@@ -7,6 +8,9 @@ import {
   type AiSettings,
   type AiJobRow,
 } from "@/lib/admin/aiContracts";
+
+// 조립·프리뷰 코드는 무겁다. 결과를 열 때만 받는다.
+const AiResultModal = dynamic(() => import("./AiResultModal"), { ssr: false });
 
 const input =
   "min-h-11 rounded-lg border border-[var(--color-outline-variant)] bg-white px-3 text-sm disabled:opacity-50";
@@ -42,6 +46,7 @@ export default function AiOperationsConsole() {
   const [target, setTarget] = useState<AiJobRow | null>(null);
   const [confirmation, setConfirmation] = useState("");
   const [checked, setChecked] = useState(false);
+  const [viewing, setViewing] = useState<AiJobRow | null>(null);
   const loadSettings = useCallback(async () => {
     const body = await api("settings");
     setSettings(body.settings);
@@ -286,6 +291,7 @@ export default function AiOperationsConsole() {
                   "상태 / 오류",
                   "비용 (USD)",
                   "생성 시각",
+                  "결과",
                   "정리",
                 ].map((h) => (
                   <th className="p-3 font-medium" key={h}>
@@ -314,6 +320,24 @@ export default function AiOperationsConsole() {
                   <td className="p-3">{job.cost_usd ?? "미집계"}</td>
                   <td className="p-3 whitespace-nowrap">
                     {new Date(job.created_at).toLocaleString("ko-KR")}
+                  </td>
+                  <td className="p-3 whitespace-nowrap">
+                    <button
+                      className={input}
+                      disabled={
+                        job.kind !== "generate" ||
+                        !job.engine_job_id ||
+                        job.cleanup_state === "deleted"
+                      }
+                      onClick={() => setViewing(job)}
+                    >
+                      결과 보기
+                    </button>
+                    {job.no_export_after && (
+                      <span className="mt-1 block text-xs text-[var(--color-on-surface-variant)]">
+                        이후 다운로드 없음(추정)
+                      </span>
+                    )}
                   </td>
                   <td className="p-3">
                     {job.cleanup_state ?? "미정리"}
@@ -347,6 +371,13 @@ export default function AiOperationsConsole() {
           jobs.length === 0 && (
             <p className="py-4 text-sm">표시할 작업이 없습니다.</p>
           )
+        )}
+        {viewing && (
+          <AiResultModal
+            key={viewing.id}
+            job={viewing}
+            close={() => setViewing(null)}
+          />
         )}
         {target && (
           <section

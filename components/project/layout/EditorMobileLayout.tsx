@@ -55,7 +55,7 @@ export type EditorMobileLayoutProps = {
 export function EditorMobileLayout({ nav, header: headerBindings, ai, list, review, sheet, previewProps, onPreviewReady, onPreviewUnsettled, passcodeMode, setPasscodeMode, mobileEditPanel }: EditorMobileLayoutProps) {
   const scrollPosition = useRef({ key: "", top: 0 });
   const { activeSection, activeGroup, previewSection, setPreviewSection, groups, visibleSlots, visibleCompatibilitySlots, localReviewOpen, setLocalReviewOpen, selectedSlot, selectSection, selectGroup, selectPreviewSlot, requestMobileSlotChange } = nav;
-  const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport } = headerBindings;
+  const { isAdminMode, platform, displayTemplateName, renameProject, showPlatformToggle, platformToggle, autosaveStatus, autosaveSavedAt, isSavingSystemTemplate, isSavingTemplate, isPreparingExport, isExporting, requestExit, openSystemSaveDialog, openSaveDialog, requestExport, history } = headerBindings;
   const { aiJob, readyResultKey, lastAiJobId, aiSummary, showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn, sidePanelProps: aiSidePanelProps, loginRequired: aiLoginRequired, clearPreview } = ai;
   const { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings, adminAssetsWithPreview } = list;
   const { showLocalReview, localReviewReport } = review;
@@ -82,6 +82,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
         autosaveSavedAt={autosaveSavedAt}
         platformControl={showPlatformToggle ? platformToggle("touch") : undefined}
         aiControl={showAiEntry ? { onOpen: () => { clearPreview(); setMobileSheetMode((current) => current === "ai" && mobileSheetRaised ? "edit" : "ai"); setMobileSheetSnap("half"); }, busy: aiJob.progress.busy, ready: aiJob.progress.hasUnreadReady, failed: aiJob.progress.state === "failed", resultKey: readyResultKey, open: mobileSheetMode === "ai" && mobileSheetRaised } : undefined}
+        history={history}
         onBack={requestExit}
         onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
         onExport={() => requestExport()}
@@ -111,6 +112,7 @@ export function EditorMobileLayout({ nav, header: headerBindings, ai, list, revi
             isPreparingExport={isPreparingExport}
             autosaveStatus={autosaveStatus}
             autosaveSavedAt={autosaveSavedAt}
+            history={history}
             onBack={requestExit}
             onSave={isAdminMode ? openSystemSaveDialog : openSaveDialog}
             onExport={() => requestExport()}

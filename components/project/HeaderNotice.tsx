@@ -68,8 +68,8 @@ export function HeaderNotice({ notice, onDismiss }: { notice: ProjectNotice; onD
           {notice.action.label}
         </button>
       ) : null}
-      <button type="button" className="shrink-0 text-tt-ink-muted hover:text-tt-ink" onClick={onDismiss} aria-label="알림 닫기">
-        닫기
+      <button type="button" className="shrink-0 text-tt-ink-muted hover:text-tt-ink" onClick={onDismiss} aria-label={notice.dismissLabel ?? "알림 닫기"}>
+        {notice.dismissLabel ?? "닫기"}
       </button>
     </motion.div>
   );

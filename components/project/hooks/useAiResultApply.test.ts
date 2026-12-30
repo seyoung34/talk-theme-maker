@@ -18,6 +18,7 @@ import { getThemeSlots, getThemeTemplate, type ThemeTemplateId } from "@/lib/the
 import type { BubbleGeometry, ThemePlatform } from "@/lib/theme/types";
 import { useRoleEditorState } from "./useRoleEditorState";
 import { useAiResultApply } from "./useAiResultApply";
+import { useEditorHistory } from "./useEditorHistory";
 
 function loadFixtureManifest(): EngineResultManifest {
   const parsed = parseEngineResultManifest(structuredClone(fixture));
@@ -81,6 +82,7 @@ function renderApplyHarness(options?: {
   initialAiProject?: AiProjectState;
   staged?: Parameters<typeof useAiResultApply>[0]["staged"];
   composeBubbles?: ComposeRoleBubblesFn;
+  onRevisionApplied?: Parameters<typeof useAiResultApply>[0]["onRevisionApplied"];
 }) {
   const roleDraftEnabled = options?.roleDraftEnabled ?? true;
   const flushAutosave = vi.fn(async (): Promise<unknown> => ({ ok: true }));
@@ -125,6 +127,7 @@ function renderApplyHarness(options?: {
         roleEditor.seedRoleDraft(initialRole);
       }
 
+      const beginHistoryRef = useRef<() => () => unknown>(undefined);
       const [aiProject, setAiProject] = useState<AiProjectState | undefined>(options?.initialAiProject);
       const aiApply = useAiResultApply({
         staged: options?.staged,
@@ -137,8 +140,15 @@ function renderApplyHarness(options?: {
         seedRoleDraft: roleEditor.seedRoleDraft,
         replaceDraft,
         flushAutosave,
+        beginHistory: () => beginHistoryRef.current!(),
         composeBubbles: options?.composeBubbles,
+        onRevisionApplied: options?.onRevisionApplied,
       });
+      const history = useEditorHistory({
+        getDraft, replaceDraft, getRoleDraft: roleEditor.getRoleDraft, seedRoleDraft: roleEditor.seedRoleDraft,
+        getAiProject: () => aiProject, changeAiProject: setAiProject, isBlocked: () => false, onRestored: () => {},
+      });
+      beginHistoryRef.current = history.begin;
 
       return {
         platform,
@@ -148,6 +158,7 @@ function renderApplyHarness(options?: {
         switchPlatform: roleEditor.switchPlatform,
         aiApply,
         aiProject,
+        history,
       };
     },
     {
@@ -162,6 +173,28 @@ function renderApplyHarness(options?: {
 }
 
 describe("useAiResultApply (S2 + S3)", () => {
+  it("AI 결과 적용은 히스토리 한 단계다. 이전으로 초안·AI 연결이 돌아가고 다음으로 다시 적용된다", async () => {
+    const manifest = loadFixtureManifest();
+    const composedSet = fakeComposedBubbleSet();
+    const composeBubbles: ComposeRoleBubblesFn = vi.fn<ComposeRoleBubblesFn>(async (draft) => ({ ok: true as const, draft: composedBubblesToRoleDraft(draft, composedSet) }));
+    const { result } = renderApplyHarness({ composeBubbles });
+    const before = result.current.draft;
+    await act(async () => { await result.current.aiApply.applyEngineResult(manifest, filesOf(manifest)); });
+    const applied = result.current.draft;
+    expect(result.current.history.canUndo).toBe(true);
+
+    act(() => { result.current.history.undo(); });
+    expect(result.current.draft.uploads).toEqual(before.uploads);
+    expect(result.current.draft.colors).toEqual(before.colors);
+    expect(result.current.aiProject).toBeUndefined();
+    expect(result.current.history.canUndo).toBe(false);
+
+    act(() => { result.current.history.redo(); });
+    expect(result.current.draft.uploads).toEqual(applied.uploads);
+    expect(result.current.draft.colors).toEqual(applied.colors);
+    expect(result.current.aiProject?.jobId).toBe(manifest.jobId);
+  });
+
   it("restores server history with the applied manifest revision and a fresh baseline", async () => {
     const manifest = loadFixtureManifest();
     manifest.revision = 3;
@@ -324,7 +357,8 @@ it("first apply records provenance", async () => {
 });
 
 it("revision apply keeps locally modified baseline protected across revisions", async () => {
-  const { result } = renderApplyHarness();
+  const onRevisionApplied = vi.fn();
+  const { result } = renderApplyHarness({ onRevisionApplied });
   const manifest = loadFixtureManifest();
   const files = filesOf(manifest);
   await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files, { prompt: "최초 생성 요청" }); });
@@ -333,6 +367,43 @@ it("revision apply keeps locally modified baseline protected across revisions", 
   await act(async () => { expect((await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] })).ok).toBe(true); });
   expect(result.current.aiProject?.appliedRevision).toBe(manifest.revision + 1);
   expect(result.current.aiProject?.prompt).toBe("최초 생성 요청");
+  expect(onRevisionApplied).toHaveBeenCalledOnce();
+  expect(onRevisionApplied.mock.calls[0][2]).toContain("chat_background");
+});
+
+it("resets an edited color to the latest revision original", async () => {
+  const { result } = renderApplyHarness();
+  const manifest = loadFixtureManifest();
+  const files = filesOf(manifest);
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files); });
+  const role = "chat_bubble_me_selected_color" as const;
+  const revised = structuredClone(manifest);
+  revised.revision += 1;
+  for (const platform of ["android", "ios"] as const) revised.slots[platform] = revised.slots[platform].map(slot => slot.role === role && slot.kind === "color" && slot.status === "color" ? { ...slot, hex: "#456789" } : slot);
+  const slot = getThemeSlots("ios").find(slot => slot.role === role)!;
+  const revision = { instruction: "색 수정", id: "rev-color", state: "succeeded" as const, targets: ["character" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+  await act(async () => { await result.current.aiApply.applyEngineRevision({ jobId: manifest.jobId, manifest: revised, files, changedSlotIds: [slot.id], since: manifest.revision, revision }, { overwriteRoles: [role] }); });
+  const ctx = { slots: getThemeSlots("ios"), templateId: "basic" as const, template: getThemeTemplate("basic"), platform: "ios" as const, now: 1 };
+  act(() => result.current.replaceDraft(applyDraftCommand(result.current.draft, { type: "set-color", slotId: slot.id, value: "#abcdef" }, ctx).draft));
+  await act(async () => { await result.current.aiApply.resetAiRole(role); });
+  expect(result.current.roleDraft?.colors[role]?.toLowerCase()).toBe("#456789");
+});
+
+it("keeps a user mode when the revision repeats the original mode, and applies a changed AI mode", async () => {
+  const { result } = renderApplyHarness();
+  const manifest = loadFixtureManifest();
+  manifest.plan.mode = "light";
+  const files = filesOf(manifest);
+  await act(async () => { await result.current.aiApply.applyEngineResult(manifest, files); });
+  act(() => result.current.replaceDraft({ ...result.current.draft, themeMode: "dark" }));
+  const revision = { instruction: "배경 수정", id: "rev-mode", state: "succeeded" as const, targets: ["background" as const], preserved: [], createdAt: new Date().toISOString(), imageCalls: 0, failures: [], noticesKo: [], baseManifestRevision: manifest.revision };
+  const staged = { jobId: manifest.jobId, manifest: { ...manifest, revision: manifest.revision + 1 }, files, changedSlotIds: manifest.slots.ios.filter(s => s.role === "chat_background").map(s => s.slotId), since: manifest.revision, revision };
+  await act(async () => { await result.current.aiApply.applyEngineRevision(staged, { overwriteRoles: [] }); });
+  expect(result.current.draft.themeMode).toBe("dark");
+  act(() => result.current.replaceDraft({ ...result.current.draft, themeMode: "light" }));
+  const changed = { ...staged, manifest: { ...staged.manifest, revision: manifest.revision + 2, plan: { ...manifest.plan, mode: "dark" as const } } };
+  await act(async () => { await result.current.aiApply.applyEngineRevision(changed, { overwriteRoles: [] }); });
+  expect(result.current.draft.themeMode).toBe("dark");
 });
 
 it("protects operator edits on first apply, supports keep/overwrite and auto reset", async () => {
@@ -344,7 +415,7 @@ it("protects operator edits on first apply, supports keep/overwrite and auto res
   initial.setBy = { chat_background_color: "operator" };
   const { result, flushAutosave } = renderApplyHarness({ initialDraft: initial, composeBubbles: async draft => ({ ok: true, draft }) });
   await act(async () => {
-    expect(await result.current.aiApply.applyEngineResult(manifest, files)).toEqual({ ok: false, reason: "comparison" });
+    expect(await result.current.aiApply.applyEngineResult(manifest, files)).toMatchObject({ ok: false, reason: "comparison" });
   });
   expect(flushAutosave).not.toHaveBeenCalled();
   await act(async () => {
@@ -394,7 +465,7 @@ it("rechecks edits made while first-result assembly is running", async () => {
   let applying!: ReturnType<typeof result.current.aiApply.applyEngineResult>;
   act(() => { applying = result.current.aiApply.applyEngineResult(manifest, filesOf(manifest)); });
   act(() => { result.current.replaceDraft({ ...result.current.draft, setBy: { chat_background_color: "operator" } }); });
-  await act(async () => { finish(); expect(await applying).toEqual({ ok: false, reason: "comparison" }); });
+  await act(async () => { finish(); expect(await applying).toMatchObject({ ok: false, reason: "comparison" }); });
 });
 
 it("restores one operator role from the reloaded staged AI result", async () => {

@@ -85,6 +85,7 @@ export type DraftCommand =
   | { type: "apply-auto-colors"; values: Record<string, string> }
   /** 고른 슬롯은 직접 색으로, 함께 맞춘 슬롯(`values`)은 톤 표시로 한 번에 쓴다. 어떤 슬롯을 넣을지는 호출부가 정한다. */
   | { type: "apply-theme-tone"; slotId: string; value: string; values: Record<string, string> }
+  /** AI 패널의 로컬 A/B 시안. 직접 고른 색은 남기고, 바꾼 슬롯은 "추천 색"과 같은 톤 표시로 고정한다. */
   | { type: "set-bubble-edit"; slotId: string; edit: BubbleEditPatch }
   | { type: "clear-bubble-edits"; slotId: string }
   | { type: "apply-bubble-design"; slotId: string; result: GeneratedBubbleDesign; decorationFiles: Partial<Record<string, File>> }

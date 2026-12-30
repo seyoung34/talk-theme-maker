@@ -176,6 +176,17 @@ it("resets only named slots and restores metadata using current CAS versions", (
   ]);
   expect(() => restoreDiff(after, saved, "other")).toThrow("mismatch");
 });
+it("creates distinct backups when multiple writes start in the same millisecond", () => {
+  vi.spyOn(Date, "now").mockReturnValue(1234);
+  try {
+    const root = temp();
+    const first = backup("local", current, root);
+    const second = backup("local", current, root);
+    expect(second).not.toBe(first);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
 it("backs up before CAS, refreshes previews and rebuilds roles only on apply", async () => {
   vi.stubEnv("LOCALAPPDATA", temp());
   const calls = [];

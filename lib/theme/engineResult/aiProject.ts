@@ -1,8 +1,8 @@
 import { getBubbleDecorationLayers } from "@/lib/theme/bubbleBuilder";
-import { autoMainPaletteCandidateId } from "@/lib/theme/autoColor";
+import { autoMainPaletteCandidateId, autoToneCandidateId } from "@/lib/theme/autoColor";
 import { getDerivedColorRule } from "@/lib/theme/project/colorInheritance";
 import type { RoleDraft } from "@/lib/theme/role/projection";
-import { isCanonicalRole, rolesVisibleOn, type CanonicalRole } from "@/lib/theme/role/registry";
+import { isCanonicalRole, roleToSlot, rolesVisibleOn, type CanonicalRole } from "@/lib/theme/role/registry";
 import { resolveRoleAlias } from "@/lib/theme/role/aliases";
 import type { EngineResultManifest } from "./manifest";
 
@@ -72,7 +72,7 @@ export function captureBaseline(draft: RoleDraft): Record<string,string> {
  * 사용자의 모든 색 조작은 `setBy`에 "operator"로 남으므로(`draftCommands`) 호출하는 쪽에서 그것부터 본다.
  */
 function followsAppColor(draft: RoleDraft, role: CanonicalRole): boolean {
-  if (draft.selections[role] === autoMainPaletteCandidateId) return true;
+  if (draft.selections[role] === autoMainPaletteCandidateId || draft.selections[role] === autoToneCandidateId) return true;
   return draft.colors[role] === undefined && Boolean(getDerivedColorRule(role));
 }
 export function userModifiedRoles(draft: RoleDraft, ai: AiProjectState): CanonicalRole[] {
@@ -81,19 +81,30 @@ export function userModifiedRoles(draft: RoleDraft, ai: AiProjectState): Canonic
 export function changedRolesFromSlots(manifest: EngineResultManifest, ids: readonly string[]): CanonicalRole[] {
   return [...new Set([...manifest.slots.android,...manifest.slots.ios].filter(s => ids.includes(s.slotId)).map(s => s.role).filter(isCanonicalRole).map(r => resolveRoleAlias(r).canonical))];
 }
-export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, roles: readonly CanonicalRole[]): RoleDraft {
+type GlobalChange<T> = { kind: "keep" } | { kind: "set"; value: T } | { kind: "clear" };
+export type RevisionGlobals = { themeMode: GlobalChange<NonNullable<RoleDraft["themeMode"]>>; colorSeeds: GlobalChange<NonNullable<RoleDraft["colorSeeds"]>> };
+export function revisionGlobals(next: RoleDraft, roles: readonly CanonicalRole[], options?: { applyThemeMode?: boolean }): RevisionGlobals {
+  return { themeMode: options?.applyThemeMode && roles.length && next.themeMode ? { kind: "set", value: next.themeMode } : { kind: "keep" }, colorSeeds: roles.includes("main_background") ? (next.colorSeeds ? { kind: "set", value: next.colorSeeds } : { kind: "clear" }) : { kind: "keep" } };
+}
+export function isProtectedColor(draft: RoleDraft, role: CanonicalRole): boolean {
+  const isColor = (["android", "ios"] as const).some(platform => roleToSlot(role, platform)?.kind === "color");
+  return isColor && (draft.setBy?.[role] === "operator" || (draft.colors[role] !== undefined && draft.selections[role] !== autoToneCandidateId && draft.selections[role] !== autoMainPaletteCandidateId && draft.setBy?.[role] !== "auto"));
+}
+export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, requestedRoles: readonly CanonicalRole[], options?: { globals?: RevisionGlobals; protectColors?: boolean; overwriteRoles?: readonly CanonicalRole[] }): RoleDraft {
+  const roles = options?.protectColors === false ? requestedRoles : requestedRoles.filter(role => !isProtectedColor(current, role) || options?.overwriteRoles?.includes(role));
   const merge = (a: Record<string, unknown> = {}, b: Record<string,unknown> = {}) => {
     const out = { ...a }; for (const r of roles) { if (Object.hasOwn(b,r)) out[r] = b[r]; else delete out[r]; } return out;
   };
-  const out = { ...current, bubble: { ...current.bubble } };
+  const out = { ...current, bubble: { ...current.bubble, decorationSources: { ...current.bubble.decorationSources } } };
   for (const key of new Set([...Object.keys(current),...Object.keys(next)])) {
     if (key === "schema" || key === "bubble" || key === "setBy" || key === "themeMode" || key === "colorSeeds") continue;
     Object.assign(out, { [key]: merge(maps(current)[key], maps(next)[key]) });
   }
-  if (next.themeMode) out.themeMode = next.themeMode;
-  // 사용자가 바꾼 메인 배경을 남기면 배색 재료도 받지 않는다. 결과의 시드는 AI 배경에 맞춘 색이다.
-  const keepsUserBackground = current.setBy?.main_background === "operator" && !roles.includes("main_background");
-  if (next.colorSeeds && !keepsUserBackground) out.colorSeeds = next.colorSeeds;
+  const globals = options?.globals;
+  if (globals?.themeMode.kind === "set") out.themeMode = globals.themeMode.value;
+  if (globals?.themeMode.kind === "clear") out.themeMode = undefined;
+  if (globals?.colorSeeds.kind === "set") out.colorSeeds = globals.colorSeeds.value;
+  if (globals?.colorSeeds.kind === "clear") out.colorSeeds = undefined;
   out.setBy = { ...current.setBy };
   for (const role of roles) out.setBy[role] = "auto";
   for (const key of new Set([...Object.keys(current.bubble),...Object.keys(next.bubble)])) if (key !== "bodyStyle") Object.assign(out.bubble, { [key]: merge(maps(current)[`bubble.${key}`],maps(next)[`bubble.${key}`]) });
