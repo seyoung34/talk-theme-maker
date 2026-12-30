@@ -548,6 +548,49 @@ it.each([false, true])("asks before applying a new result and honors choices: %s
   await waitFor(() => expect(vi.mocked(props.onApplyEngineResult).mock.calls[1][2]).toMatchObject({ overwriteRoles: change ? ["chat_background"] : ["chat_background_color"] }));
 });
 
+it.each(["success", "autosave"] as const)("clears the comparison after %s so later edits require confirmation", async outcome => {
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const fixture = loadFixtureEngineResult();
+  const staged = { source: "fixture" as const, jobId: fixture.manifest.jobId, title: "test", ...fixture };
+  const props = createProps({ platform: "ios", templateId: "basic", currentRoleDraft: createEmptyRoleDraft() });
+  const apply = vi.mocked(props.onApplyEngineResult);
+  const comparison = { ok: false as const, reason: "comparison" as const, comparisonRoles: ["chat_background_color" as const, "chat_background" as const] };
+  apply.mockResolvedValueOnce(comparison).mockResolvedValueOnce(outcome === "success" ? { ok: true, summary: { report: emptyReport(), unmapped: [], name: "test", bubbleFallback: null } } : { ok: false, reason: "autosave", applied: true }).mockResolvedValueOnce(comparison);
+  render(<AiSidePanel {...props} aiJob={{ ...result.current, staged }} />);
+  const button = screen.getByRole("button", { name: "테마에 적용" });
+  fireEvent.click(button);
+  const section = await screen.findByRole("region", { name: "직접 수정한 항목" });
+  expect(section).toHaveFocus();
+  expect(section.closest("footer")).not.toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: /직접 고친 이미지·요소/ }));
+  fireEvent.click(button);
+  await waitFor(() => expect(screen.queryByRole("region", { name: "직접 수정한 항목" })).toBeNull());
+  fireEvent.click(button);
+  await screen.findByRole("region", { name: "직접 수정한 항목" });
+  expect(apply.mock.calls[2][2]?.overwriteRoles).toBeUndefined();
+  expect(screen.getByRole("checkbox", { name: /직접 고친 색/ })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: /직접 고친 이미지·요소/ })).not.toBeChecked();
+});
+
+it.each(["draft", "platform", "template", "staged"] as const)("invalidates the comparison when %s changes", async change => {
+  const { result } = renderHook(() => useAiJob({ enabled: false }));
+  const fixture = loadFixtureEngineResult();
+  const staged = { source: "fixture" as const, jobId: fixture.manifest.jobId, title: "test", ...fixture };
+  const props = createProps({ platform: "ios", templateId: "basic", currentRoleDraft: createEmptyRoleDraft() });
+  const apply = vi.mocked(props.onApplyEngineResult).mockResolvedValue({ ok: false, reason: "comparison", comparisonRoles: ["chat_background_color"] });
+  const view = render(<AiSidePanel {...props} aiJob={{ ...result.current, staged }} />);
+  fireEvent.click(screen.getByRole("button", { name: "테마에 적용" }));
+  await screen.findByRole("region", { name: "직접 수정한 항목" });
+  const patch = change === "draft" ? { currentRoleDraft: createEmptyRoleDraft() } : change === "platform" ? { platform: "android" as const } : change === "template" ? { templateId: undefined } : {};
+  view.rerender(<AiSidePanel {...props} {...patch} aiJob={{ ...result.current, staged: change === "staged" ? { ...staged } : staged }} />);
+  expect(screen.queryByRole("region", { name: "직접 수정한 항목" })).toBeNull();
+  view.rerender(<AiSidePanel {...props} aiJob={{ ...result.current, staged }} />);
+  expect(screen.queryByRole("region", { name: "직접 수정한 항목" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "테마에 적용" }));
+  await screen.findByRole("region", { name: "직접 수정한 항목" });
+  expect(apply.mock.calls[1][2]?.overwriteRoles).toBeUndefined();
+});
+
 it("offers a selected role reset only when its AI original is available", async () => {
   const { result } = renderHook(() => useAiJob({ enabled: false }));
   const reset = vi.fn(async () => ({ ok: true as const }));

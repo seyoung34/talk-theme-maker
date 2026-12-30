@@ -20,6 +20,7 @@ import { useScrollbarActivity } from "./useScrollbarActivity";
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -47,6 +48,10 @@ import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { AiResultGallery, AssetPreviewDialog, type ImagePreview } from "./ai/AiResultGallery";
 
 import { AI_GENERATION_QUALITY } from "./aiQuality";
+
+function focusComparison(node: HTMLElement | null) {
+  if (node) { node.scrollIntoView?.({ block: "nearest" }); node.focus({ preventScroll: true }); }
+}
 
 export type AiSidePanelProps = {
   analyticsVisible?: boolean;
@@ -92,7 +97,7 @@ export function AiSidePanel({
   const { channel } = useAppChannel();
   const [concept, setConcept] = useState("");
   const [newGeneration, setNewGeneration] = useState(false);
-  const [comparison, setComparison] = useState<{ jobId: string; roles: CanonicalRole[] } | null>(null);
+  const [comparison, setComparison] = useState<{ scope: object; roles: CanonicalRole[] } | null>(null);
   const [overwriteColors, setOverwriteColors] = useState(true);
   const [overwriteImages, setOverwriteImages] = useState(false);
   const submitting = useRef(false);
@@ -215,17 +220,19 @@ export function AiSidePanel({
     }
   };
 
+  const comparisonScope = useMemo(() => ({ staged, platform, templateId, currentRoleDraft }), [staged, platform, templateId, currentRoleDraft]);
+  const activeComparison = comparison?.scope === comparisonScope ? comparison : null;
+
   const handleApplyToEditor = async () => {
     if (!staged) return;
     setError(null);
     setNotice(null);
     const options = { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality };
-    const activeComparison = comparison?.jobId === staged.jobId ? comparison : null;
     const groups = splitOverwriteRoles(activeComparison?.roles ?? [], platform ?? "android");
     const overwriteRoles = activeComparison ? [...(overwriteColors ? groups.colors : []), ...(overwriteImages ? groups.images : [])] : undefined;
     const outcome = await onApplyEngineResult(staged.manifest, staged.files, { ...options, overwriteRoles });
     if (!outcome.ok && outcome.reason === "comparison") {
-      setComparison({ jobId: staged.jobId, roles: outcome.comparisonRoles ?? [] });
+      setComparison({ scope: comparisonScope, roles: outcome.comparisonRoles ?? [] });
       setOverwriteColors(true);
       setOverwriteImages(false);
       return;
@@ -234,6 +241,7 @@ export function AiSidePanel({
     const keptEditsNotice = "선택한 직접 수정 항목은 그대로 유지했어요";
     if (!outcome.ok && outcome.reason === "autosave") {
       // 화면에는 이미 적용됐다. 적용됨 상태는 유지하고 저장 실패만 알린다.
+      setComparison(null);
       markApplied();
       if (keptEdits) setNotice(keptEditsNotice);
       setError(`적용했지만 저장하지 못했어요. ${outcome.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`);
@@ -243,6 +251,7 @@ export function AiSidePanel({
       setError(outcome.reason === "busy" ? "다른 작업이 끝난 뒤 다시 적용해 주세요." : "적용하지 못했어요. 잠시 후 다시 시도해 주세요.");
       return;
     }
+    setComparison(null);
     if (staged.source === "engine") trackAiResultAppliedOnce(staged.jobId, { platform: platform ?? "unknown", applied_revision: staged.manifest.revision, has_bubble_fallback: Boolean(outcome.summary.bubbleFallback) });
     markApplied();
     if (keptEdits) setNotice(keptEditsNotice);
@@ -306,8 +315,8 @@ export function AiSidePanel({
         if (result.ok) { trackAiInteraction("ai_role_reset_to_default", { section: selectedSlot.section ?? "ai", slot_role: selectedSlot.role }); }
         else setError(result.issues?.[0] ?? "AI 기본값으로 되돌리지 못했습니다.");
       }}>AI 기본값으로 되돌리기</button>}
-      {staged && comparison?.jobId === staged.jobId && <section aria-label="직접 수정한 항목" className="grid gap-1 border-t border-tt-line pt-3 text-xs"><p>새 결과를 적용할 항목을 확인해 주세요.</p><AiOverwriteChoices roles={comparison.roles} platform={platform ?? "android"} overwriteColors={overwriteColors} setOverwriteColors={setOverwriteColors} overwriteImages={overwriteImages} setOverwriteImages={setOverwriteImages} /></section>}
       <footer className={`mt-auto bg-tt-surface ${presentation === "mobile" ? "pt-4" : "sticky bottom-0 z-10 py-3"}`}>
+        {activeComparison && <section aria-label="직접 수정한 항목" tabIndex={-1} ref={focusComparison} className="mb-2 grid gap-1 border-t border-tt-line pt-3 text-xs"><p>새 결과를 적용할 항목을 확인해 주세요.</p><AiOverwriteChoices roles={activeComparison.roles} platform={platform ?? "android"} overwriteColors={overwriteColors} setOverwriteColors={setOverwriteColors} overwriteImages={overwriteImages} setOverwriteImages={setOverwriteImages} /></section>}
             <button
               type="button"
               onClick={() => void handleApplyToEditor()}

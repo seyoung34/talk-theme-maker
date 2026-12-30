@@ -166,7 +166,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
 
         {/* 프리뷰섹션 */}
         <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
-          <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
+          <div className={`flex max-h-full min-w-0 flex-col items-center gap-2 ${activeSection === "passcode" && platform === "android" ? "w-[min(calc((100cqh_-_60px)*0.46154),calc(100%-28px))]" : "w-[min(46.154cqh,calc(100%-28px))]"}`}>
             <PasscodeModeControls standalone visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} />
         <ProjectPreviewPanel
           {...previewProps}
