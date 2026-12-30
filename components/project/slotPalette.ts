@@ -1,11 +1,11 @@
 import { getContrastBackground, getMinimumContrastRatio, type ContrastContext } from "@/components/project/slotContrast";
 import { getDefaultColor, getResolvedColor } from "@/components/project/projectModel";
 import { autoMainPaletteCandidateId, autoToneCandidateId } from "@/lib/theme/autoColor";
-import { mixThemeColors, parseThemeColor, setThemeColorRgb, themeColorContrast, withThemeColorAlpha } from "@/lib/theme/color";
+import { mixThemeColors, parseThemeColor, setThemeColorRgb, themeColorContrast, themeColorRgbHex, withThemeColorAlpha } from "@/lib/theme/color";
 import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
 import { fixedLightSurface } from "@/lib/theme/fixedSurfaces";
 import {
-  minimumIconContrast, minimumTextContrast, oklchToHex, recommendForegroundColors, recommendSurfaceColors, resolvePaletteTone, themeColorToOklch,
+  achromaticChroma, minimumIconContrast, minimumTextContrast, oklchToHex, recommendForegroundColors, recommendSurfaceColors, resolvePaletteTone, themeColorToOklch,
   type PaletteFamilyId, type PaletteRecommendation, type PaletteTone,
 } from "@/lib/theme/paletteRecommendation";
 import { isSlotColorLinked } from "@/lib/theme/project/colorResolution";
@@ -63,8 +63,13 @@ export type SlotRecommendation = PaletteRecommendation & { kind: SlotColorClass[
 
 export function themeAccent(context: PaletteContext) {
   const feature = context.slots.find((candidate) => candidate.role === "feature_primary_color");
-  return [context.colorSeeds?.accent, feature && resolveColor(feature, context), context.template.accent]
-    .find((color) => color && parseThemeColor(color)) ?? context.template.accent;
+  const colors = [context.colorSeeds?.accent, feature && resolveColor(feature, context), context.template.accent];
+  return colors.find((color) => color && (themeColorToOklch(color)?.chroma ?? 0) >= achromaticChroma)
+    ?? colors.find((color) => color && parseThemeColor(color)) ?? "#808080";
+}
+
+function usesFixedLightSurface(role: ThemeResourceRole, context: PaletteContext) {
+  return role === "main_title_color" || (role === "main_header_foreground_color" && context.platform === "ios");
 }
 
 /** 현재 색은 근접한 색을 합치고, 무채색은 명도 구간별 하나만 남긴다. */
@@ -93,26 +98,28 @@ export function distinctThemeColors(colors: string[]) {
 export function matchingThemeColors(slot: ThemeAssetSlot, context: PaletteContext) {
   const accent = themeAccent(context);
   const seed = themeColorToOklch(accent) ?? { lightness: 0.65, chroma: 0.1, hue: 0 };
-  const chroma = Math.max(0.06, Math.min(0.18, seed.chroma));
+  const chroma = seed.chroma < achromaticChroma ? 0 : Math.max(0.06, Math.min(0.18, seed.chroma));
   const make = (lightness: number, factor: number, offset = 0) => oklchToHex({ lightness, chroma: chroma * factor, hue: (seed.hue + offset + 360) % 360 });
   const backgroundSlot = context.slots.find((candidate) => candidate.role === "main_background_color");
   const background = backgroundSlot ? resolveColor(backgroundSlot, context) : context.template.defaults.mainBackground;
   const candidates = [make(0.85, 0.55), accent, make(0.42, 0.85), make(0.7, 1, -30), make(0.7, 1, 30), make(0.7, 1, 150), make(0.7, 1, 210), make(0.92, 0.45, -30), make(0.92, 0.45, 30), make(0.34, 0.8, -30), make(0.34, 0.8, 30), mixThemeColors(background, accent, 0.12)];
   const kind = classify(slot.role, context);
-  if (kind.kind === "surface" || kind.kind === "button") return candidates;
+  if (kind.kind === "surface") return [...new Set(candidates.map((color) => themeColorRgbHex(color)))];
   const alpha = slot.role === "main_body_cell_border_color" ? 1 : parseThemeColor(resolveColor(slot, context))?.alpha ?? 1;
-  const fixed = slot.role === "main_title_color" || (slot.role === "main_header_foreground_color" && context.platform === "ios");
-  return candidates.flatMap((candidate) => {
-    const tone = themeColorToOklch(candidate)!;
-    const solved = recommendForegroundColors({ tone, background: kind.background, minimumRatio: kind.minimumRatio, alpha, vivid: kind.kind === "icon" });
+  const fixed = usesFixedLightSurface(slot.role, context);
+  const result = candidates.flatMap((candidate) => {
+    const rawTone = themeColorToOklch(candidate)!;
+    const tone = rawTone.chroma < achromaticChroma ? { ...rawTone, chroma: 0, hue: 0 } : rawTone;
+    const solved = recommendForegroundColors({ tone, background: kind.background, minimumRatio: kind.minimumRatio, alpha, vivid: kind.kind !== "text" });
     if (solved.alphaTooLow) return [];
-    const options = [...solved.primary, ...solved.companion].map(({ color }) => color).filter((color) => {
+    const options = [...solved.primary, ...(tone.chroma ? solved.companion : [])].map(({ color }) => color).filter((color) => {
       const foreground = alpha < 1 ? withThemeColorAlpha(color, alpha) : color;
       return themeColorContrast(foreground, kind.background) >= kind.minimumRatio && (!fixed || themeColorContrast(foreground, fixedLightSurface) >= minimumIconContrast);
     });
     if (!options.length) return [];
     return [options.reduce((best, color) => Math.abs(themeColorToOklch(color)!.lightness - tone.lightness) < Math.abs(themeColorToOklch(best)!.lightness - tone.lightness) ? color : best)];
   });
+  return [...new Set(result)];
 }
 
 /** 이 슬롯의 역할과 실제 바탕에 맞는 색. `seedColor`는 "지금 색" 계열의 기준이다. */
@@ -150,6 +157,7 @@ export type ThemeTonePlan = {
   changedCount: number;
   /** 직접 고른 색이라 그대로 뒀는데 새 바탕에서 읽기 어려워진 곳. */
   unreadableDirectSlots: ThemeAssetSlot[];
+  fixedSurfaceConflicts: ThemeAssetSlot[];
 };
 
 const mutedRoles = new Set<ThemeResourceRole>(["main_description_color", "main_description_pressed_color", "tab_paragraph_color", "tab_paragraph_pressed_color", "tab_text_color"]);
@@ -188,10 +196,14 @@ export function planThemeTone(slot: ThemeAssetSlot, pick: TonePick, context: Pal
   };
 
   const surfaceValues = (step: number) => Object.fromEntries(surfaces.map((other) => {
-    // 선명·깊은 단계는 옆 단계가 서로 밝기 방향이 다르므로 같은 단계를 유지한다.
     const offset = step >= 6 ? 0 : cardRoles.has(other.role) ? -1 : accentSurfaceRoles.has(other.role) ? 1 : 0;
     const { primary } = recommendSurfaceColors(tone, isDarkSurface(other, context));
-    return [other.id, setThemeColorRgb(resolveColor(other, context), nearestStep(primary, step + offset))];
+    let color = nearestStep(primary, step + offset);
+    if (step >= 6 && (cardRoles.has(other.role) || accentSurfaceRoles.has(other.role))) {
+      const lch = themeColorToOklch(color)!;
+      color = oklchToHex({ ...lch, lightness: Math.min(0.95, lch.lightness + (cardRoles.has(other.role) ? 0.07 : 0.04)) });
+    }
+    return [other.id, setThemeColorRgb(resolveColor(other, context), color)];
   }));
   // 글자색을 골랐으면 그 글자가 읽히는 바탕 단계를 찾는다. 어떤 단계도 안 되면 바탕은 그대로 두고 바탕 위 색만 맞춘다.
   const candidateSteps = pickedSurfaceStep !== undefined ? [pickedSurfaceStep] : [1, 0, 2, 3, 4, 5];
@@ -203,7 +215,9 @@ export function planThemeTone(slot: ThemeAssetSlot, pick: TonePick, context: Pal
   const applyForeground = (other: ThemeAssetSlot) => {
     const recommendation = recommendForTone(other, tone, current);
     const step = recommendation.kind !== "text" && recommendation.kind !== "icon" ? 3 : mutedRoles.has(other.role) ? textStep - 2 : textStep;
-    values[other.id] = setThemeColorRgb(resolveColor(other, current), nearestStep(recommendation.primary, step));
+    const alpha = parseThemeColor(resolveColor(other, current))?.alpha ?? 1;
+    const fixedSafe = usesFixedLightSurface(other.role, current) ? recommendation.primary.filter(({ color }) => themeColorContrast(withThemeColorAlpha(color, alpha), fixedLightSurface) >= minimumIconContrast) : [];
+    values[other.id] = setThemeColorRgb(resolveColor(other, current), nearestStep(fixedSafe.length ? fixedSafe : recommendation.primary, step));
     current = withColors(current, values);
   };
   foregrounds.forEach(applyForeground);
@@ -215,6 +229,7 @@ export function planThemeTone(slot: ThemeAssetSlot, pick: TonePick, context: Pal
     values,
     changedCount: others.filter((other) => values[other.id] && values[other.id].toUpperCase() !== resolveColor(other, context).toUpperCase()).length,
     unreadableDirectSlots: direct.filter((other) => isReadable(other, context) && !isReadable(other, current)),
+    fixedSurfaceConflicts: context.slots.filter((other) => other.kind === "color" && usesFixedLightSurface(other.role, current) && themeColorContrast(resolveColor(other, current), fixedLightSurface) < minimumIconContrast),
   };
 }
 

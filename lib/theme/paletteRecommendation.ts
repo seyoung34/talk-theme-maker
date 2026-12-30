@@ -29,7 +29,7 @@ export const paletteFamilies: readonly { id: PaletteFamilyId; label: string }[] 
 export const getPaletteFamilyLabel = (id: PaletteFamilyId) => paletteFamilies.find((family) => family.id === id)!.label;
 
 /** 이보다 채도가 낮으면 색상각이 반올림 오차에 휘둘리므로 무채색으로 본다. */
-const achromaticChroma = 0.012;
+export const achromaticChroma = 0.012;
 const currentToneChroma = 0.07;
 
 /** `current`는 지금 색의 색상각을 쓰고, 지금 색이 무채색이면 테마 강조색을 쓴다. 채도는 고정해 고를수록 흐려지지 않게 한다. */

@@ -68,9 +68,9 @@ export function ColorPalettePanel({ slot, value, candidates, context, density, o
   const current = themeColorRgbHex(value);
   const boundary = paletteBoundaryKey(context);
   // 탭을 옮기거나 테마 컨텍스트가 바뀔 때만 최신 목록을 반영하고, 같은 슬롯을 편집하는 동안은 순서와 위치를 고정한다.
-  const frozen = useFrozenBy(`${tab}|${boundary}|${otherSlotsKey(context, slot.id)}`, () => {
+  const frozen = useFrozenBy(`${tab}|${boundary}|${otherSlotsKey(context, slot.id)}|${context ? recommendationInputsKey(slot, context) : ""}`, () => {
     const colorsOf = (group: SlotCandidate["paletteGroup"]) => candidates.flatMap((candidate) => (candidate.paletteGroup === group && candidate.colorValue ? [candidate.colorValue] : []));
-    return { theme: distinctThemeColors(colorsOf("current")), matching: matchingThemeColors(slot, context), neutral: colorsOf("neutral") };
+    return { theme: distinctThemeColors(colorsOf("current")), matching: context ? matchingThemeColors(slot, context) : [], neutral: colorsOf("neutral") };
   });
   const pick = (color: string): Swatch => ({ color, label: color, onSelect: () => onPick(color) });
   const swatchesOf = (group: "theme" | "neutral") => frozen[group].map(pick);
@@ -86,7 +86,7 @@ export function ColorPalettePanel({ slot, value, candidates, context, density, o
         </div>
         {tab === "theme" ? <ThemeSwatches theme={swatchesOf("theme")} matching={frozen.matching.map(pick)} current={current} limit={visibleSwatchCount[density]} /> : null}
         {tab === "neutral" ? <SwatchGrid swatches={swatchesOf("neutral")} current={current} /> : null}
-        {tab === "recommended" ? <RecommendedColors {...{ slot, value, current, context, density, onApplyTone, pick, boundary }} /> : null}
+        {tab === "recommended" && context ? <RecommendedColors {...{ slot, value, current, context, density, onApplyTone, pick, boundary }} /> : null}
       </section>
     </Tooltip.Provider>
   );
@@ -100,7 +100,7 @@ function ThemeSwatches({ theme, matching, current, limit }: { theme: Swatch[]; m
     <p className="text-xs font-semibold text-tt-ink-soft">테마에서 쓰는 색</p>
     <SwatchGrid swatches={expanded ? theme : theme.slice(0, firstLimit)} current={current} />
     <p className="text-xs font-semibold text-tt-ink-soft">어울리는 색</p>
-    <SwatchGrid swatches={expanded ? matching : matching.slice(0, secondLimit)} current={current} />
+    {matching.length ? <SwatchGrid swatches={expanded ? matching : matching.slice(0, secondLimit)} current={current} /> : <p className="text-xs text-tt-ink-soft">현재 배경과 투명도에 맞는 색이 없어요. 배경이나 투명도를 조정해 주세요.</p>}
     {theme.length > firstLimit || matching.length > secondLimit ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="min-h-11 justify-self-start rounded-lg px-2 text-xs font-semibold text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring lg:min-h-8">{expanded ? "접기" : "더 보기"}</button> : null}
   </div>;
 }
@@ -132,6 +132,7 @@ function RecommendedColors({ slot, value, current, context: liveContext, density
         ))}
       </div>
       <SwatchRow title={primaryTitle} showTitle={desktop} swatches={primary} current={current} />
+      {slot.role === "main_background_color" && recommendation.kind === "surface" ? <p className="text-[11px] leading-4 text-tt-ink-soft">어두운 배경에서는 카카오톡 고정 밝은 배경의 글자가 흐려질 수 있어요.</p> : null}
       <SwatchRow title="함께 쓰기" showTitle={desktop} swatches={companion} current={current} />
       {desktop && recent.length ? <SwatchRow title="최근 사용" showTitle swatches={recent.map(pick)} current={current} /> : null}
       <p className="text-[11px] leading-4 text-tt-ink-soft">{recommendation.alphaTooLow ? "지금은 너무 투명해서 어떤 색도 잘 보이지 않아요. 투명도를 높여 주세요." : "고르면 자동으로 맞춰진 다른 색도 같은 톤으로 바뀌어요."}</p>
