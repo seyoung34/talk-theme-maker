@@ -86,10 +86,11 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
         </div>
 
         <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
-          <div className="absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2"><PasscodeModeControls visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} platformControl={showPlatformToggle ? platformToggle("default") : undefined} /></div>
+          {showPlatformToggle ? <><div className="shrink-0">{platformToggle("default")}</div><span aria-hidden="true" className="h-6 w-px shrink-0 bg-tt-line" /></> : null}
           <div className="flex shrink-0 items-center">
             <HistoryButtons history={history} className="tt-press grid size-11 shrink-0 place-items-center rounded-tt-control text-tt-ink-soft transition enabled:hover:bg-tt-surface-quiet enabled:hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" />
           </div>
+          <span aria-hidden="true" className="h-6 w-px shrink-0 bg-tt-line" />
           <Tooltip.Provider delayDuration={260}>
             {isAdminMode ? (
               <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
@@ -166,6 +167,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
         {/* 프리뷰섹션 */}
         <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
           <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
+            <PasscodeModeControls standalone visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} />
         <ProjectPreviewPanel
           {...previewProps}
           deviceFrame

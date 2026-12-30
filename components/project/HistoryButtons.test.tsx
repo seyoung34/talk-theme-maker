@@ -10,6 +10,7 @@ it("되돌릴 것이 없는 쪽은 비활성이고, 아이콘 버튼에 이름�
   fireEvent.click(screen.getByRole("button", { name: "이전" }));
   fireEvent.click(screen.getByRole("button", { name: "다음" }));
   expect(undo).toHaveBeenCalledOnce();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "다음" }).disabled).toBe(true);
+  expect(screen.getByRole("button", { name: "다음" }).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByRole("button", { name: "다음" }).hasAttribute("title")).toBe(false);
   expect(redo).not.toHaveBeenCalled();
 });

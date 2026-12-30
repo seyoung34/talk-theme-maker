@@ -48,10 +48,8 @@ import { useAiHistoryResume } from "@/components/project/hooks/useAiHistoryResum
 import { useAiResultApply } from "@/components/project/hooks/useAiResultApply";
 import { useAutoColorActions } from "@/components/project/hooks/useAutoColorActions";
 import { removeDeniedSelections, useCatalogSelectionValidation, type DeniedSelection } from "@/components/project/hooks/useCatalogSelectionValidation";
-import { getResolvedColor } from "@/lib/theme/project/state";
 import { useDraftUndo } from "@/components/project/hooks/useDraftUndo";
 import { useEditorHistory, useEditorHistoryShortcuts } from "@/components/project/hooks/useEditorHistory";
-import { useLocalVariants } from "@/components/project/hooks/useLocalVariants";
 import { useEditorBootstrap } from "@/components/project/hooks/useEditorBootstrap";
 import { useEditorDebugHandle } from "@/components/project/hooks/useEditorDebugHandle";
 import { useEditorExitGuard } from "@/components/project/hooks/useEditorExitGuard";
@@ -608,26 +606,6 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     effects: { onBackgroundSourceChanged: autoColorActions.notifyBackgroundSourceChanged, onLiveBubblePreviewReset: () => setLiveBubblePreview(null), showManualColorNotice: autoColorActions.showManualColorNotice },
   });
 
-  const localVariants = useLocalVariants({
-    getDraft,
-    getRoleDraft,
-    seedRoleDraft,
-    replaceDraft,
-    runCommand: runRecordedCommand,
-    commandContext,
-    history,
-    isBlocked: () => historyBlockedRef.current || isPlatformSwitchBusy() || isMaterializationPending(),
-    imageSurfaces: () => ({
-      ...(autoColors.mainBackgroundFile ? {
-        main_background_color: autoColors.activeImageColorPalette?.average ?? colorOf("main_background_color"),
-        main_header_color: autoColors.activeImageColorPalette?.top ?? colorOf("main_header_color"),
-      } : {}),
-      ...(autoColors.chatBackgroundFile ? { chat_background_color: autoColors.activeChatImagePalette?.average ?? colorOf("chat_background_color") } : {}),
-      ...(autoColors.passcodeBackgroundFile ? { passcode_background_color: autoColors.activePasscodeImagePalette?.average ?? colorOf("passcode_background_color") } : {}),
-    }),
-  });
-  const colorOf = (role: ThemeResourceRole) => getResolvedColor(slots.find((slot) => slot.role === role), colors, candidateSelections, templateId, activeTemplate, slots);
-
   const openSaveDialog = () => {
     if (blockWhileMaterializationPending()) return;
     setSaveMode(activeUserTemplate ? "overwrite" : "saveAs");
@@ -712,7 +690,7 @@ export default function ProjectImporterClient({ mode = "user", drawerContent }: 
     history,
   };
   const onBubbleEdit = (role?: BubbleBodyRole) => { if (canRecolor) { openBodyStyle(role); return; } openAiBubbleEditor({ slots, preferredRole: role, selectSlot: nav.selectRailSlot, clearPreview: () => bridge.setAiPreview(null), setMode: setMobileSheetMode, setSnap: setMobileSheetSnap }); };
-  const ai = buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot: selectedSlotId ? selectedSlot : undefined, platform, templateId, flags: { showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn }, loginRequired: aiLoginRequired, openSettings: () => setAiSettingsOpen(true), onBubbleEdit, localVariants });
+  const ai = buildAiBindings({ bridge, aiResultApply, roleDraft, selectedSlot: selectedSlotId ? selectedSlot : undefined, platform, templateId, flags: { showAiEntry, showAiSettings, roleDraftEnabled, isSignedIn }, loginRequired: aiLoginRequired, openSettings: () => setAiSettingsOpen(true), onBubbleEdit });
   const list: EditorListBindings = { slots, authoringSlots, uploads, colors, candidateSelections, templateId, activeTemplate, contrastWarnings: autoColors.contrastWarnings, adminAssetsWithPreview };
   const review = { showLocalReview, localReviewReport };
   const mobilePreviewClearance = `var(${mobileSheetLiveVar}, ${mobileSheetSnap === "collapsed" ? mobileSheetHeight.collapsed : mobileSheetHeight.half})`;
