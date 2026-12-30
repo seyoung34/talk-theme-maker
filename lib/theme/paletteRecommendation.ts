@@ -69,6 +69,11 @@ function companionTones(tone: PaletteTone): PaletteTone[] {
 export function recommendSurfaceColors(tone: PaletteTone, dark: boolean): PaletteRecommendation {
   const table = dark ? surfaceTables.dark : surfaceTables.light;
   const primary = table.lightness.map((lightness, step) => ({ step, color: oklchToHex({ lightness, chroma: tone.chroma * table.chroma[step], hue: tone.hue }) }));
+  // 기존 여섯 단계의 의미는 유지하고, 테마 밝기와 무관하게 선명한 색과 깊은 색을 덧붙인다.
+  primary.push(
+    { step: 6, color: oklchToHex({ lightness: 0.67, chroma: tone.chroma * 2, hue: tone.hue }) },
+    { step: 7, color: oklchToHex({ lightness: 0.32, chroma: tone.chroma * 1.5, hue: tone.hue }) },
+  );
   const companion = companionTones(tone).flatMap(({ hue, chroma }) => table.companionLightness.map((lightness) => oklchToHex({ lightness, chroma: chroma * table.companionChroma, hue })));
   return finish(primary, companion);
 }

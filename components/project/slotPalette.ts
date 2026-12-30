@@ -5,7 +5,7 @@ import { mixThemeColors, parseThemeColor, setThemeColorRgb, themeColorContrast, 
 import type { ThemeColorSeeds } from "@/lib/theme/colorSeeds";
 import { fixedLightSurface } from "@/lib/theme/fixedSurfaces";
 import {
-  minimumIconContrast, minimumTextContrast, oklchToHex, paletteStepCount, recommendForegroundColors, recommendSurfaceColors, resolvePaletteTone, themeColorToOklch,
+  minimumIconContrast, minimumTextContrast, oklchToHex, recommendForegroundColors, recommendSurfaceColors, resolvePaletteTone, themeColorToOklch,
   type PaletteFamilyId, type PaletteRecommendation, type PaletteTone,
 } from "@/lib/theme/paletteRecommendation";
 import { isSlotColorLinked } from "@/lib/theme/project/colorResolution";
@@ -188,7 +188,8 @@ export function planThemeTone(slot: ThemeAssetSlot, pick: TonePick, context: Pal
   };
 
   const surfaceValues = (step: number) => Object.fromEntries(surfaces.map((other) => {
-    const offset = cardRoles.has(other.role) ? -1 : accentSurfaceRoles.has(other.role) ? 1 : 0;
+    // 선명·깊은 단계는 옆 단계가 서로 밝기 방향이 다르므로 같은 단계를 유지한다.
+    const offset = step >= 6 ? 0 : cardRoles.has(other.role) ? -1 : accentSurfaceRoles.has(other.role) ? 1 : 0;
     const { primary } = recommendSurfaceColors(tone, isDarkSurface(other, context));
     return [other.id, setThemeColorRgb(resolveColor(other, context), nearestStep(primary, step + offset))];
   }));
@@ -219,6 +220,6 @@ export function planThemeTone(slot: ThemeAssetSlot, pick: TonePick, context: Pal
 
 /** 비슷한 색을 합치면서 빠진 단계는 가장 가까운 단계로 대신한다. */
 function nearestStep(swatches: PaletteRecommendation["primary"], step: number) {
-  const target = Math.max(0, Math.min(paletteStepCount - 1, step));
+  const target = Math.max(0, Math.min(Math.max(...swatches.map((swatch) => swatch.step)), step));
   return swatches.reduce((best, swatch) => (Math.abs(swatch.step - target) < Math.abs(best.step - target) ? swatch : best)).color;
 }

@@ -101,6 +101,15 @@ it("슬롯에 남는 알파 바이트 그대로 읽기 어려운지 판단한다
 });
 
 describe("테마 전체 톤", () => {
+  it.each(platforms)("%s 밝은 테마에서 깊은 바탕을 고르면 자동 글자가 밝아진다", (platform) => {
+    const context = contextOf(platform, "light");
+    const slot = slotOf(context, "main_background_color");
+    const deep = recommendSlotColors(slot, "pink", "#FFFFFF", context).primary.find(({ step }) => step === 7)!;
+    const next = applyPlan(context, slot.id, planThemeTone(slot, { color: deep.color, family: "pink", seedColor: "#FFFFFF", step: deep.step }, context));
+    const title = colorOf(next, "main_title_color");
+    expect(themeColorContrast(title, deep.color)).toBeGreaterThanOrEqual(4.5);
+    expect(themeColorContrast(title, "#000000")).toBeGreaterThan(themeColorContrast(title, "#FFFFFF"));
+  });
   it.each(platforms.flatMap((platform) => modes.flatMap((mode) => families.map((family) => [platform, mode, family] as const))))("%s %s %s: 배경 톤을 고르면 자동 색이 모두 읽힌다", (platform, mode, family) => {
     const context = contextOf(platform, mode);
     const slot = slotOf(context, "main_background_color");
