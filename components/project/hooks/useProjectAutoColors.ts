@@ -127,13 +127,14 @@ export function useProjectAutoColors({
         chat_bubble_you_color: activeBubbleYouPalette?.textSurface ?? activeBubbleYouPalette?.average ?? activeTemplate.defaults.friendBubble,
       },
       themeMode,
+      colorSeeds,
       imageBackedRoles: [
         ...(mainBackgroundFile ? ["main_background_color" as const] : []),
         ...(chatBackgroundFile ? ["chat_background_color" as const] : []),
         ...(passcodeBackgroundFile ? ["passcode_background_color" as const] : []),
       ],
     }),
-    [activeBubbleMePalette, activeBubbleYouPalette, activeImageColorPalette, activeTemplate, candidateSelections, chatBackgroundFile, colors, mainBackgroundFile, passcodeBackgroundFile, platform, slots, templateId, themeMode],
+    [activeBubbleMePalette, activeBubbleYouPalette, activeImageColorPalette, activeTemplate, candidateSelections, chatBackgroundFile, colorSeeds, colors, mainBackgroundFile, passcodeBackgroundFile, platform, slots, templateId, themeMode],
   );
   const contrastWarnings = useMemo(() => buildSlotContrastWarnings(paletteContext), [paletteContext]);
 

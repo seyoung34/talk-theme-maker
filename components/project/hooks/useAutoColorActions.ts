@@ -104,9 +104,9 @@ export function useAutoColorActions({
 
   /** "추천 색"의 스와치. 고른 슬롯에 넣고, 앱이 맞추는 나머지 색도 같은 톤으로 옮긴다. 직접 고른 색은 건드리지 않는다. */
   const applyTone = (slot: ThemeAssetSlot, pick: TonePick) => {
-    const { value, values, changedCount, unreadableDirectSlots } = planThemeTone(slot, pick, paletteContext);
+    const { value, values, changedCount, unreadableDirectSlots, fixedSurfaceConflicts } = planThemeTone(slot, pick, paletteContext);
     const applied = changedCount ? `${getPaletteFamilyLabel(pick.family)} 톤을 테마에 적용했어요` : `‘${slot.label}’ 색을 바꿨어요`;
-    const hint = unreadableDirectSlots.length ? `\n직접 고른 색 ${unreadableDirectSlots.length}곳은 그대로 둬서 읽기 어려울 수 있어요` : "";
+    const hint = `${unreadableDirectSlots.length ? `\n직접 고른 색 ${unreadableDirectSlots.length}곳은 그대로 둬서 읽기 어려울 수 있어요` : ""}${fixedSurfaceConflicts.length ? "\n카카오톡 고정 밝은 배경의 글자가 흐려질 수 있어요" : ""}`;
     runWithUndo({ tone: hint ? "warning" : "success", message: `${applied}${hint}` }, () => {
       runCommand({ type: "apply-theme-tone", slotId: slot.id, value, values }, commandContext());
     });

@@ -119,13 +119,13 @@ it("추천 색은 같은 슬롯에서 톤을 골라도 목록이 재계산되지
   expect(swatches().map((item) => item.getAttribute("aria-label"))).toEqual(before);
 });
 
-function mountControlled(density: "desktop" | "compact", slot = background, initial = "#FFFFFF") {
+function mountControlled(density: "desktop" | "compact", slot = background, initial = "#FFFFFF", accent?: string) {
   const handle: { setValue: (value: string) => void } = { setValue: () => undefined };
   function Host({ slotKey }: { slotKey: string }) {
     const [value, setValue] = useState(initial);
     handle.setValue = setValue;
     const colors = { [slot.id]: value };
-    const context: PaletteContext = { platform: "android", slots, colors, selections, templateId: "basic", template, imageColorPalette: null, themeMode: "light", imageBackedRoles: [] };
+    const context: PaletteContext = { platform: "android", slots, colors, selections, templateId: "basic", template, imageColorPalette: null, themeMode: "light", imageBackedRoles: [], colorSeeds: accent ? { accent } : undefined };
     const candidates = buildSlotCandidates(slot, {}, colors, selections, "basic", template, slots);
     return <ColorPalettePanel key={slotKey} slot={slot} value={value} candidates={candidates} context={context} density={density}
       onPick={(color) => setValue(color)} onApplyTone={(pick: TonePick) => setValue(pick.color)} />;
@@ -134,6 +134,16 @@ function mountControlled(density: "desktop" | "compact", slot = background, init
   return { handle, rerenderWithKey: (slotKey: string) => view.rerender(<Host slotKey={slotKey} />) };
 }
 const labels = () => swatches().map((item) => item.getAttribute("aria-label"));
+
+it("모바일 내 테마는 두 그룹을 열두 칸으로 접고 더 보기로 나머지를 보여준다", () => {
+  mountControlled("compact", background, "#D4EBF9", "#3366CC");
+  expect(screen.getByText("테마에서 쓰는 색")).toBeTruthy();
+  expect(screen.getByText("어울리는 색")).toBeTruthy();
+  expect(swatches().length).toBeLessThanOrEqual(12);
+  const count = swatches().length;
+  fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+  expect(swatches().length).toBeGreaterThan(count);
+});
 
 it("내 테마는 한 번 클릭한 직후와 두 번 클릭한 직후 모두 순서가 같다", () => {
   mountControlled("desktop", background, "#D4EBF9");
@@ -166,6 +176,13 @@ it("같은 슬롯이라도 투명도가 바뀌면 대비 안내가 새 값으로
   expect(screen.getByText(/투명도를 높여 주세요/)).toBeTruthy();
   act(() => handle.setValue("#FF1F2937"));
   expect(screen.queryByText(/투명도를 높여 주세요/)).toBeNull();
+});
+
+it("내 테마에서도 투명도가 낮아 후보가 없으면 이유를 안내한다", () => {
+  const { handle } = mountControlled("compact", title, "#1F2937");
+  expect(screen.queryByText(/현재 배경과 투명도에 맞는 색이 없어요/)).toBeNull();
+  act(() => handle.setValue("#101F2937"));
+  expect(screen.getByText(/현재 배경과 투명도에 맞는 색이 없어요/)).toBeTruthy();
 });
 
 it("탭을 다시 열거나 슬롯이 바뀌면 최신 색으로 팔레트를 새로 만든다", () => {

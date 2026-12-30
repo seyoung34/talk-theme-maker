@@ -29,7 +29,7 @@ export const paletteFamilies: readonly { id: PaletteFamilyId; label: string }[] 
 export const getPaletteFamilyLabel = (id: PaletteFamilyId) => paletteFamilies.find((family) => family.id === id)!.label;
 
 /** 이보다 채도가 낮으면 색상각이 반올림 오차에 휘둘리므로 무채색으로 본다. */
-const achromaticChroma = 0.012;
+export const achromaticChroma = 0.012;
 const currentToneChroma = 0.07;
 
 /** `current`는 지금 색의 색상각을 쓰고, 지금 색이 무채색이면 테마 강조색을 쓴다. 채도는 고정해 고를수록 흐려지지 않게 한다. */
@@ -69,6 +69,11 @@ function companionTones(tone: PaletteTone): PaletteTone[] {
 export function recommendSurfaceColors(tone: PaletteTone, dark: boolean): PaletteRecommendation {
   const table = dark ? surfaceTables.dark : surfaceTables.light;
   const primary = table.lightness.map((lightness, step) => ({ step, color: oklchToHex({ lightness, chroma: tone.chroma * table.chroma[step], hue: tone.hue }) }));
+  // 기존 여섯 단계의 의미는 유지하고, 테마 밝기와 무관하게 선명한 색과 깊은 색을 덧붙인다.
+  primary.push(
+    { step: 6, color: oklchToHex({ lightness: 0.67, chroma: tone.chroma * 2, hue: tone.hue }) },
+    { step: 7, color: oklchToHex({ lightness: 0.32, chroma: tone.chroma * 1.5, hue: tone.hue }) },
+  );
   const companion = companionTones(tone).flatMap(({ hue, chroma }) => table.companionLightness.map((lightness) => oklchToHex({ lightness, chroma: chroma * table.companionChroma, hue })));
   return finish(primary, companion);
 }
