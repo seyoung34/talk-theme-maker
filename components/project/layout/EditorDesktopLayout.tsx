@@ -89,9 +89,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
         </div>
 
         <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
-          {showPlatformToggle ? <div className="shrink-0">{platformToggle("default")}</div> : null}
-          <PasscodeModeControls standalone visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} />
-          {(showPlatformToggle || (activeSection === "passcode" && platform === "android")) ? <span aria-hidden="true" className="h-6 w-px shrink-0 bg-tt-line" /> : null}
+          <div className={`absolute right-[calc(clamp(320px,30vw,460px)/2)] translate-x-1/2 ${activeSection === "passcode" && platform === "android" ? "max-[1088px]:translate-x-[calc(50%_-_12px)]" : ""}`}><PasscodeModeControls visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} platformControl={showPlatformToggle ? platformToggle("default") : undefined} /></div>
           <Tooltip.Provider delayDuration={260}>
             {isAdminMode ? (
               <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
