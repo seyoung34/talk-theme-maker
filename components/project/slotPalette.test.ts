@@ -7,7 +7,7 @@ import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
 import { getDefaultColor, getResolvedColor } from "./projectModel";
 import { getContrastBackground, getMinimumContrastRatio } from "./slotContrast";
-import { planThemeTone, recommendSlotColors, type PaletteContext } from "./slotPalette";
+import { distinctThemeColors, matchingThemeColors, planThemeTone, recommendSlotColors, themeAccent, type PaletteContext } from "./slotPalette";
 
 const template = getThemeTemplate("basic");
 const families = paletteFamilies.map(({ id }) => id);
@@ -39,6 +39,33 @@ function applyPlan(context: PaletteContext, slotId: string, plan: ReturnType<typ
     selections: { ...context.selections, ...Object.fromEntries(Object.keys(plan.values).map((id) => [id, autoToneCandidateId])), [slotId]: undefined },
   };
 }
+
+it("실제 강조 시드와 강조 슬롯을 순서대로 기준에 사용한다", () => {
+  const base = contextOf("android", "light");
+  const feature = slotOf(base, "feature_primary_color");
+  const context = { ...base, colors: { ...base.colors, [feature.id]: "#3366CC" }, selections: { ...base.selections, [feature.id]: undefined } };
+  expect(themeAccent({ ...context, colorSeeds: { accent: "#CC3377" } })).toBe("#CC3377");
+  expect(themeAccent(context)).toBe("#3366CC");
+  const surface = slotOf(context, "main_background_color");
+  expect(recommendSlotColors(surface, "current", "#FFFFFF", context)).toEqual(recommendSlotColors(surface, "current", "#3366CC", context));
+});
+
+it("근접 색과 무채색을 정리하고 바탕에 어울리는 열두 색을 만든다", () => {
+  expect(distinctThemeColors(["#FFFFFF", "#FEFEFE", "#888888", "#111111", "#3366CC"])).toEqual(["#FFFFFF", "#888888", "#111111", "#3366CC"]);
+  const context = contextOf("android", "light", { colorSeeds: { accent: "#3366CC" } });
+  expect(matchingThemeColors(slotOf(context, "main_background_color"), context)).toHaveLength(12);
+});
+
+it.each(platforms)("%s 조합 글자색은 실제 바탕과 고정 바탕 대비를 지킨다", (platform) => {
+  const context = contextOf(platform, "light");
+  const title = slotOf(context, "main_title_color");
+  const colors = matchingThemeColors(title, context);
+  expect(colors.length).toBeGreaterThan(0);
+  for (const color of colors) {
+    expect(themeColorContrast(color, getContrastBackground(title.role, context).color)).toBeGreaterThanOrEqual(4.5);
+    expect(themeColorContrast(color, "#F5F5F5")).toBeGreaterThanOrEqual(3);
+  }
+});
 
 describe("역할별 추천", () => {
   it.each(platforms.flatMap((platform) => modes.map((mode) => [platform, mode] as const)))("%s %s: 모든 색 역할과 계열에서 대비 기준을 지킨다", (platform, mode) => {

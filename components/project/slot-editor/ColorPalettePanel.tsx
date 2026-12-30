@@ -6,7 +6,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { SelectionIndicator } from "@/components/common/SelectionIndicator";
 import { readRecentColors } from "@/components/project/color-picker/recentColors";
 import type { SlotCandidate } from "@/components/project/projectModel";
-import { recommendationInputsKey, recommendSlotColors, type PaletteContext, type TonePick } from "@/components/project/slotPalette";
+import { distinctThemeColors, matchingThemeColors, recommendationInputsKey, recommendSlotColors, type PaletteContext, type TonePick } from "@/components/project/slotPalette";
 import { parseThemeColor, themeColorRgbHex } from "@/lib/theme/color";
 import { getPaletteFamilyLabel, paletteFamilies, type PaletteFamilyId } from "@/lib/theme/paletteRecommendation";
 import type { ThemeAssetSlot } from "@/lib/theme/templates";
@@ -59,7 +59,7 @@ export function otherSlotsKey(context: PaletteContext, slotId: string) {
 }
 
 export function paletteBoundaryKey(context: PaletteContext) {
-  return [context?.platform, context?.templateId, context?.themeMode ?? "", JSON.stringify(context?.imageColorPalette ?? null), (context?.imageBackedRoles ?? []).join(",")].join("|");
+  return [context?.platform, context?.templateId, context?.themeMode ?? "", JSON.stringify(context?.colorSeeds ?? null), JSON.stringify(context?.imageColorPalette ?? null), (context?.imageBackedRoles ?? []).join(",")].join("|");
 }
 
 /** 색상 슬롯의 팔레트. 슬롯이 바뀌면 호출부가 `key`로 새로 만든다. */
@@ -70,7 +70,7 @@ export function ColorPalettePanel({ slot, value, candidates, context, density, o
   // 탭을 옮기거나 테마 컨텍스트가 바뀔 때만 최신 목록을 반영하고, 같은 슬롯을 편집하는 동안은 순서와 위치를 고정한다.
   const frozen = useFrozenBy(`${tab}|${boundary}|${otherSlotsKey(context, slot.id)}`, () => {
     const colorsOf = (group: SlotCandidate["paletteGroup"]) => candidates.flatMap((candidate) => (candidate.paletteGroup === group && candidate.colorValue ? [candidate.colorValue] : []));
-    return { theme: colorsOf("current"), neutral: colorsOf("neutral") };
+    return { theme: distinctThemeColors(colorsOf("current")), matching: matchingThemeColors(slot, context), neutral: colorsOf("neutral") };
   });
   const pick = (color: string): Swatch => ({ color, label: color, onSelect: () => onPick(color) });
   const swatchesOf = (group: "theme" | "neutral") => frozen[group].map(pick);
@@ -84,7 +84,7 @@ export function ColorPalettePanel({ slot, value, candidates, context, density, o
             <button key={id} type="button" data-indicator-active={tab === id ? "" : undefined} aria-pressed={tab === id} onClick={() => setTab(id)} className="tt-editor-choice tt-press relative z-10 inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-xl px-3 text-[12px] font-semibold text-tt-ink lg:h-10">{label}</button>
           ))}
         </div>
-        {tab === "theme" ? <ExpandableSwatches swatches={swatchesOf("theme")} current={current} limit={visibleSwatchCount[density]} /> : null}
+        {tab === "theme" ? <ThemeSwatches theme={swatchesOf("theme")} matching={frozen.matching.map(pick)} current={current} limit={visibleSwatchCount[density]} /> : null}
         {tab === "neutral" ? <SwatchGrid swatches={swatchesOf("neutral")} current={current} /> : null}
         {tab === "recommended" ? <RecommendedColors {...{ slot, value, current, context, density, onApplyTone, pick, boundary }} /> : null}
       </section>
@@ -92,14 +92,17 @@ export function ColorPalettePanel({ slot, value, candidates, context, density, o
   );
 }
 
-function ExpandableSwatches({ swatches, current, limit }: { swatches: Swatch[]; current: string; limit: number }) {
+function ThemeSwatches({ theme, matching, current, limit }: { theme: Swatch[]; matching: Swatch[]; current: string; limit: number }) {
   const [expanded, setExpanded] = useState(false);
-  return (
-    <>
-      <SwatchGrid swatches={expanded ? swatches : swatches.slice(0, limit)} current={current} />
-      {swatches.length > limit ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="min-h-11 justify-self-start rounded-lg px-2 text-xs font-semibold text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring lg:min-h-8">{expanded ? "접기" : "더 보기"}</button> : null}
-    </>
-  );
+  const firstLimit = Math.min(theme.length, Math.floor(limit / 2));
+  const secondLimit = limit - firstLimit;
+  return <div className="grid gap-2">
+    <p className="text-xs font-semibold text-tt-ink-soft">테마에서 쓰는 색</p>
+    <SwatchGrid swatches={expanded ? theme : theme.slice(0, firstLimit)} current={current} />
+    <p className="text-xs font-semibold text-tt-ink-soft">어울리는 색</p>
+    <SwatchGrid swatches={expanded ? matching : matching.slice(0, secondLimit)} current={current} />
+    {theme.length > firstLimit || matching.length > secondLimit ? <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="min-h-11 justify-self-start rounded-lg px-2 text-xs font-semibold text-tt-ink-soft hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-tt-focus-ring lg:min-h-8">{expanded ? "접기" : "더 보기"}</button> : null}
+  </div>;
 }
 
 function RecommendedColors({ slot, value, current, context: liveContext, density, onApplyTone, pick, boundary }: Pick<Props, "slot" | "value" | "context" | "density" | "onApplyTone"> & { current: string; pick: (color: string) => Swatch; boundary: string }) {

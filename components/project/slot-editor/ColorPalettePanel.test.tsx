@@ -135,6 +135,16 @@ function mountControlled(density: "desktop" | "compact", slot = background, init
 }
 const labels = () => swatches().map((item) => item.getAttribute("aria-label"));
 
+it("모바일 내 테마는 두 그룹을 열두 칸으로 접고 더 보기로 나머지를 보여준다", () => {
+  mountControlled("compact", background, "#D4EBF9");
+  expect(screen.getByText("테마에서 쓰는 색")).toBeTruthy();
+  expect(screen.getByText("어울리는 색")).toBeTruthy();
+  expect(swatches().length).toBeLessThanOrEqual(12);
+  const count = swatches().length;
+  fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+  expect(swatches().length).toBeGreaterThan(count);
+});
+
 it("내 테마는 한 번 클릭한 직후와 두 번 클릭한 직후 모두 순서가 같다", () => {
   mountControlled("desktop", background, "#D4EBF9");
   const before = labels();
