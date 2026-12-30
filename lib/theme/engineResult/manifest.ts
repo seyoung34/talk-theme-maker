@@ -729,3 +729,13 @@ function checkSlotList(manifest: EngineResultManifest, expected: ExpectedEngineS
     if (missing.length) issues.add(`slots.${platform}`, `빠진 ${platform} 슬롯 ${missing.length}개: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? " 외" : ""}`);
   }
 }
+
+/** 결과를 화면에 조립할 때 받는 파일 전부(두 플랫폼 슬롯·말풍선 재료·배경 후보). 관리자 프록시도 이 목록만 통과시킨다. */
+export function listResultAssetPaths(manifest: EngineResultManifest): string[] {
+  return [...new Set([
+    ...listSlotAssetPaths(manifest, "ios"),
+    ...listSlotAssetPaths(manifest, "android"),
+    ...listBubbleMaterialPaths(manifest),
+    ...(manifest.backgroundCandidates ?? []).flatMap((candidate) => candidate.status === "ready" && candidate.assetPath ? [candidate.assetPath] : []),
+  ])];
+}
