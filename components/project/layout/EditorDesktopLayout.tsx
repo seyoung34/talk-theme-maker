@@ -63,6 +63,9 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
             &larr;
           </button>
           <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-tt-ink md:text-[22px]"><InlineProjectName value={displayTemplateName} onSave={renameProject} /></h1>
+          <div className="flex shrink-0 items-center">
+            <HistoryButtons history={history} className="tt-press grid size-11 shrink-0 place-items-center rounded-tt-control text-tt-ink-soft transition enabled:hover:bg-tt-surface-quiet enabled:hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" />
+          </div>
           {!showPlatformToggle ? (
             <div className="hidden shrink-0 rounded-full border border-tt-line bg-tt-surface-faint px-2.5 py-1 text-[11px] font-semibold text-tt-ink-soft md:block">
               {platform === "android" ? "Android" : "iOS"}
@@ -86,11 +89,9 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
         </div>
 
         <div className="flex max-w-full min-w-0 items-center justify-end gap-2">
-          {showPlatformToggle ? <><div className="shrink-0">{platformToggle("default")}</div><span aria-hidden="true" className="h-6 w-px shrink-0 bg-tt-line" /></> : null}
-          <div className="flex shrink-0 items-center">
-            <HistoryButtons history={history} className="tt-press grid size-11 shrink-0 place-items-center rounded-tt-control text-tt-ink-soft transition enabled:hover:bg-tt-surface-quiet enabled:hover:text-tt-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring" />
-          </div>
-          <span aria-hidden="true" className="h-6 w-px shrink-0 bg-tt-line" />
+          {showPlatformToggle ? <div className="shrink-0">{platformToggle("default")}</div> : null}
+          <PasscodeModeControls standalone visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} />
+          {(showPlatformToggle || (activeSection === "passcode" && platform === "android")) ? <span aria-hidden="true" className="h-6 w-px shrink-0 bg-tt-line" /> : null}
           <Tooltip.Provider delayDuration={260}>
             {isAdminMode ? (
               <HeaderIconButton label="시스템 템플릿으로 저장" onClick={openSystemSaveDialog} busy={isSavingSystemTemplate} />
@@ -166,8 +167,7 @@ export function EditorDesktopLayout({ nav, header: headerBindings, ai, list, rev
 
         {/* 프리뷰섹션 */}
         <div className="order-2 grid min-h-0 min-w-0 place-items-center py-2 [container-type:size] lg:order-none">
-          <div className={`flex max-h-full min-w-0 flex-col items-center gap-2 ${activeSection === "passcode" && platform === "android" ? "w-[min(calc((100cqh_-_60px)*0.46154),calc(100%-28px))]" : "w-[min(46.154cqh,calc(100%-28px))]"}`}>
-            <PasscodeModeControls standalone visible={activeSection === "passcode" && platform === "android"} mode={passcodeMode} onChange={setPasscodeMode} />
+          <div className="flex max-h-full w-[min(46.154cqh,calc(100%-28px))] min-w-0 flex-col items-center gap-2">
         <ProjectPreviewPanel
           {...previewProps}
           deviceFrame
