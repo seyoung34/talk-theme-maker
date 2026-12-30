@@ -37,7 +37,7 @@ export const policyDocuments: Record<PolicyDocument["slug"], PolicyDocument> = {
     slug: "privacy",
     title: "개인정보 처리방침",
     summary: "TalkTheme가 어떤 개인정보를 왜 처리하고, 어디에 얼마나 보관하며, 이용자가 어떤 권리를 행사할 수 있는지 안내합니다.",
-    effectiveDate: "2026-12-07",
+    effectiveDate: "2026-12-31",
     sections: [
       {
         title: "1. 개인정보의 처리 목적·항목·보유기간",

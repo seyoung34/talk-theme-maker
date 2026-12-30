@@ -27,6 +27,17 @@ const viewOperation = "result.viewed";
 /** 파일 요청을 허용하는, 마지막 열람 기록의 유효 시간. */
 const viewWindowMs = 15 * 60 * 1000;
 
+/**
+ * 사용자가 올린 원본 사진이 놓일 만한 경로는 manifest가 가리켜도 내주지 않는다(열람 범위에 원본 사진이 없다는 방침의 방어선).
+ * 파일 이름은 `reference`로 시작할 때만 막는다. `input…`은 채팅 입력창 이미지 이름일 수 있다.
+ */
+function isUserSourcePath(segments: string[]) {
+  return (
+    segments.slice(0, -1).some((segment) => /^(references?|refs|inputs?|uploads?)$/i.test(segment)) ||
+    /^reference/i.test(segments.at(-1) ?? "")
+  );
+}
+
 type ViewableJob = { engineJobId: string; ownerRef: string; baseUrl: string };
 
 async function findViewableJob(id: string): Promise<ViewableJob | Response> {
@@ -108,6 +119,8 @@ export async function readResultFile(
   try {
     const segments = sanitizeFileSegments(rawSegments);
     if (!segments) return reply({ error: "올바르지 않은 파일 경로입니다." }, 400);
+    if (isUserSourcePath(segments))
+      return reply({ error: "열람할 수 없는 파일입니다." }, 403);
     const job = await findViewableJob(id);
     if (job instanceof Response) return job;
     const viewed = await createAdminClient()

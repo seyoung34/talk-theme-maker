@@ -128,9 +128,23 @@ describe("files", () => {
   });
 
   it("does not fetch a path the manifest does not reference", async () => {
-    expect((await file(["private", "reference.png"])).status).toBe(404);
+    expect((await file(["private", "other.png"])).status).toBe(404);
     expect(engineUrls().some((url) => url.includes("/assets/"))).toBe(false);
   });
+
+  it.each(["references/a.png", "Reference/a.png", "input/a.png", "x/inputs/a.png", "uploads/a.png", "refs/a.png", "processed/reference-1.png"])(
+    "refuses the user source path %s even when the manifest references it",
+    async (path) => {
+      m.fetch.mockImplementation(async (url: string) =>
+        url.endsWith("/manifest")
+          ? Response.json(JSON.parse(JSON.stringify(fixture).replaceAll(JSON.stringify(assetPath), JSON.stringify(path))))
+          : new Response("photo", { headers: { "content-type": "image/png" } }));
+      // 거부가 경로 때문인지 보려면 manifest에는 실제로 그 경로가 있어야 한다.
+      expect((await (await manifest()).text())).toContain(path);
+      m.fetch.mockClear();
+      expect((await file(path.split("/"))).status).toBe(403);
+      expect(m.fetch).not.toHaveBeenCalled();
+    });
 
   it("requires a logged view first", async () => {
     m.audit = [];
