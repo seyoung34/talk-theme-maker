@@ -38,6 +38,7 @@ import type { ThemePlatform } from "@/lib/theme/types";
 import { AiThread } from "./AiThread";
 import type { AiRevisionStaged } from "./hooks/useAiJob";
 
+import { AiOverwriteChoices, splitOverwriteRoles } from "./ai/AiOverwriteChoices";
 import { AiFollowupSection } from "./ai/AiFollowupSection";
 import { AiGenerationProgress } from "./ai/AiGenerationProgress";
 import { AiPromptComposer, AiPromptError } from "./ai/AiPromptComposer";
@@ -91,6 +92,9 @@ export function AiSidePanel({
   const { channel } = useAppChannel();
   const [concept, setConcept] = useState("");
   const [newGeneration, setNewGeneration] = useState(false);
+  const [comparison, setComparison] = useState<{ jobId: string; roles: CanonicalRole[] } | null>(null);
+  const [overwriteColors, setOverwriteColors] = useState(true);
+  const [overwriteImages, setOverwriteImages] = useState(false);
   const submitting = useRef(false);
   const { ensureConsent, consentDialog } = useAiConsent();
   const [routing, setRouting] = useState(false);
@@ -216,11 +220,18 @@ export function AiSidePanel({
     setError(null);
     setNotice(null);
     const options = { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality };
-    let outcome = await onApplyEngineResult(staged.manifest, staged.files, options);
-    // 직접 고친 부분이 있으면 그대로 두고 나머지만 적용한다. 되돌리고 싶은 요소는 "AI 기본값으로 되돌리기"로 바꾼다.
-    const keptEdits = !outcome.ok && outcome.reason === "comparison";
-    if (keptEdits) outcome = await onApplyEngineResult(staged.manifest, staged.files, { ...options, overwriteRoles: [] });
-    const keptEditsNotice = "직접 고친 부분은 그대로 유지했어요";
+    const activeComparison = comparison?.jobId === staged.jobId ? comparison : null;
+    const groups = splitOverwriteRoles(activeComparison?.roles ?? [], platform ?? "android");
+    const overwriteRoles = activeComparison ? [...(overwriteColors ? groups.colors : []), ...(overwriteImages ? groups.images : [])] : undefined;
+    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { ...options, overwriteRoles });
+    if (!outcome.ok && outcome.reason === "comparison") {
+      setComparison({ jobId: staged.jobId, roles: outcome.comparisonRoles ?? [] });
+      setOverwriteColors(true);
+      setOverwriteImages(false);
+      return;
+    }
+    const keptEdits = Boolean(activeComparison && activeComparison.roles.some(role => !overwriteRoles?.includes(role)));
+    const keptEditsNotice = "선택한 직접 수정 항목은 그대로 유지했어요";
     if (!outcome.ok && outcome.reason === "autosave") {
       // 화면에는 이미 적용됐다. 적용됨 상태는 유지하고 저장 실패만 알린다.
       markApplied();
@@ -295,6 +306,7 @@ export function AiSidePanel({
         if (result.ok) { trackAiInteraction("ai_role_reset_to_default", { section: selectedSlot.section ?? "ai", slot_role: selectedSlot.role }); }
         else setError(result.issues?.[0] ?? "AI 기본값으로 되돌리지 못했습니다.");
       }}>AI 기본값으로 되돌리기</button>}
+      {staged && comparison?.jobId === staged.jobId && <section aria-label="직접 수정한 항목" className="grid gap-1 border-t border-tt-line pt-3 text-xs"><p>새 결과를 적용할 항목을 확인해 주세요.</p><AiOverwriteChoices roles={comparison.roles} platform={platform ?? "android"} overwriteColors={overwriteColors} setOverwriteColors={setOverwriteColors} overwriteImages={overwriteImages} setOverwriteImages={setOverwriteImages} /></section>}
       <footer className={`mt-auto bg-tt-surface ${presentation === "mobile" ? "pt-4" : "sticky bottom-0 z-10 py-3"}`}>
             <button
               type="button"

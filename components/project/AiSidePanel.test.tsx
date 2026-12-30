@@ -529,20 +529,23 @@ it("does not resume an already running revision", () => {
   cleanup(); vi.unstubAllGlobals();
 });
 
-it("applies the first result while keeping direct edits, with no comparison screen", async () => {
+it.each([false, true])("asks before applying a new result and honors choices: %s", async change => {
   const { result } = renderHook(() => useAiJob({ enabled: false }));
   const fixture = loadFixtureEngineResult();
   const staged = { source: "fixture" as const, jobId: fixture.manifest.jobId, title: "test", ...fixture };
-  const props = createProps({ platform: "ios", templateId: "basic", currentRoleDraft: { ...createEmptyRoleDraft(), setBy: { chat_background_color: "operator" } }, onPreviewRevision: vi.fn() });
+  const props = createProps({ platform: "ios", templateId: "basic", currentRoleDraft: createEmptyRoleDraft(), onPreviewRevision: vi.fn() });
   vi.mocked(props.onApplyEngineResult)
-    .mockResolvedValueOnce({ ok: false, reason: "comparison" })
+    .mockResolvedValueOnce({ ok: false, reason: "comparison", comparisonRoles: ["chat_background_color", "chat_background"] })
     .mockResolvedValue({ ok: true, summary: { report: emptyReport(), unmapped: [], name: "test", bubbleFallback: null } });
-  const setNotice = vi.fn();
-  render(<AiSidePanel {...props} aiJob={{ ...result.current, staged, setNotice }} />);
+  render(<AiSidePanel {...props} aiJob={{ ...result.current, staged }} />);
   fireEvent.click(screen.getByRole("button", { name: "테마에 적용" }));
-  await waitFor(() => expect(setNotice).toHaveBeenCalledWith("직접 고친 부분은 그대로 유지했어요"));
-  expect(vi.mocked(props.onApplyEngineResult).mock.calls[1][2]).toMatchObject({ overwriteRoles: [] });
-  expect(screen.queryByRole("region", { name: "AI 수정 결과" })).toBeNull();
+  const color = await screen.findByRole("checkbox", { name: /직접 고친 색 1곳/ });
+  expect(color).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: /직접 고친 이미지·요소 1곳/ })).not.toBeChecked();
+  expect(props.onApplyEngineResult).toHaveBeenCalledTimes(1);
+  if (change) { fireEvent.click(color); fireEvent.click(screen.getByRole("checkbox", { name: /직접 고친 이미지·요소 1곳/ })); }
+  fireEvent.click(screen.getByRole("button", { name: "테마에 적용" }));
+  await waitFor(() => expect(vi.mocked(props.onApplyEngineResult).mock.calls[1][2]).toMatchObject({ overwriteRoles: change ? ["chat_background"] : ["chat_background_color"] }));
 });
 
 it("offers a selected role reset only when its AI original is available", async () => {

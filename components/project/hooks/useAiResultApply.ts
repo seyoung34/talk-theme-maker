@@ -25,7 +25,7 @@ import { ownedId } from "@/lib/theme/role/ownedId";
 
 export type ApplyEngineResultOutcome =
   | { ok: true; summary: EngineApplySummary }
-  | { ok: false; reason: "disabled" | "busy" | "manifest" | "import" | "comparison"; issues?: string[] }
+  | { ok: false; reason: "disabled" | "busy" | "manifest" | "import" | "comparison"; issues?: string[]; comparisonRoles?: CanonicalRole[] }
   /** 메모리상 draft·aiProject는 이미 바뀌었지만 저장에 실패했다. 적용됨 상태는 유지하고 저장 안내만 따로 낸다. */
   | { ok: false; reason: "autosave"; applied: true; issues?: string[] };
 
@@ -124,7 +124,7 @@ export function useAiResultApply({
       const prevRoleDraft = getRoleDraft();
       if (!prevRoleDraft) return { ok: false, reason: "disabled" };
       const touched = aiProject ? userModifiedRoles(prevRoleDraft, aiProject) : Object.keys(prevRoleDraft.setBy ?? {}).filter(isCanonicalRole).filter(role => prevRoleDraft.setBy?.[role] === "operator");
-      if (touched.length && options?.overwriteRoles === undefined) return { ok: false, reason: "comparison" };
+      if (touched.length && options?.overwriteRoles === undefined) return { ok: false, reason: "comparison", comparisonRoles: touched };
 
       applyingRef.current = true;
       setApplying(true);
@@ -142,7 +142,7 @@ export function useAiResultApply({
         const latest = getRoleDraft() ?? prevRoleDraft;
         const modified = aiProject ? userModifiedRoles(latest, aiProject) : Object.keys(latest.setBy ?? {}).filter(isCanonicalRole).filter(role => latest.setBy?.[role] === "operator");
         const kept = modified.filter(role => !options?.overwriteRoles?.includes(role));
-        if (kept.length && options?.overwriteRoles === undefined) return { ok: false, reason: "comparison" };
+        if (kept.length && options?.overwriteRoles === undefined) return { ok: false, reason: "comparison", comparisonRoles: modified };
         const roles = Object.keys(captureBaseline(assembled.roleDraft)).filter(isCanonicalRole).filter(role => !kept.includes(role));
         const next = mergeRevisionIntoDraft(latest, assembled.roleDraft, roles, { protectColors: false });
         next.themeMode = assembled.roleDraft.themeMode;
