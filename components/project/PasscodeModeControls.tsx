@@ -8,15 +8,16 @@ function PatternIcon({ size = 18 }: { size?: number; "aria-hidden"?: string }) {
 }
 import { spring } from "@/lib/motion";
 
-export function PasscodeModeControls({ visible, mode, onChange, platformControl, mobile = false }: {
+export function PasscodeModeControls({ visible, mode, onChange, platformControl, mobile = false, standalone = false }: {
   visible: boolean;
   mode: "number" | "pattern";
   onChange: (mode: "number" | "pattern") => void;
   platformControl?: React.ReactNode;
   mobile?: boolean;
+  standalone?: boolean;
 }) {
   const reduced = useReducedMotion();
-  if (mobile) return visible ? <div role="group" aria-label="잠금 방식" className="flex flex-col rounded-xl bg-tt-surface-quiet p-1">
+  if (mobile || standalone) return visible ? <div role="group" aria-label="잠금 방식" className={`flex ${mobile ? "flex-col" : "flex-row"} rounded-xl bg-tt-surface-quiet p-1`}>
     {([['number', '숫자', KeyRound], ['pattern', '패턴', PatternIcon]] as const).map(([value, label, Icon]) => <button key={value} type="button" aria-label={label} title={label} aria-pressed={mode === value} onClick={() => onChange(value)} className={`grid min-h-11 min-w-11 place-items-center rounded-lg px-3 text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-focus-ring ${mode === value ? 'bg-white text-tt-ink shadow-sm' : 'text-tt-ink-soft'}`}><Icon size={18} aria-hidden="true" /></button>)}
   </div> : null;
   return <div className="flex items-center justify-center">

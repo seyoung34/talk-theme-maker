@@ -72,7 +72,7 @@ export function captureBaseline(draft: RoleDraft): Record<string,string> {
  * 사용자의 모든 색 조작은 `setBy`에 "operator"로 남으므로(`draftCommands`) 호출하는 쪽에서 그것부터 본다.
  */
 function followsAppColor(draft: RoleDraft, role: CanonicalRole): boolean {
-  if (draft.selections[role] === autoMainPaletteCandidateId) return true;
+  if (draft.selections[role] === autoMainPaletteCandidateId || draft.selections[role] === autoToneCandidateId) return true;
   return draft.colors[role] === undefined && Boolean(getDerivedColorRule(role));
 }
 export function userModifiedRoles(draft: RoleDraft, ai: AiProjectState): CanonicalRole[] {
@@ -88,7 +88,7 @@ export function revisionGlobals(next: RoleDraft, roles: readonly CanonicalRole[]
 }
 export function isProtectedColor(draft: RoleDraft, role: CanonicalRole): boolean {
   const isColor = (["android", "ios"] as const).some(platform => roleToSlot(role, platform)?.kind === "color");
-  return isColor && (draft.setBy?.[role] === "operator" || draft.selections[role] === autoToneCandidateId || (draft.colors[role] !== undefined && draft.selections[role] !== autoMainPaletteCandidateId && draft.setBy?.[role] !== "auto"));
+  return isColor && (draft.setBy?.[role] === "operator" || (draft.colors[role] !== undefined && draft.selections[role] !== autoToneCandidateId && draft.selections[role] !== autoMainPaletteCandidateId && draft.setBy?.[role] !== "auto"));
 }
 export function mergeRevisionIntoDraft(current: RoleDraft, next: RoleDraft, requestedRoles: readonly CanonicalRole[], options?: { globals?: RevisionGlobals; protectColors?: boolean; overwriteRoles?: readonly CanonicalRole[] }): RoleDraft {
   const roles = options?.protectColors === false ? requestedRoles : requestedRoles.filter(role => !isProtectedColor(current, role) || options?.overwriteRoles?.includes(role));

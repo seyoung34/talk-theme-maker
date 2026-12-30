@@ -48,7 +48,7 @@ export function PlatformToggle({ platform, blockReason = null, onChange }: {
           >
             <PlatformIcon platform={item} />
           </button>
-          </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="top" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">{item === "ios" ? "iOS" : "Android"}</Tooltip.Content></Tooltip.Portal></Tooltip.Root>
+          </Tooltip.Trigger><Tooltip.Portal><Tooltip.Content side="bottom" sideOffset={8} className="radix-tooltip-content z-[80] rounded-lg border border-tt-line bg-tt-surface px-3 py-2 text-xs font-semibold text-tt-ink shadow-lg">{item === "ios" ? "iOS" : "Android"}</Tooltip.Content></Tooltip.Portal></Tooltip.Root>
         ))}
       </div></Tooltip.Provider>
       {hint ? <span id={hintId} role="status" className="min-w-0 truncate text-[11px] font-medium text-tt-ink-muted">{hint}</span> : null}

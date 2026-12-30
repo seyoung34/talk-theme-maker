@@ -41,9 +41,9 @@ it("clears the overwrite opt-in when another staged revision replaces the curren
  const staged = (id: string) => ({ phase: "staged" as const, staged: { jobId: "j", since: 1, files: new Map(), changedSlotIds: [], manifest: { revision: 2 }, revision: { id, noticesKo: [], failures: [], state: "succeeded" } } as unknown as Extract<AiRevisionPhase, { phase: "staged" }>["staged"] });
  const p = props(staged("a"));
  const view = render(<AiFollowupSection {...p} />);
- const checkbox = await screen.findByRole("checkbox", { name: "직접 고친 부분도 새 결과로 바꾸기" });
+ const checkbox = await screen.findByRole("checkbox", { name: /직접 고친 색 1곳/ });
  fireEvent.click(checkbox);
- expect(checkbox).toBeChecked();
+ expect(checkbox).not.toBeChecked();
  view.rerender(<AiFollowupSection {...p} aiJob={{ ...p.aiJob, revisionPhase: staged("b") }} />);
- expect(await screen.findByRole("checkbox", { name: "직접 고친 부분도 새 결과로 바꾸기" })).not.toBeChecked();
+ expect(await screen.findByRole("checkbox", { name: /직접 고친 색 1곳/ })).toBeChecked();
 });

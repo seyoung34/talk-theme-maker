@@ -20,6 +20,7 @@ import { useScrollbarActivity } from "./useScrollbarActivity";
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -38,9 +39,7 @@ import type { ThemePlatform } from "@/lib/theme/types";
 import { AiThread } from "./AiThread";
 import type { AiRevisionStaged } from "./hooks/useAiJob";
 
-import type { LocalVariantsControl } from "./hooks/useLocalVariants";
-import type { LocalVariant } from "@/lib/theme/localVariants";
-import { AiLocalVariants } from "./ai/AiLocalVariants";
+import { AiOverwriteChoices, splitOverwriteRoles } from "./ai/AiOverwriteChoices";
 import { AiFollowupSection } from "./ai/AiFollowupSection";
 import { AiGenerationProgress } from "./ai/AiGenerationProgress";
 import { AiPromptComposer, AiPromptError } from "./ai/AiPromptComposer";
@@ -49,6 +48,10 @@ import { getPersistenceNotice } from "@/lib/theme/project/persistenceNotice";
 import { AiResultGallery, AssetPreviewDialog, type ImagePreview } from "./ai/AiResultGallery";
 
 import { AI_GENERATION_QUALITY } from "./aiQuality";
+
+function focusComparison(node: HTMLElement | null) {
+  if (node) { node.scrollIntoView?.({ block: "nearest" }); node.focus({ preventScroll: true }); }
+}
 
 export type AiSidePanelProps = {
   analyticsVisible?: boolean;
@@ -77,8 +80,6 @@ export type AiSidePanelProps = {
     options?: { name?: string; prompt?: string; quality?: number; overwriteRoles?: readonly CanonicalRole[] },
   ) => Promise<ApplyEngineResultOutcome>;
   onRetryBubbleCompose: () => Promise<RetryBubbleComposeOutcome>;
-  /** 그림을 새로 그리지 않는 무료 A/B. 없으면 모든 요청이 엔진으로 간다. */
-  localVariants?: LocalVariantsControl;
 };
 
 export function AiSidePanel({
@@ -89,7 +90,6 @@ export function AiSidePanel({
   bubbleFallback,
   onApplyEngineResult,
   onRetryBubbleCompose,
-  localVariants,
 }: AiSidePanelProps) {
   const [previewImage, setPreviewImage] = useState<ImagePreview | null>(null);
   const conceptId = useId();
@@ -97,6 +97,9 @@ export function AiSidePanel({
   const { channel } = useAppChannel();
   const [concept, setConcept] = useState("");
   const [newGeneration, setNewGeneration] = useState(false);
+  const [comparison, setComparison] = useState<{ scope: object; roles: CanonicalRole[] } | null>(null);
+  const [overwriteColors, setOverwriteColors] = useState(true);
+  const [overwriteImages, setOverwriteImages] = useState(false);
   const submitting = useRef(false);
   const { ensureConsent, consentDialog } = useAiConsent();
   const [routing, setRouting] = useState(false);
@@ -158,39 +161,9 @@ export function AiSidePanel({
   const partial = aiJob.partial;
   const showComposer = !aiProject || showFollowup;
 
-  const [local, setLocal] = useState<{ scope: string; text: string; variants: [LocalVariant, LocalVariant] | null; appliedId?: LocalVariant["id"] } | null>(null);
-  const [localBusy, setLocalBusy] = useState(false);
-  // 다른 플랫폼·템플릿·AI 작업의 시안은 버린다.
-  const localScope = `${platform}|${templateId}|${aiProject?.jobId ?? ""}`;
-  const activeLocal = local?.scope === localScope ? local : null;
-
-  const applyLocal = async (variant: LocalVariant) => {
-    if (!localVariants) return;
-    setLocalBusy(true);
-    setError(null);
-    try {
-      if (await localVariants.apply(variant)) setLocal((current) => current && { ...current, appliedId: variant.id });
-      else setError("다른 작업이 끝난 뒤 다시 적용해 주세요.");
-    } catch {
-      setError("적용하지 못했어요. 잠시 후 다시 시도해 주세요.");
-    } finally {
-      setLocalBusy(false);
-    }
-  };
-
-  const submitConcept = async (engineText?: string) => {
-    const pendingConcept = engineText ?? concept.trim();
+  const submitConcept = async () => {
+    const pendingConcept = concept.trim();
     if (!pendingConcept || isGenerating || aiJob.restoring || applying || submitting.current || ["asking", "running", "downloading", "staged"].includes(aiJob.revisionPhase.phase)) return;
-    // 참고 사진이 있으면 그림을 새로 그려 달라는 요청이다.
-    const proposal = engineText === undefined && !files.length ? localVariants?.propose(pendingConcept) : null;
-    if (proposal) {
-      onPromptSubmit?.();
-      setError(null);
-      setLocal({ scope: localScope, text: pendingConcept, variants: proposal.variants });
-      setConcept("");
-      return;
-    }
-    setLocal(null);
     submitting.current = true;
     onPromptSubmit?.();
     setRouting(true);
@@ -247,18 +220,28 @@ export function AiSidePanel({
     }
   };
 
+  const comparisonScope = useMemo(() => ({ staged, platform, templateId, currentRoleDraft }), [staged, platform, templateId, currentRoleDraft]);
+  const activeComparison = comparison?.scope === comparisonScope ? comparison : null;
+
   const handleApplyToEditor = async () => {
     if (!staged) return;
     setError(null);
     setNotice(null);
     const options = { name: staged.title, prompt: submittedRequest?.concept, quality: aiJob.submittedRequest?.quality ?? initialQuality };
-    let outcome = await onApplyEngineResult(staged.manifest, staged.files, options);
-    // 직접 고친 부분이 있으면 그대로 두고 나머지만 적용한다. 되돌리고 싶은 요소는 "AI 기본값으로 되돌리기"로 바꾼다.
-    const keptEdits = !outcome.ok && outcome.reason === "comparison";
-    if (keptEdits) outcome = await onApplyEngineResult(staged.manifest, staged.files, { ...options, overwriteRoles: [] });
-    const keptEditsNotice = "직접 고친 부분은 그대로 유지했어요";
+    const groups = splitOverwriteRoles(activeComparison?.roles ?? [], platform ?? "android");
+    const overwriteRoles = activeComparison ? [...(overwriteColors ? groups.colors : []), ...(overwriteImages ? groups.images : [])] : undefined;
+    const outcome = await onApplyEngineResult(staged.manifest, staged.files, { ...options, overwriteRoles });
+    if (!outcome.ok && outcome.reason === "comparison") {
+      setComparison({ scope: comparisonScope, roles: outcome.comparisonRoles ?? [] });
+      setOverwriteColors(true);
+      setOverwriteImages(false);
+      return;
+    }
+    const keptEdits = Boolean(activeComparison && activeComparison.roles.some(role => !overwriteRoles?.includes(role)));
+    const keptEditsNotice = "선택한 직접 수정 항목은 그대로 유지했어요";
     if (!outcome.ok && outcome.reason === "autosave") {
       // 화면에는 이미 적용됐다. 적용됨 상태는 유지하고 저장 실패만 알린다.
+      setComparison(null);
       markApplied();
       if (keptEdits) setNotice(keptEditsNotice);
       setError(`적용했지만 저장하지 못했어요. ${outcome.issues?.[0] ?? "잠시 후 다시 저장해 주세요."}`);
@@ -268,6 +251,7 @@ export function AiSidePanel({
       setError(outcome.reason === "busy" ? "다른 작업이 끝난 뒤 다시 적용해 주세요." : "적용하지 못했어요. 잠시 후 다시 시도해 주세요.");
       return;
     }
+    setComparison(null);
     if (staged.source === "engine") trackAiResultAppliedOnce(staged.jobId, { platform: platform ?? "unknown", applied_revision: staged.manifest.revision, has_bubble_fallback: Boolean(outcome.summary.bubbleFallback) });
     markApplied();
     if (keptEdits) setNotice(keptEditsNotice);
@@ -319,7 +303,6 @@ export function AiSidePanel({
       {chip && aiProject && !newGeneration && <p className="text-xs"><span className="rounded-full bg-tt-surface-quiet px-2.5 py-1 font-semibold">{chip.labelKo}</span> <button type="button" className="min-h-9 px-2 text-tt-ink-soft underline" onClick={() => setRemovedChip(selectedSlot?.id)}>선택 해제</button>{chip.kind !== "editable" && <span className="mt-1 block text-tt-ink-muted">{chip.guideKo}</span>}</p>}
       {newGeneration && <p role="status">새 테마 옵션을 고른 뒤 요청해 주세요.</p>}
       {showFollowup && aiProject && currentRoleDraft && platform && templateId && onPreviewRevision && onApplyEngineRevision && <AiFollowupSection analyticsVisible={analyticsVisible} ai={aiProject} current={currentRoleDraft} platform={platform} templateId={templateId} aiJob={aiJob} applying={applying} onPreview={onPreviewRevision} onApply={onApplyEngineRevision} onDirectEdit={onDirectEdit} onBubbleEdit={onBubbleEdit} onEditRequest={text => setConcept(text)} />}
-      {showComposer && activeLocal && <AiLocalVariants variants={activeLocal.variants} appliedId={activeLocal.appliedId} busy={localBusy || applying || isGenerating} onApply={variant => void applyLocal(variant)} onGenerate={() => void submitConcept(activeLocal.text)} />}
       {showComposer && <AiPromptComposer conceptId={conceptId} concept={concept} setConcept={setConcept} files={files} setFiles={setFiles} previews={previews} handleSubmit={handleSubmit} handlePickFiles={handlePickFiles} handleTextareaKeyDown={handleTextareaKeyDown} aiJob={aiJob} aiProject={aiProject} newGeneration={newGeneration} applying={applying} routing={routing} />}
 
       {showComposer && <hr className="tt-ai-divider" />}
@@ -333,6 +316,7 @@ export function AiSidePanel({
         else setError(result.issues?.[0] ?? "AI 기본값으로 되돌리지 못했습니다.");
       }}>AI 기본값으로 되돌리기</button>}
       <footer className={`mt-auto bg-tt-surface ${presentation === "mobile" ? "pt-4" : "sticky bottom-0 z-10 py-3"}`}>
+        {activeComparison && <section aria-label="직접 수정한 항목" tabIndex={-1} ref={focusComparison} className="mb-2 grid gap-1 border-t border-tt-line pt-3 text-xs"><p>새 결과를 적용할 항목을 확인해 주세요.</p><AiOverwriteChoices roles={activeComparison.roles} platform={platform ?? "android"} overwriteColors={overwriteColors} setOverwriteColors={setOverwriteColors} overwriteImages={overwriteImages} setOverwriteImages={setOverwriteImages} /></section>}
             <button
               type="button"
               onClick={() => void handleApplyToEditor()}

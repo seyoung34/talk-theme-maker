@@ -415,7 +415,7 @@ it("protects operator edits on first apply, supports keep/overwrite and auto res
   initial.setBy = { chat_background_color: "operator" };
   const { result, flushAutosave } = renderApplyHarness({ initialDraft: initial, composeBubbles: async draft => ({ ok: true, draft }) });
   await act(async () => {
-    expect(await result.current.aiApply.applyEngineResult(manifest, files)).toEqual({ ok: false, reason: "comparison" });
+    expect(await result.current.aiApply.applyEngineResult(manifest, files)).toMatchObject({ ok: false, reason: "comparison" });
   });
   expect(flushAutosave).not.toHaveBeenCalled();
   await act(async () => {
@@ -465,7 +465,7 @@ it("rechecks edits made while first-result assembly is running", async () => {
   let applying!: ReturnType<typeof result.current.aiApply.applyEngineResult>;
   act(() => { applying = result.current.aiApply.applyEngineResult(manifest, filesOf(manifest)); });
   act(() => { result.current.replaceDraft({ ...result.current.draft, setBy: { chat_background_color: "operator" } }); });
-  await act(async () => { finish(); expect(await applying).toEqual({ ok: false, reason: "comparison" }); });
+  await act(async () => { finish(); expect(await applying).toMatchObject({ ok: false, reason: "comparison" }); });
 });
 
 it("restores one operator role from the reloaded staged AI result", async () => {

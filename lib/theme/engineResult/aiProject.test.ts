@@ -74,7 +74,10 @@ it("keeps global metadata unless explicitly set or cleared and protects pinned c
   expect(unchanged.colors.main_title_color).toBe("#123456");
   expect(mergeRevisionIntoDraft(current, incoming, ["main_title_color"], { overwriteRoles: ["main_title_color"] }).colors.main_title_color).toBe("#ffffff");
   const tone = { ...current, setBy: { main_title_color: "auto" as const }, selections: { ...current.selections, main_title_color: autoToneCandidateId } };
-  expect(mergeRevisionIntoDraft(tone, incoming, ["main_title_color"]).colors.main_title_color).toBe("#123456");
+  expect(mergeRevisionIntoDraft(tone, incoming, ["main_title_color"]).colors.main_title_color).toBe("#ffffff");
+  const ai = { schema: 1 as const, jobId: "j", appliedRevision: 1, baseline: captureBaseline(current), appliedAt: "" };
+  expect(userModifiedRoles(tone, ai)).not.toContain("main_title_color");
+  expect(userModifiedRoles({ ...tone, setBy: { main_title_color: "operator" } }, ai)).toContain("main_title_color");
   const cleared = mergeRevisionIntoDraft(current, incoming, [], { globals: { themeMode: { kind: "clear" }, colorSeeds: { kind: "clear" } } });
   expect(cleared.themeMode).toBeUndefined();
   expect(cleared.colorSeeds).toBeUndefined();
