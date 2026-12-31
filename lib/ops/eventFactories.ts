@@ -23,7 +23,7 @@ export function createExportFailureEvent(input: {
     severity,
     source: "export",
     entity: { kind: "export_job", id: input.exportJobId },
-    summary: `${capitalize(input.platform)} export 작업이 ${input.watchdog ? "시간 초과" : "실패"}했습니다.`,
+    summary: `${platformName(input.platform)} 내보내기 작업이 ${input.watchdog ? "시간 초과" : "실패"}했습니다.`,
     details: {
       ...observationDetails(),
       platform: input.platform,
@@ -54,7 +54,7 @@ export function createExportEnqueueFailureEvent(input: {
     severity: "P2",
     source: "export",
     ...(input.exportJobId ? { entity: { kind: "export_job", id: input.exportJobId } } : {}),
-    summary: `${capitalize(input.platform)} export 작업을 시작하지 못했습니다.`,
+    summary: `${platformName(input.platform)} 내보내기 작업을 시작하지 못했습니다.`,
     details: {
       ...context,
       platform: input.platform,
@@ -156,7 +156,7 @@ export function createExportRefundFailureEvent(input: {
     severity: "P1",
     source: "billing",
     entity: { kind: "export_job", id: input.exportJobId },
-    summary: "export 실패 후 크레딧 환불 정산에 실패했습니다.",
+    summary: "내보내기 실패 후 크레딧 환불 정산에 실패했습니다.",
     details: {
       ...observationDetails(),
       platform: input.platform,
@@ -183,7 +183,7 @@ export function createInquiryCreatedEvent(input: {
       category: input.category,
     },
     dedupeKey: `inquiry:created:${input.inquiryId}`,
-    adminPath: `/admin/inquiries?id=${encodeURIComponent(input.inquiryId)}`,
+    adminPath: `/admin/inquiries/${encodeURIComponent(input.inquiryId)}`,
   });
 }
 
@@ -203,7 +203,7 @@ export function createInquiryUserReplyEvent(input: {
       messageId: input.messageId,
     },
     dedupeKey: `inquiry:user-replied:${input.messageId}`,
-    adminPath: `/admin/inquiries?id=${encodeURIComponent(input.inquiryId)}`,
+    adminPath: `/admin/inquiries/${encodeURIComponent(input.inquiryId)}`,
   });
 }
 
@@ -264,8 +264,8 @@ export function createOpsDailySummaryGa4CorrectionEvent(input: Pick<OpsDailySumm
   });
 }
 
-function capitalize(value: string) {
-  return value.slice(0, 1).toUpperCase() + value.slice(1);
+function platformName(platform: "android" | "ios") {
+  return platform === "ios" ? "iOS" : "Android";
 }
 
 export type { OpsEvent };
