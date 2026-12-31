@@ -13,6 +13,16 @@ import { opsRecentExportColumns, parseOpsRecentExport, type OpsRecentExport } fr
 import { formatKstDateTime } from "@/services/runtime-monitor/format";
 
 describe("Telegram message formatter", () => {
+  it("clarifies queue pause notifications even for previously stored events", () => {
+    const event = createOpsEvent({
+      eventId: "pause-1", type: "engine.queue_paused", severity: "P1", source: "runtime",
+      occurredAt: "2026-08-30T00:00:00.000Z", summary: "AI 이미지 생성이 중단되었습니다",
+      details: { reason: "admin_kill_switch" }, adminPath: "/admin/ai",
+    });
+    expect(formatOpsEventForTelegram(event, { siteUrl: "https://talktheme.example" })).toBe(
+      "🚨 [P1] AI 생성 접수가 일시 중지되었습니다 (배포·점검 또는 장애 여부 확인 필요)\n\n발생: 08/30(일) 09:00:00 KST\n\n관리자 확인: https://talktheme.example/admin/ai\n코드: engine.queue_paused",
+    );
+  });
   it("renders severity, entity, safe details, and an admin link", () => {
     const event = createOpsEvent({
       eventId: "event-1",

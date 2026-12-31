@@ -5,7 +5,7 @@ import type { OpsIssue, OpsInquiryIssue, OpsRecentExport, OpsStatusSnapshot } fr
 
 /** 운영자가 읽는 이름. 원래 타입 코드는 메시지 맨 아래 `코드:` 줄에 남는다. */
 const eventTypeLabels: Partial<Record<OpsEvent["type"], string>> = {
-  "engine.queue_paused": "AI 이미지 큐 중단",
+  "engine.queue_paused": "AI 생성 접수 일시 중지",
   "engine.cost_limit": "AI 비용·일일 상한 도달",
   "export.enqueue_failed": "Export 접수 실패",
   "export.failed": "Export 실패",
@@ -82,7 +82,7 @@ export function formatOpsEventForTelegram(event: OpsEvent, options: { siteUrl?: 
   if (event.type === "ops.daily_summary") return formatDailySummaryEvent(event, options);
 
   const lines = [
-    `${severityIcon[event.severity]} [${event.severity}] ${event.summary}`,
+    `${severityIcon[event.severity]} [${event.severity}] ${event.type === "engine.queue_paused" ? "AI 생성 접수가 일시 중지되었습니다 (배포·점검 또는 장애 여부 확인 필요)" : event.summary}`,
     "",
     `발생: ${formatKoreanTime(event.occurredAt)}`,
   ];
