@@ -107,7 +107,20 @@ export async function listJobs(url: URL) {
       : query.eq("engine_job_id", q);
   const { data, error } = await query;
   if (error) throw error;
-  return reply({ jobs: await markNoExportAfter(data ?? []), limit: 100 });
+  const jobs = await markNoExportAfter(data ?? []);
+  const ids = jobs.filter((job) => job.kind === "generate").map((job) => job.id);
+  const histories = ids.length
+    ? await createAdminClient().from("ai_generation_history")
+        .select("generation_job_id,title_ko,concept").in("generation_job_id", ids)
+    : { data: [], error: null };
+  if (histories.error) throw histories.error;
+  const historyById = new Map((histories.data ?? []).map((row) => [row.generation_job_id, row]));
+  return reply({ jobs: jobs.map((job) => {
+    const history = historyById.get(job.id);
+    return { ...job, title_ko: history?.title_ko ?? null,
+      concept_summary: history?.concept?.slice(0, 80) || null,
+      result_available: job.kind === "generate" && job.status === "settled" && job.cleanup_state !== "deleted" && !!job.engine_job_id };
+  }), limit: 100 });
 }
 const exportLookupLimit = 1000;
 /**

@@ -59,6 +59,9 @@ export type AiJobRow = {
   created_at: string;
   cleanup_state: string | null;
   has_references?: boolean;
+  title_ko?: string | null;
+  concept_summary?: string | null;
+  result_available?: boolean;
   /** 생성 이후 같은 사용자의 성공 export가 없다(추정). 확인하지 못했으면 값이 없다. */
   no_export_after?: boolean;
 };

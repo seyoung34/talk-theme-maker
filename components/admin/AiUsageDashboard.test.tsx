@@ -99,10 +99,10 @@ it("offers the result view only for readable generate jobs and marks the downloa
   const job = { id: "a", engine_job_id: "e", user_id: "u", kind: "generate", status: "settled", error_code: null, cost_usd: 0, created_at: "2026-12-01T00:00:00Z", cleanup_state: null };
   vi.stubGlobal("fetch", vi.fn(async (url: string) =>
     String(url).startsWith("/api/admin/ai/jobs")
-      ? Response.json({ jobs: [{ ...job, no_export_after: true }, { ...job, id: "b", kind: "revision" }, { ...job, id: "c", cleanup_state: "deleted" }] })
+      ? Response.json({ jobs: [{ ...job, result_available: true, no_export_after: true }, { ...job, id: "b", kind: "revision" }, { ...job, id: "c", cleanup_state: "deleted" }] })
       : Response.json({ error: "unused" }, { status: 503 })));
   render(<AiOperationsConsole />);
-  fireEvent.click(await screen.findByText("문제 작업 조회"));
+  expect(await screen.findByText("AI 작업 목록")).toBeInTheDocument();
   await waitFor(() => expect(screen.getAllByRole("button", { name: "결과 보기", hidden: true })).toHaveLength(3));
   const buttons = screen.getAllByRole("button", { name: "결과 보기", hidden: true }) as HTMLButtonElement[];
   expect(buttons.map((button) => button.disabled)).toEqual([false, true, true]);

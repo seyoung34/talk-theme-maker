@@ -24,10 +24,12 @@ export async function buildAiResultRecord(
   result: { manifest: EngineResultManifest; files: ReadonlyMap<string, Blob> },
   item: Pick<AiHistoryDto, "engineJobId" | "titleKo" | "createdAt" | "updatedAt">,
   platform: ThemePlatform,
+  onBubbleFallback?: (issues: string[] | null) => void,
 ): Promise<PreviewRecord> {
   const { assembleEngineResultForEditor } = await import("@/lib/theme/engineResult/applyToEditor");
   const assembled = await assembleEngineResultForEditor(result.manifest, result.files, { activePlatform: platform, templateId: "basic" });
   if (!assembled.ok) throw new Error(`AI result could not be assembled: ${assembled.issues[0] ?? assembled.stage}`);
+  onBubbleFallback?.(assembled.summary.bubbleFallback?.issues ?? null);
   const view = assembled.platformView;
   return {
     id: `ai-history:${item.engineJobId}`,

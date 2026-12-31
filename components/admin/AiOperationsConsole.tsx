@@ -242,9 +242,9 @@ export default function AiOperationsConsole() {
           </form>
         )}
       </details>
-      <details className={section}>
+      <details className={section} open>
         <summary className="cursor-pointer font-semibold">
-          문제 작업 조회
+          AI 작업 목록
         </summary>
         <form
           className="flex flex-wrap gap-3"
@@ -286,6 +286,7 @@ export default function AiOperationsConsole() {
             <thead>
               <tr>
                 {[
+                  "제목 / 컨셉",
                   "작업 / 엔진 ID",
                   "소유자",
                   "상태 / 오류",
@@ -306,6 +307,7 @@ export default function AiOperationsConsole() {
                   key={job.id}
                   className="border-t border-[var(--color-outline-variant)]"
                 >
+                  <td className="max-w-64 p-3"><strong>{job.title_ko || "제목 없음"}</strong><p className="break-words text-xs">{job.concept_summary || "컨셉 기록 없음"}</p></td>
                   <td className="p-3 font-mono text-xs">
                     {job.id}
                     <br />
@@ -324,11 +326,7 @@ export default function AiOperationsConsole() {
                   <td className="p-3 whitespace-nowrap">
                     <button
                       className={input}
-                      disabled={
-                        job.kind !== "generate" ||
-                        !job.engine_job_id ||
-                        job.cleanup_state === "deleted"
-                      }
+                      disabled={!job.result_available}
                       onClick={() => setViewing(job)}
                     >
                       결과 보기
