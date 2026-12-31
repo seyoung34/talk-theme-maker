@@ -318,12 +318,14 @@ it.each([
   ["only an earlier export", [{ user_id: owner, created_at: "2026-12-01T00:00:00Z" }], true],
   ["a later export", [{ user_id: owner, created_at: "2026-12-03T00:00:00Z" }], false],
 ])("estimates the download badge with %s", async (_, exports, expected) => {
-  m.results.push({ data: [generated], error: null }, { data: exports, error: null });
+  m.results.push({ data: [generated], error: null }, { data: exports, error: null }, { data: [{ generation_job_id: id, title_ko: "제목", concept: "가".repeat(100) }], error: null });
   const body = await (await jobsGet(new Request("https://app.invalid/api/admin/ai/jobs"))).json();
   expect(body.jobs[0].no_export_after).toBe(expected);
+  expect(body.jobs[0].title_ko).toBe("제목");
+  expect(body.jobs[0].concept_summary).toHaveLength(80);
 });
 it("omits the download badge when exports cannot be read", async () => {
-  m.results.push({ data: [generated], error: null }, { data: null, error: {} });
+  m.results.push({ data: [generated], error: null }, { data: null, error: {} }, { data: [], error: null });
   const body = await (await jobsGet(new Request("https://app.invalid/api/admin/ai/jobs"))).json();
   expect(body.jobs[0]).not.toHaveProperty("no_export_after");
 });

@@ -37,8 +37,8 @@ const engineUrls = () => m.fetch.mock.calls.map((call) => String(call[0]));
 beforeEach(() => {
   vi.clearAllMocks();
   m.auth.mockResolvedValue({ configured: true, user: { id: admin }, profile: { role: "admin" } });
-  m.job = { user_id: owner, engine_job_id: fixture.jobId, kind: "generate", cleanup_state: null };
-  m.audit = [{ id: 1 }];
+  m.job = { user_id: owner, engine_job_id: fixture.jobId, kind: "generate", cleanup_state: null, status: "settled" };
+  m.audit = [{ details: { allowedPaths: [assetPath] } }];
   m.insertError = null;
   m.headers.mockImplementation(async (ref: string) => ({ "X-Owner-Ref": ref }));
   m.from.mockImplementation((table: string) => {
@@ -46,9 +46,10 @@ beforeEach(() => {
       select: () => query,
       eq: (...args: unknown[]) => { m.filters(table, ...args); return query; },
       gte: () => query,
+      order: () => query,
       limit: () => Promise.resolve({ data: m.audit, error: null }),
       maybeSingle: () => Promise.resolve({ data: m.job, error: null }),
-      insert: (row: unknown) => { m.inserts(table, row); return Promise.resolve({ error: m.insertError }); },
+      insert: (row: unknown) => { m.inserts(table, row); if (!m.insertError) m.audit = [row]; return Promise.resolve({ error: m.insertError }); },
     };
     return query;
   });
@@ -79,7 +80,7 @@ describe("manifest", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(m.headers).toHaveBeenCalledWith(owner);
-    expect(m.inserts).toHaveBeenCalledWith("ai_admin_audit", { actor_id: admin, operation: "result.viewed", job_id: id });
+    expect(m.inserts).toHaveBeenCalledWith("ai_admin_audit", { actor_id: admin, operation: "result.viewed", job_id: id, details: { allowedPaths: expect.arrayContaining([assetPath]) } });
     expect(await response.text()).not.toContain("signedUrl");
     expect(engineUrls()).toEqual([`https://engine.invalid/api/engine/jobs/${fixture.jobId}/manifest`]);
     // 이력 저장 같은 부작용이 없다.
@@ -120,6 +121,7 @@ describe("files", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(m.headers).toHaveBeenCalledWith(owner);
     expect(await response.text()).toBe("png-bytes");
+    expect(engineUrls()).toEqual([`https://engine.invalid/api/engine/jobs/${fixture.jobId}/assets/${assetPath.split("/").map(encodeURIComponent).join("/")}`]);
   });
 
   it.each([[[".."]], [["a", "%2e%2e", "b"]], [["a%2Fb"]], [["a\\b"]]])("blocks traversal %j", async (path) => {
@@ -127,9 +129,30 @@ describe("files", () => {
     expect(m.fetch).not.toHaveBeenCalled();
   });
 
-  it("does not fetch a path the manifest does not reference", async () => {
-    expect((await file(["private", "other.png"])).status).toBe(404);
-    expect(engineUrls().some((url) => url.includes("/assets/"))).toBe(false);
+  it("refuses a path the viewed manifest did not list, even if the engine would serve it", async () => {
+    await manifest();
+    m.fetch.mockClear();
+    expect((await file(["private", "other.png"])).status).toBe(403);
+    expect(m.fetch).not.toHaveBeenCalled();
+    expect((await file(assetPath.split("/"))).status).toBe(200);
+  });
+
+  it.each([[{}], [{ details: {} }], [{ details: { allowedPaths: "processed" } }]])("fails closed when the view has no path list %j", async (row) => {
+    m.audit = [row];
+    expect((await file(assetPath.split("/"))).status).toBe(403);
+    expect(m.fetch).not.toHaveBeenCalled();
+  });
+
+  it("propagates the engine rejection for a listed file", async () => {
+    m.fetch.mockResolvedValue(new Response(null, { status: 404 }));
+    expect((await file(assetPath.split("/"))).status).toBe(404);
+    expect(engineUrls()).toHaveLength(1);
+  });
+
+  it("blocks unfinished jobs before contacting the engine", async () => {
+    m.job = { ...m.job, status: "running" };
+    expect((await file(assetPath.split("/"))).status).toBe(409);
+    expect(m.fetch).not.toHaveBeenCalled();
   });
 
   it.each(["references/a.png", "Reference/a.png", "input/a.png", "x/inputs/a.png", "uploads/a.png", "refs/a.png", "processed/reference-1.png"])(

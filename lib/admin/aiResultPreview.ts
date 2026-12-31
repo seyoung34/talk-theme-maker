@@ -25,10 +25,11 @@ import {
 
 const viewOperation = "result.viewed";
 /** 파일 요청을 허용하는, 마지막 열람 기록의 유효 시간. */
-const viewWindowMs = 15 * 60 * 1000;
+export const viewWindowMs = 15 * 60 * 1000;
 
 /**
- * 사용자가 올린 원본 사진이 놓일 만한 경로는 manifest가 가리켜도 내주지 않는다(열람 범위에 원본 사진이 없다는 방침의 방어선).
+ * 사용자가 올린 원본 사진이 놓일 만한 경로는 결과 파일 라우트에서 manifest가 가리켜도 내주지 않는다.
+ * 참고 사진은 별도 라우트와 별도 열람 기록(`aiReferences.ts`)으로만 연다.
  * 파일 이름은 `reference`로 시작할 때만 막는다. `input…`은 채팅 입력창 이미지 이름일 수 있다.
  */
 function isUserSourcePath(segments: string[]) {
@@ -38,16 +39,16 @@ function isUserSourcePath(segments: string[]) {
   );
 }
 
-type ViewableJob = { engineJobId: string; ownerRef: string; baseUrl: string };
+type ViewableJob = { engineJobId: string; ownerRef: string; baseUrl: string; status: string };
 
-async function findViewableJob(id: string): Promise<ViewableJob | Response> {
+export async function findViewableJob(id: string): Promise<ViewableJob | Response> {
   if (!uuidPattern.test(id))
     return reply({ error: "올바르지 않은 작업 ID입니다." }, 400);
   const { baseUrl } = getEngineConfig();
   if (!baseUrl) return engineNotConfiguredResponse();
   const { data, error } = await createAdminClient()
     .from("generation_jobs")
-    .select("user_id,engine_job_id,kind,cleanup_state")
+    .select("user_id,engine_job_id,kind,cleanup_state,status")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error("job_unavailable");
@@ -58,10 +59,10 @@ async function findViewableJob(id: string): Promise<ViewableJob | Response> {
     !isValidJobId(data.engine_job_id ?? "")
   )
     return reply({ error: "볼 수 있는 생성 결과가 없습니다." }, 404);
-  return { engineJobId: data.engine_job_id, ownerRef: data.user_id, baseUrl };
+  return { engineJobId: data.engine_job_id, ownerRef: data.user_id, baseUrl, status: data.status };
 }
 
-async function fetchFromEngine(job: ViewableJob, path: string, signal: AbortSignal) {
+export async function fetchFromEngine(job: ViewableJob, path: string, signal: AbortSignal) {
   return fetchEngine(
     `${job.baseUrl}/api/engine/jobs/${encodeURIComponent(job.engineJobId)}/${path}`,
     { method: "GET", headers: await getEngineHeaders(job.ownerRef), cache: "no-store", signal },
@@ -95,7 +96,8 @@ export async function readResultManifest(actor: string, id: string, signal: Abor
     if (manifest instanceof Response) return manifest;
     const { error } = await createAdminClient()
       .from("ai_admin_audit")
-      .insert({ actor_id: actor, operation: viewOperation, job_id: id });
+      // 파일 요청은 이 목록만 허용한다. 파일마다 manifest를 다시 읽지 않으려고 열람 기록에 함께 둔다.
+      .insert({ actor_id: actor, operation: viewOperation, job_id: id, details: { allowedPaths: listResultAssetPaths(manifest) } });
     if (error) return reply({ error: "열람 기록을 남기지 못했습니다." }, 503);
     // 서명 URL은 내보내지 않는다. 파일은 이 관리자 프록시로만 받는다.
     const assets = manifest.assets.map((asset) => {
@@ -123,21 +125,22 @@ export async function readResultFile(
       return reply({ error: "열람할 수 없는 파일입니다." }, 403);
     const job = await findViewableJob(id);
     if (job instanceof Response) return job;
+    if (job.status !== "settled") return reply({ error: "완료된 결과만 볼 수 있습니다." }, 409);
     const viewed = await createAdminClient()
       .from("ai_admin_audit")
-      .select("id")
+      .select("details")
       .eq("actor_id", actor)
       .eq("job_id", id)
       .eq("operation", viewOperation)
       .gte("created_at", new Date(Date.now() - viewWindowMs).toISOString())
+      .order("created_at", { ascending: false })
       .limit(1);
     if (viewed.error) return reply({ error: "열람 기록을 확인하지 못했습니다." }, 503);
     if (!viewed.data?.length)
       return reply({ error: "결과 보기를 다시 열어 주세요." }, 403);
-    const manifest = await readManifest(job, signal);
-    if (manifest instanceof Response) return manifest;
-    if (!listResultAssetPaths(manifest).includes(segments.join("/")))
-      return reply({ error: "결과에 없는 파일입니다." }, 404);
+    const allowed: unknown = viewed.data[0].details?.allowedPaths;
+    if (!Array.isArray(allowed) || !allowed.includes(segments.join("/")))
+      return reply({ error: "결과에 없는 파일입니다." }, 403);
     const upstream = await fetchFromEngine(
       job,
       `assets/${segments.map(encodeURIComponent).join("/")}`,
