@@ -8,7 +8,7 @@ import { notifyEngineLimit } from "@/lib/ops/engineEvents";
 import { revisionBilling } from "@/lib/theme/engineResult/revisionBilling";
 
 function notify(type: "generation.failed" | "generation.limit_reached" | "generation.reconcile_needed", id: string) {
-  scheduleOpsEvent(createOpsEvent({ eventId: `${type}:${id}`, type, severity: "P2", source: "billing", summary: type, details: { generationJobId: id } }));
+  scheduleOpsEvent(createOpsEvent({ eventId: `${type}:${id}`, type, severity: "P2", source: "billing", summary: type === "generation.failed" ? "AI 생성 실패" : type === "generation.reconcile_needed" ? "AI 생성 정산 확인 필요" : "AI 생성 한도 도달", details: { generationJobId: id }, adminPath: "/admin/ai" }));
 }
 
 export type GenerationJob = {
@@ -45,7 +45,7 @@ export async function reserveGeneration(userId: string, key: string, kind: "gene
       const scope = message.match(/generation_limit_(global|user)_(daily|active)/)?.[0] ?? "generation_limit_global_unknown";
       if (message.includes("generation_limit_global_daily") || message.includes("generation_limit_cost")) notifyEngineLimit(message.includes("generation_limit_cost") ? "daily_cost" : "global_daily");
       const subject = scope.includes("_global_") ? "global" : await generationRequestId(userId, "limits", "notification");
-      scheduleOpsEvent(createOpsEvent({ type: "generation.limit_reached", severity: "P2", source: "billing", summary: "AI 생성 한도 도달", details: { limitScope: scope, limitSubject: subject } }));
+      scheduleOpsEvent(createOpsEvent({ type: "generation.limit_reached", severity: "P2", source: "billing", summary: "AI 생성 한도 도달", details: { limitScope: scope, limitSubject: subject }, adminPath: "/admin/ai" }));
     }
     throw error;
   }

@@ -9,6 +9,7 @@ import {
   type OpsEvent,
   type OpsDetailValue,
 } from "@/lib/ops/events";
+import type { EngineIncident } from "@/lib/ops/engineIncident";
 
 export type ClaimedOpsNotification = {
   event: OpsEvent;
@@ -217,6 +218,69 @@ export async function acknowledgeOpsTelegramCommandUpdate(input: { updateId: num
   });
   if (error) throw error;
   return (Array.isArray(data) ? data[0] : data) === true;
+}
+
+/**
+ * 접수 중단 사건 상태는 `ops_events`의 고정 행 하나에 둔다(마이그레이션 없음). 전송 행을 만들지 않아
+ * Telegram으로 나가지 않고, P3라 운영 이슈 목록·집계에서도 빠진다. `dedupe_key`는 낙관적 잠금 버전이다.
+ */
+const engineIncidentStateId = "engine.queue_paused:incident_state";
+
+export async function loadEngineIncident(): Promise<{ incident: EngineIncident | null; outbox: OpsEvent[]; version: string | null }> {
+  const { data, error } = await createAdminClient()
+    .from("ops_events")
+    .select("payload,dedupe_key")
+    .eq("event_id", engineIncidentStateId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!isRecord(data)) return { incident: null, outbox: [], version: null };
+  const payload = isRecord(data.payload) ? data.payload : {};
+  const stored = payload.incident;
+  const incident = isRecord(stored) && typeof stored.startedAt === "string" && Array.isArray(stored.alertIds)
+    ? stored as EngineIncident
+    : null;
+  const outbox = Array.isArray(payload.outbox) ? payload.outbox as OpsEvent[] : [];
+  return { incident, outbox, version: requireString(data.dedupe_key, "incident_version") };
+}
+
+/** 다른 관측이 먼저 저장했으면 아무것도 바꾸지 않고 `false`를 돌려준다. */
+export async function saveEngineIncident(incident: EngineIncident | null, outbox: OpsEvent[], version: string | null) {
+  const table = createAdminClient().from("ops_events");
+  const values = { payload: { incident, outbox }, dedupe_key: crypto.randomUUID() };
+  if (version === null) {
+    const { error } = await table.insert({
+      ...values,
+      event_id: engineIncidentStateId,
+      event_type: "engine.queue_paused",
+      severity: "P3",
+      source: "runtime",
+      occurred_at: new Date().toISOString(),
+    });
+    if (error && error.code !== "23505") throw error;
+    return !error;
+  }
+  const { data, error } = await table.update(values)
+    .eq("event_id", engineIncidentStateId)
+    .eq("dedupe_key", version)
+    .select("event_id");
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
+export async function getOpsDeliveries(eventIds: string[]): Promise<{ eventId: string; status: string }[]> {
+  const { data, error } = await createAdminClient()
+    .from("ops_notification_deliveries")
+    .select("event_id,status")
+    .eq("channel", "telegram")
+    .in("event_id", eventIds);
+  if (error) throw error;
+  return (data as { event_id: string; status: string }[] | null ?? []).map((row) => ({ eventId: row.event_id, status: row.status }));
+}
+
+export async function isAiGenerationEnabled() {
+  const { data, error } = await createAdminClient().from("generation_limits").select("enabled").eq("id", true).single();
+  if (error) throw error;
+  return (data as { enabled?: unknown } | null)?.enabled === true;
 }
 
 export async function getOpsDailySummary(input: { startAt: string; endAt: string }): Promise<OpsDailySummaryCounts> {

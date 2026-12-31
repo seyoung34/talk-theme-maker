@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 vi.mock("./dispatcher", () => ({ scheduleOpsEvent: vi.fn() }));
 import { engineAlert } from "./engineEvents";
-it.each(["engine.queue_paused", "engine.cost_limit"] as const)(
+it.each(["engine.cost_limit"] as const)(
   "creates bounded P1 %s alerts",
   (type) => {
     const now = new Date("2026-12-07T12:00:00Z");

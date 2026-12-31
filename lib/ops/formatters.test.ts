@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createOpsEvent } from "@/lib/ops/events";
+import { createOpsEvent, opsEventTypes } from "@/lib/ops/events";
 import {
   formatKoreanTime,
   formatOpsEventForTelegram,
@@ -13,6 +13,55 @@ import { opsRecentExportColumns, parseOpsRecentExport, type OpsRecentExport } fr
 import { formatKstDateTime } from "@/services/runtime-monitor/format";
 
 describe("Telegram message formatter", () => {
+  it("clarifies queue pause notifications even for previously stored events", () => {
+    const event = createOpsEvent({
+      eventId: "pause-1", type: "engine.queue_paused", severity: "P1", source: "runtime",
+      occurredAt: "2026-08-30T00:00:00.000Z", summary: "AI 이미지 생성이 중단되었습니다",
+      details: { reason: "admin_kill_switch" }, adminPath: "/admin/ai",
+    });
+    expect(formatOpsEventForTelegram(event, { siteUrl: "https://talktheme.example" })).toBe(
+      "🚨 [P1] AI 생성 접수 중단 · 확인 필요\n관리자 수동 차단 · 엔진 접수·큐와 배포 상태 확인\n발생: 08/30(일) 09:00:00 KST\n관리자: https://talktheme.example/admin/ai\n코드: engine.queue_paused (AI 생성 접수 일시정지)",
+    );
+  });
+  it.each(opsEventTypes)("ends %s with its Korean code line and keeps the preview lines filled", (type) => {
+    const message = formatOpsEventForTelegram(createOpsEvent({
+      type, severity: "P2", source: "ops", summary: "요약", adminPath: "/admin",
+    }), { siteUrl: "https://talktheme.example" });
+    const lines = message.split("\n");
+    expect(lines.at(-1)).toMatch(new RegExp(`^코드: ${type.replaceAll(".", "\\.")} \\([^)]*[가-힣][^)]*\\)$`));
+    expect(lines[0]).toBeTruthy();
+    expect(lines[1]).toBeTruthy();
+    expect(message).not.toContain("undefined");
+  });
+
+  it.each(["inquiry.created", "inquiry.user_replied"] as const)("marks %s as information, not a warning", (type) => {
+    const message = formatOpsEventForTelegram(createOpsEvent({
+      type, severity: "P2", source: "admin", summary: "문의", details: { inquiryId: "i-1" }, entity: { kind: "inquiry", id: "i-1" },
+    }), { siteUrl: "https://talktheme.example" });
+    expect(message.startsWith("💬 [안내] ")).toBe(true);
+    expect(message.match(/i-1/g)).toHaveLength(1);
+  });
+
+  it("shows only known reasons and scopes, the job ID, and an AI admin link", () => {
+    const render = (details: Record<string, string>, type: "generation.failed" | "generation.limit_reached") =>
+      formatOpsEventForTelegram(createOpsEvent({ type, severity: "P2", source: "billing", summary: type, details }), { siteUrl: "https://talktheme.example" });
+    const failed = render({ generationJobId: "job-9", reason: "free text" }, "generation.failed");
+    expect(failed.split("\n").slice(0, 2)).toEqual(["⚠️ [P2] AI 생성 실패 · 크레딧 환불됨", "작업 job-9 · 실패 원인 확인"]);
+    expect(failed).toContain("관리자: https://talktheme.example/admin/ai");
+    expect(failed).not.toContain("free text");
+    const limited = render({ limitScope: "generation_limit_user_daily", limitSubject: "hashed" }, "generation.limit_reached");
+    expect(limited).toContain("사용자 일일 한도");
+    expect(limited).not.toContain("hashed");
+  });
+
+  it("writes iOS export alerts in Korean even for previously stored summaries", () => {
+    const message = formatOpsEventForTelegram(createOpsEvent({
+      type: "export.failed", severity: "P2", source: "export", summary: "Ios export 작업이 실패했습니다.", details: { platform: "ios" },
+    }), { siteUrl: "https://talktheme.example" });
+    expect(message.split("\n")[0]).toBe("⚠️ [P2] iOS 내보내기 실패");
+    expect(message).not.toContain("Ios");
+  });
+
   it("renders severity, entity, safe details, and an admin link", () => {
     const event = createOpsEvent({
       eventId: "event-1",
@@ -27,15 +76,13 @@ describe("Telegram message formatter", () => {
     });
 
     const message = formatOpsEventForTelegram(event, { siteUrl: "https://talktheme.example" });
-    expect(message).toContain("🚨 [P1] Android export timed out");
+    expect(message.split("\n").slice(0, 2)).toEqual(["🚨 [P1] Android 내보내기 시간 초과", "오류 build_watchdog_timeout · 빌더 상태 확인"]);
     expect(message).toContain("발생: 08/30(일) 09:00:00 KST");
-    expect(message).toContain("Export 작업: job-1");
-    expect(message).toContain("플랫폼: Android");
-    expect(message).toContain("오류 코드: build_watchdog_timeout");
-    expect(message).toContain("관리자 확인: https://talktheme.example/admin");
+    expect(message).toContain("내보내기 작업: job-1");
+    expect(message).toContain("관리자: https://talktheme.example/admin");
     expect(message).not.toContain("internalNote");
     // 타입 코드는 본문이 아니라 맨 끝 한 줄로 남는다.
-    expect(message.endsWith("\n코드: export.watchdog_timeout")).toBe(true);
+    expect(message.endsWith("\n코드: export.watchdog_timeout (내보내기 시간 초과)")).toBe(true);
     expect(message).not.toContain("이벤트: ");
   });
 
@@ -93,10 +140,10 @@ describe("Telegram message formatter", () => {
     });
 
     const message = formatOpsEventForTelegram(event, { siteUrl: "https://talktheme.example" });
-    expect(message).toContain("문의: inquiry-1");
-    expect(message).toContain("문의 분류: payment");
+    expect(message).toContain("문의 ID: inquiry-1");
+    expect(message).toContain("분류 payment · 답변 필요");
     expect(message).not.toContain("본문");
-    expect(message).toContain("관리자 확인: https://talktheme.example/admin/inquiries/inquiry-1");
+    expect(message).toContain("관리자: https://talktheme.example/admin/inquiries/inquiry-1");
   });
 
   it("includes a bounded event ID for issues without an entity", () => {
@@ -128,7 +175,7 @@ describe("Telegram message formatter", () => {
       inquiries: Array.from({ length: 20 }, () => ({ id: "c".repeat(36), status: "open" as const, createdAt: "2026-10-23T14:05:02.877Z" })),
     });
 
-    expect(message).toContain("🚨 [P1] Export 실패 · ");
+    expect(message).toContain("🚨 [P1] 내보내기 실패 · ");
     expect(message).toContain("10/23(금) 23:05:02 KST");
     // sendTelegramMessage가 3,800자에서 말없이 자른다. 그 전에 끝나고, 무엇을 뺐는지 적어야 한다.
     expect(message.length).toBeLessThan(3_800);

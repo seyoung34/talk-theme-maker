@@ -1,8 +1,9 @@
 import { createOpsEvent } from "./events";
 import { scheduleOpsEvent } from "./dispatcher";
 
+/** 상한 알림. 접수 중단은 사건 단위로 `engineIncident.ts`가 만든다. */
 export function engineAlert(
-  type: "engine.queue_paused" | "engine.cost_limit",
+  type: "engine.cost_limit",
   reason: string,
   now = new Date(),
 ) {
@@ -13,10 +14,7 @@ export function engineAlert(
     adminPath: "/admin/ai",
     eventId: `${type}:${reason}:${Math.floor(now.getTime() / 900000)}`,
     occurredAt: now.toISOString(),
-    summary:
-      type === "engine.queue_paused"
-        ? "AI 이미지 생성이 중단되었습니다"
-        : "AI 일일·비용 상한에 도달했습니다",
+    summary: "AI 일일·비용 상한에 도달했습니다",
     details: { reason },
   });
 }

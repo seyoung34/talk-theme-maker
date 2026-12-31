@@ -3,26 +3,53 @@ import type { OpsEvent, OpsDetailValue } from "@/lib/ops/events";
 import type { OpsDailySummary, OpsWeekSummary } from "@/lib/ops/dailySummary";
 import type { OpsIssue, OpsInquiryIssue, OpsRecentExport, OpsStatusSnapshot } from "@/lib/ops/repository";
 
-/** 운영자가 읽는 이름. 원래 타입 코드는 메시지 맨 아래 `코드:` 줄에 남는다. */
-const eventTypeLabels: Partial<Record<OpsEvent["type"], string>> = {
-  "engine.queue_paused": "AI 이미지 큐 중단",
+/** 운영자가 읽는 이름. 메시지 맨 아래 `코드:` 줄의 설명으로도 쓴다. */
+export const eventTypeLabels: Record<OpsEvent["type"], string> = {
+  "engine.queue_paused": "AI 생성 접수 일시정지",
   "engine.cost_limit": "AI 비용·일일 상한 도달",
-  "export.enqueue_failed": "Export 접수 실패",
-  "export.failed": "Export 실패",
-  "export.watchdog_timeout": "Export 시간 초과",
-  "export.failure_spike": "Export 실패 급증",
+  "generation.failed": "AI 생성 실패",
+  "generation.limit_reached": "AI 생성 한도 도달",
+  "generation.reconcile_needed": "AI 생성 정산 확인 필요",
+  "export.enqueue_failed": "내보내기 접수 실패",
+  "export.failed": "내보내기 실패",
+  "export.watchdog_timeout": "내보내기 시간 초과",
+  "export.failure_spike": "내보내기 실패 급증",
   "billing.webhook_rejected": "결제 웹훅 거부",
   "billing.webhook_processing_failed": "결제 웹훅 처리 실패",
-  "billing.refund_failed": "환불 실패",
+  "billing.refund_failed": "크레딧 환불 실패",
   "runtime.health_failed": "런타임 점검 실패",
   "admin.template_published": "템플릿 게시",
-  "inquiry.created": "새 문의",
-  "inquiry.user_replied": "문의 답장",
-  "ops.daily_summary": "일일 요약",
+  "inquiry.created": "새 고객 문의",
+  "inquiry.user_replied": "고객 문의 추가 답변",
+  "ops.daily_summary": "일일 운영 요약",
+};
+
+const pauseReasonLabels: Record<string, string> = {
+  deploy: "배포",
+  maintenance: "점검",
+  manual: "수동 차단",
+  admin_kill_switch: "관리자 수동 차단",
+  error: "장애",
+  unknown: "사유 미상",
+  image_queue: "사유 미상",
+  auth: "이미지 공급자 인증 실패",
+  usage_limit: "이미지 사용량 한도",
+  expired: "복귀 예정 시각 초과",
+  overdue: "배포·점검 20분 초과",
+  global_daily: "일일 전체 생성 건수 상한",
+  daily_cost: "일일 비용 상한",
+};
+
+const limitScopeLabels: Record<string, string> = {
+  generation_limit_global_daily: "전체 일일 한도",
+  generation_limit_global_active: "전체 동시 실행 한도",
+  generation_limit_user_daily: "사용자 일일 한도",
+  generation_limit_user_active: "사용자 동시 실행 한도",
+  generation_limit_global_unknown: "전체 한도",
 };
 
 const entityKindLabels: Record<NonNullable<OpsEvent["entity"]>["kind"], string> = {
-  export_job: "Export 작업",
+  export_job: "내보내기 작업",
   payment: "결제",
   template: "템플릿",
   runtime: "런타임",
@@ -73,34 +100,108 @@ const detailLabels: Record<string, string> = {
   p1Issues: "P1 이슈",
   p2Issues: "P2 이슈",
   deadLetterNotifications: "전송 포기 알림",
+  reason: "사유",
+  limitScope: "한도 범위",
+  generationJobId: "AI 작업 ID",
   inquiryId: "문의 ID",
   messageId: "메시지 ID",
   category: "문의 분류",
 };
 
+/**
+ * 휴대폰 알림 미리보기에는 첫 두 줄만 보인다. 첫 줄은 사건, 둘째 줄은 원인·대상·다음 행동이고
+ * 마지막 줄은 항상 `코드:`다.
+ */
 export function formatOpsEventForTelegram(event: OpsEvent, options: { siteUrl?: string } = {}) {
-  if (event.type === "ops.daily_summary") return formatDailySummaryEvent(event, options);
+  const codeLine = `코드: ${event.type} (${eventTypeLabels[event.type]})`;
+  if (event.type === "ops.daily_summary") return `${formatDailySummaryEvent(event, options)}\n${codeLine}`;
 
-  const lines = [
-    `${severityIcon[event.severity]} [${event.severity}] ${event.summary}`,
-    "",
-    `발생: ${formatKoreanTime(event.occurredAt)}`,
-  ];
+  const { badge, title, next, shown } = describeEvent(event);
+  const lines = [`${badge} ${title}`, next, `발생: ${formatKoreanTime(event.occurredAt)}`];
 
-  if (event.entity) lines.push(`${entityKindLabels[event.entity.kind]}: ${event.entity.id}`);
-
-  for (const [key, value] of Object.entries(event.details)) {
-    if (!(key in detailLabels)) continue;
-    lines.push(`${detailLabels[key] ?? key}: ${formatDetailValue(key, value)}`);
+  // 문의 ID는 상세 항목에 이미 있으면 한 번만 쓴다.
+  if (event.entity && !shown.includes(event.entity.id) && event.details.inquiryId !== event.entity.id) {
+    lines.push(`${entityKindLabels[event.entity.kind]}: ${event.entity.id}`);
   }
 
-  const adminUrl = buildAdminUrl(event.adminPath, options.siteUrl ?? getSiteUrl());
-  lines.push("");
-  if (adminUrl) lines.push(`관리자 확인: ${adminUrl}`);
-  // 제목(summary)이 이미 무슨 일인지 말하므로, 타입 코드는 로그 검색용으로 맨 아래에 둔다.
-  lines.push(`코드: ${event.type}`);
+  for (const [key, value] of Object.entries(event.details)) {
+    if (!(key in detailLabels) || shown.includes(key)) continue;
+    const formatted = formatDetailValue(key, value);
+    if (formatted !== undefined) lines.push(`${detailLabels[key]}: ${formatted}`);
+  }
+
+  const adminPath = event.adminPath ?? (event.type.startsWith("generation.") ? "/admin/ai" : undefined);
+  const adminUrl = buildAdminUrl(adminPath, options.siteUrl ?? getSiteUrl());
+  if (adminUrl) lines.push(`관리자: ${adminUrl}`);
+  lines.push(codeLine);
 
   return lines.join("\n");
+}
+
+/** `shown`은 둘째 줄에 이미 쓴 상세 키·대상 ID라 아래에서 반복하지 않는다. */
+function describeEvent(event: OpsEvent): { badge: string; title: string; next: string; shown: string[] } {
+  const badge = `${severityIcon[event.severity]} [${event.severity}]`;
+  const text = (key: string) => readString(event.details[key]);
+  const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
+  const platform = text("platform") ? exportPlatformLabels[text("platform")!] ?? text("platform") : undefined;
+  const exportTitle = (suffix: string) => (platform ? `${platform} 내보내기 ${suffix}` : `내보내기 ${suffix}`);
+  const jobId = text("generationJobId");
+  const job = jobId ? `작업 ${jobId}` : undefined;
+  const error = text("errorCode") ? `오류 ${text("errorCode")}` : undefined;
+  const make = (title: string, next: string, shown: string[] = []) => ({ badge, title, next, shown });
+
+  switch (event.type) {
+    case "engine.queue_paused": {
+      const elapsed = typeof event.details.elapsedMinutes === "number" && event.details.elapsedMinutes > 0
+        ? formatMinutes(event.details.elapsedMinutes)
+        : undefined;
+      if (text("phase") === "recovered") {
+        return { badge: "✅ [복구]", title: "AI 생성 접수 복구", next: join("접수·큐 정상 2회 확인", elapsed && `중단 ${elapsed}`), shown: ["reason"] };
+      }
+      const reason = pauseReasonLabels[text("reason") ?? "unknown"] ?? "사유 미상";
+      const resumeAt = text("resumeAt") ? `복귀 예정 ${formatKoreanTime(text("resumeAt")!)}` : undefined;
+      const lasting = elapsed && `${elapsed}째`;
+      if (text("phase") === "planned") {
+        return { badge: "⏸️ [안내]", title: `AI 생성 접수 계획 중지 (${reason})`, next: join(resumeAt ?? "복귀 예정 미정", lasting, "조치 불필요"), shown: ["reason"] };
+      }
+      return make("AI 생성 접수 중단 · 확인 필요", join(reason, lasting, resumeAt, event.details.observed === false ? "상태 확인 불가" : undefined, "엔진 접수·큐와 배포 상태 확인"), ["reason"]);
+    }
+    case "engine.cost_limit":
+      return make("AI 상한 도달 · 신규 접수 제한", join(pauseReasonLabels[text("reason") ?? ""], "한도 설정과 사용량 확인"), ["reason"]);
+    case "generation.failed":
+      return make("AI 생성 실패 · 크레딧 환불됨", join(job, "실패 원인 확인"), ["generationJobId"]);
+    case "generation.reconcile_needed":
+      return make("AI 생성 정산 확인 필요", join(job, "결제·환불 상태 확인"), ["generationJobId"]);
+    case "generation.limit_reached":
+      return make("AI 생성 한도 도달", join(limitScopeLabels[text("limitScope") ?? ""], "반복되면 한도 설정 확인"), ["limitScope"]);
+    case "export.enqueue_failed":
+      return make(exportTitle("접수 실패"), join(error, "접수 로그 확인"), ["errorCode", "platform"]);
+    case "export.failed":
+      return make(exportTitle("실패"), join(error, "작업 상태 확인"), ["errorCode", "platform"]);
+    case "export.watchdog_timeout":
+      return make(exportTitle("시간 초과"), join(error, "빌더 상태 확인"), ["errorCode", "platform"]);
+    case "export.failure_spike":
+      return make(exportTitle("실패 급증"), "최근 내보내기 작업 확인");
+    case "billing.refund_failed": {
+      const target = event.entity ? `작업 ${event.entity.id}` : undefined;
+      return make("크레딧 환불 실패 · 건별 확인 필요", join(platform, target, error, "수동 정산"), ["platform", "errorCode", event.entity?.id ?? ""]);
+    }
+    case "billing.webhook_rejected":
+      return make("결제 웹훅 격리", join(error, "결제 내역 대조"), ["errorCode"]);
+    case "billing.webhook_processing_failed":
+      return make(event.summary, join(error, "결제·크레딧 지급 상태 확인"), ["errorCode"]);
+    case "inquiry.created":
+      return { badge: "💬 [안내]", title: "새 고객 문의", next: join(text("category") && `분류 ${text("category")}`, "답변 필요"), shown: ["category"] };
+    case "inquiry.user_replied":
+      return { badge: "💬 [안내]", title: "고객이 문의에 답변했습니다", next: "이어서 답변 필요", shown: [] };
+    default:
+      return make(event.summary, "관리자 화면에서 확인");
+  }
+}
+
+function formatMinutes(total: number) {
+  const hours = Math.floor(total / 60);
+  return hours ? `${hours}시간 ${total % 60}분` : `${total}분`;
 }
 
 export function formatOpsDailySummaryForTelegram(
@@ -339,6 +440,9 @@ function readKstParts(date: Date) {
  * 직접 만들어 `createOpsEvent`가 이미 걸렀으므로, 버리기보다 그대로 보이는 편이 진단에 낫다.
  */
 function formatDetailValue(key: string, value: OpsDetailValue) {
+  // 사유·한도 범위는 아는 값만 보인다.
+  if (key === "reason") return typeof value === "string" ? pauseReasonLabels[value] : undefined;
+  if (key === "limitScope") return typeof value === "string" ? limitScopeLabels[value] : undefined;
   if (typeof value === "string") {
     if (key === "platform") return exportPlatformLabels[value] ?? value;
     if (key === "stage") return exportStageLabels[value] ?? value;
@@ -358,8 +462,9 @@ function formatDailySummaryEvent(event: OpsEvent, options: { siteUrl?: string })
     const visitorLine = readVisitorStatus(details.visitorStatus) === "ok"
       ? `${formatNullableCount(readNullableCount(details.visitorCount))}명 · 세션 ${formatNullableCount(readNullableCount(details.sessionCount))} · 신규 ${formatNullableCount(readNullableCount(details.newUserCount))}`
       : `집계 대기 (${formatVisitorStatus(readVisitorStatus(details.visitorStatus))})`;
-    return `📈 ${event.summary}\n\n기준일: ${readString(details.summaryDay) ?? formatKoreanDate(event.occurredAt)} (KST)\n방문자(GA4 동의 기준): ${visitorLine}`;
+    return `📈 ${event.summary}\n기준일: ${readString(details.summaryDay) ?? formatKoreanDate(event.occurredAt)} (KST)\n방문자(GA4 동의 기준): ${visitorLine}`;
   }
+  // 알림으로 나갈 때는 제목 바로 아래 줄부터 내용을 보인다.
   const message = formatDailySummaryValues({
     title: event.summary,
     day: readString(details.summaryDay) ?? formatKoreanDate(event.occurredAt),
@@ -384,7 +489,8 @@ function formatDailySummaryEvent(event: OpsEvent, options: { siteUrl?: string })
     deadLetterNotifications: readCount(details.deadLetterNotifications),
   });
   const adminUrl = buildAdminUrl(event.adminPath, options.siteUrl ?? getSiteUrl());
-  return adminUrl ? `${message}\n\n관리자 확인: ${adminUrl}` : message;
+  const compact = message.replace("\n\n", "\n");
+  return adminUrl ? `${compact}\n관리자: ${adminUrl}` : compact;
 }
 
 function formatDailySummaryValues(input: {
