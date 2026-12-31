@@ -133,3 +133,46 @@ it("drops the previous platform's tiles and bubble warning as soon as the platfo
   expect(screen.queryByText(/말풍선을 조립하지 못했습니다/)).toBeNull();
   expect(await screen.findByText("ios 아이콘")).toBeInTheDocument();
 });
+
+it("loads reference photos only on demand, blurred, with a lightbox, and revokes URLs on close", async () => {
+  const create = vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:ref");
+  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  vi.mocked(fetch).mockImplementation(async (url) =>
+    String(url).endsWith("/inputs") ? Response.json({ concept: "테스트 컨셉", thread: [] })
+      : String(url).endsWith("/references") ? Response.json({ jobId: "engine-1", brief: { styleTemplateId: "crayon", quality: 2 }, references: [{ index: 0, use: "character", mediaType: "image/png", bytes: 3 }] })
+        : new Response("png"));
+  const close = vi.fn();
+  const view = render(<AiResultModal job={{ ...job, has_references: true }} close={close} />);
+  await screen.findByText("테스트 컨셉");
+  const urls = () => vi.mocked(fetch).mock.calls.map((call) => String(call[0]));
+  expect(urls().some((url) => url.includes("/references"))).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "참고 사진 보기" }));
+  const image = await screen.findByRole("img", { name: "참고 사진 1" });
+  expect(urls()).toContain("/api/admin/ai/jobs/row-1/references/0");
+  expect(image.className).toContain("blur-xl");
+  expect(screen.getByText("crayon")).toBeInTheDocument();
+  expect(document.querySelector("a[href], a[download]")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "선명하게 보기" }));
+  expect(image.className).not.toContain("blur");
+  const opener = screen.getByRole("button", { name: "참고 사진 1 확대" });
+  fireEvent.click(opener);
+  const detail = screen.getByRole("dialog", { name: "참고 사진 상세" });
+  fireEvent.keyDown(detail, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "참고 사진 상세" })).toBeNull();
+  expect(opener).toHaveFocus();
+  expect(close).not.toHaveBeenCalled();
+  expect(revoke).not.toHaveBeenCalled();
+  view.unmount();
+  expect(revoke).toHaveBeenCalledWith("blob:ref");
+  create.mockRestore();
+  revoke.mockRestore();
+});
+
+it("explains an unavailable references API", async () => {
+  vi.mocked(fetch).mockImplementation(async (url) =>
+    String(url).endsWith("/inputs") ? Response.json({ concept: null, thread: [] })
+      : Response.json({ error: "엔진이 아직 이 기능을 지원하지 않습니다." }, { status: 404 }));
+  render(<AiResultModal job={{ ...job, has_references: true }} close={() => {}} />);
+  fireEvent.click(screen.getByRole("button", { name: "참고 사진 보기" }));
+  expect(await screen.findByText("엔진이 아직 이 기능을 지원하지 않습니다.")).toBeInTheDocument();
+});

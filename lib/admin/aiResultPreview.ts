@@ -25,10 +25,11 @@ import {
 
 const viewOperation = "result.viewed";
 /** 파일 요청을 허용하는, 마지막 열람 기록의 유효 시간. */
-const viewWindowMs = 15 * 60 * 1000;
+export const viewWindowMs = 15 * 60 * 1000;
 
 /**
- * 사용자가 올린 원본 사진이 놓일 만한 경로는 manifest가 가리켜도 내주지 않는다(열람 범위에 원본 사진이 없다는 방침의 방어선).
+ * 사용자가 올린 원본 사진이 놓일 만한 경로는 결과 파일 라우트에서 manifest가 가리켜도 내주지 않는다.
+ * 참고 사진은 별도 라우트와 별도 열람 기록(`aiReferences.ts`)으로만 연다.
  * 파일 이름은 `reference`로 시작할 때만 막는다. `input…`은 채팅 입력창 이미지 이름일 수 있다.
  */
 function isUserSourcePath(segments: string[]) {
@@ -40,7 +41,7 @@ function isUserSourcePath(segments: string[]) {
 
 type ViewableJob = { engineJobId: string; ownerRef: string; baseUrl: string; status: string };
 
-async function findViewableJob(id: string): Promise<ViewableJob | Response> {
+export async function findViewableJob(id: string): Promise<ViewableJob | Response> {
   if (!uuidPattern.test(id))
     return reply({ error: "올바르지 않은 작업 ID입니다." }, 400);
   const { baseUrl } = getEngineConfig();
@@ -61,7 +62,7 @@ async function findViewableJob(id: string): Promise<ViewableJob | Response> {
   return { engineJobId: data.engine_job_id, ownerRef: data.user_id, baseUrl, status: data.status };
 }
 
-async function fetchFromEngine(job: ViewableJob, path: string, signal: AbortSignal) {
+export async function fetchFromEngine(job: ViewableJob, path: string, signal: AbortSignal) {
   return fetchEngine(
     `${job.baseUrl}/api/engine/jobs/${encodeURIComponent(job.engineJobId)}/${path}`,
     { method: "GET", headers: await getEngineHeaders(job.ownerRef), cache: "no-store", signal },

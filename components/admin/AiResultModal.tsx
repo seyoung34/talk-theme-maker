@@ -14,6 +14,7 @@ import { downloadAiJobResult } from "@/lib/theme/engineResult/client";
 import { createThemeProjectAnalysis } from "@/lib/theme/project/diagnostics";
 import { getThemeSlots, getThemeTemplate } from "@/lib/theme/templates";
 import type { ThemePlatform } from "@/lib/theme/types";
+import AiReferencePhotos from "./AiReferencePhotos";
 import { assetGroups, listAdminAssets, type AssetTile } from "./aiResultAssets";
 import { exportScenes, stepExportScene, type ExportScene } from "./exportScenes";
 
@@ -149,8 +150,8 @@ export default function AiResultModal({ job, close }: { job: AiJobRow; close: ()
   const assemblyFailed = failedPlatform === platform;
   const column = "p-4 xl:min-h-0 xl:overflow-y-auto";
   return <dialog ref={ref} onClose={event => { if (event.target === event.currentTarget) close(); }} aria-labelledby="ai-result-title"
-    className="m-auto h-[92dvh] max-h-[92dvh] w-[min(92vw,1360px)] max-w-none flex-col overflow-y-auto rounded-2xl bg-white p-0 text-[var(--color-on-surface)] backdrop:bg-black/50 open:flex xl:overflow-hidden">
-    <header className="sticky top-0 z-10 shrink-0 border-b border-neutral-200 bg-white p-4">
+    className="m-auto h-[92dvh] max-h-[92dvh] w-[min(92vw,1360px)] max-w-none flex-col overflow-hidden rounded-2xl bg-white p-0 text-[var(--color-on-surface)] backdrop:bg-black/50 open:flex">
+    <header className="shrink-0 border-b border-neutral-200 bg-white p-4">
       <div className="flex items-center gap-2">
         <h2 id="ai-result-title" className="min-w-0 flex-1 truncate text-lg font-bold">{job.title_ko || "AI 생성 결과"}</h2>
         {(["android", "ios"] as const).map(value => <button type="button" key={value} aria-pressed={platform === value} className={chip} onClick={() => setPlatform(value)}>{value === "ios" ? "iOS" : "Android"}</button>)}
@@ -160,14 +161,15 @@ export default function AiResultModal({ job, close }: { job: AiJobRow; close: ()
       <p className="break-all text-xs">작업 ID {job.id} · {job.status} · ${job.cost_usd ?? "미집계"}</p>
     </header>
     {/* 좁은 화면에서는 프리뷰 → 에셋 → 입력 순서로 쌓는다. */}
-    <div className="flex flex-col xl:grid xl:min-h-0 xl:flex-1 xl:grid-cols-[300px_minmax(0,1fr)_380px] xl:grid-rows-[minmax(0,1fr)]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:grid xl:overflow-hidden xl:grid-cols-[300px_minmax(0,1fr)_380px] xl:grid-rows-[minmax(0,1fr)]">
       <section className={`${column} order-3 space-y-4 text-sm xl:order-1 xl:border-r xl:border-neutral-200`}><h3 className="font-bold">입력과 수정 지시</h3>
         {inputError ? <div><p role="alert">{inputError}</p><button type="button" className="min-h-11 underline" onClick={() => { setInputError(""); setInputAttempt(inputAttempt + 1); }}>입력 기록 다시 시도</button></div>
           : inputs ? <>
             <div><h4 className="font-semibold">컨셉 문장</h4><p className="whitespace-pre-wrap break-words">{inputs.concept || "기록 없음"}</p></div>
             <div><h4 className="font-semibold">수정 지시</h4>{inputs.thread.length ? inputs.thread.map(item => <p className="mt-2 whitespace-pre-wrap break-words" key={item.id}>{item.text} <span className="text-xs text-neutral-500">({item.job?.status ?? "상태 없음"})</span></p>) : <p>기록 없음</p>}</div>
           </> : <p role="status">입력 기록을 불러오는 중…</p>}
-        <p>생성 시각 {new Date(job.created_at).toLocaleString("ko-KR")}</p>{job.has_references && <p>참고 사진 사용함 — 이 화면에서는 아직 볼 수 없음</p>}
+        <p>생성 시각 {new Date(job.created_at).toLocaleString("ko-KR")}</p>
+        {job.has_references && <AiReferencePhotos jobId={job.id} />}
       </section>
       {revealed ? <>
         <section className={`${column} order-2 border-t border-neutral-200 xl:border-t-0`}><h3 className="mb-3 font-bold">생성된 에셋</h3>
